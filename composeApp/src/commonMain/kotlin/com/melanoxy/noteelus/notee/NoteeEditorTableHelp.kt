@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import kotlin.concurrent.Volatile
+
 // Which kind of line of an editor-recognised table the caret or pointer is on
 enum class NoteeEditorTableLineKind {
     Header,
@@ -194,6 +196,18 @@ private data class CaretLanding(
     val column: Int,
 )
 
+// The tables of the text asked last: the pointer moving over a table, and each drawing of its « + »
+// marks, ask for the same text again and again, and reading its tables reads the whole note
+private class TablesOfAText(val text: String, val tables: List<NoteeEditorTable>)
+
+@Volatile
+private var lastTables: TablesOfAText? = null
+
+private fun tablesOf(text: String): List<NoteeEditorTable> {
+    lastTables?.takeIf { it.text === text }?.let { return it.tables }
+    return noteeEditorTablesOf(text).also { lastTables = TablesOfAText(text, it) }
+}
+
 private fun resolveTarget(text: String, offset: Int): ResolvedTarget? {
     if (text.isEmpty()) return null
     val first = noteeFirstLineStart(text)
@@ -202,7 +216,7 @@ private fun resolveTarget(text: String, offset: Int): ResolvedTarget? {
     val curEnd = tableLineEndAt(text, curStart)
     if (!startsWithPipeAfterSpaces(text, curStart, curEnd)) return null
 
-    val editorTable = noteeEditorTablesOf(text).firstOrNull { pos in it.start..it.end } ?: return null
+    val editorTable = tablesOf(text).firstOrNull { pos in it.start..it.end } ?: return null
     val blockStart = captionLineStartAbove(text, first, editorTable) ?: editorTable.start
     val tableText = text.substring(blockStart, editorTable.end)
     val parsed = tableOf(tableText) ?: return null

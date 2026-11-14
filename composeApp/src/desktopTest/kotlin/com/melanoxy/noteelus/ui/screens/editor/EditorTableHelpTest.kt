@@ -449,7 +449,7 @@ class EditorTableHelpTest {
 
     @Test
     fun plusMarksAppearOnlyOnHoveredOrFocusedTouchTableStayAlignedAndDoNotShiftText() = runBlocking {
-        val note = "Avant\n| a | b |\n|---|---|\n| 1 | 2 |\n\nTable: Deux\n| x | y |\n|---|---|\n| 3 | 4 |\n# pied"
+        val note = "Avant\n| a | b |\n|---|---|\n| 1 | 2 |\n\nTable: Deux\n| x | y |\n|---|---|\n| 3 | 4 |\n\n# pied"
         val scene = openNote(note, width = 800, isTouch = false)
 
         val (layoutBefore, _) = scene.field()
@@ -474,7 +474,7 @@ class EditorTableHelpTest {
             assertTrue(abs(lineTopsBefore[i] - lineTopsAfter[i]) < 0.1f, "Line $i shifted vertically")
         }
 
-        // Plus bounds sit to the right of the table's lines without overlapping glyphs; rendered pixels show lit hover state
+        // The mark for a column sits to the right of the header, the one for a row under the last line, over no glyph; rendered pixels show lit hover state
         scene.renderFrame()
         scene.clockMillis += 400
         scene.renderFrame()
@@ -483,7 +483,9 @@ class EditorTableHelpTest {
         val headerLineIdx = layoutAfter.getLineForOffset(shownOf(note).toShown(note.indexOf("| x | y |")))
         val lastRowLineIdx = layoutAfter.getLineForOffset(shownOf(note).toShown(note.indexOf("| 3 | 4 |")))
         assertTrue(colPlusBounds.left >= fieldBounds.left + layoutAfter.getLineRight(headerLineIdx))
-        assertTrue(rowPlusBounds.left >= fieldBounds.left + layoutAfter.getLineRight(lastRowLineIdx))
+        // The one for a row is under the table, within its width, and not beside the one for a column
+        assertTrue(rowPlusBounds.top >= fieldBounds.top + layoutAfter.getLineBottom(lastRowLineIdx) - 0.5f)
+        assertTrue(rowPlusBounds.right <= fieldBounds.left + layoutAfter.getLineRight(lastRowLineIdx))
         val colCircleX = (colPlusBounds.left + 4f).toInt()
         val colCircleY = (colPlusBounds.top + 4f).toInt()
         val rowCircleX = (rowPlusBounds.left + 4f).toInt()
@@ -514,7 +516,7 @@ class EditorTableHelpTest {
         val rowPlus2 = scene.boundsOf(hasDesc(labelAddRow))!!
         scene.hoverAt(rowPlus2.center.x, rowPlus2.center.y)
         scene.clickOn(hasDesc(labelAddRow))
-        app.waitUntil("row added before footer via + mark") { "|  |  |  |\n# pied" in app.editorText }
+        app.waitUntil("row added before footer via + mark") { "|  |  |  |\n\n# pied" in app.editorText }
 
         // Hover off table -> + fades out
         val avantPt = pointAtNoteOffset(scene, note.indexOf("Avant") + 1)
@@ -595,7 +597,7 @@ class EditorTableHelpTest {
 
     @Test
     fun editorAndPaneProduceIdenticalNoteBytes() = runBlocking {
-        val note = "Table: Budget\n| Poste | Qté | PU | Total |\n|---|---|---|---|\n| Billet | 2 | 45 | =Qté * PU |\n| Musée | 1 | 12 | =Qté * PU |\n# fin du tableau"
+        val note = "Table: Budget\n| Poste | Qté | PU | Total |\n|---|---|---|---|\n| Billet | 2 | 45 | =Qté * PU |\n| Musée | 1 | 12 | =Qté * PU |\n\n# fin du tableau"
         val scene = openNote(note)
 
         suspend fun resetAndPaneAct(paneAction: NoteeTableAction): String {
