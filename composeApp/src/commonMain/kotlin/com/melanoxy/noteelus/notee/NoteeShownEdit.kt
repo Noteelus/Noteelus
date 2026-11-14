@@ -112,38 +112,67 @@ fun noteeSourceEditOf(
     // line end takes them out of its marks and a space shows the same
     fun isWhatIsSeen(changed: String, spacesMayChange: Boolean): Boolean {
         val after = parseNoteeInline(changed, valueOf)
-        return keepsKind(changed) && after.text == expected && after.styleKinds().let { stylesAfter ->
-            val shift = typed.length - (to - from)
-            var keptUntil = from
-            var keptFrom = to
-            if (spacesMayChange) {
-                while (keptUntil > 0 && shown[keptUntil - 1].isNoteeSpace()) keptUntil--
-                while (keptFrom < shown.length && shown[keptFrom].isNoteeSpace()) keptFrom++
-            }
-            (0 until keptUntil).all { stylesBefore[it] == stylesAfter[it] } &&
-                (keptFrom until shown.length).all { stylesBefore[it] == stylesAfter[it + shift] }
+        if (after.text != expected) return false
+        val stylesAfter = after.styleKinds()
+        val shift = typed.length - (to - from)
+        var keptUntil = from
+        var keptFrom = to
+        if (spacesMayChange) {
+            while (keptUntil > 0 && shown[keptUntil - 1].isNoteeSpace()) keptUntil--
+            while (keptFrom < shown.length && shown[keptFrom].isNoteeSpace()) keptFrom++
         }
+        val stylesKept = (0 until keptUntil).all { stylesBefore[it] == stylesAfter[it] } &&
+            (keptFrom until shown.length).all { stylesBefore[it] == stylesAfter[it + shift] }
+        // Call keepsKind last because callers like noteePaneTextEditOf cache the block when it returns true
+        return stylesKept && keepsKind(changed)
     }
 
-    fun editWith(text: String): NoteeSourceEdit? {
+    val tried = HashSet<String>()
+
+    fun editWith(text: String, place: Int = insertAt): NoteeSourceEdit? {
+        val editStart = minOf(start, place)
+        val editEnd = maxOf(end, place)
         val replacement = buildString {
-            for (at in start until end) {
-                if (at == insertAt) append(text)
+            for (at in editStart until editEnd) {
+                if (at == place) append(text)
                 if (!deleted[at]) append(source[at])
             }
-            if (insertAt == end) append(text)
+            if (place == editEnd) append(text)
         }
-        val changed = source.substring(0, start) + replacement + source.substring(end)
-        return if (isWhatIsSeen(changed, spacesMayChange = false)) NoteeSourceEdit(start, end, replacement) else null
+        val changed = source.substring(0, editStart) + replacement + source.substring(editEnd)
+        return if (tried.add(changed) && isWhatIsSeen(changed, spacesMayChange = false)) {
+            NoteeSourceEdit(editStart, editEnd, replacement)
+        } else {
+            null
+        }
     }
 
     val escaped = if (typed.none { it in ASCII_PUNCTUATION }) null else buildString { typed.forEach { if (it in ASCII_PUNCTUATION) append('\\'); append(it) } }
     editWith(typed)?.let { return it }
-    escaped?.let(::editWith)?.let { return it }
-    if (typed.none { it == '\n' || it == '\r' }) return null
+    escaped?.let { editWith(it) }?.let { return it }
+    if (typed.none { it == '\n' || it == '\r' }) {
+        b1StylePlaceEdit(source, map.styles, deleted, insertAt, typed, escaped) { text, place -> editWith(text, place) }
+            ?.let { return it }
+        return b2StyleMoveOrDropEdit(
+            source = source,
+            shown = shown,
+            map = map,
+            deleted = deleted,
+            insertAt = insertAt,
+            start = start,
+            end = end,
+            from = from,
+            to = to,
+            typed = typed,
+            expected = expected,
+            stylesBefore = stylesBefore,
+            valueOf = valueOf,
+            keepsKind = keepsKind,
+            tried = tried,
+        )
+    }
     // A line reads its marks alone: a line end typed inside a style, at its end, or before a line
     // that would read as a block, is written where a line can end, Enter being a line wherever it is
-    val tried = HashSet<String>()
     for (text in listOfNotNull(typed, escaped)) for (spacesOut in listOf(false, true)) for (escapesLines in listOf(false, true)) {
         val changed = withLineEndsOutOfTheMarks(source, deleted, insertAt, text, map.styles, spacesOut, escapesLines)
         if (changed != null && tried.add(changed) && isWhatIsSeen(changed, spacesMayChange = spacesOut)) return noteeChangeOf(source, changed)
@@ -286,7 +315,7 @@ private fun String.splitsACharacter(offset: Int) = offset in 1 until length &&
 
 // The styles over each shown character. A link's is left out, since typing into a bare address
 // changes where it ends
-private fun NoteeInline.styleKinds(): List<Set<Any>> {
+internal fun NoteeInline.styleKinds(): List<Set<Any>> {
     val kinds = List(text.length) { mutableSetOf<Any>() }
     spans.forEach { span ->
         val kind: Any = when (span) {

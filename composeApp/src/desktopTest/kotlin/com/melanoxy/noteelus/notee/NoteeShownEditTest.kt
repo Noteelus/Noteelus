@@ -291,11 +291,11 @@ class NoteeShownEditTest {
     }
 
     @Test
-    fun aDeleteThatChangesWhatIsShownWritesNothing() {
+    fun aDeleteBeforeAnArrowWritesNothingAndOneBeforeAStyleMovesItsMark() {
         // At the line start, -> is still an arrow, but without the space before it it is not
         assertEquals("-> b", delete("a -> b", "a "))
         assertNull(change("a -> b", 1, 2, ""))
-        assertNull(change("a *b*", 1, 2, ""))
+        assertEquals("*ab*", change("a *b*", 1, 2, ""))
     }
 
     // ---- LINE BREAKS AND NO CHANGE ----
