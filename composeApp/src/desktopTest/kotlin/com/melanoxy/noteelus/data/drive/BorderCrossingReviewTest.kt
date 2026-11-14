@@ -334,8 +334,11 @@ class BorderCrossingReviewTest {
         assertEquals(PasteOutcome.Pasted, b.move(uuid, "Coffre"))
         assertEquals(PasteOutcome.Pasted, b.move(uuid, "Travail"))
         b.edit(b.noteIdOf(uuid), "édité sur B $marker")
-        repeat(2) { b.synced() }
+        // At its very first pass: before, the plain file went up there and was taken back at the next
+        b.synced()
         assertEquals(emptyList(), drive.holding("édité sur B"), "B's text went to Drive in clear")
+        b.synced()
+        assertEquals(emptyList(), drive.holding("édité sur B"))
         assertEquals(listOf(DRIVE_KIND_SEALED_NOTE), filesOf(uuid).map { it.appProperties[DRIVE_KIND] })
         repeat(2) { for (device in devices) device.synced() }
         assertTrue("édité sur B $marker" in everyText(), "${everyText()}")
