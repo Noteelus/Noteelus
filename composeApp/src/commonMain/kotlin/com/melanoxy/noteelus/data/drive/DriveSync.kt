@@ -63,6 +63,12 @@ interface DriveSync {
     // Newest first, those being merged by hand too
     val conflicts: Flow<List<DriveConflict>>
 
+    // The names of the encrypted containers this device keeps out of Drive: another device
+    // encrypted the same container first, with its own key, and Drive holds that one. The one
+    // encrypted here stays whole on this device, under its own password, and nothing of it is sent
+    // (docs/design/encrypted-containers.md, « What the review of the crossing on Drive changed »)
+    val keptOutOfDrive: StateFlow<List<String>> get() = nothingKeptOut
+
     // The id of the « Noteelus » folder on Drive, once it exists
     val folderId: Flow<String?> get() = flowOf(null)
 
@@ -92,3 +98,5 @@ interface DriveSync {
 }
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
+
+private val nothingKeptOut: StateFlow<List<String>> = MutableStateFlow(emptyList())
