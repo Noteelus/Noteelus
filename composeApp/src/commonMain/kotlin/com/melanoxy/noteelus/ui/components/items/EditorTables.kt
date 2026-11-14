@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.OffsetMapping
@@ -21,31 +22,181 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import com.melanoxy.noteelus.notee.NoteeEditorResults
+import com.melanoxy.noteelus.notee.NoteeEditorShown
+import com.melanoxy.noteelus.notee.NoteeFold
+import com.melanoxy.noteelus.notee.NoteeFoldWords
+import com.melanoxy.noteelus.notee.noteeFoldsOf
+import com.melanoxy.noteelus.notee.noteeGuardedEdit
+import com.melanoxy.noteelus.notee.NoteeResultWay
+import com.melanoxy.noteelus.notee.NoteeShownResult
 import com.melanoxy.noteelus.notee.NoteeShownText
 import com.melanoxy.noteelus.notee.NoteeTableAligner
+import com.melanoxy.noteelus.notee.NoteeWideTable
+import com.melanoxy.noteelus.notee.noteeScrollToShow
 
 // The raw editor shows its note's tables with their columns lined up: spaces and dashes on the
 // screen that the note does not hold. The caret, the colours and all that is placed by the note's
 // offsets go through the way between the note and the text shown
 
-// The tables lined up for a width of the editor, in columns of its font, none for 0. It keeps its
-// last result, so that the field and what is placed around it share one shown text
-internal class EditorTablesTransformation(private val aligner: NoteeTableAligner, maxColumns: Int) : VisualTransformation {
-    var maxColumns = maxColumns
+// How the editor shows what the formulas give: after each formula (the owner's choice, 14 November),
+// or not at all
+enum class EditorResultsWay { After, None }
+
+// The formulas' results as the editor shows them, for the text it holds: after each formula, with an
+// arrow.
+// The identifiers folded join them: shown in place of the identifier whatever the caret does, before
+// the caret at their end
+internal class EditorShownResults(
+    private val results: NoteeEditorResults?,
+    private val way: EditorResultsWay,
+    private val folds: EditorFolds? = null,
+) {
+    private var lastText: String? = null
+    private var lastResults: List<NoteeShownResult> = emptyList()
+
+    // The same list for the same text, which the aligner keeps its work for
+    fun resultsFor(text: String): List<NoteeShownResult> {
+        if (text === lastText) return lastResults
+        val folded = folds?.of(text).orEmpty().map { fold -> NoteeShownResult(fold.start, fold.end, fold.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold) }
+        val computed = if (results == null || way == EditorResultsWay.None) emptyList() else results.resultsFor(text).map { result ->
+            NoteeShownResult(result.start, result.end, "$RESULT_ARROW${result.text}", result.isError, isBefore = !result.isOpenAtEnd, way = NoteeResultWay.After)
+        }
+        val found = when {
+            folded.isEmpty() -> computed
+            computed.isEmpty() -> folded
+            else -> (computed + folded).sortedBy { it.start }
+        }
+        lastText = text
+        lastResults = found
+        return found
+    }
+}
+
+// What the editor shows besides the note's text, for one frame: the width its tables are lined up
+// for, in columns of its font (0: as typed), the formulas' results, the column each table cut to the
+// width is scrolled to, and the styles of the results
+internal class EditorView(
+    val columns: Int,
+    val results: EditorShownResults,
+    private val scrolls: Map<Int, Int>,
+    val resultStyle: SpanStyle,
+    val errorStyle: SpanStyle,
+) {
+    fun scrollOf(rank: Int): Int = scrolls[rank] ?: 0
+
+    fun resultsFor(text: String): List<NoteeShownResult> = results.resultsFor(text)
+
+    // Whether this view shows a text as the other does
+    fun showsAs(other: EditorView): Boolean =
+        columns == other.columns && results === other.results && scrolls == other.scrolls && resultStyle == other.resultStyle && errorStyle == other.errorStyle
+}
+
+// The column each table cut to the editor's width is scrolled to, by its rank among the note's tables.
+// The caret moved by a key, a click or what is typed brings its table to it; a wheel or a finger
+// scrolls the table under it, and the caret then stays where it is until it moves
+internal class EditorTableScrolls {
+    private val columns = HashMap<Int, Int>()
+
+    // Changed by a wheel or a finger, for the editor to be composed again
+    var version by mutableIntStateOf(0)
+        private set
+
+    private var followedText: String? = null
+    private var followedSelection: TextRange? = null
+    private var followedView: Any? = null
+    private var fraction = 0f
+
+    fun snapshot(): Map<Int, Int> = HashMap(columns)
+
+    // After the text or the selection changed, or what moves the caret's column (the results, which
+    // come a moment after a key, or the editor's width): the caret's table scrolled so that the caret
+    // shows, a few columns from the edge. columnOf gives the caret's table and its column there
+    fun follow(text: String, selection: TextRange, view: Any?, wide: List<NoteeWideTable>, columnOf: (Int) -> Pair<Int, Int>?): Boolean {
+        if (selection == followedSelection && view == followedView && text == followedText) return false
+        followedText = text
+        followedSelection = selection
+        followedView = view
+        val caret = selection.end
+        val table = wide.firstOrNull { caret >= it.start && caret <= it.end } ?: return false
+        val (rank, column) = columnOf(caret) ?: return false
+        val next = noteeScrollToShow(table.scroll, column, table.columns, table.width)
+        if (next == table.scroll) return false
+        columns[rank] = next
+        return true
+    }
+
+    // The table scrolled by a number of columns, the parts of one kept for the next move
+    fun scrollBy(table: NoteeWideTable, by: Float) {
+        val total = fraction + by
+        val whole = total.toInt()
+        fraction = total - whole
+        if (whole == 0) return
+        val next = (table.scroll + whole).coerceIn(0, table.maxScroll)
+        if (next == table.scroll) {
+            fraction = 0f
+            return
+        }
+        columns[table.rank] = next
+        version++
+    }
+}
+
+// What stands between a formula and its result, after it
+internal const val RESULT_ARROW = " → "
+
+// The identifiers folded for each text, the last one kept: the field's display, its guard and the
+// search read the same folds
+internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords) {
+    private var lastText: String? = null
+    private var lastFolds: List<NoteeFold> = emptyList()
+
+    fun of(text: String): List<NoteeFold> {
+        if (text === lastText) return lastFolds
+        lastFolds = noteeFoldsOf(text, nameOf, words)
+        lastText = text
+        return lastFolds
+    }
+
+    // An edit of the field, no identifier cut by it, and its selection out of them. While a keyboard
+    // composes a word its selection is its own, and so is its text unless it cuts an identifier: the
+    // keyboard then starts again from the text kept whole
+    fun guarded(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+        val (text, start, end) = noteeGuardedEdit(old.text, old.selection.start to old.selection.end, new.text, new.selection.start to new.selection.end, ::of)
+        if (new.composition != null && text == new.text) return new
+        if (text == new.text && start == new.selection.start && end == new.selection.end) return new
+        return TextFieldValue(new.annotatedString.takeIf { text == new.text } ?: AnnotatedString(text), TextRange(start, end))
+    }
+}
+
+// The note as the editor shows it for a view. It keeps its last result, so that the field and what
+// is placed around it share one shown text
+internal class EditorTablesTransformation(private val aligner: NoteeTableAligner, view: EditorView) : VisualTransformation {
+    var view = view
         private set
     private var lastSource: AnnotatedString? = null
     private var lastResult: TransformedText? = null
 
-    // The note as the editor shows it, null when nothing is padded
-    fun shownOf(text: String, columns: Int = maxColumns): NoteeShownText? = if (columns <= 0) null else aligner.shownOf(text, columns)
+    val maxColumns: Int get() = view.columns
 
-    // This transformation for another width, or another one when the text would show otherwise. The
+    // The note as the editor shows it, and its tables cut to its width
+    fun viewOf(text: String, of: EditorView = view): NoteeEditorShown = aligner.viewOf(text, of.columns, of.resultsFor(text), of::scrollOf)
+
+    // The note as the editor shows it, null when it shows it as typed
+    fun shownOf(text: String): NoteeShownText? = viewOf(text).shown
+
+    // This transformation for another view, or another one when the text would show otherwise. The
     // field keeps one as long as it can: given another, it starts some of its work again, and a click
     // that came at that moment, as the editor appears and learns its width, was lost
-    fun forColumns(columns: Int, text: String): EditorTablesTransformation {
-        if (columns == maxColumns) return this
-        if (shownOf(text)?.text != shownOf(text, columns)?.text) return EditorTablesTransformation(aligner, columns)
-        maxColumns = columns
+    fun forView(next: EditorView, text: String): EditorTablesTransformation {
+        if (next.showsAs(view)) return this
+        val now = shownOf(text)
+        val then = viewOf(text, next).shown
+        if (now?.text != then?.text || now?.resultsSignature() != then?.resultsSignature()) return EditorTablesTransformation(aligner, next)
+        view = next
         return this
     }
 
@@ -53,12 +204,16 @@ internal class EditorTablesTransformation(private val aligner: NoteeTableAligner
         val last = lastResult
         if (last != null && text === lastSource) return last
         val shown = shownOf(text.text)
-        val result = if (shown == null) TransformedText(text, OffsetMapping.Identity) else TransformedText(shownAnnotated(text, shown), EditorShownMapping(shown))
+        val result = if (shown == null) TransformedText(text, OffsetMapping.Identity)
+        else TransformedText(shownAnnotated(text, shown, view.resultStyle, view.errorStyle), EditorShownMapping(shown))
         lastSource = text
         lastResult = result
         return result
     }
 }
+
+// Where the results are in a shown text and which are errors, to tell two shown texts apart
+private fun NoteeShownText.resultsSignature(): List<Int> = buildList { forEachResult { start, end, isError -> add(start); add(end); add(if (isError) 1 else 0) } }
 
 // The transformation the field holds, kept from one composition to the next
 internal class EditorTablesRef(var current: EditorTablesTransformation)
@@ -70,8 +225,14 @@ private class EditorShownMapping(val shown: NoteeShownText) : OffsetMapping {
 
 // The note's colours, marks and bands on the text shown: a pad at either end of one stays out of
 // it, so that a search's background or a cell's colour covers its own text, and a pad inside one
-// takes it, as the dashes of a |---| line its muted colour
-internal fun shownAnnotated(source: AnnotatedString, shown: NoteeShownText): AnnotatedString {
+// takes it, as the dashes of a |---| line its muted colour. A result takes its own style over them,
+// faint, an error's in the error's colour
+internal fun shownAnnotated(
+    source: AnnotatedString,
+    shown: NoteeShownText,
+    resultStyle: SpanStyle = SpanStyle(),
+    errorStyle: SpanStyle = SpanStyle(),
+): AnnotatedString {
     val builder = AnnotatedString.Builder(shown.shownLength)
     builder.append(shown.text)
     fun startOf(start: Int, end: Int) = if (start < end) shown.startToShown(start) else shown.toShown(start)
@@ -81,6 +242,7 @@ internal fun shownAnnotated(source: AnnotatedString, shown: NoteeShownText): Ann
     for (mark in source.getStringAnnotations(0, source.length)) {
         builder.addStringAnnotation(mark.tag, mark.item, startOf(mark.start, mark.end), endOf(mark.start, mark.end))
     }
+    shown.forEachResult { start, end, isError -> builder.addStyle(if (isError) errorStyle else resultStyle, start, end) }
     return builder.toAnnotatedString()
 }
 
@@ -133,6 +295,8 @@ internal class EditorTableKeys {
         layoutOf: (NoteeShownText, AnnotatedString) -> TextLayoutResult,
         noteLayoutOf: (String) -> TextLayoutResult,
         onValueChange: (TextFieldValue) -> Unit,
+        // Whether the offset is in a line of a table shown cut to the editor's width
+        isCutAt: (text: String, offset: Int) -> Boolean = { _, _ -> false },
     ): Boolean {
         if (newest.composition != null) return false
         val pending = own?.takeIf { it.text == newest.text && it.selection == newest.selection } != null
@@ -146,6 +310,23 @@ internal class EditorTableKeys {
         val command = editorKeyCommandOf(event) ?: return false
         val selection = newest.selection
         val changed = when (command) {
+            // In a line cut to the editor's width, the start and the end of the line, not of what shows
+            // of it: the table then scrolls to them
+            EditorKeyCommand.LineStart, EditorKeyCommand.LineEnd, EditorKeyCommand.SelectLineStart, EditorKeyCommand.SelectLineEnd -> {
+                if (!isCutAt(newest.text, selection.end)) return false
+                val text = newest.text
+                val to = if (command == EditorKeyCommand.LineStart || command == EditorKeyCommand.SelectLineStart) {
+                    var start = selection.end
+                    while (start > 0 && text[start - 1] != '\n' && text[start - 1] != '\r') start--
+                    start
+                } else {
+                    var end = selection.end
+                    while (end < text.length && text[end] != '\n' && text[end] != '\r') end++
+                    end
+                }
+                val isSelecting = command == EditorKeyCommand.SelectLineStart || command == EditorKeyCommand.SelectLineEnd
+                newest.copy(selection = if (isSelecting) TextRange(selection.start, to) else TextRange(to))
+            }
             EditorKeyCommand.Up, EditorKeyCommand.Down, EditorKeyCommand.SelectUp, EditorKeyCommand.SelectDown -> {
                 val shown = shownOf(newest.text) ?: NoteeShownText(newest.text, emptyList())
                 val layout = layoutOf(shown, newest.annotatedString)
@@ -183,7 +364,10 @@ internal class EditorTableKeys {
     }
 }
 
-private enum class EditorKeyCommand { WordLeft, WordRight, SelectWordLeft, SelectWordRight, DeletePreviousWord, DeleteNextWord, Up, Down, SelectUp, SelectDown }
+private enum class EditorKeyCommand {
+    WordLeft, WordRight, SelectWordLeft, SelectWordRight, DeletePreviousWord, DeleteNextWord, Up, Down, SelectUp, SelectDown,
+    LineStart, LineEnd, SelectLineStart, SelectLineEnd,
+}
 
 private val isApple by lazy { getPlatform().platformOs.let { it == PlatformOs.MAC || it == PlatformOs.IOS } }
 
@@ -206,13 +390,22 @@ private fun editorKeyCommandOf(event: KeyEvent): EditorKeyCommand? {
         Key.NumPadDelete -> Key.Delete
         else -> event.key
     }
-    // ↑ and ↓ alone or with ⇧; on a Mac, Ctrl+P and Ctrl+N too
+    // ↑ and ↓ alone or with ⇧; on a Mac, Ctrl+P and Ctrl+N too. Home and End, for the start and the
+    // end of the line
     if (!event.isMetaPressed && !event.isAltPressed && !event.isCtrlPressed) when (key) {
         Key.DirectionUp -> return if (shift) EditorKeyCommand.SelectUp else EditorKeyCommand.Up
         Key.DirectionDown -> return if (shift) EditorKeyCommand.SelectDown else EditorKeyCommand.Down
+        Key.MoveHome -> return if (shift) EditorKeyCommand.SelectLineStart else EditorKeyCommand.LineStart
+        Key.MoveEnd -> return if (shift) EditorKeyCommand.SelectLineEnd else EditorKeyCommand.LineEnd
         else -> {}
     }
     if (isApple) {
+        // Cmd+← and Cmd+→, the start and the end of the line
+        if (event.isMetaPressed && !event.isAltPressed && !event.isCtrlPressed) return when (key) {
+            Key.DirectionLeft -> if (shift) EditorKeyCommand.SelectLineStart else EditorKeyCommand.LineStart
+            Key.DirectionRight -> if (shift) EditorKeyCommand.SelectLineEnd else EditorKeyCommand.LineEnd
+            else -> null
+        }
         if (event.isMetaPressed) return null
         if (event.isCtrlPressed && !event.isAltPressed) return when (key) {
             Key.P -> if (shift) EditorKeyCommand.SelectUp else EditorKeyCommand.Up
@@ -297,8 +490,15 @@ private fun TextFieldValue.without(start: Int, end: Int): TextFieldValue {
 // The field tells a screen reader the text shown, its pads in, and a reader that types or deletes
 // hands the whole text shown back with its change: the change alone goes into the note, at the note's
 // offsets, and a pad it took out was never in the note. Spaces taken out of a run of spaces, a pad and
-// the cell's own, are taken from the pad first
-internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownText, newShown: String): TextFieldValue {
+// the cell's own, are taken from the pad first.
+//
+// A reader that read the text a moment before (a result came since, a table was scrolled, the editor
+// got wider) hands back a text that differs from the one shown now in several places, and all that
+// stands between the first and the last looks written by it: taken so, the pads, the results and the
+// names of the files would go into the note, and what a cut table hides would go out of it. So what
+// a reader replaces must be characters of the note, each one shown, and what it takes out no more than
+// what was shown: any other text is not taken (null), the note stays as it is
+internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownText, newShown: String): TextFieldValue? {
     val old = shown.text
     var prefix = 0
     val most = minOf(old.length, newShown.length)
@@ -324,5 +524,7 @@ internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownT
     }
     val start = shown.toNote(from)
     val end = maxOf(start, shown.toNote(to))
+    if (end - start > to - from) return null
+    if (inserted.isNotEmpty()) for (place in from until to) if (shown.toNote(place + 1) != shown.toNote(place) + 1) return null
     return TextFieldValue(value.text.replaceRange(start, end, inserted), TextRange(start + inserted.length))
 }

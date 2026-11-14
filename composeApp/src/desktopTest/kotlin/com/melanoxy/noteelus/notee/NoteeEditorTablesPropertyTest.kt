@@ -18,78 +18,228 @@ class NoteeEditorTablesPropertyTest {
 
     // ---- THE WAY, BUILT FROM THE PADS ----
 
+    // A table wider than the editor, cut to the columns from scroll to scroll + columns: its lines and
+    // its pads lined up, in the note's offsets
+    private class Window(val start: Int, val end: Int, val pads: Map<Int, NoteeShownPad>, val scroll: Int, val columns: Int)
+
     // The text shown, which of its characters are the note's, and where the caret of each offset of
-    // the note is drawn: between the two parts of a pad at it, else just before its character
-    private class Reference(val note: String, pads: List<NoteeShownPad>) {
+    // the note is drawn: between the two parts of a pad at it, else just before its character. A line
+    // of a table cut to the editor's width shows the characters whose columns are all in the window,
+    // a wide one cut by an edge as spaces; the caret at an offset cut off is drawn at the cut
+    private class Reference(val note: String, pads: List<NoteeShownPad>, windows: List<Window> = emptyList()) {
         val shown: String
         val isReal: BooleanArray
         val caretAt = IntArray(note.length + 1)
-        private val realBefore: IntArray
+        val isHidden = BooleanArray(note.length)
+        // The offsets a pad shows at, a part of one or the spaces of a wide character cut
+        val padPoints = HashSet<Int>()
+        // The offsets a click at their place does not give back: one cut off, which the cut's edge
+        // stands for, and the end of a line cut on the right
+        val landsElsewhere = HashSet<Int>()
+        // The offset of the note each place stands for: the note's characters before it
+        private val noteBefore: IntArray
+
+        // A character of a line, of the note or of a pad, or the caret's place at an offset
+        private class Piece(val text: String, val isReal: Boolean, val at: Int, val isBefore: Boolean, val isCaret: Boolean, val column: Int, val width: Int)
 
         init {
             val padAt = pads.associateBy { it.at }
             val text = StringBuilder()
             val real = ArrayList<Boolean>()
-            for (offset in 0..note.length) {
+            val before = arrayListOf(0)
+            // Characters shown: each place after one stands for after, or for the next offset of the
+            // note after a character of the note
+            fun append(chars: String, isRealChars: Boolean, after: Int) {
+                chars.forEachIndexed { index, char ->
+                    text.append(char)
+                    real += isRealChars
+                    before += if (isRealChars) after - chars.length + index + 1 else after
+                }
+            }
+            // One line of a table cut to the width, from start to end
+            fun windowLine(window: Window, start: Int, end: Int) {
+                val pieces = ArrayList<Piece>()
+                var column = 0
+                var at = start
+                while (true) {
+                    val pad = window.pads[at]
+                    fun padPart(part: String, isBefore: Boolean) {
+                        var index = 0
+                        while (index < part.length) {
+                            val length = noteeClusterLength(part, index)
+                            val width = noteeDisplayWidth(part, index, index + length) ?: 1
+                            pieces += Piece(part.substring(index, index + length), false, at, isBefore, false, column, width)
+                            column += width
+                            index += length
+                        }
+                    }
+                    if (pad != null) padPart(pad.before, true)
+                    pieces += Piece("", false, at, false, true, column, 0)
+                    if (pad != null) padPart(pad.after, false)
+                    if (at >= end) break
+                    val length = noteeClusterLength(note, at, end)
+                    val width = noteeDisplayWidth(note, at, at + length) ?: 1
+                    pieces += Piece(note.substring(at, at + length), true, at, false, false, column, width)
+                    column += width
+                    at += length
+                }
+                val first = window.scroll
+                val last = window.scroll + window.columns
+                fun isShown(piece: Piece) = !piece.isCaret && if (piece.width == 0) piece.column > first && piece.column <= last else piece.column >= first && piece.column + piece.width <= last
+                val chars = pieces.filter { !it.isCaret }
+                val firstShown = chars.indexOfFirst(::isShown)
+                val lastShown = chars.indexOfLast(::isShown)
+                val lineStart = text.length
+                if (firstShown < 0) {
+                    for (at in start until end) {
+                        isHidden[at] = true
+                        caretAt[at] = lineStart
+                        landsElsewhere += at
+                    }
+                    before[lineStart] = end
+                    return
+                }
+                val leftEnd = chars.subList(0, firstShown).lastOrNull { it.isReal }?.let { it.at + it.text.length } ?: start
+                val rightStart = chars.subList(lastShown + 1, chars.size).firstOrNull { it.isReal }?.at ?: end
+                for (at in start until leftEnd) {
+                    isHidden[at] = true
+                    caretAt[at] = lineStart
+                    landsElsewhere += at
+                }
+                for (at in rightStart until end) isHidden[at] = true
+                for (at in rightStart + 1..end) if (rightStart < end) landsElsewhere += at
+                if (leftEnd > start) before[lineStart] = leftEnd
+                val firstPiece = chars[firstShown]
+                val lastPiece = chars[lastShown]
+                val leftCut = chars.getOrNull(firstShown - 1)?.takeIf { it.width > 0 && it.column < first && it.column + it.width > first }
+                val rightCut = chars.getOrNull(lastShown + 1)?.takeIf { it.width > 0 && it.column < last && it.column + it.width > last }
+                // The spaces of a cut character go into the pad of the character next to them: in
+                // its part before the caret, or after it when that part is the one shown
+                val leftSpacesBeforeCaret = firstPiece.isReal || firstPiece.isBefore
+                val firstIndex = pieces.indexOf(firstPiece)
+                val lastIndex = pieces.indexOf(lastPiece)
+                for (index in 0 until firstIndex) {
+                    val piece = pieces[index]
+                    if (piece.isCaret && !(leftSpacesBeforeCaret && piece.at == firstPiece.at)) caretAt[piece.at] = lineStart
+                }
+                if (leftCut != null) {
+                    append(" ".repeat(leftCut.column + leftCut.width - first), false, firstPiece.at)
+                    padPoints += firstPiece.at
+                }
+                for (index in 0 until firstIndex) {
+                    val piece = pieces[index]
+                    if (piece.isCaret && leftSpacesBeforeCaret && piece.at == firstPiece.at) caretAt[piece.at] = text.length
+                }
+                for (index in firstIndex..lastIndex) {
+                    val piece = pieces[index]
+                    when {
+                        piece.isCaret -> caretAt[piece.at] = text.length
+                        !isShown(piece) -> {}
+                        piece.isReal -> {
+                            // The offsets inside a character drawn as one, as an emoji and its tone
+                            for (inside in 1 until piece.text.length) caretAt[piece.at + inside] = text.length + inside
+                            append(piece.text, true, piece.at + piece.text.length)
+                        }
+                        else -> {
+                            append(piece.text, false, piece.at)
+                            padPoints += piece.at
+                        }
+                    }
+                }
+                val beforeRightSpaces = text.length
+                val rightAt = if (lastPiece.isReal) lastPiece.at + lastPiece.text.length else lastPiece.at
+                if (rightCut != null) {
+                    append(" ".repeat(last - rightCut.column), false, rightAt)
+                    padPoints += rightAt
+                }
+                for (at in rightStart + 1 until end) caretAt[at] = text.length
+                for (index in lastIndex + 1 until pieces.size) {
+                    val piece = pieces[index]
+                    if (piece.isCaret) caretAt[piece.at] = if (lastPiece.isReal && piece.at == rightAt) beforeRightSpaces else text.length
+                }
+            }
+
+            var offset = 0
+            while (offset <= note.length) {
+                val window = windows.firstOrNull { offset >= it.start && offset < it.end }
+                if (window != null) {
+                    var end = offset
+                    while (end < note.length && note[end] != '\n' && note[end] != '\r') end++
+                    windowLine(window, offset, minOf(end, window.end))
+                    offset = minOf(end, window.end)
+                    // The line's end is drawn after it
+                    if (offset == window.end) {
+                        caretAt[offset] = text.length
+                        if (offset < note.length) append(note[offset].toString(), true, offset + 1)
+                        offset++
+                        continue
+                    }
+                    caretAt[offset] = text.length
+                    append(note[offset].toString(), true, offset + 1)
+                    offset++
+                    continue
+                }
                 val pad = padAt[offset]
                 if (pad != null) {
-                    text.append(pad.before)
-                    repeat(pad.before.length) { real += false }
+                    append(pad.before, false, offset)
+                    padPoints += offset
                 }
                 caretAt[offset] = text.length
-                if (pad != null) {
-                    text.append(pad.after)
-                    repeat(pad.after.length) { real += false }
-                }
-                if (offset < note.length) {
-                    text.append(note[offset])
-                    real += true
-                }
+                if (pad != null) append(pad.after, false, offset)
+                if (offset < note.length) append(note[offset].toString(), true, offset + 1)
+                offset++
             }
             shown = text.toString()
             isReal = real.toBooleanArray()
-            realBefore = IntArray(shown.length + 1)
-            for (at in shown.indices) realBefore[at + 1] = realBefore[at] + if (isReal[at]) 1 else 0
+            noteBefore = before.toIntArray()
         }
 
         // The offset of the note a place shown stands for: the note's characters before it. In a pad
-        // that is the point the pad is at, so a click there lands beside its cell's text
-        fun toNote(place: Int) = realBefore[place]
+        // that is the point the pad is at, so a click there lands beside its cell's text; at a cut,
+        // the edge of what is shown
+        fun toNote(place: Int) = noteBefore[place]
     }
 
-    // The pads of the tables of a note that fit in the columns, as the editor finds and lines them up
-    private fun padsOf(note: String, columns: Int): List<NoteeShownPad> = buildList {
+    // The pads of the tables of a note that fit in the columns, as the editor finds and lines them
+    // up, and the tables that do not, cut at the columns the editor scrolled them to
+    private fun padsOf(note: String, columns: Int, wide: List<NoteeWideTable> = emptyList()): Pair<List<NoteeShownPad>, List<Window>> {
+        val pads = ArrayList<NoteeShownPad>()
+        val windows = ArrayList<Window>()
         for (table in noteeEditorTablesOf(note)) {
             val aligned = noteeAlignedTableOf(note.substring(table.start, table.end)) ?: continue
-            if (aligned.width > columns) continue
-            for (pad in aligned.pads) add(NoteeShownPad(table.start + pad.at, pad.before, pad.after))
+            val shifted = aligned.pads.map { NoteeShownPad(table.start + it.at, it.before, it.after) }
+            if (aligned.width > columns) {
+                val cut = wide.single { it.start == table.start }
+                windows += Window(table.start, table.end, shifted.associateBy { it.at }, cut.scroll, columns)
+            } else pads += shifted
         }
+        return pads to windows
     }
 
-    private fun check(round: String, note: String, columns: Int, shown: NoteeShownText?) {
-        val pads = padsOf(note, columns)
-        val reference = Reference(note, pads)
-        val padPoints = pads.map { it.at }.toSet()
+    private fun check(round: String, note: String, columns: Int, view: NoteeEditorShown) {
+        val shown = view.shown
+        val (pads, windows) = padsOf(note, columns, view.wideTables)
+        val reference = Reference(note, pads, windows)
         if (shown == null) {
             assertEquals(note, reference.shown, "$round: nothing padded, but the pads say\n${reference.shown}")
             return
         }
         assertEquals(note, shown.note, round)
         assertEquals(reference.shown, shown.text, "$round: the text shown")
-        // No character of the note hidden or moved: the text shown without its pads is the note,
-        // and a pad is spaces or dashes
-        assertEquals(note, shown.text.filterIndexed { at, _ -> reference.isReal[at] }, round)
+        // No character of the note moved, none hidden but those cut off: the text shown without its
+        // pads is the note without them, and a pad is spaces or dashes
+        assertEquals(note.filterIndexed { at, _ -> !reference.isHidden[at] }, shown.text.filterIndexed { at, _ -> reference.isReal[at] }, round)
         for (at in shown.text.indices) {
             if (!reference.isReal[at] && shown.text[at] != ' ' && shown.text[at] != '-') fail("$round: a pad holds « ${shown.text[at]} » at $at")
         }
-        // Every offset of the note: drawn where the pads say, and back exactly
+        // Every offset of the note: drawn where the pads say, and back exactly when it is shown
         for (offset in 0..note.length) {
             val at = shown.toShown(offset)
             if (at != reference.caretAt[offset]) fail("$round: offset $offset is drawn at $at, not ${reference.caretAt[offset]}\n${shown.text}")
-            if (shown.toNote(at) != offset) fail("$round: offset $offset does not come back from $at")
-            if (shown.hasPadAt(offset) != offset in padPoints) fail("$round: a pad at $offset is ${shown.hasPadAt(offset)}")
-            // A colour or a mark of one character covers that character and no pad
-            if (offset < note.length) {
+            if (offset !in reference.landsElsewhere && shown.toNote(at) != offset) fail("$round: offset $offset does not come back from $at\n${shown.text}")
+            if (shown.hasPadAt(offset) != offset in reference.padPoints) fail("$round: a pad at $offset is ${shown.hasPadAt(offset)}\n${shown.text}")
+            // A colour or a mark of one character shown covers that character and no pad
+            if (offset < note.length && !reference.isHidden[offset]) {
                 val start = shown.startToShown(offset)
                 val end = shown.endToShown(offset + 1)
                 assertTrue(start < end && end - start <= shown.shownLength, "$round: the character $offset is shown from $start to $end")
@@ -105,6 +255,9 @@ class NoteeEditorTablesPropertyTest {
         }
         for (offset in note.indices) if (note[offset] == '\n' && offset > 0 && note[offset - 1] == '\r' && shown.hasPadAt(offset)) fail("$round: a pad between \\r and \\n at $offset")
     }
+
+    private fun check(round: String, note: String, columns: Int, shown: NoteeShownText?) =
+        check(round, note, columns, NoteeTableAligner().viewOf(note, columns).let { NoteeEditorShown(shown, it.wideTables) })
 
     // ---- RANDOM NOTES ----
 
@@ -177,14 +330,85 @@ class NoteeEditorTablesPropertyTest {
     fun theWayBetweenANoteAndItsTablesShownIsExactOnRandomNotes() {
         val random = Random(2026_11_12)
         var padded = 0
+        var cut = 0
         repeat(3_000) { round ->
             val note = random.note()
-            val columns = if (random.nextInt(4) == 0) random.nextInt(4, 40) else 1_000
-            val shown = NoteeTableAligner().shownOf(note, columns)
-            check("round $round", note, columns, shown)
-            if (shown != null) padded++
+            val columns = if (random.nextInt(3) == 0) random.nextInt(4, 40) else 1_000
+            // Each table wider than that scrolled to a column, past its last one at times
+            val scrolls = HashMap<Int, Int>()
+            val view = NoteeTableAligner().viewOf(note, columns) { rank -> scrolls.getOrPut(rank) { if (random.nextBoolean()) 0 else random.nextInt(0, 60) } }
+            check("round $round", note, columns, view)
+            if (view.shown != null) padded++
+            cut += view.wideTables.count { it.scroll > 0 }
         }
         assertTrue(padded > 2_000, "only $padded notes padded")
+        assertTrue(cut > 300, "only $cut tables scrolled")
+    }
+
+    // The columns a line of the text shown takes up to a place in it, from the line's start: null
+    // inside a character drawn as one
+    private fun columnShown(text: String, place: Int): Int? {
+        var at = place
+        while (at > 0 && text[at - 1] != '\n' && text[at - 1] != '\r') at--
+        var column = 0
+        while (at < place) {
+            val length = noteeClusterLength(text, at)
+            if (at + length > place) return null
+            column += noteeDisplayWidth(text, at, at + length) ?: 1
+            at += length
+        }
+        return column
+    }
+
+    // The caret put anywhere in a table cut to the editor's width: the table scrolls so that the caret
+    // is drawn in the window, a few columns from an edge that has more beyond it, at the column of the
+    // table it is at; and every | of a row lined up stays above the same | of the other rows
+    @Test
+    fun theCaretInATableCutToTheWidthIsAlwaysDrawnInTheWindow() {
+        val random = Random(13_11)
+        var checked = 0
+        repeat(2_000) { round ->
+            val note = random.note()
+            val columns = random.nextInt(8, 40)
+            val aligner = NoteeTableAligner()
+            val scrolls = HashMap<Int, Int>()
+            val view = aligner.viewOf(note, columns) { rank -> scrolls.getOrPut(rank) { random.nextInt(0, 60) } }
+            for (table in view.wideTables) repeat(5) {
+                val caret = random.nextInt(table.start, table.end + 1)
+                // Never between a \r and its \n
+                if (caret > 0 && note[caret - 1] == '\r') return@repeat
+                val (rank, column) = aligner.columnOf(note, columns, emptyList(), caret) ?: fail("round $round: no column at $caret")
+                assertEquals(table.rank, rank)
+                val scroll = noteeScrollToShow(table.scroll, column, columns, table.width)
+                val after = aligner.viewOf(note, columns) { if (it == rank) scroll else scrolls[it] ?: 0 }
+                val shown = after.shown ?: fail("round $round: nothing shown")
+                val drawn = columnShown(shown.text, shown.toShown(caret)) ?: return@repeat
+                val name = "round $round, caret $caret at column $column of ${table.width}, window $scroll to ${scroll + columns}\n${shown.text}"
+                assertEquals(column - scroll, drawn, "$name: drawn at the wrong column")
+                assertTrue(drawn in 0..columns, "$name: drawn out of the window")
+                val margin = minOf(NOTEE_SCROLL_MARGIN, columns / 4)
+                if (scroll > 0) assertTrue(drawn >= margin, "$name: too near the left edge")
+                if (scroll < table.maxScroll) assertTrue(drawn <= columns - margin, "$name: too near the right edge")
+                checked++
+            }
+            // Each | of the lines lined up at the same column of the window as on the whole table
+            for (table in view.wideTables) {
+                val shown = view.shown!!
+                val lines = note.substring(table.start, table.end)
+                val aligned = noteeAlignedTableOf(lines) ?: continue
+                val whole = NoteeShownText(lines, aligned.pads).text.split('\n').map { it.removeSuffix("\r") }
+                val cutLines = shown.text.substring(shown.toShown(table.start).let { at -> var start = at; while (start > 0 && shown.text[start - 1] != '\n') start--; start }, shown.toShown(table.end))
+                    .split('\n').map { it.removeSuffix("\r") }
+                if (whole.size != cutLines.size) continue
+                whole.forEachIndexed { index, line ->
+                    val pipes = line.indices.filter { line[it] == '|' }.mapNotNull { at -> columnShown(line, at)?.minus(table.scroll) }.filter { it >= 0 && it < columns }
+                    val cutLine = cutLines[index]
+                    val cutPipes = cutLine.indices.filter { cutLine[it] == '|' }.mapNotNull { columnShown(cutLine, it) }
+                    assertEquals(pipes, cutPipes, "round $round, line $index: the | of\n$line\ncut at ${table.scroll} show as\n$cutLine")
+                }
+            }
+        }
+        assertTrue(checked > 1_000, "only $checked carets")
     }
 
     // ---- EDITS MADE THROUGH THE PLACES SHOWN ----
@@ -203,7 +427,7 @@ class NoteeEditorTablesPropertyTest {
             val aligner = NoteeTableAligner()
             repeat(20) { step ->
                 val shown = aligner.shownOf(note, 1_000) ?: NoteeShownText(note, emptyList())
-                val reference = Reference(note, padsOf(note, 1_000))
+                val reference = Reference(note, padsOf(note, 1_000).first)
                 val name = "round $round, step $step"
                 // A place shown, in a table more often than not
                 val tables = noteeEditorTablesOf(note)
