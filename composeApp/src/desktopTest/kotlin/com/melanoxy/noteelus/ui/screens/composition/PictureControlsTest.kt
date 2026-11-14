@@ -191,8 +191,9 @@ class PictureControlsTest {
 
     // ---- THE PILL ----
 
-    // A small picture keeps its pill beside it, level with its bottom: the picture stays seen, and
-    // the gap under it takes a click, which opens a line there and sizes nothing
+    // A small picture keeps its pill by its grip, on the grip's row (inside it when it holds it, else
+    // just past its corner), never under it: the gap under it takes a click, which opens a line there
+    // and sizes nothing
     @Test
     fun thePillOfASmallPictureIsBesideItAndTheGapUnderItIsFree() = runBlocking {
         val note = "Avant\n\n![a](q.png){w=33%}\n\nAprès"
@@ -208,7 +209,8 @@ class PictureControlsTest {
         }
         val pill = checkNotNull(scene.boundsOf(text(SMALL)))
         val medium = checkNotNull(scene.boundsOf(text(MEDIUM)))
-        assertTrue(pill.left >= picture.right - 1f, "the pill is right of the picture: $pill, the picture ends at ${picture.right}")
+        val grip = checkNotNull(scene.boundsOf(described(RESIZE)))
+        assertTrue(pill.top < grip.bottom && medium.bottom > grip.top, "the pill is on the grip's row: $pill, the grip at $grip")
         assertTrue(medium.bottom <= apres.top, "the pill is above « Après »: $medium, « Après » at ${apres.top}")
         // A click in the gap under the picture, right under where the pill would have been
         scene.clickAt(avant.left + 60f, apres.top - 3f)

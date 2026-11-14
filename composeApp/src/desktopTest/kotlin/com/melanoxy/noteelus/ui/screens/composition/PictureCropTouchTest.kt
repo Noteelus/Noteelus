@@ -25,6 +25,7 @@ import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_picture_options
 import noteelus.composeapp.generated.resources.composition_picture_small
+import noteelus.composeapp.generated.resources.composition_large_view
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
@@ -101,9 +102,18 @@ class PictureCropTouchTest {
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(value) == true
     }
 
+    // A tap on a picture opens it large (docs/design/pictures-large.md) and selects its block: Back
+    // closes the large view, and the block's controls show, as a tap showed them before
+    private suspend fun tapToSelect(at: Offset) {
+        scene.touch(listOf(at, at))
+        app.waitUntil("the tap opens the large view") { scene.renderFrame(); scene.boundsOf(described(LARGE)) != null }
+        scene.back()
+        app.waitUntil("Back closes it") { scene.renderFrame(); scene.boundsOf(described(LARGE)) == null }
+    }
+
     // Rogner from the « ··· » the tap of a finger on the picture shows, and the whole picture's box
     private suspend fun openCrop(): Rect {
-        scene.touch(listOf(Offset(200f, 100f), Offset(200f, 100f)))
+        tapToSelect(Offset(200f, 100f))
         app.waitUntil("the picture's « ··· » shows") { scene.renderFrame(); scene.boundsOf(described(OPTIONS)) != null }
         scene.clockMillis += 1_000
         scene.renderFrame()
@@ -132,7 +142,7 @@ class PictureCropTouchTest {
     @Test
     fun thePicturesButtonIsA44DpTarget() = runBlocking {
         openNote("![a](q.png)")
-        scene.touch(listOf(Offset(200f, 100f), Offset(200f, 100f)))
+        tapToSelect(Offset(200f, 100f))
         app.waitUntil("the picture's « ··· » shows") { scene.renderFrame(); scene.boundsOf(described(OPTIONS)) != null }
         scene.clockMillis += 1_000
         scene.renderFrame()
@@ -186,21 +196,25 @@ class PictureCropTouchTest {
         assertEquals(0, backsLeftToTheSystem.get(), "Back never left the app")
     }
 
-    // On a phone the size pill sits over the pictures: it takes the touches on what it shows and no
-    // more, so that a double tap on the picture just beside it frames the tile
+    // On a phone the size pill sits over the pictures when they are large enough for it: it takes the
+    // touches on what it shows and no more, so that a double tap on the picture just beside it frames
+    // the tile
     @Test
     fun aDoubleTapJustBesideThePillFramesTheTile() = runBlocking {
-        openNote("![a](q.png) ![b](r.png)")
-        scene.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
+        // Three, one large on top: a mosaic tall enough that the pill lies over its pictures
+        openNote("![a](q.png) ![b](r.png) ![c](q.png)")
+        tapToSelect(Offset(60f, 60f))
         app.waitUntil("the pill shows") { scene.renderFrame(); scene.boundsOf(text(SMALL)) != null }
         repeat(3) { scene.clockMillis += 1_000; app.settle(); scene.renderFrame() }
-        // The pill's left edge as drawn: the first pixel of the picture left of « Petit »
+        // The pill's left edge as drawn: the first pixel of a picture left of « Petit », the pill lying
+        // over the tiles by the grip at the mosaic's corner
         val small = checkNotNull(scene.boundsOf(text(SMALL)))
         val y = small.center.y.toInt()
         val frame = ImageIO.read(ByteArrayInputStream(scene.pngAtTheClock()))
+        fun isNear(rgb: Int, r: Int, g: Int, b: Int) = abs((rgb shr 16 and 0xFF) - r) + abs((rgb shr 8 and 0xFF) - g) + abs((rgb and 0xFF) - b) < 24
         val edge = (small.left.toInt() downTo 0).first { x ->
             val rgb = frame.getRGB(x, y)
-            abs((rgb shr 16 and 0xFF) - 40) + abs((rgb shr 8 and 0xFF) - 120) + abs((rgb and 0xFF) - 200) < 24
+            isNear(rgb, 40, 120, 200) || isNear(rgb, 200, 40, 40)
         }
         assertTrue(edge > 20, "the pill lies over the left picture, its edge at $edge")
         val beside = Offset(edge - 2f, y.toFloat())
@@ -224,6 +238,7 @@ class PictureCropTouchTest {
     private val FRAMED = words(Res.string.composition_frame_tile)
     private val APPLY = words(Res.string.composition_crop_apply)
     private val SMALL = words(Res.string.composition_picture_small)
+    private val LARGE = words(Res.string.composition_large_view)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
 }
