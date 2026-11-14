@@ -191,11 +191,10 @@ class PictureControlsTest {
 
     // ---- THE PILL ----
 
-    // A small picture keeps its pill by its grip, on the grip's row (inside it when it holds it, else
-    // just past its corner), never under it: the gap under it takes a click, which opens a line there
-    // and sizes nothing
+    // A small picture keeps its pill under it (never beside), aligned under its grip (or centred
+    // when narrower than the pill); the gap under the picture row still opens a line
     @Test
-    fun thePillOfASmallPictureIsBesideItAndTheGapUnderItIsFree() = runBlocking {
+    fun thePillOfASmallPictureIsUnderItAndTheGapBesideItIsFree() = runBlocking {
         val note = "Avant\n\n![a](q.png){w=33%}\n\nAprès"
         openNote(note)
         app.waitUntil("the pane shows « Après »") { scene.renderFrame(); scene.texts.any { it.first == "Après" } }
@@ -204,16 +203,15 @@ class PictureControlsTest {
         val apres = scene.texts.first { it.first == "Après" }.second
         hover(Offset(avant.left + 30f, (avant.bottom + apres.top) / 2))
         val picture = checkNotNull(scene.boundsOf(described(OPTIONS))).let { options ->
-            // The picture is the attachment's box: from the left of the pane's text to its « ··· »
             androidx.compose.ui.geometry.Rect(avant.left, avant.bottom, options.right, apres.top)
         }
         val pill = checkNotNull(scene.boundsOf(text(SMALL)))
-        val medium = checkNotNull(scene.boundsOf(text(MEDIUM)))
+        val large = checkNotNull(scene.boundsOf(text(LARGE)))
         val grip = checkNotNull(scene.boundsOf(described(RESIZE)))
-        assertTrue(pill.top < grip.bottom && medium.bottom > grip.top, "the pill is on the grip's row: $pill, the grip at $grip")
-        assertTrue(medium.bottom <= apres.top, "the pill is above « Après »: $medium, « Après » at ${apres.top}")
-        // A click in the gap under the picture, right under where the pill would have been
-        scene.clickAt(avant.left + 60f, apres.top - 3f)
+        assertTrue(pill.top >= grip.bottom, "the pill $pill sits under the grip $grip, never beside")
+        assertTrue(large.right <= picture.right + 16f, "the pill $pill/$large stays under the picture $picture")
+        // A click in the gap under the block beside the pill still opens a line there
+        scene.clickAt(large.right + 24f, apres.top - 3f)
         app.waitUntil("a line opened under the picture, the focus shows '${scene.focusedFieldText}'") { scene.renderFrame(); scene.focusedFieldText == "" }
         scene.typeText("Milieu")
         app.waitForEditorText("Avant\n\n![a](q.png){w=33%}\n\nMilieu\n\nAprès")
@@ -234,6 +232,23 @@ class PictureControlsTest {
         undo("![a](q.png){w=33%}")
         undo("![a](q.png){w=66%}")
         undo("![a](q.png)")
+    }
+
+    // Hovering and clicking a pill laid out under a small picture keeps working over the next block
+    @Test
+    fun hoveringAndClickingAPillUnderASmallPictureWorksOverTheNextBlock() = runBlocking {
+        openNote("![a](q.png){w=33%}\n\nAprès")
+        hover(Offset(100f, 60f))
+        val pill = checkNotNull(scene.boundsOf(text(LARGE)))
+        val apres = scene.texts.first { it.first == "Après" }.second
+        assertTrue(pill.bottom > apres.top - 16f, "the pill sits under the picture, towards the next block (${pill.top} vs ${apres.top})")
+        scene.hoverAt(pill.center.x, pill.center.y)
+        scene.renderFrame()
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        assertNotNull(scene.boundsOf(described(OPTIONS)), "the controls stay shown when moving to the pill below")
+        clickText(LARGE)
+        look("![a](q.png)\n\nAprès")
     }
 
     // Grand takes only w out: the other keys stay as typed

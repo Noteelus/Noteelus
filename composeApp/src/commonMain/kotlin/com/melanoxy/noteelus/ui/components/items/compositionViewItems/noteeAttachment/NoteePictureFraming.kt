@@ -265,3 +265,26 @@ internal fun noteeWindowPanned(window: NoteePictureCrop, dx: Float, dy: Float): 
 
 private fun NoteePictureCrop.isNear(other: NoteePictureCrop): Boolean =
     abs(left - other.left) < 0.0005f && abs(top - other.top) < 0.0005f && abs(width - other.width) < 0.0005f && abs(height - other.height) < 0.0005f
+
+// A double click on a tile frames its picture: read without taking anything, so that a click, a
+// drag or a right click goes on as without it
+internal fun Modifier.noteeDoubleClickFrames(controls: NoteePictureControls, index: Int): Modifier = pointerInput(controls, index) {
+    var lastUp = 0L
+    var lastAt = Offset.Unspecified
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type != PointerEventType.Release) continue
+            val change = event.changes.firstOrNull() ?: continue
+            val isNear = lastAt != Offset.Unspecified && (change.position - lastAt).getDistance() < viewConfiguration.touchSlop
+            val isSoon = change.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis
+            if (isNear && isSoon && controls.framing == null && controls.cropping == null && !controls.isMoving) {
+                controls.startFrame(index)
+                lastAt = Offset.Unspecified
+            } else {
+                lastUp = change.uptimeMillis
+                lastAt = change.position
+            }
+        }
+    }
+}

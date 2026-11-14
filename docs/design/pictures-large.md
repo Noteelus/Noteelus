@@ -1,31 +1,32 @@
 # Pictures, gifs and videos opened large; their own proportions; the pill of the sizes
 
-**Status: built on 13–14 November 2026. His two choices of 14 November are applied: the large view's backdrop is the theme's own (« 3-b »), and on a phone a tap shows the picture's controls with an « Agrandir » button among them that opens it large (« 4-b »).** His words, 13 November: « sur les images / gif / video un simple click devrait permettre d'ouvrir en grand l'image, pour le double click c'est bien le zoom mais on devrait pouvoir aussi respecter le ratio naturel du fichier aussi », then « parfois le menu se place mal aussi » with a screenshot of the size pill floating right of a gallery.
+**Status: built on 13–14 November 2026 and updated on the evening of 14 November.** His two earlier choices of 14 November are applied (the theme's backdrop « 3-b », and « Agrandir » after a phone tap « 4-b »). On 14 November evening he asked to undo opening on a single click and move opening to a long press (« je peux plus modifier le cadrage comme avant aussi, je pense c'était une mauvaise idée d'ouvrir le fichier d'un simple click, remet comme avant et met l'ouverture sur un appui long ») and never to place the size pill beside the picture.
 
 ## What the pointer and a finger did, and what they do now
 
-| | before | now |
+| | before 13 Nov | after 14 Nov evening |
 |---|---|---|
-| click on a picture alone, mouse (read-only included) | nothing (its `clickable` was wired to nothing) | **opens it large, at once** |
-| click on a tile of a mosaic, mouse | nothing | **opens it large, 300 ms later** (the double click's time) |
-| double click on a tile of a mosaic | « Cadrer » (framing in the tile) | the same, and never opens the large view |
-| double click on a picture alone, a gif alone, a video | nothing | the first click opens the large view (no framing there) |
-| click on a gif | nothing; its round button plays and pauses | opens it large; its button is unchanged |
-| click on a video's poster | nothing, but on the round mark in its middle (shown under the mouse), which plays in place | **opens it large**; the round mark and the bar's ▶ still play in place |
+| click on a picture alone, mouse (read-only included) | nothing | **nothing** (hovering shows the editable controls) |
+| click on a tile of a mosaic, mouse | nothing | **nothing**; waits for nothing and starts no timer |
+| double click on a tile of a mosaic | « Cadrer » (framing in the tile) | **the same, at once** (`noteeDoubleClickFrames`), and never opens the large view |
+| double click on a picture alone, a gif alone, a video | nothing | **nothing** |
+| click on a gif | nothing; its round button plays and pauses | **nothing**; its round button plays and pauses |
+| click on a video's poster | nothing, but on the round mark in its middle (shown under the mouse), which plays in place | **nothing**; the round mark and the bar's ▶ still play in place |
 | right click, the « ··· » | the picture's menu | unchanged |
-| a finger's tap on a picture (14 November, « 4-b ») | selects its block, its controls show | **as before** (the lot of 13 November opened it large instead): selects its block and shows its controls, the new round « Agrandir » button among them; it opens nothing |
-| a finger's tap on « Agrandir » | none | **opens it large**; Back closes it and the block is still selected, its controls there |
-| a finger's tap in a note that cannot change | nothing | nothing is selected there, so the tap shows « Agrandir » for 3 s, as it shows a gif's button; the button opens it |
-| a mouse over a picture | its « ··· », its pill and its grip | the same, and **no « Agrandir »**: the click opens it, and a button beside a click would say the same thing twice (the screen readers keep a click action on the picture) |
-| a finger's double tap on a tile | « Cadrer » | unchanged, never opens the large view |
-| a finger's long press | the picture's menu (or a move if the finger moves) | unchanged |
-| a press on the grip, the pill, the « ··· », a gif's button | theirs | theirs: a click on them opens nothing |
+| a finger's tap on a picture (14 November, « 4-b ») | selects its block, its controls show | **the same**: selects its block and shows its controls, « Agrandir » among them; opens nothing |
+| a finger's tap on « Agrandir » | none | **opens it large**; Back closes it and the block is still selected |
+| a finger's tap in a note that cannot change | nothing | shows « Agrandir » for 3 s, as it shows a gif's button; the button opens it |
+| a mouse over a picture | its « ··· », its pill and its grip | the same, and **no « Agrandir »** (screen readers keep `noteeOpensLargeForAccessibility`) |
+| a finger's double tap on a tile | « Cadrer » | **the same, at once**, never opens the large view |
+| long press without moving (mouse primary or finger) on a picture, a gif or a video's poster | menu on a finger (or move if moved) | **opens the large view when it lifts** (≥ `longPressTimeoutMillis`, ≤ `touchSlop`), and **opens no menu** (neither the picture's nor an enclosing section's) |
+| a finger's long press then a move (or mouse press then drag) | reorders or moves block | **reorders or moves** (`NoteePictureMove`), never opens the large view |
+| a press on the grip, the pill, the « ··· », a gif's button, a video's mark or bar, « Agrandir » | theirs | theirs: a long press on them never opens the large view |
 
-**Whose pane it is.** A finger's pane is the phone's, or the one a test draws as such (`isTouch` of the pane, which `CompositionScreen` now provides to all it holds, so a note that cannot change reads it too): there a tap is the selection's, and only the button opens. A mouse's pane (the Mac, Windows) opens on a click, as below. A finger on a mouse's pane (a Windows touch screen) is a click.
+**Whose pane it is.** A finger's pane is the phone's, or the one a test draws as such (`isTouch` of the pane, which `CompositionScreen` provides to all it holds, so a note that cannot change reads it too): there a single tap still selects the block and shows « Agrandir » (or shows it for 3 s when read-only). Opening on a long press uses the same rule for both a mouse and a finger.
 
-**Telling a click from a double click.** One reader on each picture, after what is inside it has taken its clicks (the « ··· », a gif's button, the grip, a video's mark), decides. A click is a press of the main button, or a finger, that lifts where it went down before a long press. Where a double click means something (a tile of a mosaic in a note that can change), the click waits the double-click time Compose gives (`doubleTapTimeoutMillis`, the same the framing reads): **300 ms** on the Mac and on Windows (Compose's desktop default, read in its code, with 500 ms for a long press), and on Android the system's double-tap time (`ViewConfiguration.getDoubleTapTimeout()`, 300 ms in Android's sources); a second press in that time cancels it, and the second release frames the tile. Everywhere else a click opens at once. Opening at once and letting the second click take over was ruled out: the large view covers the tile, so the second click could never reach the framing.
+**Long press, single click and double click.** Single clicks and single taps never wait for a double click and start no timer (`noteeLongPress` reads `PointerEventPass.Final`, fires only on lift after staying within `viewConfiguration.touchSlop` for at least `viewConfiguration.longPressTimeoutMillis` — 500 ms on desktop — consumes nothing, does no per-frame work while unpressed, and opens nothing while `controls.isBusy`). Opening on lift keeps a long press that turns into a drag from opening the large view, and keeps the pointer's release off the newly opened view where a click beside closes it. On mosaic tiles, `noteeDoubleClickFrames` is restored on `PointerEventPass.Initial` Release, unconsumed-agnostic, so a mouse double click or finger double tap inside `viewConfiguration.doubleTapTimeoutMillis` (300 ms on desktop in Compose) frames the tile at once; a `suppressedDown` flag shared across `NoteeItemMenu`, `PaneBlockControls` and `NoteePictureMove` keeps a still long press from opening any picture menu, item menu or enclosing section menu.
 
-**A video.** A click anywhere on its poster opens it large; the round mark in its middle and the bar's ▶ play it in place, as before. In the large view a click on the video plays or pauses it; the large view pauses the video it leaves (for the next one, or closed). It does not start a video by itself.
+**A video.** A long press anywhere on its poster (that does not start a drag) opens it large when it lifts; clicking its poster does nothing, while the round mark in its middle and the bar's ▶ still play in place (and on a touch read-only note, a tap on the poster shows « Agrandir » for 3 s). In the large view a click on the video plays or pauses it; the large view pauses the video it leaves (for the next one, or closed). It does not start a video by itself.
 
 ## The large view
 
@@ -39,7 +40,7 @@
 - **A video** shows its first picture with a round ▶, then plays there; under it a bar of the large view's look: ▶ or ❚❚, where it is and its length, and the system's player. One `video.Picture` at a time: the pane's card shows its first picture while the large view shows its video (on Android the surface goes to the view that shows it last, and a view that goes no longer takes it from the other).
 - **It writes nothing**: the note's text is byte for byte the same after opening and closing it (tested).
 - **It closes** at the app lock (it lives in the pane, under the lock: nothing of it is composed behind the lock screen, and it does not come back after the unlock), at the lock of any encrypted container (before its key goes), when another note opens, and when the note no longer holds what it shows. On a phone its window is kept secure while the app's is.
-- **A read-only note** (of a newer Notee) opens it too, at once (no framing there).
+- **A read-only note** (of a newer Notee) opens it on a long press (no framing there; on a touch pane a single tap still shows « Agrandir » for 3 s).
 - **Nothing is composed while it is closed**: an `if` in the pane, no composable per picture (`AppWorkMeasureTest`).
 
 | | light | dark |
@@ -64,7 +65,13 @@ A tap on a picture, a gif or a video's picture selects its block and shows what 
 
 **On a small picture where the controls barely fit**: a gif's play (top left), « Agrandir » and the « ··· » (top right) are three targets of 44 dp, so a tile needs about 128 dp across; the grip (bottom right) and the pill are on the other row. (1) **A tile too narrow for three discs with a gif's play** (a gif at a quarter of a phone's width) has the button on the **bottom row** instead, at the bottom left; (2) a gif's tile there that is also **lower than 84 dp** (two discs one above the other do not fit) has it **in the middle of its bottom edge**, between the grip and the corner, clear of the other three; (3) a picture with no play button narrower than about 84 dp (two discs side by side) has it at the bottom left, where the grip's target may cover part of it: the grip is drawn later and wins, which sizes the picture, and the pill is the way to make it bigger. A picture a few dp wide (w=5 % at the narrowest) has no room for any control. I did not hide the button on small tiles: a tap that opens nothing and a button that is not there were both worse.
 
-**Under a mouse** the button is never drawn (the lot's click opens; that was my advice and it is what is built). A touch pane read with a mouse (a tablet) shows the button with the controls while the pointer is over the picture.
+**A note that cannot change** (a newer Notee's) has no selection and no « ··· »: a tap shows « Agrandir » alone, for 3 seconds (every tap starts them again), as it shows a gif's button; it opens, a long press opens it too, and the editing controls are never there.
+
+**What a finger's long press no longer does** (14 November evening): it showed the picture's menu when it lifted. It opens the large view now, as the mouse's does, and no menu; the picture's menu is the « ··· » (a tap shows it) or, with a mouse, a right click. A long press then a move is still a move of the picture.
+
+**What the small pictures lose, and keep** (14 November evening): the pill of a picture narrower than about 380 dp now sits under it, over the gap between two blocks, never beside it; a click in that gap beside the pill still opens a line there (`PictureControlsTest`). A double click slower than the platform's 300 ms (the Mac's own double-click interval is longer) does not frame, as before the lot of 13 November; it opens nothing any more.
+
+**Under a mouse** the button is never drawn (the long press opens the large view). A touch pane read with a mouse (a tablet) shows the button with the controls while the pointer is over the picture.
 
 | a phone, a tap on | light | dark |
 |---|---|---|
@@ -72,9 +79,7 @@ A tap on a picture, a gif or a video's picture selects its block and shows what 
 | a small gif (play at the top left, then the button, then the « ··· ») | ![](pictures-large/phone-controls-gif-light.png) | ![](pictures-large/phone-controls-gif-dark.png) |
 | a video | ![](pictures-large/phone-controls-video-light.png) | ![](pictures-large/phone-controls-video-dark.png) |
 
-**A gif** (14 November, the owner's Pixel: a tap on the demo's tram gif had opened the large view, and its note said a touch pauses it): a tap on a gif on a phone shows its controls like any picture, it neither pauses nor opens it; its own round button, at the top left, plays and pauses it, and « Agrandir » next to it opens it (`PictureLargeViewTest`: the tap, then the gif's button, then « Agrandir »). On a mouse's pane the pointer over the gif shows its button, a click on the picture opens it large. The demo note's sentence (`lisbonne-programme.md`, French only: the demo has no English version) says so now: « son bouton rond le met en pause et le relance (au doigt, « Agrandir » à côté l'ouvre en grand ; à la souris, un clic dessus l'ouvre) ». The demo is only written on a fresh database: the owner's existing copy keeps the old sentence.
-
-**A note that cannot change** (a newer Notee's) has no selection and no « ··· »: a tap shows « Agrandir » alone, for 3 seconds (every tap starts them again), as it shows a gif's button; it opens, and the editing controls are never there.
+**A gif** (14 November, the owner's Pixel): a tap on a gif on a phone shows its controls like any picture, it neither pauses nor opens it; its own round button, at the top left, plays and pauses it, and « Agrandir » next to it opens it (`PictureLargeViewTest`: the tap, then the gif's button, then « Agrandir »). On a mouse's pane the pointer over the gif shows its button, a single click on the picture opens nothing, and a long press opens it large.
 
 ## The file's own proportions
 
@@ -82,7 +87,7 @@ Where a picture is cut today: a picture alone with no `{…}` is a 16:9 tile fil
 
 **`ratio=original`** (4.14, additive: an older app keeps it and ignores it with the warning dot): the file's own proportions, nothing cut but what `crop` says. On a picture alone it shows it whole; on a gallery it is read on the first picture, as `w` and `align`, and moves with it when the gallery is reordered. The gallery is then **rows as wide as it is, the pictures of a row as high as each other, each as wide as its proportions want**, two or three to a row (two on a phone), in the note's order, the number in each row chosen so that the rows' heights come nearest 38 % of the width (55 % on a phone). « Cadrer » still works in its tiles. A video ignores the key, with the dot: it always shows whole.
 
-**Offered** in the picture's menu (the « ··· », a right click, a long press): « Proportions d'origine » (« Original proportions ») on a gallery or on a picture alone in its 16:9 tile; then « Recadrer en mosaïque » (« Crop to a mosaic ») on a gallery, « Cadre 16:9 » (« 16:9 frame ») on a picture alone whose `{…}` held only it.
+**Offered** in the picture's menu (the « ··· », a right click): « Proportions d'origine » (« Original proportions ») on a gallery or on a picture alone in its 16:9 tile; then « Recadrer en mosaïque » (« Crop to a mosaic ») on a gallery, « Cadre 16:9 » (« 16:9 frame ») on a picture alone whose `{…}` held only it.
 
 | a row of three | light | dark |
 |---|---|---|
@@ -94,42 +99,47 @@ Where a picture is cut today: a picture alone with no `{…}` is a 16:9 tile fil
 
 ## The pill of the sizes
 
-**The old rule** (`besideThePictures`): on a computer, beside the pictures' box on its right where the pane had room for it, else on its left, else inside its bottom edge, centred, clear of the grip; on a phone always inside, centred, over the grip on a narrow picture. The box was a gallery's whole mosaic and a video's whole card with its bar, so the pill floated beside any gallery or video narrower than the pane (the owner's screenshot), or covered a video's ▶; nothing kept it in the window.
+**The old rule** (`besideThePictures`, and the first `noteePillPlace` with `beside`): on a computer, the pill floated beside a narrow gallery or picture where the pane had room for it; `noteePillPlace` first kept a `beside` step past the grip's corner before going under. **The owner asked that the pill never sit beside the picture.**
 
-**The new rule** (`noteePillPlace`, a pure function read on the layout only, so the pill never moves as the pointer goes from the grip to it), tied to the grip at the picture's corner (a video's picture, over its bar), the first that fits:
+**The new rule** (`noteePillPlace`, a pure function read on the layout only, so the pill never moves as the pointer goes from the grip to it), tied to the grip at the picture's corner (a video's picture, over its bar), the first that fits — **and never beside the picture**:
 
 1. inside the picture, on the grip's row, just inside it, when the picture is large enough: the pill covers at most half its width (three quarters with a finger) and 40 % of its height. **With a finger the picture is the tile of the mosaic that holds the grip**, so the pill never covers the picture beside it (14 November, the owner's Pixel: two pictures in a row, the left one long pressed, Back, and the pill lay over the right one, so that a tap meant for that picture landed on the pill; a tile of a phone's row is about 200 dp wide and the pill 191, so it goes under the row);
-2. just past the grip's corner, on the same row, when the pane has room there;
-3. under the picture (under a video's bar), its end under the grip's;
-4. above it, the same way;
-5. on the row over the grip, for a picture as tall as the window and narrower than the pill;
-6. else inside, kept in the window (5 and 6 are for a picture as tall as the window: they may cover a neighbouring tile there, since nothing else fits).
+2. under the picture (`outer.bottom + gap`, under a video's bar): **centred horizontally on the picture** (clamped to the pane) when the picture is narrower than the pill, else aligned with its end under the grip's end (clamped to the pane);
+3. above it (`outer.top - gap - height`), the same horizontal rule;
+4. on the row over the grip (`grip.top - gap - height`), the same horizontal rule, for a picture as tall as the window;
+5. else inside, on the grip's row, just left of the grip (right of it for a grip at the bottom left), kept in the window (4 and 5 are for a picture as tall as the window: they may cover a neighbouring tile there, since nothing else fits).
 
-Never over a tile's « ··· », a gif's button, a finger's « Agrandir » or a video's mark, never over the grip, never past the pane's sides nor the window's top and bottom. It settles the backlog's finding of 13 November: a small gif on a phone has its pill under it, no longer over it. **A change to see on a phone**: a gallery too low for the pill (two pictures side by side on a phone are about 90 dp high) now has its pill under it, where it covered the pictures before; the test of 12 November (a double tap just beside the pill frames the tile) now runs on a gallery of three, tall enough to hold its pill.
+Never beside the picture, never over a tile's « ··· », a gif's button, a finger's « Agrandir » or a video's mark, never over the grip, never past the pane's sides nor the window's top and bottom. It settles the backlog's finding of 13 November: a small gif on a phone has its pill under it, no longer over it nor beside it. **A change to see on a phone**: a gallery too low for the pill (two pictures side by side on a phone are about 90 dp high) now has its pill under it, where it covered the pictures before; the test of 12 November (a double tap just beside the pill frames the tile) now runs on a gallery of three, tall enough to hold its pill.
 
 | | light | dark |
 |---|---|---|
 | a picture across the pane | ![](pictures-large/pill-alone-wide-light.png) | ![](pictures-large/pill-alone-wide-dark.png) |
 | two thirds | ![](pictures-large/pill-alone-two-thirds-light.png) | ![](pictures-large/pill-alone-two-thirds-dark.png) |
-| a third: past the corner | ![](pictures-large/pill-alone-third-light.png) | ![](pictures-large/pill-alone-third-dark.png) |
-| a gallery of half the pane, with room beside it (the owner's case) | ![](pictures-large/pill-gallery-half-light.png) | ![](pictures-large/pill-gallery-half-dark.png) |
+| a third: under the corner, never beside | ![](pictures-large/pill-alone-third-light.png) | ![](pictures-large/pill-alone-third-dark.png) |
+| a gallery of half the pane: inside on the grip's row | ![](pictures-large/pill-gallery-half-light.png) | ![](pictures-large/pill-gallery-half-dark.png) |
 | held to the right, at the pane's edge | ![](pictures-large/pill-right-edge-light.png) | ![](pictures-large/pill-right-edge-dark.png) |
-| at the window's bottom | ![](pictures-large/pill-window-bottom-light.png) | ![](pictures-large/pill-window-bottom-dark.png) |
-| a narrow pane | ![](pictures-large/pill-narrow-pane-light.png) | ![](pictures-large/pill-narrow-pane-dark.png) |
+| at the window's bottom: above it | ![](pictures-large/pill-window-bottom-light.png) | ![](pictures-large/pill-window-bottom-dark.png) |
+| a narrow pane: under the picture | ![](pictures-large/pill-narrow-pane-light.png) | ![](pictures-large/pill-narrow-pane-dark.png) |
 | a video, over its bar | ![](pictures-large/pill-video-light.png) | ![](pictures-large/pill-video-dark.png) |
 | a gif | ![](pictures-large/pill-gif-light.png) | ![](pictures-large/pill-gif-dark.png) |
-| a phone, two in a row, the left long pressed, Back: under the row, not over the right picture | ![](pictures-large/pill-phone-two-in-a-row-light.png) | ![](pictures-large/pill-phone-two-in-a-row-dark.png) |
+| narrow tall picture, centred under it (desktop) | ![](pictures-large/pill-place-narrow-desktop-light.png) | ![](pictures-large/pill-place-narrow-desktop-dark.png) |
+| narrow tall picture, centred under it (phone) | ![](pictures-large/pill-place-narrow-phone-light.png) | ![](pictures-large/pill-place-narrow-phone-dark.png) |
+| tall picture filling window height: over the grip (desktop) | ![](pictures-large/pill-place-tall-desktop-light.png) | ![](pictures-large/pill-place-tall-desktop-dark.png) |
+| tall picture filling window height: over the grip (phone) | ![](pictures-large/pill-place-tall-phone-light.png) | ![](pictures-large/pill-place-tall-phone-dark.png) |
+| narrow picture aligned right at pane's edge: under it (desktop) | ![](pictures-large/pill-place-edge-desktop-light.png) | ![](pictures-large/pill-place-edge-desktop-dark.png) |
+| narrow picture aligned right at pane's edge: under it (phone) | ![](pictures-large/pill-place-edge-phone-light.png) | ![](pictures-large/pill-place-edge-phone-dark.png) |
+| a phone, two in a row, the left one tapped (14 November it was a long press and Back, which now opens the large view): under the row, not over the right picture | ![](pictures-large/pill-phone-two-in-a-row-light.png) | ![](pictures-large/pill-phone-two-in-a-row-dark.png) |
 | a phone, three in a row, the same | ![](pictures-large/pill-phone-three-in-a-row-light.png) | ![](pictures-large/pill-phone-three-in-a-row-dark.png) |
 | a phone, a picture across, after a tap (« Agrandir » left of the « ··· ») | ![](pictures-large/pill-phone-wide-light.png) | ![](pictures-large/pill-phone-wide-dark.png) |
-| a phone, a small gif, after a tap: the pill past its corner | ![](pictures-large/pill-phone-small-gif-light.png) | ![](pictures-large/pill-phone-small-gif-dark.png) |
+| a phone, a small gif, after a tap: the pill under it | ![](pictures-large/pill-phone-small-gif-light.png) | ![](pictures-large/pill-phone-small-gif-dark.png) |
 
-Tested by `NoteePillPlaceTest` (over 6 000 generated panes, the neighbouring tile counted for a finger, and one case per width from 360 to 430 dp with rows of two and three tiles) and, on the real pane, by `PictureLargeViewTest` (the long press and Back of the owner's flow, two and three in a row, 411 dp) and `PictureCropTouchTest` (a double tap just above the pill frames the tile; it had been written for the pill lying over the tiles). Pictures by `PicturesLargePicturesTest`, written here.
+Tested by `NoteePillPlaceTest` (over 6 000 generated panes, checking the pill never sits beside the picture, is centred when the picture is narrower, covers no control and stays tied to the grip, including widths from 360 to 430 dp with rows of two and three tiles) and, on the real pane, by `PillPlacePicturesTest`, `PictureControlsTest`, `PictureLargeViewTest` (including single clicks opening nothing, long presses opening on lift with no menu, and read-only), `PictureFrameTest`, `PictureCropTest` and `PictureCropTouchTest`. Pictures by `PicturesLargePicturesTest` and `PillPlacePicturesTest`, written here.
 
 ## His choices, and what is left
 
 **Answered on 14 November**
 1. **The look**: « 3-b », the theme's own backdrop with the pane's round controls. Built; the near-black variant is removed.
-2. **A phone's tap**: « 4-b », it shows the controls as before and a button among them opens the large view. Built; the mouse keeps its click.
+2. **A phone's tap / evening change**: « 4-b » keeps a finger's single tap selecting the block with « Agrandir »; opening the large view now happens on a long press (on release, no menu) on both mouse and touch, single clicks open nothing, and the size pill never sits beside the picture.
 
 **Still his**
 3. **A video opened large** does not start by itself, and is paused when the view leaves it. Keep, or play at once?

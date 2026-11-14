@@ -34,15 +34,20 @@ import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
+import androidx.compose.ui.text.TextRange
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_crop_frame
 import noteelus.composeapp.generated.resources.composition_frame_tile
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.composition_large_view
+import noteelus.composeapp.generated.resources.composition_menu_crop
+import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.composition_menu_rotate
+import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_picture_large
 import noteelus.composeapp.generated.resources.composition_picture_medium
 import noteelus.composeapp.generated.resources.composition_picture_open_large
@@ -68,11 +73,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-// The large view of the pane's pictures, gifs and videos (docs/design/pictures-large.md): a click
-// opens it, a double click on a mosaic's tile frames it and never opens it, Esc, Back, a click beside
-// and the close button close it, ← and → go through the note's in its order, and it closes at the
-// lock of a container. On a finger's pane a tap shows the controls and opens nothing, and the
-// « Agrandir » button among them opens it. The note's text is never touched. Real pictures decoded by Coil, the whole pane
+// The large view of the pane's pictures, gifs and videos (docs/design/pictures-large.md): a single
+// click opens nothing, a long press opens it on lift with no menu, a double click on a mosaic's
+// tile frames it and never opens it, Esc, Back, a click beside and the close button close it, ← and
+// → go through the note's in its order, and it closes at the lock of a container. On a finger's
+// pane a tap shows the controls and opens nothing, and « Agrandir » or a long press opens it.
+// The note's text is never touched. Real pictures decoded by Coil, the whole pane
 class PictureLargeViewTest {
 
     private val app = EditorTestApp(withVault = true)
@@ -142,6 +148,12 @@ class PictureLargeViewTest {
     private suspend fun TestScene.waitLarge(what: String = "the large view opens") = app.waitUntil(what) { isLarge() }
     private suspend fun TestScene.waitClosed(what: String = "the large view closes") = app.waitUntil(what) { !isLarge() }
 
+    private suspend fun TestScene.openLarge(at: Offset) {
+        longPressAt(at.x, at.y)
+        waitLarge()
+        assertEquals(1, popupCount, "only the large view popup is open, no menu")
+    }
+
     // Past the double click's time, real time: what waits for it has had all of it
     private fun TestScene.pastTheDoubleClick() {
         repeat(6) { renderFrame(); Thread.sleep(100) }
@@ -152,17 +164,20 @@ class PictureLargeViewTest {
     // Inside the picture at the top of the pane, a 16:9 tile across it or the left tile of two
     private val onThePicture = Offset(200f, 120f)
 
-    // ---- A CLICK OPENS, ESC CLOSES ----
+    // ---- A CLICK OPENS NOTHING; A LONG PRESS OPENS, ESC CLOSES ----
 
     @Test
-    fun aClickOnAPictureOpensItLargeAtOnceAndEscClosesItTheNoteUntouched() = runBlocking {
+    fun aSingleClickOpensNothingAndALongPressOpensLargeViewAndEscClosesIt() = runBlocking {
         val note = "Avant\n\n![Le reçu](q.png)\n\nAprès"
         val screen = scene()
         openNote(note)
         val avant = screen.texts.first { it.first == "Avant" }.second
-        screen.clickAt(300f, avant.bottom + 100f)
-        // No double click on a picture alone: it opens in the same frame
-        assertTrue(screen.isLarge(), "the large view opens at once on a picture alone")
+        val target = Offset(300f, avant.bottom + 100f)
+        screen.clickAt(target.x, target.y)
+        Thread.sleep(700)
+        assertFalse(screen.isLarge(), "a single click on a picture alone never opens the large view")
+        assertEquals(0, screen.popupCount, "no menu opens on a single click")
+        screen.openLarge(target)
         assertNotNull(screen.boundsOf(text("Le reçu")), "the legend shows under it")
         screen.pressKey(Key.Escape)
         screen.waitClosed()
@@ -174,8 +189,7 @@ class PictureLargeViewTest {
     fun aClickBesideThePictureAndTheCloseButtonCloseIt() = runBlocking {
         val screen = scene()
         openNote("![a](q.png)")
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        screen.openLarge(onThePicture)
         // A click on the picture itself keeps it
         screen.clickAt(400f, 300f)
         screen.pastTheDoubleClick()
@@ -183,12 +197,10 @@ class PictureLargeViewTest {
         // Beside it, in the scrim at the left
         screen.clickAt(30f, 300f)
         screen.waitClosed("a click beside the picture closes it")
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        screen.openLarge(onThePicture)
         screen.clickOn(described(CLOSE))
         screen.waitClosed("the close button closes it")
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        screen.openLarge(onThePicture)
         screen.back()
         screen.waitClosed("Back closes it")
     }
@@ -208,13 +220,14 @@ class PictureLargeViewTest {
     }
 
     @Test
-    fun aClickOnATileOpensOnlyOnceTheDoubleClickTimeIsOver() = runBlocking {
+    fun aSingleClickOnATileOpensNothingEvenAfter700Ms() = runBlocking {
         val screen = scene()
         openNote("![a](q.png) ![b](r.png)")
         screen.clickAt(onThePicture.x, onThePicture.y)
-        assertFalse(screen.isLarge(), "a click on a tile waits for a second click")
-        screen.waitLarge("then it opens")
+        Thread.sleep(700)
+        assertFalse(screen.isLarge(), "a single click on a tile opens nothing even after 700 ms")
         assertNull(screen.boundsOf(described(FRAMED)), "and frames nothing")
+        assertEquals(0, screen.popupCount, "and opens no menu")
     }
 
     // ---- ← AND → ----
@@ -224,8 +237,7 @@ class PictureLargeViewTest {
         val note = "![un](q.png)\n\nTexte\n\n![deux](r.png) ![trois](q.png)\n\n![quatre](v.mp4)\n\n:::details Plus\n![cinq](r.png)\n:::"
         val screen = scene()
         openNote(note)
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        screen.openLarge(onThePicture)
         assertNotNull(screen.boundsOf(text("1 / 5")))
         assertNull(screen.boundsOf(described(PREVIOUS)), "no arrow before the first")
         val order = mutableListOf<String>()
@@ -251,7 +263,7 @@ class PictureLargeViewTest {
     // ---- A VIDEO ----
 
     @Test
-    fun aClickOnAVideosPictureOpensItLargeItsMarkPlaysInPlaceAndTheLargeViewPausesWhatItLeaves() = runBlocking {
+    fun aLongPressOnAVideosPictureOpensItLargeItsMarkPlaysInPlaceAndTheLargeViewPausesWhatItLeaves() = runBlocking {
         val screen = scene()
         openNote("![film](v.mp4)\n\n![b](r.png)")
         screen.hoverAt(onThePicture.x, onThePicture.y)
@@ -262,15 +274,19 @@ class PictureLargeViewTest {
         val options = assertNotNull(screen.boundsOf(described(OPTIONS)))
         val bar = screen.allBoundsOf(described(PLAY)).maxBy { it.top }
         val centre = Offset((bar.left + options.right + 8f) / 2, (options.top - 8f + bar.top) / 2)
+        // A click on its poster opens nothing
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        Thread.sleep(700)
+        assertFalse(screen.isLarge(), "a click on the video's poster opens nothing")
+        assertEquals(0, screen.popupCount, "and opens no menu")
         // The round mark in its middle plays it in the pane, as before, and opens nothing
         screen.clickAt(centre.x, centre.y)
         app.waitUntil("the mark plays it in the pane") { app.videoPlayer.loaded.any { it.isPlaying } }
         screen.pastTheDoubleClick()
         assertFalse(screen.isLarge(), "the mark plays in place")
         app.videoPlayer.loaded.forEach { it.pause() }
-        // Anywhere else on its picture, it opens large
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge("a click on the video's picture opens it large")
+        // A long press anywhere else on its poster opens it large, with no menu
+        screen.openLarge(onThePicture)
         // There a click on it plays it, and going to the next pauses it
         screen.clickAt(400f, 250f)
         app.waitUntil("a click on the video in the large view plays it") { app.videoPlayer.loaded.any { it.isPlaying } }
@@ -285,8 +301,7 @@ class PictureLargeViewTest {
         val note = "![film](v.mp4)\n\nTexte"
         val screen = scene()
         openNote(note)
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        screen.openLarge(onThePicture)
         screen.clickAt(400f, 250f)
         app.waitUntil("it plays in the large view") { app.videoPlayer.loaded.any { it.isPlaying } }
         app.type("$note encore")
@@ -329,8 +344,7 @@ class PictureLargeViewTest {
             }.also { scene = it }
             openNote("![g](anim.gif)")
             app.waitUntil("the pane's gif plays") { screen.clockMillis += 50; screen.renderFrame(); opened.get() == 1 }
-            screen.clickAt(onThePicture.x, onThePicture.y)
-            screen.waitLarge()
+            screen.openLarge(onThePicture)
             app.waitUntil("the pane's gif is closed and the large view's opened") { screen.clockMillis += 50; screen.renderFrame(); closed.get() == 1 && opened.get() == 2 }
             shown.clear()
             app.waitUntil("its frames follow each other in the large view: $shown") { screen.clockMillis += 50; screen.renderFrame(); shown.toSet().size >= 2 }
@@ -350,8 +364,10 @@ class PictureLargeViewTest {
         val screen = scene()
         openNote(note)
         screen.clickAt(onThePicture.x, onThePicture.y)
-        // No framing in a read-only note: a click opens at once
-        assertTrue(screen.isLarge(), "a read-only note's picture opens at once")
+        Thread.sleep(700)
+        assertFalse(screen.isLarge(), "a single click on a read-only picture opens nothing")
+        assertEquals(0, screen.popupCount, "and opens no menu")
+        screen.openLarge(onThePicture)
         screen.pressKey(Key.Escape)
         screen.waitClosed()
         assertEquals(note, noteText)
@@ -427,7 +443,7 @@ class PictureLargeViewTest {
     }
 
     @Test
-    fun onAPhoneADoubleTapFramesATileAndALongPressOpensTheMenuNeitherOpensLarge() = runBlocking {
+    fun onAPhoneADoubleTapFramesATileAndALongPressOpensTheLargeViewWithNoMenu() = runBlocking {
         val screen = scene(width = 400, isTouch = true)
         openNote("![a](q.png) ![b](r.png)")
         screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
@@ -438,12 +454,12 @@ class PictureLargeViewTest {
         screen.pressKey(Key.Escape)
         screen.renderFrame()
         screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)), isLongPress = true)
-        app.waitUntil("a long press opens the picture's menu") { screen.renderFrame(); screen.boundsOf(text(ROTATE)) != null }
-        screen.pastTheDoubleClick()
-        assertFalse(screen.isLarge(), "a long press never opens the large view")
+        screen.waitLarge("a finger's long press opens the large view")
+        assertNull(screen.boundsOf(text(ROTATE)), "no picture menu after a long press")
+        assertEquals(1, screen.popupCount, "only the large view popup, no menu open after a long press")
     }
 
-    // A mouse's pane: the click opens it, and the button is never there, hovered or not
+    // A mouse's pane: a long press opens it, and the button is never there, hovered or not
     @Test
     fun aMouseNeverShowsTheOpenButton() = runBlocking {
         val screen = scene()
@@ -451,12 +467,12 @@ class PictureLargeViewTest {
         screen.hoverAt(onThePicture.x, onThePicture.y)
         screen.waitShown("the « ··· »", OPTIONS)
         repeat(5) { screen.clockMillis += 200; screen.renderFrame() }
-        assertNull(screen.boundsOf(described(OPEN)), "a click opens it: no button under a mouse")
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        assertNull(screen.boundsOf(described(OPEN)), "a long press opens it: no button under a mouse")
+        screen.openLarge(onThePicture)
     }
 
-    // A note that cannot change: no selection, no controls; a tap shows « Agrandir » for a moment, which opens
+    // A note that cannot change: no selection, no controls; a tap shows « Agrandir » for a moment,
+    // and a long press opens it directly too
     @Test
     fun aReadOnlyNoteOnAPhoneShowsOnlyTheOpenButtonAfterATap() = runBlocking {
         val note = "::notee{v=2}\n\n![a](q.png) ![b](r.png)"
@@ -475,6 +491,13 @@ class PictureLargeViewTest {
         screen.waitClosed()
         // It goes by itself
         app.waitUntil("the button goes after a moment") { screen.clockMillis += 500; screen.renderFrame(); screen.boundsOf(described(OPEN)) == null }
+        val target = assertNotNull(screen.boxOf(RED)).center
+        screen.touch(listOf(target, target), isLongPress = true)
+        screen.waitLarge("a finger's long press opens a read-only picture too")
+        assertEquals(1, screen.popupCount, "only the large view popup, no block menu on a read-only picture's long press")
+        screen.back()
+        screen.waitClosed()
+        assertEquals(0, screen.popupCount, "no menu lingering after closing large view")
         assertEquals(note, noteText)
     }
 
@@ -501,8 +524,8 @@ class PictureLargeViewTest {
         }
     }
 
-    // The owner's phone, 14 November, two pictures in a row: the left one long pressed, Back, and the pill
-    // was drawn over the right picture. It is inside the tile of its grip, or outside the mosaic
+    // The owner's phone, 14 November, two pictures in a row: tapped to show the controls, the pill
+    // is inside the tile of its grip, or outside the mosaic, never over the picture beside
     @Test
     fun onAPhoneThePillNeverCoversThePictureBesideTheOneItSizes() = runBlocking {
         val green = 0x28AA3C
@@ -510,11 +533,9 @@ class PictureLargeViewTest {
             val screen = scene(width = 411, isTouch = true)
             openNote(note)
             val tiles = colours.map { assertNotNull(screen.boxOf(it), "the tile of $it") }
-            val long = tiles.first().center
-            screen.touch(listOf(long, long), isLongPress = true)
-            app.waitUntil("a long press opens the picture's menu") { screen.renderFrame(); screen.boundsOf(text(ROTATE)) != null }
-            screen.back()
-            app.waitUntil("Back closes it and the pill shows") { screen.clockMillis += 100; screen.renderFrame(); screen.boundsOf(text(ROTATE)) == null && screen.boundsOf(text(SMALL)) != null }
+            val tap = tiles.first().center
+            screen.touch(listOf(tap, tap))
+            app.waitUntil("the pill shows") { screen.clockMillis += 100; screen.renderFrame(); screen.boundsOf(text(SMALL)) != null }
             repeat(3) { screen.clockMillis += 500; screen.renderFrame() }
             val words = listOf(SMALL, MEDIUM, LARGE_SIZE).map { assertNotNull(screen.boundsOf(text(it)), "the pill's $it") }
             val card = words.reduce { all, it -> Rect(minOf(all.left, it.left), minOf(all.top, it.top), maxOf(all.right, it.right), maxOf(all.bottom, it.bottom)) }
@@ -600,8 +621,7 @@ class PictureLargeViewTest {
         vault.encrypt(coffre, "pain-et-lait".toCharArray())
         val screen = scene()
         openNote("![a](q.png)")
-        screen.clickAt(onThePicture.x, onThePicture.y)
-        screen.waitLarge()
+        screen.openLarge(onThePicture)
         vault.lock(coffre)
         screen.waitClosed("the lock of a container closes the large view")
         assertEquals(0, screen.allBoundsOf(described(LARGE)).size)
@@ -679,7 +699,7 @@ class PictureLargeViewTest {
                 app.waitUntil("the pane shows the paragraph", 10_000) { screen.renderFrame(); screen.texts.any { it.first == "Avant" } }
                 repeat(3) { app.settle(); screen.renderFrame(); Thread.sleep(100) }
                 val avant = screen.texts.last { it.first == "Avant" }.second
-                screen.clickAt(avant.left + 60f, avant.bottom + 60f)
+                screen.longPressAt(avant.left + 60f, avant.bottom + 60f)
                 app.waitUntil("the large view shows the legend") { screen.renderFrame(); holding(LARGE) > 0 && screen.texts.any { it.first == secret } }
                 lock.lock()
                 app.waitUntil("the lock screen", 10_000) { screen.renderFrame(); holding(LARGE) == 0 }
@@ -698,8 +718,217 @@ class PictureLargeViewTest {
         }
     }
 
+    // ---- THE PROBE & THE LONG PRESS ----
+
+    // Probe of the old .clickable: a single click on a picture alone or on a tile opens nothing
+    // even after 700 ms, leaves no menu, opens no paragraph, keeps text/caret focus and selection
+    @Test
+    fun aSingleClickProbeDoesNotSelectBlockMoveCaretOrChangeControls() = runBlocking {
+        val note = "Avant\n\n![a](q.png)\n\nAprès"
+        val screen = scene()
+        openNote(note)
+        val avant = screen.texts.first { it.first == "Avant" }.second
+        screen.clickAt(avant.center.x, avant.center.y)
+        app.waitUntil("Avant has the focus") { screen.renderFrame(); screen.focusedFieldText == "Avant" }
+        screen.selectInFocusedField(2, 2)
+        assertEquals(TextRange(2, 2), screen.focusedFieldSelection)
+        val redBox = assertNotNull(screen.boxOf(RED))
+        screen.clickAt(redBox.center.x, redBox.center.y)
+        Thread.sleep(700)
+        screen.renderFrame()
+        assertFalse(screen.isLarge(), "a single click on a picture alone opens nothing even after 700 ms")
+        assertEquals(0, screen.popupCount, "no menu opens on click")
+        assertNull(screen.boundsOf(described(OPEN)), "no Agrandir button under the mouse")
+        assertNull(app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value, "no line opened")
+        assertEquals("Avant", screen.focusedFieldText, "focus stayed in Avant: now '${screen.focusedFieldText}'")
+        assertEquals(TextRange(2, 2), screen.focusedFieldSelection, "caret stayed at (2, 2): now '${screen.focusedFieldSelection}'")
+        assertEquals(note, noteText)
+    }
+
+    // Both mouse and finger: the large view opens on lift (not while held past 500 ms), and no
+    // picture menu, item menu, or section menu opens with it, including inside :::details
+    @Test
+    fun aMouseAndFingerLongPressOpensOnlyWhenItLiftsAndOpensNoMenuEvenInsideDetails() = runBlocking {
+        for (note in listOf("![a](q.png)", "![a](q.png) ![b](r.png)", ":::details Plus\n![a](q.png)\n:::")) {
+            val desktop = scene()
+            openNote(note)
+            val target = assertNotNull(desktop.boxOf(RED)).center
+            desktop.press(target)
+            Thread.sleep(800)
+            assertFalse(desktop.isLarge(), "mouse held 800 ms must not open large before lift: $note")
+            assertEquals(0, desktop.popupCount, "no menu while mouse held on $note: ${desktop.popupTexts}")
+            desktop.release(target)
+            desktop.waitLarge("mouse lift opens large: $note")
+            assertEquals(1, desktop.popupCount, "only the large view popup, no menu after mouse long press on $note: ${desktop.popupTexts}")
+            assertNull(desktop.boundsOf(text(EDIT_IN_EDITOR)), "no block menu on $note")
+            desktop.pressKey(Key.Escape)
+            desktop.waitClosed()
+            assertEquals(0, desktop.popupCount, "no menu behind large view on $note")
+            desktop.close()
+            scene = null
+
+            val phone = scene(width = 400, isTouch = true)
+            openNote(note)
+            val finger = assertNotNull(phone.boxOf(RED)).center
+            phone.touchDown(finger, isLongPress = true)
+            assertFalse(phone.isLarge(), "finger held 800 ms must not open large before lift: $note")
+            assertEquals(0, phone.popupCount, "no menu while finger held on $note: ${phone.popupTexts}")
+            phone.touchUp(finger)
+            phone.waitLarge("finger lift opens large: $note")
+            assertEquals(1, phone.popupCount, "only the large view popup, no menu after finger long press on $note: ${phone.popupTexts}")
+            phone.back()
+            phone.waitClosed()
+            assertEquals(0, phone.popupCount, "no menu behind large view on finger $note")
+            phone.renderFrame()
+            assertNull(phone.boundsOf(described(OPTIONS)), "long press leaves no picture controls open: $note")
+            assertNull(phone.boundsOf(described(MOVE)), "long press leaves no block drag handle open: $note")
+            phone.close()
+            scene = null
+        }
+        // Video on mouse & phone
+        for (isTouch in listOf(false, true)) {
+            val s = scene(width = if (isTouch) 400 else 800, isTouch = isTouch)
+            openNote("![film](v.mp4)")
+            val target = Offset(100f, 60f)
+            if (isTouch) {
+                s.touchDown(target, isLongPress = true)
+                assertFalse(s.isLarge(), "video finger held opens nothing before lift")
+                assertEquals(0, s.popupCount, "video finger held opens no menu: ${s.popupTexts}")
+                s.touchUp(target)
+            } else {
+                s.press(target)
+                Thread.sleep(800)
+                assertFalse(s.isLarge(), "video mouse held opens nothing before lift")
+                assertEquals(0, s.popupCount, "video mouse held opens no menu: ${s.popupTexts}")
+                s.release(target)
+            }
+            s.waitLarge("video long press opens large (isTouch=$isTouch)")
+            assertEquals(1, s.popupCount, "only the large view popup, no menu on video after long press (isTouch=$isTouch): ${s.popupTexts}")
+            if (isTouch) s.back() else s.pressKey(Key.Escape)
+            s.waitClosed()
+            assertEquals(0, s.popupCount, "no menu behind large view on video (isTouch=$isTouch)")
+            s.close()
+            scene = null
+        }
+    }
+
+    // A drag on a mouse press or after a finger's long press moves instead of opening large, and a
+    // long press while framing or cropping opens neither large nor a menu
+    @Test
+    fun aMouseDragAndFingerLongPressDragOpenNothingAndFramingOrCroppingBlocksLongPress() = runBlocking {
+        val gallery = "![a](q.png)\n![b](r.png)"
+        val desktop = scene()
+        openNote(gallery)
+        val first = assertNotNull(desktop.boxOf(RED)).center
+        val second = assertNotNull(desktop.boxOf(BLUE)).center
+        desktop.drag(listOf(first, first + Offset(40f, 0f), second), steps = 12)
+        app.waitForEditorText("![b](r.png)\n![a](q.png)")
+        Thread.sleep(700)
+        assertFalse(desktop.isLarge(), "mouse drag reorders and never opens large")
+        // Framing blocks long press and menus
+        val firstAfter = assertNotNull(desktop.boxOf(BLUE)).center
+        desktop.doubleClickAt(firstAfter.x, firstAfter.y)
+        app.waitUntil("framing active") { desktop.renderFrame(); desktop.boundsOf(described(FRAMED)) != null }
+        desktop.longPressAt(firstAfter.x, firstAfter.y)
+        assertFalse(desktop.isLarge(), "long press while framing opens nothing")
+        assertEquals(0, desktop.popupCount, "no menu while framing")
+        desktop.pressKey(Key.Escape)
+        desktop.renderFrame()
+        // Cropping blocks long press and menus
+        desktop.hoverAt(firstAfter.x, firstAfter.y)
+        desktop.waitShown("options", OPTIONS)
+        desktop.clickOn(described(OPTIONS))
+        app.waitUntil("crop entry") { desktop.renderFrame(); desktop.boundsOf(text(CROP)) != null }
+        desktop.clickOn(text(CROP))
+        app.waitUntil("crop mode") { desktop.renderFrame(); desktop.boundsOf(described(FRAME)) != null }
+        desktop.longPressAt(firstAfter.x, firstAfter.y)
+        assertFalse(desktop.isLarge(), "long press while cropping opens nothing")
+        assertEquals(0, desktop.popupCount, "no menu while cropping")
+        desktop.close()
+        scene = null
+
+        val phone = scene(width = 400, isTouch = true)
+        openNote(gallery)
+        val phoneFirst = assertNotNull(phone.boxOf(RED)).center
+        val phoneSecond = assertNotNull(phone.boxOf(BLUE)).center
+        phone.touchDown(phoneFirst, isLongPress = true)
+        phone.touchMove(phoneFirst, phoneSecond, steps = 12)
+        phone.touchUp(phoneSecond)
+        app.waitForEditorText("![b](r.png)\n![a](q.png)")
+        Thread.sleep(700)
+        assertFalse(phone.isLarge(), "finger long press then drag reorders and never opens large")
+        assertEquals(0, phone.popupCount, "no menu on drag")
+    }
+
+    // Long press does nothing on inner controls: grip, pill, « ··· », gif's round button, video's
+    // round mark and bar
+    @Test
+    fun aLongPressOnGripPillOptionsGifButtonOrVideoControlsOpensNothing() = runBlocking {
+        val screen = scene()
+        openNote("![a](q.png)")
+        val box = assertNotNull(screen.boxOf(RED))
+        screen.hoverAt(box.center.x, box.center.y)
+        screen.waitShown("controls", OPTIONS, GRIP)
+        app.waitUntil("pill shows") { screen.renderFrame(); screen.boundsOf(text(SMALL)) != null }
+        val grip = assertNotNull(screen.boundsOf(described(GRIP)))
+        val small = assertNotNull(screen.boundsOf(text(SMALL)))
+        val options = assertNotNull(screen.boundsOf(described(OPTIONS)))
+        screen.longPressAt(grip.center.x, grip.center.y)
+        assertFalse(screen.isLarge(), "long press on grip opens nothing")
+        assertEquals(0, screen.popupCount)
+        screen.longPressAt(small.center.x, small.center.y)
+        assertFalse(screen.isLarge(), "long press on pill opens nothing")
+        assertEquals(0, screen.popupCount)
+        screen.longPressAt(options.center.x, options.center.y)
+        assertFalse(screen.isLarge(), "long press on options button opens nothing")
+        if (screen.popupCount > 0) screen.pressKey(Key.Escape)
+        screen.close()
+        scene = null
+
+        val gif = File(folder, "anim.gif")
+        writeColourGif(gif)
+        app.fileStorageManager.files["${folder.path}/anim.gif"] = gif.readBytes()
+        val focused = object : WindowInfo {
+            override val isWindowFocused get() = true
+            override val containerSize get() = IntSize(800, 600)
+        }
+        val gifScene = TestScene {
+            CompositionLocalProvider(LocalUriHandler provides handler, LocalWindowInfo provides focused) {
+                NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+            }
+        }.also { scene = it }
+        openNote("![g](anim.gif)")
+        gifScene.hoverAt(onThePicture.x, onThePicture.y)
+        gifScene.waitShown("gif button", PAUSE)
+        val pause = assertNotNull(gifScene.boundsOf(described(PAUSE)))
+        gifScene.longPressAt(pause.center.x, pause.center.y)
+        assertFalse(gifScene.isLarge(), "long press on gif's button opens nothing")
+        assertEquals(0, gifScene.popupCount)
+        gifScene.close()
+        scene = null
+
+        val videoScene = scene()
+        openNote("![film](v.mp4)")
+        videoScene.hoverAt(onThePicture.x, onThePicture.y)
+        videoScene.waitShown("options", OPTIONS)
+        val videoOptions = assertNotNull(videoScene.boundsOf(described(OPTIONS)))
+        val barPlay = videoScene.allBoundsOf(described(PLAY)).maxBy { it.top }
+        val mark = Offset((barPlay.left + videoOptions.right + 8f) / 2, (videoOptions.top - 8f + barPlay.top) / 2)
+        videoScene.longPressAt(mark.x, mark.y)
+        assertFalse(videoScene.isLarge(), "long press on video's round mark opens nothing")
+        assertEquals(0, videoScene.popupCount)
+        val barText = assertNotNull(videoScene.boundsOf(text("film")))
+        videoScene.longPressAt(barText.center.x, barText.center.y)
+        assertFalse(videoScene.isLarge(), "long press on video's bar opens nothing")
+        assertEquals(0, videoScene.popupCount)
+    }
+
     private val RED = 0xC82828
     private val BLUE = 0x2878C8
+    private val CROP = words(Res.string.composition_menu_crop)
+    private val EDIT_IN_EDITOR = words(Res.string.composition_menu_edit_in_editor)
+    private val FRAME = words(Res.string.composition_crop_frame)
+    private val MOVE = words(Res.string.composition_move_block)
     private val LARGE = words(Res.string.composition_large_view)
     private val CLOSE = words(Res.string.composition_large_close)
     private val NEXT = words(Res.string.composition_large_next)
