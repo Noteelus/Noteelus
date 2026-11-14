@@ -95,6 +95,7 @@
     <string name="gallery_size_mb">%1$s Mo</string>
     <string name="gallery_size_gb">%1$s Go</string>
     <string name="gallery_decimal_separator" translatable="false">,</string>
+    <string name="gallery_badge_gif" translatable="false">GIF</string>
     <string name="a11y_gallery_back">Revenir à Joindre des fichiers</string>
     <plurals name="a11y_gallery_file"><item quantity="one">%1$s, %2$s, utilisé dans %3$d note</item><item quantity="other">%1$s, %2$s, utilisé dans %3$d notes</item></plurals>
     <string name="a11y_gallery_kind_picture">image</string>
