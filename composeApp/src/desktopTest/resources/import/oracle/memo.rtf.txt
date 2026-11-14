@@ -1,0 +1,11 @@
+Release notes
+Highlights
+This release adds faster sync and a new import option. Read the full changelog.
+Install
+./install.sh --fast
+echo "done"
+Use the --fast flag.
+Faster start
+Fewer crashes
+Quote of the day.
+Second line of the quote.
