@@ -545,6 +545,9 @@
     <string name="drive_warning_conflict">Une note a changé sur deux appareils. Cliquez pour choisir laquelle garder.</string>
     <string name="drive_warning_reconnect">Google n'accepte plus la connexion à Drive. Cliquez pour vous reconnecter dans les Réglages.</string>
     <string name="drive_warning_failed">La dernière synchronisation avec Drive a échoué. Cliquez pour voir pourquoi dans les Réglages.</string>
+    <string name="drive_warning_encrypted_twice">Un conteneur a été chiffré sur deux appareils : celui de cet appareil n'est plus synchronisé. Cliquez pour le voir dans les Réglages.</string>
+    <string name="drive_encrypted_twice_title">« %1$s » a été chiffré sur deux appareils</string>
+    <string name="drive_encrypted_twice_description">Google Drive garde celui de l'autre appareil. Celui de cet appareil reste ici, sous son mot de passe, et n'est plus envoyé : ce que vous y écrivez ici ne va sur aucun autre appareil.</string>
     <string name="drive_sign_out">Se déconnecter</string>
     <string name="drive_sign_out_confirm_title">Se déconnecter de Google Drive ?</string>
     <string name="drive_sign_out_confirm_message">Vos notes restent sur cet appareil. Elles restent aussi sur Drive et ne sont plus synchronisées.</string>
