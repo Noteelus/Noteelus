@@ -30,6 +30,15 @@ private class HighlightedOccurrences(
 // Holds and draws the occurrences of the defined name under the caret in the raw editor.
 // The state is read only in the draw phase so that moving the caret or typing in prose never
 // recomposes the editor field
+// The colour the name under the caret is lit with: the text's
+internal var NAME_HIGHLIGHT_TINT: (com.melanoxy.noteelus.ui.theme.NoteeColors) -> Color = { it.text }
+
+// How strongly the name under the caret is lit where it is used, and where it is defined
+private const val NAME_USE_ALPHA_DARK = 0.14f
+private const val NAME_USE_ALPHA_LIGHT = 0.09f
+private const val NAME_DEF_ALPHA_DARK = 0.24f
+private const val NAME_DEF_ALPHA_LIGHT = 0.16f
+
 internal class EditorNameHighlight {
     private val state = mutableStateOf<HighlightedOccurrences?>(null)
     private var current: HighlightedOccurrences? = null
@@ -116,7 +125,7 @@ internal class EditorNameHighlight {
         value: TextFieldValue,
         isFocused: Boolean,
         linePaddingPx: Float,
-        accentColor: Color,
+        tint: Color,
         isDark: Boolean,
     ) {
         val active = state.value?.takeIf {
@@ -125,9 +134,11 @@ internal class EditorNameHighlight {
         val shownLength = layout.layoutInput.text.length
         if (shownLength == 0) return
 
-        val useFill = accentColor.copy(alpha = if (isDark) 0.16f else 0.13f)
-        val defFill = accentColor.copy(alpha = if (isDark) 0.28f else 0.24f)
-        val defUnderline = accentColor.copy(alpha = if (isDark) 0.65f else 0.55f)
+        // A tint of the text's own colour, as an IDE lights a name: the accent's, which it was, merged
+        // with the names, which the editor writes in a colour close to it (the owner, 14 November)
+        val useFill = tint.copy(alpha = if (isDark) NAME_USE_ALPHA_DARK else NAME_USE_ALPHA_LIGHT)
+        val defFill = tint.copy(alpha = if (isDark) NAME_DEF_ALPHA_DARK else NAME_DEF_ALPHA_LIGHT)
+        val defUnderline = tint.copy(alpha = if (isDark) 0.55f else 0.45f)
         val radius = CornerRadius(4f, 4f)
 
         for (occ in active.occurrences) {
