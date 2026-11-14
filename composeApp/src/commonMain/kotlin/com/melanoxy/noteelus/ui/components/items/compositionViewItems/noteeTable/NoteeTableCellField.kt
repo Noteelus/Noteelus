@@ -43,7 +43,8 @@ import com.melanoxy.noteelus.ui.theme.Notee
 
 // Where a key sends the focus from a cell: Tab to the next one, Shift+Tab to the one before, Enter
 // to the one below
-internal enum class NoteeCellMove { Next, Previous, Down }
+// Down is Enter, which stays in the table; Up and ArrowDown are the arrows, which leave it at its edge
+internal enum class NoteeCellMove { Next, Previous, Down, Up, ArrowDown }
 
 // The cell that has the focus: its own text, formula and marks in, as a spreadsheet shows it. What
 // is typed is written at once, and the cell shows what it wrote, as a | that became \|. Cmd+Z and
@@ -142,6 +143,13 @@ internal fun NoteeTableCellField(
             }
             event.key == Key.Enter || event.key == Key.NumPadEnter || event.utf16CodePoint == '\n'.code || event.utf16CodePoint == '\r'.code -> {
                 if (isDown && event.key != Key.Unknown) onMove(NoteeCellMove.Down)
+                true
+            }
+            // ↑ and ↓ go to the cell above or under, as in a sheet: the text holds one line, where they
+            // would do nothing. At the table's first and last row they leave it for the text beside it
+            (event.key == Key.DirectionUp || event.key == Key.DirectionDown) &&
+                !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed -> {
+                if (isDown) onMove(if (event.key == Key.DirectionUp) NoteeCellMove.Up else NoteeCellMove.ArrowDown)
                 true
             }
             // Up and down always leave the text, which holds one line. Left and right only at its

@@ -566,6 +566,17 @@ internal class PaneCarets {
     // How the text nearest under the one of id, or over it, takes the caret: null when none is placed
     fun next(id: Any, isDown: Boolean): ((Int) -> Unit)? = nextText(id, isDown)?.take
 
+    // How the text nearest under what is placed there, a table, or over it, takes the caret
+    fun nextFrom(place: LayoutCoordinates, isDown: Boolean): ((Int) -> Unit)? {
+        texts.values.removeAll { !it.coordinates.isAttached }
+        val top = place.positionInRoot().y
+        val from = if (isDown) top + place.size.height - 1 else top
+        return texts.values.asSequence()
+            .map { text -> text.coordinates.positionInRoot().y to text.take }
+            .filter { (y, _) -> if (isDown) y > from else y < from }
+            .minByOrNull { (y, _) -> abs(y - from) }?.second
+    }
+
     fun nextText(id: Any, isDown: Boolean): Text? {
         texts.values.removeAll { !it.coordinates.isAttached }
         val from = texts[id]?.coordinates?.positionInRoot()?.y ?: return null

@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneCarets
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -60,6 +61,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -191,17 +193,20 @@ fun NoteeTable(
             NOTEE_CAPTION_ROW -> when (move) {
                 NoteeCellMove.Next -> if (columnCount > 0) NOTEE_HEADER_ROW to 0 else if (rowCount > 0) 0 to 0 else from
                 NoteeCellMove.Previous -> from
-                NoteeCellMove.Down -> if (columnCount > 0) NOTEE_HEADER_ROW to 0 else from
+                NoteeCellMove.Down, NoteeCellMove.ArrowDown -> if (columnCount > 0) NOTEE_HEADER_ROW to 0 else from
+                NoteeCellMove.Up -> from
             }
             NOTEE_HEADER_ROW -> when (move) {
                 NoteeCellMove.Next -> if (column + 1 < columnCount) NOTEE_HEADER_ROW to column + 1 else if (rowCount > 0) 0 to 0 else from
                 NoteeCellMove.Previous -> if (column > 0) NOTEE_HEADER_ROW to column - 1 else if (hasCaption) NOTEE_CAPTION_ROW to 0 else from
-                NoteeCellMove.Down -> if (rowCount > 0) 0 to column else from
+                NoteeCellMove.Down, NoteeCellMove.ArrowDown -> if (rowCount > 0) 0 to column else from
+                NoteeCellMove.Up -> if (hasCaption) NOTEE_CAPTION_ROW to 0 else from
             }
             else -> when (move) {
                 NoteeCellMove.Next -> if (column + 1 < columnCount) row to column + 1 else if (row + 1 < rowCount) row + 1 to 0 else from
                 NoteeCellMove.Previous -> if (column > 0) row to column - 1 else if (row > 0) row - 1 to columnCount - 1 else if (columnCount > 0) NOTEE_HEADER_ROW to columnCount - 1 else if (hasCaption) NOTEE_CAPTION_ROW to 0 else from
-                NoteeCellMove.Down -> if (row + 1 < rowCount) row + 1 to column else from
+                NoteeCellMove.Down, NoteeCellMove.ArrowDown -> if (row + 1 < rowCount) row + 1 to column else from
+                NoteeCellMove.Up -> if (row > 0) row - 1 to column else if (columnCount > 0) NOTEE_HEADER_ROW to column else from
             }
         }
     }
@@ -223,6 +228,9 @@ fun NoteeTable(
     }
 
     val isInPane = LocalPaneMenuScope.current != null && uiState.onAction != null
+    // Where the table is in the pane, and the pane's texts: an arrow at its edge leaves it for one
+    val paneCarets = LocalPaneCarets.current
+    val tablePlace = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val menus = LocalPaneMenuScope.current?.menus
     val clipboard = LocalClipboardManager.current
     // The system may refuse to open its clipboard: nothing is pasted then
@@ -447,6 +455,7 @@ fun NoteeTable(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { tablePlace[0] = it }
                 .focusProperties { canFocus = isTouchSelection }
                 .focusRequester(gridFocus)
                 .onFocusChanged { state ->
@@ -468,7 +477,18 @@ fun NoteeTable(
                 onSelectCell = ::onSelectCell,
                 onMoveCell = { from, move ->
                     pendingFocus = null
-                    editing = moved(from, move)
+                    val to = moved(from, move)
+                    // An arrow at the table's first or last row leaves it for the text above or under
+                    // it in the pane, as between two texts
+                    val isUnder = move == NoteeCellMove.ArrowDown
+                    val out = if (to == from && (isUnder || move == NoteeCellMove.Up)) {
+                        tablePlace[0]?.takeIf { it.isAttached }?.let { paneCarets?.nextFrom(it, isUnder) }
+                    } else null
+                    if (out != null) {
+                        editing = null
+                        selection = null
+                        out(if (isUnder) 0 else Int.MAX_VALUE)
+                    } else editing = to
                 },
                 onLeaveCell = { cell ->
                     // The menu of a right click takes the focus from the field: the selection stays
