@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
+
 import com.melanoxy.noteelus.ui.components.utils.NoSuggestions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
@@ -182,6 +184,8 @@ fun TextFieldWithLineCount(
     showIdentifiers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.showIdentifiersFlow?.collectAsState()?.value ?: false,
     // The names defined in the note, read off the main thread when the caret is in a name
     namesOf: (suspend (String) -> List<NoteeDefinedName>)? = null,
+    // Writes a full Undo step when a menu or key edits the note as a unit
+    onStep: (((TextFieldValue) -> TextFieldValue) -> Unit)? = null,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -575,10 +579,29 @@ fun TextFieldWithLineCount(
                     // The keys the editor takes while tables are padded, and what it changed that the
                     // field does not hold yet
                     val tableKeys = remember { EditorTableKeys() }
+                    val tableHelp = remember(bufferId) { EditorTableHelp() }
+                    EditorTableMenuLabelsHost(tableHelp)
+                    val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
+                    val runStep: ((TextFieldValue) -> TextFieldValue) -> Unit = { change ->
+                        onStep?.invoke(change) ?: onValueChange(change(newestValue()))
+                    }
+                    tableHelp.update(
+                        value = textFieldValue,
+                        shown = shown,
+                        wideTables = wideTables,
+                        textWidth = textWidth,
+                        isTouch = isTouch,
+                        isFocused = isFieldFocused,
+                        layoutProvider = ::currentLayout,
+                        newestValue = newestValue,
+                        onMove = guardedKeyChange,
+                        onStep = runStep,
+                    )
                     val nameHighlight = remember { EditorNameHighlight() }
                     nameHighlight.update(textFieldValue, isFieldFocused, namesOf, scope)
                     SideEffect { tableKeys.composed() }
                     NoSuggestions {
+                    CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp) { { tableHelp.contextMenuEntries() } }) {
                     BasicTextField(
                         modifier = Modifier
                             .focusRequester(fieldFocusRequester)
@@ -645,9 +668,15 @@ fun TextFieldWithLineCount(
                             // The words and the lines, while tables are padded: the field's own
                             // way gets them wrong on the text shown
                             .onPreviewKeyEvent { event ->
-                                shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, guardedKeyChange) { text, offset ->
+                                tableHelp.onKey(
+                                    event = event,
+                                    value = newestValue(),
+                                    isSuggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty(),
+                                    onMove = guardedKeyChange,
+                                    onStep = runStep,
+                                ) || (shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, guardedKeyChange) { text, offset ->
                                     tablesShown.viewOf(text).wideTables.any { offset >= it.start && offset <= it.end }
-                                }
+                                })
                             }
                             // A screen reader reads the text shown: the caret and the selection it is
                             // told are the places in it, and a text it writes back goes into the note
@@ -670,9 +699,12 @@ fun TextFieldWithLineCount(
                             .editorTableScroll(tableScrollInput)
                             // A click on a folded identifier shows it again; over one, a hand
                             .pointerHoverIcon(if (hoveredFold != null) PointerIcon.Hand else PointerIcon.Text, overrideDescendants = hoveredFold != null)
-                            .editorFoldClicks(foldInput),
+                            .editorFoldClicks(foldInput)
+                            .editorTableHelpPointer(tableHelp),
                         value = textFieldValue,
-                        onValueChange = guardedChange,
+                        onValueChange = { new ->
+                            if (!tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
+                        },
                         textStyle = editorStyle,
                         onTextLayout = { result ->
                             onTextLayout(EditorLayout(result, shown?.takeIf { it.text == result.layoutInput.text.text }))
@@ -708,6 +740,7 @@ fun TextFieldWithLineCount(
                         ),
                     )
                     }
+                    }
 
                     // The menu of choices opens under the word being typed, or above its line near the
                     // bottom: its anchor is the word's line. It is in the text that scrolls, so that
@@ -723,6 +756,13 @@ fun TextFieldWithLineCount(
                     // « Cliquer pour voir l'identifiant », under the fold the mouse rests on
                     hoveredFold?.takeIf { platformIsDesktop() && it.text == textFieldValue.text }?.let { hit ->
                         EditorFoldTooltip(hit, with(LocalDensity.current) { linePadding.toPx() })
+                    }
+
+                    if (tableHelp.isPlusMounted) {
+                        EditorTablePlusOverlay(tableHelp, linePadding)
+                    }
+                    if (tableHelp.isTouchMenuMounted) {
+                        EditorTableTouchMenuOverlay(tableHelp, linePadding)
                     }
 
                     // The link field opens under the start of the selection, and the note takes the
