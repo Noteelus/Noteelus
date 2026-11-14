@@ -25,4 +25,17 @@ data class NoteeDialogBoxStateItem (
     // dropTextResourceId shows in place of the dialog's text. Nothing on a phone, with no such drag
     val onFilesDropped: ((List<PlatformFile>) -> Unit)? = null,
     val dropTextResourceId: StringResource? = null,
+    // The additional button leads to a second step of the same flow, as « Utiliser d'anciens
+    // fichiers » to its gallery: the dialog it gives takes this one's place at once, with no frame
+    // without a dialog between them (null: the dialog closes)
+    val additionalStep: (() -> NoteeDialogBoxStateItem?)? = null,
+    // A dialog that draws the whole of itself in the host's place, as that gallery. steps.show puts
+    // another dialog in its place at once (its first step again on Back), or closes it with null.
+    // The host closes it at the app's lock and at any container's lock, as any other
+    val wholeContent: (@Composable (steps: NoteeDialogSteps) -> Unit)? = null,
 )
+
+// What a dialog that draws itself is given to go on to another dialog, or to close
+fun interface NoteeDialogSteps {
+    fun show(next: NoteeDialogBoxStateItem?)
+}

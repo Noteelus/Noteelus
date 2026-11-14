@@ -75,8 +75,39 @@
     <string name="dialog_box_text_file_supported_or_dropped">Supported formats: pictures, sounds, videos, any other file\nFiles can be dropped here too</string>
     <string name="dialog_box_text_file_drop">Drop the files here</string>
     <string name="dialog_box_confirm_add_new_files">Add new files</string>
-    <string name="dialog_box_confirm_add_old_files">Add old files</string>
+    <string name="dialog_box_confirm_add_old_files">Use earlier files</string>
     <string name="dialog_box_hint_legend">Legend for files</string>
+    <plurals name="gallery_subtitle"><item quantity="one">%1$d file your notes use</item><item quantity="other">%1$d files your notes use</item></plurals>
+    <string name="gallery_subtitle_sealed">Only the files of “%1$s”, an encrypted container</string>
+    <string name="gallery_search">Search a name or a legend</string>
+    <string name="gallery_filter_all">All</string>
+    <string name="gallery_filter_pictures">Pictures</string>
+    <string name="gallery_filter_videos">Videos</string>
+    <string name="gallery_filter_sounds">Sounds</string>
+    <string name="gallery_filter_others">Others</string>
+    <plurals name="gallery_in_notes"><item quantity="one">in %1$d note</item><item quantity="other">in %1$d notes</item></plurals>
+    <string name="gallery_confirm_none">Choose files</string>
+    <plurals name="gallery_confirm"><item quantity="one">Add %1$d file</item><item quantity="other">Add %1$d files</item></plurals>
+    <string name="gallery_empty_title">The files of your notes gather here</string>
+    <string name="gallery_empty_text">Every picture, video, sound or document you attach to a note shows up in this gallery, ready to go into another note without being copied.</string>
+    <string name="gallery_empty_title_sealed">The files of “%1$s” gather here</string>
+    <string name="gallery_empty_text_sealed">Every file attached to a note of this encrypted container shows up here, ready to go into another of its notes. They never leave it.</string>
+    <string name="gallery_no_match">No file matches “%1$s”</string>
+    <string name="gallery_clear_search">Clear the search</string>
+    <string name="gallery_size_bytes">%1$s B</string>
+    <string name="gallery_size_kb">%1$s KB</string>
+    <string name="gallery_size_mb">%1$s MB</string>
+    <string name="gallery_size_gb">%1$s GB</string>
+    <string name="gallery_decimal_separator" translatable="false">.</string>
+    <string name="gallery_badge_gif" translatable="false">GIF</string>
+    <string name="a11y_gallery_back">Back to Join files</string>
+    <plurals name="a11y_gallery_file"><item quantity="one">%1$s, %2$s, used in %3$d note</item><item quantity="other">%1$s, %2$s, used in %3$d notes</item></plurals>
+    <string name="a11y_gallery_kind_picture">picture</string>
+    <string name="a11y_gallery_kind_gif">animated GIF</string>
+    <string name="a11y_gallery_kind_video">video</string>
+    <string name="a11y_gallery_kind_sound">sound</string>
+    <string name="a11y_gallery_kind_file">file</string>
+    <string name="a11y_gallery_clear_search">Clear the search</string>
     <string name="dialog_box_confirm_delete">Delete</string>
     <string name="dialog_box_title_delete_folder">Delete this folder?</string>
     <string name="dialog_box_text_delete_folder">“%1$s” and all its notes will be deleted.</string>
