@@ -162,7 +162,8 @@ import noteelus.composeapp.generated.resources.settings_accent_green
 import noteelus.composeapp.generated.resources.settings_accent_violet
 import noteelus.composeapp.generated.resources.settings_always_on_top
 import noteelus.composeapp.generated.resources.settings_animate_gifs
-import noteelus.composeapp.generated.resources.settings_animate_gifs_detail
+import noteelus.composeapp.generated.resources.settings_animate_gifs_off
+import noteelus.composeapp.generated.resources.settings_animate_gifs_on
 import noteelus.composeapp.generated.resources.settings_auto_backup
 import noteelus.composeapp.generated.resources.settings_auto_backup_choose
 import noteelus.composeapp.generated.resources.settings_auto_backup_detail
@@ -437,7 +438,8 @@ fun SettingsScreen(
                     {
                         SettingsSwitchRow(
                             label = stringResource(Res.string.settings_animate_gifs),
-                            description = stringResource(Res.string.settings_animate_gifs_detail),
+                            // The state it is in: the line is read beside the switch, not as the rule for one position
+                            description = stringResource(if (animateGifs) Res.string.settings_animate_gifs_on else Res.string.settings_animate_gifs_off),
                             checked = animateGifs,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAnimateGifs(checked) } },
                         )

@@ -31,8 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.translate
@@ -42,6 +45,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.fadedAtTheCutEdges
 import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.HorizontalScrollbar
@@ -54,6 +58,8 @@ import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_toolbar_more
 import org.jetbrains.compose.resources.stringResource
 
 private const val DISABLED_ICON_ALPHA = 0.38f // what Material gives a disabled icon
@@ -67,6 +73,9 @@ fun ResponsiveToolbar(
     // False leaves the focus where it is on a click, the menus included: a text field that loses it
     // drops its selection, and the keyboard of a phone would close
     isFocusable: Boolean = true,
+    // A finger's toolbar, which scrolls sideways with its scrollbar under it (the phone's), as against
+    // a pointer's, which keeps what does not fit behind « ⋮ ». A test draws either
+    isTouch: Boolean = !platformIsDesktop(),
 ) {
 
     // State for dropdown menus
@@ -103,7 +112,7 @@ fun ResponsiveToolbar(
             )
         }
 
-        if (platformIsDesktop()) {
+        if (!isTouch) {
 
             Row(
                 modifier = Modifier
@@ -143,7 +152,7 @@ fun ResponsiveToolbar(
                         ) {
                             Icon(
                                 Icons.Default.MoreVert,
-                                "More options",
+                                stringResource(Res.string.a11y_toolbar_more),
                                 tint = responsiveToolbarStyle.iconTint,
                             )
                         }
@@ -163,16 +172,30 @@ fun ResponsiveToolbar(
         } else {
 
             val scrollState = rememberScrollState()
+            // When the items do not all fit, at rest the visible part ends on a whole item, the room
+            // left over shared between them, never in the middle of one (the Pixel pass, 14 November)
+            val density = LocalDensity.current
+            val restGap = remember(items, availableWidth, responsiveToolbarStyle.iconSize, density) {
+                with(density) {
+                    toolbarRestGapPx(
+                        items.map { it.isSpacer }, availableWidth.roundToPx(),
+                        responsiveToolbarStyle.iconSize.roundToPx(), (responsiveToolbarStyle.iconSize * 0.4f).roundToPx(),
+                    )?.arrangement()
+                }
+            }
 
             Column(){
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // A soft fade where the row is cut, on the side where more of it is hidden:
+                        // that it scrolls shows by it, as a wide table's does
+                        .fadedAtTheCutEdges(scrollState, TOOLBAR_FADE)
                         .padding(bottom = DefaultPadding)
                         .background(responsiveToolbarStyle.backgroundToolbarColor)
                         .horizontalScroll(scrollState),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = restGap ?: Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     items.forEachIndexed { index, item ->
@@ -303,7 +326,8 @@ fun BoxedIcon(
             Icon(
                 item.icon!!,
                 modifier = Modifier.size(responsiveToolbarStyle.iconSize),
-                contentDescription = if(item.labelResourceId == null) item.icon.name else stringResource(item.labelResourceId),
+                // An icon with no label of its own is not named by its drawing's file name, which is English
+                contentDescription = item.labelResourceId?.let { stringResource(it) },
                 tint = when {
                     !item.isEnabled -> responsiveToolbarStyle.iconTint.copy(alpha = DISABLED_ICON_ALPHA)
                     isLit -> responsiveToolbarStyle.iconTintAccent
@@ -321,6 +345,48 @@ fun BoxedIcon(
 
         }
     }
+}
+
+// How far the fade where a toolbar that scrolls sideways is cut reaches: a little over half an icon
+private val TOOLBAR_FADE = 20.dp
+
+// How the items of a toolbar that scrolls sideways are spaced at rest: gapPx pixels between each two of
+// them, and one pixel more between the first extraPx pairs, so that the room left over is shared out
+// to the pixel
+internal data class ToolbarRestGap(val gapPx: Int, val extraPx: Int) {
+    fun arrangement(): Arrangement.Horizontal = object : Arrangement.Horizontal {
+        override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
+            var at = 0
+            sizes.forEachIndexed { index, size ->
+                outPositions[index] = at
+                at += size + gapPx + if (index < extraPx) 1 else 0
+            }
+        }
+    }
+}
+
+// The spacing of the items of a toolbar that scrolls sideways, at rest, so that its visible part ends
+// on a whole item, never in the middle of one: the next item starts at the edge or past it. The items
+// that fit whole in roomPx, never ending on a dot, share what is left over between them. null when all
+// the items fit: nothing scrolls, and they are spread as they were. In pixels, as each item is laid
+// out in whole ones: a width counted in dp and rounded at each item drifts by a pixel or two over a row
+internal fun toolbarRestGapPx(isSpacer: List<Boolean>, roomPx: Int, iconPx: Int, dotPx: Int): ToolbarRestGap? {
+    fun widthOf(spacer: Boolean) = if (spacer) dotPx else iconPx
+    if (isSpacer.sumOf(::widthOf) <= roomPx) return null
+    var width = 0
+    var count = 0
+    for (spacer in isSpacer) {
+        if (width + widthOf(spacer) > roomPx) break
+        width += widthOf(spacer)
+        count++
+    }
+    while (count > 1 && isSpacer[count - 1]) {
+        width -= dotPx
+        count--
+    }
+    if (count <= 1) return ToolbarRestGap(0, 0)
+    val left = roomPx - width
+    return ToolbarRestGap(left / (count - 1), left % (count - 1))
 }
 
 // The number of a toolbar's first items that fit in room, each a button of iconSize or a spacer's

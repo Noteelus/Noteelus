@@ -42,6 +42,10 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.unit.times
 import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_node_collapse
+import noteelus.composeapp.generated.resources.a11y_node_expand
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun <T> BonsaiScope<T>.Node(
@@ -75,7 +79,7 @@ private fun <T> BonsaiScope<T>.ToggleIcon(
 
         Image(
             painter = toggleIcon,
-            contentDescription = if (node.isExpanded) "Collapse node" else "Expand node",
+            contentDescription = stringResource(if (node.isExpanded) Res.string.a11y_node_collapse else Res.string.a11y_node_expand),
             colorFilter = style.toggleIconColorFilter,
             modifier = Modifier
                 .clip(style.toggleShape)

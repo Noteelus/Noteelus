@@ -186,7 +186,7 @@ class NotesScreenTest {
         val screen = launch()
         screen.waitForBothPanes()
 
-        screen.clickOn(withDescription("MENU"))
+        screen.clickOn(withDescription("Ouvrir ou fermer l'explorateur"))
         app.waitUntil("the explorer is open") {
             screen.has { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Noteelus" } == true }
         }
