@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
@@ -22,7 +23,6 @@ import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.services.galleryKindOf
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.writeTestGif
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLook
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
@@ -46,18 +46,21 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 // The gallery of « Utiliser d'anciens fichiers » drawn by the app for the owner to choose from
-// (docs/design/files-gallery.md): the one built (chosen-*) and the alternative (alternative-*, a
-// tighter mosaic whose names show under the pointer), in both themes, at a desktop window's width
-// and a phone's, at a Retina density, in French. A realistic mix: a dozen pictures of different
-// proportions, a gif, two videos, a sound, a PDF. Written to docs/design/files-gallery; asserts only
-// that the pictures are drawn
+// (docs/design/files-gallery.md): its two looks of 14 November, a the mosaic (the pictures at their
+// own proportions, the words under the pointer) and b the grid (thumbnails of one size, the words
+// under each), in both themes, at a desktop window's width and a phone's, at a Retina density, in
+// French. A realistic mix: the demo notes' pictures and gif, a dozen drawn ones of every
+// proportion, two videos, a sound, a PDF, an archive, with the legends their notes give them.
+// Written to docs/design/files-gallery/redesign; asserts only that the pictures are drawn
 class FilesGalleryPicturesTest {
 
-    private val out = File("../docs/design/files-gallery").apply { mkdirs() }
+    private val out = File("../docs/design/files-gallery/redesign").apply { mkdirs() }
+    private val demo = File("src/commonMain/composeResources/files/demo")
     private val folder = Files.createTempDirectory("files-gallery").toFile()
     private val locale = Locale.getDefault()
     private val themes = listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)
-    private val desktop = 860 to 620
+    private val looks = listOf("a" to GalleryLook.Mosaic, "b" to GalleryLook.Grid)
+    private val desktop = 960 to 680
     private val phone = 360 to 780
     private val density = 2f
 
@@ -74,7 +77,7 @@ class FilesGalleryPicturesTest {
 
     private var added = 1_763_000_000_000L
 
-    private fun file(name: String?, stored: String, notes: Int, size: Long, legends: List<String> = emptyList(), sealed: Boolean = false): GalleryFile {
+    private fun file(name: String?, stored: String, notes: Int, size: Long, legend: String? = null, sealed: Boolean = false): GalleryFile {
         added -= 3_600_000
         return GalleryFile(
             storedName = stored,
@@ -82,7 +85,7 @@ class FilesGalleryPicturesTest {
             kind = galleryKindOf(stored),
             name = name,
             description = null,
-            legends = legends,
+            legends = listOfNotNull(legend),
             size = size,
             noteCount = notes,
             addedAtMillis = added,
@@ -90,41 +93,47 @@ class FilesGalleryPicturesTest {
         )
     }
 
-    private fun picture(name: String?, image: BufferedImage, notes: Int, legends: List<String> = emptyList(), sealed: Boolean = false): GalleryFile {
+    private fun picture(name: String?, image: BufferedImage, notes: Int, legend: String? = null, sealed: Boolean = false): GalleryFile {
         val stored = "${java.util.UUID.randomUUID()}.jpg"
         ImageIO.write(image, "jpg", File(folder, stored))
-        return file(name, stored, notes, File(folder, stored).length(), legends, sealed)
+        return file(name, stored, notes, File(folder, stored).length(), legend, sealed)
     }
 
-    private fun mix(): List<GalleryFile> {
-        val gif = "${java.util.UUID.randomUUID()}.gif"
-        writeTestGif(File(folder, gif), listOf(sea(480, 270), sea(480, 270, Color(0xF2B33D))), listOf(400, 400))
-        return listOf(
-            picture("plage-biarritz.jpg", landscape(1600, 1000), 3, listOf("Biarritz")),
-            picture("tour-saint-jacques.jpg", portrait(900, 1400), 1),
-            file("timelapse-port.mp4", "${java.util.UUID.randomUUID()}.mp4", 2, 48_200_000),
-            picture("etretat-panorama.jpg", panorama(2400, 560), 2, listOf("Étretat")),
-            picture("recu-restaurant.jpg", receipt(900, 1200), 1, listOf("Note de frais")),
-            file("devis-cuisine.pdf", "${java.util.UUID.randomUUID()}.pdf", 4, 1_240_000, listOf("Devis cuisine")),
-            file("chat-qui-saute.gif", gif, 1, File(folder, gif).length()),
-            picture("foret-automne.jpg", forest(1200, 900), 2),
-            picture("plage-du-sud.jpg", landscape(1400, 1400, Color(0xE98A6B)), 1, listOf("Plage")),
-            file("voix-reunion.m4a", "${java.util.UUID.randomUUID()}.m4a", 1, 2_430_000),
-            picture(null, night(1200, 800), 1),
-            picture("croquis-salon.jpg", sketch(1000, 1300), 2),
-            file("anniversaire-léa.mp4", "${java.util.UUID.randomUUID()}.mp4", 1, 132_000_000),
-            picture("marche-noel.jpg", night(1000, 1000, Color(0xD94F3D)), 1),
-            picture("jardin.jpg", forest(1600, 900, Color(0x9CCB6B)), 1),
-            picture("carte-montagne.jpg", panorama(1800, 1100, Color(0x8FB4D9)), 1),
-            picture("lettre-scannee.jpg", receipt(1000, 1400), 1),
-        )
+    // A file of the demo notes, as the demo stores it
+    private fun ofTheDemo(name: String, notes: Int, legend: String): GalleryFile {
+        val stored = "${java.util.UUID.randomUUID()}.${name.substringAfterLast('.')}"
+        File(demo, name).copyTo(File(folder, stored))
+        return file(name, stored, notes, File(folder, stored).length(), legend)
     }
+
+    private fun mix(): List<GalleryFile> = listOf(
+        ofTheDemo("lisbonne.png", 3, "Lisbonne au coucher du soleil"),
+        picture("IMG_4821.jpg", portrait(900, 1400), 1, "La tour Saint-Jacques, un matin"),
+        file("timelapse-port.mp4", "${java.util.UUID.randomUUID()}.mp4", 2, 48_200_000, "Le port de Marseille en accéléré"),
+        picture("etretat-panorama.jpg", panorama(2400, 760), 2, "Les falaises d'Étretat"),
+        ofTheDemo("tarte.png", 2, "La tarte aux pommes de mamie"),
+        picture("recu-restaurant.jpg", receipt(900, 1200), 1, "Note de frais du 3 novembre"),
+        ofTheDemo("reservation-hotel.pdf", 4, "Réservation de l'hôtel, Lisbonne"),
+        ofTheDemo("tram.gif", 1, "Le tram 28 qui passe, Lisbonne"),
+        picture("foret-automne.jpg", forest(1200, 900), 2, "foret-automne"),
+        file("voix-reunion.m4a", "${java.util.UUID.randomUUID()}.m4a", 1, 2_430_000, "Réunion Atlas, mémo vocal"),
+        picture(null, night(1200, 800), 1),
+        picture("croquis-salon.jpg", sketch(1000, 1300), 2, "Plan du salon"),
+        ofTheDemo("tram.png", 2, "Lisbonne, le tram 28"),
+        file("photos-lisbonne.zip", "${java.util.UUID.randomUUID()}.zip", 1, 84_300_000, "Toutes les photos de Lisbonne"),
+        file("anniversaire-lea.mp4", "${java.util.UUID.randomUUID()}.mp4", 1, 132_000_000, "Les 30 ans de Léa"),
+        picture("marche-noel.jpg", night(1000, 1000, Color(0xD94F3D)), 1, "Marché de Noël de Strasbourg"),
+        picture("jardin.jpg", forest(1600, 900, Color(0x9CCB6B)), 1, "Le jardin en mai"),
+        picture("carte-montagne.jpg", panorama(1800, 1100, Color(0x8FB4D9)), 1, "Itinéraire du GR 20"),
+        picture("lettre-scannee.jpg", receipt(1000, 1400), 1, "Lettre du notaire"),
+        picture("plage-du-sud.jpg", landscape(1400, 1400, Color(0xE98A6B)), 1, "La plage du Sud, au soir"),
+    )
 
     private fun sealedMix(): List<GalleryFile> = listOf(
-        picture(null, portrait(900, 1300), 2, sealed = true),
-        picture(null, receipt(900, 1200), 1, sealed = true),
+        picture(null, portrait(900, 1300), 2, "Passeport, page 2", sealed = true),
+        picture(null, receipt(900, 1200), 1, "Relevé de novembre", sealed = true),
         file(null, "${java.util.UUID.randomUUID()}.mp4", 1, 18_000_000, sealed = true),
-        file(null, "${java.util.UUID.randomUUID()}.pdf", 3, 320_000, sealed = true),
+        file(null, "${java.util.UUID.randomUUID()}.pdf", 3, 320_000, "Contrat de location", sealed = true),
         picture(null, landscape(1400, 900, Color(0x6B8FE9)), 1, sealed = true),
     )
 
@@ -222,9 +231,6 @@ class FilesGalleryPicturesTest {
         drawOval((width * 0.6).toInt(), (height * 0.55).toInt(), (width * 0.2).toInt(), (width * 0.2).toInt())
     }
 
-    // A sea for the gif, its sun moving
-    private fun sea(width: Int, height: Int, sun: Color = Color(0xF29B38)) = landscape(width, height, sun)
-
     // ---- THE SCENES ----
 
     private fun TestScene.settled() = repeat(16) { clockMillis += 150; renderFrame(); Thread.sleep(90) }
@@ -256,11 +262,13 @@ class FilesGalleryPicturesTest {
         mode: ThemeMode,
         size: Pair<Int, Int>,
         side: GallerySide,
-        look: GalleryLook = GalleryLook.Cards,
+        look: GalleryLook,
         isPhone: Boolean = false,
         prepare: NoteFilesGalleryState.() -> Unit = {},
         act: TestScene.() -> Unit = {},
     ) {
+        // GALLERY_PICTURES=a-grid redraws only the pictures whose name holds it
+        System.getenv("GALLERY_PICTURES")?.let { only -> if (only.split(',').none { it in name }) return }
         val state = NoteFilesGalleryState(
             load = { side },
             legend = MutableStateFlow(""),
@@ -278,6 +286,7 @@ class FilesGalleryPicturesTest {
         }.use { scene ->
             scene.settled()
             state.prepare()
+            scene.settled()
             scene.act()
             scene.save(name)
             assertTrue(scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription) != null }.isNotEmpty())
@@ -288,39 +297,47 @@ class FilesGalleryPicturesTest {
         names.forEach { name -> files.firstOrNull { it.name == name }?.let { toggle(it) } }
     }
 
+    // The pointer comes over the file of that name
+    private fun TestScene.hover(name: String) {
+        val at = checkNotNull(boundsOf { node ->
+            node.config.getOrNull(SemanticsProperties.ToggleableState) != null &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$name,") } == true
+        }) { "no tile for $name" }
+        hoverAt(at.center.x, at.top + at.height * 0.4f)
+    }
+
     @Test
-    fun theGalleryAsBuiltAndItsAlternative() {
+    fun theTwoLooksOfTheGallery() {
         val files = mix()
         val sealed = sealedMix()
         val coffre = ContainerEntity(name = "Coffre", color = ContainerColor.Violet, isEncrypted = true)
         for ((theme, mode) in themes) {
-            // The gallery, three chosen, a description typed
-            shoot("chosen-desktop-$theme", mode, desktop, GallerySide.Plain(files), prepare = {
-                pick("plage-biarritz.jpg", "devis-cuisine.pdf", "foret-automne.jpg")
-                legend.value = "Vacances 2026"
-            })
-            shoot("chosen-phone-$theme", mode, phone, GallerySide.Plain(files), isPhone = true, prepare = {
-                pick("plage-biarritz.jpg", "timelapse-port.mp4")
-            })
-            // A search with results, and one with none
-            shoot("chosen-search-desktop-$theme", mode, desktop, GallerySide.Plain(files), prepare = { query = "plage" })
-            shoot("chosen-search-none-desktop-$theme", mode, desktop, GallerySide.Plain(files), prepare = { query = "anniversaire de mamie" })
-            shoot("chosen-search-phone-$theme", mode, phone, GallerySide.Plain(files), isPhone = true, prepare = { query = "plage" })
-            // No note names a file yet
-            shoot("chosen-empty-desktop-$theme", mode, desktop, GallerySide.Plain(emptyList()))
-            shoot("chosen-empty-phone-$theme", mode, phone, GallerySide.Plain(emptyList()), isPhone = true)
-            // A note of an encrypted container: its own files, named by their kind
-            shoot("chosen-encrypted-desktop-$theme", mode, desktop, GallerySide.Sealed(coffre, sealed), prepare = { toggle(sealed[0]) })
-            shoot("chosen-encrypted-phone-$theme", mode, phone, GallerySide.Sealed(coffre, sealed), isPhone = true)
-            // The alternative: a tighter mosaic, the names on the tiles chosen and under the pointer
-            shoot("alternative-desktop-$theme", mode, desktop, GallerySide.Plain(files), GalleryLook.Mosaic, prepare = {
-                pick("plage-biarritz.jpg", "devis-cuisine.pdf", "foret-automne.jpg")
-            }, act = { hoverAt(desktop.first * density * 0.62f, desktop.second * density * 0.42f) })
-            shoot("alternative-phone-$theme", mode, phone, GallerySide.Plain(files), GalleryLook.Mosaic, isPhone = true, prepare = {
-                pick("plage-biarritz.jpg", "timelapse-port.mp4")
-            })
+            for ((letter, look) in looks) {
+                // Three chosen, a description typed, the keys two files further
+                shoot("$letter-grid-desktop-$theme", mode, desktop, GallerySide.Plain(files), look, prepare = {
+                    pick("lisbonne.png", "reservation-hotel.pdf", "foret-automne.jpg")
+                    legend.value = "Vacances 2026"
+                }, act = {
+                    pressKey(Key.DirectionRight)
+                    pressKey(Key.DirectionRight)
+                })
+                shoot("$letter-grid-phone-$theme", mode, phone, GallerySide.Plain(files), look, isPhone = true, prepare = {
+                    pick("lisbonne.png", "timelapse-port.mp4")
+                })
+                // Nothing chosen, the pointer over a picture
+                shoot("$letter-hover-desktop-$theme", mode, desktop, GallerySide.Plain(files), look, act = { hover("tarte.png") })
+                // A search that finds four
+                shoot("$letter-search-desktop-$theme", mode, desktop, GallerySide.Plain(files), look, prepare = { query = "lisbonne" })
+                shoot("$letter-search-phone-$theme", mode, phone, GallerySide.Plain(files), look, isPhone = true, prepare = { query = "lisbonne" })
+                // A note of an encrypted container: its own files, named by their legends or their kind
+                shoot("$letter-encrypted-desktop-$theme", mode, desktop, GallerySide.Sealed(coffre, sealed), look, prepare = { toggle(sealed[0]) })
+            }
+            // What both looks share: no note names a file yet, and a search that finds nothing
+            shoot("empty-desktop-$theme", mode, desktop, GallerySide.Plain(emptyList()), GalleryLook.Mosaic)
+            shoot("empty-phone-$theme", mode, phone, GallerySide.Plain(emptyList()), GalleryLook.Mosaic, isPhone = true)
+            shoot("search-none-desktop-$theme", mode, desktop, GallerySide.Plain(files), GalleryLook.Mosaic, prepare = { query = "anniversaire de mamie" })
         }
-        assertTrue(File(out, "chosen-desktop-light.png").length() > 0)
-        assertTrue(files.count { it.kind == GalleryKind.Picture } == 12)
+        assertTrue(File(out, "a-grid-desktop-light.png").length() > 0)
+        assertTrue(files.count { it.kind == GalleryKind.Picture } == 14)
     }
 }

@@ -85,7 +85,7 @@
     <string name="gallery_filter_videos">Videos</string>
     <string name="gallery_filter_sounds">Sounds</string>
     <string name="gallery_filter_others">Others</string>
-    <plurals name="gallery_in_notes"><item quantity="one">in %1$d note</item><item quantity="other">in %1$d notes</item></plurals>
+    <plurals name="gallery_notes"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
     <string name="gallery_confirm_none">Choose files</string>
     <plurals name="gallery_confirm"><item quantity="one">Add %1$d file</item><item quantity="other">Add %1$d files</item></plurals>
     <string name="gallery_empty_title">The files of your notes gather here</string>
