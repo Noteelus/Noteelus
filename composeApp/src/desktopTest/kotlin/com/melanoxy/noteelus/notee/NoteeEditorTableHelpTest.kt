@@ -307,13 +307,13 @@ class NoteeEditorTableHelpTest {
         // Enter on empty last row leaves the table (even with text following)
         val emptyLastMiddle = "Avant\n| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n|  |  |\nAprès"
         val leftMiddle = noteeEditorTableEnter(emptyLastMiddle, emptyLastMiddle.indexOf("|  |  |") + 2)!!
-        assertEquals("Avant\n| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n\nAprès", leftMiddle.text)
-        assertEquals(leftMiddle.text.indexOf("\n\nAprès") + 1, leftMiddle.caret)
+        assertEquals("Avant\n| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n\n\nAprès", leftMiddle.text)
+        assertEquals(leftMiddle.text.indexOf("\n\n\nAprès") + 2, leftMiddle.caret)
 
         // Empty last row at EOF (no text following)
         val emptyLastEnd = "| Quoi | Prix |\n|---|---|\n|  |  |"
         val leftEnd = noteeEditorTableEnter(emptyLastEnd, emptyLastEnd.indexOf("|  |  |") + 2)!!
-        assertEquals("| Quoi | Prix |\n|---|---|\n", leftEnd.text)
+        assertEquals("| Quoi | Prix |\n|---|---|\n\n", leftEnd.text)
         assertEquals(leftEnd.text.length, leftEnd.caret)
     }
 
