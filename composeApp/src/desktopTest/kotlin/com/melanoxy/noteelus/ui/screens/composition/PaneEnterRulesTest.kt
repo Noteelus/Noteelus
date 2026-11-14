@@ -410,6 +410,99 @@ class PaneEnterRulesTest {
         assertEquals(0, undoSteps, "a step that shows nothing is left")
     }
 
+    // ---- EVERY CARET OF « LA VALISE » ----
+
+    // Enter at every caret of every text of his note, beside the editor, in a window where the whole
+    // note shows, then Z: yesterday's every-caret test on « Idées en vrac » (PaneEnterTest), here with
+    // a quote, a call-out at the end of the note, checkbox items and a nested one. A title gives a
+    // paragraph under it, an item a new empty item under it of the same indent and an empty box,
+    // wherever the caret is; a paragraph, a quote and a call-out a line end where the caret is, in
+    // their kind, and the source outside them as it was
+    private sealed class Text(val shown: String)
+    private class TitleText(shown: String, val line: String) : Text(shown)
+    private class ItemText(shown: String, val line: String) : Text(shown)
+    private class LinesText(shown: String) : Text(shown)
+
+    @Test
+    fun enterAtEveryCaretOfLaValise() = runBlocking {
+        launch(valise, width = 1400, height = 1400, drawn = billet)
+        val sourceLines = valise.split("\n")
+        val texts = app.renderedItems.flatMap { item ->
+            when (item) {
+                is CompositionItem.Title -> listOf(TitleText(item.uiState.title.text, sourceLines.first { it.startsWith("#") && it.trimStart('#').trim() == item.uiState.title.text }))
+                is CompositionItem.ItemList -> item.uiState.items.map { listItem ->
+                    ItemText(listItem.text.text, sourceLines.first { it.trimStart().startsWith("- ") && it.trimEnd().endsWith(listItem.text.text) })
+                }
+                is CompositionItem.Quote -> listOf(LinesText(item.quote.text))
+                is CompositionItem.Callout -> listOf(LinesText(item.text.text))
+                is CompositionItem.Text -> if (item.editing != null && !item.isEmptyLine) listOf(LinesText(item.text.text)) else emptyList()
+                else -> emptyList()
+            }
+        }
+        assertEquals(19, texts.size, "four titles, twelve items, the value's paragraph, a quote and the call-out: ${texts.map { it.shown }}")
+        val problems = mutableListOf<String>()
+        var carets = 0
+        for (typed in texts) {
+            val shown = typed.shown
+            for (caret in 0..shown.length) {
+                // A text that kept the caret through Annuler shows its text again as a field
+                until({ "'$shown' shows again, the field shows '${show(field)}'" }) { field == shown || boundsOf(shown) != null }
+                if (field != shown) clickAtTheEndOf(shown)
+                scene!!.selectInFocusedField(caret, caret)
+                scene!!.renderFrame()
+                // Inside a value: the caret never goes there
+                if (scene!!.focusedFieldSelection != TextRange(caret)) continue
+                carets++
+                val what = "Enter at $caret of '$shown'"
+                scene!!.pressKey(Key.Enter)
+                when (typed) {
+                    is TitleText, is ItemText -> {
+                        val line = if (typed is TitleText) typed.line else (typed as ItemText).line
+                        val after = if (typed is TitleText) "\n\n" else "\n" + line.substringBefore("- ") + "- " + (if ("- [" in line) "[ ] " else "")
+                        val written = valise.replaceFirst("$line\n", "$line$after\n")
+                        val withZ = if (typed is TitleText) valise.replaceFirst("$line\n", "$line\n\nZ\n") else valise.replaceFirst("$line\n", "$line${after}Z\n")
+                        try {
+                            until({ "$what: the source" }, timeoutMillis = 2_000) { app.editorText == written }
+                            until({ "$what: the new text has the caret" }, timeoutMillis = 2_000) { field == "" }
+                            scene!!.typeText("Z")
+                            until({ "$what: Z" }, timeoutMillis = 2_000) { app.editorText == withZ }
+                        } catch (e: AssertionError) {
+                            problems += "$what wrote '${show(app.editorText.takeLast(200))}'"
+                        }
+                    }
+                    is LinesText -> {
+                        val split = shown.substring(0, caret) + "\n" + shown.substring(caret)
+                        try {
+                            until({ "$what: the field shows the split line" }, timeoutMillis = 2_000) { field == split && scene!!.focusedFieldSelection == TextRange(caret + 1) }
+                            scene!!.typeText("Z")
+                            val withZ = shown.substring(0, caret) + "\nZ" + shown.substring(caret)
+                            until({ "$what: Z" }, timeoutMillis = 2_000) { field == withZ }
+                            // The note read again holds a block of the same kind showing that text
+                            until({ "$what: the block keeps its kind" }, timeoutMillis = 2_000) {
+                                built() == app.editorText && app.renderedItems.any { item ->
+                                    when (item) {
+                                        is CompositionItem.Quote -> item.quote.text == withZ
+                                        is CompositionItem.Callout -> item.text.text == withZ
+                                        // At its very start a paragraph moves down a line: the empty
+                                        // line above it is one of the note's, between two blocks
+                                        is CompositionItem.Text -> item.text.text == withZ || caret == 0 && item.text.text == withZ.removePrefix("\n")
+                                        else -> false
+                                    }
+                                }
+                            }
+                        } catch (e: AssertionError) {
+                            problems += "$what: the field shows '${show(field)}', the source '${show(app.editorText.takeLast(200))}'"
+                        }
+                    }
+                }
+                undoTo(valise, times = 4)
+            }
+        }
+        println("PaneEnterRulesTest La valise: $carets carets")
+        assertTrue(problems.isEmpty(), "${problems.size} Enters went wrong:\n" + problems.take(30).joinToString("\n"))
+        assertTrue(carets > 500, "only $carets carets")
+    }
+
     // ---- ANY NOTE, ANY TEXT, 1 TO 4 ENTERS, THEN A LETTER ----
 
     private class Part(val source: String, val shown: List<String>)
