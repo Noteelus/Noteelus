@@ -7,6 +7,10 @@ import com.melanoxy.noteelus.ui.screens.composition.FileType
 data class StoredAttachment(
     val storedName: String,
     val originalName: String,
+    // The line's legend as it is, when it is not the original name without its extension: the
+    // gallery of « Utiliser d'anciens fichiers » writes the description typed, or the legend a file
+    // already has (docs/design/files-gallery.md)
+    val label: String? = null,
 )
 
 // Writes attachment embeds on lines of their own at the end of the current selection.
@@ -85,7 +89,7 @@ private fun formatAttachmentLines(files: List<StoredAttachment>, nl: String): St
 }
 
 // The embed a file is written with, its name without its extension as its label
-val StoredAttachment.embed: String get() = "![${escapeAttachmentLabel(originalName.substringBeforeLast('.'))}]($storedName)"
+val StoredAttachment.embed: String get() = "![${escapeAttachmentLabel(label ?: originalName.substringBeforeLast('.'))}]($storedName)"
 
 // Whether a file is a picture, which joins the pictures beside it in a gallery
 val StoredAttachment.isAPicture: Boolean get() = FileType.fromExtension(storedName.substringAfterLast('.', "")) == FileType.PICTURE

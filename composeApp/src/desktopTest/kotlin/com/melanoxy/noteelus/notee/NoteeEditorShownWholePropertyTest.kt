@@ -46,10 +46,13 @@ class NoteeEditorShownWholePropertyTest {
     }
 
     // The results the editor would show for a text: each formula and value, after it, and each
-    // identifier folded
+    // identifier folded, but one shown again by a click half of the time (in a cell, its column then
+    // takes the whole uuid)
     private fun Random.resultsOf(text: String): List<NoteeShownResult> {
         val results = ArrayList<NoteeShownResult>()
-        for (fold in noteeFoldsOf(text, { null }, words)) results += NoteeShownResult(fold.start, fold.end, fold.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold)
+        val folds = noteeFoldsOf(text, { null }, words)
+        val shown = folds.takeIf { it.isNotEmpty() && nextBoolean() }?.random(this)?.let { NoteeUnfold(it.areaStart, it.end) }
+        for (fold in folds.without(shown)) results += NoteeShownResult(fold.start, fold.end, fold.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold)
         for (match in Regex("=a \\+ b|\\$\\{a \\+ [b1]\\}").findAll(text)) {
             val isCell = match.value.startsWith("=")
             val isError = nextInt(5) == 0

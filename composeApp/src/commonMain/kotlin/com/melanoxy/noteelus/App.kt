@@ -60,6 +60,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogSteps
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -248,7 +249,11 @@ fun App(
                     navController = navController,
                 )
 
-                noteeDialogBoxState.value?.let {
+                // A dialog that draws itself (the gallery of « Utiliser d'anciens fichiers »), or the
+                // app's dialog box
+                val whole = noteeDialogBoxState.value?.wholeContent
+                if (whole != null) whole(NoteeDialogSteps { next -> noteeDialogBoxState.value = next })
+                else noteeDialogBoxState.value?.let {
                     NoteeDialogBox(
                         topCenterImageVector = it.topCenterImageVector,
                         dialogTitleResourceId = it.dialogTitleResourceId,
@@ -273,11 +278,14 @@ fun App(
                         },
                         additionalButtonTextResourceId = it.additionalButtonTextResourceId,
                         onAdditionalButtonClicked = {
-                            coroutineScope.launch {
-                                it.onAdditionalButtonClicked()
+                            // A second step of the same flow takes the dialog's place at once
+                            val step = it.additionalStep
+                            if (step != null) noteeDialogBoxState.value = step() else {
+                                coroutineScope.launch {
+                                    it.onAdditionalButtonClicked()
+                                }
+                                noteeDialogBoxState.value = null
                             }
-                            noteeDialogBoxState.value = null
-
                         },
                         additionalContent = it.additionalContent,
                         // Files dropped on the window: the dialog closes as after a button

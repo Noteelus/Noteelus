@@ -1716,6 +1716,35 @@ class ContainerVault(
 
     fun isSealedPath(path: String): Boolean = files?.sealedFileShownAt(path) != null
 
+    // ---- THE GALLERY OF « UTILISER D'ANCIENS FICHIERS » (docs/design/files-gallery.md) ----
+
+    // The texts of an open container's live notes (the Corbeille's left out), by note id, opened in
+    // memory only. null while it is locked or locking, or when the key goes meanwhile: nothing of
+    // a locked container is ever listed. A note that does not open is left out
+    suspend fun liveTextsOf(container: ContainerEntity): List<Pair<Long, String>>? {
+        val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } } ?: return null
+        return try {
+            withContext(Dispatchers.Default) {
+                dao.notesOfContainer(container.id).filter { it.deletedAt == null && !it.waitsForSeal }
+                    .mapNotNull { note -> fullCopy(key, note)?.let { note.id to it.content } }
+            }.takeIf { isOpen(container.uuid) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // the key wiped by a lock meanwhile
+        }
+    }
+
+    // The sealed files of a container on this device, by uuid: their size on the disk and when they
+    // were written. Nothing of them is read
+    fun sealedFilesHere(containerUuid: String): Map<String, Pair<Long, Long>> {
+        val files = files ?: return emptyMap()
+        return files.sealedFileUuids(containerUuid).associateWith { uuid ->
+            val path = files.sealedFileOf(containerUuid, uuid)
+            (files.size(path) ?: 0L) to (files.modifiedAt(path) ?: 0L)
+        }
+    }
+
     // A picture, opened in memory only once the whole file is checked, for Coil: never a file in
     // clear. null while its container is locked, or when it is damaged
     suspend fun openPicture(path: String): ByteArray? {

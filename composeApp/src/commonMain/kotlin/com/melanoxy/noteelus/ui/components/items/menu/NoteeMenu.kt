@@ -601,6 +601,8 @@ internal fun NoteeMenuItem(
     isChecked: Boolean? = null,
     reservesIcon: Boolean = false,
     onHover: (Boolean) -> Unit = {},
+    // A hint in place of the keys that may be long (a note's folder): never wider, with an ellipsis
+    shortcutMaxWidth: Dp? = null,
     onClick: () -> Unit,
 ) {
     val sizes = LocalNoteeMenuSizes.current
@@ -686,7 +688,8 @@ internal fun NoteeMenuItem(
                 text = shortcut,
                 style = menuText(sizes.shortcutSize, if (isEnabled) colors.textMuted else disabled),
                 maxLines = 1,
-                modifier = Modifier.padding(start = 24.dp),
+                overflow = if (shortcutMaxWidth != null) TextOverflow.Ellipsis else TextOverflow.Clip,
+                modifier = Modifier.padding(start = 24.dp).let { if (shortcutMaxWidth != null) it.widthIn(max = shortcutMaxWidth) else it },
             )
             if (hasSubMenu) Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,

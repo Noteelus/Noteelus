@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.trash_locked_line
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -58,15 +59,20 @@ import org.jetbrains.compose.resources.stringResource
 data class NoteLinkChoice(val noteId: Long, val uuid: String, val title: String, val folder: String)
 
 // Every live note but the one the link goes into, in the explorer's order, each with where it is:
-// « <conteneur> / <dossier> », or the container's name alone for a note directly in it
+// « <conteneur> / <dossier> », or the container's name alone for a note directly in it. Nothing of a
+// locked encrypted container, whose rows the tree should not hold anyway
 fun noteLinkChoicesOf(tree: NotesTree, openNoteId: Long?): List<NoteLinkChoice> {
     fun choices(notes: List<NoteEntity>, where: String) = notes.filter { it.id != openNoteId }
         .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = where) }
-    return tree.containers.flatMap { branch ->
+    return tree.containers.filter { !it.isLocked }.flatMap { branch ->
         branch.folders.flatMap { choices(it.notes, "${branch.container.name} / ${it.folder.name}") } +
             choices(branch.notes, branch.container.name)
     } + tree.folders.flatMap { choices(it.notes, it.folder.name) }
 }
+
+// Whether a note's title holds what is searched, case and accents ignored, as the explorer's search:
+// « ete » finds « Été ». The picker and the notes offered while a ::note line is typed match alike
+fun noteLinkMatches(title: String, query: String): Boolean = query.isBlank() || matchesExplorerQuery(title, query.trim())
 
 // What the picker shows and keeps while it is open: the search typed, and the note picked. With
 // none picked, the first note shown is the one the confirm button links
@@ -80,9 +86,9 @@ class NoteLinkPickerState(
     val query = MutableStateFlow("")
     val picked = MutableStateFlow<Long?>(null)
 
-    // The notes whose title holds the search, in any case, in the explorer's order
+    // The notes whose title holds the search, case and accents ignored, in the explorer's order
     fun shownFor(query: String): List<NoteLinkChoice> =
-        query.trim().let { typed -> if (typed.isEmpty()) choices else choices.filter { it.title.contains(typed, ignoreCase = true) } }
+        query.trim().let { typed -> if (typed.isEmpty()) choices else choices.filter { noteLinkMatches(it.title, typed) } }
 
     // The note the confirm button links, among those shown
     fun chosen(): NoteLinkChoice? {

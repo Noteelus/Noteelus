@@ -99,6 +99,13 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.notee.NoteeShownText
 import com.melanoxy.noteelus.notee.NoteeEditorResults
 import com.melanoxy.noteelus.notee.NoteeFoldWords
+import com.melanoxy.noteelus.notee.NoteeUnfold
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.editor_fold_file
 import noteelus.composeapp.generated.resources.editor_fold_image
@@ -291,12 +298,27 @@ fun TextFieldWithLineCount(
             getString(Res.string.editor_fold_sound), getString(Res.string.editor_fold_file),
         )
     }
-    val folds = remember(fileNames, foldWords, showIdentifiers) {
-        if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords)
+    // The identifier a click showed again, for this note only: Esc, another note, the editor losing the
+    // focus or the selection leaving it fold it again
+    var unfolded by remember(bufferId) { mutableStateOf<EditorUnfolded?>(null) }
+    val folds = remember(fileNames, foldWords, showIdentifiers, unfolded) {
+        if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords, unfolded)
     }
-    // Every change the field, its keys or a screen reader make, no identifier cut by it
-    val guardedChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(textFieldValue, new) ?: new) }
-    val guardedKeyChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(newestValue(), new) ?: new) }
+    // Every change the field, its keys or a screen reader make, no identifier cut by it but the one
+    // shown again, which stays shown while the selection is in it
+    fun guard(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+        val (value, kept) = folds?.guardedWithUnfold(old, new) ?: return new
+        if (kept !== unfolded) unfolded = kept
+        return value
+    }
+    val guardedChange: (TextFieldValue) -> Unit = { new -> onValueChange(guard(textFieldValue, new)) }
+    val guardedKeyChange: (TextFieldValue) -> Unit = { new -> onValueChange(guard(newestValue(), new)) }
+    // A selection put elsewhere by what is not the field (Rechercher, the pane, Annuler, Drive) folds
+    // it again too. Read on the session's value, which the screen can be a frame behind
+    if (unfolded != null) SideEffect {
+        val state = unfolded
+        if (state != null && !state.holds(newestValue())) unfolded = null
+    }
     // A text or a selection that came from elsewhere (Drive, the pane, Annuler) can leave the caret
     // inside an identifier: out of it before a key or a button meets it there, unless the note has
     // changed again since
@@ -311,7 +333,8 @@ fun TextFieldWithLineCount(
     fun viewNow() = EditorView(columns, shownResults, tableScrolls.snapshot(), resultStyle, errorStyle)
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
     // The caret moved or the text changed: the caret's table, cut to the width, scrolls to show it
-    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, columns to noteResults, tables.current.viewOf(textFieldValue.text, viewNow()).wideTables) { offset ->
+    // An identifier shown again in a cut table comes into view with its caret
+    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, Triple(columns, noteResults, unfolded), tables.current.viewOf(textFieldValue.text, viewNow()).wideTables) { offset ->
         tableAligner.columnOf(textFieldValue.text, columns, shownResults.resultsFor(textFieldValue.text), offset)
     }
     tables.current = tables.current.forView(viewNow(), textFieldValue.text)
@@ -344,6 +367,44 @@ fun TextFieldWithLineCount(
     fun layoutOfNote(text: String): TextLayoutResult =
         noteWords[0]?.takeIf { it.layoutInput.text.text == text }
             ?: textMeasurer.measure(AnnotatedString(text), style = editorStyle).also { noteWords[0] = it }
+
+    // A click on a folded identifier shows it again, the caret in it; a double click selects it whole.
+    // The pointer over one is a hand, with a tooltip at rest on a desktop
+    var hoveredFold by remember(bufferId) { mutableStateOf<EditorFoldHit?>(null) }
+    fun showAgain(hit: EditorFoldHit, selection: TextRange) {
+        val newest = newestValue()
+        if (folds == null || newest.text != hit.text) return
+        unfolded = EditorUnfolded(hit.text, NoteeUnfold(hit.fold.areaStart, hit.fold.end))
+        hoveredFold = null
+        onValueChange(newest.copy(selection = selection, composition = null))
+    }
+    val foldInput = remember { EditorFoldInput() }
+    foldInput.hitAt = { at ->
+        val layout = currentLayout()
+        if (folds == null || shown == null || layout == null) null else editorFoldHitAt(layout, shown, textFieldValue.text, folds.of(textFieldValue.text), at)
+    }
+    foldInput.onTap = { hit -> showAgain(hit, TextRange(hit.caret)) }
+    foldInput.onDoubleTap = { hit -> showAgain(hit, TextRange(hit.fold.idStart, hit.fold.idEnd)) }
+    foldInput.onHover = { hit -> if (hit?.fold != hoveredFold?.fold || hit?.text != hoveredFold?.text) hoveredFold = hit }    // Esc folds it again, and its key up goes with it, so that nothing else sees half of the key
+    val escTaken = remember { BooleanArray(1) }
+    val takeEsc: (KeyEvent) -> Boolean = { event ->
+        when {
+            event.key != Key.Escape -> false
+            event.type == KeyEventType.KeyDown && unfolded != null -> {
+                unfolded = null
+                escTaken[0] = true
+                true
+            }
+            event.type == KeyEventType.KeyUp && escTaken[0] -> {
+                escTaken[0] = false
+                true
+            }
+            else -> false
+        }
+    }
+    // The layout an identifier shown again or folded again gives moves nothing: the editor does not
+    // scroll for it
+    val unfoldOfLastLayout = remember { arrayOfNulls<EditorUnfolded>(1) }
 
     textLayoutResultState.value?.let { textLayoutResult ->
         val cursorPosition = textFieldValue.selection.start
@@ -452,7 +513,7 @@ fun TextFieldWithLineCount(
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
-            .onPreviewKeyEvent { menu?.onKey(it) == true || takeShortcut(it) || it.isPasteKey() && onPasteFiles() }
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || it.isPasteKey() && onPasteFiles() }
             // The whole editor takes files, also under the last line of a short note, where they
             // go at the end. The pointer is read in the text's own place, wherever it is scrolled
             .onGloballyPositioned { fileDrop.area = it }
@@ -517,7 +578,10 @@ fun TextFieldWithLineCount(
                         modifier = Modifier
                             .focusRequester(fieldFocusRequester)
                             .focusRequester(focusRequester)
-                            .onFocusChanged { isFieldFocused = it.isFocused }
+                            .onFocusChanged {
+                                isFieldFocused = it.isFocused
+                                if (!it.isFocused) unfolded = null
+                            }
                             .drawBehind {
                                 // A fenced block's band, the whole width of the text and not only behind its letters
                                 val layout = currentLayout()
@@ -595,7 +659,10 @@ fun TextFieldWithLineCount(
                             .padding(start = linePadding)
                             .onSizeChanged { textWidth = it.width }
                             // A table cut to the width scrolls sideways under the wheel or a finger
-                            .editorTableScroll(tableScrollInput),
+                            .editorTableScroll(tableScrollInput)
+                            // A click on a folded identifier shows it again; over one, a hand
+                            .pointerHoverIcon(if (hoveredFold != null) PointerIcon.Hand else PointerIcon.Text, overrideDescendants = hoveredFold != null)
+                            .editorFoldClicks(foldInput),
                         value = textFieldValue,
                         onValueChange = guardedChange,
                         textStyle = editorStyle,
@@ -609,7 +676,9 @@ fun TextFieldWithLineCount(
                                 val cursorPosition = textFieldValue.selection.start
                                 setCurrentLine(result.getLineForOffset(toShown(cursorPosition, result)))
                                 val isNearBottom = currentLine >= result.lineCount - 3
-                                if (isNearBottom) {
+                                val isAnUnfold = unfoldOfLastLayout[0] !== unfolded
+                                unfoldOfLastLayout[0] = unfolded
+                                if (isNearBottom && !isAnUnfold) {
                                     scope.launch {
                                         scrollState.animateScrollTo(scrollState.maxValue)
                                     }
@@ -641,6 +710,11 @@ fun TextFieldWithLineCount(
                             .size(width = 0.dp, height = with(LocalDensity.current) { menuWord.height.toDp() })
                     ) {
                         EditorSuggestionMenu(menu)
+                    }
+
+                    // « Cliquer pour voir l'identifiant », under the fold the mouse rests on
+                    hoveredFold?.takeIf { platformIsDesktop() && it.text == textFieldValue.text }?.let { hit ->
+                        EditorFoldTooltip(hit, with(LocalDensity.current) { linePadding.toPx() })
                     }
 
                     // The link field opens under the start of the selection, and the note takes the
