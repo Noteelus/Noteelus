@@ -218,6 +218,75 @@ class BorderCrossingReviewTest {
         assertEquals(emptyList(), drive.holding("texte de départ"))
     }
 
+    // B took the folder into Second and out again, and the pass that sent it out lost the answer of
+    // its last request; A, away the whole time, takes the folder into Second itself; B then takes it
+    // in again. A first reads B's plain folder as the winner of a race and comes out, its notes
+    // written in clear with nothing of Drive's to compare them with; B's files then go, and the
+    // folder is in Second on Drive. Before, A's folder waited for ever for notes its sync knew no
+    // file of, which the plain pass could not send (their folder was no longer on Drive): they go
+    // with the folder now, their text here kept as a change (the property test's seed 138, once a
+    // folder's file was kept known)
+    @Test
+    fun aFolderTakenBackInElsewhereIsFollowedByADeviceThatHadJustComeOutOfIt() = runBlocking<Unit> {
+        made(inFolder = true)
+        assertEquals(PasteOutcome.Pasted, b.moveFolder("Second"))
+        b.synced()
+        val last = filesOf(other).single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_NOTE }.id
+        assertEquals(PasteOutcome.Pasted, b.moveFolder("Travail"))
+        b.syncCutAt(answerLost = true) { method, path -> method == "DELETE" && path.endsWith(last) }
+        assertEquals(PasteOutcome.Pasted, a.moveFolder("Second"))
+        a.synced()
+        assertEquals(PasteOutcome.Pasted, b.moveFolder("Second"))
+        // As the property test settles: each device synced, what it shows as a conflict answered at
+        // once (the same text sealed on both sides shows as one until the next pass settles it alone)
+        repeat(4) {
+            for (device in devices) {
+                device.synced()
+                for (conflict in device.conflicts()) device.sync.resolve(conflict, ConflictChoice.ThisDevice)
+            }
+        }
+        assertEquals(listOf("Second/Dossier", "Second/Dossier", "Second/Dossier", "Second/Dossier"), devices.flatMap { listOf(it.placeOf(uuid), it.placeOf(other)) })
+        for (device in devices) assertEquals("texte de départ $marker", device.textOf(uuid))
+        for (one in listOf(uuid, other, folderUuid)) assertEquals(1, filesOf(one).size, "${filesOf(one).map { it.name }}")
+        assertEquals(emptyList(), drive.holding(marker))
+        nothingLeftToDelete()
+    }
+
+    // ---- A RACE ----
+
+    // The note is sealed in Coffre on both. B edits it and moves it out to Travail; A moves it to
+    // Second; A's pass comes first. Two files then, each made by a device that had not seen the
+    // other's: the one Drive made first wins, A's. B, the loser, had sent its text to its own file
+    // and reads as unchanged since its last sync: its text is kept as a change all the same, never
+    // dropped for the winner's
+    @Test
+    fun theLoserOfARaceKeepsItsTextAsAChange() = runBlocking<Unit> {
+        made(inCoffre = true)
+        b.open("Coffre")
+        b.type(b.noteIdOf(uuid), "édité sur B avant sa sortie $marker")
+        assertEquals(PasteOutcome.Pasted, b.move(uuid, "Travail"))
+        assertEquals(PasteOutcome.Pasted, a.move(uuid, "Second"))
+        a.synced()
+        repeat(2) { b.synced() }
+        assertEquals("Second", b.placeOf(uuid), "the side Drive made first did not win on B")
+        // Second is locked on B: its text waits there in clear, kept aside, and its plain file stays on Drive
+        assertTrue(checkNotNull(b.database.sealedDao().noteByUuid(uuid)).waitsForSeal)
+        assertTrue(drive.holds("édité sur B avant sa sortie"), "the loser's file went before its text was safe")
+        b.open("Second")
+        repeat(2) { for (device in devices) device.synced() }
+        val texts = everyText()
+        assertTrue("édité sur B avant sa sortie $marker" in texts && "texte de départ $marker" in texts, "a text is lost: $texts")
+        for (conflict in b.conflicts()) b.sync.resolve(conflict, ConflictChoice.ThisDevice)
+        repeat(2) { for (device in devices) device.synced() }
+        assertEquals(listOf(DRIVE_KIND_SEALED_NOTE), filesOf(uuid).map { it.appProperties[DRIVE_KIND] })
+        assertEquals(emptyList(), drive.holding("édité sur B") + drive.holding("texte de départ"))
+        for (device in devices) {
+            assertEquals("Second", device.placeOf(uuid))
+            assertEquals("édité sur B avant sa sortie $marker", device.textOf(uuid))
+        }
+        nothingLeftToDelete()
+    }
+
     // ---- IN, OUT AND IN AGAIN BEFORE ANY SYNC ----
 
     // K4 dropped the note's plain sync row at the move in (it holds its text) and nothing at the
@@ -326,6 +395,23 @@ class BorderCrossingReviewTest {
         repeat(2) { for (device in devices) device.synced() }
         val texts = everyText()
         assertTrue("scellé sur B pendant la passe de A $marker" in texts && "texte de départ $marker" in texts, "a text is lost: $texts")
+    }
+
+    // A title is the plain file's name: changed in clear on B, it leaves the file's revision as it
+    // was, and only Drive's `version` says so (the review of K5). A's move in carries the version: the
+    // old plain file is taken in before it goes, never deleted with B's title unopened
+    @Test
+    fun aTitleChangedInClearElsewhereBeforeAMoveInIsTakenInNotDeletedUnopened() = runBlocking<Unit> {
+        made()
+        b.database.noteDao().rename(b.noteIdOf(uuid), "Renommée sur B $marker", kotlin.time.Clock.System.now().toEpochMilliseconds())
+        b.synced()
+        assertEquals(PasteOutcome.Pasted, a.move(uuid, "Coffre"))
+        repeat(2) { a.synced() }
+        assertEquals(emptyList(), drive.holding("Renommée sur B"))
+        assertEquals("Renommée sur B $marker", a.texts(a.containerNamed("Coffre").id)[uuid]?.first)
+        repeat(2) { for (device in devices) device.synced() }
+        b.open("Coffre")
+        assertEquals("Renommée sur B $marker", b.texts(b.containerNamed("Coffre").id)[uuid]?.first)
     }
 
     // ---- AN OLD PLAIN FOLDER THAT WAITS ----
