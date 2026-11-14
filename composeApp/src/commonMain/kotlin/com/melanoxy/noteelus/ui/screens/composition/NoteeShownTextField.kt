@@ -135,7 +135,7 @@ internal fun NoteeShownTextField(
     val focus = editing.focus
     LaunchedEffect(focus) {
         if (focus != null) {
-            editor.startAt(focus.caret, focus.selectsAll)
+            editor.startAt(focus.caret, focus.selectsAll, focus.fromEnd)
             isEditing = true
         }
     }
@@ -202,11 +202,21 @@ internal fun NoteeShownTextField(
     }
 
     // How this text takes the caret that ↑ or ↓ sends it, told to the pane each time it is placed
+    val focusRequester = remember { FocusRequester() }
+    // A text that lost the focus a moment ago still has its field until the next frame: it is asked
+    // for the focus there, since no new field comes that would take it (arrows held down, 14 November)
     val takeCaret = remember(editor) {
         { caret: Int ->
             editor.startAt(caret)
             isEditing = true
+            runCatching { focusRequester.requestFocus() }
+            Unit
         }
+    }
+
+    // Backspace at this text's start, asked by Delete at the end of the text above it
+    val joinAbove = remember(editor) {
+        { editor.editing.onKey?.invoke(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote) == true }
     }
 
     if (!isEditing) {
@@ -216,7 +226,7 @@ internal fun NoteeShownTextField(
         val showsPlaceholder = rest.isBlank() && placeholder != null
         linkMenu.text = rest
         NoteeInlineText(
-            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey); laysOutRows?.placed(it) },
+            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey, joinAbove); laysOutRows?.placed(it) },
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
@@ -233,7 +243,6 @@ internal fun NoteeShownTextField(
     val fieldStyle = style.copy(color = style.color.takeOrElse { LocalContentColor.current })
     // The words of its menu, read once it is typed in, in the app's language
     around.blocks?.let { PaneTextLabelsReader(it) }
-    val focusRequester = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val dotsColor = Notee.colors.textFaded
@@ -301,8 +310,34 @@ internal fun NoteeShownTextField(
                     take != null
                 }
             }
-            event.key == Key.Backspace && onKey != null && editor.value.selection == TextRange.Zero && editor.value.composition == null ->
-                event.type == KeyEventType.KeyDown && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
+            // ← at the start and → at the end go on in the text above or under, as in one text
+            (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) && carets != null &&
+                !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed &&
+                editor.value.selection.collapsed && editor.value.composition == null &&
+                editor.value.selection.start == (if (event.key == Key.DirectionRight) editor.value.text.length else 0) -> {
+                val isDown = event.key == Key.DirectionRight
+                val take = carets.next(editor, isDown)
+                if (take != null && event.type == KeyEventType.KeyDown) take(if (isDown) 0 else Int.MAX_VALUE)
+                take != null
+            }
+            // Backspace at the start: the rule of the text's kind (an empty item leaves its list, an
+            // item or a paragraph joins the one above); where there is none, the caret goes to the end
+            // of the text above, so that the key is never lost
+            event.key == Key.Backspace && (onKey != null || carets != null) && editor.value.selection == TextRange.Zero && editor.value.composition == null -> {
+                val isDown = event.type == KeyEventType.KeyDown
+                val wrote = isDown && onKey != null && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
+                val above = if (wrote) null else carets?.next(editor, false)
+                if (isDown && above != null) above(Int.MAX_VALUE)
+                wrote || above != null
+            }
+            // Delete at the end is Backspace at the start of the text under it: that text joins this
+            // one where its kind has the rule, else the caret goes to its start
+            event.key == Key.Delete && carets != null && editor.value.selection.collapsed && editor.value.composition == null &&
+                editor.value.selection.start == editor.value.text.length -> {
+                val under = carets.nextText(editor, true)
+                if (under != null && event.type == KeyEventType.KeyDown && under.joinAbove?.invoke() != true) under.take(0)
+                under != null
+            }
             // Enter with a rule of its kind, or before the text the focus was sent to has it, is a
             // key here, and the field types no line end; else it is a line end typed in the text.
             // A selection does not change the rule, which is where the caret is in no kind
@@ -338,7 +373,7 @@ internal fun NoteeShownTextField(
                 }
             }
             .onPreviewKeyEvent(keys)
-            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey); laysOutRows?.placed(it) }
+            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey, joinAbove); laysOutRows?.placed(it) }
             .drawBehind {
                 val shown = editor.value.annotatedString
                 val unknown = shown.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, shown.length)
@@ -494,12 +529,13 @@ private object NoteeShownTransformation : VisualTransformation {
 // among them, each where it was last placed, and how it takes the caret. A text that left the
 // pane is no longer placed, and is forgotten
 internal class PaneCarets {
-    private class Text(val coordinates: LayoutCoordinates, val take: (caret: Int) -> Unit, val key: String?)
+    // joinAbove: the text joins the one above it, as Backspace at its start does; false when its kind has no such rule
+    class Text(val coordinates: LayoutCoordinates, val take: (caret: Int) -> Unit, val key: String?, val joinAbove: (() -> Boolean)?)
 
     private val texts = HashMap<Any, Text>()
 
-    fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit, key: String? = null) {
-        texts[id] = Text(coordinates, take, key)
+    fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit, key: String? = null, joinAbove: (() -> Boolean)? = null) {
+        texts[id] = Text(coordinates, take, key, joinAbove)
     }
 
     // The text a tap gave the caret to, until a text takes the focus: it draws its field at the next
@@ -528,12 +564,14 @@ internal class PaneCarets {
     }
 
     // How the text nearest under the one of id, or over it, takes the caret: null when none is placed
-    fun next(id: Any, isDown: Boolean): ((Int) -> Unit)? {
+    fun next(id: Any, isDown: Boolean): ((Int) -> Unit)? = nextText(id, isDown)?.take
+
+    fun nextText(id: Any, isDown: Boolean): Text? {
         texts.values.removeAll { !it.coordinates.isAttached }
         val from = texts[id]?.coordinates?.positionInRoot()?.y ?: return null
         return texts.entries.asSequence()
             .filter { it.key != id }
-            .map { (_, text) -> text.coordinates.positionInRoot().y to text.take }
+            .map { (_, text) -> text.coordinates.positionInRoot().y to text }
             .filter { (top, _) -> if (isDown) top > from else top < from }
             .minByOrNull { (top, _) -> abs(top - from) }?.second
     }
