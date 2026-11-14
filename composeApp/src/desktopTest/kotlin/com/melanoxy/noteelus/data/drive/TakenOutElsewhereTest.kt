@@ -308,6 +308,34 @@ class TakenOutElsewhereTest {
         assertNull(b.database.sealedDao().noteByUuid(uuid)?.sealedHead)
     }
 
+    // A folder taken out on A: the yes binds the plain file of each of its notes too. A note's file
+    // rewritten after the question is not taken with the folder; asked again, then taken
+    @Test
+    fun aNoteOfAFolderTakenOutRewrittenAfterTheQuestionIsAskedAgain() = runBlocking<Unit> {
+        made()
+        val dossier = a.folder("Dossier $marker", a.containerNamed("Coffre").id)
+        val inside = kotlin.uuid.Uuid.random().toString()
+        a.repository.createNote(NotePlace.Folder(dossier), "Dedans $marker", "dans le dossier $marker", inside)
+        a.synced()
+        b.synced()
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteFolder(dossier, isCut = true, copySuffix = "(copie)", containerId = a.containerNamed("Travail").id, exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
+        a.synced()
+        b.synced()
+        val shown = b.sync.takenOutElsewhere.value.single()
+        val plain = drive.files.values.single { it.appProperties[DRIVE_UUID] == inside && it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
+        plain.content = "réécrit dans le dossier"
+        plain.revision++
+        plain.version++
+        val pass = assertNotNull(b.vaultHere().passToLeave(b.containerNamed("Coffre").id, CONTAINER_PASSWORD.toCharArray()).pass)
+        assertTrue(b.sync.followOut(shown, pass))
+        b.synced()
+        assertNotNull(b.database.sealedDao().noteByUuid(inside)?.sealedHead, "B took the folder with a note rewritten after its question")
+        assertTrue(b.notes().none { it.content.contains("réécrit") })
+        assertEquals(listOf("Coffre"), b.sayYesToWhatWaits())
+        b.synced()
+        assertEquals("réécrit dans le dossier", b.noteOrNull(inside)?.content)
+    }
+
     // A plain file added beside the sealed one (the sealed file kept, the plain one newer), B with
     // an edit not sent: nothing decrypted, nothing in clear, before the question, after a refusal,
     // ten passes, and across a restart of the app (the approvals and the waiting are in memory only)
