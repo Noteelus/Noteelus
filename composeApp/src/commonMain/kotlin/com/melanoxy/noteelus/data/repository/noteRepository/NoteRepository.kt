@@ -55,17 +55,28 @@ interface NoteRepository {
     // into a container or to the root (containerId null). A cut container stays where it is,
     // since containers do not go into containers. A drag of the explorer cuts and pastes in one
     // go: with a neighbour, the cut item goes beside it instead of last, a container too
-    suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
+    // exits: the passwords typed for this action at the exit of encrypted containers (the owner's
+    // decision of 14 November): a row that leaves one without its pass moves nothing (PasswordFirst)
+    suspend fun pasteNote(
+        noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null,
+        exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+    ): PasteOutcome
     suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome =
         pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
-    suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null): PasteOutcome
+    suspend fun pasteFolder(
+        folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null,
+        exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+    ): PasteOutcome
     suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
     // The border of the encrypted containers (lot K4): what Coller or a drop of these rows would
     // cross, asked before anything moves, so that the explorer asks a password or a question first
     suspend fun crossingOf(paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste): com.melanoxy.noteelus.data.local.domain.model.BorderCrossing =
         com.melanoxy.noteelus.data.local.domain.model.BorderCrossing.None
     // Rows of which some cross it: all of them in one transaction, all or nothing
-    suspend fun pasteAcross(paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste, copySuffix: String): PasteOutcome = PasteOutcome.Encrypted
+    suspend fun pasteAcross(
+        paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste, copySuffix: String,
+        exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+    ): PasteOutcome = PasteOutcome.Encrypted
     // Whether a place is in an encrypted container: what is exported from it is not encrypted
     suspend fun isEncryptedPlace(place: NotePlace): Boolean = false
     // Dupliquer: a copy of the note beside it, last in its folder or its container, named as a copy

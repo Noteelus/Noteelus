@@ -61,8 +61,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.canTakeAll
 import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsCountOf
 import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
 import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsPaste
-import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
-import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
+import com.melanoxy.noteelus.ui.components.items.vault.ExitQuestion
+import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
 import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
@@ -198,6 +198,7 @@ import noteelus.composeapp.generated.resources.snackbar_paste_encrypted
 import noteelus.composeapp.generated.resources.snackbar_paste_conflicts_first
 import noteelus.composeapp.generated.resources.snackbar_paste_damaged
 import noteelus.composeapp.generated.resources.snackbar_paste_no_room
+import noteelus.composeapp.generated.resources.snackbar_paste_password_first
 import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
@@ -1081,6 +1082,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             PasteOutcome.ConflictsFirst -> showSnackbar(Res.string.snackbar_paste_conflicts_first)
             PasteOutcome.Damaged -> showSnackbar(Res.string.snackbar_paste_damaged)
             PasteOutcome.NoRoom -> showSnackbar(Res.string.snackbar_paste_no_room)
+            PasteOutcome.PasswordFirst -> showSnackbar(Res.string.snackbar_paste_password_first)
         }
     }
 
@@ -1088,8 +1090,18 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // a locked container asks for its password first and the paste goes on once it is open
     // (Annuler moves nothing); notes leaving the encryption ask « Sortir de « Coffre » ? » or « Copier
     // hors de « Coffre » ? »; then all the rows go in one transaction. done gets the outcome
-    private suspend fun crossBorder(paste: RowsPaste, crossing: BorderCrossing, copySuffix: String, done: suspend (PasteOutcome) -> Unit) {
-        val go: suspend () -> Unit = { done(noteRepository.pasteAcross(paste, copySuffix)) }
+    // A row leaving an encrypted container, out or into another one, moved or copied, asks for that
+    // container's password even when it is open (the owner's decision of 14 November): one question
+    // per container left, one after the other, each giving a pass the border spends. A locked target
+    // asks its own password first, as before. passes: those given so far for this action
+    private suspend fun crossBorder(
+        paste: RowsPaste,
+        crossing: BorderCrossing,
+        copySuffix: String,
+        passes: List<ExitPass> = emptyList(),
+        done: suspend (PasteOutcome) -> Unit,
+    ) {
+        val go: suspend () -> Unit = { done(noteRepository.pasteAcross(paste, copySuffix, passes)) }
         when (crossing) {
             BorderCrossing.None -> go()
             is BorderCrossing.Locked -> {
@@ -1099,18 +1111,20 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                         // Asked again: what is locked, what leaves, may have changed meanwhile
                         val again = noteRepository.crossingOf(paste)
                         if (again is BorderCrossing.Locked && again.container.id == crossing.container.id) done(PasteOutcome.Locked)
-                        else crossBorder(paste, again, copySuffix, done)
+                        else crossBorder(paste, again, copySuffix, passes, done)
                     }
                 }
             }
             is BorderCrossing.Crosses -> {
-                val from = crossing.from
-                if (crossing.leaving == 0 || from == null) return go()
-                val confirmed: suspend () -> Unit = { viewModelScope.launch { go() } }
-                noteeManager.triggerNoteeDialogBox(
-                    noteeDialogBoxStateItem = if (paste.isCut) moveOutQuestion(from.name, crossing.leaving, crossing.notes, confirmed)
-                        else copyOutQuestion(from.name, confirmed)
-                )
+                val exit = crossing.exits.firstOrNull { exit -> passes.none { it.containerUuid == exit.from.uuid } } ?: return go()
+                val dialogs = containerDialogs ?: return done(PasteOutcome.PasswordFirst)
+                val question = ExitQuestion.ByHand(paste.isCut, exit.notes, crossing.notes, exit.into, paste.rows.toSet())
+                dialogs.askToLeave(exit.from, question) { pass ->
+                    viewModelScope.launch {
+                        val again = noteRepository.crossingOf(paste)
+                        crossBorder(paste, again, copySuffix, passes + pass, done)
+                    }
+                }
             }
         }
     }
@@ -1130,7 +1144,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val paste = explorerRowsPaste(rows, drop)
         val crossing = paste?.let { noteRepository.crossingOf(it) } ?: BorderCrossing.None
         if (paste == null || crossing == BorderCrossing.None) return done(moveExplorerRows(noteRepository, rows, drop, copySuffix))
-        crossBorder(paste, crossing, copySuffix, done)
+        crossBorder(paste, crossing, copySuffix, done = done)
     }
 
     // Déplacer of a phone's selection bar: every row selected, into the row chosen, or none of them.

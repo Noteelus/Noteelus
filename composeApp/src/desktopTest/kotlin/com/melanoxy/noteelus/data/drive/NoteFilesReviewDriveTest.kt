@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.services.NoteFiles
@@ -157,7 +158,7 @@ class NoteFilesReviewDriveTest {
         b.unlock(boxOnB.id)
         b.type(b.noteIdOf(secretUuid), "changé sur B")
         b.lock(boxOnB.id)
-        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(secret, NotePlace.Container(work), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(secret, NotePlace.Container(work), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
         a.edit(withPicture, "sans photo")
         a.synced()
 
@@ -346,7 +347,7 @@ class NoteFilesReviewDriveTest {
         val boxOnA = a.containerNamed("Coffre")
         a.unlock(boxOnA.id)
         val voyageOnA = a.database.sealedDao().notesOfContainer(a.containerNamed("Travail").id).single()
-        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(voyageOnA.id, NotePlace.Container(boxOnA.id), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(voyageOnA.id, NotePlace.Container(boxOnA.id), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
         a.synced()
         a.synced()
 

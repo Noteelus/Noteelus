@@ -226,23 +226,25 @@ class NoteRepositoryImp(
 
     // In the vault's turn then the session's order, never inside the session's order: a lock takes
     // them in that order
-    override suspend fun pasteAcross(paste: RowsPaste, copySuffix: String): PasteOutcome {
+    override suspend fun pasteAcross(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>): PasteOutcome {
         val border = border ?: return PasteOutcome.Encrypted
         if (paste.beside != null) freezeTheOrderOfEncryptedContainers()
-        return border.paste(paste, copySuffix, Clock.System.now())
+        return border.paste(paste, copySuffix, Clock.System.now(), exits)
     }
 
     override suspend fun isEncryptedPlace(place: NotePlace): Boolean = vault?.containerOf(place) != null
 
     // One row that crosses the border goes through it, its questions asked by the explorer before
-    private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String): PasteOutcome? {
+    private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>): PasteOutcome? {
         val border = border ?: return null
         if (border.crossingOf(paste) == BorderCrossing.None) return null
-        return pasteAcross(paste, copySuffix)
+        return pasteAcross(paste, copySuffix, exits)
     }
 
-    override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
-        acrossOrNull(RowsPaste(listOf(PastedRow.Note(noteId)), isCut, target, null, beside), copySuffix)?.let { return it }
+    override suspend fun pasteNote(
+        noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>,
+    ): PasteOutcome {
+        acrossOrNull(RowsPaste(listOf(PastedRow.Note(noteId)), isCut, target, null, beside), copySuffix, exits)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val from = vault?.containerOfNote(noteId)?.uuid
@@ -259,8 +261,10 @@ class NoteRepositoryImp(
     }
 
     // A folder moved keeps the open note open: the note still names the same folder
-    override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?): PasteOutcome {
-        acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside), copySuffix)?.let { return it }
+    override suspend fun pasteFolder(
+        folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>,
+    ): PasteOutcome {
+        acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside), copySuffix, exits)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val from = vault?.containerOfFolder(folderId)?.uuid

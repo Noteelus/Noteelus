@@ -21,6 +21,15 @@ import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import noteelus.composeapp.generated.resources.drive_merge_button
+import noteelus.composeapp.generated.resources.drive_taken_out_button
+import noteelus.composeapp.generated.resources.drive_taken_out_description
+import noteelus.composeapp.generated.resources.drive_taken_out_title
+import noteelus.composeapp.generated.resources.drive_unsealed_button
+import noteelus.composeapp.generated.resources.drive_unsealed_description
+import noteelus.composeapp.generated.resources.drive_unsealed_title
+import org.jetbrains.compose.resources.pluralStringResource
 import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
@@ -131,6 +140,12 @@ fun driveSettingsRows(
     onOpenFolder: (String) -> Unit = {},
     // The encrypted containers this device keeps out of Drive: another device encrypted them first
     keptOutOfDrive: List<String> = emptyList(),
+    // Its « Fusionner… », by the container's name: the merge under the first device's key
+    onMerge: ((String) -> Unit)? = null,
+    // The encrypted containers open here of which another device took notes out: they wait for the
+    // password here (the owner's decision of 14 November), and « Sortir aussi ici… » asks it
+    takenOutElsewhere: List<TakenOutElsewhere> = emptyList(),
+    onFollowOut: (TakenOutElsewhere) -> Unit = {},
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -174,6 +189,27 @@ fun driveSettingsRows(
                         label = stringResource(Res.string.drive_encrypted_twice_title, name),
                         description = stringResource(Res.string.drive_encrypted_twice_description),
                         labelColor = Notee.colors.error,
+                        trailingGoesUnderWhenNarrow = true,
+                        trailing = onMerge?.let { merge -> { SettingsAction(text = stringResource(Res.string.drive_merge_button), onClick = { merge(name) }) } },
+                    )
+                }
+            }
+            // Taken out elsewhere: said by the container's name, with the question that follows it here
+            takenOutElsewhere.forEach { taken ->
+                rows.add {
+                    SettingsRow(
+                        label = if (taken.isWhole) stringResource(Res.string.drive_unsealed_title, taken.container.name)
+                            else pluralStringResource(Res.plurals.drive_taken_out_title, taken.notes, taken.notes, taken.container.name),
+                        description = if (taken.isWhole) stringResource(Res.string.drive_unsealed_description)
+                            else stringResource(Res.string.drive_taken_out_description, taken.container.name),
+                        labelColor = Notee.colors.error,
+                        trailingGoesUnderWhenNarrow = true,
+                        trailing = {
+                            SettingsAction(
+                                text = stringResource(if (taken.isWhole) Res.string.drive_unsealed_button else Res.string.drive_taken_out_button),
+                                onClick = { onFollowOut(taken) },
+                            )
+                        },
                     )
                 }
             }

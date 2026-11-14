@@ -72,6 +72,67 @@ class DriveSyncService(
     private val keptOut = MutableStateFlow<List<String>>(emptyList())
     override val keptOutOfDrive: StateFlow<List<String>> = keptOut.asStateFlow()
 
+    // What waits for a password here, every container's as the last sync found it, and those of
+    // them open now
+    private var takenOutAll: List<TakenOutElsewhere> = emptyList()
+    private val takenOutOpen = MutableStateFlow<List<TakenOutElsewhere>>(emptyList())
+    override val takenOutElsewhere: StateFlow<List<TakenOutElsewhere>> = takenOutOpen.asStateFlow()
+
+    private suspend fun readTakenOut() {
+        val found = sealed?.crossings?.takenOut?.value.orEmpty()
+        takenOutAll = if (found.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in found }.sortedBy { it.position }.map { container ->
+            val waiting = found.getValue(container.uuid)
+            TakenOutElsewhere(container, waiting.notes.size, waiting.isWhole, waiting.files)
+        }
+        showTakenOut()
+    }
+
+    // Every container's, locked ones too: for the tests' devices, which answer as their owner would
+    internal val takenOutEverywhere: List<TakenOutElsewhere> get() = takenOutAll
+
+    private fun showTakenOut() {
+        val open = vault?.state?.value?.open.orEmpty()
+        takenOutOpen.value = takenOutAll.filter { it.container.uuid in open }
+    }
+
+    override suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean {
+        val vault = vault ?: return false
+        val crossings = sealed?.crossings ?: return false
+        val containerUuid = taken.container.uuid
+        if (containerUuid !in vault.spend(listOf(pass))) return false
+        withContext(context) { oneAtATime.withLock { crossings.approve(containerUuid, taken.shown) } }
+        syncNow()
+        return true
+    }
+
+    override suspend fun merge(
+        containerUuid: String,
+        thisPassword: CharArray?,
+        otherPassword: CharArray?,
+        otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?,
+    ): com.melanoxy.noteelus.data.vault.MergeAnswer {
+        val refused = { answer: com.melanoxy.noteelus.data.vault.VaultAnswer -> com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(answer) }
+        val vault = vault ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
+        val sealed = sealed ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
+        val container = dao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
+        // Drive's key file read as Drive holds it now, and the merge made, in the sync's turn: no pass
+        // reads the container while it changes key (the order of the sync: its turn, then the vault's)
+        val answer = withContext(context) {
+            oneAtATime.withLock {
+                val first = try {
+                    sealed.firstKeyFileOf(containerUuid)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } ?: return@withLock refused(com.melanoxy.noteelus.data.vault.VaultAnswer.KeyFileDamaged)
+                vault.mergeInto(container.id, first, thisPassword, otherPassword, otherRecovery)
+            }
+        }
+        if (answer == com.melanoxy.noteelus.data.vault.MergeAnswer.Done) syncNow()
+        return answer
+    }
+
     private suspend fun readKeptOut() {
         val uuids = sealed?.keptOutOfDrive?.value.orEmpty()
         keptOut.value = if (uuids.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in uuids }.sortedBy { it.position }.map { it.name }
@@ -80,10 +141,12 @@ class DriveSyncService(
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
     private val files = storage?.let {
-        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() } == true }
+        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() || c.takenOut.value.isNotEmpty() } == true }
     }
 
     init {
+        // A container that opens or locks shows or hides what of it waits for its password
+        vault?.let { vault -> scope.launch { vault.state.collect { showTakenOut() } } }
         // What waited for a container's key, settled as it opens, with no network: then a sync
         if (settlesAtUnlock) {
             vault?.onUnlock { container ->
@@ -187,6 +250,7 @@ class DriveSyncService(
                 stateFlow.value = try {
                     engine.syncOnce()
                     readKeptOut()
+                    readTakenOut()
                     // The pass after this sync looks for every file: the pane may ask again
                     askedSinceSync.value = emptySet()
                     files?.notesSynced()

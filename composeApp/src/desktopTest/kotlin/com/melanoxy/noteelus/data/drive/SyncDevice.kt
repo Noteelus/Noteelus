@@ -75,8 +75,27 @@ class SyncDevice(
 
     fun fileOrNull(name: String): ByteArray? = storage.files["${storage.getStoragePath()}/$name"]
 
+    // What the owner of this device answers when a move out made on another device waits for the
+    // container's password here (the owner's decision of 14 November): yes, with the password, after
+    // each sync that leaves something waiting; no (Annuler); or nothing yet (asked later, by the test)
+    enum class Exits { SaysYes, Refuses, AskedLater }
+
+    var exits = Exits.SaysYes
+
+    // The password typed here for every container something waits for, locked or open (a test's
+    // owner opens the container to see the line; the yes itself opens nothing), then the sync that
+    // follows it. The containers answered
+    suspend fun sayYesToWhatWaits(password: String = CONTAINER_PASSWORD): List<String> {
+        val vault = vault ?: return emptyList()
+        return sync.takenOutEverywhere.mapNotNull { taken ->
+            val pass = vault.passToLeave(taken.container.id, password.toCharArray()).pass ?: return@mapNotNull null
+            if (sync.followOut(taken, pass)) taken.container.name else null
+        }
+    }
+
     suspend fun syncNow(): DriveSyncState {
         sync.syncNow()
+        if (exits == Exits.SaysYes) sayYesToWhatWaits()
         return sync.state.value
     }
 
@@ -116,6 +135,16 @@ class SyncDevice(
     suspend fun folders(): List<FolderEntity> = dao.allFolders().sortedBy { it.id }
 
     suspend fun conflicts(): List<DriveConflict> = sync.conflicts.first()
+
+    private val fakeDrive = drive
+
+    // The app quit and launched again: what this device holds on disk (its database, its files) and
+    // nothing of what it held in memory (the vault's keys, Drive's approvals). The old one is not
+    // closed: its database is the new one's
+    fun restarted(): SyncDevice {
+        scope.cancel()
+        return SyncDevice(fakeDrive, database = database, auth = auth, storage = storage).also { it.exits = exits }
+    }
 
     override fun close() {
         scope.cancel()

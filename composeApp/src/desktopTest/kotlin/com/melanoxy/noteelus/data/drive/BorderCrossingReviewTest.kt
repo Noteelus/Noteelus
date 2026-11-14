@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import kotlinx.coroutines.flow.first
@@ -68,13 +69,13 @@ class BorderCrossingReviewTest {
 
     private suspend fun SyncDevice.move(noteUuid: String, to: String): PasteOutcome {
         if (to != "Travail") open(to)
-        return repository.pasteNote(noteIdOf(noteUuid), NotePlace.Container(containerNamed(to).id), isCut = true, copySuffix = "(copie)")
+        return repository.pasteNote(noteIdOf(noteUuid), NotePlace.Container(containerNamed(to).id), isCut = true, copySuffix = "(copie)", exits = vaultHere().passesOut(CONTAINER_PASSWORD))
     }
 
     private suspend fun SyncDevice.moveFolder(to: String): PasteOutcome {
         if (to != "Travail") open(to)
         val folder = checkNotNull(database.sealedDao().folderByUuid(folderUuid))
-        return repository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = containerNamed(to).id)
+        return repository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = containerNamed(to).id, exits = vaultHere().passesOut(CONTAINER_PASSWORD))
     }
 
     // The name of the container a note is in here, « (corbeille) » after it when it is there

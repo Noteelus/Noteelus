@@ -107,6 +107,14 @@ internal class VaultFixture(
     suspend fun liveTree() = repository.getNotesTreeFlow().first()
 }
 
+// The owner typing the password of each open encrypted container at its exit, as he does for an
+// action that takes rows out of one (the owner's decision of 14 November): a pass for each, which
+// the border spends. A container locked stays locked: its rows wait for its unlock, as before
+internal suspend fun ContainerVault.passesOut(password: String = PASSWORD): List<ExitPass> =
+    state.value.open.mapNotNull { uuid ->
+        dao.containerByUuid(uuid)?.let { container -> checkNotNull(passToLeave(container.id, password.toCharArray()).pass) { "the password did not open ${container.name}" } }
+    }
+
 // Every row of an encrypted container that breaks the rule of §3: a title, a name, a text or a
 // date in clear, or a plain row there that Drive did not set aside
 internal suspend fun rowsBreakingTheRuleIn(database: NoteeDatabase): List<String> = database.useReaderConnection { connection ->

@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.data.drive.sha256Hex
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.cipher.NewContainerKey
 import com.melanoxy.noteelus.data.cipher.PieceKind
@@ -45,6 +46,9 @@ import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -634,6 +638,323 @@ class ContainerVault(
         changeAnswerOf(container, change, open = false)
     }
 
+    // ---- THE PASSWORD AT THE EXIT (the owner's decision of 14 November, ExitPass.kt) ----
+
+    // The passes given and not spent yet, by identity, inside the mutex
+    private val passes = mutableSetOf<ExitPass>()
+
+    // « Sortir de « Coffre » ? » answered: the password must open the key file (this device's, or the
+    // one Drive brought, as the unlock tries them), with the unlock's own count of wrong tries and its
+    // wait, so that nothing can be tried faster here. It opens nothing: the key it opened is wiped, the
+    // pass is the proof, never a key (a locked container is opened by its unlock, as before)
+    suspend fun passToLeave(containerId: Long, password: CharArray, scope: ExitScope? = null): ExitAnswer {
+        var pass: ExitPass? = null
+        val answer = turns.withLock {
+            val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+            waiting(container.uuid)?.let { return@withLock it }
+            val (keyFile, opening) = withContext(Dispatchers.Default) {
+                firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+            } ?: return@withLock VaultAnswer.KeyFileDamaged
+            answerOf(container.uuid, opening) { key ->
+                adoptIfDrives(container.uuid, keyFile)
+                key.wipe()
+                pass = mutex.withLock { ExitPass(container.uuid, now(), scope).also { passes += it } }
+            }
+        }
+        return ExitAnswer(answer, pass)
+    }
+
+    // « Utiliser la clé de secours » at the exit, as at the unlock: the key, then a new password that
+    // replaces the old one (the owner leaves with a password he knows); then the pass
+    suspend fun passWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey, newPassword: CharArray, scope: ExitScope? = null): ExitAnswer {
+        val answer = unlockWithRecoveryKey(containerId, recoveryKey, newPassword)
+        val uuid = dao.container(containerId)?.uuid
+        val pass = if (answer == VaultAnswer.Done && uuid != null) mutex.withLock { ExitPass(uuid, now(), scope).also { passes += it } } else null
+        return ExitAnswer(answer, pass)
+    }
+
+    // What spends them, the border or Drive's pass: every pass given is spent, needed or not. The
+    // containers they were given for, those still good
+    internal suspend fun spend(given: Collection<ExitPass>): Set<String> = spendEach(given).keys
+
+    // The same, each good pass by its container: the border reads what each was asked for
+    internal suspend fun spendEach(given: Collection<ExitPass>): Map<String, ExitPass> = mutex.withLock {
+        given.filter { passes.remove(it) && now() - it.issuedAtMillis in 0..EXIT_PASS_MILLIS }.associateBy { it.containerUuid }
+    }
+
+    // ---- TWO ENCRYPTIONS OF ONE CONTAINER, MERGED (the owner's answer of 14 November: « fusionner ») ----
+
+    // For the tests: called between two steps of a merge, so that a test can stop it there as a kill
+    // would. Never set by the app
+    internal var mergeStep: suspend (String) -> Unit = {}
+
+    // This device encrypted a container another device had encrypted first, and Drive keeps the
+    // first's key file (SealedDrivePass.secondEncryption). The merge seals this device's notes,
+    // folders, sealed conflicts and files of it again under the first's key, through memory, all or
+    // nothing, adopts the first's key file and drops its own: its own password and recovery key then
+    // open nothing. The next sync sends its notes as edits, or as sealed conflicts where both devices
+    // changed the same note. thisPassword: this device's password, needed while the container is
+    // locked here (and tried on the first's key file when other is null: one entry for both);
+    // otherPassword or otherRecovery: the first device's. Done: the container is open here, under
+    // the first's key. In the vault's turn and the session's order, as a crossing of the border
+    suspend fun mergeInto(
+        containerId: Long,
+        first: FirstKeyFile,
+        thisPassword: CharArray?,
+        otherPassword: CharArray?,
+        otherRecovery: RecoveryKey?,
+    ): MergeAnswer = withContext(NonCancellable) {
+        var opened: ContainerEntity? = null
+        val answer = turns.withLock {
+            val cipher = cipher ?: return@withLock MergeAnswer.Refused(VaultAnswer.Unavailable)
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock MergeAnswer.Refused(VaultAnswer.NotThere)
+            waiting(container.uuid)?.let { return@withLock MergeAnswer.Waiting((it as VaultAnswer.Waiting).retryAtMillis) }
+            val ownKeyFile = dao.key(container.uuid)?.keyFile ?: return@withLock MergeAnswer.Refused(VaultAnswer.KeyFileDamaged)
+            // Two key files of one key: nothing to merge
+            if (cipher.wrapTheSameKey(ownKeyFile, first.text) != false) return@withLock MergeAnswer.Refused(VaultAnswer.NotThere)
+            val held = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing } }
+            // This device's key: the open one, or its password's
+            val here: ContainerKey = held ?: run {
+                val password = thisPassword ?: return@withLock MergeAnswer.WrongHere(0)
+                val opening = withContext(Dispatchers.Default) { cipher.openKeyFile(ownKeyFile, container.uuid, password) }
+                when (opening) {
+                    is KeyFileOpening.Opened -> opening.key
+                    KeyFileOpening.Wrong -> return@withLock (failed(container.uuid) as VaultAnswer.Wrong).let { MergeAnswer.WrongHere(it.retryAtMillis) }
+                    KeyFileOpening.Damaged -> return@withLock MergeAnswer.Refused(VaultAnswer.KeyFileDamaged)
+                    KeyFileOpening.NewerFormat -> return@withLock MergeAnswer.Refused(VaultAnswer.NewerFormat)
+                }
+            }
+            fun drop() { if (held == null) here.wipe() }
+            // The first device's key: its password, this device's when it opens both, or its recovery key
+            val theirs = withContext(Dispatchers.Default) {
+                when {
+                    otherRecovery != null -> cipher.openKeyFile(first.text, container.uuid, otherRecovery)
+                    else -> cipher.openKeyFile(first.text, container.uuid, otherPassword ?: thisPassword ?: CharArray(0))
+                }
+            }
+            val firstKey = when (theirs) {
+                is KeyFileOpening.Opened -> theirs.key
+                KeyFileOpening.Wrong -> {
+                    drop()
+                    return@withLock MergeAnswer.WrongOther((failed(container.uuid) as VaultAnswer.Wrong).retryAtMillis)
+                }
+                KeyFileOpening.Damaged -> {
+                    drop()
+                    return@withLock MergeAnswer.Refused(VaultAnswer.KeyFileDamaged)
+                }
+                KeyFileOpening.NewerFormat -> {
+                    drop()
+                    return@withLock MergeAnswer.Refused(VaultAnswer.NewerFormat)
+                }
+            }
+            succeeded(container.uuid)
+            // Open here, the key in memory is the first's before the session's order lets a save go:
+            // a save sealed under this device's key after the commit would never open again
+            val written = try {
+                val write: suspend () -> VaultAnswer = { mergeRows(container, here, firstKey, first, swapsTheOpenKey = held != null) }
+                val session = session
+                if (session == null) write() else session.afterSavingTheOpenNote { write() }
+            } catch (e: Exception) {
+                // Committed and in memory already, it is the container's key now: kept
+                if (mutex.withLock { keys[container.uuid] !== firstKey }) firstKey.wipe()
+                drop()
+                throw e
+            }
+            if (written != VaultAnswer.Done) {
+                firstKey.wipe()
+                drop()
+                return@withLock MergeAnswer.Refused(written)
+            }
+            // The first's key is this container's now, in memory too; this device's goes. Open here
+            // already, it stays open; locked, it opens, as after an unlock
+            if (held == null) {
+                drop()
+                opened(container, firstKey)
+                opened = container
+            } else {
+                runCatching { sealWaiting(container, firstKey) }
+                changed()
+            }
+            MergeAnswer.Done
+        }
+        opened?.let { afterUnlock(it) }
+        if (answer == MergeAnswer.Done) runCatching { cleanTheDatabase(vacuum = true) }
+        answer
+    }
+
+    // Inside the turn and the session's order: the files sealed again beside the old ones, then every
+    // row and the key file in one transaction, then the files put in place. A kill between two steps
+    // ends whole at the next launch (finishMerges): before the commit the copies go, after it they
+    // take the old ones' place
+    // swapsTheOpenKey: open here, the key in memory becomes the first's as soon as the commit is made,
+    // before the files' job starts again and before the session's order lets a save go
+    private suspend fun mergeRows(container: ContainerEntity, here: ContainerKey, firstKey: ContainerKey, first: FirstKeyFile, swapsTheOpenKey: Boolean): VaultAnswer {
+        val cipher = checkNotNull(cipher)
+        val uuid = container.uuid
+        // The files' job of it waits: it seals plain copies under the key it holds
+        val wasRunning = filesJobs[uuid]?.isActive == true
+        filesJobs.remove(uuid)?.cancelAndJoin()
+        try {
+            val files = files
+            val fileUuids = files?.sealedFileUuids(uuid).orEmpty()
+            // 1. The mark: the key file it adopts, so that the next launch tells what was committed
+            files?.writeMergeMark(uuid, first.text)
+            mergeStep("marked")
+            // 2. Each file sealed again under the first's key, opened chunk by chunk and sealed as it
+            // comes, never into a file in clear and never whole in memory (a 500 MB video on a phone:
+            // a few chunks at a time, the review of the password at the exit and the merge)
+            for (fileUuid in fileUuids) {
+                val source = files!!.sealedFileOf(uuid, fileUuid)
+                val opening = try {
+                    resealStreaming(cipher, files, source, files.mergedFileOf(uuid, fileUuid), here, firstKey, fileUuid)
+                } catch (e: okio.IOException) {
+                    files.forgetMerge(uuid)
+                    throw e
+                }
+                if (opening !is FileOpening.Opened) {
+                    files.forgetMerge(uuid)
+                    return VaultAnswer.RowsDamaged
+                }
+                mergeStep("file")
+            }
+            // 3. Every row, its sealed conflicts and the key file, in one transaction
+            val damaged = database.withWriteTransaction<Boolean> {
+                this.requireSecureDelete()
+                for (folder in dao.foldersOfContainer(container.id)) {
+                    if (folder.sealedHead == null) continue
+                    val head = openFolderHead(here, folder) ?: return@withWriteTransaction true
+                    dao.putSealedFolderTwin(folder.id, seal(firstKey, PieceKind.FolderHead, folder.uuid, FolderHead(head.name, head.created, head.edited).bytes()), folder.deletedAt?.toEpochMilliseconds())
+                }
+                for (note in dao.notesOfContainer(container.id)) {
+                    if (note.sealedHead == null) continue
+                    val opened = fullCopy(here, note) ?: return@withWriteTransaction true
+                    val sealed = sealedRow(firstKey, opened)
+                    dao.putSealedTwin(note.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody), note.deletedAt?.toEpochMilliseconds())
+                }
+                for (conflict in dao.sealedConflicts().filter { it.containerUuid == uuid }) {
+                    val head = open(here, PieceKind.NoteHead, conflict.noteUuid, conflict.theirHead) ?: return@withWriteTransaction true
+                    val body = open(here, PieceKind.NoteBody, conflict.noteUuid, conflict.theirBody) ?: return@withWriteTransaction true
+                    dao.upsertSealedConflict(
+                        conflict.copy(
+                            theirHead = seal(firstKey, PieceKind.NoteHead, conflict.noteUuid, head),
+                            theirBody = seal(firstKey, PieceKind.NoteBody, conflict.noteUuid, body),
+                        )
+                    )
+                }
+                dao.upsertKey(ContainerKeyEntity(uuid, first.text))
+                dao.upsertSealedSync(SealedSyncEntity(uuid, SEALED_KEY, uuid, fileId = first.fileId, revision = first.revision, bytesSha256 = sha256Hex(first.text)))
+                false
+            }
+            if (damaged) {
+                files?.forgetMerge(uuid)
+                return VaultAnswer.RowsDamaged
+            }
+            // The commit is made: the rows are under the first's key, whatever fails from here
+            if (swapsTheOpenKey) mutex.withLock {
+                heads.keys.removeAll { it.startsWith("$uuid/") }
+                keys.remove(uuid)?.wipe()
+                keys[uuid] = firstKey
+            }
+            mergeStep("committed")
+            // 4. The files in place, then the mark goes. A disk that refuses leaves them to the next
+            // launch (finishMerges): nothing that fails from here may say the merge was not made
+            try {
+                files?.let { finishMerge(it, uuid) }
+            } catch (e: okio.IOException) {
+            }
+            return VaultAnswer.Done
+        } finally {
+            if (wasRunning && isOpen(uuid)) startFilesJob(container)
+        }
+    }
+
+    // After the commit: each file sealed again takes its old one's place, then the mark goes
+    private suspend fun finishMerge(files: SealedFiles, containerUuid: String) {
+        for (staged in files.mergedFiles(containerUuid)) {
+            files.putMergedInPlace(containerUuid, staged)
+            mergeStep("in place")
+        }
+        files.forgetMerge(containerUuid)
+    }
+
+    // At launch: a merge a kill cut ends whole. Its mark names the key file it adopts: the database
+    // holds a key file of that very key, the commit was made, the files sealed again take their place;
+    // it holds this device's old key, nothing was committed, they go. By the key, not by the text: a
+    // password changed here after a commit whose files the disk refused, or the first device's new
+    // password adopted at an unlock, rewrap the same key in another text, and the copies under it
+    // are then the only files that open (the review of the password at the exit and the merge). A key
+    // file that cannot be read keeps them, to be told at a later turn
+    internal suspend fun finishMerges() {
+        val files = files ?: return
+        for (uuid in files.sealedContainers()) {
+            val mark = files.mergeMarkOf(uuid) ?: continue
+            val held = dao.key(uuid)?.keyFile
+            when (if (held == null) false else if (held == mark) true else cipher?.wrapTheSameKey(held, mark)) {
+                true -> finishMerge(files, uuid)
+                false -> files.forgetMerge(uuid)
+                null -> {}
+            }
+        }
+    }
+
+    // A merge whose files the disk refused after its commit, ended at a later turn than the launch
+    // (a phone is seldom launched again): in the vault's turn, never inside a merge on its way
+    suspend fun finishMergesLeft() = turns.withLock { runCatching { finishMerges() } }
+
+    // One sealed file opened under one key and sealed again under another as it is read: the opener
+    // pushes each checked chunk into a channel of a few, the sealer pulls them, each on its own
+    // thread. What is staged is the merge's copy only; a file whose end does not check (Damaged) is
+    // thrown away by the caller with the merge's other copies. Each chunk is wiped once sealed
+    private suspend fun resealStreaming(
+        cipher: ContainerCipher, files: SealedFiles, source: okio.Path, staged: okio.Path, from: ContainerKey, to: ContainerKey, fileUuid: String,
+    ): FileOpening = coroutineScope {
+        val chunks = kotlinx.coroutines.channels.Channel<ByteArray>(capacity = 4)
+        val opening = async(Dispatchers.IO) {
+            try {
+                files.read(source) { input ->
+                    cipher.openFile(from, fileUuid, input, object : com.melanoxy.noteelus.data.cipher.OpenedFileSink {
+                        override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                            val chunk = buffer.copyOfRange(offset, offset + length)
+                            kotlinx.coroutines.runBlocking { chunks.send(chunk) }
+                        }
+
+                        // The sealer stops at the channel's end, short: the caller throws its copy away
+                        override fun discard() {}
+                    })
+                }
+            } finally {
+                chunks.close()
+            }
+        }
+        try {
+            withContext(Dispatchers.IO) {
+                var chunk: ByteArray? = null
+                var at = 0
+                val pulled = com.melanoxy.noteelus.data.cipher.ByteSource { buffer, offset, length ->
+                    while (chunk == null || at >= chunk!!.size) {
+                        chunk?.fill(0)
+                        chunk = kotlinx.coroutines.runBlocking { chunks.receiveCatching().getOrNull() } ?: return@ByteSource -1
+                        at = 0
+                    }
+                    val current = checkNotNull(chunk)
+                    minOf(length, current.size - at).also { current.copyInto(buffer, offset, at, at + it); at += it }
+                }
+                try {
+                    files.writeWhole(staged) { sink -> cipher.sealFile(to, fileUuid, pulled, sink) }
+                } finally {
+                    chunk?.fill(0)
+                }
+            }
+        } catch (e: Throwable) {
+            // The opener waits on a full channel: it is let go, then its answer is not needed
+            chunks.cancel()
+            runCatching { opening.await() }
+            throw e
+        }
+        opening.await()
+    }
+
     // The key files to try, the newer first: this device's, and the one Drive brought that has not
     // opened here yet (the password changed on another device). Their dates are claims, checked by
     // nothing before a password opens one: good for the order, never for throwing one away (the
@@ -853,6 +1174,8 @@ class ContainerVault(
                 keys.remove(uuid)?.wipe()
                 closing -= uuid
                 heads.keys.removeAll { it.startsWith("$uuid/") }
+                // A password typed at its exit goes with the lock
+                passes.removeAll { it.containerUuid == uuid }
             }
             stateFlow.update { it.copy(open = it.open - uuid, filesLeft = it.filesLeft - uuid, filesPaused = it.filesPaused - uuid) }
         }
@@ -1544,6 +1867,8 @@ class ContainerVault(
     // a reader that kept the checkpoint busy) left the old pages, in clear, in the database's file
     // until some later checkpoint. They go here, before anything else is written
     suspend fun cleanUpFiles() {
+        // A merge a kill cut, first: its files are the container's own
+        runCatching { finishMerges() }
         val containers = dao.encryptedContainers()
         val encrypted = containers.map { it.uuid }.toSet()
         if (encrypted.isNotEmpty()) runCatching { cleanTheDatabase(vacuum = false) }

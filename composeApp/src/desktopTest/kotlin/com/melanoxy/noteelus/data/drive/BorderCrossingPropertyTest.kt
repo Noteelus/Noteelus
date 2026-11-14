@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
@@ -24,6 +25,9 @@ class BorderCrossingPropertyTest {
         val marker = "QXZ-p$seed"
         val tokens = mutableMapOf<String, String>() // uuid to the token every text of it holds
         var edits = 0
+        // When a device refuses for a while to type the password for a move out made on the other
+        // (the owner's decision of 14 November), drawn apart so that the steps stay the seed's
+        val refusals = Random(seed + 1_000)
         override fun close() {
             a.close()
             b.close()
@@ -61,6 +65,10 @@ class BorderCrossingPropertyTest {
     }
 
     private suspend fun World.step(i: Int) {
+        if (refusals.nextInt(8) == 0) {
+            val owner = devices[refusals.nextInt(2)]
+            owner.exits = if (owner.exits == SyncDevice.Exits.SaysYes) SyncDevice.Exits.Refuses else SyncDevice.Exits.SaysYes
+        }
         val d = devices[random.nextInt(2)]
         val containers = d.containers().filter { it.name in names }
         val notes = d.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it.id) } }.filter { !it.waitsForSeal && it.deletedAt == null }
@@ -70,14 +78,14 @@ class BorderCrossingPropertyTest {
                 val to = containers.random(random)
                 d.ensureOpen(d.containerOf(note.id))
                 d.ensureOpen(to.id)
-                d.repository.pasteNote(note.id, NotePlace.Container(to.id), isCut = true, copySuffix = "(copie)")
+                d.repository.pasteNote(note.id, NotePlace.Container(to.id), isCut = true, copySuffix = "(copie)", exits = d.vaultHere().passesOut(CONTAINER_PASSWORD))
             }
             2 -> {
                 val folder = d.folders().filter { !it.waitsForSeal && it.deletedAt == null }.randomOrNull(random) ?: return
                 val to = containers.random(random)
                 d.ensureOpen(folder.containerId)
                 d.ensureOpen(to.id)
-                d.repository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = to.id)
+                d.repository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = to.id, exits = d.vaultHere().passesOut(CONTAINER_PASSWORD))
             }
             3, 4 -> {
                 val note = notes.randomOrNull(random) ?: return
@@ -100,10 +108,17 @@ class BorderCrossingPropertyTest {
             }
             else -> d.syncNow()
         }
+        // A move out that waits on the device that refuses: what this part of the test is for
+        if (d.exits == SyncDevice.Exits.Refuses && d.sync.takenOutEverywhere.isNotEmpty()) waitedWhileRefusing++
     }
+
+    // How many steps, over every seed, ended with a move out waiting on a device that refused
+    private var waitedWhileRefusing = 0
 
     // Both open, synced, every conflict chosen on the device that shows it, until nothing moves
     private suspend fun World.settled() {
+        // Whoever refused says yes at last
+        for (d in devices) d.exits = SyncDevice.Exits.SaysYes
         for (d in devices) for (c in d.containers().filter { it.isEncrypted }) d.ensureOpen(c.id)
         var quiet = 0
         var rounds = 0
@@ -171,12 +186,15 @@ class BorderCrossingPropertyTest {
         }
     }
 
-    // Seeds 1 to 200. Of 1 to 100, three did not end well as the lot was built (48, 74 and 83): the
+    // Seeds 1 to 200, each device refusing for a while to follow a move out made on the other (the
+    // owner's decision of 14 November). Of 1 to 100, three did not end well as the lot was built (48, 74 and 83): the
     // review explained and fixed them (docs/design/encrypted-containers.md, « What the review of the
     // crossing on Drive changed »; BorderCrossingReviewTest holds each cause as a small test)
     @Test
     fun randomCrossingsOnTwoDevicesEndWithEveryNoteOnceAndEqual() {
         for (seed in 1..200) run(seed)
         assertEquals(emptyList(), failures)
+        assertTrue(waitedWhileRefusing > 50, "the refusals never held a move out back: $waitedWhileRefusing")
+        println("steps with a move out waiting on a device that refused: $waitedWhileRefusing")
     }
 }

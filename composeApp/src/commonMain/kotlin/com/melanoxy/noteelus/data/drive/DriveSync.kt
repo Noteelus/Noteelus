@@ -69,6 +69,28 @@ interface DriveSync {
     // (docs/design/encrypted-containers.md, « What the review of the crossing on Drive changed »)
     val keptOutOfDrive: StateFlow<List<String>> get() = nothingKeptOut
 
+    // The encrypted containers open here of which another device took notes out, or removed the
+    // encryption: they stay encrypted here and wait for the container's password typed here (the
+    // owner's decision of 14 November, docs/design/encrypted-containers.md). Nothing of a locked
+    // container is said: as its conflicts, it shows once open
+    val takenOutElsewhere: StateFlow<List<TakenOutElsewhere>> get() = nothingTakenOut
+
+    // The password typed here for what waits of this container (its pass, spent here): followed at
+    // the sync this starts, as the question showed it (taken: the line the owner clicked; what
+    // changed on Drive since asks again). false when the pass is not good, and nothing is followed
+    suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean = false
+
+    // « Fusionner… » of a container kept out of Drive (keptOutOfDrive): this device's notes of it
+    // sealed again under the key of the first device's key file, which Drive holds, then synced
+    // (the owner's answer of 14 November). thisPassword: this device's, while the container is locked
+    // here; otherPassword or otherRecovery: the first device's (null both: thisPassword is tried)
+    suspend fun merge(
+        containerUuid: String,
+        thisPassword: CharArray?,
+        otherPassword: CharArray?,
+        otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?,
+    ): com.melanoxy.noteelus.data.vault.MergeAnswer = com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
+
     // The id of the « Noteelus » folder on Drive, once it exists
     val folderId: Flow<String?> get() = flowOf(null)
 
@@ -100,3 +122,16 @@ interface DriveSync {
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
 
 private val nothingKeptOut: StateFlow<List<String>> = MutableStateFlow(emptyList())
+
+private val nothingTakenOut: StateFlow<List<TakenOutElsewhere>> = MutableStateFlow(emptyList())
+
+// An encrypted container of which notes were taken out on another device: how many notes wait here,
+// and whether its whole encryption was removed there
+data class TakenOutElsewhere(
+    val container: com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity,
+    val notes: Int,
+    val isWhole: Boolean,
+    // What the question shows, by uuid: each Drive file as it was seen (DriveCrossings.stampOf). The
+    // yes is bound to it
+    val shown: Map<String, String> = emptyMap(),
+)
