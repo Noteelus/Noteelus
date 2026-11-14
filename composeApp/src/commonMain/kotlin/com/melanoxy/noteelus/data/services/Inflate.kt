@@ -164,6 +164,11 @@ private class Inflater(
         }
     }
 
+    // An incomplete code is taken only when it is one code of one bit, as zlib takes it (inflate_table:
+    // « max != 1 » is refused) and puff.c: one symbol of any other length was read here and refused
+    // by every other inflater (the check of K6)
+    private fun isOneCodeOfOneBit(code: Huffman, n: Int): Boolean = n == code.count[0] + code.count[1]
+
     private fun dynamic() {
         val literalCount = bits(5) + 257
         val distanceCount = bits(5) + 1
@@ -197,10 +202,10 @@ private class Inflater(
         if (lengths[256] == 0) throw InflateException("no end of block")
         val literals = Huffman(literalCount)
         val literalsError = literals.build(lengths, 0, literalCount)
-        if (literalsError < 0 || (literalsError > 0 && literalCount - literals.count[0] != 1)) throw InflateException("literal code")
+        if (literalsError < 0 || (literalsError > 0 && !isOneCodeOfOneBit(literals, literalCount))) throw InflateException("literal code")
         val distances = Huffman(distanceCount)
         val distancesError = distances.build(lengths, literalCount, distanceCount)
-        if (distancesError < 0 || (distancesError > 0 && distanceCount - distances.count[0] != 1)) throw InflateException("distance code")
+        if (distancesError < 0 || (distancesError > 0 && !isOneCodeOfOneBit(distances, distanceCount))) throw InflateException("distance code")
         codes(literals, distances)
     }
 }
