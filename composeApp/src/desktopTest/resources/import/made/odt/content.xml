@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:math="http://www.w3.org/1998/Math/MathML" office:version="1.3">
+<office:font-face-decls><style:font-face style:name="Liberation Mono" svg:font-family="'Liberation Mono'" style:font-family-generic="modern"/><style:font-face style:name="Liberation Serif" svg:font-family="'Liberation Serif'"/></office:font-face-decls>
+<office:automatic-styles>
+<style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="T2" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+<style:style style:name="T3" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
+<style:style style:name="T4" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style>
+<style:style style:name="T5" style:family="text"><style:text-properties fo:background-color="#ffff00"/></style:style>
+<style:style style:name="T6" style:family="text"><style:text-properties fo:color="#0000ff"/></style:style>
+<style:style style:name="T7" style:family="text"><style:text-properties fo:color="#800080"/></style:style>
+<style:style style:name="T8" style:family="text" style:parent-style-name="Source_20_Text"><style:text-properties style:font-name="Liberation Mono"/></style:style>
+<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="end"/></style:style>
+<style:style style:name="P2" style:family="paragraph" style:parent-style-name="Preformatted_20_Text"/>
+<style:style style:name="P3" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:border-bottom="0.5pt solid #000000"/></style:style>
+<style:style style:name="Tbl1" style:family="table"><style:table-properties style:width="17cm"/></style:style>
+<style:style style:name="Fr1" style:family="graphic"><style:graphic-properties style:wrap="none"/></style:style>
+<text:list-style style:name="LBullet"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/><text:list-level-style-bullet text:level="2" text:bullet-char="◦"/></text:list-style>
+<text:list-style style:name="LNumber"><text:list-level-style-number text:level="1" style:num-format="1" text:start-value="1"/><text:list-level-style-number text:level="2" style:num-format="a"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><office:change-info><dc:creator>Camille</dc:creator></office:change-info><text:p>texte supprimé</text:p></text:deletion></text:changed-region></text:tracked-changes>
+<text:p text:style-name="Title">Compte rendu de réunion</text:p>
+<text:h text:style-name="Heading_20_1" text:outline-level="1"><text:bookmark text:name="ordre"/>Ordre du jour</text:h>
+<text:p text:style-name="Standard">Bonjour <text:span text:style-name="T1">à tous</text:span> et <text:span text:style-name="T2">bienvenue</text:span>, <text:span text:style-name="T3">souligné</text:span>, <text:span text:style-name="T4">barré</text:span>, <text:span text:style-name="T5">surligné</text:span>, <text:span text:style-name="T6">bleu</text:span> puis <text:span text:style-name="T7">violet</text:span>.<text:s text:c="2"/>Deux espaces, une<text:tab/>tabulation<text:line-break/>et un saut de ligne.</text:p>
+<text:p text:style-name="Standard">Voir <text:a xlink:type="simple" xlink:href="https://example.com/site" text:style-name="Internet_20_link">le site</text:a>, <text:a xlink:type="simple" xlink:href="#ordre">l’ordre du jour</text:a> ou <text:a xlink:type="simple" xlink:href="mailto:info@example.org">info@example.org</text:a>.</text:p>
+<text:list text:style-name="LBullet"><text:list-item><text:p>Point un</text:p><text:list><text:list-item><text:p>Détail du point un</text:p></text:list-item></text:list></text:list-item><text:list-item><text:p>Point deux</text:p></text:list-item></text:list>
+<text:list text:style-name="LNumber"><text:list-item><text:p>Première étape</text:p></text:list-item><text:list-item><text:p>Deuxième étape</text:p></text:list-item></text:list>
+<text:h text:style-name="Heading_20_2" text:outline-level="2">Budget</text:h>
+<table:table table:name="Budget" table:style-name="Tbl1"><table:table-column table:number-columns-repeated="3"/>
+<table:table-header-rows><table:table-row><table:table-cell office:value-type="string"><text:p text:style-name="Table_20_Heading">Poste</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p text:style-name="P1">Montant</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Note</text:p></table:table-cell></table:table-row></table:table-header-rows>
+<table:table-row><table:table-cell office:value-type="string"><text:p>Salle | traiteur</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="120"><text:p text:style-name="P1">=120</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>payé</text:p><text:p>en deux fois</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell table:number-columns-spanned="2" office:value-type="string"><text:p>Deux colonnes</text:p></table:table-cell><table:covered-table-cell/><table:table-cell office:value-type="string"><text:p>à voir</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell office:value-type="string"><text:p>Vide ensuite</text:p></table:table-cell><table:table-cell table:number-columns-repeated="1000000000"/></table:table-row>
+</table:table>
+<text:p text:style-name="Standard">Un plan :</text:p>
+<text:p text:style-name="Standard"><draw:frame draw:style-name="Fr1" draw:name="Image1" text:anchor-type="as-char" svg:width="4cm" svg:height="3cm"><draw:image xlink:href="Pictures/plan.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/><svg:title>Plan de la salle</svg:title><svg:desc>Vue du dessus</svg:desc></draw:frame></text:p>
+<text:p text:style-name="Standard">Une note<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>Le texte de la note de bas de page.</text:p></text:note-body></text:note>, un commentaire<office:annotation office:name="c1"><dc:creator>Camille</dc:creator><text:p>Le texte du commentaire.</text:p></office:annotation> et une modification<text:change text:change-id="ct1"/>.</text:p>
+<text:p text:style-name="Quotations">« Une citation de la réunion. »</text:p>
+<text:p text:style-name="P2">npm install</text:p>
+<text:p text:style-name="P2">npm run build</text:p>
+<text:p text:style-name="Standard">Du code en ligne : <text:span text:style-name="T8">x = 1</text:span>.</text:p>
+<text:p text:style-name="P3"/>
+<text:p text:style-name="Standard">Avant la boîte<draw:frame draw:name="Zone1" text:anchor-type="paragraph"><draw:text-box><text:p>Texte dans une zone</text:p></draw:text-box></draw:frame>, après la boîte.</text:p>
+<text:p text:style-name="Standard"><draw:frame draw:name="Formule1" text:anchor-type="as-char"><draw:object><math:math><math:mi>x</math:mi></math:math></draw:object></draw:frame></text:p>
+<text:section text:name="Section1"><text:p>Un paragraphe dans une section.</text:p></text:section>
+<text:p text:style-name="Standard">Fin<text:soft-page-break/> de page</text:p>
+</office:text></office:body>
+</office:document-content>
