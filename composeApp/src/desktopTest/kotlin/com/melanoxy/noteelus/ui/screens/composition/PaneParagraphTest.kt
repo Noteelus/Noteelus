@@ -179,18 +179,19 @@ class PaneParagraphTest {
 
     @Test
     fun e8AKeyThatWouldReadAnotherNameIsRefusedAndTheTextStays() = runBlocking {
-        openNote("$budget\n\n\$budget")
-        clickAtTheEndOf("80")
-        scene.typeText("k")
+        // A $ typed on its own is text; a b typed after it, in another change, would make it a name
+        openNote("$budget\n\n\$")
+        clickAtTheEndOf("\$")
+        scene.typeText("b")
         scene.renderFrame()
         app.settle()
-        assertEquals("$budget\n\n\$budget", app.editorText)
-        assertEquals("80", field)
-        assertEquals(TextRange(2), scene.focusedFieldSelection)
+        assertEquals("$budget\n\n\$", app.editorText)
+        assertEquals("\$", field)
+        assertEquals(TextRange(1), scene.focusedFieldSelection)
 
         // A new burst after the refusal
         scene.typeText(" €")
-        app.waitForEditorText("$budget\n\n\$budget €")
+        app.waitForEditorText("$budget\n\n\$ €")
     }
 
     @Test
