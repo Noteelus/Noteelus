@@ -28,7 +28,7 @@ fun ZipArchive.contents(): ZipContents {
     val folderPaths = files.filter { entry ->
         val name = entry.path.substringAfterLast('/')
         SEALED_EXTENSIONS.any { name.endsWith(it) } || (name == INDEX_FILE && isSealedIndex(entry))
-    }.map { it.path.substringBeforeLast('/', "") }.toSortedSet()
+    }.map { it.path.substringBeforeLast('/', "") }.distinct().sorted().toSet()
     val folders = folderPaths.map { path ->
         val pieces = files.filter { it.path.substringBeforeLast('/', "") == path }.associate { entry ->
             entry.path.substringAfterLast('/') to SealedPieceSource(entry.size, { entry.bytes() }, { sink -> entry.copyTo(sink) })
