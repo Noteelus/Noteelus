@@ -746,21 +746,12 @@ class ContainerVault(
             // Open here, the key in memory is the first's before the session's order lets a save go:
             // a save sealed under this device's key after the commit would never open again
             val written = try {
-                val write: suspend () -> VaultAnswer = {
-                    mergeRows(container, here, firstKey, first).also { done ->
-                        if (done == VaultAnswer.Done && held != null) mutex.withLock {
-                            heads.keys.removeAll { it.startsWith("${container.uuid}/") }
-                            keys.remove(container.uuid)?.wipe()
-                            keys[container.uuid] = firstKey
-                        }
-                    }
-                }
+                val write: suspend () -> VaultAnswer = { mergeRows(container, here, firstKey, first, swapsTheOpenKey = held != null) }
                 val session = session
                 if (session == null) write() else session.afterSavingTheOpenNote { write() }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
-                firstKey.wipe()
+                // Committed and in memory already, it is the container's key now: kept
+                if (mutex.withLock { keys[container.uuid] !== firstKey }) firstKey.wipe()
                 drop()
                 throw e
             }
@@ -790,7 +781,9 @@ class ContainerVault(
     // row and the key file in one transaction, then the files put in place. A kill between two steps
     // ends whole at the next launch (finishMerges): before the commit the copies go, after it they
     // take the old ones' place
-    private suspend fun mergeRows(container: ContainerEntity, here: ContainerKey, firstKey: ContainerKey, first: FirstKeyFile): VaultAnswer {
+    // swapsTheOpenKey: open here, the key in memory becomes the first's as soon as the commit is made,
+    // before the files' job starts again and before the session's order lets a save go
+    private suspend fun mergeRows(container: ContainerEntity, here: ContainerKey, firstKey: ContainerKey, first: FirstKeyFile, swapsTheOpenKey: Boolean): VaultAnswer {
         val cipher = checkNotNull(cipher)
         val uuid = container.uuid
         // The files' job of it waits: it seals plain copies under the key it holds
@@ -852,9 +845,19 @@ class ContainerVault(
                 files?.forgetMerge(uuid)
                 return VaultAnswer.RowsDamaged
             }
+            // The commit is made: the rows are under the first's key, whatever fails from here
+            if (swapsTheOpenKey) mutex.withLock {
+                heads.keys.removeAll { it.startsWith("$uuid/") }
+                keys.remove(uuid)?.wipe()
+                keys[uuid] = firstKey
+            }
             mergeStep("committed")
-            // 4. The files in place, then the mark goes
-            files?.let { finishMerge(it, uuid) }
+            // 4. The files in place, then the mark goes. A disk that refuses leaves them to the next
+            // launch (finishMerges): nothing that fails from here may say the merge was not made
+            try {
+                files?.let { finishMerge(it, uuid) }
+            } catch (e: okio.IOException) {
+            }
             return VaultAnswer.Done
         } finally {
             if (wasRunning && isOpen(uuid)) startFilesJob(container)

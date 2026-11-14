@@ -106,6 +106,9 @@ internal class DriveAttachments(
         // here, under a key that opens neither
         val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in encrypted && it.fileId != null }
             .filter { sealedDao.sealedSyncRow(SEALED_KEY, it.uuid)?.fileId != null }
+            // A merge of two encryptions on its way, or cut and finished at the next launch: its files
+            // are not all under one key yet
+            .filter { files.mergeMarkOf(it.uuid) == null }
         if (rows.isEmpty()) return
         val onDrive = drive.listSealedFiles()
         // Only once its folder turned sealed: until then a device may still read the plain copy

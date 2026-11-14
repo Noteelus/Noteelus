@@ -27,6 +27,7 @@ class MergeEncryptionsTest {
     private var onlyOnA = ""
     private val sound = ByteArray(30_000) { (it * 7 % 251).toByte() }
     private var fileOfB = ""
+    private var recoveryOfB: com.melanoxy.noteelus.data.cipher.RecoveryKey? = null
 
     @AfterTest
     fun close() {
@@ -43,11 +44,13 @@ class MergeEncryptionsTest {
     private suspend fun encryptedTwice(bChangesTheShared: Boolean = false) {
         val box = a.container("Coffre")
         a.noteIn(box, "Partagée $marker", "texte partagé $marker")
+        // A folder both devices hold before either encrypts: the same uuid on both
+        a.note(a.folder("Commun $marker", box), "Dans le commun $marker", "commun $marker")
         a.synced()
         b.synced()
         shared = a.note("Partagée $marker").uuid
         a.encrypt(box, passwordOfA)
-        b.encrypt(b.containerNamed("Coffre").id, passwordOfB)
+        recoveryOfB = b.encrypt(b.containerNamed("Coffre").id, passwordOfB)
         onlyOnA = a.database.sealedDao().note(a.newSealedNote(box, "De A $marker", "écrite sur A $marker"))!!.uuid
         val onB = b.containerNamed("Coffre").id
         val noteOfB = b.newSealedNote(onB, "De B $marker", "écrite sur B $marker")
@@ -97,6 +100,9 @@ class MergeEncryptionsTest {
         assertTrue(onA.values.any { it.second == "rangée sur B $marker" }, "B's note of its folder is on A")
         val foldersOnA = a.vaultHere().foldersOf(a.database.sealedDao().foldersOfContainer(a.containerNamed("Coffre").id)).map { it.name }
         assertTrue("Dossier de B $marker" in foldersOnA, "B's folder, its name opened on A: $foldersOnA")
+        assertEquals(1, foldersOnA.count { it == "Commun $marker" }, "the folder both held, once: $foldersOnA")
+        val foldersOnB = b.vaultHere().foldersOf(b.database.sealedDao().foldersOfContainer(box.id)).map { it.name }
+        assertEquals(foldersOnA.sorted(), foldersOnB.sorted())
         assertEquals(emptyList(), a.conflicts() + b.conflicts(), "equal texts settled alone")
         // B's file, sealed again under A's key, went up and opens on A
         assertTrue(drive.ofKind(DRIVE_KIND_SEALED_FILE).isNotEmpty())
@@ -104,6 +110,8 @@ class MergeEncryptionsTest {
         b.lock(box.id)
         assertIs<VaultAnswer.Wrong>(b.vaultHere().unlock(box.id, passwordOfB.toCharArray()))
         Thread.sleep(1_100)
+        assertIs<VaultAnswer.Wrong>(b.vaultHere().unlockWithRecoveryKey(box.id, checkNotNull(recoveryOfB), "nouveau mot".toCharArray()), "B's recovery key opens nothing")
+        Thread.sleep(2_100)
         assertEquals(VaultAnswer.Done, b.vaultHere().unlock(box.id, passwordOfA.toCharArray()))
         assertTrue(b.sealedFiles!!.sealedFileUuids(box.uuid).contains(fileOfB.substringBefore('.')))
         assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))))
@@ -177,7 +185,8 @@ class MergeEncryptionsTest {
                     b.encrypt(onB.id, passwordOfB)
                     val note = b.newSealedNote(onB.id, "De B", "écrite sur B")
                     val file = checkNotNull(b.vaultHere().sealNewFile(note, "son.m4a", sound))
-                    b.type(note, "écrite sur B\n![son]($file)\n")
+                    val second = checkNotNull(b.vaultHere().sealNewFile(note, "autre.m4a", sound.reversedArray()))
+                    b.type(note, "écrite sur B\n![son]($file)\n![autre]($second)\n")
                     // A plain note open in the editor: a kill leaves nothing typed in the container
                     val travail = b.container("Travail")
                     b.session.openNote(b.noteIn(travail, "Claire", "claire"))
@@ -193,8 +202,9 @@ class MergeEncryptionsTest {
                     val committed = step == "committed" || step == "in place"
                     val password = if (committed) passwordOfA else passwordOfB
                     assertEquals(VaultAnswer.Done, b.vaultHere().unlock(onB.id, password.toCharArray()), step)
-                    assertEquals("écrite sur B\n![son]($file)\n", b.texts(onB.id).values.single { it.first == "De B" }.second, step)
+                    assertEquals("écrite sur B\n![son]($file)\n![autre]($second)\n", b.texts(onB.id).values.single { it.first == "De B" }.second, step)
                     assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(onB.uuid, file))), "$step: the file opens")
+                    assertTrue(sound.reversedArray().contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(onB.uuid, second))), "$step: the second file opens")
                     assertEquals(emptyList(), b.sealedFiles!!.mergedFiles(onB.uuid), step)
                     assertEquals(null, b.sealedFiles!!.mergeMarkOf(onB.uuid), step)
                     if (!committed) {
@@ -205,6 +215,27 @@ class MergeEncryptionsTest {
                 }
             }
         }
+    }
+
+    // A disk that refuses to put a file in place after the commit, the container open with one of its
+    // notes open in the editor: the merge is made, the key in memory is the first's at once, what is
+    // typed then is sealed under it, and the next launch puts the files in place
+    @Test
+    fun aDiskThatRefusesAfterTheCommitLosesNothingTypedNorAnyFile() = runBlocking<Unit> {
+        encryptedTwice()
+        val box = b.containerNamed("Coffre")
+        val noteOfB = b.noteIdOf(onlyOnB)
+        b.session.openNote(noteOfB)
+        b.vaultHere().mergeStep = { at -> if (at == "in place") throw okio.IOException("le disque est plein") }
+        assertEquals(MergeAnswer.Done, merge(null, passwordOfA))
+        b.vaultHere().mergeStep = {}
+        b.type(noteOfB, "écrite sur B après la fusion $marker\n![son]($fileOfB)\n")
+        b.lock(box.id)
+        b.vaultHere().cleanUpFiles()
+        assertEquals(VaultAnswer.Done, b.vaultHere().unlock(box.id, passwordOfA.toCharArray()))
+        assertEquals("écrite sur B après la fusion $marker\n![son]($fileOfB)\n", b.texts(box.id).getValue(onlyOnB).second)
+        assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))), "the file opens under the first's key")
+        assertEquals(null, b.sealedFiles!!.mergeMarkOf(box.uuid))
     }
 
     private class KilledHere : RuntimeException()

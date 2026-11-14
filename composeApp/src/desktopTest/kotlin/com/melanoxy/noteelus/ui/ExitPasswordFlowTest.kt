@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.PhoneWithKeyboard
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -215,8 +217,9 @@ class ExitPasswordFlowTest {
         assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(codes.id, to, isCut = true, copySuffix = "(copie)", exits = listOf(ofSecond)), "another container's pass")
         val pass = checkNotNull(vault.passToLeave(coffre.id, password.toCharArray()).pass)
         assertEquals(PasteOutcome.Pasted, repository.pasteNote(codes.id, NotePlace.Container(second.id), isCut = true, copySuffix = "(copie)", exits = listOf(pass)), "between")
+        val other = note(NotePlace.Container(coffre.id), "Autre")
+        assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(other.id, to, isCut = true, copySuffix = "(copie)", exits = listOf(pass)), "spent once")
         val back = note(NotePlace.Container(second.id), "Retour")
-        assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(back.id, to, isCut = true, copySuffix = "(copie)", exits = listOf(pass)), "spent once")
         val beforeLock = checkNotNull(vault.passToLeave(second.id, password.toCharArray()).pass)
         vault.lock(second.id)
         vault.unlock(second.id, password.toCharArray())
@@ -302,6 +305,29 @@ class ExitPasswordFlowTest {
         assertEquals(coffre.id, placeOf(codes.id))
         answer(asked)
         app.waitUntil("it moved", WAIT) { placeOf(codes.id) == second.id }
+    }
+
+    // A phone with its keyboard up (the owner's Pixel 6a, as PixelPassDialogsTest): the exit's field
+    // whole above the keyboard, the dialog scrolled to it
+    @Test
+    fun onAPhoneWithItsKeyboardUpTheExitsFieldIsInSight() = runBlocking<Unit> {
+        val coffre = container("Coffre", ContainerColor.Violet, encrypted = true)
+        val second = container("Second", ContainerColor.Green, encrypted = true)
+        TestScene(411, 914) {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(411.dp, 914.dp)) {
+                NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg).then(PhoneWithKeyboard(statusBarHeight = 50, keyboardHeight = 363))) {
+                        ContainerDialogHost(dialogs, null)
+                    }
+                }
+            }
+        }.use { screen ->
+            dialogs.askToLeave(coffre, ExitQuestion.ByHand(isCut = true, notes = 3, outOf = 3, into = second)) {}
+            app.waitUntil("the field", WAIT) { screen.textFields.size == 1 }
+            repeat(3) { screen.renderFrame(); Thread.sleep(200); screen.clockMillis += 5_000 }
+            val field = checkNotNull(screen.allBoundsOf { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText) != null }.singleOrNull())
+            assertTrue(field.height >= 55f && field.top >= 50f && field.bottom <= 914f - 363f, "the field is out of sight: $field")
+        }
     }
 
     // ---- THE PICTURES ----
