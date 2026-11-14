@@ -130,8 +130,7 @@ private fun standIn(extension: String, words: NoteeFoldWords): String {
 // What an edit of the editor gives once no identifier is cut: a change that takes part of a fold
 // takes all of it (⌫ just after a link's } takes =<uuid>} with it), a letter typed inside one goes at
 // its end, and a selection's ends inside one go to its edges, a caret the way it was going. The
-// folds are those of the text before the edit, and of the text after it for the selection. While a
-// keyboard composes a word the edit is its own
+// folds are those of the text before the edit, and of the text after it for the selection
 fun noteeGuardedEdit(
     oldText: String,
     oldSelection: Pair<Int, Int>,
@@ -145,23 +144,44 @@ fun noteeGuardedEdit(
     if (newText != oldText) {
         val oldFolds = foldsOf(oldText)
         if (oldFolds.isNotEmpty()) {
-            // What changed: old text from prefix to oldEnd, written as the new text from prefix to newEnd
-            val most = minOf(oldText.length, newText.length)
-            var prefix = 0
-            while (prefix < most && oldText[prefix] == newText[prefix]) prefix++
-            var suffix = 0
-            while (suffix < most - prefix && oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]) suffix++
-            // A run of the same characters: the change where the caret says it was
-            val caret = minOf(newSelection.first, newSelection.second)
-            while (prefix > 0 && prefix > caret - (newText.length - suffix - prefix) && oldText[prefix - 1] == oldText[oldText.length - suffix - 1] &&
-                newText[prefix - 1] == newText[newText.length - suffix - 1]
-            ) {
-                prefix--
-                suffix++
+            // What changed: the old text from `from` to `to`, written as `inserted`. As a field writes
+            // it: what was selected, or the characters on one side of the caret, replaced by what now
+            // ends at the caret. Read from the two texts alone, a file's line pasted over another's
+            // would be the few characters their identifiers differ by, and look like a cut inside one
+            val oldMin = minOf(oldSelection.first, oldSelection.second)
+            val oldMax = maxOf(oldSelection.first, oldSelection.second)
+            val newCaret = newSelection.second
+            val fieldFrom = minOf(oldMin, newCaret)
+            val fieldTo = oldText.length - (newText.length - newCaret)
+            val isAFieldsEdit = newSelection.first == newSelection.second && newCaret in 0..newText.length && fieldTo in fieldFrom..oldText.length &&
+                (if (oldMin < oldMax) fieldFrom == oldMin && fieldTo == oldMax else fieldTo == oldMin || fieldFrom == oldMin && newCaret == oldMin) &&
+                oldText.regionMatches(0, newText, 0, fieldFrom) && oldText.regionMatches(fieldTo, newText, newCaret, oldText.length - fieldTo)
+            var from: Int
+            var to: Int
+            val inserted: String
+            if (isAFieldsEdit) {
+                from = fieldFrom
+                to = fieldTo
+                inserted = newText.substring(fieldFrom, newCaret)
+            } else {
+                // Any other change, as a screen reader's: the least that differs between the two texts
+                val most = minOf(oldText.length, newText.length)
+                var prefix = 0
+                while (prefix < most && oldText[prefix] == newText[prefix]) prefix++
+                var suffix = 0
+                while (suffix < most - prefix && oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]) suffix++
+                // A run of the same characters: the change where the caret says it was
+                val caret = minOf(newSelection.first, newSelection.second)
+                while (prefix > 0 && prefix > caret - (newText.length - suffix - prefix) && oldText[prefix - 1] == oldText[oldText.length - suffix - 1] &&
+                    newText[prefix - 1] == newText[newText.length - suffix - 1]
+                ) {
+                    prefix--
+                    suffix++
+                }
+                from = prefix
+                to = oldText.length - suffix
+                inserted = newText.substring(prefix, newText.length - suffix)
             }
-            var from = prefix
-            var to = oldText.length - suffix
-            val inserted = newText.substring(prefix, newText.length - suffix)
             var moved = false
             for (fold in oldFolds) {
                 val takesPart = from < fold.end && to > fold.start && (from > fold.start || to < fold.end)
