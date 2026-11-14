@@ -505,12 +505,22 @@ class NoteEditorSession(
     // The note left, to open again at the next unlock, null when none was open there.
     // A save that fails (a full disk) throws before anything is left: the note stays open with its
     // text, wipe does not run, and the lock is not made
-    suspend fun leaveContainer(isInIt: suspend (NotePlace) -> Boolean, isItsNote: suspend (Long) -> Boolean, wipe: suspend () -> Unit): LeftNote? {
+    suspend fun leaveContainer(isInIt: suspend (NotePlace) -> Boolean, isItsNote: suspend (Long) -> Boolean, wipe: suspend () -> Unit): LeftNote? =
+        leaving({ _, place -> place?.let { isInIt(it) } == true }, isItsNote, wipe).first
+
+    // Google Drive takes a crossing of the border made on another device (a note or a folder moved
+    // into, out of or between encrypted containers): the open note that crosses, or a draft of a
+    // folder that crosses, is saved and left the same way, its notes leave the history (it may hold
+    // their text in clear), then write runs, still in the session's order
+    suspend fun <T> leaveForDrive(isLeaving: suspend (noteId: Long?, place: NotePlace?) -> Boolean, isItsNote: suspend (Long) -> Boolean, write: suspend () -> T): T =
+        leaving(isLeaving, isItsNote, write).second
+
+    private suspend fun <T> leaving(isLeaving: suspend (Long?, NotePlace?) -> Boolean, isItsNote: suspend (Long) -> Boolean, then: suspend () -> T): Pair<LeftNote?, T> {
         return inOrder {
             // Saved in place first: a draft of the container becomes a note of it, sealed there
             save(editorStateFlow.value)
             val open = editorStateFlow.value
-            val left = if (open.place?.let { isInIt(it) } == true) {
+            val left = if (isLeaving(open.noteId, open.place)) {
                 // The state replaced, saved again under its own id for the keys typed since. Its
                 // undo history goes with it: it holds the text in clear, and the note opened
                 // again starts with none, as any note opened
@@ -532,8 +542,7 @@ class NoteEditorSession(
                 null
             }
             history.noteIds.forEach { if (isItsNote(it)) history.forget(it) }
-            wipe()
-            left
+            left to then()
         }
     }
 

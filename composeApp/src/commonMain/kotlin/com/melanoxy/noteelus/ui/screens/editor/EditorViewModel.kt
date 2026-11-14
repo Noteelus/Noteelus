@@ -123,6 +123,7 @@ import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -149,7 +150,9 @@ import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
+import noteelus.composeapp.generated.resources.dialog_box_text_file_drop
 import noteelus.composeapp.generated.resources.dialog_box_text_file_supported
+import noteelus.composeapp.generated.resources.dialog_box_text_file_supported_or_dropped
 import noteelus.composeapp.generated.resources.dialog_box_title_add_files
 import noteelus.composeapp.generated.resources.editor_hint_table_caption_after_blank_line
 import noteelus.composeapp.generated.resources.editor_hint_api_dollar
@@ -1411,13 +1414,19 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
                 topCenterImageVector = NoteeIconPack.HardDrive,
                 dialogTitleResourceId = Res.string.dialog_box_title_add_files,
-                dialogTextResourceId = Res.string.dialog_box_text_file_supported,
+                // A desktop's window also takes the files dragged from the Finder or the Explorer
+                dialogTextResourceId = if (platformIsDesktop()) Res.string.dialog_box_text_file_supported_or_dropped else Res.string.dialog_box_text_file_supported,
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.dialog_box_confirm_add_new_files,
                 additionalButtonTextResourceId = Res.string.dialog_box_confirm_add_old_files,
                 onConfirmation = {
                         emitEditorEvent(EditorEvent.OpenPickerFiles)
                 },
+                // What « Ajouter de nouveaux fichiers » gives back, given by the drop instead: the
+                // description typed, the place the dialog was opened for, the same refusals. A
+                // phone has no such drag, and its dialog stays as it is
+                onFilesDropped = if (platformIsDesktop()) ::addNewFilesToJoinInCurrentNote else null,
+                dropTextResourceId = Res.string.dialog_box_text_file_drop,
                 onAdditionalButtonClicked = { /*todo: create an inner picker screen ?*/ },
                 additionalContent = {
                     NoteeOutlinedTextField(

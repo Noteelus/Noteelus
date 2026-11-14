@@ -228,6 +228,12 @@ interface SealedDao {
     @Query("DELETE FROM sealedConflict WHERE noteUuid IN (:uuids)")
     suspend fun deleteSealedConflicts(uuids: List<String>)
 
+    @Query("SELECT COUNT(*) FROM sealedConflict WHERE noteUuid IN (:uuids)")
+    suspend fun sealedConflictCount(uuids: List<String>): Int
+
+    @Query("SELECT * FROM driveDeleteForGood WHERE uuid = :uuid")
+    suspend fun deleteForGoodRowsOf(uuid: String): List<DriveDeleteForGoodEntity>
+
     // ---- GOOGLE DRIVE'S SEALED PASS (lot K5) ----
 
     @Query("SELECT * FROM containerKey WHERE containerUuid = :containerUuid")
