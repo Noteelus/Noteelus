@@ -73,6 +73,36 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     fun sealedFileOf(containerUuid: String, uuid: String): Path = sealedFolder(containerUuid) / "$uuid.nfile"
 
+    // ---- A MERGE OF TWO ENCRYPTIONS ON ITS WAY (ContainerVault.mergeInto) ----
+
+    // Its mark holds the key file it adopts, written before anything else: the next launch tells by
+    // it whether the database took that key file (the commit was made) or not
+    private fun mergeMark(containerUuid: String): Path = sealedFolder(containerUuid) / MERGE_MARK
+
+    private fun mergeFolder(containerUuid: String): Path = sealedFolder(containerUuid) / MERGE_FOLDER
+
+    fun writeMergeMark(containerUuid: String, keyFile: String) = writeWhole(mergeMark(containerUuid)) { sink ->
+        val bytes = keyFile.encodeToByteArray()
+        sink.write(bytes, 0, bytes.size)
+    }
+
+    fun mergeMarkOf(containerUuid: String): String? = mergeMark(containerUuid).takeIf { fileSystem.exists(it) }?.let { readBytes(it).decodeToString() }
+
+    // A file sealed again under the adopted key, beside its old one until the commit
+    fun mergedFileOf(containerUuid: String, uuid: String): Path = mergeFolder(containerUuid) / "$uuid.nfile"
+
+    fun mergedFiles(containerUuid: String): List<Path> = mergeFolder(containerUuid).let { folder ->
+        if (fileSystem.exists(folder)) fileSystem.list(folder).filter { it.name.endsWith(".nfile") } else emptyList()
+    }
+
+    fun putMergedInPlace(containerUuid: String, staged: Path) = fileSystem.atomicMove(staged, sealedFolder(containerUuid) / staged.name)
+
+    // The merge over, or undone: its copies and its mark go
+    fun forgetMerge(containerUuid: String) {
+        fileSystem.deleteRecursively(mergeFolder(containerUuid), mustExist = false)
+        fileSystem.delete(mergeMark(containerUuid), mustExist = false)
+    }
+
     fun size(path: Path): Long? = fileSystem.metadataOrNull(path)?.size
 
     // length bytes from offset, or fewer where the file ends
@@ -289,3 +319,6 @@ internal fun uuidPartOf(storedName: String): String? {
     val uuid = runCatching { Uuid.parse(part) }.getOrNull() ?: return null
     return uuid.toString().takeIf { it == part.lowercase() }
 }
+
+private const val MERGE_MARK = "merge.key"
+private const val MERGE_FOLDER = "merge"
