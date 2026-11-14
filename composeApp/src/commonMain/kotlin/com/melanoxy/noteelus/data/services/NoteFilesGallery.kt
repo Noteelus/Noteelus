@@ -69,6 +69,19 @@ data class GalleryFile(
     // The legend of a line written for it when the description field is empty: the name it was
     // added with, as the picker writes it, else the legend a line gives it already
     val label: String get() = name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: legends.firstOrNull { it.isNotBlank() } ?: ""
+
+    // What the gallery calls it, when words were written for it: the legend a line of a note gives
+    // it (one that says more than its name: the picker writes the name itself as the legend), else
+    // the description typed when it was added, else that plain legend. null when it has only a name,
+    // or its kind
+    val caption: String?
+        get() {
+            val stem = name?.substringBeforeLast('.')
+            val written = legends.filter { it.isNotBlank() }
+            return written.firstOrNull { !it.equals(stem, ignoreCase = true) && !it.equals(name, ignoreCase = true) }
+                ?: description?.takeIf { it.isNotBlank() }
+                ?: written.firstOrNull()
+        }
 }
 
 // What the gallery lists for a note: the plain side, or one open encrypted container
