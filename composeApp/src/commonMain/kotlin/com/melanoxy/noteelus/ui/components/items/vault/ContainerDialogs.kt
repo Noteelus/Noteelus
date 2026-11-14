@@ -11,6 +11,8 @@ import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.vault.MergeAnswer
+import noteelus.composeapp.generated.resources.merge_done
 import com.melanoxy.noteelus.data.vault.Preparation
 import com.melanoxy.noteelus.data.vault.PreparedEncryption
 import com.melanoxy.noteelus.data.vault.SystemClipboard
@@ -75,6 +77,10 @@ sealed interface ContainerDialog {
     // decision of 14 November, data/vault/ExitPass.kt). then: what asked for it, with the pass, once
     // the password opened the container's key file. Annuler: nothing moves
     data class Exit(override val container: ContainerEntity, val question: ExitQuestion, val then: suspend (ExitPass) -> Unit) : ContainerDialog
+
+    // « Fusionner « Coffre » »: a container encrypted on two devices, merged here under the first
+    // device's key with its password (the owner's answer of 14 November). isWorking: the re-seal runs
+    data class Merge(override val container: ContainerEntity, val isWorking: Boolean = false) : ContainerDialog
 
     data class ChangePassword(override val container: ContainerEntity) : ContainerDialog
 
@@ -175,6 +181,30 @@ class ContainerDialogs(
     fun followOutHere(taken: TakenOutElsewhere) =
         askToLeave(taken.container, ExitQuestion.Elsewhere(taken.notes, taken.isWhole)) { pass -> driveSync()?.followOut(taken.container.uuid, pass) }
 
+    // « Fusionner… » of Réglages, by the container's name as its line says it
+    fun mergeByName(name: String) {
+        scope.launch { vault.encryptedContainers().firstOrNull { it.name == name }?.let { show(ContainerDialog.Merge(it)) } }
+    }
+
+    // The merge itself, in the app's scope: its progress shows while it runs, a wrong password brings
+    // the dialog back with what to say, Done closes it and says so
+    suspend fun merge(container: ContainerEntity, thisPassword: CharArray?, otherPassword: CharArray?, otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?): MergeAnswer {
+        val drive = driveSync() ?: return MergeAnswer.Refused(VaultAnswer.Unavailable)
+        setMerging(container, true)
+        val answer = inTheAppsScope { drive.merge(container.uuid, thisPassword, otherPassword, otherRecovery) }
+        if (answer == MergeAnswer.Done) {
+            dialogFlow.update { shown -> if (shown is ContainerDialog.Merge && shown.container.id == container.id) null else shown }
+            say(Res.string.merge_done, container.name)
+        } else {
+            setMerging(container, false)
+        }
+        return answer
+    }
+
+    private fun setMerging(container: ContainerEntity, isWorking: Boolean) = dialogFlow.update { shown ->
+        if (shown is ContainerDialog.Merge && shown.container.id == container.id) shown.copy(isWorking = isWorking) else shown
+    }
+
     // The exit's question answered: closed, and what asked for it goes on with the pass
     fun leaveWith(dialog: ContainerDialog, then: suspend (ExitPass) -> Unit, pass: ExitPass) {
         dialogFlow.update { shown -> if (shown == dialog) null else shown }
@@ -231,6 +261,7 @@ class ContainerDialogs(
         val shown = dialogFlow.value
         if (shown is ContainerDialog.Encrypt && shown.step == EncryptStep.Sealing) return
         if (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) return
+        if (shown is ContainerDialog.Merge && shown.isWorking) return
         prepared.getAndUpdate { null }?.discard()
         dialogFlow.value = null
     }
@@ -241,7 +272,7 @@ class ContainerDialogs(
         prepared.getAndUpdate { null }?.discard()
         val shown = dialogFlow.value
         val isWorking = (shown is ContainerDialog.Encrypt && (shown.step == EncryptStep.Sealing || shown.step == EncryptStep.Files)) ||
-            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving)
+            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) || (shown is ContainerDialog.Merge && shown.isWorking)
         if (!isWorking) dialogFlow.value = null
     }
 

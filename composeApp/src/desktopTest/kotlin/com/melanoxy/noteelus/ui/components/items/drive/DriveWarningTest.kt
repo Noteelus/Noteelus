@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_warning_conflict
 import noteelus.composeapp.generated.resources.drive_warning_encrypted_twice
+import noteelus.composeapp.generated.resources.drive_warning_taken_out
 import noteelus.composeapp.generated.resources.drive_warning_failed
 import noteelus.composeapp.generated.resources.drive_warning_reconnect
 import org.jetbrains.compose.resources.getString
@@ -94,6 +95,9 @@ class DriveWarningTest {
         assertEquals(DriveProblem.EncryptedTwice, driveProblemOf(DriveSyncState.Offline, listOf(conflict(mergingByHand = true)), listOf("Coffre")))
         assertEquals(DriveProblem.Conflict, driveProblemOf(synced, listOf(conflict()), listOf("Coffre")))
         assertEquals(DriveProblem.SyncFailed, driveProblemOf(DriveSyncState.Error(DriveSyncError.Drive), emptyList(), listOf("Coffre")))
+        // Notes taken out on another device, waiting for the password here: after all the others
+        assertEquals(DriveProblem.TakenOutElsewhere, driveProblemOf(synced, emptyList(), emptyList(), takenOut = 1))
+        assertEquals(DriveProblem.EncryptedTwice, driveProblemOf(synced, emptyList(), listOf("Coffre"), takenOut = 1))
     }
 
     @Test
@@ -106,9 +110,10 @@ class DriveWarningTest {
             DriveProblem.SignIn to getString(Res.string.drive_warning_reconnect),
             DriveProblem.SyncFailed to getString(Res.string.drive_warning_failed),
             DriveProblem.EncryptedTwice to getString(Res.string.drive_warning_encrypted_twice),
+            DriveProblem.TakenOutElsewhere to getString(Res.string.drive_warning_taken_out),
         )
         assertEquals(DriveProblem.entries.toSet(), said.keys)
-        assertEquals(4, said.values.toSet().size, "four problems, four different sentences")
+        assertEquals(5, said.values.toSet().size, "five problems, five different sentences")
         for ((problem, sentence) in said) {
             TestScene { NoteeTheme { DriveWarningIcon(problem = problem, onClick = {}) } }.use { scene ->
                 assertNotNull(scene.warning(), "the icon for $problem")

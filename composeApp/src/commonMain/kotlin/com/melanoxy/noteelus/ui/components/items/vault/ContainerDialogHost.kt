@@ -120,6 +120,15 @@ import noteelus.composeapp.generated.resources.unlock_unavailable
 import noteelus.composeapp.generated.resources.unlock_use_recovery
 import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
 import noteelus.composeapp.generated.resources.exit_password
+import noteelus.composeapp.generated.resources.merge_button
+import noteelus.composeapp.generated.resources.merge_old_key_line
+import noteelus.composeapp.generated.resources.merge_other_device_password
+import noteelus.composeapp.generated.resources.merge_text
+import noteelus.composeapp.generated.resources.merge_this_device_password
+import noteelus.composeapp.generated.resources.merge_title
+import noteelus.composeapp.generated.resources.merge_understood
+import noteelus.composeapp.generated.resources.merging
+import com.melanoxy.noteelus.data.vault.MergeAnswer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -156,6 +165,7 @@ fun ContainerDialogHost(dialogs: ContainerDialogs, appLockState: StateFlow<AppLo
         is ContainerDialog.RemoveEncryption -> key(shown.container.id, "remove") { RemoveEncryptionDialog(dialogs, shown) }
         // A new question is a new dialog: its field starts empty, even for the same container
         is ContainerDialog.Exit -> key(shown) { ExitDialog(dialogs, shown) }
+        is ContainerDialog.Merge -> key(shown.container.id, "merge") { MergeDialog(dialogs, shown) }
     }
 }
 
@@ -676,6 +686,136 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
                 ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
                 words.note?.let { NoteLine(it) }
                 SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, atTheExit = dialog.then) }
+            }
+        },
+    )
+}
+
+// ---- FUSIONNER (the owner's answer of 14 November) ----
+
+// Two sentences, then the passwords, each labelled: this device's while the container is locked
+// here (left alone, the other's is tried with it: one entry when it opens both), the other device's,
+// or its recovery key; the line that says this device's password and recovery key will open nothing,
+// with the box to tick, as K3's dialogs ask for what cannot be undone. Fusionner, then its progress
+@Composable
+private fun MergeDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Merge) {
+    val scope = rememberCoroutineScope()
+    val isLockedHere = remember { !dialogs.vault.isOpen(dialog.container.uuid) }
+    val values = remember { mutableStateListOf("", "") }
+    var useRecovery by remember { mutableStateOf(false) }
+    var typedKey by remember { mutableStateOf(TextFieldValue("")) }
+    var isUnderstood by remember { mutableStateOf(false) }
+    var retryAt by remember { mutableStateOf(dialogs.vault.waitsUntil(dialog.container.uuid)) }
+    var message by remember { mutableStateOf<(@Composable () -> String)?>(null) }
+    var blocking by remember { mutableStateOf<StringResource?>(null) }
+    val seconds = secondsUntil(dialogs, retryAt)
+    blocking?.let { return MessageDialog(dialogs, ActionbarIconPack.KeyIcon, Res.string.merge_title, dialog.container, stringResource(it, dialog.container.name)) }
+
+    if (dialog.isWorking) {
+        return NoteeDialogBox(
+            topCenterImageVector = ActionbarIconPack.KeyIcon,
+            dialogTitleResourceId = Res.string.merging,
+            dialogTitleArgument = dialog.container.name,
+            dialogTextResourceId = null,
+            dialogTextArgument = null,
+            dismissTextResourceId = null,
+            onDismissRequest = dialogs::dismiss,
+            confirmTextResourceId = null,
+            onConfirmation = {},
+            additionalButtonTextResourceId = null,
+            onAdditionalButtonClicked = {},
+            additionalContent = { ProgressLines(null, null, null) },
+        )
+    }
+
+    fun hasTheirs() = if (useRecovery) typedKey.text.isNotBlank() else values[1].isNotEmpty()
+    fun canConfirm() = isUnderstood && secondsLeft(dialogs, retryAt) == 0 && (if (isLockedHere) values[0].isNotEmpty() else hasTheirs())
+    fun confirm() {
+        if (!canConfirm()) return
+        // The first device's recovery key, read before anything is tried
+        val recovery = if (!useRecovery) null else {
+            val chars = typedKey.text.toCharArray()
+            val reading = RecoveryKey.read(chars)
+            chars.fill(' ')
+            when (reading) {
+                is RecoveryKeyReading.Read -> reading.key
+                is RecoveryKeyReading.GroupMistyped -> return run { message = { stringResource(Res.string.recovery_group_wrong, reading.group) } }
+                is RecoveryKeyReading.WrongLength -> return run { message = { stringResource(Res.string.recovery_wrong_length, reading.characters) } }
+            }
+        }
+        message = null
+        scope.launch {
+            val answer = try {
+                dialogs.withPasswords(values) { passwords ->
+                    dialogs.merge(
+                        dialog.container,
+                        thisPassword = passwords[0].takeIf { isLockedHere && it.isNotEmpty() },
+                        otherPassword = passwords[1].takeIf { !useRecovery && it.isNotEmpty() },
+                        otherRecovery = recovery,
+                    )
+                }
+            } finally {
+                recovery?.wipe()
+            }
+            when (answer) {
+                MergeAnswer.Done -> Unit
+                is MergeAnswer.WrongHere -> { retryAt = answer.retryAtMillis.takeIf { it > 0 }; values[0] = ""; message = { stringResource(Res.string.lock_wrong_password) } }
+                is MergeAnswer.WrongOther -> {
+                    retryAt = answer.retryAtMillis
+                    values[1] = ""
+                    message = if (useRecovery) ({ stringResource(Res.string.recovery_wrong, dialog.container.name) }) else ({ stringResource(Res.string.lock_wrong_password) })
+                }
+                is MergeAnswer.Waiting -> retryAt = answer.retryAtMillis
+                is MergeAnswer.Refused -> blocking = dialogs.messageOf(answer.answer) ?: Res.string.remove_encryption_damaged
+            }
+        }
+    }
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.KeyIcon,
+        dialogTitleResourceId = Res.string.merge_title,
+        dialogTitleArgument = dialog.container.name,
+        dialogTextResourceId = Res.string.merge_text,
+        dialogTextArgument = dialog.container.name,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+        onDismissRequest = dialogs::dismiss,
+        confirmTextResourceId = Res.string.merge_button,
+        onConfirmation = ::confirm,
+        isConfirmEnabled = canConfirm(),
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        additionalContent = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val labels = listOfNotNull(Res.string.merge_this_device_password.takeIf { isLockedHere }, Res.string.merge_other_device_password.takeIf { !useRecovery })
+                if (labels.isNotEmpty()) {
+                    // The fields shown, the first one focused; their values by what they ask for
+                    val shown = remember(labels) { mutableStateListOf<String>().apply { repeat(labels.size) { add("") } } }
+                    PasswordFields(labels, shown, onChange = {
+                        labels.forEachIndexed { index, label -> values[if (label == Res.string.merge_this_device_password) 0 else 1] = shown[index] }
+                        if (seconds == 0) message = null
+                    }, onDone = ::confirm)
+                    LaunchedEffect(values[0], values[1]) {
+                        // A field emptied after a wrong password shows empty
+                        labels.forEachIndexed { index, label -> val value = values[if (label == Res.string.merge_this_device_password) 0 else 1]; if (shown[index] != value) shown[index] = value }
+                    }
+                }
+                if (useRecovery) RecoveryKeyField(typedKey, onChange = { typedKey = it; message = null }, onDone = ::confirm)
+                val shownMessage = message?.invoke()
+                ErrorLine(
+                    if (seconds > 0) listOfNotNull(shownMessage, stringResource(Res.string.container_try_again_in, seconds.toString())).joinToString(" ") else shownMessage,
+                    room = listOf(wrongPasswordRoom()),
+                )
+                if (!useRecovery) SideLink(Res.string.unlock_use_recovery) { useRecovery = true; values[1] = "" }
+                NoteLine(stringResource(Res.string.merge_old_key_line))
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                    RoundedCornerCheckbox(
+                        label = stringResource(Res.string.merge_understood),
+                        isChecked = isUnderstood,
+                        size = 18f,
+                        checkedColor = Notee.colors.accent,
+                        backgroundColor = Notee.colors.dialogBg,
+                        onValueChange = { isUnderstood = it },
+                    )
+                }
             }
         },
     )

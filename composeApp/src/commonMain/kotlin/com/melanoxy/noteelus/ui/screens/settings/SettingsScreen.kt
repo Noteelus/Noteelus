@@ -386,7 +386,7 @@ fun SettingsScreen(
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },
                     onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
                     keptOutOfDrive = keptOutOfDrive,
-                    onMerge = null,
+                    onMerge = containerDialogs?.let { dialogs -> { name -> dialogs.mergeByName(name) } },
                     takenOutElsewhere = takenOutElsewhere,
                     onFollowOut = { taken -> containerDialogs?.followOutHere(taken) },
                 ))
