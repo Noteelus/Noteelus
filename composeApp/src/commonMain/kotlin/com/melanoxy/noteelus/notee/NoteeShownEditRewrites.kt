@@ -39,21 +39,26 @@ internal fun arrowLiteralCandidateSources(
 
 // Class 3: a surviving unbraced $name right before the edited range (or separated only by an
 // incomplete suffix . or [0..9 that the edit will continue) would swallow what follows; rewrite
-// that $name as ${name}
-internal fun valueBracedCandidateSource(
+// that $name as ${name} after building each candidate, because bracing before can change how later
+// marks open
+internal fun valueBracedSite(
     source: String,
     deleted: BooleanArray,
     start: Int,
-): String? {
+): NoteeValueSite? {
     val sites = findNoteeValues(source)
     if (sites.isEmpty()) return null
-    val site = sites.lastOrNull { site ->
+    return sites.lastOrNull { site ->
         !site.isBraced &&
             site.end <= start &&
             (site.start until site.end).none { deleted[it] } &&
             (site.end until start).all { deleted[it] || source[it] == '.' || source[it] == '[' || source[it] in '0'..'9' }
-    } ?: return null
-    return source.replaceRange(site.start, site.end, "\${${site.source}}")
+    }
+}
+
+internal fun String.withBracedValue(original: String, site: NoteeValueSite): String? {
+    if (site.end > length || !regionMatches(site.start, original, site.start, site.end - site.start)) return null
+    return replaceRange(site.start, site.end, "\${${site.source}}")
 }
 
 // Class 4: typing a backtick strictly inside inline code closes the original fence early, so rewrite
@@ -65,8 +70,7 @@ internal fun inlineCodeBacktickRewriteEdit(
     from: Int,
     to: Int,
     typed: String,
-    isWhatIsSeen: (changed: String) -> Boolean,
-    tried: MutableSet<String>,
+    acceptCandidate: (changed: String, from: Int, to: Int, replacement: String) -> NoteeSourceEdit?,
 ): NoteeSourceEdit? {
     if ('`' !in typed || typed.any { it == '\n' || it == '\r' }) return null
     for (style in map.styles) {
@@ -90,9 +94,7 @@ internal fun inlineCodeBacktickRewriteEdit(
                 val fence = "`".repeat(fenceLen)
                 val replacement = if (padded) "$fence $content $fence" else "$fence$content$fence"
                 val changed = source.substring(0, openFrom) + replacement + source.substring(closeTo)
-                if (tried.add(changed) && isWhatIsSeen(changed)) {
-                    return NoteeSourceEdit(openFrom, closeTo, replacement)
-                }
+                acceptCandidate(changed, openFrom, closeTo, replacement)?.let { return it }
             }
             fenceLen++
         }

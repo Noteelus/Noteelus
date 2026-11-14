@@ -68,8 +68,8 @@ class NoteeTableEditsTest {
         assertNull(written("| a | b |\n|---|---|\n| x | `y |", 0, 0, "`x"))
         // A first cell that starts a list item: the row would leave the table
         assertNull(written("a | b\n--- | ---\nc | d", 0, 0, "- c"))
-        // A \ just before the | that closes an unpadded cell
-        assertNull(written("|a|b|\n|---|---|\n|x|y|", 0, 0, "x\\"))
+        // A trailing \ before the | of an unpadded cell gets a space so it never escapes the closing |
+        assertEquals("|a|b|\n|---|---|\n|x\\ |y|", written("|a|b|\n|---|---|\n|x|y|", 0, 0, "x\\"))
     }
 
     @Test

@@ -124,6 +124,11 @@ class NoteeShownEditRewritesTest {
         assertEquals("Adjacence : a\$prix\${qte}fin* 👍.", delete(adjacent, "*"))
         assertEquals("Adjacence : a\${prix}x\$qte*fin* 👍.", typeAfter(adjacent, "a12", "x"))
         assertEquals("Adjacence : a\${prix}x*fin* 👍.", replace(adjacent, "3", "x"))
+        assertEquals("Adjacence : a\$prix\${qte}x*fin* 👍.", typeAfter(adjacent, "a123", "x"))
+        assertEquals("Adjacence : a\$prix\${qte}xy*fin* 👍.", typeAfter(adjacent, "a123", "xy"))
+        assertEquals("Adjacence : a\${prix}ab*fin* 👍.", replace(adjacent, "3", "ab"))
+        assertNull(typeAfter(adjacent, "a123", "("))
+        assertEquals("\${pas}:hl[bmot]", replace("\$pas + :hl[mot]", " + ", "b"))
 
         assertEquals("Niveau 2 *italique* et \${budget}s", typeAtEnd("Niveau 2 *italique* et \$budget", "s"))
 
@@ -188,5 +193,9 @@ class NoteeShownEditRewritesTest {
         assertEquals("Paris→ Lisbonne.", assertKeepsKindMatchesResult("Paris -> Lisbonne.", 5, 6, ""))
         assertEquals("avec \${pas}.x", assertKeepsKindMatchesResult("avec \$pas.", 7, 7, "x"))
         assertEquals("``co`de``", assertKeepsKindMatchesResult("`code`", 2, 2, "`"))
+
+        val adjacent = "Adjacence : a\$prix\$qte*fin* 👍."
+        val starAt = at(adjacent, "*fin*")
+        assertEquals("Adjacence : a\$prix\${qte}fin* 👍.", assertKeepsKindMatchesResult(adjacent, starAt, starAt + 1, ""))
     }
 }
