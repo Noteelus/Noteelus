@@ -14,8 +14,8 @@ class NoteeEditorFoldsTest {
     private val link = "e7f2880a-6950-4820-8328-3d3663528768"
     private val file = "4a64d4e1-40cf-4a04-b7ed-84bf9f36f831"
 
-    private fun shownOf(text: String, names: Map<String, String> = emptyMap(), isShort: Boolean = false, columns: Int = 0): String {
-        val folds = noteeFoldsOf(text, { names[it] }, words, isShort)
+    private fun shownOf(text: String, names: Map<String, String> = emptyMap(), columns: Int = 0): String {
+        val folds = noteeFoldsOf(text, { names[it] }, words)
         val results = folds.map { NoteeShownResult(it.start, it.end, it.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold) }
         return NoteeTableAligner().viewOf(text, columns, results).shown?.text ?: text
     }
@@ -30,8 +30,6 @@ class NoteeEditorFoldsTest {
         // Unknown on this device: by its kind
         assertEquals("![oui](vidéo.mp4){w=33%}", shownOf("![oui]($file.mp4){w=33%}"))
         assertEquals("![a](image.PNG) ![b](son.m4a)", shownOf("![a]($file.PNG) ![b](${file.replace('a', 'b')}.m4a)"))
-        // The other way: the identifiers shortened
-        assertEquals("::note[x]{suivi=e7f2…}\n![oui](4a64….mp4)", shownOf("::note[x]{suivi=$link}\n![oui]($file.mp4)", isShort = true))
         // A link with settings after it, a uuid in capitals
         assertEquals("::note{suivi carte}", shownOf("::note{suivi=${link.uppercase()} carte}"))
     }

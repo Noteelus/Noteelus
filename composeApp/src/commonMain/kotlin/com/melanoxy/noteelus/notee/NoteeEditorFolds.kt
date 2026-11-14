@@ -20,10 +20,10 @@ private val VIDEO_EXTENSIONS = setOf("mp4", "mov", "m4v", "webm", "mkv", "avi", 
 private val SOUND_EXTENSIONS = setOf("mp3", "m4a", "wav", "aac", "ogg", "oga", "flac", "opus", "amr")
 
 // The folds of a text, in its order. nameOf gives the name a file was added with, from its stored
-// name (<uuid>.<ext>), null when this device does not know it. isShort: the identifiers shortened,
-// e7f2…, in place of the names. Only the shapes the app writes are folded, outside fenced code:
+// name (<uuid>.<ext>), null when this device does not know it. Only the shapes the app writes are
+// folded, outside fenced code:
 // a ::note line's first name=<uuid>, and a target (<uuid>) or (<uuid>.<ext>) just after a ]
-fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWords, isShort: Boolean = false): List<NoteeFold> {
+fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWords): List<NoteeFold> {
     if (text.indexOf("::note") < 0 && text.indexOf("](") < 0) return emptyList()
     val lines = EditorLines(text)
     val folds = ArrayList<NoteeFold>()
@@ -41,15 +41,15 @@ fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWord
         }
         val start = lines.start(line)
         val end = lines.end(line)
-        noteLinkFold(text, start, end, isShort)?.let { folds += it }
-        fileFolds(text, start, end, nameOf, words, isShort, folds)
+        noteLinkFold(text, start, end)?.let { folds += it }
+        fileFolds(text, start, end, nameOf, words, folds)
         line++
     }
     return folds
 }
 
 // ::note[label]{name=<uuid> …} or ::note{name=<uuid>}: its first value, when it is a uuid
-private fun noteLinkFold(text: String, start: Int, end: Int, isShort: Boolean): NoteeFold? {
+private fun noteLinkFold(text: String, start: Int, end: Int): NoteeFold? {
     if (!text.startsWith("::note", start)) return null
     var at = start + 6
     if (at < end && text[at] == '[') {
@@ -79,12 +79,11 @@ private fun noteLinkFold(text: String, start: Int, end: Int, isShort: Boolean): 
     if (idEnd >= end || !isNoteeUuid(text.substring(idStart, idEnd))) return null
     val after = text[idEnd]
     if (after != '}' && after != ' ') return null
-    val shown = if (isShort) "=${text.substring(idStart, idStart + 4)}…$after" else after.toString()
-    return NoteeFold(equals, idEnd + 1, shown, idStart, idEnd)
+    return NoteeFold(equals, idEnd + 1, after.toString(), idStart, idEnd)
 }
 
 // Each ](<uuid>) or ](<uuid>.<ext>) of the line: the target of a file the app wrote
-private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> String?, words: NoteeFoldWords, isShort: Boolean, folds: MutableList<NoteeFold>) {
+private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> String?, words: NoteeFoldWords, folds: MutableList<NoteeFold>) {
     var at = text.indexOf("](", start)
     while (at in start until end) {
         val open = at + 1
@@ -101,8 +100,7 @@ private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> St
             }
             if (close < end && text[close] == ')' && (extension.isNotEmpty() || close == idEnd)) {
                 val stored = text.substring(idStart, close)
-                val name = if (isShort) "${text.substring(idStart, idStart + 4)}…${if (extension.isEmpty()) "" else ".$extension"}"
-                else nameOf(stored)?.let(::oneLine)?.takeIf { it.isNotBlank() } ?: standIn(extension, words)
+                val name = nameOf(stored)?.let(::oneLine)?.takeIf { it.isNotBlank() } ?: standIn(extension, words)
                 folds += NoteeFold(open, close + 1, "($name)", idStart, close)
                 at = text.indexOf("](", close + 1)
                 continue

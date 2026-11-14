@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.items.EditorFoldWay
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +76,7 @@ class EditorFoldsTest {
 
     private val names = MutableStateFlow(mapOf("$video.mp4" to "concert.mp4"))
 
-    private fun open(width: Int, height: Int = 600, density: Float = 1f, theme: ThemeMode = ThemeMode.Light, way: EditorFoldWay = EditorFoldWay.Names) =
+    private fun open(width: Int, height: Int = 600, density: Float = 1f, theme: ThemeMode = ThemeMode.Light) =
         TestScene(width = (width * density).toInt(), height = (height * density).toInt(), density = density) {
             NoteeTheme(themeMode = theme) {
                 val colors = Notee.colors
@@ -89,7 +88,6 @@ class EditorFoldsTest {
                         onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed,
                         editorResults = app.compositionViewModel.editorResultsStateFlow,
                         fileNames = names,
-                        foldWay = way,
                     )
                 }
             }
@@ -191,9 +189,9 @@ class EditorFoldsTest {
     @Test
     fun pictures() = runBlocking {
         val out = File("build/editor-tables").apply { mkdirs() }
-        for (theme in listOf(ThemeMode.Light, ThemeMode.Dark)) for ((name, way) in listOf("chosen" to EditorFoldWay.Names, "alternative" to EditorFoldWay.Short)) {
+        for (theme in listOf(ThemeMode.Light, ThemeMode.Dark)) for (name in listOf("chosen")) {
             for ((size, width) in listOf("desktop" to 720, "phone" to 360)) {
-                open(width, height = if (size == "phone") 640 else 420, density = 2f, theme = theme, way = way).use { scene ->
+                open(width, height = if (size == "phone") 640 else 420, density = 2f, theme = theme).use { scene ->
                     openTheNote(scene)
                     scene.caretAt(TextRange(note.indexOf("{w=33%}")))
                     app.settle()

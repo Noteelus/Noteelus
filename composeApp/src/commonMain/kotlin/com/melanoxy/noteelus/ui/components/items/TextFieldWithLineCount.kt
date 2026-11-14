@@ -172,7 +172,6 @@ fun TextFieldWithLineCount(
     fileNames: Map<String, String> = emptyMap(),
     // Réglages' « Afficher les identifiants »: the uuids shown as the note holds them
     showIdentifiers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.showIdentifiersFlow?.collectAsState()?.value ?: false,
-    foldWay: EditorFoldWay = EditorFoldWay.Names,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -292,8 +291,8 @@ fun TextFieldWithLineCount(
             getString(Res.string.editor_fold_sound), getString(Res.string.editor_fold_file),
         )
     }
-    val folds = remember(fileNames, foldWords, foldWay, showIdentifiers) {
-        if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords, foldWay)
+    val folds = remember(fileNames, foldWords, showIdentifiers) {
+        if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords)
     }
     // Every change the field, its keys or a screen reader make, no identifier cut by it
     val guardedChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(textFieldValue, new) ?: new) }
@@ -306,8 +305,8 @@ fun TextFieldWithLineCount(
         val newest = newestValue()
         if (newest.text == textFieldValue.text && newest.selection == textFieldValue.selection) onValueChange(caretOut)
     }
-    val shownResults = remember(noteResults, resultsWay, if (resultsWay == EditorResultsWay.InPlace) textFieldValue.selection else null, folds) {
-        EditorShownResults(noteResults, resultsWay, textFieldValue.selection, folds)
+    val shownResults = remember(noteResults, resultsWay, folds) {
+        EditorShownResults(noteResults, resultsWay, folds)
     }
     fun viewNow() = EditorView(columns, shownResults, tableScrolls.snapshot(), resultStyle, errorStyle)
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }

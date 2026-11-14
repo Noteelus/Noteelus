@@ -53,7 +53,7 @@ internal fun noteeClusterLength(text: String, index: Int, end: Int = text.length
 
 private fun lengthAt(text: String, index: Int): Int = noteeClusterLength(text, index)
 
-// What the line from start to end shows, its pads in and its formulas shown in place out
+// What the line from start to end shows, its pads in and its identifiers folded out
 private fun piecesOf(table: String, start: Int, end: Int, pads: Map<Int, NoteeShownPad>, hiddenEnds: Map<Int, Int>, widthOf: NoteeCharacterWidth?): List<Piece> {
     val pieces = ArrayList<Piece>()
     var column = 0
@@ -116,7 +116,7 @@ internal fun noteeColumnAt(table: String, aligned: NoteeAlignedTable, widthOf: N
 }
 
 // The table cut to the columns from scroll to scroll + columns: its pads trimmed to the window, the
-// text of the note out of it hidden, and its formulas shown in place still hidden
+// text of the note out of it hidden, and its identifiers folded still hidden
 internal fun noteeWindowOf(table: String, aligned: NoteeAlignedTable, widthOf: NoteeCharacterWidth?, scroll: Int, columns: Int): NoteeAlignedTable {
     val lines = EditorLines(table)
     val pads = aligned.pads.associateBy { it.at }
@@ -137,7 +137,7 @@ internal fun noteeWindowOf(table: String, aligned: NoteeAlignedTable, widthOf: N
         // The pads that show something here: two hidden texts on each side of one stay apart
         val padsShown = HashSet<Int>()
         if (first >= 0) for (index in first..lastShown) if (pieces[index].isPad) padsShown += pieces[index].at
-        // What the line hides: the two sides, and the formulas shown in place between them, joined
+        // What the line hides: the two sides, and the identifiers folded between them, joined
         // where they touch. A place at a side's cut is the edge of what is shown
         val cuts = ArrayList<NoteeHiddenText>()
         if (leftEnd > start) cuts += NoteeHiddenText(start, leftEnd, leftEnd)

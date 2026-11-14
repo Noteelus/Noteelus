@@ -42,18 +42,17 @@ import com.melanoxy.noteelus.notee.noteeScrollToShow
 // screen that the note does not hold. The caret, the colours and all that is placed by the note's
 // offsets go through the way between the note and the text shown
 
-// How the editor shows what the formulas give: after each formula, in its place while the caret is
-// elsewhere, or not at all
-enum class EditorResultsWay { After, InPlace, None }
+// How the editor shows what the formulas give: after each formula (the owner's choice, 14 November),
+// or not at all
+enum class EditorResultsWay { After, None }
 
 // The formulas' results as the editor shows them, for the text it holds: after each formula, with an
-// arrow, or in its place but for the formula the caret is in, whose column keeps the result's room
+// arrow.
 // The identifiers folded join them: shown in place of the identifier whatever the caret does, before
 // the caret at their end
 internal class EditorShownResults(
     private val results: NoteeEditorResults?,
     private val way: EditorResultsWay,
-    private val caret: TextRange?,
     private val folds: EditorFolds? = null,
 ) {
     private var lastText: String? = null
@@ -64,12 +63,7 @@ internal class EditorShownResults(
         if (text === lastText) return lastResults
         val folded = folds?.of(text).orEmpty().map { fold -> NoteeShownResult(fold.start, fold.end, fold.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold) }
         val computed = if (results == null || way == EditorResultsWay.None) emptyList() else results.resultsFor(text).map { result ->
-            if (way == EditorResultsWay.InPlace) {
-                val isAtCaret = caret != null && caret.max >= result.start && caret.min <= result.end
-                NoteeShownResult(result.start, result.end, result.text, result.isError, isBefore = false, way = if (isAtCaret) NoteeResultWay.Room else NoteeResultWay.InPlace)
-            } else {
-                NoteeShownResult(result.start, result.end, "$RESULT_ARROW${result.text}", result.isError, isBefore = !result.isOpenAtEnd, way = NoteeResultWay.After)
-            }
+            NoteeShownResult(result.start, result.end, "$RESULT_ARROW${result.text}", result.isError, isBefore = !result.isOpenAtEnd, way = NoteeResultWay.After)
         }
         val found = when {
             folded.isEmpty() -> computed
@@ -154,18 +148,15 @@ internal class EditorTableScrolls {
 // What stands between a formula and its result, after it
 internal const val RESULT_ARROW = " → "
 
-// How the editor folds an identifier: the name of the link or of the file, or the identifier shortened
-enum class EditorFoldWay { Names, Short }
-
 // The identifiers folded for each text, the last one kept: the field's display, its guard and the
 // search read the same folds
-internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords, private val way: EditorFoldWay) {
+internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords) {
     private var lastText: String? = null
     private var lastFolds: List<NoteeFold> = emptyList()
 
     fun of(text: String): List<NoteeFold> {
         if (text === lastText) return lastFolds
-        lastFolds = noteeFoldsOf(text, nameOf, words, isShort = way == EditorFoldWay.Short)
+        lastFolds = noteeFoldsOf(text, nameOf, words)
         lastText = text
         return lastFolds
     }
