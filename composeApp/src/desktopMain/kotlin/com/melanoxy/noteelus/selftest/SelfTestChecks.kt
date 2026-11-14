@@ -49,6 +49,7 @@ import com.sun.jna.platform.win32.Ole32
 import com.sun.jna.platform.win32.WinCrypt
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_icon_menu
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_keys_title
 import noteelus.composeapp.generated.resources.settings_close
@@ -351,7 +352,6 @@ private suspend fun SelfTestApp.apiNote(port: Int): Long =
     newNote("Api", "```api local\nGET https://127.0.0.1:$port/valeur\n```\n\nLe serveur dit \$local.valeur.")
 
 // The description of the menu button is the name of its animation, not a text of the app
-private const val MENU_BUTTON = "MENU"
 
 // The whole app, as the window shows it at its first size: the explorer, the toolbar, Réglages
 // opened as the Mac's menu opens them, and the dialog of the keys opened by its button
@@ -362,8 +362,10 @@ private suspend fun SelfTestApp.wholeApp(): String {
         val shown = { scene.texts + scene.descriptions }
         waitUntil("the toolbar is drawn", shown) { getString(Res.string.toolbar_bold) in scene.descriptions }
         // The left panel opens on the explorer by the menu button, an animation of its own
-        waitUntil("the menu button is drawn", shown) { MENU_BUTTON in scene.descriptions }
-        scene.clickOn(MENU_BUTTON)
+        // Named by its string since 14 November (the labels are in the phone's language)
+        val menuButton = getString(Res.string.a11y_icon_menu)
+        waitUntil("the menu button is drawn", shown) { menuButton in scene.descriptions }
+        scene.clickOn(menuButton)
         waitUntil("the explorer shows the folder « $SELF_TEST_FOLDER »", shown) { SELF_TEST_FOLDER in scene.texts }
 
         noteeManager.requestSettings()
