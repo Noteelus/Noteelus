@@ -825,6 +825,8 @@
     <string name="import_sealed_clash">A note or a folder of “%1$s” is here already, in another container: nothing of it was imported</string>
     <string name="import_sealed_no_room">A file of “%1$s” could not be written, the disk may be full: nothing of it was imported</string>
     <string name="import_zip_unreadable">“%1$s” is not a zip that can be read: nothing of it was imported</string>
+    <string name="import_zip_too_big_here">“%1$s” is too big for this device’s memory (%2$s MB at most): nothing of it was imported</string>
+    <string name="import_zip_working">Importing “%1$s”…</string>
     <string name="import_zip_unsafe">“%1$s” holds a path or a link that leaves its folder: nothing of it was imported</string>
     <string name="import_zip_too_big">“%1$s” goes beyond what an import takes, in files or in bytes: nothing of it was imported</string>
     <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>

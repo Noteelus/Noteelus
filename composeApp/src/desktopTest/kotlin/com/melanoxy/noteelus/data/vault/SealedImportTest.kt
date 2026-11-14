@@ -85,6 +85,13 @@ class SealedImportTest {
         target.vault.filesDone(checkNotNull(target.database.sealedDao().container(mine)).uuid)
     }
 
+    private suspend fun assertNoContainer(zip: ByteArray) {
+        val before = target.snapshot()
+        assertEquals(emptyList(), ZipArchive.of(zip).contents().folders.map { it.displayName })
+        assertEquals(emptyList(), target.importZip(zip))
+        assertEquals(before, target.snapshot())
+    }
+
     private suspend fun assertRefused(zip: ByteArray, reason: SealedImportRefusal, name: String = "Coffre", device: VaultFixture = target) {
         val before = device.snapshot()
         val outcomes = device.importZip(zip)
@@ -270,7 +277,10 @@ class SealedImportTest {
         assertRefused(editedZip(made.zip) { files.remove(names(".nnote").first()) }, SealedImportRefusal.Incomplete)
         assertRefused(editedZip(made.zip) { files.remove(names(".nfolder").first()) }, SealedImportRefusal.Incomplete)
         assertRefused(editedZip(made.zip) { files.remove(names(".nfile").last()) }, SealedImportRefusal.Incomplete)
-        assertRefused(editedZip(made.zip) { files.remove("index.json") }, SealedImportRefusal.Incomplete)
+        // Changed by the check of K6: a folder is a container's by its index alone (a plain folder may
+        // hold a file named « x.nnote »), so one with no index that reads is not taken for one: nothing
+        // of it comes in, nothing is written, and the zip is named among the files not imported
+        assertNoContainer(editedZip(made.zip) { files.remove("index.json") })
         // A name that is no uuid, or not the canonical lower-case one
         assertRefused(editedZip(made.zip) { files["notes.nnote"] = files.getValue(names(".nnote").first()) }, SealedImportRefusal.Incomplete)
         assertRefused(editedZip(made.zip) { files[".nfile"] = files.getValue(names(".nfile").first()) }, SealedImportRefusal.Incomplete)
@@ -292,7 +302,7 @@ class SealedImportTest {
             }
         }, SealedImportRefusal.Incomplete)
         assertRefused(editedZip(made.zip) { editIndex { it["uuid"] = JsonPrimitive("${Uuid.random()}") } }, SealedImportRefusal.NoKeyFile)
-        assertRefused(editedZip(made.zip) { files["index.json"] = "{ pas du json".encodeToByteArray() }, SealedImportRefusal.Incomplete)
+        assertNoContainer(editedZip(made.zip) { files["index.json"] = "{ pas du json".encodeToByteArray() })
     }
 
     @Test
@@ -348,6 +358,28 @@ class SealedImportTest {
         // The trigger gone, the same zip comes in
         target.database.useWriterConnection { it.usePrepared("DROP TRIGGER failingNote") { statement -> statement.step() } }
         assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.Imported("Coffre")), target.importZip(made.zip))
+    }
+
+    // The check of K6: a leftover of a cut run where the import writes (a file of that container's
+    // uuid, no row) is put back as it was when the transaction is refused, not left written over
+    @Test
+    fun aRefusalAtTheTransactionPutsBackAFileThatWasThereBefore() = runBlocking<Unit> {
+        val made = exported()
+        val index = Json.parseToJsonElement(ZipArchive.of(made.zip).contents().folders.single().pieces.getValue("index.json").bytes().decodeToString()).jsonObject
+        val fileUuid = index.getValue("files").jsonArray.first().jsonPrimitive.content
+        val lastInIndex = index.getValue("notes").jsonArray.last().jsonObject.getValue("uuid").jsonPrimitive.content
+        val leftover = File(target.folder, "sealed/${made.containerUuid}/$fileUuid.nfile").apply { parentFile.mkdirs(); writeText("a leftover") }
+        target.database.useWriterConnection {
+            it.usePrepared("CREATE TRIGGER failingNote BEFORE INSERT ON note WHEN NEW.uuid = '$lastInIndex' BEGIN SELECT RAISE(ABORT, 'boom'); END") { statement -> statement.step() }
+        }
+        val before = target.snapshot()
+        assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.Refused("Coffre", SealedImportRefusal.Failed)), target.importZip(made.zip))
+        assertEquals(before, target.snapshot())
+        assertEquals("a leftover", leftover.readText())
+        target.database.useWriterConnection { it.usePrepared("DROP TRIGGER failingNote") { statement -> statement.step() } }
+        assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.Imported("Coffre")), target.importZip(made.zip))
+        assertTrue(leftover.readBytes().copyOf(4).decodeToString() == "NEF1", "the zip's file in its place")
+        assertEquals(listOf("$fileUuid.nfile"), File(target.folder, "sealed/${made.containerUuid}").list()!!.filter { it.startsWith(fileUuid) }, "nothing put aside is left")
     }
 
     // A disk that is full when the second file is written

@@ -820,6 +820,8 @@
     <string name="import_sealed_clash">Une note ou un dossier de « %1$s » est déjà ici, dans un autre conteneur : rien n'en a été importé</string>
     <string name="import_sealed_no_room">Un fichier de « %1$s » n'a pas pu être écrit, le disque est peut-être plein : rien n'en a été importé</string>
     <string name="import_zip_unreadable">« %1$s » n'est pas un zip lisible : rien n'en a été importé</string>
+    <string name="import_zip_too_big_here">« %1$s » est trop gros pour la mémoire de cet appareil (%2$s Mo au plus) : rien n'en a été importé</string>
+    <string name="import_zip_working">Importation de « %1$s »…</string>
     <string name="import_zip_unsafe">« %1$s » contient un chemin ou un lien qui sort de son dossier : rien n'en a été importé</string>
     <string name="import_zip_too_big">« %1$s » dépasse ce qu'un import accepte, en fichiers ou en octets : rien n'en a été importé</string>
     <string name="sealed_export_readme">Ce dossier est le conteneur chiffré « %1$s » de Noteelus, tel qu'il est gardé : ses notes, ses dossiers et ses fichiers y restent chiffrés. Seul Noteelus les rouvre, avec son mot de passe ou sa clé de secours.</string>

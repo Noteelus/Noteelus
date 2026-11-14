@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.vault.contents
 import java.io.ByteArrayOutputStream
 import java.util.Random
 import java.util.zip.Deflater
@@ -244,6 +245,20 @@ class ZipReaderTest {
         // Changed by the check of K6: the JDK refuses such a zip whole, and so does Importer now
         val problem = assertFailsWith<ZipProblem> { ZipArchive.of(rawZip(listOf(stored("bon.md", "ok".encodeToByteArray()), RawEntry("rare.bin", ByteArray(4), method = 12)))) }
         assertEquals(ZipProblemKind.Unreadable, problem.kind)
+    }
+
+    @Test
+    fun aPlainFolderThatHoldsAFileNamedLikeAPieceIsNotAContainer() {
+        // A user's own « x.nnote » and « y.nkey » beside a note, and a plain index.json: its notes come in
+        val zip = rawZip(listOf(
+            stored("Dossier/x.nnote", "pas une note scellée".encodeToByteArray()),
+            stored("Dossier/y.nkey", "pas une clé".encodeToByteArray()),
+            stored("Dossier/index.json", "{\"kind\":\"mine\"}".encodeToByteArray()),
+            stored("Dossier/note.md", "une note".encodeToByteArray()),
+        ))
+        val contents = ZipArchive.of(zip).contents()
+        assertEquals(emptyList(), contents.folders.map { it.displayName })
+        assertEquals(listOf("Dossier/note.md"), contents.notes.map { it.path })
     }
 
     // ---- WHAT THE CHECK OF K6 FOUND (ZipFuzzTest found them against the JDK) ----
