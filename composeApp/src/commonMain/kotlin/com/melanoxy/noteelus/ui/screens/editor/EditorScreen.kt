@@ -132,6 +132,7 @@ fun EditorScreen(
             value = editorState.textFieldValue,
             namesOf = editorUiState.suggestionNamesOf,
             onTake = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
+            noteLinks = editorUiState.noteLinkChoices,
         )
 
         TextFieldWithLineCount(

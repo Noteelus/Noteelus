@@ -2,9 +2,6 @@ package com.melanoxy.noteelus.ui.window
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -16,7 +13,6 @@ import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
 import com.melanoxy.noteelus.data.services.NoteeManager
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 // The smallest window, in points: the compact layout with its tab bar, a few lines and the toolbar
@@ -72,30 +68,21 @@ fun screenBounds(): List<Rectangle> =
     if (GraphicsEnvironment.isHeadless()) emptyList()
     else GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }
 
-// Each mode has its window: the one it is in follows the user's moves and resizes, and a switch to
-// another mode takes the size and place that mode was left at. Full screen and a maximised window
+// The app has one window, whatever the layout (Avancé, the pane alone, Minimal): the user sets one
+// size and place for the app (the owner, 14 November: « l'utilisateur règle qu'une taille d'app »). A
+// change of layout never moves nor resizes it, so nothing here follows the layout: the window is kept
+// as the user moves and resizes it, and main() opens it there. Full screen and a maximised window
 // are the system's, never kept
 @Composable
 fun KeepTheWindow(
     windowState: WindowState,
     noteeManager: NoteeManager,
-    screens: () -> List<Rectangle> = ::screenBounds, // a test gives its own
 ) {
-    val mode by noteeManager.layoutModeStateFlow.collectAsState()
-    // The first mode's window is the one the window opened with
-    val hasStarted = remember { AtomicBoolean(false) }
-    LaunchedEffect(mode) {
-        val kept = noteeManager.windowBoundsStateFlow.value[mode]
-        if (hasStarted.getAndSet(true) && kept != null && windowState.placement == WindowPlacement.Floating) {
-            val place = placeOnScreens(kept, screens())
-            windowState.size = place.size
-            if (place.position.isSpecified) windowState.position = place.position
-        }
+    LaunchedEffect(Unit) {
         snapshotFlow { Triple(windowState.placement, windowState.position, windowState.size) }
             .collect { (placement, position, size) ->
                 if (placement == WindowPlacement.Floating && position is WindowPosition.Absolute && size.isSpecified) {
                     noteeManager.keepWindowBounds(
-                        mode,
                         WindowBounds(
                             x = position.x.value.roundToInt(),
                             y = position.y.value.roundToInt(),
