@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.seconds
@@ -50,6 +51,20 @@ data class UndoHistory(
             openKeys = kind.takeIf { isAKey },
             lastKeyAt = now.takeIf { isAKey },
         )
+    }
+
+    // The steps from the from-th on, once the note now is tidied: each is tidied as the note is, and
+    // one that shows the same as the one after it goes, since Annuler would show nothing new there.
+    // Nothing is left to redo. The pane tidies so the empty lines it wrote under a note's last block
+    // once the caret has left them, which show nothing there (docs/design/pane-enter.md)
+    fun tidied(from: Int, now: String, tidy: (String) -> String, showsTheSame: (String, String) -> Boolean): UndoHistory {
+        val start = from.coerceIn(0, undoSteps.size)
+        val steps = undoSteps.drop(start).map { step ->
+            val text = tidy(step.text)
+            if (text == step.text) step else TextFieldValue(text, TextRange(step.selection.start.coerceAtMost(text.length), step.selection.end.coerceAtMost(text.length)))
+        }
+        val kept = undoSteps.take(start) + steps.filterIndexed { index, step -> !showsTheSame(step.text, steps.getOrNull(index + 1)?.text ?: now) }
+        return UndoHistory(undoSteps = kept)
     }
 
     // The note before the latest step, and what is left. Null with nothing to undo
