@@ -98,4 +98,16 @@ Pictures in `docs/design/pane-enter/`. Each one is the window with the editor at
   - the three-key sequence for a quote, a call-out, a bullet item, a nested item (two Enters lift it once, three leave the list), an item two levels down, a numbered item, a checkbox item, an item in a section, a title and a paragraph that end the note;
   - a property test: generated notes, 1 to 4 Enters in any text, then a letter. The caret moves at every Enter, once the blocks around it are laid out again. The letter is never lost and lands where the caret is. No empty mark is left (`>`, `-`, `1.`, `- [ ]` alone). Annuler as many times gives the original bytes back.
 - `NoteeEndTypingTest`: the pure parts, namely the end's blank lines, the trim, the lines shown, and the steps of Annuler tidied.
-- Red on main: 14 of the 21 tests of `PaneEnterRulesTest`, the property test among them (5 of its 40 notes). Each rule taken out turns its tests red (the report lists them).
+- Red on main: 14 of the 21 tests of `PaneEnterRulesTest`, the property test among them (5 of its 40 notes). Each of ten rules taken out turns its tests red:
+  - the lines under the last block shown;
+  - the lines taken out on leaving;
+  - the steps of Annuler tidied;
+  - the nested item going up;
+  - Backspace into the call-out;
+  - the text out of view brought in;
+  - leaving a block at the end;
+  - a paragraph's own line ends at the end;
+  - the caret leaving seen;
+  - Enter on an empty line at the end.
+- `AppWorkMeasureTest` alone: the same counts as on main, but the wheel's composables.
+- The emulator (`Small_Phone_API_35`, Gboard), on « La valise » cut after its call-out as in his window. Gboard's Enter at the end of the box gives a line in the box. Again, a paragraph under the box. Three more, the caret three lines down, the pane scrolling with it. A letter lands there, and the source holds it on that very line. Screenshots `docs/design/pane-enter/emulator-*.png`.
