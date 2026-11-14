@@ -217,6 +217,8 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 - **Decision of the owner, 14 November evening (row T):** where the syntax cannot write a style touching a letter, the neighbouring word JOINS the style (« Citation » + red « port » with the space deleted gives « Citationport » all red); the style is dropped only as the last resort. Asked with the example, answered « Yes, keep it ». This is what the holes lot built; nothing to change.
 
+- **Decision of the owner, 14 November evening (row E):** the two « + » marks of a table in the editor on the same side « ça va pas »; the one for a row is now under the table, and of the two places shown he chose **the middle of the table's width** (built). To clean once the suite of the evening has ended: take out the switch `ROW_PLUS_IN_THE_MIDDLE` in `EditorTableHelp.kt` and the picture `docs/design/editor-tables/alternative/`.
+
 ## In progress
 
 State on 13 November at 03:00 (weekly usage 33 % all models before the night's work, which the owner can no longer reset before 17 November; Fable's own bar at 25 %, which he can). Builders stay on Opus, Sonnet and Gemini; the VERIFY of each build and the integrations with real conflicts run on Fable.
