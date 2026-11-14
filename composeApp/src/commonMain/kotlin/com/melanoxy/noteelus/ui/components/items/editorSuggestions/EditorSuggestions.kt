@@ -58,6 +58,19 @@ import com.melanoxy.noteelus.notee.NoteeSuggestionKind
 import com.melanoxy.noteelus.notee.NoteeSuggestionPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
+import com.melanoxy.noteelus.notee.NoteeLinkedNote
+import com.melanoxy.noteelus.notee.noteeNoteLinkSuggestionsOf
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkMatches
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.theme.Notee
+import noteelus.composeapp.generated.resources.file_name_untitled
+import noteelus.composeapp.generated.resources.note_link_picker_none
 import com.melanoxy.noteelus.notee.NoteeSuggestions
 import com.melanoxy.noteelus.notee.noteeSuggestionTriggerAt
 import com.melanoxy.noteelus.notee.noteeSuggestionsOf
@@ -130,11 +143,18 @@ private val codeLanguages: List<String> by lazy {
 // How many choices show at once: the lit one is always among them
 private const val SHOWN_CHOICES = 8
 
-// What the list keeps across the keys: the choice lit by the arrows, and where Esc closed it
+// What the list keeps across the keys: the choice lit by the arrows, and where Esc closed it. links:
+// the notes a ::note[ being typed can link to, null until they are read; held only while the caret
+// is in such a label
 internal class SuggestionsMemory {
     var lit by mutableStateOf<Pair<Any, Int>?>(null)
     var closedAt by mutableStateOf<Int?>(null)
+    var links by mutableStateOf<List<NoteLinkChoice>?>(null)
 }
+
+// Told each list of notes the editor's suggestions hold, for the tests: nothing of a locked
+// container may stay there
+internal var noteLinkSuggestionsProbe: ((List<NoteLinkChoice>?) -> Unit)? = null
 
 // The list as it shows now. Taking a choice hands the session a change, which writes it as one step
 class EditorSuggestions internal constructor(
@@ -145,12 +165,16 @@ class EditorSuggestions internal constructor(
 ) {
     private val litKey: Any = suggestions.trigger.let { Triple(it.start, it.from, it.typed) }
 
+    // The notes to link, which the first is lit for at once
+    private val isNoteLink = suggestions.trigger.place == NoteeSuggestionPlace.NoteLink
+
     // The choice Enter takes: none until something is typed after the trigger or an arrow is pressed,
-    // so that an Enter right after a = or a ``` is still a new line. Read from the memory each time:
-    // a key right after an arrow, before the next frame, takes the choice the arrow lit
+    // so that an Enter right after a = or a ``` is still a new line; the first note to link at once.
+    // Read from the memory each time: a key right after an arrow, before the next frame, takes the
+    // choice the arrow lit
     val lit: Int
-        get() = memory.lit?.takeIf { it.first == litKey }?.second?.takeIf { it < suggestions.choices.size }
-            ?: if (suggestions.trigger.typed.isEmpty()) -1 else 0
+        get() = if (suggestions.choices.isEmpty()) -1 else memory.lit?.takeIf { it.first == litKey }?.second?.takeIf { it < suggestions.choices.size }
+            ?: if (suggestions.trigger.typed.isEmpty() && !isNoteLink) -1 else 0
 
     fun take(choice: NoteeSuggestion) {
         val suggestions = suggestions
@@ -163,6 +187,7 @@ class EditorSuggestions internal constructor(
 
     fun move(delta: Int) {
         val count = suggestions.choices.size
+        if (count == 0) return
         val next = if (lit < 0) (if (delta > 0) 0 else count - 1) else (lit + delta + count) % count
         memory.lit = litKey to next
     }
@@ -177,7 +202,9 @@ class EditorSuggestions internal constructor(
     fun onKey(event: KeyEvent): Boolean {
         if (asChips || event.isCtrlPressed || event.isMetaPressed || event.isAltPressed || event.isShiftPressed) return false
         val isTaken = when (event.key) {
-            Key.DirectionDown, Key.DirectionUp, Key.Escape -> true
+            // With no note to link, the arrows move the caret, and the list goes with it
+            Key.DirectionDown, Key.DirectionUp -> suggestions.choices.isNotEmpty()
+            Key.Escape -> true
             Key.Enter, Key.NumPadEnter, Key.Tab -> lit >= 0
             else -> false
         }
@@ -210,6 +237,8 @@ fun rememberEditorSuggestions(
     value: TextFieldValue,
     namesOf: suspend (String) -> List<NoteeDefinedName>,
     onTake: ((TextFieldValue) -> TextFieldValue) -> Unit,
+    // The notes a ::note line can link to, collected only while the caret is in its label
+    noteLinks: Flow<List<NoteLinkChoice>> = emptyFlow(),
 ): EditorSuggestions? {
     val memory = remember(bufferId) { SuggestionsMemory() }
     val caret = if (value.selection.collapsed) value.selection.start else -1
@@ -231,12 +260,37 @@ fun rememberEditorSuggestions(
     // The languages are read once off the main thread, when the editor opens: reading them builds
     // the colouring of every language
     LaunchedEffect(Unit) { withContext(Dispatchers.Default) { codeLanguages } }
+
+    // The notes a ::note[ being typed can link to: read while the caret is in its label, again each
+    // time the notes change (a container that locks takes its notes out at once), and dropped as soon
+    // as the caret leaves it, so that nothing of them stays in memory
+    val isNoteLink = trigger?.place == NoteeSuggestionPlace.NoteLink
+    LaunchedEffect(isNoteLink, noteLinks) {
+        if (isNoteLink) noteLinks.collect { links ->
+            memory.links = links
+            noteLinkSuggestionsProbe?.invoke(links)
+        } else if (memory.links != null) {
+            memory.links = null
+            noteLinkSuggestionsProbe?.invoke(null)
+        }
+    }
+    val links = memory.links
+    val untitled = stringResource(Res.string.file_name_untitled)
+    val noteLinkSuggestions = remember(trigger, links, untitled) {
+        if (trigger == null || trigger.place != NoteeSuggestionPlace.NoteLink || links == null) null
+        else noteeNoteLinkSuggestionsOf(
+            trigger,
+            links.asSequence().filter { noteLinkMatches(it.title, trigger.typed) }.take(SHOWN_CHOICES).map { NoteeLinkedNote(it.title, it.uuid, it.folder) }.toList(),
+            untitled,
+        )
+    }
     val suggestions = remember(trigger, names) {
         trigger?.let { noteeSuggestionsOf(it, names, if (it.place == NoteeSuggestionPlace.Fence) codeLanguages else emptyList()) }
     }
+    val shown = (if (isNoteLink) noteLinkSuggestions else suggestions)
         ?.takeIf { it.trigger.start != memory.closedAt }
         ?: return null
-    return EditorSuggestions(suggestions, asChips = LocalIsSoftKeyboardOpen.current == true, memory, onTake)
+    return EditorSuggestions(shown, asChips = LocalIsSoftKeyboardOpen.current == true, memory, onTake)
 }
 
 // ---- THE MENU ----
@@ -250,19 +304,32 @@ fun EditorSuggestionMenu(suggestions: EditorSuggestions) {
         onDismissRequest = suggestions::close,
         properties = PopupProperties(focusable = false),
     ) {
+        // No note's title holds what is typed: said quietly, and Enter is a new line
+        if (suggestions.suggestions.choices.isEmpty()) NoteeMenuItem(
+            label = stringResource(Res.string.note_link_picker_none),
+            icon = ToolbarIconPack.NoteLink,
+            isEnabled = false,
+            onClick = {},
+        )
         suggestions.shown.forEach { (index, choice) ->
             val look = lookOf(suggestions, choice)
             NoteeMenuItem(
                 label = choice.label,
                 icon = look.icon,
                 iconTint = look.tint,
-                shortcut = look.hint?.let { stringResource(it) },
+                // A note's folder or container, faint, to tell two notes of one title apart
+                shortcut = choice.note?.where ?: look.hint?.let { stringResource(it) },
+                shortcutMaxWidth = if (choice.note != null) WHERE_MAX_WIDTH else null,
                 isLit = index == suggestions.lit,
                 onClick = { suggestions.take(choice) },
             )
         }
     }
 }
+
+// The widest a note's folder shows beside its title: a long « Conteneur / Dossier » never crushes
+// the title, and ends with an ellipsis
+private val WHERE_MAX_WIDTH = 150.dp
 
 // ---- THE CHIPS ----
 
@@ -279,6 +346,12 @@ fun EditorSuggestionChips(suggestions: EditorSuggestions, modifier: Modifier = M
         horizontalArrangement = Arrangement.spacedBy(DefaultPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (suggestions.suggestions.choices.isEmpty()) Text(
+            text = stringResource(Res.string.note_link_picker_none),
+            color = Notee.colors.textMuted,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = MediumPadding),
+        )
         suggestions.suggestions.choices.forEachIndexed { index, choice ->
             SuggestionChip(choice, lookOf(suggestions, choice), isLit = index == suggestions.lit) { suggestions.take(choice) }
         }
@@ -312,9 +385,22 @@ private fun SuggestionChip(choice: NoteeSuggestion, look: ChoiceLook, isLit: Boo
             modifier = Modifier.size(SmallIconSize),
             tint = if (isAccent) content else look.tint ?: MaterialTheme.colorScheme.primary,
         )
-        Text(choice.label, color = content, style = MaterialTheme.typography.labelLarge)
+        Text(choice.label, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = CHIP_TITLE_MAX_WIDTH))
+        // A note's folder or container, faint, to tell two notes of one title apart
+        choice.note?.where?.takeIf { it.isNotEmpty() }?.let { where ->
+            Text(
+                where,
+                color = content.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = WHERE_MAX_WIDTH),
+            )
+        }
     }
 }
+
+private val CHIP_TITLE_MAX_WIDTH = 200.dp
 
 // ---- WHAT EACH CHOICE LOOKS LIKE ----
 
@@ -330,6 +416,8 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.Api, NoteeSuggestionKind.ApiFence -> ChoiceLook(ToolbarIconPack.Link, Res.string.editor_suggestion_api)
     NoteeSuggestionKind.ApiKey -> ChoiceLook(ToolbarIconPack.Link, Res.string.editor_suggestion_api_key)
     NoteeSuggestionKind.Link, NoteeSuggestionKind.NoteLink -> ChoiceLook(ToolbarIconPack.NoteLink, Res.string.editor_suggestion_link)
+    // The note's place is its hint
+    NoteeSuggestionKind.LinkedNote -> ChoiceLook(ActionbarIconPack.FileDescription, null)
     NoteeSuggestionKind.LinkedName -> ChoiceLook(ToolbarIconPack.NoteLink, Res.string.editor_suggestion_linked_name)
     NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.SourceCode, Res.string.editor_suggestion_section)
     NoteeSuggestionKind.Graph -> ChoiceLook(ToolbarIconPack.ChartDots, Res.string.editor_suggestion_graph)
