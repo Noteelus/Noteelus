@@ -239,8 +239,11 @@ class ExitPasswordFlowTest {
             app.waitUntil("the error line", WAIT) { screen.texts.any { it.first.startsWith("Mot de passe incorrect") } }
             assertTrue(given.isEmpty())
             assertNotNull(vault.waitsUntil(coffre.uuid), "the wait is the unlock's")
-            assertIs<VaultAnswer.Waiting>(vault.unlock(coffre.id, password.toCharArray()).takeIf { vault.isOpen(coffre.uuid).not() } ?: VaultAnswer.Waiting(0))
+            // One count: the unlock itself waits after a wrong password at the exit
+            vault.lock(coffre.id)
+            assertIs<VaultAnswer.Waiting>(vault.unlock(coffre.id, password.toCharArray()))
             Thread.sleep(1_100)
+            assertEquals(VaultAnswer.Done, vault.unlock(coffre.id, password.toCharArray()))
             screen.typeText(password)
             screen.pressKey(Key.Enter)
             app.waitUntil("the pass", WAIT) { given.size == 1 }
