@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,10 +27,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -181,7 +176,6 @@ import noteelus.composeapp.generated.resources.gallery_subtitle_sealed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.max
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -212,14 +206,10 @@ import noteelus.composeapp.generated.resources.gallery_notes
 // Esc and Back go back to the first step, Annuler and a click beside close both. Nothing of it is
 // composed until asked, and what it holds goes with it
 
-// How the gallery's files show (drawn again on 14 November, docs/design/files-gallery/redesign):
-// - Mosaic: the pictures at their own proportions, in rows that fill the width, nothing written at
-//   rest; a file's words come over it under the pointer, under the keys and once it is chosen
-// - Grid: a calm grid of thumbnails of one size, under each its words and a quiet line of facts
-enum class GalleryLook { Mosaic, Grid }
-
-// The look shown, while the owner chooses between the two
-internal var filesGalleryLook = GalleryLook.Mosaic
+// Its files show as a mosaic (the owner's choice of 14 November, docs/design/files-gallery/redesign):
+// the pictures at their own proportions, in rows that fill the width. A file's words come over its
+// bottom under the pointer, under the keys and once it is chosen; where no pointer is (a phone, a
+// tablet) they show at rest
 
 // The chips over the grid, each for the kinds it takes
 enum class GalleryFilter {
@@ -356,7 +346,8 @@ fun NoteFilesGalleryDialog(
     onNewFiles: () -> Unit,
     // Files dragged from the Finder or the Explorer and dropped on the window, as on the first step
     onFilesDropped: ((List<PlatformFile>) -> Unit)? = null,
-    look: GalleryLook = filesGalleryLook,
+    // A pointer brings a file's words when it comes over it; where there is none they show at rest
+    hasAPointer: Boolean = remember { platformIsDesktop() },
     // A computer's keys work at once; a phone's keyboard stays down until the search is touched
     takesKeysAtOnce: Boolean = remember { platformIsDesktop() },
 ) {
@@ -412,7 +403,7 @@ fun NoteFilesGalleryDialog(
                 colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
                 border = if (onFilesDropped == null) null else BorderStroke(2.dp, outline),
             ) {
-                GalleryContent(state, isNarrow, look, takesKeysAtOnce, onBack, onClose, onAdd, onNewFiles, areFilesOver)
+                GalleryContent(state, isNarrow, hasAPointer, takesKeysAtOnce, onBack, onClose, onAdd, onNewFiles, areFilesOver)
             }
         }
     }
@@ -420,8 +411,8 @@ fun NoteFilesGalleryDialog(
 
 private val NARROW = 600.dp
 
-// Where the grid's files fade out above the bottom's hairline; that much stays free under the last row
-private val FADE = 18.dp
+// How much of a row cut by the bottom's hairline fades into the card, at most
+private val FADE = 24.dp
 private val MIN_HEIGHT = 260.dp
 
 // The card: its header, the search and the kinds, the files from one edge to the other, and under a
@@ -432,7 +423,7 @@ private val MIN_HEIGHT = 260.dp
 private fun GalleryContent(
     state: NoteFilesGalleryState,
     isNarrow: Boolean,
-    look: GalleryLook,
+    hasAPointer: Boolean,
     takesKeysAtOnce: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
@@ -471,13 +462,8 @@ private fun GalleryContent(
                     !state.isLoaded -> Unit
                     state.files.isEmpty() -> GalleryEmpty(state.side, onNewFiles)
                     shown.isEmpty() -> GalleryNoMatch(state)
-                    look == GalleryLook.Mosaic -> MosaicFiles(state, shown, isNarrow, side, gridFocus, searchFocus, onAdd)
-                    else -> GridFiles(state, shown, isNarrow, side, gridFocus, searchFocus, onAdd)
+                    else -> MosaicFiles(state, shown, isNarrow, hasAPointer, side, gridFocus, searchFocus, onAdd)
                 }
-                if (look == GalleryLook.Grid && state.isLoaded && shown.isNotEmpty()) Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE)
-                        .background(Brush.verticalGradient(listOf(Notee.colors.dialogBg.copy(alpha = 0f), Notee.colors.dialogBg)))
-                )
                 if (areFilesOver) GalleryDropOver(side)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
@@ -731,10 +717,15 @@ private fun NoteFilesGalleryState.keyOn(key: Key, file: GalleryFile, onAdd: (Lis
     return true
 }
 
-// What a tile says to a screen reader: « plage.png, image, utilisé dans 2 notes »
+// What a tile says to a screen reader: the words written for it when they say more than its name,
+// then its name, its kind and the notes that use it: « Lisbonne au coucher du soleil, lisbonne.png,
+// image, utilisé dans 3 notes »
 @Composable
-private fun spokenOf(file: GalleryFile): String =
-    pluralStringResource(Res.plurals.a11y_gallery_file, file.noteCount, nameOf(file), stringResource(kindWordOf(file.kind)), file.noteCount)
+private fun spokenOf(file: GalleryFile): String {
+    val facts = pluralStringResource(Res.plurals.a11y_gallery_file, file.noteCount, nameOf(file), stringResource(kindWordOf(file.kind)), file.noteCount)
+    val words = file.caption?.takeIf { !it.equals(file.name, ignoreCase = true) && !it.equals(file.name?.substringBeforeLast('.'), ignoreCase = true) }
+    return if (words == null) facts else "$words, $facts"
+}
 
 // The line that edges a picture, so that a white one stands out of a white card and a dark one of a dark card
 @Composable
@@ -760,8 +751,10 @@ internal class MosaicRow(val first: Int, val ratios: List<Float>, val height: Fl
 
 // The rows of the mosaic: files are taken in order until the row, at the width, comes down to the
 // height asked; with or without its last file, whichever leaves it the nearer to that height. While
-// some files' proportions are still being read (isComplete false), a last row short of files waits
-internal fun mosaicRows(ratios: List<Float>, width: Float, target: Float, gap: Float, isComplete: Boolean = true): List<MosaicRow> {
+// some files' proportions are still being read (isComplete false), a last row short of files waits.
+// A row is never closed on a file that would leave one of its files narrower than minTile, too
+// narrow for its words: it stays without that file, taller
+internal fun mosaicRows(ratios: List<Float>, width: Float, target: Float, gap: Float, isComplete: Boolean = true, minTile: Float = 0f): List<MosaicRow> {
     val rows = ArrayList<MosaicRow>()
     var first = 0
     while (first < ratios.size) {
@@ -773,8 +766,10 @@ internal fun mosaicRows(ratios: List<Float>, width: Float, target: Float, gap: F
             if (heightOf(sum, end - first) <= target) break
         }
         if (end - first > 1 && heightOf(sum, end - first) < target) {
+            val with = heightOf(sum, end - first)
             val without = heightOf(sum - ratios[end - 1], end - first - 1)
-            if (without / target < target / heightOf(sum, end - first)) sum -= ratios[--end]
+            val isSqueezed = minTile > 0f && ratios.subList(first, end).min() * with < minTile
+            if (isSqueezed || without / target < target / with) sum -= ratios[--end]
         }
         val height = heightOf(sum, end - first)
         val isFull = end < ratios.size || height <= target * 1.15f
@@ -785,10 +780,11 @@ internal fun mosaicRows(ratios: List<Float>, width: Float, target: Float, gap: F
     return rows
 }
 
-// The proportions a file takes in the mosaic: a picture's own, between a tall strip and a panorama; a
+// The proportions a file takes in the mosaic: a picture's own, between a tall strip (less tall at a
+// phone's width, where its words stand on it) and a panorama; a
 // video's screen; a square card for a sound or any other file. null while a picture's are not read yet
 private fun NoteFilesGalleryState.mosaicRatioOf(file: GalleryFile, isNarrow: Boolean): Float? = when (file.kind) {
-    GalleryKind.Picture, GalleryKind.Gif -> ratios[file.storedName]?.coerceIn(0.62f, if (isNarrow) 1.9f else 2.4f)
+    GalleryKind.Picture, GalleryKind.Gif -> ratios[file.storedName]?.coerceIn(if (isNarrow) 0.8f else 0.7f, if (isNarrow) 1.9f else 2.4f)
     GalleryKind.Video -> 16f / 9f
     GalleryKind.Sound, GalleryKind.Other -> if (isNarrow) 1.35f else 1f
 }
@@ -834,6 +830,7 @@ private fun MosaicFiles(
     state: NoteFilesGalleryState,
     shown: List<GalleryFile>,
     isNarrow: Boolean,
+    hasAPointer: Boolean,
     side: Dp,
     gridFocus: FocusRequester,
     searchFocus: FocusRequester,
@@ -848,8 +845,9 @@ private fun MosaicFiles(
         val targetPx = with(density) { (if (isNarrow) 112.dp else 128.dp).toPx() }
         val ratios = ArrayList<Float>(shown.size)
         for (file in shown) ratios += state.mosaicRatioOf(file, isNarrow) ?: break
+        val minTilePx = with(density) { MOSAIC_MIN_TILE.toPx() }
         val rows = remember(ratios, widthPx, targetPx, gapPx) {
-            mosaicRows(ratios, widthPx.toFloat(), targetPx, gapPx.toFloat(), isComplete = ratios.size == shown.size)
+            mosaicRows(ratios, widthPx.toFloat(), targetPx, gapPx.toFloat(), isComplete = ratios.size == shown.size, minTile = minTilePx)
         }
         val placed = rows.lastOrNull()?.let { it.last + 1 } ?: 0
         val listState = rememberLazyListState()
@@ -911,19 +909,37 @@ private fun MosaicFiles(
                             isChosen = file.storedName in state.chosen,
                             isCurrent = hasFocus && state.areKeysUsed && index == state.current,
                             isNarrow = isNarrow,
+                            saysWordsAtRest = !hasAPointer,
                             onTap = { tap(index, file) },
                         )
                     }
                 }
             }
         }
+        // A row cut by the bottom's hairline fades into the card there, over no more than what
+        // shows of it: a sliver of the next row is never left sharp, a whole row never veiled
+        val cutPx by remember(listState) {
+            derivedStateOf {
+                val info = listState.layoutInfo
+                val last = info.visibleItemsInfo.lastOrNull()
+                if (last != null && last.offset + last.size > info.viewportEndOffset) (info.viewportEndOffset - last.offset).coerceAtLeast(0) else 0
+            }
+        }
+        if (cutPx > 0) Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(density) { minOf(cutPx, FADE.roundToPx()).toDp() })
+                .background(Brush.verticalGradient(listOf(Notee.colors.dialogBg.copy(alpha = 0f), Notee.colors.dialogBg)))
+        )
     }
 }
 
 private val MOSAIC_GAP = 4.dp
 
-// A file of the mosaic: the picture alone at rest. Under the pointer, under the keys and once chosen,
-// its words come over its bottom; chosen, it draws back inside a frame of the accent
+// The narrowest a file of the mosaic may be for its words to stand on it whole
+private val MOSAIC_MIN_TILE = 88.dp
+
+// A file of the mosaic: the picture alone at rest where a pointer can come over it. Under the
+// pointer, under the keys and once chosen its words come over its bottom, with its facts; where no
+// pointer is, its words are there at rest. Chosen, it draws back inside a frame of the accent
 @Composable
 private fun MosaicTile(
     file: GalleryFile,
@@ -933,6 +949,7 @@ private fun MosaicTile(
     isChosen: Boolean,
     isCurrent: Boolean,
     isNarrow: Boolean,
+    saysWordsAtRest: Boolean,
     onTap: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -942,7 +959,9 @@ private fun MosaicTile(
     val inset by animateDpAsState(if (isChosen) 6.dp else 0.dp, tween(durationMillis = 140))
     val accent = Notee.colors.accent
     val isACard = file.kind == GalleryKind.Sound || file.kind == GalleryKind.Other
-    val saysItsWords = isHovered || isCurrent || isChosen
+    val isPointedAt = isHovered || isCurrent || isChosen
+    // At rest a picture says the words written for it, or its name: never its bare kind
+    val saysItsWords = isPointedAt || (saysWordsAtRest && (file.caption != null || file.name != null))
     Box(
         modifier = Modifier.size(width, height)
             .focusProperties { canFocus = false }
@@ -954,11 +973,11 @@ private fun MosaicTile(
     ) {
         Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) 2.dp else 0.dp))) {
             when (file.kind) {
-                GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file, showsBadges = !saysItsWords)
-                GalleryKind.Video -> VideoThumbnail(file, state, showsBadges = !saysItsWords, showsPlay = !saysItsWords || height >= 120.dp)
+                GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file)
+                GalleryKind.Video -> VideoThumbnail(file, state, showsPlay = !saysItsWords || height >= 120.dp)
                 else -> FileCard(file, isNarrow = isNarrow, isLit = isHovered && !isChosen)
             }
-            if (saysItsWords && !isACard) MosaicWords(file, isWide = width - inset * 2 >= 150.dp)
+            if (saysItsWords && !isACard) MosaicWords(file, withFacts = isPointedAt && width - inset * 2 >= 150.dp, isOnANarrowFile = width - inset * 2 < 116.dp)
         }
         // Its edge: the keys' ring, else the accent's frame, else the hairline of a picture
         when {
@@ -966,22 +985,30 @@ private fun MosaicTile(
             isChosen -> Box(Modifier.fillMaxSize().border(2.dp, accent, shape))
             else -> Box(Modifier.fillMaxSize().border(1.dp, edge(), shape))
         }
-        CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(7.dp))
+        CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(6.dp))
     }
 }
 
 // The words of a file of the mosaic, over the bottom of its picture: what it is called, and where
 // there is room its facts
 @Composable
-private fun MosaicWords(file: GalleryFile, isWide: Boolean) {
+private fun MosaicWords(file: GalleryFile, withFacts: Boolean, isOnANarrowFile: Boolean) {
+    // On a narrow file the words are a little smaller, nearer its edges and on up to three lines, so
+    // that none is broken
+    val side = if (isOnANarrowFile) 6.dp else 8.dp
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
         Column(
             Modifier.fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.7f))))
-                .padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 6.dp)
+                .padding(start = side, end = side, top = 18.dp, bottom = 6.dp)
         ) {
-            Text(text = titleOf(file), maxLines = 2, overflow = TextOverflow.Ellipsis, style = words(12.sp, FontWeight.Medium, Color.White, 15.sp))
-            if (isWide) Text(text = factsOf(file), maxLines = 1, overflow = TextOverflow.Ellipsis, style = words(10.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.82f), 13.sp))
+            Text(
+                text = titleOf(file),
+                maxLines = if (isOnANarrowFile) 3 else 2,
+                overflow = TextOverflow.Ellipsis,
+                style = if (isOnANarrowFile) words(11.sp, FontWeight.Medium, Color.White, 14.sp) else words(12.sp, FontWeight.Medium, Color.White, 15.sp),
+            )
+            if (withFacts) Text(text = factsOf(file), maxLines = 1, overflow = TextOverflow.Ellipsis, style = words(10.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.82f), 13.sp))
         }
     }
 }
@@ -1015,149 +1042,6 @@ private fun FileCard(file: GalleryFile, isNarrow: Boolean, isLit: Boolean) {
     }
 }
 
-// ---- THE GRID ----
-
-@Composable
-private fun GridFiles(
-    state: NoteFilesGalleryState,
-    shown: List<GalleryFile>,
-    isNarrow: Boolean,
-    side: Dp,
-    gridFocus: FocusRequester,
-    searchFocus: FocusRequester,
-    onAdd: (List<GalleryFile>) -> Unit,
-) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // A cell holds its thumbnail inside a margin of its own (GRID_CELL), where its wash and the
-        // keys' ring show: the cells start that much into the card's margin, the thumbnails on its line
-        val room = maxWidth - (side - GRID_CELL) * 2
-        val columns = max(2, ((room + GRID_GAP) / ((if (isNarrow) 150.dp else 160.dp) + GRID_GAP)).toInt())
-        val gridState = rememberLazyGridState()
-        val scope = rememberCoroutineScope()
-        var hasFocus by remember { mutableStateOf(false) }
-        val tap = rememberTap(state, gridFocus, onAdd)
-
-        fun moveTo(index: Int) {
-            val at = index.coerceIn(0, shown.lastIndex)
-            state.current = at
-            scope.launch {
-                val visible = gridState.layoutInfo.visibleItemsInfo
-                val whole = visible.filter { it.offset.y >= 0 && it.offset.y + it.size.height <= gridState.layoutInfo.viewportEndOffset }
-                if (whole.none { it.index == at }) gridState.animateScrollToItem(at)
-            }
-        }
-
-        fun onKey(key: Key): Boolean {
-            if (shown.isEmpty()) return false
-            val at = state.current.coerceIn(0, shown.lastIndex)
-            when (key) {
-                Key.DirectionRight -> moveTo(at + 1)
-                Key.DirectionLeft -> moveTo(at - 1)
-                Key.DirectionDown -> moveTo(at + columns)
-                Key.DirectionUp -> if (at - columns < 0) runCatching { searchFocus.requestFocus() } else moveTo(at - columns)
-                else -> return state.keyOn(key, shown[at], onAdd)
-            }
-            return true
-        }
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            state = gridState,
-            modifier = Modifier.fillMaxSize()
-                .focusRequester(gridFocus)
-                .onFocusChanged { hasFocus = it.isFocused }
-                .onKeyEvent { event -> event.type == KeyEventType.KeyDown && onKey(event.key).also { if (it) state.areKeysUsed = true } }
-                .focusable(),
-            horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
-            verticalArrangement = Arrangement.spacedBy(GRID_GAP),
-            contentPadding = PaddingValues(top = 0.dp, bottom = FADE, start = side - GRID_CELL, end = side - GRID_CELL),
-        ) {
-            itemsIndexed(shown, key = { _, file -> file.storedName }) { index, file ->
-                GridTile(
-                    file = file,
-                    state = state,
-                    isChosen = file.storedName in state.chosen,
-                    isCurrent = hasFocus && state.areKeysUsed && index == state.current,
-                    onTap = { tap(index, file) },
-                )
-            }
-        }
-    }
-}
-
-private val GRID_CELL = 6.dp
-private val GRID_GAP = 4.dp
-
-// A file of the grid: its thumbnail, what it is called, and quietly its facts. Under the pointer the
-// whole cell is lit; chosen, it takes a wash of the accent, its thumbnail the accent's frame and a
-// tick; the keys' file has a ring around its cell
-@Composable
-private fun GridTile(
-    file: GalleryFile,
-    state: NoteFilesGalleryState,
-    isChosen: Boolean,
-    isCurrent: Boolean,
-    onTap: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val isHovered by interaction.collectIsHoveredAsState()
-    val spoken = spokenOf(file)
-    val accent = Notee.colors.accent
-    val cell = RoundedCornerShape(CornerShapeInSize)
-    val thumbnail = RoundedCornerShape(CornerShapeMinSize)
-    val wash by animateColorAsState(
-        when {
-            isChosen -> accent.copy(alpha = if (Notee.colors.isDark) 0.16f else 0.11f)
-            isHovered -> Notee.colors.menuLit
-            else -> Color.Transparent
-        },
-        tween(durationMillis = 120),
-    )
-    Column(
-        modifier = Modifier
-            .focusProperties { canFocus = false }
-            .semantics(mergeDescendants = true) { contentDescription = spoken }
-            .clip(cell)
-            .background(wash)
-            .border(2.dp, if (isCurrent) Notee.colors.focus else Color.Transparent, cell)
-            .toggleable(value = isChosen, interactionSource = interaction, indication = null, role = Role.Checkbox, onValueChange = { onTap() })
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(GRID_CELL),
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f)) {
-            Box(Modifier.fillMaxSize().clip(thumbnail)) {
-                when (file.kind) {
-                    GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file, showsBadges = true)
-                    GalleryKind.Video -> VideoThumbnail(file, state, showsBadges = true)
-                    else -> Box(Modifier.fillMaxSize().background(Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg)), contentAlignment = Alignment.Center) { KindMark(file, 52.dp) }
-                }
-            }
-            Box(Modifier.fillMaxSize().border(if (isChosen) 2.dp else 1.dp, if (isChosen) accent else edge(), thumbnail))
-            CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered, Modifier.align(Alignment.TopEnd).padding(7.dp))
-        }
-        val hasWords = file.caption != null || file.name != null
-        val twoLines = with(LocalDensity.current) { 34.sp.toDp() }
-        var isTitleOnTwoLines by remember(file.storedName) { mutableStateOf(false) }
-        Text(
-            modifier = Modifier.padding(top = 8.dp, start = 1.dp, end = 1.dp),
-            text = titleOf(file),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { isTitleOnTwoLines = it.lineCount > 1 },
-            style = words(13.sp, if (hasWords) FontWeight.Medium else FontWeight.Normal, if (hasWords) Notee.colors.textDefault else Notee.colors.textFaded, 17.sp),
-        )
-        Text(
-            modifier = Modifier.padding(top = 1.dp, start = 1.dp, end = 1.dp, bottom = 2.dp),
-            text = factsOf(file),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = quiet(11.5.sp),
-        )
-        // What a second line of words would have taken
-        if (!isTitleOnTwoLines) Spacer(Modifier.height(twoLines / 2))
-    }
-}
-
 // ---- WHAT A TILE SHOWS OF ITS FILE ----
 
 // The round mark of a tile: the accent and a tick once chosen, an empty ring under the pointer to
@@ -1179,7 +1063,7 @@ private val PLAIN_LOOK = NoteePictureLook()
 
 // The pane's own drawing of a picture, decoded at the tile's size by Coil and kept in its memory cache
 @Composable
-private fun PictureThumbnail(file: GalleryFile, showsBadges: Boolean) {
+private fun PictureThumbnail(file: GalleryFile) {
     Box(Modifier.fillMaxSize().background(Notee.colors.insetBg)) {
         var isDecoded by remember(file.path) { mutableStateOf(false) }
         NoteePicture(
@@ -1197,13 +1081,14 @@ private fun PictureThumbnail(file: GalleryFile, showsBadges: Boolean) {
             tint = Notee.colors.textHint.copy(alpha = 0.55f),
             modifier = Modifier.align(Alignment.Center).size(24.dp),
         )
-        if (file.kind == GalleryKind.Gif && showsBadges) Badge(stringResource(Res.string.gallery_badge_gif), Modifier.align(Alignment.BottomStart))
+        if (file.kind == GalleryKind.Gif) Badge(stringResource(Res.string.gallery_badge_gif), Modifier.align(Alignment.TopStart))
     }
 }
 
-// A video's first picture as the pane reads it, a play mark, its length
+// A video's first picture as the pane reads it, a play mark where it has the room, and at the top
+// left a small one with its length
 @Composable
-private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, showsBadges: Boolean, showsPlay: Boolean = true) {
+private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, showsPlay: Boolean) {
     // A video with no poster (a sealed one, or one the device cannot read) keeps a dark slate
     // that stands out of the dark theme's card too
     BoxWithConstraints(Modifier.fillMaxSize().background(if (Notee.colors.isDark) VIDEO_BACKDROP_ON_DARK else VIDEO_BACKDROP)) {
@@ -1220,7 +1105,7 @@ private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, show
         ) {
             Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
-        poster?.durationMillis?.takeIf { it > 0 && showsBadges }?.let { Badge(noteeTimeOf(it), Modifier.align(Alignment.BottomEnd)) }
+        Badge(poster?.durationMillis?.takeIf { it > 0 }?.let { noteeTimeOf(it) }, Modifier.align(Alignment.TopStart), icon = if (showsPlay) null else Icons.Filled.PlayArrow)
     }
 }
 
@@ -1252,13 +1137,21 @@ private fun KindMark(file: GalleryFile, height: Dp) {
 }
 
 @Composable
-private fun Badge(text: String, modifier: Modifier) {
-    Text(
-        modifier = modifier.padding(6.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 5.dp, vertical = 1.dp),
-        text = text,
-        maxLines = 1,
-        style = words(10.sp, FontWeight.SemiBold, Color.White, 13.sp),
-    )
+private fun Badge(text: String?, modifier: Modifier, icon: ImageVector? = null) {
+    if (text == null && icon == null) return
+    Row(
+        modifier = modifier.padding(6.dp).height(18.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(Color.Black.copy(alpha = 0.55f))
+            .padding(start = if (icon != null) 2.dp else 5.dp, end = if (text != null) 5.dp else 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+        if (text != null) Text(
+            modifier = Modifier.padding(start = if (icon != null) 1.dp else 0.dp),
+            text = text,
+            maxLines = 1,
+            style = words(10.sp, FontWeight.SemiBold, Color.White, 13.sp),
+        )
+    }
 }
 
 // ---- WHEN THERE IS NOTHING TO SHOW ----

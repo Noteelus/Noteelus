@@ -23,7 +23,6 @@ import com.melanoxy.noteelus.data.services.GalleryKind
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.services.galleryKindOf
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLook
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -45,13 +44,12 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-// The gallery of « Utiliser d'anciens fichiers » drawn by the app for the owner to choose from
-// (docs/design/files-gallery.md): its two looks of 14 November, a the mosaic (the pictures at their
-// own proportions, the words under the pointer) and b the grid (thumbnails of one size, the words
-// under each), in both themes, at a desktop window's width and a phone's, at a Retina density, in
-// French. A realistic mix: the demo notes' pictures and gif, a dozen drawn ones of every
-// proportion, two videos, a sound, a PDF, an archive, with the legends their notes give them.
-// Written to docs/design/files-gallery/redesign; asserts only that the pictures are drawn
+// The gallery of « Utiliser d'anciens fichiers » drawn by the app (docs/design/files-gallery.md): its
+// mosaic, the owner's choice of 14 November, in both themes, at a desktop window's width (a pointer:
+// the words under it) and a phone's (none: the words at rest), at a Retina density, in French. A
+// realistic mix: the demo notes' pictures and gif, a dozen drawn ones of every proportion, two
+// videos, a sound, a PDF, an archive, with the legends their notes give them. Written to
+// docs/design/files-gallery/redesign; asserts only that the pictures are drawn
 class FilesGalleryPicturesTest {
 
     private val out = File("../docs/design/files-gallery/redesign").apply { mkdirs() }
@@ -59,7 +57,6 @@ class FilesGalleryPicturesTest {
     private val folder = Files.createTempDirectory("files-gallery").toFile()
     private val locale = Locale.getDefault()
     private val themes = listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)
-    private val looks = listOf("a" to GalleryLook.Mosaic, "b" to GalleryLook.Grid)
     private val desktop = 960 to 680
     private val phone = 360 to 780
     private val density = 2f
@@ -262,7 +259,6 @@ class FilesGalleryPicturesTest {
         mode: ThemeMode,
         size: Pair<Int, Int>,
         side: GallerySide,
-        look: GalleryLook,
         isPhone: Boolean = false,
         prepare: NoteFilesGalleryState.() -> Unit = {},
         act: TestScene.() -> Unit = {},
@@ -279,7 +275,7 @@ class FilesGalleryPicturesTest {
                 NoteFilesGalleryDialog(
                     state = remember { state },
                     onBack = {}, onClose = {}, onAdd = {}, onNewFiles = {},
-                    look = look,
+                    hasAPointer = !isPhone,
                     takesKeysAtOnce = !isPhone,
                 )
             }
@@ -301,43 +297,42 @@ class FilesGalleryPicturesTest {
     private fun TestScene.hover(name: String) {
         val at = checkNotNull(boundsOf { node ->
             node.config.getOrNull(SemanticsProperties.ToggleableState) != null &&
-                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$name,") } == true
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$name,") || it.contains(", $name,") } == true
         }) { "no tile for $name" }
         hoverAt(at.center.x, at.top + at.height * 0.4f)
     }
 
     @Test
-    fun theTwoLooksOfTheGallery() {
+    fun theGalleryInBothThemes() {
         val files = mix()
         val sealed = sealedMix()
         val coffre = ContainerEntity(name = "Coffre", color = ContainerColor.Violet, isEncrypted = true)
         for ((theme, mode) in themes) {
-            for ((letter, look) in looks) {
-                // Three chosen, a description typed, the keys two files further
-                shoot("$letter-grid-desktop-$theme", mode, desktop, GallerySide.Plain(files), look, prepare = {
-                    pick("lisbonne.png", "reservation-hotel.pdf", "foret-automne.jpg")
-                    legend.value = "Vacances 2026"
-                }, act = {
-                    pressKey(Key.DirectionRight)
-                    pressKey(Key.DirectionRight)
-                })
-                shoot("$letter-grid-phone-$theme", mode, phone, GallerySide.Plain(files), look, isPhone = true, prepare = {
-                    pick("lisbonne.png", "timelapse-port.mp4")
-                })
-                // Nothing chosen, the pointer over a picture
-                shoot("$letter-hover-desktop-$theme", mode, desktop, GallerySide.Plain(files), look, act = { hover("tarte.png") })
-                // A search that finds four
-                shoot("$letter-search-desktop-$theme", mode, desktop, GallerySide.Plain(files), look, prepare = { query = "lisbonne" })
-                shoot("$letter-search-phone-$theme", mode, phone, GallerySide.Plain(files), look, isPhone = true, prepare = { query = "lisbonne" })
-                // A note of an encrypted container: its own files, named by their legends or their kind
-                shoot("$letter-encrypted-desktop-$theme", mode, desktop, GallerySide.Sealed(coffre, sealed), look, prepare = { toggle(sealed[0]) })
-            }
-            // What both looks share: no note names a file yet, and a search that finds nothing
-            shoot("empty-desktop-$theme", mode, desktop, GallerySide.Plain(emptyList()), GalleryLook.Mosaic)
-            shoot("empty-phone-$theme", mode, phone, GallerySide.Plain(emptyList()), GalleryLook.Mosaic, isPhone = true)
-            shoot("search-none-desktop-$theme", mode, desktop, GallerySide.Plain(files), GalleryLook.Mosaic, prepare = { query = "anniversaire de mamie" })
+            // Three chosen, a description typed, the keys two files further
+            shoot("mosaic-desktop-$theme", mode, desktop, GallerySide.Plain(files), prepare = {
+                pick("lisbonne.png", "reservation-hotel.pdf", "foret-automne.jpg")
+                legend.value = "Vacances 2026"
+            }, act = {
+                pressKey(Key.DirectionRight)
+                pressKey(Key.DirectionRight)
+            })
+            shoot("mosaic-phone-$theme", mode, phone, GallerySide.Plain(files), isPhone = true, prepare = {
+                pick("lisbonne.png", "timelapse-port.mp4")
+            })
+            // Nothing chosen, the pointer over a picture
+            shoot("hover-desktop-$theme", mode, desktop, GallerySide.Plain(files), act = { hover("tarte.png") })
+            // A search that finds five
+            shoot("search-desktop-$theme", mode, desktop, GallerySide.Plain(files), prepare = { query = "lisbonne" })
+            shoot("search-phone-$theme", mode, phone, GallerySide.Plain(files), isPhone = true, prepare = { query = "lisbonne" })
+            // A note of an encrypted container: its own files, named by their legends or their kind
+            shoot("encrypted-desktop-$theme", mode, desktop, GallerySide.Sealed(coffre, sealed), prepare = { toggle(sealed[0]) })
+            shoot("encrypted-phone-$theme", mode, phone, GallerySide.Sealed(coffre, sealed), isPhone = true)
+            // No note names a file yet, and a search that finds nothing
+            shoot("empty-desktop-$theme", mode, desktop, GallerySide.Plain(emptyList()))
+            shoot("empty-phone-$theme", mode, phone, GallerySide.Plain(emptyList()), isPhone = true)
+            shoot("search-none-desktop-$theme", mode, desktop, GallerySide.Plain(files), prepare = { query = "anniversaire de mamie" })
         }
-        assertTrue(File(out, "a-grid-desktop-light.png").length() > 0)
+        assertTrue(File(out, "mosaic-desktop-light.png").length() > 0)
         assertTrue(files.count { it.kind == GalleryKind.Picture } == 14)
     }
 }
