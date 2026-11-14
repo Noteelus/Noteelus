@@ -313,13 +313,13 @@ fun CompositionScreen(
         } ?: compositionItems
         val shownItems = endParagraph?.takeIf { end -> withPlaced.none { it.key == end.key } }
             ?.let { withPlaced + it } ?: withPlaced
-        LaunchedEffect(compositionItems) {
-            if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
-        }
         // The text a key sent the caret to, as the paragraph Enter opens under a box at the bottom of
         // the pane, or the line under it: an item out of view is not composed, and could not take the
         // focus. The list brings it in, under the last line shown, as an editor does at its bottom
-        LaunchedEffect(shownItems) { bringInTheTextSentTheCaret(shownItems, scrollState) }
+        LaunchedEffect(compositionItems) {
+            if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
+            bringInTheTextSentTheCaret(shownItems, scrollState)
+        }
         // The empty paragraph is framed as the blocks of the note are: when the note takes it, on the
         // same key, nothing around it changes and it keeps its focus. Until then its handle moves
         // nothing, since the note has no such block
