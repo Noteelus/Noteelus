@@ -298,6 +298,14 @@ fun TextFieldWithLineCount(
     // Every change the field, its keys or a screen reader make, no identifier cut by it
     val guardedChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(textFieldValue, new) ?: new) }
     val guardedKeyChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(newestValue(), new) ?: new) }
+    // A text or a selection that came from elsewhere (Drive, the pane, Annuler) can leave the caret
+    // inside an identifier: out of it before a key or a button meets it there, unless the note has
+    // changed again since
+    val caretOut = folds?.guarded(textFieldValue, textFieldValue)?.takeIf { it.selection != textFieldValue.selection }
+    if (caretOut != null) SideEffect {
+        val newest = newestValue()
+        if (newest.text == textFieldValue.text && newest.selection == textFieldValue.selection) onValueChange(caretOut)
+    }
     val shownResults = remember(noteResults, resultsWay, if (resultsWay == EditorResultsWay.InPlace) textFieldValue.selection else null, folds) {
         EditorShownResults(noteResults, resultsWay, textFieldValue.selection, folds)
     }
@@ -578,8 +586,9 @@ fun TextFieldWithLineCount(
                                 if (shown == null) Modifier else Modifier.semantics {
                                     textSelectionRange = TextRange(shown.toShown(textFieldValue.selection.start), shown.toShown(textFieldValue.selection.end))
                                     setText { text ->
-                                        guardedChange(editorValueAfterShownEdit(textFieldValue, shown, text.text))
-                                        true
+                                        val written = editorValueAfterShownEdit(textFieldValue, shown, text.text)
+                                        if (written != null) guardedChange(written)
+                                        written != null
                                     }
                                 }
                             )
