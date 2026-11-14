@@ -48,6 +48,13 @@ import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerNameAndColorFields
 import com.melanoxy.noteelus.ui.components.fileTree.containerKey
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFolderSource
+import com.melanoxy.noteelus.data.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.vault.SealedImportRefusal
+import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.data.services.ZipArchive
+import com.melanoxy.noteelus.data.services.ZipProblem
+import com.melanoxy.noteelus.data.services.ZipProblemKind
 import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import noteelus.composeapp.generated.resources.delete_locked_text
@@ -184,6 +191,18 @@ import noteelus.composeapp.generated.resources.snackbar_files_not_imported
 import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
 import noteelus.composeapp.generated.resources.snackbar_folder_empty
 import noteelus.composeapp.generated.resources.snackbar_import_failed
+import noteelus.composeapp.generated.resources.import_sealed_clash
+import noteelus.composeapp.generated.resources.import_sealed_done
+import noteelus.composeapp.generated.resources.import_sealed_here
+import noteelus.composeapp.generated.resources.import_sealed_incomplete
+import noteelus.composeapp.generated.resources.import_sealed_key_damaged
+import noteelus.composeapp.generated.resources.import_sealed_newer
+import noteelus.composeapp.generated.resources.import_sealed_no_key
+import noteelus.composeapp.generated.resources.import_sealed_no_room
+import noteelus.composeapp.generated.resources.import_zip_too_big
+import noteelus.composeapp.generated.resources.import_zip_unreadable
+import noteelus.composeapp.generated.resources.import_zip_unsafe
+import noteelus.composeapp.generated.resources.unlock_unavailable
 import noteelus.composeapp.generated.resources.snackbar_import_folder_deleted
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
@@ -206,8 +225,10 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-// What Importer turns into notes
+// What Importer turns into notes, and the zip it opens: the plain notes in it become notes, the
+// encrypted containers in it come back locked (lot K6)
 private val IMPORTED_EXTENSIONS = listOf("md", "txt")
+private const val ZIP_EXTENSION = "zip"
 
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 // isDesktop chooses the first view: both side by side on desktop, one at a time on a phone
@@ -934,19 +955,17 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     // Each .md or .txt file picked becomes a note of the open folder, or of the container the open
     // note is directly in, named after the file, and the last one opens. A file that cannot be
-    // read is left out, and the message names it
+    // read is left out, and the message names it. A zip is read the same way for the .md and .txt
+    // in it (not those of an encrypted container's own folder), and every encrypted container in it
+    // comes back locked, which needs no folder (lot K6): the folder is asked for only once the
+    // files chosen hold a note
     private fun importNotes() {
 
         val place = noteEditorSession.editorStateFlow.value.place
 
-        if (place == null) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
-            return
-        }
-
         launchWithFileDialog {
             val files = try {
-                filePicker.pickFiles(IMPORTED_EXTENSIONS)
+                filePicker.pickFiles(IMPORTED_EXTENSIONS + ZIP_EXTENSION)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -961,23 +980,105 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val untitled = getString(Res.string.file_name_untitled)
             val notes = mutableListOf<Pair<String, String>>()
             val leftOutNames = mutableListOf<String>()
+            val containerLines = mutableListOf<String>()
+            var containersCameBack = 0
             files.forEach { file ->
                 val name = runCatching { file.name }.getOrDefault("?") // Android may not find it
-                val note = importedNote(file, name, untitled)
-                if (note != null) notes += note else leftOutNames += name
-            }
-            if (!noteRepository.importNotes(place, notes)) {
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_folder_deleted))
-                return@launchWithFileDialog
+                if (name.substringAfterLast('.', "").lowercase() == ZIP_EXTENSION) {
+                    val zip = importedZip(file, untitled)
+                    notes += zip.notes
+                    leftOutNames += zip.leftOut
+                    if (zip.refusal != null) containerLines += getString(zip.refusal, name)
+                    val outcomes = if (zip.folders.isEmpty()) emptyList() else noteRepository.importSealedFolders(zip.folders)
+                    outcomes.forEach { outcome ->
+                        containerLines += sealedImportLine(outcome)
+                        if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                    }
+                    // A zip with nothing to take is said, as a file with nothing in it is
+                    if (zip.refusal == null && zip.notes.isEmpty() && zip.leftOut.isEmpty() && zip.folders.isEmpty()) leftOutNames += name
+                } else {
+                    val note = importedNote(file, name, untitled)
+                    if (note != null) notes += note else leftOutNames += name
+                }
             }
 
-            val message = listOfNotNull(
-                if (notes.isEmpty()) null else getString(Res.string.snackbar_notes_imported, notes.size),
-                if (leftOutNames.isEmpty()) null else getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", ")),
-            ).joinToString(". ")
+            val lines = mutableListOf<String>()
+            var importedNotes = 0
+            if (notes.isNotEmpty()) {
+                when {
+                    place == null -> lines += getString(Res.string.snackbar_no_folder_selected)
+                    !noteRepository.importNotes(place, notes) -> lines += getString(Res.string.snackbar_import_folder_deleted)
+                    else -> {
+                        importedNotes = notes.size
+                        lines += getString(Res.string.snackbar_notes_imported, notes.size)
+                    }
+                }
+            }
+            lines += containerLines
+            if (leftOutNames.isNotEmpty()) lines += getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", "))
+            if (lines.isEmpty()) return@launchWithFileDialog
+
             // Notes imported is good news, even with a file left out; only files left out is not
-            if (notes.isEmpty()) noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
-            else noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(message))
+            val message = NativeText.StringText(lines.joinToString(". "))
+            if (importedNotes == 0 && containersCameBack == 0) noteeManager.triggerNoteeSnackBar(message)
+            else noteeManager.triggerNoteeSuccessSnackBar(message)
+        }
+    }
+
+    // What one zip gave: the notes of its plain files, the encrypted containers' folders, the plain
+    // files it could not take, or the line that says why the whole zip was refused. Nothing of it is
+    // written here
+    private class ImportedZip(
+        val notes: List<Pair<String, String>>,
+        val leftOut: List<String>,
+        val folders: List<SealedFolderSource>,
+        val refusal: StringResource?,
+    )
+
+    private suspend fun importedZip(file: PlatformFile, untitled: String): ImportedZip = withContext(Dispatchers.Default) {
+        try {
+            val contents = ZipArchive.of(file.readBytes()).contents()
+            val notes = mutableListOf<Pair<String, String>>()
+            val leftOut = mutableListOf<String>()
+            contents.notes.forEach { entry ->
+                val entryName = entry.path.substringAfterLast('/')
+                val note = try {
+                    noteTitleFor(entryName, untitled) to noteTextOf(entry.bytes())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) { // not UTF-8, a CRC-32 that does not hold, too big for memory
+                    null
+                }
+                if (note != null) notes += note else leftOut += entryName
+            }
+            ImportedZip(notes, leftOut, contents.folders, null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ZipProblem) {
+            val line = when (e.kind) {
+                ZipProblemKind.Unsafe -> Res.string.import_zip_unsafe
+                ZipProblemKind.TooBig -> Res.string.import_zip_too_big
+                ZipProblemKind.Unreadable -> Res.string.import_zip_unreadable
+            }
+            ImportedZip(emptyList(), emptyList(), emptyList(), line)
+        } catch (e: Throwable) { // gone since it was picked, too big for memory
+            ImportedZip(emptyList(), emptyList(), emptyList(), Res.string.import_zip_unreadable)
+        }
+    }
+
+    // One line for one container of a zip: its name, never a note's title
+    private suspend fun sealedImportLine(outcome: SealedImportOutcome): String = when (outcome) {
+        is SealedImportOutcome.Imported -> getString(Res.string.import_sealed_done, outcome.name)
+        is SealedImportOutcome.AlreadyHere -> getString(Res.string.import_sealed_here, outcome.name)
+        is SealedImportOutcome.Refused -> when (outcome.reason) {
+            SealedImportRefusal.NoKeyFile -> getString(Res.string.import_sealed_no_key, outcome.name)
+            SealedImportRefusal.KeyFileDamaged -> getString(Res.string.import_sealed_key_damaged, outcome.name)
+            SealedImportRefusal.NewerFormat -> getString(Res.string.import_sealed_newer, outcome.name)
+            SealedImportRefusal.Incomplete -> getString(Res.string.import_sealed_incomplete, outcome.name)
+            SealedImportRefusal.Clash -> getString(Res.string.import_sealed_clash, outcome.name)
+            SealedImportRefusal.NoRoom -> getString(Res.string.import_sealed_no_room, outcome.name)
+            SealedImportRefusal.Unavailable -> getString(Res.string.unlock_unavailable)
+            SealedImportRefusal.Failed -> getString(Res.string.snackbar_import_failed)
         }
     }
 

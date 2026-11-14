@@ -725,7 +725,7 @@ class ContainerVault(
     private val changesFlow = MutableStateFlow(0L)
     val sealedChanges: StateFlow<Long> = changesFlow.asStateFlow()
 
-    private fun changed() = changesFlow.update { it + 1 }
+    internal fun changed() = changesFlow.update { it + 1 }
 
     // ---- GOOGLE DRIVE (lot K5) ----
 

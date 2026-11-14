@@ -360,6 +360,22 @@ interface SealedDao {
     @Query("DELETE FROM sealedSync WHERE isOldPlainFile = 0")
     suspend fun deleteSealedRowsButOldPlainFiles()
 
+    // ---- AN IMPORT (lot K6) ----
+
+    // Which of these uuids are rows here already, a note or a folder of any container, deleted or
+    // not: the unique indexes would refuse the import in the middle of its transaction
+    @Query("SELECT uuid FROM note WHERE uuid IN (:uuids)")
+    suspend fun noteUuidsAmong(uuids: List<String>): List<String>
+
+    @Query("SELECT uuid FROM folder WHERE uuid IN (:uuids)")
+    suspend fun folderUuidsAmong(uuids: List<String>): List<String>
+
+    // What Drive's pass still remembered to delete of a container that was deleted for good here, and
+    // that its zip now brings back: it lives again, and what the zip holds is compared with Drive's
+    // copy as for a container this device never knew
+    @Query("DELETE FROM driveDeleteForGood WHERE containerUuid = :containerUuid AND kind IN ('container', 'sealed', 'note', 'folder')")
+    suspend fun deleteStaleDeletionsOf(containerUuid: String)
+
     // ---- THE UUIDS DRIVE'S PLAIN PASS LEAVES OUT ----
 
     @Query("SELECT uuid FROM folder WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1)")

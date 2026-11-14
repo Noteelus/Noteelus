@@ -45,6 +45,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFolderSource
+import com.melanoxy.noteelus.data.vault.SealedImportOutcome
+import com.melanoxy.noteelus.data.vault.SealedImportRefusal
+import com.melanoxy.noteelus.data.vault.importSealedContainer
 import com.melanoxy.noteelus.data.vault.ContainerBorder
 import com.melanoxy.noteelus.data.vault.sealedExportEntries
 import com.melanoxy.noteelus.data.services.fileNameFor
@@ -369,6 +373,13 @@ class NoteRepositoryImp(
 
     override suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean {
         return noteEditorSession.importNotes(place, notes)
+    }
+
+    // Importer of a zip (lot K6): each sealed container's folder comes back locked, one after the
+    // other, in the vault's turn; none opens, so the session and the open note are not concerned
+    override suspend fun importSealedFolders(folders: List<SealedFolderSource>): List<SealedImportOutcome> {
+        val vault = vault ?: return folders.map { SealedImportOutcome.Refused(it.displayName, SealedImportRefusal.Unavailable) }
+        return folders.map { vault.importSealedContainer(it) }
     }
 
     // Straight to the table: it opens nothing, so the open note and its save are not concerned.
