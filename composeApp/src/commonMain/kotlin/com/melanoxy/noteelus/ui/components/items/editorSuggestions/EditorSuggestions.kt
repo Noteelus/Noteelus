@@ -270,11 +270,11 @@ fun rememberEditorSuggestions(
         try {
             noteLinks.collect { links ->
                 memory.links = links
-                noteLinkSuggestionsProbe?.invoke(links)
+                noteLinkSuggestionsProbe?.invoke(memory.links)
             }
         } finally {
             memory.links = null
-            noteLinkSuggestionsProbe?.invoke(null)
+            noteLinkSuggestionsProbe?.invoke(memory.links)
         }
     }
     val links = memory.links
