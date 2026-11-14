@@ -50,6 +50,7 @@ import com.melanoxy.noteelus.notee.NOTEE_FIELD_OPTIONS
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ALIGN
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_CROP
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ROTATION
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_RATIO
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_WIDTH
 import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.NoteeSuggestion
@@ -107,6 +108,7 @@ import noteelus.composeapp.generated.resources.editor_suggestion_key_crop
 import noteelus.composeapp.generated.resources.editor_suggestion_key_open
 import noteelus.composeapp.generated.resources.editor_suggestion_key_options
 import noteelus.composeapp.generated.resources.editor_suggestion_key_rotation
+import noteelus.composeapp.generated.resources.editor_suggestion_key_ratio
 import noteelus.composeapp.generated.resources.editor_suggestion_key_width
 import noteelus.composeapp.generated.resources.editor_suggestion_link
 import noteelus.composeapp.generated.resources.editor_suggestion_linked_name
@@ -354,6 +356,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
             NOTEE_PICTURE_ALIGN -> Res.string.editor_suggestion_key_align
             NOTEE_PICTURE_CROP -> Res.string.editor_suggestion_key_crop
             NOTEE_PICTURE_ROTATION -> Res.string.editor_suggestion_key_rotation
+            NOTEE_PICTURE_RATIO -> Res.string.editor_suggestion_key_ratio
             NOTEE_FIELD_OPTIONS -> Res.string.editor_suggestion_key_options
             NOTEE_SECTION_OPEN -> Res.string.editor_suggestion_key_open
             else -> null

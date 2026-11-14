@@ -10,7 +10,18 @@ import com.melanoxy.noteelus.data.local.dao.copyTitleOf
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.drive.sealedNoteFile
+import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CROSSED
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
@@ -176,6 +187,11 @@ class ContainerBorder(private val vault: ContainerVault) {
         // texts in clear, and the encryption refuses as much (§5)
         val goingIn = crossing.values.filter { it.isMove && it.from == null }.map { it.row.uuid }
         if (goingIn.isNotEmpty() && dao.conflictCount(goingIn) > 0) return PasteOutcome.ConflictsFirst
+        // The same for a sealed note's conflict going out or to another container: its other side is
+        // sealed under the key of the container it leaves, and dropped it would be lost (the crossing
+        // on Drive, docs/design/encrypted-containers.md, « Decided while building the crossing on Drive »)
+        val leaving = crossing.values.filter { it.isMove && it.from != null }.map { it.row.uuid }
+        if (leaving.isNotEmpty() && dao.sealedConflictCount(leaving) > 0) return PasteOutcome.ConflictsFirst
 
         val carried = crossing.values.flatMap { c -> attachmentNamesOf(c.opened.content).map { Carried(it, c.from?.uuid, c.to?.uuid, c.isMove) } }.distinct()
         val made = mutableListOf<Path>()
@@ -385,13 +401,14 @@ class ContainerBorder(private val vault: ContainerVault) {
             // Its head's edit date moves, as a plain note's does when it changes place
             val sealed = vault.sealedRow(toKey, opened.copy(updatedInstant = now))
             border.placeSealedNote(c.row.id, target.folderId, target.containerId, position, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
+            noteCrossed(c, sealed)
         } else {
             border.placeOpenedNote(
                 c.row.id, target.folderId, target.containerId, position, opened.title, opened.content,
                 opened.creationInstant.toEpochMilliseconds(), now.toEpochMilliseconds(),
             )
+            noteCrossed(c, null)
         }
-        noteCrossed(c)
     }
 
     // A note of a folder moved across: it stays in its folder, only its columns change, its dates
@@ -401,60 +418,107 @@ class ContainerBorder(private val vault: ContainerVault) {
         if (toKey != null) {
             val sealed = vault.sealedRow(toKey, opened)
             dao.sealNote(c.row.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
+            noteCrossed(c, sealed)
         } else {
             dao.openNote(c.row.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds())
+            noteCrossed(c, null)
         }
-        noteCrossed(c)
     }
 
-    // What Drive kept of a note that crossed (lot K5 reads these rows):
+    // What Drive kept of a note that crossed, for its next pass (§6, « A border crossing »: the new
+    // side's file goes up first, then the old one is deleted for good if Drive still has the revision
+    // remembered; otherwise its text is taken in):
     // - in, from a plain place: its noteSync row holds its title and text in clear; it becomes a
-    //   sealedSync row that keeps only Drive's old file, for K5 to delete for good, as the
-    //   encryption does. The original names and legends of its files (documentFile) go too, once no
-    //   plain note names them;
-    // - out, to a plain place: a sealed file K5 sent goes to driveDeleteForGood, and the sealedSync
-    //   and sealedConflict rows go, as when the encryption is removed: the plain pass then matches
-    //   Drive's old plain file by its uuid, as on a first sync;
-    // - between two encrypted containers: its sealedSync row is left as it is, still naming the
-    //   container it left: K5's sealed pass sees the note's container changed (§6, « A border
-    //   crossing »)
-    private suspend fun noteCrossed(c: Crossing) {
+    //   sealedSync row that keeps only Drive's old file, its revision and its `version`, and the sum
+    //   of the sealed bytes when they hold that very file's title and text, as the encryption does.
+    //   The original names and legends of its files (documentFile) go too, once no plain note names
+    //   them;
+    // - out of an encrypted container, or between two: the sealed file it leaves waits in
+    //   driveDeleteForGood (DELETE_CROSSED, the container it left), with its revision, until its new
+    //   side is up; its sealedSync row goes. An old plain file still to delete follows it;
+    // - back into the container it left before Drive saw it go: that file is its base again
+    // sealed: the row as written into an encrypted container, null out of the encryption
+    private suspend fun noteCrossed(c: Crossing, sealed: NoteEntity?) {
+        if (!c.isMove) return
         val uuid = c.row.uuid
+        val from = c.from
         val to = c.to
-        when {
-            !c.isMove -> Unit
-            c.from == null && to != null -> {
-                border.noteSyncRow(uuid)?.takeIf { it.fileId.isNotEmpty() }?.let { row ->
-                    dao.upsertSealedSync(SealedSyncEntity(uuid, "note", to.uuid, fileId = row.fileId, isOldPlainFile = true))
-                }
-                border.deleteNoteSyncRow(uuid)
-                attachmentNamesOf(c.opened.content).forEach { name -> if (!dao.aPlainNoteNames(name)) dao.deleteDocumentFileRows(name) }
+        if (from == null && to != null) {
+            border.noteSyncRow(uuid)?.takeIf { it.fileId.isNotEmpty() }?.let { row ->
+                val asSynced = c.opened.title == row.title && c.opened.content == row.content
+                val sha = sealed?.takeIf { asSynced }?.let { sha256Hex(sealedNoteFile(checkNotNull(it.sealedHead), checkNotNull(it.sealedBody))) }
+                dao.upsertSealedSync(
+                    SealedSyncEntity(
+                        uuid, SEALED_NOTE, to.uuid, fileId = row.fileId, revision = row.revision, bytesSha256 = sha, isOldPlainFile = true,
+                        plainVersion = row.version.ifEmpty { null },
+                    )
+                )
             }
-            c.from != null && to == null -> {
-                border.sealedSyncRow(uuid)?.let { row ->
-                    row.fileId?.takeIf { !row.isOldPlainFile }?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it)) }
+            border.deleteNoteSyncRow(uuid)
+            attachmentNamesOf(c.opened.content).forEach { name -> if (!dao.aPlainNoteNames(name)) dao.deleteDocumentFileRows(name) }
+        }
+        if (from != null) leftSealed(uuid, SEALED_NOTE, from, to)
+        if (to != null) cameBackInto(uuid, SEALED_NOTE, to)
+    }
+
+    // A sealed item gone out of the container `from`, to another one or to a plain place (to null)
+    private suspend fun leftSealed(uuid: String, kind: String, from: ContainerEntity, to: ContainerEntity?) {
+        val row = dao.sealedSyncRow(kind, uuid)
+        when {
+            row == null -> Unit
+            // Never up sealed: its old plain file follows it to another container. Out, a note's
+            // file is its own again, with nothing known of what it held (the row that said so went
+            // with the move in): the plain pass compares both sides, and a move in again before any
+            // sync still knows the file it has to take in and delete. Without it that file stayed on
+            // Drive in clear for ever, and no other device followed the note in
+            row.isOldPlainFile -> {
+                if (to != null) dao.upsertSealedSync(row.copy(containerUuid = to.uuid)) else {
+                    if (kind == SEALED_NOTE) row.fileId?.let { border.upsertNoteSyncRow(NoteSyncEntity(uuid, it, NOTE_SYNC_UNKNOWN_BASE, "", "", "", deleted = false)) }
+                    // A folder's too: left unknown, its old Drive folder kept its name in clear for
+                    // ever after a second move in, and no other device ever took the folder
+                    if (kind == SEALED_FOLDER) row.fileId?.let { border.upsertFolderSyncRow(FolderSyncEntity(uuid, it, FOLDER_SYNC_UNKNOWN_BASE, deleted = false)) }
+                    dao.deleteSealedSyncRow(kind, uuid)
                 }
-                border.deleteSealedSyncRow(uuid)
-                border.deleteSealedConflict(uuid)
+            }
+            else -> {
+                row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, from.uuid, uuid, DELETE_CROSSED, row.revision, row.bytesSha256)) }
+                dao.deleteSealedSyncRow(kind, uuid)
             }
         }
+        // An old plain file of it still to delete goes with it to its new container
+        if (to != null) {
+            dao.deleteForGoodRowsOf(uuid).filter { it.containerUuid == from.uuid && (it.kind == DELETE_PLAIN_NOTE || it.kind == DELETE_PLAIN_FOLDER) }
+                .forEach { dao.upsertDeleteForGood(it.copy(containerUuid = to.uuid)) }
+        }
+    }
+
+    // Back into the container it left before Drive saw it go: the file it left there is its base again,
+    // and the next pass sends what changed over it (or sets it aside, changed there too). An old plain
+    // file it holds meanwhile goes to the files to delete for good
+    private suspend fun cameBackInto(uuid: String, kind: String, to: ContainerEntity) {
+        val left = dao.deleteForGoodRowsOf(uuid).firstOrNull { it.kind == DELETE_CROSSED && it.containerUuid == to.uuid } ?: return
+        dao.sealedSyncRow(kind, uuid)?.takeIf { it.isOldPlainFile }?.let { old ->
+            old.fileId?.let { fileId ->
+                dao.upsertDeleteForGood(
+                    DriveDeleteForGoodEntity(
+                        fileId, to.uuid, uuid, if (kind == SEALED_NOTE) DELETE_PLAIN_NOTE else DELETE_PLAIN_FOLDER, old.revision, old.bytesSha256, old.plainVersion,
+                    )
+                )
+            }
+        }
+        dao.deleteDeleteForGood(left.fileId)
+        dao.upsertSealedSync(SealedSyncEntity(uuid, kind, to.uuid, fileId = left.fileId, revision = left.revision, bytesSha256 = left.bytesSha256))
     }
 
     private suspend fun folderCrossed(folder: FolderEntity, from: ContainerEntity?, to: ContainerEntity?) {
-        when {
-            from == null && to != null -> {
-                border.folderSyncRow(folder.uuid)?.let { row ->
-                    dao.upsertSealedSync(SealedSyncEntity(folder.uuid, "folder", to.uuid, fileId = row.fileId, isOldPlainFile = true))
-                }
-                border.deleteFolderSyncRow(folder.uuid)
+        if (from == null && to != null) {
+            border.folderSyncRow(folder.uuid)?.let { row ->
+                dao.upsertSealedSync(SealedSyncEntity(folder.uuid, SEALED_FOLDER, to.uuid, fileId = row.fileId, isOldPlainFile = true))
             }
-            from != null && to == null -> {
-                border.sealedSyncRow(folder.uuid)?.let { row ->
-                    row.fileId?.takeIf { !row.isOldPlainFile }?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it)) }
-                }
-                border.deleteSealedSyncRow(folder.uuid)
-            }
+            border.deleteFolderSyncRow(folder.uuid)
         }
+        if (from != null) leftSealed(folder.uuid, SEALED_FOLDER, from, to)
+        if (to != null) cameBackInto(folder.uuid, SEALED_FOLDER, to)
     }
 
     private suspend fun folderRow(

@@ -70,7 +70,8 @@ fun AnimatedIcon(
             .then(
                 when (animationType) {
                     AnimationType.CLICK -> Modifier.clickable {
-                        isActive = !isActive
+                        // An icon that follows a state kept elsewhere waits for that state to change
+                        if (active == null) isActive = !isActive
                         onClick?.invoke()
                     }
                     // Played under the mouse, and still a button when it is given a click: the

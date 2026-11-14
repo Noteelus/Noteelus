@@ -28,6 +28,8 @@ import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.drive_conflict_changed_both
 import noteelus.composeapp.generated.resources.drive_conflict_choose
 import noteelus.composeapp.generated.resources.drive_conflict_merging_by_hand
+import noteelus.composeapp.generated.resources.drive_encrypted_twice_description
+import noteelus.composeapp.generated.resources.drive_encrypted_twice_title
 import noteelus.composeapp.generated.resources.drive_error_drive
 import noteelus.composeapp.generated.resources.drive_error_must_reconnect
 import noteelus.composeapp.generated.resources.drive_error_rate_limited
@@ -127,6 +129,8 @@ fun driveSettingsRows(
     // The « Noteelus » folder's id once Drive has it; the row opens it in the browser or the Drive app
     folderId: String? = null,
     onOpenFolder: (String) -> Unit = {},
+    // The encrypted containers this device keeps out of Drive: another device encrypted them first
+    keptOutOfDrive: List<String> = emptyList(),
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -162,6 +166,16 @@ fun driveSettingsRows(
                         { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = onSignIn) }
                     },
                 )
+            }
+            // Two encryptions of one container: said here, by its name, until the owner settles it
+            keptOutOfDrive.forEach { name ->
+                rows.add {
+                    SettingsRow(
+                        label = stringResource(Res.string.drive_encrypted_twice_title, name),
+                        description = stringResource(Res.string.drive_encrypted_twice_description),
+                        labelColor = Notee.colors.error,
+                    )
+                }
             }
             if (state !is DriveSyncState.Syncing) {
                 rows.add {

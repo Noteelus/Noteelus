@@ -174,6 +174,15 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
     // be is the dialog's rule; this one only keeps a slip of the code from writing such a file
     private fun requireAPassword(password: CharArray) = require(password.isNotEmpty()) { "an empty password" }
 
+    // Whether two whole key files wrap one container key, read without a password: a change of
+    // password keeps the recovery wrap byte for byte, and two encryptions never make the same one (a
+    // random key under a random recovery key, with a random nonce). null when one is not whole
+    fun wrapTheSameKey(one: String, other: String): Boolean? {
+        val first = (read(one, expectedContainer = null) as? Read.Whole)?.file ?: return null
+        val second = (read(other, expectedContainer = null) as? Read.Whole)?.file ?: return null
+        return first.container == second.container && first.recoveryWrap.contentEquals(second.recoveryWrap)
+    }
+
     fun facts(keyFile: String): KeyFileFacts = when (val read = read(keyFile, expectedContainer = null)) {
         is Read.Whole -> KeyFileFacts.Whole(read.file.container, read.file.changed, read.file.iterations)
         Read.Damaged -> KeyFileFacts.Damaged

@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -25,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_video_full_window
@@ -314,6 +317,143 @@ class VideoPaneTest {
             waitUntil("The system's player shows v, and the pane's stopped") {
                 app.fileOpener.opened.toList() == listOf("$storage/v.mp4") && app.videoPlayer.loaded.single().isReleased
             }
+        }
+    }
+
+    // ---- THE PLAY MARK ----
+
+    // The round mark over the picture, which plays the video, is drawn while the pointer is over the
+    // video's card and only then; a finger keeps it, and an export (below) draws it. The bar under the
+    // picture keeps its own play button all the while. The mark is read from the picture's middle: the
+    // picture's colour where it is not drawn
+
+    // Whether the mark is drawn at the middle of the picture, once its fade is over
+    private fun isMarkShown(scene: TestScene, centre: Offset, picture: Int = FIRST): Boolean {
+        repeat(10) { scene.clockMillis += 100; scene.renderFrame() }
+        return !isNear(scene.colorAt(centre.x.toInt(), centre.y.toInt()).toArgb() and 0xFFFFFF, picture)
+    }
+
+    private fun centreOf(poster: Box) = Offset((poster.left + poster.right) / 2f, (poster.top + poster.bottom) / 2f)
+
+    // The pane of the note's only video, once its first picture shows, and where that picture is
+    private suspend fun withThePane(isTouch: Boolean = false, test: suspend (TestScene, Box) -> Unit) {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = isTouch) }
+        }.use { screen ->
+            app.settle()
+            val poster = assertNotNull(boxOf(frameOnce(screen) { boxOf(it, FIRST) != null }, FIRST), "the first picture shows")
+            test(screen, poster)
+        }
+    }
+
+    // Nobody points at it: no mark, and the bar's button to play. The pointer comes over the picture:
+    // the mark. Over the bar under it, still over the video: the mark. Out of the card: no mark
+    private suspend fun assertTheMarkFollowsThePointer(screen: TestScene, poster: Box) {
+        val centre = centreOf(poster)
+        val play = getString(Res.string.composition_audio_play)
+        assertFalse(isMarkShown(screen, centre), "no pointer, no mark")
+        val bar = assertNotNull(screen.boundsOf(withDescription(play)), "the bar's play button is there without the mark")
+        screen.hoverAt(centre.x, centre.y)
+        assertTrue(isMarkShown(screen, centre), "the pointer is over the picture")
+        screen.hoverAt(centre.x, 580f)
+        assertFalse(isMarkShown(screen, centre), "the pointer left the card")
+        assertNotNull(screen.boundsOf(withDescription(play)), "the bar's play button stays")
+        screen.hoverAt(bar.center.x, bar.center.y)
+        assertTrue(isMarkShown(screen, centre), "the pointer is over the bar, under the picture")
+        screen.hoverAt(centre.x, 580f)
+        assertFalse(isMarkShown(screen, centre), "the pointer left the card again")
+    }
+
+    @Test
+    fun thePlayMarkShowsOnlyWhileThePointerIsOverTheVideo() = runBlocking {
+        withThePane { screen, poster -> assertTheMarkFollowsThePointer(screen, poster) }
+    }
+
+    // Outside the pane's controls (no menu of the picture to wait for) it is the same
+    @Test
+    fun thePlayMarkFollowsThePointerWhereThePaneHasNoControlsToo() = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        val state = attachmentOf("v.mp4")
+        TestScene {
+            NoteeTheme {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    Column(Modifier.width(800.dp)) { NoteeAttachment(uiState = state) }
+                }
+            }
+        }.use { scene ->
+            val poster = assertNotNull(boxOf(frameOnce(scene) { boxOf(it, FIRST) != null }, FIRST), "the first picture shows")
+            assertTheMarkFollowsThePointer(scene, poster)
+        }
+    }
+
+    // A click on the mark plays the video as it did, the mark goes while it plays, and comes back
+    // over its picture when it is paused with the pointer still there
+    @Test
+    fun aClickOnThePlayMarkStillPlaysAndItGoesWhileTheVideoPlays() = runBlocking {
+        withThePane { screen, poster ->
+            val centre = centreOf(poster)
+            screen.hoverAt(centre.x, centre.y)
+            assertTrue(isMarkShown(screen, centre), "the pointer is over the picture")
+            screen.clickAt(centre.x, centre.y)
+            waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
+            frameOnce(screen) { boxOf(it, PLAYING) != null }
+            assertFalse(isMarkShown(screen, centre, PLAYING), "no mark over a video that plays")
+            screen.clickOn(withDescription(getString(Res.string.composition_audio_pause)))
+            waitUntil("v is paused") { app.videoPlayer.playing.isEmpty() }
+            assertTrue(isMarkShown(screen, centre, PLAYING), "paused with the pointer over it, the mark is back")
+            screen.hoverAt(centre.x, 580f)
+            assertFalse(isMarkShown(screen, centre, PLAYING), "and goes with the pointer")
+        }
+    }
+
+    // With a finger there is no pointer to wait for: the mark stays, to tell where to tap
+    @Test
+    fun withAFingerThePlayMarkStaysAsItWas() = runBlocking {
+        withThePane(isTouch = true) { screen, poster ->
+            assertTrue(isMarkShown(screen, centreOf(poster)), "no pointer, and the mark shows")
+        }
+    }
+
+    // A touch on a computer's screen, whose pane is a pointer's: the mark shows after it, until the
+    // mouse comes over the video and leaves it
+    @Test
+    fun aTouchOnTheDesktopShowsThePlayMarkUntilTheMouseComesAndGoes() = runBlocking {
+        withThePane { screen, poster ->
+            val centre = centreOf(poster)
+            assertFalse(isMarkShown(screen, centre), "no pointer, no mark")
+            val finger = Offset(poster.left + 20f, centre.y)
+            screen.touch(listOf(finger, finger))
+            // The tap opened it large (docs/design/pictures-large.md): Back, and the card is as the finger left it
+            val large = getString(Res.string.composition_large_view)
+            withTimeoutOrNull(3_000) { while (screen.boundsOf(withDescription(large)) == null) { screen.renderFrame(); delay(20) } }
+            screen.back()
+            withTimeoutOrNull(3_000) { while (screen.boundsOf(withDescription(large)) != null) { screen.renderFrame(); delay(20) } }
+            assertTrue(isMarkShown(screen, centre), "a finger touched it")
+            screen.hoverAt(centre.x, centre.y)
+            assertTrue(isMarkShown(screen, centre), "the mouse comes over it")
+            screen.hoverAt(centre.x, 580f)
+            assertFalse(isMarkShown(screen, centre), "the mouse left, and no finger is there")
+        }
+    }
+
+    // Not drawn, the mark is still there for a click and for the keyboard, and drawn when the
+    // keyboard has it
+    @Test
+    fun aPlayMarkNotDrawnIsStillThereAndTheKeyboardShowsIt() = runBlocking {
+        withThePane { screen, poster ->
+            val centre = centreOf(poster)
+            assertFalse(isMarkShown(screen, centre), "no pointer, no mark")
+            val isMark = { node: SemanticsNode ->
+                SemanticsActions.OnClick in node.config && node.boundsInRoot.contains(centre) && node.boundsInRoot.width < 60f
+            }
+            val mark = assertNotNull(screen.allBoundsOf(isMark).firstOrNull(), "the mark is not in the tree")
+            assertEquals(52f, mark.width, 1f)
+            screen.requestFocus(isMark)
+            assertTrue(isMarkShown(screen, centre), "the keyboard has the mark, and it shows")
         }
     }
 

@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CONTAINER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CROSSED
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
@@ -28,6 +29,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.OpenContainer
 import com.melanoxy.noteelus.data.vault.OpenedFolder
 import com.melanoxy.noteelus.data.vault.OpenedNote
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -35,25 +37,25 @@ import kotlin.time.Instant
 // plain items, before it turns plain: no other device takes those for edits made in clear
 internal const val UNSEALING = "unsealing"
 
-private val EPOCH = Instant.fromEpochMilliseconds(0)
+internal val EPOCH = Instant.fromEpochMilliseconds(0)
 
-private val DriveFile.kind: String? get() = appProperties[DRIVE_KIND]
-private val DriveFile.itemUuid: String? get() = appProperties[DRIVE_UUID]
-private val DriveFile.isMarkedDeleted: Boolean get() = appProperties[FOLDER_DELETED] == "1"
-private val DriveFile.isUnsealing: Boolean get() = appProperties[UNSEALING] == "1"
-private val DriveFile.noteFolder: String? get() = appProperties[DRIVE_SEALED_NOTE_FOLDER]?.takeIf { it.isNotEmpty() }
-private val DriveFile.editedMillis: Long get() = appProperties[NOTE_EDITED_AT]?.toLongOrNull() ?: modifiedTime.toEpochMilliseconds()
+internal val DriveFile.kind: String? get() = appProperties[DRIVE_KIND]
+internal val DriveFile.itemUuid: String? get() = appProperties[DRIVE_UUID]
+internal val DriveFile.isMarkedDeleted: Boolean get() = appProperties[FOLDER_DELETED] == "1"
+internal val DriveFile.isUnsealing: Boolean get() = appProperties[UNSEALING] == "1"
+internal val DriveFile.noteFolder: String? get() = appProperties[DRIVE_SEALED_NOTE_FOLDER]?.takeIf { it.isNotEmpty() }
+internal val DriveFile.editedMillis: Long get() = appProperties[NOTE_EDITED_AT]?.toLongOrNull() ?: modifiedTime.toEpochMilliseconds()
 
-private fun NoteEntity.sha(): String = sha256Hex(sealedNoteFile(checkNotNull(sealedHead), checkNotNull(sealedBody)))
-private fun SealedNoteBytes.sha(): String = sha256Hex(sealedNoteFile(head, body))
-private fun folderSha(head: ByteArray): String = sha256Hex(sealedFolderFile(head))
+internal fun NoteEntity.sha(): String = sha256Hex(sealedNoteFile(checkNotNull(sealedHead), checkNotNull(sealedBody)))
+internal fun SealedNoteBytes.sha(): String = sha256Hex(sealedNoteFile(head, body))
+internal fun folderSha(head: ByteArray): String = sha256Hex(sealedFolderFile(head))
 
 private val NoteEntity.place: NotePlace get() = folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(containerId))
 
 // What the listing holds of the encrypted containers: their folders of « Noteelus », and in each
 // its key file, folders and notes by uuid. Two files of one uuid (a create whose answer was lost,
 // made again): the one sync knows, otherwise the oldest, as the plain pass does
-private class SealedTree(rootId: String, files: List<DriveFile>, knownFolders: Map<String, String?>) {
+internal class SealedTree(rootId: String, files: List<DriveFile>, knownFolders: Map<String, String?>) {
     val byId: Map<String, DriveFile> = files.associateBy { it.id }
     private val children: Map<String, List<DriveFile>> = files.flatMap { file -> file.parents.map { it to file } }.groupBy({ it.first }, { it.second })
 
@@ -114,6 +116,9 @@ internal class SealedDrivePass(
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
 
+    // A crossing of the border made on another device, and the old sealed files of this device's own
+    val crossings = DriveCrossings(drive, database, session, vault) { now() }
+
     // ---- BEFORE THE PLAIN PASS ----
 
     // The containers whose encryption this device removed and whose Drive folder is still sealed, by
@@ -149,6 +154,8 @@ internal class SealedDrivePass(
                 }
             }
         }
+        // What crossed the border on another device: out of both passes until the sealed pass takes it
+        crossings.find(rootId, files, tree, unsealing.values)
         return unsealing
     }
 
@@ -289,6 +296,15 @@ internal class SealedDrivePass(
             return
         }
         if (mineLeft.isNotEmpty() || hasChangesHere(container, rows)) return
+        // A file sealed here and never up (its upload cut), neither sealed in that folder nor plain in
+        // « Pièces jointes »: the only copy anywhere. It waits for the unlock, which opens it into a
+        // plain file the files' pass sends (the review of K5)
+        val filesHere = vault.sealedFiles?.sealedFileUuids(container.uuid).orEmpty()
+        if (filesHere.isNotEmpty()) {
+            val sealedThere = drive.listSealedFiles().filter { folder.id in it.parents }.mapNotNull { it.appProperties[DRIVE_STORED_NAME] }.toSet()
+            val left = filesHere - sealedThere
+            if (left.isNotEmpty() && (left - drive.listAttachments().mapNotNull { it.appProperties[DRIVE_STORED_NAME]?.substringBefore('.')?.lowercase() }.toSet()).isNotEmpty()) return
+        }
         database.withWriteTransaction {
             val now = dao.container(container.id)?.takeIf { it.isEncrypted } ?: return@withWriteTransaction
             dao.deleteContainerRows(now.id)
@@ -318,7 +334,20 @@ internal class SealedDrivePass(
 
     // ---- AFTER THE PLAIN PASS ----
 
-    suspend fun pass(rootId: String, files: List<DriveFile>, unsealing: Map<String, DriveFile>) {
+    // The files made in this sync, by the plain pass and by this one: on Drive, not in the listing
+    private val made = mutableSetOf<String>()
+
+    // The containers encrypted here that Drive holds under another device's key, by uuid, as the
+    // last whole pass found them: kept out of Drive, and said to the owner
+    val keptOutOfDrive = MutableStateFlow<Set<String>>(emptySet())
+    private val keptOut = mutableSetOf<String>()
+
+    private fun isOnDrive(fileId: String?, tree: SealedTree) = fileId != null && (fileId in tree.byId || fileId in made)
+
+    suspend fun pass(rootId: String, files: List<DriveFile>, unsealing: Map<String, DriveFile>, madeByThePlainPass: Set<String> = emptySet()) {
+        made.clear()
+        made += madeByThePlainPass
+        keptOut.clear()
         var containerRows = dao.sealedSyncRowsOfKind(SEALED_CONTAINER)
         var tree = SealedTree(rootId, files, containerRows.associate { it.uuid to it.fileId })
         val containers = driveDao.allContainers().associateBy { it.uuid }
@@ -343,7 +372,12 @@ internal class SealedDrivePass(
         for ((uuid, folder) in tree.sealedContainers) {
             if (uuid !in containers && containerRows.none { it.uuid == uuid }) importContainer(uuid, folder, tree)
         }
+        // The crossings made on another device, now that the places they go to are here
+        crossings.take(tree)
         for (container in driveDao.allContainers().filter { it.isEncrypted }) syncContainer(container, tree, rootId)
+        // This device's own: the sealed files they left, once their new side is up
+        crossings.finishMine(tree) { isOnDrive(it, tree) }
+        keptOutOfDrive.value = keptOut.toSet()
     }
 
     // A container that came sealed from Drive, with its key file: locked here, its folders and notes
@@ -387,8 +421,9 @@ internal class SealedDrivePass(
             }
             if (!changedThere) drive.delete(folder.id)
         }
-        // Everything remembered of it: its old plain files (gone with the folder or not) included
-        dao.deleteForGoodRows().filter { it.containerUuid == row.uuid }.forEach { deleteForGood(it) }
+        // Everything remembered of it: its old plain files (gone with the folder or not) included. Not
+        // the sealed file a note left when it moved out of it: that one waits for its new side
+        dao.deleteForGoodRows().filter { it.containerUuid == row.uuid && it.kind != DELETE_CROSSED }.forEach { deleteForGood(it) }
         dao.deleteSealedSyncRows(row.uuid)
         dao.deleteSealedConflictsOf(row.uuid)
     }
@@ -430,7 +465,18 @@ internal class SealedDrivePass(
         }
         row = mergeContainer(container, row, folder)
         val open = vault.openContainer(container.uuid)
-        if (open != null) settle(container, open)
+        if (open != null) {
+            // Kept aside by a crossing taken while it is open: sealed as the unlock does
+            crossings.sealWaiting(container, open)
+            settle(container, open)
+        }
+        // Two devices encrypted it each with its own key (§6): the one whose key file Drive got
+        // first wins; this one, the second, stops before it sends anything over the first's
+        if (isASecondEncryption(container, folder, tree)) {
+            secondEncryption(container, folder, tree)
+            keptOut += container.uuid
+            return
+        }
         // (§6, step 1) its key file, then every item, up into its folder
         if (!syncKey(container, folder, tree)) return
         val goneHere = syncFolders(container, folder, tree)
@@ -487,6 +533,40 @@ internal class SealedDrivePass(
         val next = row.copy(name = merged.name, color = merged.color, deleted = merged.deleted)
         if (next != row) dao.upsertSealedSync(next)
         return next
+    }
+
+    // ---- TWO ENCRYPTIONS OF ONE CONTAINER ----
+
+    // The oldest key file in its folder is not this device's and wraps another key: two devices
+    // encrypted the container within one sync of each other (§6 says it cannot happen once the
+    // sync-first rule holds; a network cut between the sync and the encryption is enough). A key file
+    // this device sent or took is known by its row and costs no download
+    private suspend fun isASecondEncryption(container: ContainerEntity, folder: DriveFile, tree: SealedTree): Boolean {
+        val first = firstKeyFile(folder, tree) ?: return false
+        if (dao.sealedSyncRow(SEALED_KEY, container.uuid)?.fileId == first.id) return false
+        val local = dao.key(container.uuid)?.keyFile ?: return false
+        return vault.wrapTheSameKey(local, drive.download(first.id)) == false
+    }
+
+    private fun firstKeyFile(folder: DriveFile, tree: SealedTree): DriveFile? =
+        tree.childrenOf(folder.id).filter { it.kind == DRIVE_KIND_CONTAINER_KEY }.minWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+
+    // The second encryption: nothing of it goes into that folder, and what it sent there goes (its
+    // key file and its sealed items, by its rows), so that no device takes them for the first's. Its
+    // container stays here as it is, sealed under its own key, opened by its own password, out of
+    // Drive until the owner chooses what becomes of it (docs/design/encrypted-containers.md,
+    // « Decided while building the crossing on Drive »). Drive's key file is never taken for it:
+    // under the first's key it would hide every note sealed here
+    private suspend fun secondEncryption(container: ContainerEntity, folder: DriveFile, tree: SealedTree) {
+        val first = firstKeyFile(folder, tree)
+        for (row in dao.sealedSyncRows(container.uuid)) {
+            if (row.kind == SEALED_CONTAINER || row.isOldPlainFile) continue
+            val fileId = row.fileId ?: continue
+            if (fileId == first?.id) continue
+            if (tree.byId[fileId]?.parents?.contains(folder.id) == true) drive.delete(fileId)
+            dao.deleteSealedSyncRow(row.kind, row.uuid)
+        }
+        dao.key(container.uuid)?.takeIf { it.driveKeyFile != null }?.let { dao.setDriveKeyFile(container.uuid, null) }
     }
 
     // ---- THE KEY FILE ----
@@ -566,7 +646,7 @@ internal class SealedDrivePass(
         val goneHere = mutableSetOf<String>()
         for (uuid in locals.keys + rows.keys + onDrive.keys) {
             val local = locals[uuid]
-            if (local?.waitsForSeal == true) continue
+            if (local?.waitsForSeal == true || uuid in crossings.waitingFolders) continue
             val row = rows[uuid]
             val remote = onDrive[uuid]
             val base = row?.takeIf { !it.isOldPlainFile && it.fileId != null }
@@ -609,6 +689,7 @@ internal class SealedDrivePass(
         val head = checkNotNull(local.sealedHead)
         val deleted = local.deletedAt != null
         val file = drive.createFile("${local.uuid}$SEALED_FOLDER_EXTENSION", folder.id, folderProperties(local.uuid, deleted), sealedFolderFile(head), SEALED_MIME_TYPE)
+        made += file.id
         saveRow(SealedSyncEntity(local.uuid, SEALED_FOLDER, container.uuid, fileId = file.id, revision = file.revision, bytesSha256 = folderSha(head), deleted = deleted))
     }
 
@@ -692,8 +773,8 @@ internal class SealedDrivePass(
         val uuidOfFolder = dao.foldersOfContainer(container.id).associate { it.id to it.uuid }
         val conflicts = dao.sealedConflicts().map { it.noteUuid }.toSet()
         for (uuid in locals.keys + rows.keys + onDrive.keys) {
-            // Left alone until the owner chose, the container open
-            if (uuid in conflicts) continue
+            // Left alone until the owner chose, the container open; a crossing made elsewhere that waits too
+            if (uuid in conflicts || uuid in crossings.waitingNotes) continue
             val local = locals[uuid]
             if (local?.waitsForSeal == true) continue
             syncNote(container, folder, uuid, local, local?.folderId?.let { uuidOfFolder[it] }, rows[uuid], onDrive[uuid])
@@ -785,6 +866,7 @@ internal class SealedDrivePass(
             mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_NOTE, DRIVE_UUID to local.uuid, DRIVE_SEALED_NOTE_FOLDER to parent.orEmpty()),
             sealedNoteFile(checkNotNull(local.sealedHead), checkNotNull(local.sealedBody)), SEALED_MIME_TYPE,
         )
+        made += file.id
         val sha = local.sha()
         saveRow(SealedSyncEntity(local.uuid, SEALED_NOTE, container.uuid, parent, file.id, file.revision, sha, deleted = false))
         if (deleted) {
@@ -795,9 +877,13 @@ internal class SealedDrivePass(
 
     // A note that came sealed from Drive. One whose folder is not here yet waits for it
     private suspend fun importNote(container: ContainerEntity, uuid: String, remote: DriveFile) {
-        // Elsewhere here: a border crossing, lot K4's
+        // Elsewhere here: a border crossing, this device's (its old file goes) or another's (taken
+        // once its own side's file is gone)
         if (dao.noteByUuid(uuid) != null) return
-        val place = placeIn(container, remote.noteFolder) ?: return
+        // In a folder that moved out of this container here meanwhile: at its root
+        val place = placeIn(container, remote.noteFolder)
+            ?: remote.noteFolder?.takeIf { dao.folderByUuid(it) != null && it !in crossings.waitingFolders }?.let { NotePlace.Container(container.id) }
+            ?: return
         val bytes = sealedNoteOf(drive.download(remote.id)) ?: return
         dao.insertNote(
             NoteEntity(
@@ -952,52 +1038,80 @@ internal class SealedDrivePass(
     // device last synced it (another device edited it in clear before it learned of the
     // encryption) is taken in first, the container open: an edit when the sealed note is still the
     // text it was, a conflict otherwise; one of a new uuid becomes a new sealed note. Locked, those
-    // wait; the others go at once
+    // wait; the others go at once.
+    // The same for what was moved into it here (the border, §6 « A border crossing »): the old plain
+    // file of a note, wherever it is on Drive, and the old plain folder of a folder with all it holds
+    // (a note another device made in it in clear meanwhile becomes a sealed note). Such a folder goes
+    // whole or waits whole: another device sees it go with all its notes at once, never by halves
     private suspend fun cleanUp(container: ContainerEntity, folder: DriveFile, tree: SealedTree, open: OpenContainer?) {
-        val deletions = dao.deleteForGoodRows().filter { it.containerUuid == container.uuid }
-        val byFile = deletions.associateBy { it.fileId }
+        val deletions = dao.deleteForGoodRows().filter { it.containerUuid == container.uuid && it.kind != DELETE_SEALED && it.kind != DELETE_CROSSED }
         val recreated = tree.plainContainers[container.uuid].orEmpty().filter { it.id != folder.id }
         val roots = listOf(folder) + recreated
         val items = roots.flatMap { tree.plainUnder(it.id) }
+        val ownIds = items.map { it.id }.toSet() + roots.map { it.id }
+        // Moved in here: the old plain folders, elsewhere on Drive, and what they hold
+        val crossedFolders = deletions.filter { it.kind == DELETE_PLAIN_FOLDER }.mapNotNull { tree.byId[it.fileId] }
+            .filter { it.kind == DRIVE_KIND_FOLDER && it.id !in ownIds }.distinctBy { it.id }
+        val crossedItems = crossedFolders.flatMap { tree.plainUnder(it.id) }.filter { it.kind == DRIVE_KIND_NOTE }.distinctBy { it.id }
+        val crossedIds = crossedItems.map { it.id }.toSet() + crossedFolders.map { it.id }
+        // and the old plain files of single notes. One moved out again since is the plain pass's: it
+        // meets that file by its uuid
+        val crossedNotes = mutableListOf<DriveFile>()
+        for (deletion in deletions.filter { it.kind == DELETE_PLAIN_NOTE }) {
+            val file = tree.byId[deletion.fileId]?.takeIf { it.kind == DRIVE_KIND_NOTE && it.id !in ownIds && it.id !in crossedIds } ?: continue
+            val local = deletion.uuid?.let { dao.noteByUuid(it) }
+            if (local != null && local.sealedHead == null && !local.waitsForSeal) dao.deleteDeleteForGood(deletion.fileId) else crossedNotes += file
+        }
+        val byFile = dao.deleteForGoodRows().filter { it.containerUuid == container.uuid && it.kind != DELETE_SEALED && it.kind != DELETE_CROSSED }.associateBy { it.fileId }
         val plainFolders = items.filter { it.kind == DRIVE_KIND_FOLDER }
-        val plainNotes = items.filter { it.kind == DRIVE_KIND_NOTE }
+        val plainNotes = items.filter { it.kind == DRIVE_KIND_NOTE } + crossedItems + crossedNotes
         // Their folders first, so that the notes taken in have their place
         if (open != null) plainFolders.forEach { takeInFolder(container, it, open) }
         // A plain file never goes while its note is only here: kept aside, or not up sealed yet. It
         // may be the one copy of that note anywhere but this device
-        val upHere = dao.sealedSyncRows(container.uuid).filter { it.kind == SEALED_NOTE && !it.isOldPlainFile && it.fileId != null }.map { it.uuid }.toSet()
         val keptAside = dao.notesOfContainer(container.id).filter { it.waitsForSeal }.map { it.uuid }.toSet()
-        suspend fun mayGo(uuid: String?) = uuid == null || (uuid !in keptAside && (uuid in upHere || dao.noteByUuid(uuid) == null))
+        // Its sealed file on Drive now (in the listing, or made in this sync), read again after a take-in
+        suspend fun isUp(uuid: String) = dao.sealedSyncRow(SEALED_NOTE, uuid)?.let { it.containerUuid == container.uuid && !it.isOldPlainFile && isOnDrive(it.fileId, tree) } == true
+        suspend fun mayGo(uuid: String?) = uuid == null || (uuid !in keptAside && (isUp(uuid) || dao.noteByUuid(uuid) == null))
         val waiting = mutableSetOf<String>() // Drive folders that still hold a note to take in
         val done = mutableListOf<DriveFile>()
         for (note in plainNotes) {
             val deletion = byFile[note.id]
             val asLastSynced = deletion != null && isAsLastSynced(deletion, note) && mayGo(deletion.uuid)
-            if (asLastSynced || (open != null && takeInNote(container, folder, note, deletion, tree, open))) done += note
+            val takenIn = !asLastSynced && open != null && takeInNote(container, folder, note, deletion, tree, open) && mayGo(note.itemUuid)
+            if (asLastSynced || takenIn) done += note
             else waiting += note.parents
         }
         // A folder in which nothing waits goes whole: Drive deletes what it holds with it, its notes
         // and their revisions, in one call. The notes directly in the container's folder one by one
         fun holdsWaiting(id: String): Boolean = id in waiting || plainFolders.any { id in it.parents && holdsWaiting(it.id) }
-        val whole = (plainFolders + recreated).filter { !holdsWaiting(it.id) }.map { it.id }.toSet()
+        val wholes = plainFolders + recreated + crossedFolders
+        val whole = wholes.filter { !holdsWaiting(it.id) }.map { it.id }.toSet()
         fun goesAlong(file: DriveFile) = file.parents.any { it in whole }
         val gone = mutableSetOf<String>()
-        for (plain in plainFolders + recreated) {
+        for (plain in wholes) {
             if (plain.id !in whole) continue
             if (!goesAlong(plain)) drive.delete(plain.id)
             gone += plain.id
         }
         for (note in done) {
+            // One by one out of a folder that waits, one moved in too: a note of it that waits (a
+            // clear edit to take in while locked, a conflict the owner has not chosen) no longer
+            // keeps the folder's other notes in clear on Drive. Another device then holds such a note
+            // out of both passes until the folder itself goes (DriveCrossings: its place is not there)
             if (!goesAlong(note)) drive.delete(note.id)
             gone += note.id
         }
         gone.forEach { id -> byFile[id]?.let { dao.deleteDeleteForGood(it.fileId) } }
+        val seenHere = plainNotes.map { it.id }.toSet() + crossedIds
         // What else it remembers: files no longer under its folder, or gone already
-        for (deletion in deletions) {
-            if (deletion.fileId in gone || deletion.kind == DELETE_SEALED) continue
+        for (deletion in byFile.values) {
+            if (deletion.fileId in gone) continue
             val file = tree.byId[deletion.fileId]
             when {
                 file == null -> dao.deleteDeleteForGood(deletion.fileId)
+                // Waiting above, or with its folder moved in
+                file.id in seenHere -> {}
                 deletion.kind == DELETE_PLAIN_NOTE && !isAsLastSynced(deletion, file) -> {}
                 deletion.kind == DELETE_PLAIN_NOTE && !mayGo(deletion.uuid) -> {}
                 // A folder that still holds a note to take in, or what is in one, waits with it
@@ -1056,7 +1170,12 @@ internal class SealedDrivePass(
             dao.note(id)?.let { createNote(container, sealedFolder, it, place.folderId?.let { folderId -> dao.folder(folderId)?.uuid }) }
             return true
         }
-        // In another place here: a border crossing, lot K4's. Kept aside here: it waits
+        // A plain note here that another device put, on Drive, into a folder this device moved into
+        // the container: it follows the folder when it did not change here since its last sync
+        if (local.sealedHead == null && !local.waitsForSeal && dao.encryptedContainerOfNote(local.id) == null) {
+            return folderUuid != null && followsItsFolder(container, sealedFolder, local, plain, folderUuid, title, text, edited, open)
+        }
+        // In another place here: a border crossing. Kept aside here: it waits
         if (local.waitsForSeal || local.sealedHead == null || dao.encryptedContainerOfNote(local.id)?.uuid != container.uuid) return false
         val mine = open.openNote(uuid, checkNotNull(local.sealedHead), checkNotNull(local.sealedBody)) ?: return false
         if (mine.title == title && mine.text == text) return true
@@ -1082,6 +1201,35 @@ internal class SealedDrivePass(
                 theirs.head, theirs.body, folderUuid, plain.trashed,
             )
         )
+        return true
+    }
+
+    private suspend fun followsItsFolder(
+        container: ContainerEntity, sealedFolder: DriveFile, local: NoteEntity, plain: DriveFile, folderUuid: String, title: String, text: String, edited: Long, open: OpenContainer,
+    ): Boolean {
+        val place = placeIn(container, folderUuid)?.takeIf { it is NotePlace.Folder } ?: return false
+        val base = driveDao.noteSyncRow(local.uuid) ?: return false
+        val hereUuid = local.folderId?.let { dao.folder(it)?.uuid } ?: local.containerId?.let { dao.container(it)?.uuid }
+        if (base.title != local.title || base.content != local.content || base.folderUuid != hereUuid || base.deleted != (local.deletedAt != null)) return false
+        val sealed = open.sealNote(local.uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited))
+        val moved = session.leaveForDrive({ noteId, _ -> noteId == local.id }, { it == local.id }) {
+            database.withWriteTransaction {
+                val now = dao.note(local.id)
+                if (now == null || now.sealedHead != null || now.title != local.title || now.content != local.content || now.folderId != local.folderId ||
+                    now.containerId != local.containerId || now.deletedAt != local.deletedAt) {
+                    false
+                } else {
+                    val deletedAt = if (plain.trashed) now.deletedAt?.toEpochMilliseconds() ?: now() else null
+                    database.borderDao().placeSealedNoteAt(now.id, place.folderId, place.containerId, driveDao.nextNotePosition(place), sealed.head, sealed.body, deletedAt)
+                    dao.deleteNoteSyncRows(listOf(now.uuid))
+                    dao.deleteConflicts(listOf(now.uuid))
+                    true
+                }
+            }
+        }
+        if (!moved) return false
+        vault.compact()
+        dao.note(local.id)?.let { createNote(container, sealedFolder, it, folderUuid) }
         return true
     }
 

@@ -1162,6 +1162,10 @@ class ContainerVault(
     // What a key file says of itself, checked by nothing yet; null where there is no cipher
     fun keyFileFacts(keyFile: String): KeyFileFacts? = cipher?.keyFileFacts(keyFile)
 
+    // Two key files of one container from two encryptions, not two passwords of one: Google Drive's
+    // fallback for two devices that encrypted the same container (§6)
+    fun wrapTheSameKey(one: String, other: String): Boolean? = cipher?.wrapTheSameKey(one, other)
+
     // A key file this version could open: never a damaged one sent to Drive
     fun isWholeKeyFile(keyFile: String): Boolean = keyFileFacts(keyFile) is KeyFileFacts.Whole
 

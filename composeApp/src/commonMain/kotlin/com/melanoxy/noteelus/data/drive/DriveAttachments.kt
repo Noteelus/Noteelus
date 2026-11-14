@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.SealedDao
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.forgetFilesGone
 import com.melanoxy.noteelus.data.services.goneFileNames
@@ -65,6 +66,9 @@ internal class DriveAttachments(
     // The encrypted containers' files (lot K5)
     private val vault: ContainerVault? = null,
     private val sealedDao: SealedDao? = null,
+    // A crossing of the border made elsewhere waits here (a key, a place): a note this device still
+    // holds sealed may be plain on another device, which names the plain copy
+    private val crossingsWait: () -> Boolean = { false },
 ) {
 
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
@@ -87,7 +91,12 @@ internal class DriveAttachments(
         val files = vault?.sealedFiles ?: return
         val sealedDao = sealedDao ?: return
         val encrypted = sealedDao.encryptedContainers().map { it.uuid }.toSet()
+        // Only where this device's key file is the one on Drive (sent or taken, its row says so). A
+        // container another device encrypted first is kept out of Drive here (two encryptions of
+        // one container): its sealed files would go into the other's folder, and the other's come
+        // here, under a key that opens neither
         val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in encrypted && it.fileId != null }
+            .filter { sealedDao.sealedSyncRow(SEALED_KEY, it.uuid)?.fileId != null }
         if (rows.isEmpty()) return
         val onDrive = drive.listSealedFiles()
         // Only once its folder turned sealed: until then a device may still read the plain copy
@@ -110,7 +119,9 @@ internal class DriveAttachments(
             val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
             if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
         }
-        // The plain twins of files sealed on Drive
+        // The plain twins of files sealed on Drive. Not while a crossing waits here: a note moved
+        // out on another device may name one, and that copy is the only one a third device can read
+        if (crossingsWait()) return
         for (plain in drive.listAttachments()) {
             val stored = plain.appProperties[DRIVE_STORED_NAME] ?: continue
             if (stored.substringBefore('.').lowercase() !in sealedOnDrive) continue

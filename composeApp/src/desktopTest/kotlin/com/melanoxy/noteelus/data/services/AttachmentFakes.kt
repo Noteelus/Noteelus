@@ -88,6 +88,9 @@ class FakeVideoPlayer : VideoPlayer {
     // Whether reading a first picture throws, as for a file the device cannot decode
     @Volatile var posterFails = false
 
+    // A first picture drawn by a test, for the pictures it writes for the owner, instead of the plain green
+    @Volatile var posterImage: ImageBitmap? = null
+
     override fun playsItself(name: String) = name.substringAfterLast('.').lowercase() !in opensOutside
 
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster {
@@ -96,7 +99,7 @@ class FakeVideoPlayer : VideoPlayer {
         fails?.let { throw it }
         check(!posterFails) { "The device cannot read this video" }
         val (width, height) = size
-        return VideoPoster(firstPicture(width, height), width, height, 75_000L)
+        return VideoPoster(posterImage ?: firstPicture(width, height), width, height, 75_000L)
     }
 
     // How long a video takes to open, as a large one's
