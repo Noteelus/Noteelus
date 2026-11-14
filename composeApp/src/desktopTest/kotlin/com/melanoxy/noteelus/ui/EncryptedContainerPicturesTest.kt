@@ -45,8 +45,6 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.NoteLink
 import noteelus.composeapp.generated.resources.note_link_picker_confirm
 import noteelus.composeapp.generated.resources.note_link_picker_title
 import com.melanoxy.noteelus.ui.components.items.vault.EncryptProgressBox
-import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
-import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
@@ -354,10 +352,7 @@ class EncryptedContainerPicturesTest {
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.dialog_box_confirm_delete,
             ),
-            // Lot K4's, built here
-            "10-move-out" to moveOutQuestion("Coffre", leaving = 3, moved = 3) {},
-            "10-move-out-some" to moveOutQuestion("Coffre", leaving = 2, moved = 5) {},
-            "10-copy-out" to copyOutQuestion("Coffre") {},
+            // The questions at the border are the exit's dialog since 14 November: k7/, ExitPasswordFlowTest
         )
         for ((name, item) in questions) for ((theme, mode) in themes) {
             val scene = TestScene((800 * scale).toInt(), (600 * scale).toInt(), scale) {
