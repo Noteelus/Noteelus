@@ -74,22 +74,14 @@ internal fun Modifier.noteePictureMove(controls: NoteePictureControls?): Modifie
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val isTouch = down.type == PointerType.Touch
                 if (controls.cropping != null || controls.framing != null || !isTouch && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-                // A long press on the pictures opens no menu at once: a menu open would take the
-                // moves that follow. A right click still opens it
-                controls.menus?.heldDown = down.uptimeMillis
-                // A finger first stays down for a long press: one that moves before scrolls. One
-                // that lifts after it without moving opens the menu of the picture under it
+                // A primary press in a picture never opens an item or section menu on long press
+                controls.menus?.suppressedDown = down.uptimeMillis
+                // A finger first stays down for a long press: one that moves before scrolls, one
+                // that moves after it reorders or moves the block, and one that lifts without moving
+                // opens the large view via NoteePictureTile
                 val moved = if (isTouch) {
                     if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
-                    awaitMoveAfter(down) ?: run {
-                        controls.tileAt(down.position)?.let { index ->
-                            controls.pointed = index
-                            controls.isTapped = true
-                            controls.blocks?.selected = controls.itemKey
-                            controls.openMenu = index
-                        }
-                        return@awaitEachGesture
-                    }
+                    awaitMoveAfter(down) ?: return@awaitEachGesture
                 } else {
                     awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
                 }

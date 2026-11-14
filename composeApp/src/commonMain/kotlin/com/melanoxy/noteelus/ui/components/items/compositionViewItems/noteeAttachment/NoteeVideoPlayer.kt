@@ -129,10 +129,11 @@ internal fun noteeVideoCardMinWidth(): Dp = if (LocalPictureLoads.current != nul
 internal fun NoteeVideoPlayer(
     file: NoteeAttachedFile,
     uiState: NoteeAttachmentUiState,
-    // What a click on its picture does, beside the round mark and the controls: open it large. On a
-    // finger's pane a tap shows the « Agrandir » button instead (or nothing, where the pane's controls
-    // show with the tap), and onOpenLargeForScreenReaders still opens it
+    // A long press on its picture opens it large, beside the round mark and the bar; on a finger's
+    // pane a tap shows the « Agrandir » button where there are no selection controls, and
+    // onOpenLargeForScreenReaders still opens it
     onOpenLarge: (() -> Unit)? = null,
+    onShowOpenButton: (() -> Unit)? = null,
     onOpenLargeForScreenReaders: (() -> Unit)? = onOpenLarge,
     // Hears where its picture is, its bar left out: the pill of its sizes goes by the grip at its corner
     onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
@@ -173,7 +174,11 @@ internal fun NoteeVideoPlayer(
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar)
-                    .noteeClicks(key = onOpenLarge != null, onClick = onOpenLarge?.let { open -> { _ -> open() } })
+                    .noteeLongPress(
+                        key = Pair(onOpenLarge != null, onShowOpenButton != null),
+                        onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
+                        onTap = onShowOpenButton?.let { show -> { _ -> show() } },
+                    )
                     .noteeOpensLargeForAccessibility(onOpenLargeForScreenReaders)
                     .then(if (onPicturePlaced != null) Modifier.onGloballyPositioned(onPicturePlaced) else Modifier),
                 contentAlignment = Alignment.Center

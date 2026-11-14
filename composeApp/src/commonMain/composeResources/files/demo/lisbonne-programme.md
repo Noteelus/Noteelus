@@ -32,7 +32,7 @@ Touchez ↻ dans la boîte : il fait $lisbonne.current.temperature_2m °C à Lis
 
 ![Le tram 28](60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png) ![Les toits de l'Alfama](49920eb6-6357-4d78-baa9-cfd32945879a.png){crop=0,45,55,40} ![Le pont sur le Tage](49920eb6-6357-4d78-baa9-cfd32945879a.png){crop=55,40,45,45}
 
-Et le tram 28 qui passe, en GIF animé : il joue tout seul dans la note. Passez le pointeur dessus, ou touchez-le : son bouton rond le met en pause et le relance (au doigt, « Agrandir » à côté l'ouvre en grand ; à la souris, un clic dessus l'ouvre). Réglages › Apparence › « Animer les GIF » les fige tous sur leur première image.
+Et le tram 28 qui passe, en GIF animé : il joue tout seul dans la note. Passez le pointeur dessus, ou touchez-le : son bouton rond le met en pause et le relance (au doigt, « Agrandir » à côté l'ouvre en grand ; à la souris, un appui long dessus l'ouvre). Réglages › Apparence › « Animer les GIF » les fige tous sur leur première image.
 
 ![Le tram 28 qui passe](f288ffa1-e4a0-45a6-aa4d-5c4a7697478f.gif){w=50% align=center}
 
