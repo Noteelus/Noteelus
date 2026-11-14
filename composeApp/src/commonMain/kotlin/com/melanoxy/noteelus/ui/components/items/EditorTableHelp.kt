@@ -51,6 +51,9 @@ internal data class EditorTableTouchMenu(
     val target: NoteeEditorTableTarget,
 )
 
+// Where the « + » for a row is under its table: in the middle of its width, or under its first column
+internal var ROW_PLUS_IN_THE_MIDDLE = true
+
 internal data class EditorTablePlusLayout(
     val tableStart: Int,
     val tableEnd: Int,
@@ -165,7 +168,12 @@ internal class EditorTableHelp {
             hoveredFieldTableStart = null
             return
         }
+        // The line under a table holds its « + » for a row: the pointer there is still over the table
         val hit = resolveAtPosition(position, rightSlopPx = 28f)?.target?.tableStart
+            ?: layoutProvider()?.takeIf { it.lineCount > 0 }?.let { layout ->
+                val line = layout.getLineForVerticalPosition(position.y)
+                if (line == 0) null else resolveAtPosition(Offset(position.x, layout.getLineTop(line) - 1f), rightSlopPx = 28f)?.target?.tableStart
+            }
         hoveredFieldTableStart = hit
         if (hit != null) {
             lastHoveredTableStart = hit
@@ -349,10 +357,17 @@ internal class EditorTableHelp {
         } else {
             null
         }
-        val rowPos = if (rowFits) {
+        // The « + » for a row sits under the table, in the middle of its width, where the next row will
+        // be, and not beside the one for a column, which it was mistaken for (the owner, 14 November): on
+        // the empty line under the table, or past the note's end. Text right under the table leaves no room
+        val underLine = lastLine + 1
+        val isRoomUnder = lastLine == lastEndLine &&
+            (underLine >= layout.lineCount || layout.getLineEnd(underLine, visibleEnd = true) <= layout.getLineStart(underLine))
+        val rowPos = if (isRoomUnder) {
+            val lineHeight = layout.getLineBottom(lastLine) - layout.getLineTop(lastLine)
             Offset(
-                x = lastRight + gapPx,
-                y = (layout.getLineTop(lastLine) + layout.getLineBottom(lastLine) - sizePx) / 2f,
+                x = if (ROW_PLUS_IN_THE_MIDDLE) (layout.getLineLeft(lastLine) + lastRight - sizePx) / 2f else layout.getLineLeft(lastLine),
+                y = layout.getLineBottom(lastLine) + (lineHeight - sizePx) / 2f,
             )
         } else {
             null
