@@ -168,7 +168,8 @@ fun noteeEditorTableTab(text: String, caret: Int, backward: Boolean = false): No
     }
 }
 
-// Inserts a row below on Enter inside a table, or leaves the table on an empty last body row
+// Inserts a row below on Enter inside a table, or leaves the table on an empty last body row, which
+// becomes an empty line with the caret on the line under it
 fun noteeEditorTableEnter(text: String, caret: Int): NoteeEditorTableChange? {
     val resolved = resolveTarget(text, caret) ?: return null
     val target = resolved.target
@@ -178,8 +179,11 @@ fun noteeEditorTableEnter(text: String, caret: Int): NoteeEditorTableChange? {
         if (row.cells.all { it.text.isEmpty() && it.settings == null }) {
             val lineStart = target.blockStart + row.start
             val lineEnd = tableLineEndAt(text, lineStart)
-            val newText = text.replaceRange(lineStart, lineEnd, "")
-            return NoteeEditorTableChange(newText, lineStart)
+            // The caret leaves on a line of its own with an empty line between it and the table: what is
+            // typed next is a paragraph, not a line stuck under the table's last row
+            val lineEndText = noteeLineEndOf(text)
+            val newText = text.replaceRange(lineStart, lineEnd, lineEndText)
+            return NoteeEditorTableChange(newText, lineStart + lineEndText.length)
         }
     }
     return noteeEditorTableApply(text, caret, NoteeEditorTableAction.InsertRow(below = true), caret)

@@ -51,9 +51,6 @@ internal data class EditorTableTouchMenu(
     val target: NoteeEditorTableTarget,
 )
 
-// Where the « + » for a row is under its table: in the middle of its width, or under its first column
-internal var ROW_PLUS_IN_THE_MIDDLE = true
-
 internal data class EditorTablePlusLayout(
     val tableStart: Int,
     val tableEnd: Int,
@@ -366,7 +363,7 @@ internal class EditorTableHelp {
         val rowPos = if (isRoomUnder) {
             val lineHeight = layout.getLineBottom(lastLine) - layout.getLineTop(lastLine)
             Offset(
-                x = if (ROW_PLUS_IN_THE_MIDDLE) (layout.getLineLeft(lastLine) + lastRight - sizePx) / 2f else layout.getLineLeft(lastLine),
+                x = (layout.getLineLeft(lastLine) + lastRight - sizePx) / 2f,
                 y = layout.getLineBottom(lastLine) + (lineHeight - sizePx) / 2f,
             )
         } else {

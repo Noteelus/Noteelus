@@ -275,9 +275,9 @@ class EditorTableHelpTest {
 
         // Enter on that empty last row leaves the table
         scene.pressKey(Key.Enter)
-        val leftTable = "Avant\n| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n\nAprès"
+        val leftTable = "Avant\n| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n\n\nAprès"
         app.waitForEditorText(leftTable)
-        assertEquals(leftTable.indexOf("\n\nAprès") + 1, app.cursor)
+        assertEquals(leftTable.indexOf("\n\n\nAprès") + 2, app.cursor)
 
         // Undo brings back the empty row cleanly in one step
         app.ui { app.editorViewModel.editorUiState.toolbarItemList.value.first { it.labelResourceId == Res.string.toolbar_undo }.action!!() }
