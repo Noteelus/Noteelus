@@ -350,7 +350,7 @@ ref      = "$" name { "." name | "[" digit {digit} "]" }   (* "." continues only
 idir     = ":" dname label [ attrs ]                        (* the label is required inline *)
 label    = "[" inline "]"        (* same line; balanced [ ] inside; \] escapes; nothing between the name and "[" *)
 attrs    = "{" ws* [ attr { ws+ attr } ] ws* "}"           (* same line; nothing between "]" and "{" inline *)
-image    = "![" text "](" dest ")" [ attrs ]                (* an embed (4.14); a picture reads w, align, crop and rot in its attrs, a video w and align, a sound or a file keeps them and ignores them *)
+image    = "![" text "](" dest ")" [ attrs ]                (* an embed (4.14); a picture reads w, align, crop, rot and ratio in its attrs, a video w and align, a sound or a file keeps them and ignores them *)
 link     = "[" inline "](" dest ")" [ attrs ]               (* no link inside a link; attrs kept and ignored in v1 *)
 dest     = no whitespace, parentheses balanced: a storage name, https://…, mailto:…, later note:<uuid>
 autolink = ( "https://" | "http://" ) { non-ws, not "<" }  (* not right after a letter or digit *)
@@ -743,17 +743,18 @@ header    = hname ":" ws* hvalue                     hname = aletter { aletter |
 - `align`: `left`, `center` or `right`, in any case.
 - `crop`: the left, top, width and height of the part that shows, in percent of the whole picture, four numbers apart by commas, as `10,5,80,90`. The part is not empty and stays inside the picture.
 - `rot`: `90`, `180` or `270`, a quarter turn clockwise each, applied before the crop: the crop is of the turned picture. `0` is the picture as it is.
+- `ratio`: `original`, in any case: the file's own proportions, nothing of it cut but what `crop` says. Added on 13 November 2026, additive: an app that does not know it keeps it and ignores it with the warning dot, and shows the picture as it would without it. No other value reads yet (`ratio=16:9` is kept and ignored, with the dot), so that a fixed shape can come later under the same key. Pinned by the app's tests (NoteePictureTest, NoteeMosaicLayoutTest, PictureLargeViewTest), not yet by numbered cases of section 11.
 - A number is digits, with a point before decimals. Names are compared in any case (4.4); a string value, `w="60%"`, reads as the same text.
 - **Without a key** the picture shows as before: in a frame of 16:9 across the pane, filled from its middle. **With one that reads**, a picture alone on its line shows whole at the proportions of its part, `w` of the pane wide (all of it without `w`), on the side `align` says (the left without it).
 - **What does not read** is kept and ignored, with the warning dot: a key not known (`width=50%`), a value that does not read or is out of range (`w=3%`, `rot=45`, `crop=50,0,60,100`), a name alone (`{w}`), a key written again (the first is read), a `#word` or a `.word`. The keys that read still apply. The order of the keys as written is kept: the app only ever rewrites the one key it changes, or removes the whole `{…}` (« Réinitialiser »).
-- **In a gallery** (4.2), `crop` and `rot` apply to each picture, each filling its tile from the middle of its part; `w` and `align` are read on the first picture and apply to the whole gallery. On another picture they are ignored, without a dot.
+- **In a gallery** (4.2), `crop` and `rot` apply to each picture, each filling its tile from the middle of its part; `w`, `align` and `ratio` are read on the first picture and apply to the whole gallery. On another picture they are ignored, without a dot. Without `ratio` the gallery is a mosaic whose tiles keep shapes between 1:2 and 2:1 and rows between 22 % and 55 % of its width high, so a panorama or a tall screenshot shows its middle. With `ratio=original` it is rows as wide as the gallery, the pictures of a row as high as each other and each as wide as its proportions want (its turn counted, its crop not), two or three to a row (two on a phone), in the note's order: no picture is cut. Reordering a gallery keeps `w`, `align` and `ratio` on whichever picture comes first.
 - **A sound or a file** ignores the group, with the warning dot. **A picture not on this device** shows as such, its keys kept; only a key that does not read gives the dot.
 - **The JPG and PDF exports** draw each picture as the pane does.
 - **Decoding.** A picture is decoded near the size it shows at: its width, or its tile, over the share its crop keeps, never the whole file of a large photo.
 
 **A video** shows as a player: a frame at the video's proportions with its first picture where the device can give one, a play button, the position and the length, and a button that shows it full window. One video or sound plays at a time, and it stops when its note is left. A video is never part of a gallery: it ends the one before it.
 
-- It reads `w` and `align` as a picture alone on its line does. `crop` and `rot` are kept and ignored, with the warning dot, as is any key that does not read.
+- It reads `w` and `align` as a picture alone on its line does. `crop`, `rot` and `ratio` are kept and ignored, with the warning dot, as is any key that does not read: a video always shows whole at its proportions.
 - A video not on this device shows « fichier absent de cet appareil » with the alt text, as a picture does.
 - The JPG and PDF exports draw a video as its first picture, with a play mark and its caption.
 
@@ -948,7 +949,7 @@ The block parser, the inline parser, the pre-pass, the escaping and the fallback
 - block: `:::columns`;
 - fence: `api-post`, `data-csv`, `form-…`.
 
-**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's four keys, a video's two (4.14) and a cell's `bg` (4.11):
+**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's five keys, a video's two (4.14) and a cell's `bg` (4.11):
 - a caption's trailing `{attrs}`;
 - a cell's trailing `{attrs}`, a header's included;
 - `{…}` right after an image or a link.
