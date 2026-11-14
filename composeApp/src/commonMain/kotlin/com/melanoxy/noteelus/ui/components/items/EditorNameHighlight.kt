@@ -30,9 +30,6 @@ private class HighlightedOccurrences(
 // Holds and draws the occurrences of the defined name under the caret in the raw editor.
 // The state is read only in the draw phase so that moving the caret or typing in prose never
 // recomposes the editor field
-// The colour the name under the caret is lit with: the text's
-internal var NAME_HIGHLIGHT_TINT: (com.melanoxy.noteelus.ui.theme.NoteeColors) -> Color = { it.text }
-
 // How strongly the name under the caret is lit where it is used, and where it is defined
 private const val NAME_USE_ALPHA_DARK = 0.14f
 private const val NAME_USE_ALPHA_LIGHT = 0.09f
