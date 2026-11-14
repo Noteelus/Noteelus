@@ -95,8 +95,6 @@ class EditorWideTablesPicturesTest {
             // The results, the editor alone and wide enough for the whole table, and on a phone
             picture("chosen-desktop", 1_240, 400, theme, EditorResultsWay.After, inText) { "→ 9" in it && "État" in it }
             picture("chosen-phone", 360, 640, theme, EditorResultsWay.After, inText) { "→ 25" in it }
-            picture("alternative-desktop", 1_240, 400, theme, EditorResultsWay.InPlace, inReste) { "=prévus - passés" in it && "**25 jours**" in it }
-            picture("alternative-phone", 360, 640, theme, EditorResultsWay.InPlace, inReste) { "**25 jours**" in it }
         }
         assertTrue(File(out, "chosen-desktop-dark.png").length() > 0)
     }

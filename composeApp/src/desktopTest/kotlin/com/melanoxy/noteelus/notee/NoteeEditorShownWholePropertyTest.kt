@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // The note as the editor shows it, with everything at once: tables wider than the editor and
-// scrolled, rows shown as typed (a tab, an emoji, a CJK character), results after their formulas or
-// in their place, identifiers folded. Whatever the note, the width and the scroll, the pads and the
+// scrolled, rows shown as typed (a tab, an emoji, a CJK character), results after their formulas,
+// identifiers folded. Whatever the note, the width and the scroll, the pads and the
 // hidden texts fit together: the editor never falls back to the note as typed, and never fails
 class NoteeEditorShownWholePropertyTest {
 
@@ -45,17 +45,16 @@ class NoteeEditorShownWholePropertyTest {
         append("Après")
     }
 
-    // The results the editor would show for a text: each formula and value, after it or in its
-    // place, and each identifier folded
-    private fun Random.resultsOf(text: String, way: NoteeResultWay): List<NoteeShownResult> {
+    // The results the editor would show for a text: each formula and value, after it, and each
+    // identifier folded
+    private fun Random.resultsOf(text: String): List<NoteeShownResult> {
         val results = ArrayList<NoteeShownResult>()
         for (fold in noteeFoldsOf(text, { null }, words)) results += NoteeShownResult(fold.start, fold.end, fold.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold)
         for (match in Regex("=a \\+ b|\\$\\{a \\+ [b1]\\}").findAll(text)) {
             val isCell = match.value.startsWith("=")
             val isError = nextInt(5) == 0
             val value = if (isError) "#NOM?" else nextInt(100_000).toString()
-            results += if (way == NoteeResultWay.After) NoteeShownResult(match.range.first, match.range.last + 1, " → $value", isError, isBefore = !isCell, way = way)
-            else NoteeShownResult(match.range.first, match.range.last + 1, value, isError, isBefore = false, way = if (nextInt(6) == 0) NoteeResultWay.Room else way)
+            results += NoteeShownResult(match.range.first, match.range.last + 1, " → $value", isError, isBefore = !isCell, way = NoteeResultWay.After)
         }
         return results.sortedBy { it.start }
     }
@@ -84,8 +83,8 @@ class NoteeEditorShownWholePropertyTest {
         val uuid = "9b1c0e52-7d3a-4f61-a2c8-5e0f3b7d9a14"
         val text = "Avant\n\n| Lot | Reste | Photo | Remarque |\n|---|---|---|---|\n| Façade | \t=a + b | ![façade]($uuid.jpg) | une remarque très longue, qui dépasse de loin la largeur de cet éditeur |\n| Toit | =a + b | | zinc |\n\nAprès"
         val random = Random(1)
-        for (way in listOf(NoteeResultWay.After, NoteeResultWay.InPlace)) for (columns in 12..120 step 3) for (scroll in listOf(0, 7, 40, 500)) {
-            check("$way", text, columns, random.resultsOf(text, way), scroll)
+        for (columns in 12..120 step 3) for (scroll in listOf(0, 7, 40, 500)) {
+            check("a tab", text, columns, random.resultsOf(text), scroll)
         }
     }
 
@@ -94,8 +93,7 @@ class NoteeEditorShownWholePropertyTest {
         val random = Random(20261114)
         repeat(400) { round ->
             val text = random.note()
-            val way = if (random.nextBoolean()) NoteeResultWay.After else NoteeResultWay.InPlace
-            val results = random.resultsOf(text, way)
+            val results = random.resultsOf(text)
             repeat(6) { check("round $round", text, 8 + random.nextInt(110), results, random.nextInt(160)) }
         }
     }

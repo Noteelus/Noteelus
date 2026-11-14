@@ -377,7 +377,7 @@ fun noteeAlignedTableOf(table: String, widthOf: NoteeCharacterWidth? = null, res
                 cell.pads(widths[column], alignments[column]).forEach { pads.add(it) }
                 for (result in cell.shownResults) {
                     if (result.way.hidesItsSource) hidden += NoteeHiddenText(result.start, result.end, landsAt = result.end)
-                    if (result.way != NoteeResultWay.Room) pads.addResult(result.end, result.text, result.isError, result.isBefore)
+                    pads.addResult(result.end, result.text, result.isError, result.isBefore)
                 }
             }
         }
@@ -387,10 +387,9 @@ fun noteeAlignedTableOf(table: String, widthOf: NoteeCharacterWidth? = null, res
     return NoteeAlignedTable(pads.build(), 1 + widths.sumOf { it + 1 }, hidden, results.filter { it !in shown })
 }
 
-// How the editor shows a formula's result: after it, in its place, or not while the caret is in it,
-// the room of the result kept in its column (the way in place, the caret in the formula). Fold: an
-// identifier folded, shown in its place whatever the caret does, its column as wide as what shows
-enum class NoteeResultWay(val hidesItsSource: Boolean) { After(false), InPlace(true), Room(false), Fold(true) }
+// How the editor shows a formula's result: after it. Fold: an identifier folded, its name shown in
+// its place whatever the caret does, its column as wide as what shows
+enum class NoteeResultWay(val hidesItsSource: Boolean) { After(false), Fold(true) }
 
 // A formula's result as a table shows it, in the table's offsets: start and end are the formula's
 // source, the result drawn at its end. isBefore: drawn before the caret at its end, as for ${…},
@@ -465,7 +464,7 @@ private class AlignedCell(
     // The columns the cell shows: its text, its results, a space on each side; a |---| cell as it is
     private val shownWidth: Int get() = if (isDelimiter) coreWidth else coreWidth + shownExtra + 2
 
-    // The columns its column keeps for it: as many, or more for a result in place of its formula
+    // The columns its column keeps for it
     val roomWidth: Int get() = if (isDelimiter) coreWidth else coreWidth + roomExtra + 2
 
     // The results whose formula is in the cell's text. One of a width that cannot be told is not shown
@@ -476,9 +475,7 @@ private class AlignedCell(
             val sourceWidth = noteeDisplayWidth(table, result.start, result.end, widthOf) ?: continue
             when (result.way) {
                 NoteeResultWay.After -> { shownExtra += resultWidth; roomExtra += resultWidth }
-                NoteeResultWay.InPlace -> { shownExtra += resultWidth - sourceWidth; roomExtra += maxOf(0, resultWidth - sourceWidth) }
                 NoteeResultWay.Fold -> { shownExtra += resultWidth - sourceWidth; roomExtra += resultWidth - sourceWidth }
-                NoteeResultWay.Room -> roomExtra += maxOf(0, resultWidth - sourceWidth)
             }
             shownResults += result
         }
@@ -786,11 +783,10 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
             for (pad in shownTable.pads) pads += NoteeShownPad(table.start + pad.at, pad.before, pad.after, pad.marks)
             for (cut in shownTable.hidden) hidden += NoteeHiddenText(table.start + cut.from, table.start + cut.to, table.start + cut.landsAt)
         }
-        // The results outside the tables lined up: after their formula, or in its place
+        // The results outside the tables lined up, after their formula, and the names of the folds
         if (layout.loose.isNotEmpty()) {
             val loose = NoteePadsBuilder()
             for (result in layout.loose) {
-                if (result.way == NoteeResultWay.Room) continue
                 if (result.way.hidesItsSource) hidden += NoteeHiddenText(result.start, result.end, landsAt = result.end)
                 loose.addResult(result.end, result.text, result.isError, result.isBefore)
             }

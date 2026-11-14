@@ -24,9 +24,7 @@ import com.melanoxy.noteelus.notee.NoteeFold
 import com.melanoxy.noteelus.notee.NoteeFoldWords
 import com.melanoxy.noteelus.notee.noteeFoldsOf
 import androidx.compose.ui.text.input.TextFieldValue
-import com.melanoxy.noteelus.ui.components.items.EditorFoldWay
 import com.melanoxy.noteelus.ui.components.items.EditorFolds
-import com.melanoxy.noteelus.ui.components.items.EditorResultsWay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -124,7 +122,7 @@ class EditorKeepsTheNoteWholeTest {
         delay(12)
     }
 
-    private suspend fun open(width: Int = 640, foldWay: EditorFoldWay = EditorFoldWay.Names, resultsWay: EditorResultsWay = EditorResultsWay.After): TestScene {
+    private suspend fun open(width: Int = 640): TestScene {
         val scene = TestScene(width = width) {
             CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(width.dp, 600.dp), LocalClipboard provides clipboard) {
                 EditorScreen(
@@ -133,8 +131,6 @@ class EditorKeepsTheNoteWholeTest {
                     onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed,
                     editorResults = app.compositionViewModel.editorResultsStateFlow,
                     fileNames = names,
-                    foldWay = foldWay,
-                    resultsWay = resultsWay,
                 )
             }
         }.also { screen = it }
@@ -144,7 +140,7 @@ class EditorKeepsTheNoteWholeTest {
         scene.requestFocus { it.config.getOrNull(SemanticsProperties.EditableText) != null }
         app.waitUntil("the identifiers fold and the results show") {
             scene.renderFrame()
-            runCatching { scene.shownText() }.getOrNull()?.let { shown -> ids.none { it in shown } && (if (resultsWay == EditorResultsWay.After) "→ 25" in shown else "Total : 25 jours" in shown) } == true
+            runCatching { scene.shownText() }.getOrNull()?.let { shown -> ids.none { it in shown } && "→ 25" in shown } == true
         }
         // The editor's width settles in its first frames, and the tables are cut to it
         scene.frames(6)
@@ -160,7 +156,7 @@ class EditorKeepsTheNoteWholeTest {
             problems += "a piece of an identifier, « ${id.substring(index, index + 6)} »"
             break
         }
-        for (shown in listOf("concert.mp4", "image.jpg", "vidéo.mp4", "→", "…")) if (shown in rest) problems += "« $shown », which the editor only shows"
+        for (shown in listOf("concert.mp4", "image.jpg", "vidéo.mp4", "→")) if (shown in rest) problems += "« $shown », which the editor only shows"
         return problems
     }
 
@@ -232,10 +228,6 @@ class EditorKeepsTheNoteWholeTest {
     @Test
     fun keysNextToAnIdentifierAndAResult() = runBlocking { keys(open()) }
 
-    // The same with the ways the owner has not chosen: the result in place of its formula, the
-    // identifiers shortened
-    @Test
-    fun keysNextToAnIdentifierAndAResultTheOtherWays() = runBlocking { keys(open(foldWay = EditorFoldWay.Short, resultsWay = EditorResultsWay.InPlace)) }
 
     private suspend fun keys(scene: TestScene) {
         val folds = foldsOf(note)
@@ -535,7 +527,7 @@ class EditorKeepsTheNoteWholeTest {
     // identifier, and a composed text that would cut one is not let through
     @Test
     fun aKeyboardComposingAWordNeverCutsAnIdentifier() {
-        val folds = EditorFolds({ null }, NoteeFoldWords("image", "vidéo", "son", "fichier"), EditorFoldWay.Names)
+        val folds = EditorFolds({ null }, NoteeFoldWords("image", "vidéo", "son", "fichier"))
         val text = "::note[x]{suivi=$link} et\n![oui]($video.mp4)"
         val linkFold = folds.of(text)[0]
         val fileFold = folds.of(text)[1]
