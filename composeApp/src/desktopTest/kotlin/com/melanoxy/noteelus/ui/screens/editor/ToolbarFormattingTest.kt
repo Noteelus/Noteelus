@@ -239,7 +239,7 @@ class ToolbarFormattingTest {
         openNote("see the site")
         selectInTheField(TextRange(8, 12))
 
-        screen.clickOn { it.isLabelled("More options") }
+        screen.clickOn { it.isLabelled("Plus d'options") }
         clickMenuEntry(Res.string.toolbar_link)
         typeTheAddress("example.com")
 
@@ -255,7 +255,7 @@ class ToolbarFormattingTest {
         openNote("alpha beta gamma")
         selectInTheField(TextRange(6, 16))
 
-        screen.clickOn { it.isLabelled("More options") }
+        screen.clickOn { it.isLabelled("Plus d'options") }
         clickMenuEntry(Res.string.toolbar_text_color)
         clickMenuEntry(Res.string.toolbar_color_red)
 

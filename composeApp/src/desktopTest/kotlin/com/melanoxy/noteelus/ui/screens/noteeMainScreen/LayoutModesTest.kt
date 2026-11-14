@@ -164,7 +164,7 @@ class LayoutModesTest {
         scene.waitForTheScreenOf(LayoutMode.Advanced)
         showTheAnimationsToTheEnd()
 
-        scene.clickOn(withDescription("MENU"))
+        scene.clickOn(withDescription("Ouvrir ou fermer l'explorateur"))
         app.waitUntil("the explorer's panel is kept open", 1_000) { keptLayout().isExplorerOpen }
         showTheAnimationsToTheEnd()
         assertTrue(scene.showsTheExplorer())
@@ -210,7 +210,7 @@ class LayoutModesTest {
         val scene = launchOnTheNote()
         scene.waitForTheScreenOf(LayoutMode.Advanced)
         val paneLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
-        val tabBarLayoutButton = withDescription("MAXIMIZE_MINIMIZE")
+        val tabBarLayoutButton = withDescription("Agrandir ou réduire")
 
         suspend fun go(to: LayoutMode, by: () -> Unit) {
             showTheAnimationsToTheEnd()
@@ -257,8 +257,8 @@ class LayoutModesTest {
         val fold = getString(Res.string.window_control_button_collapse_composition_screen)
         val alone = getString(Res.string.window_control_button_maximize_minimize_composition_screen)
         val before = mapOf(
-            LayoutMode.Advanced to listOf("MAXIMIZE_MINIMIZE", fold, alone),
-            LayoutMode.Minimal to listOf("MAXIMIZE_MINIMIZE"),
+            LayoutMode.Advanced to listOf("Agrandir ou réduire", fold, alone),
+            LayoutMode.Minimal to listOf("Agrandir ou réduire"),
             LayoutMode.Rendered to listOf(alone),
         )
         for ((shown, controls) in before) {
@@ -311,7 +311,7 @@ class LayoutModesTest {
             val scene = launchOnTheNote()
             val lockTitle = getString(Res.string.lock_title)
             val paneLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
-            val tabBarLayoutButton = withDescription("MAXIMIZE_MINIMIZE")
+            val tabBarLayoutButton = withDescription("Agrandir ou réduire")
 
             suspend fun lockAndUnlockIn(shown: LayoutMode) {
                 app.ui { app.noteeManager.setLayoutMode(shown) }
