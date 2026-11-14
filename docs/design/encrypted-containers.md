@@ -741,3 +741,8 @@ A hostile reading of the lot, `main` of 13 November evening merged in first, the
 - After a race, a later move of the winner loses to the loser's stale file (point 1): the place of the note is the loser's, with a conflict. Medium-low.
 - A folder moved by two devices to two different containers at once (the builder's): its notes follow the first, the folder may wait.
 - The sealed copy of a file comes back down once after a move out or between (§6's rule, a large video twice on the wire); a real Drive (`files.delete` of a folder with what it holds, `createdTime`); the emulator.
+
+## What the review of the files of the notes changed, 14 November
+
+(`docs/design/note-files.md`, « What the review changed ».) K4's rule « a container that may name a plain file it has no sealed copy of says so on the disk (`files.left`) » was true of this device's own saves only. **Google Drive's pass now says it too, before it writes a sealed note** (`ContainerVault.sealedNotesCome`: the hand-off of an encryption made elsewhere, a note or an edit come sealed, a plain note taken in, a crossing in or between): until the container's next unlock, whose files' job seals what its notes name, `plainCopyMayGo` is false for every plain file it has no sealed copy of. A plain copy moved into another container meanwhile therefore stays in clear on this device until that unlock: the price of never deleting the only copy a sealed note may have. The unlock's clean-up of the sealed files (`sweepSealedFiles`) and what Drive does with them (its Corbeille, once, only while the container is open) are in the files' design.
+

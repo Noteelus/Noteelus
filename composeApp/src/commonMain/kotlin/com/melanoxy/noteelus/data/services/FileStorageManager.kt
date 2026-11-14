@@ -3,6 +3,10 @@ package com.melanoxy.noteelus.data.services
 import com.melanoxy.noteelus.utils.randomUUID
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.toByteArray
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.Path.Companion.toPath
 
 private val PLAIN_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 private val PLAIN_FILE_NAME = Regex("[A-Za-z0-9._-]+")
@@ -32,6 +36,18 @@ interface FileStorageManager {
     }
     suspend fun deleteFile(filePath: String): Boolean
     suspend fun fileExists(filePath: String): Boolean
+    // The files of the storage folder by name, with their sizes, folders left out: where a file
+    // being added looks for one of its size, and what the launch's clean-up looks over
+    // (docs/design/note-files.md). One listing and one size per file, nothing read
+    suspend fun storedFileSizes(): Map<String, Long> = withContext(Dispatchers.Default) {
+        val folder = getStoragePath().toPath()
+        val system = FileSystem.SYSTEM
+        if (!system.exists(folder)) return@withContext emptyMap()
+        system.list(folder).mapNotNull { path ->
+            val metadata = system.metadataOrNull(path) ?: return@mapNotNull null
+            if (!metadata.isRegularFile) null else path.name to (metadata.size ?: return@mapNotNull null)
+        }.toMap()
+    }
     // Called while the app is crashing, see CrashNet
     fun appendToCrashLog(entry: String)
 }
@@ -42,8 +58,14 @@ class WrongSizeException(expected: Long, got: Long) : Exception("expected $expec
 // A random name, so that two files never share one, with nothing of the original name but a plain
 // extension, so that no name can lead out of the storage folder
 internal fun storageFileName(fileName: String): String {
+    val extension = storedExtensionOf(fileName)
+    return if (extension.isNotEmpty()) "$randomUUID.$extension" else randomUUID
+}
+
+// The extension a file of this name is stored with, "" when it has none or one that is not plain
+internal fun storedExtensionOf(fileName: String): String {
     val extension = fileName.substringAfterLast('.', "")
-    return if (PLAIN_EXTENSION.matches(extension)) "$randomUUID.$extension" else randomUUID
+    return if (PLAIN_EXTENSION.matches(extension)) extension else ""
 }
 
 // Refuses any name that could lead out of the storage folder or is not a plain file name

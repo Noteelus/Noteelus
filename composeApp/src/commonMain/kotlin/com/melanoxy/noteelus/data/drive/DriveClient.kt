@@ -189,6 +189,12 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = false")
     }
 
+    // Those in Drive's own Corbeille, where a file no note named any more on a device went
+    // (docs/design/note-files.md): one a device still wants is taken back from there
+    suspend fun listTrashedAttachments(): List<DriveFile> {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = true").filter { it.trashed }
+    }
+
     suspend fun createFolder(name: String, parentId: String?, appProperties: Map<String, String>): DriveFile {
         val metadata = metadata(name, appProperties) {
             put("mimeType", FOLDER_MIME_TYPE)
