@@ -77,5 +77,13 @@ data class CompositionUiState(
 // An empty paragraph shown right after or right before the item anchorKey, not in the note yet
 class PlacedParagraph(val anchorKey: String, val after: Boolean, val item: CompositionItem.Text)
 
-// A build of the pane: its note, its text, and the range of the text each item of the pane shows
-class PaneBuiltText(val bufferId: Long, val text: String, val rangeOf: (itemKey: String) -> IntRange?)
+// A build of the pane: its note, its text, and the range of the text each item of the pane shows.
+// noteId: null for a draft. byHistory: the note was reached by Précédent or Suivant, and is shown where
+// it was left
+class PaneBuiltText(
+    val bufferId: Long,
+    val text: String,
+    val noteId: Long? = null,
+    val byHistory: Boolean = false,
+    val rangeOf: (itemKey: String) -> IntRange?,
+)

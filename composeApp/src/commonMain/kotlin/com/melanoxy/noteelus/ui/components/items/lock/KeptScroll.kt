@@ -31,7 +31,38 @@ class KeptScroll {
     fun clear() {
         if (!isShowingThePaneAlone) kept.clear()
     }
+
+    // Where the rendered pane was scrolled in each note it showed lately, for Précédent and Suivant to
+    // come back to a note where it was left. The oldest are forgotten past NOTES_KEPT. Kept in memory
+    // only, over everything: unlike the above, it is not for the lock but for the back and forth
+    // between notes
+    class NoteScroll(
+        // The item at the top of the pane, by its rank of its kind in the note (the key without the
+        // build's number: a note opened again is another build), how far its top is above the pane's,
+        // and its index in the list, for a note changed since
+        val itemSuffix: String?,
+        val offset: Int,
+        val index: Int,
+    )
+
+    private val ofNotes = LinkedHashMap<Long, NoteScroll>()
+
+    fun keepNote(noteId: Long, scroll: NoteScroll) {
+        // Put last: the least recently scrolled goes first
+        ofNotes.remove(noteId)
+        ofNotes[noteId] = scroll
+        while (ofNotes.size > NOTES_KEPT) ofNotes.remove(ofNotes.keys.first())
+    }
+
+    fun noteScroll(noteId: Long): NoteScroll? = ofNotes[noteId]
+
+    // A note that is gone, or locked away, has nothing to come back to
+    fun forgetNote(noteId: Long) {
+        ofNotes.remove(noteId)
+    }
 }
+
+private const val NOTES_KEPT = 50
 
 // The default keeps nothing: a screen outside App (a test of one screen) is never locked
 val LocalKeptScroll = compositionLocalOf { KeptScroll() }
