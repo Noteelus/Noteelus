@@ -127,12 +127,24 @@ fun NoteeAttachment(
             NoteeAttachmentKind.Video -> uiState.files.forEachIndexed { index, file ->
                 val shown = if (index == 0) controls else null
                 val minWidth = noteeVideoCardMinWidth()
+                // A click on its picture opens it large; on a finger's pane a tap shows the controls,
+                // « Agrandir » among them (or, with none to select, shows « Agrandir » for a moment)
+                val open = opens?.let { open -> { open(index) } }
+                val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
+                val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
                 Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
                     NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
                         NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                            NoteeVideoPlayer(file = file, uiState = uiState, onOpenLarge = opens?.let { open -> { open(index) } }, onPicturePlaced = shown?.let { c -> { coordinates -> c.videoPicture = coordinates } }) {
+                            NoteeVideoPlayer(
+                                file = file,
+                                uiState = uiState,
+                                onOpenLarge = if (byButton) tap?.let { t -> { t.taps++ } } else open,
+                                onOpenLargeForScreenReaders = open,
+                                onPicturePlaced = shown?.let { c -> { coordinates -> c.videoPicture = coordinates } },
+                            ) {
                                 NoteePictureMenuButton(shown, file, index)
                                 NoteePictureGripControl(shown, minWidth = minWidth)
+                                if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
                             }
                         }
                     }

@@ -1,19 +1,16 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +39,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.runtime.key
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -95,6 +95,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowRight
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
@@ -113,12 +114,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// The look of the large view: the one built, a dark scrim in both themes with glass controls, or the
-// one drawn for the owner to compare, the theme's own background with the pane's round controls
-internal enum class NoteeLargeLook { Dark, Theme }
-
-internal val LocalNoteeLargeLook = staticCompositionLocalOf { NoteeLargeLook.Dark }
-
 // How far a picture zooms past the larger of its fit and its 100 %
 private const val MAX_ZOOM_PAST = 4f
 
@@ -129,8 +124,10 @@ private val SwipeReach = 72.dp
 private val VideoBarHeight = 44.dp
 
 // The large view of the one the viewer shows, over the whole window: nothing is composed while it is
-// closed. Esc, Back, a click beside the picture or the close button close it; ← and →, the arrows or
-// a finger's swipe go through the note's pictures, gifs and videos. A video it leaves is paused
+// closed. Its backdrop is the theme's own (light in the light theme, dark in the dark one) and its
+// round controls are the pane's. Esc, Back, a click beside the picture or the close button close it;
+// ← and →, the arrows or a finger's swipe go through the note's pictures, gifs and videos. A video it
+// leaves is paused
 @Composable
 internal fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
     val entry = viewer.shownEntry ?: return
@@ -202,10 +199,8 @@ private class NoteeLargeZoom {
 
 @Composable
 private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, at: Int, isTouch: Boolean) {
-    val look = LocalNoteeLargeLook.current
     val colors = Notee.colors
-    val scrim = if (look == NoteeLargeLook.Dark) LargeScrim else colors.windowBg
-    val onScrim = if (look == NoteeLargeLook.Dark) Color.White else colors.text
+    val ink = colors.text
     val focus = remember { FocusRequester() }
     val count = viewer.entries.size
     val label = stringResource(Res.string.composition_large_view)
@@ -231,7 +226,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     Box(
         Modifier
             .fillMaxSize()
-            .background(scrim)
+            .background(colors.windowBg)
             .semantics { contentDescription = label }
             .focusRequester(focus)
             .focusable()
@@ -255,10 +250,10 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             ) {
                 Text(
                     text = if (count > 1) "${at + 1} / $count" else "",
-                    color = onScrim.copy(alpha = 0.72f),
+                    color = colors.textMuted,
                     style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium),
                 )
-                LargeControl(NoteeIconPack.X, stringResource(Res.string.composition_large_close), look, isTouch) { viewer.close() }
+                LargeControl(NoteeIconPack.X, stringResource(Res.string.composition_large_close), isTouch) { viewer.close() }
             }
             // The stage takes the clicks beside the picture up to the window's edges: they close it
             Box(Modifier.weight(1f)) {
@@ -266,7 +261,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                 // proportions) shows for a frame in the next
                 key(entry.itemKey, entry.index) {
                     NoteeLargeStage(
-                        entry, zoom, onScrim, look,
+                        entry, zoom, ink,
                         margins = if (isTouch) StageMargins(0.dp, 12.dp) else StageMargins(76.dp, 20.dp),
                         onSwipe = { by -> viewer.go(by) },
                         onClose = { viewer.close() },
@@ -277,10 +272,10 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         // The arrows, at the sides: none before the first nor after the last. A finger swipes
         if (!isTouch && count > 1) {
             if (at > 0) Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) {
-                LargeControl(ActionbarIconPack.ArrowLeft, stringResource(Res.string.composition_large_previous), look, isTouch, size = 44.dp) { viewer.go(-1) }
+                LargeControl(ActionbarIconPack.ArrowLeft, stringResource(Res.string.composition_large_previous), isTouch, size = 44.dp) { viewer.go(-1) }
             }
             if (at < count - 1) Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
-                LargeControl(ActionbarIconPack.ArrowRight, stringResource(Res.string.composition_large_next), look, isTouch, size = 44.dp) { viewer.go(1) }
+                LargeControl(ActionbarIconPack.ArrowRight, stringResource(Res.string.composition_large_next), isTouch, size = 44.dp) { viewer.go(1) }
             }
         }
     }
@@ -294,8 +289,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
 private fun NoteeLargeStage(
     entry: NoteeLargeEntry,
     zoom: NoteeLargeZoom,
-    onScrim: Color,
-    look: NoteeLargeLook,
+    ink: Color,
     margins: StageMargins,
     onSwipe: (Int) -> Unit,
     onClose: () -> Unit,
@@ -401,7 +395,12 @@ private fun NoteeLargeStage(
                 isDoubleClickOn = { position -> !isVideo && zoom.shown.contains(position) },
             ),
         content = {
-            // The picture, at its fit, moved and zoomed by its layer
+            // The picture, at its fit, moved and zoomed by its layer. A soft shadow, as the pane's cards
+            // have, and a hairline inside its edge, as thin zoomed as at the fit, so that a white picture
+            // still reads as one on the light backdrop. Both only once its proportions are known: before,
+            // the box is a guess
+            val edge = Notee.colors.borderSoft
+            val isKnown = if (isVideo) poster != null else pictureRatio != null
             Box(
                 Modifier.graphicsLayer {
                     scaleX = zoom.scale
@@ -409,6 +408,11 @@ private fun NoteeLargeStage(
                     translationX = zoom.offset.x + zoom.swipe.x
                     translationY = zoom.offset.y + zoom.swipe.y.coerceAtLeast(0f)
                     alpha = if (zoom.swipe.y > 0f) (1f - zoom.swipe.y / (swipeReach * 4)).coerceIn(0.3f, 1f) else 1f
+                }.then(if (isKnown) Modifier.shadow(DefaultElevation * 2, RectangleShape, clip = false) else Modifier).drawWithContent {
+                    drawContent()
+                    if (!isKnown) return@drawWithContent
+                    val width = 1.dp.toPx() / zoom.scale
+                    drawRect(edge, topLeft = Offset(width / 2, width / 2), size = Size(size.width - width, size.height - width), style = Stroke(width))
                 }
             ) {
                 if (isVideo) LargeVideoPicture(entry, poster, own) else NoteePicture(
@@ -427,11 +431,11 @@ private fun NoteeLargeStage(
             }
             // Under it: a video's bar, then the legend
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (isVideo) LargeVideoBar(entry, own, poster, onScrim, look)
+                if (isVideo) LargeVideoBar(entry, own, poster, ink)
                 if (file.alt.isNotBlank()) Text(
                     text = file.alt,
                     modifier = Modifier.widthIn(max = 640.dp).padding(top = 12.dp),
-                    color = onScrim.copy(alpha = 0.86f),
+                    color = ink,
                     textAlign = TextAlign.Center,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
@@ -488,29 +492,29 @@ private fun LargeVideoPicture(entry: NoteeLargeEntry, poster: VideoPoster?, own:
 
 // Under a video: play or pause, where it is and its length, and the system's player
 @Composable
-private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: VideoPoster?, onScrim: Color, look: NoteeLargeLook) {
+private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: VideoPoster?, ink: Color) {
     val isPlaying = own?.isPlaying == true
     val length = own?.durationMillis?.takeIf { it > 0 } ?: poster?.durationMillis?.takeIf { it > 0 }
     Row(
         Modifier.padding(top = 12.dp)
-            .background(if (look == NoteeLargeLook.Dark) Color.White.copy(alpha = 0.10f) else Notee.colors.cardBg, RoundedCornerShape(22.dp))
-            .border(1.dp, if (look == NoteeLargeLook.Dark) Color.White.copy(alpha = 0.12f) else Notee.colors.borderSoft, RoundedCornerShape(22.dp))
+            .background(Notee.colors.cardBg, RoundedCornerShape(22.dp))
+            .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(22.dp))
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarIcon(
             if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
             stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-            onScrim,
+            ink,
         ) { entry.uiState.onPlayOrPause(entry.file) }
         if (length != null) Text(
             text = "${noteeTimeOf(if (own?.hasEnded == true) 0 else own?.positionMillis ?: 0)} / ${noteeTimeOf(length)}",
             modifier = Modifier.padding(horizontal = 8.dp),
-            color = onScrim.copy(alpha = 0.8f),
+            color = Notee.colors.textMuted,
             maxLines = 1,
             style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
         )
-        BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window), onScrim) { entry.uiState.onFullWindow(entry.file) }
+        BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window), ink) { entry.uiState.onFullWindow(entry.file) }
     }
 }
 
@@ -524,33 +528,18 @@ private fun BarIcon(icon: ImageVector, label: String, tint: Color, onClick: () -
     }
 }
 
-// A round control of the large view: glass over the dark scrim, lit under the pointer; with the
-// theme's look, the pane's round controls
+// A round control of the large view: the pane's own round control (the card's colour with a soft rim,
+// the accent under the pointer), in a target of 44 dp under a finger
 @Composable
-private fun LargeControl(icon: ImageVector, label: String, look: NoteeLargeLook, isTouch: Boolean, size: Dp = 36.dp, onClick: () -> Unit) {
+private fun LargeControl(icon: ImageVector, label: String, isTouch: Boolean, size: Dp = 36.dp, onClick: () -> Unit) {
     val target = if (isTouch) max(size.value, NoteeTouchTarget.value).dp else size
-    val interactions = remember { MutableInteractionSource() }
-    val isHovered by interactions.collectIsHoveredAsState()
     Box(
-        Modifier.size(target).hoverable(interactions).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+        Modifier.size(target).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        if (look == NoteeLargeLook.Theme) {
-            NoteeRoundControl(size = size, isLit = false, label = null) { tint ->
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
-            }
-        } else {
-            val background by animateColorAsState(Color.White.copy(alpha = if (isHovered) 0.22f else 0.10f))
-            Box(
-                Modifier.size(size).background(background, CircleShape).border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape).pointerHoverIcon(PointerIcon.Hand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(size * 0.5f))
-            }
+        NoteeRoundControl(size = size, isLit = false, label = null) { tint ->
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
         }
     }
 }
-
-// The scrim of the look built: near black, a hint of blue, in both themes, hiding the note under it
-private val LargeScrim = Color(0xFF0B0C0F)

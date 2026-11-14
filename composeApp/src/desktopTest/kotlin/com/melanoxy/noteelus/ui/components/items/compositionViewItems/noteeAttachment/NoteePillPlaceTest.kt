@@ -10,12 +10,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // The pill of the sizes (noteePillPlace): over generated panes, pictures, mosaics, sides and windows,
-// it stays in the window and the pane, covers no control of the pictures nor the grip, and is tied
+// it stays in the window and the pane, covers no control of the pictures (a finger's « Agrandir » among them) nor the grip, and is tied
 // to the grip: on its row, inside or just past the picture's corner, or right under or over the
 // picture with its end under the grip's. Sizes in pixels at density 1, as a desktop and a phone
 class NoteePillPlaceTest {
 
-    private class Case(val input: NoteePillPlaceInput, val description: String)
+    // The tiles of the mosaic (the picture itself when alone), in the frame's pixels
+    private class Case(val input: NoteePillPlaceInput, val description: String, val tiles: List<Rect>)
 
     // A picture alone or a mosaic, at w and on its side, in a pane of that width, scrolled anywhere
     private fun generated(random: Random, isTouch: Boolean): Case {
@@ -39,18 +40,21 @@ class NoteePillPlaceTest {
         else Rect(picture.right - inset - gripSide, picture.bottom - inset - gripSide, picture.right - inset, picture.bottom - inset)
         val control = if (isTouch) 32f else 24f
         val padding = 8f
-        val avoid = (tiles?.tiles?.map { it.translate(picture.topLeft) } ?: listOf(picture)).flatMap { tile ->
+        // « Agrandir » of a finger's pane, where the app puts it: the same function as the pane's
+        val tileRects = tiles?.tiles?.map { it.translate(picture.topLeft) } ?: listOf(picture)
+        val avoid = tileRects.flatMap { tile ->
             listOf(
                 Rect(tile.right - padding - control, tile.top + padding, tile.right - padding, tile.top + padding + control),
                 Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control),
-            )
+            ) + if (isTouch) listOf(noteeOpenButtonRect(tile, hasTopLeftButton = random.nextInt(3) == 0, control, padding, step = 44f, gap = 4f)) else emptyList()
         } + if (isVideo) listOf(Rect(picture.center.x - 26f, picture.center.y - 26f, picture.center.x + 26f, picture.center.y + 26f)) else emptyList()
         // The window: somewhere over the picture, the grip in it most of the time
         val windowHeight = if (isTouch) random.nextInt(560, 900).toFloat() else random.nextInt(420, 1100).toFloat()
         val windowTop = card.bottom - random.nextFloat() * windowHeight * 1.1f
         val pill = if (isTouch) Size(random.nextInt(200, 240).toFloat(), 52f) else Size(random.nextInt(170, 210).toFloat(), 38f)
-        val input = NoteePillPlaceInput(picture, card, grip, isLeft, pill, frameWidth, windowTop, windowTop + windowHeight, avoid, gap = 4f, maxShare = if (isTouch) 0.75f else 0.5f)
-        return Case(input, "pane $frameWidth, picture $picture, card $card, grip $grip, window $windowTop..${windowTop + windowHeight}, ${if (isTouch) "phone" else "desktop"}, $count")
+        val input = NoteePillPlaceInput(picture, card, grip, isLeft, pill, frameWidth, windowTop, windowTop + windowHeight, avoid, gap = 4f, maxShare = if (isTouch) 0.75f else 0.5f,
+            gripTile = tileRects.firstOrNull { it.contains(grip.center) } ?: picture, staysInItsTile = isTouch)
+        return Case(input, "pane $frameWidth, picture $picture, card $card, grip $grip, window $windowTop..${windowTop + windowHeight}, ${if (isTouch) "phone" else "desktop"}, $count", tileRects)
     }
 
     @Test
@@ -85,6 +89,13 @@ class NoteePillPlaceTest {
             val isUnderOrOver = isEndUnderTheGrip && (abs(pill.top - (outer.bottom + input.gap)) < 1f || abs(pill.bottom - (outer.top - input.gap)) < 1f)
             val isOverTheGrip = isEndUnderTheGrip && abs(pill.bottom - (input.grip.top - input.gap)) < 1f
             assertTrue(isByTheGrip || isUnderOrOver || isOverTheGrip, "not tied to the grip, $why")
+            // With a finger the pill never covers the picture beside the one it sizes, unless the window
+            // has room neither under the mosaic nor over it
+            val hasRoomUnderOrOver = outer.bottom + input.gap + input.pill.height <= input.windowBottom + 0.5f || outer.top - input.gap - input.pill.height >= input.windowTop - 0.5f
+            if (input.staysInItsTile && hasRoomUnderOrOver) {
+                val covered = case.tiles.filter { it != input.gripTile && it.overlaps(pill) }
+                assertTrue(covered.isEmpty(), "the pill covers the tiles $covered beside the grip's own ${input.gripTile}, $why")
+            }
             val isInside = input.picture.contains(pill.topLeft) && input.picture.contains(pill.bottomRight)
             if (isInside) inside++ else outside++
             if (isInside && isInsideByIt) assertTrue(pill.width <= input.picture.width * input.maxShare + 0.5f, "inside a picture too small for it, $why")
@@ -116,5 +127,65 @@ class NoteePillPlaceTest {
         assertEquals(picture.bottom + 4f, pill.top, 0.5f)
         assertEquals(0f, pill.left, 0.5f)
     }
-}
 
+    // « Agrandir » sits on the top row, left of the « ··· » (a disc of 32 at 8 from the edges, the « ··· »'s
+    // 44 away), clear of the grip and the pill, which go along the bottom row
+    @Test
+    fun theOpenButtonIsOnTheTopRowLeftOfTheOptionsAndTheGifsPlayButtonIsAfterIt() {
+        val box = Rect(0f, 0f, 300f, 200f)
+        val button = noteeOpenButtonRect(box, hasTopLeftButton = false, control = 32f, padding = 8f, step = 44f, gap = 4f)
+        val options = Rect(300f - 8f - 32f, 8f, 300f - 8f, 8f + 32f)
+        assertEquals(8f, button.top, 0.01f)
+        assertEquals(options.left - 12f, button.right, 0.01f, "12 clear of the « ··· »: two targets of 44 side by side")
+        // A gif: its play button at the top left, the button still on the top row when 4 clear of it
+        val gif = noteeOpenButtonRect(Rect(0f, 0f, 140f, 78f), hasTopLeftButton = true, control = 32f, padding = 8f, step = 44f, gap = 4f)
+        assertEquals(8f, gif.top, 0.01f)
+        assertTrue(gif.left >= 8f + 32f + 4f, "the gif's play button is at $gif's left")
+        // Too narrow for three discs: the bottom row, the left corner
+        val narrow = noteeOpenButtonRect(Rect(0f, 0f, 120f, 120f), hasTopLeftButton = true, control = 32f, padding = 8f, step = 44f, gap = 4f)
+        assertEquals(8f, narrow.left, 0.01f)
+        assertEquals(120f - 8f, narrow.bottom, 0.01f)
+        // ... or the middle of the bottom edge when too low for two discs one above the other
+        val low = noteeOpenButtonRect(Rect(0f, 0f, 120f, 78f), hasTopLeftButton = true, control = 32f, padding = 8f, step = 44f, gap = 4f)
+        assertEquals(60f, low.center.x, 0.01f)
+        assertEquals(78f - 8f, low.bottom, 0.01f)
+        // A picture with no play button, narrower than two discs, keeps the bottom left corner
+        val tiny = noteeOpenButtonRect(Rect(0f, 0f, 70f, 70f), hasTopLeftButton = false, control = 32f, padding = 8f, step = 44f, gap = 4f)
+        assertEquals(8f, tiny.left, 0.01f)
+        assertEquals(70f - 8f, tiny.bottom, 0.01f)
+    }
+
+    // The owner's phone, 14 November: two pictures in a row, the left one long pressed, Back: the pill was over
+    // the right picture. On a finger's pane the pill is inside the tile the grip is in, or outside the
+    // mosaic: never over the picture beside. Rows of two and three tiles, 360 to 430 dp wide
+    @Test
+    fun onAPhoneThePillNeverCoversThePictureBesideTheOneItSizes() {
+        val random = Random(1414)
+        var under = 0
+        var inside = 0
+        for (width in 360..430 step 5) for (ratios in listOf(
+            listOf(1.33f, 1.33f), listOf(1.5f, 0.75f), listOf(0.75f, 0.75f), listOf(1.78f, 1.78f), listOf(1f, 1f),
+            listOf(1.33f, 1.33f, 1.33f), listOf(1.5f, 1f, 1f), listOf(0.75f, 1.33f, 1.78f), listOf(1.78f, 1f, 0.75f),
+        )) for (isLeft in listOf(false, true)) {
+            val frame = width.toFloat()
+            val mosaic = noteeMosaicOf(ratios, frame, 4f, narrow = true)
+            val tiles = mosaic.tiles.map { it.translate(0f, 100f) }
+            val picture = Rect(0f, 100f, frame, 100f + mosaic.height)
+            val grip = if (isLeft) Rect(0f, picture.bottom - 44f, 44f, picture.bottom) else Rect(frame - 44f, picture.bottom - 44f, frame, picture.bottom)
+            val pill = Size(random.nextInt(190, 240).toFloat(), 52f)
+            val avoid = tiles.flatMap { tile ->
+                listOf(
+                    Rect(tile.right - 8f - 32f, tile.top + 8f, tile.right - 8f, tile.top + 8f + 32f),
+                    noteeOpenButtonRect(tile, hasTopLeftButton = false, control = 32f, padding = 8f, step = 44f, gap = 4f),
+                )
+            }
+            val own = tiles.first { it.contains(grip.center) }
+            val input = NoteePillPlaceInput(picture, picture, grip, isLeft, pill, frame, 0f, 2000f, avoid, gap = 4f, maxShare = 0.75f, gripTile = own, staysInItsTile = true)
+            val at = Rect(noteePillPlace(input), pill)
+            val covered = tiles.filter { it != own && it.overlaps(at) }
+            assertTrue(covered.isEmpty(), "the pill $at covers $covered beside the grip's tile $own: ratios $ratios, $width dp, ${if (isLeft) "left" else "right"}")
+            if (picture.contains(at.topLeft) && picture.contains(at.bottomRight)) inside++ else under++
+        }
+        assertTrue(under > 100, "most rows hold no pill in their own tile: it goes under them ($under under, $inside inside)")
+    }
+}
