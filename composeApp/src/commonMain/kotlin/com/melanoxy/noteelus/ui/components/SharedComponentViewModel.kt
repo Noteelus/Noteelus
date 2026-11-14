@@ -81,7 +81,7 @@ import noteelus.composeapp.generated.resources.dialog_box_title_delete_container
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_empty_container
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_container
 import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
-import org.jetbrains.compose.resources.getPluralString
+import com.melanoxy.noteelus.utils.getPluralString
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -202,7 +202,7 @@ import noteelus.composeapp.generated.resources.snackbar_paste_password_first
 import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import com.melanoxy.noteelus.data.lock.AppLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject

@@ -327,7 +327,7 @@ import noteelus.composeapp.generated.resources.composition_api_no_answer
 import noteelus.composeapp.generated.resources.composition_api_enter_key
 import noteelus.composeapp.generated.resources.composition_api_http_error
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 

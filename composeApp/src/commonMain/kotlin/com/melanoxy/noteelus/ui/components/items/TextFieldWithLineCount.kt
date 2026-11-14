@@ -111,7 +111,7 @@ import noteelus.composeapp.generated.resources.editor_fold_file
 import noteelus.composeapp.generated.resources.editor_fold_image
 import noteelus.composeapp.generated.resources.editor_fold_sound
 import noteelus.composeapp.generated.resources.editor_fold_video
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.compositeOver

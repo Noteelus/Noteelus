@@ -55,7 +55,7 @@ import noteelus.composeapp.generated.resources.composition_keys_title
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_title
 import noteelus.composeapp.generated.resources.toolbar_bold
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File

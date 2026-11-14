@@ -214,7 +214,7 @@ import noteelus.composeapp.generated.resources.toolbar_word_field_name
 import noteelus.composeapp.generated.resources.toolbar_word_label
 import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
