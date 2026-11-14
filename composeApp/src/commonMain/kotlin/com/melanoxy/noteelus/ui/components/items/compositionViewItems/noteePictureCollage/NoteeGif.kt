@@ -59,8 +59,9 @@ import noteelus.composeapp.generated.resources.composition_audio_play
 import org.jetbrains.compose.resources.stringResource
 import kotlin.concurrent.Volatile
 
-// How long the button of a gif stays after a tap of a finger on its picture
-private const val TAP_SHOWN_MILLIS = 3_000L
+// How long the button of a gif, or the « Agrandir » of a picture nothing selects, stays after a tap of
+// a finger on its picture
+internal const val TAP_SHOWN_MILLIS = 3_000L
 
 // Réglages' « Animer les GIF », as the app gives it. Without it, as in a test of the pane alone, a
 // gif plays
