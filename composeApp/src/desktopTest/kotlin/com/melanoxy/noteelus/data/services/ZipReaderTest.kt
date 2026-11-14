@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 // The zip Importer reads (docs/design/encrypted-containers.md, « Decided while building K6 »): what
@@ -239,10 +240,69 @@ class ZipReaderTest {
     }
 
     @Test
-    fun aMethodThisVersionDoesNotReadIsRefusedWhenItsEntryIsAskedFor() {
-        val archive = ZipArchive.of(rawZip(listOf(stored("bon.md", "ok".encodeToByteArray()), RawEntry("rare.bin", ByteArray(4), method = 12))))
-        assertContentEquals("ok".encodeToByteArray(), archive.entries[0].bytes())
-        assertFailsWith<ZipProblem> { archive.entries[1].bytes() }
+    fun aMethodThisVersionDoesNotReadRefusesTheWholeZipAsTheJdkRefusesIt() {
+        // Changed by the check of K6: the JDK refuses such a zip whole, and so does Importer now
+        val problem = assertFailsWith<ZipProblem> { ZipArchive.of(rawZip(listOf(stored("bon.md", "ok".encodeToByteArray()), RawEntry("rare.bin", ByteArray(4), method = 12)))) }
+        assertEquals(ZipProblemKind.Unreadable, problem.kind)
+    }
+
+    // ---- WHAT THE CHECK OF K6 FOUND (ZipFuzzTest found them against the JDK) ----
+
+    @Test
+    fun aSizeItsBytesCannotMakeIsRefusedBeforeAnythingIsAllocated() {
+        // 2 GiB said by 1 KB of deflate, and 64 MiB by 1 KB: no inflater makes more than 1032 bytes of one
+        for (said in listOf(1L shl 31, 64L shl 20)) {
+            val small = deflated(ByteArray(1000) { 1 }).copyOf(1000)
+            val problem = assertFailsWith<ZipProblem> { ZipArchive.of(rawZip(listOf(RawEntry("note.md", small, method = 8, size = minOf(said, (1L shl 30)), crc = 0)))) }
+            assertEquals(ZipProblemKind.Unreadable, problem.kind)
+        }
+        // A size that could be true is not allocated before its bytes come: 60 MiB said, 60 KB there
+        val threads = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val data = deflated(ByteArray(60_000) { (it % 251).toByte() })
+        val archive = ZipArchive.of(rawZip(listOf(RawEntry("note.md", data, method = 8, size = minOf(60L shl 20, data.size * 1000L), crc = 0))))
+        @Suppress("DEPRECATION") val id = Thread.currentThread().id
+        val before = threads.getThreadAllocatedBytes(id)
+        assertFailsWith<ZipProblem> { archive.entries.single().bytes() }
+        assertTrue(threads.getThreadAllocatedBytes(id) - before < 8L shl 20, "allocated from the size said")
+    }
+
+    @Test
+    fun twoEntriesOnTheSameBytesAreRefused() {
+        // The overlapping bomb: an entry's whole local header « b.md » held inside the bytes of « a.md »,
+        // and the directory's line of « b.md » pointing at it. Each name agrees with its header
+        val inner = rawZip(listOf(stored("b.md", "x".encodeToByteArray()))).copyOf(30 + 4 + 1)
+        val bytes = rawZip(listOf(stored("a.md", inner), stored("b.md", "x".encodeToByteArray())))
+        val second = bytes.size - 22 - (46 + 4)
+        bytes[second + 42] = 34; bytes[second + 43] = 0; bytes[second + 44] = 0; bytes[second + 45] = 0
+        assertFailsWith<ZipProblem> { ZipArchive.of(bytes) }
+        assertEquals(2, ZipArchive.of(rawZip(listOf(stored("a.md", inner), stored("b.md", "x".encodeToByteArray())))).entries.size)
+    }
+
+    @Test
+    fun aDirectoryThatIsNotWhereTheEndRecordSaysOrLongerThanItsEntriesIsRefused() {
+        val zip = rawZip(listOf(stored("a.md", "un".encodeToByteArray())))
+        // Bytes before the zip, as a self-extracting one has: the JDK reads it from the end record's place
+        assertFailsWith<ZipProblem> { ZipArchive.of(ByteArray(10) + zip) }
+        // One entry said where the directory holds a second line
+        val two = rawZip(listOf(stored("a.md", "un".encodeToByteArray()), stored("b.md", "deux".encodeToByteArray())))
+        val end = two.size - 22
+        two[end + 8] = 1; two[end + 10] = 1
+        assertFailsWith<ZipProblem> { ZipArchive.of(two) }
+    }
+
+    @Test
+    fun namesNotFlaggedUtf8AreReadAsCp437AndAFlaggedOneThatIsNotUtf8IsRefused() {
+        val cp437 = java.nio.charset.Charset.forName("IBM437")
+        val all = String(ByteArray(128) { (it + 0x80).toByte() }, cp437)
+        val raw = ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out, cp437).use { it.putNextEntry(java.util.zip.ZipEntry(all)); it.closeEntry() }
+        }.toByteArray()
+        assertEquals(all, ZipArchive.of(raw).entries.single().path)
+        // « é » in UTF-8 is C3 A9; E9 2E is not UTF-8. Both headers changed alike
+        val flagged = rawZip(listOf(RawEntry("caf\u00e9.md", ByteArray(0)))).also { bytes ->
+            for (at in 0 until bytes.size - 1) if (bytes[at] == 0xC3.toByte() && bytes[at + 1] == 0xA9.toByte()) { bytes[at] = 0xE9.toByte(); bytes[at + 1] = 0x2E }
+        }
+        assertFailsWith<ZipProblem> { ZipArchive.of(flagged) }
     }
 
     @Test

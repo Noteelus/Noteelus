@@ -37,7 +37,14 @@ private const val ENCRYPTED = 0x0001 or 0x0040 // the flags: encrypted, strongly
 private const val STORED = 0
 private const val DEFLATED = 8
 private const val MADE_ON_UNIX = 3
+private const val MADE_ON_MAC = 19 // « OS X »: a Unix mode in its attributes, as a Unix zip
+private const val UTF8_NAME = 0x0800
 private const val CHUNK = 64 * 1024
+// Deflate makes at most 1032 bytes of one (258 bytes for a length and a distance of one bit each):
+// a size said beyond that is a lie, refused before anything is read or allocated
+private const val MOST_INFLATED_PER_BYTE = 1032L
+// The first piece of an entry read whole: grown as its bytes come, never allocated from its size
+private const val FIRST_WHOLE_BYTES = 64 * 1024
 
 // The files of a zip, each as the zip says it: its path cleaned of « . » and empty parts, whether it
 // is a folder, and the size its bytes must have
@@ -56,9 +63,13 @@ class ZipArchive private constructor(val entries: List<Entry>) {
         // Its bytes whole, in memory, once their CRC-32 holds: for a text, never for a big file
         fun bytes(): ByteArray {
             if (size > ZIP_MAX_WHOLE_ENTRY_BYTES) throw ZipProblem(ZipProblemKind.TooBig, "an entry too big to be read whole")
-            val bytes = ByteArray(size.toInt())
+            // Grown as its bytes come, to the size said at the most: what it says costs nothing until
+            // its bytes are there (copyTo refuses a byte beyond the size, and one short of it)
+            val total = size.toInt()
+            var bytes = ByteArray(minOf(total, FIRST_WHOLE_BYTES))
             var at = 0
             copyTo { buffer, offset, length ->
+                if (at + length > bytes.size) bytes = bytes.copyOf(minOf(total, maxOf(at + length, bytes.size * 2)))
                 buffer.copyInto(bytes, at, offset, offset + length)
                 at += length
             }
@@ -107,12 +118,18 @@ class ZipArchive private constructor(val entries: List<Entry>) {
             val directoryStart = zip.u32(end + 16)
             if (count == 0xFFFF && end >= 20 && zip.i32(end - 20) == ZIP64_LOCATOR_SIGNATURE) unreadable("zip64")
             if (directorySize == 0xFFFFFFFFL || directoryStart == 0xFFFFFFFFL) unreadable("zip64")
-            if (directoryStart + directorySize > end) unreadable("a directory outside the zip")
+            // The directory ends where the end record starts: a reader that goes by the end record's
+            // place (the JDK's, for a zip after other bytes) and this one would otherwise see two zips
+            if (directoryStart + directorySize != end.toLong()) unreadable("a directory that is not where the end record says")
             if (count > ZIP_MAX_ENTRIES) throw ZipProblem(ZipProblemKind.TooBig, "too many entries")
             val entries = mutableListOf<Pair<String, ArchiveEntryData>>()
             var at = directoryStart.toInt()
             val directoryEnd = (directoryStart + directorySize).toInt()
             var total = 0L
+            // Where each entry's header and bytes are, to refuse two entries on the same bytes
+            val spans = mutableListOf<LongRange>()
+            // A size that its bytes cannot make: said once every size was held to the limits
+            var isALie = false
             repeat(count) {
                 if (at + DIRECTORY_LINE_BYTES > directoryEnd || zip.i32(at) != DIRECTORY_SIGNATURE) unreadable("a cut directory")
                 val madeBy = zip.u16(at + 4)
@@ -132,17 +149,26 @@ class ZipArchive private constructor(val entries: List<Entry>) {
                 if (flags and ENCRYPTED != 0) unreadable("an encrypted entry")
                 if (disk != 0) unreadable("a zip on several disks")
                 if (compressedSize == 0xFFFFFFFFL || size == 0xFFFFFFFFL || localStart == 0xFFFFFFFFL) unreadable("zip64")
+                // As the JDK reads a directory: any other method, extra fields that do not fill their
+                // place, a comment flagged UTF-8 that is not, refuse the whole zip, not only that entry
+                if (method != STORED && method != DEFLATED) unreadable("a compression method this version does not read")
+                checkExtraFields(zip, at + DIRECTORY_LINE_BYTES + nameLength, extraLength)
+                if (flags and UTF8_NAME != 0 && commentLength > 0) {
+                    val commentStart = at + DIRECTORY_LINE_BYTES + nameLength + extraLength
+                    nameOf(zip.copyOfRange(commentStart, commentStart + commentLength), isFlaggedUtf8 = true)
+                }
                 val rawName = zip.copyOfRange(at + DIRECTORY_LINE_BYTES, at + DIRECTORY_LINE_BYTES + nameLength)
-                val name = nameOf(rawName)
+                val name = nameOf(rawName, flags and UTF8_NAME != 0)
+                val hasUnixMode = madeBy shr 8 == MADE_ON_UNIX || madeBy shr 8 == MADE_ON_MAC
                 // Links and devices are never entries to read: the zip is refused, not the entry skipped
-                if (madeBy shr 8 == MADE_ON_UNIX) {
+                if (hasUnixMode) {
                     when ((attributes ushr 16) and 0xF000) {
                         0xA000 -> throw ZipProblem(ZipProblemKind.Unsafe, "a link")
                         0x1000, 0x2000, 0x6000, 0xC000 -> throw ZipProblem(ZipProblemKind.Unsafe, "a device")
                     }
                 }
                 val path = cleanPath(name)
-                val isDirectory = name.endsWith('/') || name.endsWith('\\') || (madeBy shr 8 == MADE_ON_UNIX && (attributes ushr 16) and 0xF000 == 0x4000)
+                val isDirectory = name.endsWith('/') || name.endsWith('\\') || (hasUnixMode && (attributes ushr 16) and 0xF000 == 0x4000)
                 if (path.isNotEmpty()) {
                     if (!isDirectory) {
                         if (size > ZIP_MAX_ENTRY_BYTES) throw ZipProblem(ZipProblemKind.TooBig, "an entry too big")
@@ -160,10 +186,16 @@ class ZipArchive private constructor(val entries: List<Entry>) {
                         unreadable("two names for one entry")
                     }
                     if (!isDirectory && method == STORED && compressedSize != size) unreadable("a stored entry of two sizes")
+                    if (!isDirectory && method == DEFLATED && size > compressedSize * MOST_INFLATED_PER_BYTE) isALie = true
+                    spans += localStart until dataStart + (if (isDirectory) 0L else compressedSize)
                     entries += path to ArchiveEntryData(isDirectory, if (isDirectory) 0L else size, compressedSize, method, crc, dataStart.toInt())
                 }
                 at = next
             }
+            if (at != directoryEnd) unreadable("a directory longer than its entries")
+            if (isALie) unreadable("a size its bytes cannot make")
+            val sorted = spans.sortedBy { it.first }
+            for (i in 1 until sorted.size) if (sorted[i].first <= sorted[i - 1].last) unreadable("two entries on the same bytes")
             val paths = entries.filter { !it.second.isDirectory }.map { it.first }
             if (paths.toSet().size != paths.size) unreadable("two entries of one path")
             return ZipArchive(entries.map { (path, data) ->
@@ -172,6 +204,17 @@ class ZipArchive private constructor(val entries: List<Entry>) {
         }
 
         private fun unreadable(what: String): Nothing = throw ZipProblem(ZipProblemKind.Unreadable, what)
+
+        // Each extra field: its tag, its length, its bytes, filling the place exactly
+        private fun checkExtraFields(zip: ByteArray, from: Int, length: Int) {
+            var at = from
+            val end = from + length
+            while (at < end) {
+                if (at + 4 > end) unreadable("extra fields that do not fill their place")
+                at += 4 + zip.u16(at + 2)
+                if (at > end) unreadable("extra fields that do not fill their place")
+            }
+        }
 
         // The end record that closes the zip: the last one whose comment reaches the end of the bytes
         private fun endRecordOf(zip: ByteArray): Int {
@@ -183,12 +226,15 @@ class ZipArchive private constructor(val entries: List<Entry>) {
             unreadable("not a zip")
         }
 
-        // UTF-8 as Noteelus, Finder and most make them; otherwise the old DOS letters, one byte each
-        private fun nameOf(raw: ByteArray): String =
+        // UTF-8 as Noteelus, Finder and most make them, flagged or not; otherwise the old DOS letters
+        // (CP437), one byte each, as Windows and old zip programs write them. A name flagged UTF-8
+        // that is not is refused, as the JDK refuses it
+        private fun nameOf(raw: ByteArray, isFlaggedUtf8: Boolean): String =
             try {
                 raw.decodeToString(throwOnInvalidSequence = true)
             } catch (e: Exception) {
-                raw.map { (it.toInt() and 0xFF).toChar() }.joinToString("")
+                if (isFlaggedUtf8) unreadable("a name that is not the UTF-8 it says")
+                buildString { raw.forEach { val byte = it.toInt() and 0xFF; append(if (byte < 0x80) byte.toChar() else CP437_HIGH[byte - 0x80]) } }
             }
 
         // « a/./b », « a//b » and « a\b » read as « a/b ». What leaves its folder, is absolute, names a
@@ -205,6 +251,10 @@ class ZipArchive private constructor(val entries: List<Entry>) {
         }
     }
 }
+
+// The letters of CP437 from 0x80 to 0xFF
+private const val CP437_HIGH =
+    "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0"
 
 private class ArchiveEntryData(
     val isDirectory: Boolean,
