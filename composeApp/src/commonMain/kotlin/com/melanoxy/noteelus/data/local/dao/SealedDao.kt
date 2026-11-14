@@ -153,6 +153,18 @@ interface SealedDao {
     @Query("SELECT content FROM note WHERE sealedHead IS NULL")
     suspend fun clearNoteTexts(): List<String>
 
+    // The live notes on the plain side of the border, in a plain container or in no container, those
+    // of the Corbeille left out: the notes whose files the gallery of « Utiliser d'anciens fichiers »
+    // offers to a plain note (docs/design/files-gallery.md). Never a row Drive keeps aside in an
+    // encrypted container, which is in clear but on the other side
+    @Query(
+        "SELECT note.* FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+            "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+            "WHERE note.deletedAt IS NULL AND note.sealedHead IS NULL AND note.waitsForSeal = 0 " +
+            "AND (container.id IS NULL OR container.isEncrypted = 0)"
+    )
+    suspend fun livePlainNotes(): List<NoteEntity>
+
     @Query("SELECT localText || char(10) || driveText FROM driveConflict")
     suspend fun conflictTexts(): List<String>
 

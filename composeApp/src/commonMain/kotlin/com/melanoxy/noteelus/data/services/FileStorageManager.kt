@@ -48,6 +48,17 @@ interface FileStorageManager {
             if (!metadata.isRegularFile) null else path.name to (metadata.size ?: return@mapNotNull null)
         }.toMap()
     }
+    // When each file of the storage folder was last written, by name, in milliseconds: the gallery's
+    // order for a file with no row on this device (one that came from Drive). Nothing read
+    suspend fun storedFileTimes(): Map<String, Long> = withContext(Dispatchers.Default) {
+        val folder = getStoragePath().toPath()
+        val system = FileSystem.SYSTEM
+        if (!system.exists(folder)) return@withContext emptyMap()
+        system.list(folder).mapNotNull { path ->
+            val metadata = system.metadataOrNull(path) ?: return@mapNotNull null
+            if (!metadata.isRegularFile) null else path.name to (metadata.lastModifiedAtMillis ?: return@mapNotNull null)
+        }.toMap()
+    }
     // Called while the app is crashing, see CrashNet
     fun appendToCrashLog(entry: String)
 }

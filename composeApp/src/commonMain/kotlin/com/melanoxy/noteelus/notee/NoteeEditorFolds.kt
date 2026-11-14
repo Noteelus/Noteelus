@@ -9,8 +9,53 @@ package com.melanoxy.noteelus.notee
 // goes into it
 
 // An identifier folded: the text from start to end is hidden, shown is drawn in its place, before the
-// caret at end. The identifier itself runs from idStart to idEnd
-data class NoteeFold(val start: Int, val end: Int, val shown: String, val idStart: Int, val idEnd: Int)
+// caret at end. The identifier itself runs from idStart to idEnd. A click from areaStart to end shows
+// it again (the owner's « 1-a », 14 November): a link's {suivi}, its name the note's own text, or a
+// file's (concert.mp4)
+data class NoteeFold(val start: Int, val end: Int, val shown: String, val idStart: Int, val idEnd: Int, val areaStart: Int = start)
+
+// An identifier shown again by a click, from the start of what the click covers to the end of its
+// fold: the guard stands aside for it alone, and the editor shows it as the note holds it
+data class NoteeUnfold(val start: Int, val end: Int) {
+    // The same place once the note's text from `from` to `to` is written as `length` characters: moved
+    // by an edit before it, longer or shorter by one inside it, null for an edit across one of its ends
+    fun after(from: Int, to: Int, length: Int): NoteeUnfold? {
+        val delta = length - (to - from)
+        return when {
+            to <= start -> NoteeUnfold(start + delta, end + delta)
+            from >= end -> this
+            from >= start && to <= end -> NoteeUnfold(start, end + delta).takeIf { it.end > it.start }
+            else -> null
+        }
+    }
+
+    // The same place in another text, read from what differs between the two: for a text that came
+    // from elsewhere, or that the screen has not caught up with yet
+    fun across(from: String, to: String): NoteeUnfold? {
+        if (from == to) return this
+        val most = minOf(from.length, to.length)
+        var prefix = 0
+        while (prefix < most && from[prefix] == to[prefix]) prefix++
+        var suffix = 0
+        while (suffix < most - prefix && from[from.length - 1 - suffix] == to[to.length - 1 - suffix]) suffix++
+        return after(prefix, from.length - suffix, to.length - suffix - prefix)
+    }
+
+    fun overlaps(fold: NoteeFold) = fold.start < end && fold.end > start
+
+    // Whether a place is in it, between its ends
+    fun holds(offset: Int) = offset > start && offset < end
+}
+
+// The folds but the one shown again
+fun List<NoteeFold>.without(unfold: NoteeUnfold?): List<NoteeFold> = if (unfold == null || none { unfold.overlaps(it) }) this else filterNot { unfold.overlaps(it) }
+
+// Where the caret goes in an identifier a click shows again, from the place of the click in what its
+// fold shows (0 before its first character, shown.length after its last): at the same column, so
+// that nothing jumps under the pointer. A file's name's first character is its identifier's first,
+// and so on; a link's } stands where its = is. Always inside what the click shows again, so that the
+// caret is in it
+fun noteeUnfoldedCaret(fold: NoteeFold, place: Int): Int = (fold.start + place.coerceAtLeast(0)).coerceIn(fold.areaStart + 1, fold.end - 1)
 
 // How a fold shows a file whose name is not known on this device, by its kind: image.png, vidéo.mp4
 class NoteeFoldWords(val image: String, val video: String, val sound: String, val file: String)
@@ -67,6 +112,7 @@ private fun noteLinkFold(text: String, start: Int, end: Int): NoteeFold? {
         at++
     }
     if (at >= end || text[at] != '{') return null
+    val brace = at
     at++
     while (at < end && text[at] == ' ') at++
     // The name, then = and the uuid, then } or a space
@@ -79,7 +125,7 @@ private fun noteLinkFold(text: String, start: Int, end: Int): NoteeFold? {
     if (idEnd >= end || !isNoteeUuid(text.substring(idStart, idEnd))) return null
     val after = text[idEnd]
     if (after != '}' && after != ' ') return null
-    return NoteeFold(equals, idEnd + 1, after.toString(), idStart, idEnd)
+    return NoteeFold(equals, idEnd + 1, after.toString(), idStart, idEnd, areaStart = brace)
 }
 
 // Each ](<uuid>) or ](<uuid>.<ext>) of the line: the target of a file the app wrote
@@ -136,12 +182,31 @@ fun noteeGuardedEdit(
     newSelection: Pair<Int, Int>,
     foldsOf: (String) -> List<NoteeFold>,
 ): Triple<String, Int, Int> {
+    val guarded = noteeGuardedEdit(oldText, oldSelection, newText, newSelection, foldsOf, unfold = null)
+    return Triple(guarded.text, guarded.selectionStart, guarded.selectionEnd)
+}
+
+// What the guard gives: the text and its selection, and where the identifier shown again is in that
+// text, null once an edit went across one of its ends
+class NoteeGuardedEdit(val text: String, val selectionStart: Int, val selectionEnd: Int, val unfold: NoteeUnfold?)
+
+// The same with one identifier shown again by a click (unfold, in the old text): the guard stands
+// aside for it alone, an edit in it is as typed, and every other fold is kept whole as before
+fun noteeGuardedEdit(
+    oldText: String,
+    oldSelection: Pair<Int, Int>,
+    newText: String,
+    newSelection: Pair<Int, Int>,
+    foldsOf: (String) -> List<NoteeFold>,
+    unfold: NoteeUnfold?,
+): NoteeGuardedEdit {
     var text = newText
     var selectionStart = newSelection.first
     var selectionEnd = newSelection.second
+    var shownAgain = unfold
     if (newText != oldText) {
-        val oldFolds = foldsOf(oldText)
-        if (oldFolds.isNotEmpty()) {
+        val oldFolds = foldsOf(oldText).without(unfold)
+        if (oldFolds.isNotEmpty() || unfold != null) {
             // What changed: the old text from `from` to `to`, written as `inserted`. As a field writes
             // it: what was selected, or the characters on one side of the caret, replaced by what now
             // ends at the caret. Read from the two texts alone, a file's line pasted over another's
@@ -199,10 +264,11 @@ fun noteeGuardedEdit(
                 selectionStart = from + inserted.length
                 selectionEnd = selectionStart
             }
+            shownAgain = unfold?.after(from, to, inserted.length)
         }
     }
     // The selection's ends out of the folds of the text it is in
-    val folds = foldsOf(text)
+    val folds = foldsOf(text).without(shownAgain)
     if (folds.isNotEmpty()) {
         fun inside(offset: Int) = folds.firstOrNull { offset > it.start && offset < it.end }
         if (selectionStart == selectionEnd) {
@@ -217,5 +283,5 @@ fun noteeGuardedEdit(
             inside(selectionEnd)?.let { selectionEnd = if (isForward) it.end else it.start }
         }
     }
-    return Triple(text, selectionStart, selectionEnd)
+    return NoteeGuardedEdit(text, selectionStart, selectionEnd, shownAgain)
 }
