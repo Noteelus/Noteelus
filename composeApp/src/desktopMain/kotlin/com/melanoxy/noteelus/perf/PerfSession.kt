@@ -17,6 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_icon_menu
+import noteelus.composeapp.generated.resources.a11y_icon_settings
 import kotlinx.coroutines.CoroutineScope
 import org.koin.mp.KoinPlatform
 import java.awt.AWTEvent
@@ -75,6 +78,9 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
         val notes = koin.get<NoteRepository>()
         val session = notes.noteEditorSession
         val manager = koin.get<NoteeManager>()
+        // The icons are named by their strings since 14 November (the labels follow the app's language)
+        val menuLabel = runBlocking { org.jetbrains.compose.resources.getString(Res.string.a11y_icon_menu) }
+        val settingsLabel = runBlocking { org.jetbrains.compose.resources.getString(Res.string.a11y_icon_settings) }
         fun noteId(file: String): Long = runBlocking {
             notes.getNotesByUuidsFlow(listOf(DEMO_NOTES.first { it.file == file }.uuid)).first().single().id
         }
@@ -89,7 +95,7 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
 
         // THE EXPLORER'S PANEL, by the three lines at the top of the left bar: the owner's first lag
         group("explorer") {
-            val icon = centerOf("the menu icon") { it.description == "MENU" }
+            val icon = centerOf("the menu icon") { it.description == menuLabel }
             moveTo(icon)
             settle()
             repeat(20) { index ->
@@ -100,10 +106,10 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
 
         // RÉGLAGES, in the explorer's panel, by its gear
         group("settings") {
-            val icon = centerOf("the menu icon") { it.description == "MENU" }
+            val icon = centerOf("the menu icon") { it.description == menuLabel }
             click(icon)
             waitQuiet()
-            val gear = centerOf("the gear") { it.description == "SETTINGS" }
+            val gear = centerOf("the gear") { it.description == settingsLabel }
             moveTo(gear)
             settle()
             repeat(6) { index ->
@@ -121,7 +127,7 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
         // THE EXPLORER again, with a note of 236 lines open, as the owner's are: the editor and the
         // pane beside the panel have more text to wrap again at each frame of its opening
         group("explorer") {
-            val icon = centerOf("the menu icon") { it.description == "MENU" }
+            val icon = centerOf("the menu icon") { it.description == menuLabel }
             moveTo(icon)
             settle()
             repeat(10) {
