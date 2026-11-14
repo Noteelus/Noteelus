@@ -200,6 +200,9 @@ import noteelus.composeapp.generated.resources.import_sealed_newer
 import noteelus.composeapp.generated.resources.import_sealed_no_key
 import noteelus.composeapp.generated.resources.import_sealed_no_room
 import noteelus.composeapp.generated.resources.import_zip_too_big
+import noteelus.composeapp.generated.resources.import_zip_too_big_here
+import noteelus.composeapp.generated.resources.import_zip_working
+import com.melanoxy.noteelus.data.services.memoryForAnImport
 import noteelus.composeapp.generated.resources.import_zip_unreadable
 import noteelus.composeapp.generated.resources.import_zip_unsafe
 import noteelus.composeapp.generated.resources.unlock_unavailable
@@ -229,6 +232,8 @@ import org.koin.core.component.inject
 // encrypted containers in it come back locked (lot K6)
 private val IMPORTED_EXTENSIONS = listOf("md", "txt")
 private const val ZIP_EXTENSION = "zip"
+// A zip from this size on says that it is being read, as the import can take a few seconds
+private const val ZIP_SAID_WORKING_FROM = 8L shl 20
 
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 // isDesktop chooses the first view: both side by side on desktop, one at a time on a phone
@@ -985,10 +990,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             files.forEach { file ->
                 val name = runCatching { file.name }.getOrDefault("?") // Android may not find it
                 if (name.substringAfterLast('.', "").lowercase() == ZIP_EXTENSION) {
+                    if ((runCatching { file.getSize() }.getOrNull() ?: Long.MAX_VALUE) >= ZIP_SAID_WORKING_FROM) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.import_zip_working, name)))
+                    }
                     val zip = importedZip(file, untitled)
                     notes += zip.notes
                     leftOutNames += zip.leftOut
-                    if (zip.refusal != null) containerLines += getString(zip.refusal, name)
+                    if (zip.refusal != null) containerLines += getString(zip.refusal, name, *listOfNotNull(zip.most).toTypedArray())
                     val outcomes = if (zip.folders.isEmpty()) emptyList() else noteRepository.importSealedFolders(zip.folders)
                     outcomes.forEach { outcome ->
                         containerLines += sealedImportLine(outcome)
@@ -1033,11 +1041,23 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val leftOut: List<String>,
         val folders: List<SealedFolderSource>,
         val refusal: StringResource?,
+        // The megabytes this device holds, for the line of a zip too big for it
+        val most: String? = null,
     )
+
+    // A zip too big for this device's memory: its line says how much it holds (the check of K6)
+    private fun tooBigHere(most: Long) = ImportedZip(emptyList(), emptyList(), emptyList(), Res.string.import_zip_too_big_here, (most shr 20).toString())
+
 
     private suspend fun importedZip(file: PlatformFile, untitled: String): ImportedZip = withContext(Dispatchers.Default) {
         try {
-            val contents = ZipArchive.of(file.readBytes()).contents()
+            // The zip in at most a third of the room left, and with the notes read whole from it (held
+            // together until they are written, and again as text) in at most half of it
+            val room = memoryForAnImport()
+            val most = minOf(room / 3, Int.MAX_VALUE - 8L)
+            val bytes = zipBytesAtMost(file, most) ?: return@withContext tooBigHere(most)
+            val contents = ZipArchive.of(bytes).contents()
+            if (bytes.size + 3 * contents.notes.sumOf { it.size } > room / 2) return@withContext tooBigHere(most)
             val notes = mutableListOf<Pair<String, String>>()
             val leftOut = mutableListOf<String>()
             contents.notes.forEach { entry ->
@@ -1563,3 +1583,24 @@ fun actionStateItems(
         shortLabelResourceId = Res.string.action_item_share_note_short,
         onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
 )
+
+// The zip whole, never more than most bytes: null beyond, before it is all read. Its size is
+// asked first; a file that does not say it is read in pieces up to the bound
+internal suspend fun zipBytesAtMost(file: PlatformFile, most: Long): ByteArray? {
+    val size = runCatching { file.getSize() }.getOrNull()
+    if (size != null && size > most) return null
+    return file.getStream().use { stream ->
+        var bytes = ByteArray((size ?: (1L shl 20)).coerceAtMost(most).toInt())
+        val chunk = ByteArray(64 * 1024)
+        var at = 0
+        while (true) {
+            val count = stream.readInto(chunk, chunk.size)
+            if (count <= 0) break
+            if (at + count.toLong() > most) return@use null
+            if (at + count > bytes.size) bytes = bytes.copyOf(minOf(most, maxOf(at + count.toLong(), bytes.size * 2L)).toInt())
+            chunk.copyInto(bytes, at, 0, count)
+            at += count
+        }
+        if (at == bytes.size) bytes else bytes.copyOf(at)
+    }
+}

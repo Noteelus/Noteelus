@@ -97,7 +97,8 @@ suspend fun ContainerVault.importSealedContainer(folder: SealedFolderSource): Se
         if (index.index != null && dao.containerByUuid(index.index.uuid) != null) return SealedImportOutcome.AlreadyHere(name)
         val checked = withContext(Dispatchers.Default) { checkFolder(folder, index) }
         if (isHereElsewhere(checked.folders)) return SealedImportOutcome.Refused(name, SealedImportRefusal.Clash)
-        return withContext(NonCancellable) { turns.withLock { write(folder, checked, name) } }
+        // Off the main thread: the files are inflated and written there, up to gigabytes (the check of K6)
+        return withContext(NonCancellable + Dispatchers.Default) { turns.withLock { write(folder, checked, name) } }
     } catch (refusal: Refuse) {
         return SealedImportOutcome.Refused(name, refusal.reason)
     } catch (e: CancellationException) {
@@ -245,27 +246,37 @@ private suspend fun ContainerVault.write(folder: SealedFolderSource, checked: Ch
     val uuid = index.uuid
     if (dao.containerByUuid(uuid) != null) return SealedImportOutcome.AlreadyHere(name)
     val markWasThere = files.filesAreLeft(uuid)
+    // sealed/ itself, made by the first import of a device that has no sealed file yet
+    val sealedRoot = files.sealedFolder(uuid).parent
+    val rootWasThere = sealedRoot != null && files.exists(sealedRoot)
     val made = mutableListOf<Path>()
+    // A file that was there (a leftover of a cut run) is put aside, not written over: put back when
+    // the import is taken back, so that a refusal leaves every file as it was (the check of K6)
+    val asides = mutableListOf<Pair<Path, Path>>()
+    fun takeBack() {
+        made.forEach { runCatching { files.delete(it) } }
+        asides.forEach { (path, aside) -> runCatching { files.putBack(aside, path) } }
+        if (!markWasThere) runCatching { files.noFilesLeft(uuid) }
+        runCatching { files.deleteFolderIfEmpty(files.sealedFolder(uuid)) }
+        if (!rootWasThere && sealedRoot != null) runCatching { files.deleteFolderIfEmpty(sealedRoot) }
+    }
     try {
         sealedNotesCome(uuid)
         for (fileUuid in index.files.sorted()) {
             val path = files.sealedFileOf(uuid, fileUuid)
-            val wasThere = files.exists(path)
+            if (files.exists(path)) asides += path to files.putAside(path)
+            made += path
             copyFile(files, folder.pieces.getValue("$fileUuid$FILE_EXTENSION"), path)
-            if (!wasThere) made += path
         }
         if (!insertRows(folder, checked, name)) {
-            made.forEach { runCatching { files.delete(it) } }
-            if (!markWasThere) runCatching { files.noFilesLeft(uuid) }
-            runCatching { files.deleteFolderIfEmpty(files.sealedFolder(uuid)) }
+            takeBack()
             return SealedImportOutcome.AlreadyHere(name)
         }
+        asides.forEach { (_, aside) -> runCatching { files.delete(aside) } }
         changed()
         return SealedImportOutcome.Imported(name)
     } catch (failure: Throwable) {
-        made.forEach { runCatching { files.delete(it) } }
-        if (!markWasThere) runCatching { files.noFilesLeft(uuid) }
-        runCatching { files.deleteFolderIfEmpty(files.sealedFolder(uuid)) }
+        takeBack()
         throw failure
     }
 }

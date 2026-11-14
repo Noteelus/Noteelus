@@ -8,8 +8,8 @@ import kotlinx.serialization.json.jsonPrimitive
 // What Importer takes from a zip (docs/design/encrypted-containers.md, lot K6): the encrypted
 // containers it holds, whole as folders, and the plain notes. A sealed container's folder is told by
 // what it holds, never by its name: « Coffre (chiffré) » in French, « Coffre (encrypted) » in
-// English, and any plain folder may be called either. A folder is one when a file in it is a sealed
-// piece (.nkey, .nnote, .nfolder, .nfile) or an index.json of kind « sealed-container »
+// English, and any plain folder may be called either. A folder is one when its index.json is of kind
+// « sealed-container »; its key file is then required by the import, which says when it is missing
 class ZipContents internal constructor(
     val folders: List<SealedFolderSource>,
     // The .md and .txt entries that are not part of a sealed container's folder, in the zip's order
@@ -17,7 +17,6 @@ class ZipContents internal constructor(
 )
 
 private val NOTE_EXTENSIONS = listOf(".md", ".txt")
-private val SEALED_EXTENSIONS = listOf(".nkey", ".nnote", ".nfolder", ".nfile")
 private const val INDEX_FILE = "index.json"
 // An index of any container is a few lines per note: beyond this, it is not looked at for a kind
 private const val LARGEST_INDEX_TO_LOOK_AT = 16L shl 20
@@ -25,10 +24,10 @@ private val NAME_SUFFIX = Regex(" \\((chiffré|encrypted)\\)$")
 
 fun ZipArchive.contents(): ZipContents {
     val files = entries.filter { !it.isDirectory && !isLeftover(it.path) }
-    val folderPaths = files.filter { entry ->
-        val name = entry.path.substringAfterLast('/')
-        SEALED_EXTENSIONS.any { name.endsWith(it) } || (name == INDEX_FILE && isSealedIndex(entry))
-    }.map { it.path.substringBeforeLast('/', "") }.distinct().sorted().toSet()
+    // Only a folder whose index.json says « sealed-container » (the check of K6): a plain folder that
+    // holds a file named « x.nnote » or « y.nkey » is a plain folder, its notes imported as notes
+    val folderPaths = files.filter { entry -> entry.path.substringAfterLast('/') == INDEX_FILE && isSealedIndex(entry) }
+        .map { it.path.substringBeforeLast('/', "") }.distinct().sorted().toSet()
     val folders = folderPaths.map { path ->
         val pieces = files.filter { it.path.substringBeforeLast('/', "") == path }.associate { entry ->
             entry.path.substringAfterLast('/') to SealedPieceSource(entry.size, { entry.bytes() }, { sink -> entry.copyTo(sink) })

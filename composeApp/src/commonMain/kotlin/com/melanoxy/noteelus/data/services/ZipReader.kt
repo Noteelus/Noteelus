@@ -16,6 +16,11 @@ import com.melanoxy.noteelus.data.cipher.ByteSink
 
 enum class ZipProblemKind { Unreadable, Unsafe, TooBig }
 
+// The bytes this app may still take in memory now (the heap's room on the JVM and Android, a share of
+// the memory on iOS): a zip is read whole, so Importer refuses one this device cannot hold rather
+// than be killed by it (the check of K6)
+internal expect fun memoryForAnImport(): Long
+
 class ZipProblem(val kind: ZipProblemKind, message: String) : Exception(message)
 
 // What Importer accepts of a zip. Noteelus's own writes at most 65 535 entries (no zip64) and keeps

@@ -73,27 +73,42 @@ internal fun keyFileOfVersion(keyFile: String, version: Int): String {
     return "$body,\"check\":\"$check\"}"
 }
 
-// What a device holds, for « exactly as it was »: the rows of the tables a container touches, their
-// uuids, and every file of the data folder but the database's own (which a read may touch)
-internal class DeviceSnapshot(val counts: Map<String, Int>, val uuids: Map<String, Set<String>>, val files: Map<String, String>) {
-    override fun equals(other: Any?) = other is DeviceSnapshot && counts == other.counts && uuids == other.uuids && files == other.files
-    override fun hashCode() = counts.hashCode()
-    override fun toString() = "counts $counts files ${files.keys.sorted()} uuids ${uuids.mapValues { it.value.size }}"
+// What a device holds, for « exactly as it was »: EVERY row of EVERY table of the database, whole
+// (the check of K6: the first version counted ten tables), every file of the data folder by its sum
+// and every folder (an empty sealed/<uuid>/ left shows), the database's own files left out (a read
+// may touch them)
+internal class DeviceSnapshot(val rows: Map<String, List<String>>, val files: Map<String, String>, val folders: Set<String>) {
+    override fun equals(other: Any?) = other is DeviceSnapshot && rows == other.rows && files == other.files && folders == other.folders
+    override fun hashCode() = files.hashCode()
+    override fun toString() = "rows ${rows.mapValues { it.value.size }.filterValues { it > 0 }} files ${files.keys.sorted()} folders ${folders.sorted()}"
 }
 
 internal suspend fun VaultFixture.snapshot(): DeviceSnapshot {
-    val tables = listOf("container", "folder", "note", "containerKey", "sealedSync", "sealedConflict", "driveDeleteForGood", "noteSync", "folderSync", "containerSync")
-    val counts = mutableMapOf<String, Int>()
-    val uuids = mutableMapOf<String, Set<String>>()
+    val rows = mutableMapOf<String, List<String>>()
     database.useReaderConnection { connection ->
-        for (table in tables) counts[table] = connection.usePrepared("SELECT COUNT(*) FROM $table") { it.step(); it.getLong(0).toInt() }
-        for (table in listOf("container", "folder", "note")) {
-            uuids[table] = connection.usePrepared("SELECT uuid FROM $table") { statement -> buildSet { while (statement.step()) add(statement.getText(0)) } }
+        val tables = connection.usePrepared("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") { statement ->
+            buildList { while (statement.step()) add(statement.getText(0)) }
+        }
+        for (table in tables) {
+            rows[table] = connection.usePrepared("SELECT * FROM \"$table\"") { statement ->
+                val columns = statement.getColumnCount()
+                buildList {
+                    while (statement.step()) add((0 until columns).joinToString("|") { i ->
+                        when {
+                            statement.isNull(i) -> "null"
+                            statement.getColumnType(i) == 4 -> statement.getBlob(i).joinToString("") { "%02x".format(it) }
+                            else -> statement.getText(i)
+                        }
+                    })
+                }.sorted()
+            }
         }
     }
-    val files = folder.walkTopDown().filter { it.isFile }.map { it.relativeTo(folder).path }.filter { !it.startsWith("database") }
+    val all = folder.walkTopDown().filter { it != folder }.filter { !it.relativeTo(folder).path.startsWith("database") }.toList()
+    val files = all.filter { it.isFile }.map { it.relativeTo(folder).path }
         .associateWith { sha256Hex(File(folder, it).readBytes().toString(Charsets.ISO_8859_1)) }
-    return DeviceSnapshot(counts, uuids, files)
+    val folders = all.filter { it.isDirectory }.map { it.relativeTo(folder).path }.toSet()
+    return DeviceSnapshot(rows, files, folders)
 }
 
 // The names under sealed/ and the plain files: what the data folder holds of containers

@@ -268,4 +268,14 @@ class ImportZipTest {
         assertEquals(emptyList(), containers(), "a container was imported under the lock")
         assertEquals(emptyList(), snackbars())
     }
+
+    // The check of K6: a zip is read whole only within the bound the device's memory gives, and a
+    // file beyond it is not read at all (its size is asked first)
+    @Test
+    fun aZipBeyondTheMemoryBoundIsNotReadAndOneWithinItIsReadWhole() = runBlocking<Unit> {
+        val file = java.io.File.createTempFile("bound", ".zip").apply { deleteOnExit(); writeBytes(ByteArray(300_000) { (it % 251).toByte() }) }
+        kotlin.test.assertNull(zipBytesAtMost(PlatformFile(file), 299_999))
+        kotlin.test.assertContentEquals(file.readBytes(), zipBytesAtMost(PlatformFile(file), 300_000))
+        kotlin.test.assertTrue(com.melanoxy.noteelus.data.services.memoryForAnImport() > 0)
+    }
 }
