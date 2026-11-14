@@ -113,15 +113,16 @@ class NoteeShownTextEditorTest {
 
     @Test
     fun aRefusedKeyLeavesTheTextAsItWasAndStartsANewBurst() {
-        val editor = editorOf("\$budget")
-        editor.startAt(2)
-        editor.type("k")
-        assertEquals("\$budget", note)
-        assertEquals("80", editor.value.text)
-        assertEquals(TextRange(2), editor.value.selection)
+        // A $ typed on its own is text; a b typed after it, in another change, would make it a name
+        val editor = editorOf("\$")
+        editor.startAt(1)
+        editor.type("b")
+        assertEquals("\$", note)
+        assertEquals("\$", editor.value.text)
+        assertEquals(TextRange(1), editor.value.selection)
 
         editor.type(" €")
-        assertEquals("\$budget €", note)
+        assertEquals("\$ €", note)
         assertEquals(1, bursts.distinct().size)
     }
 

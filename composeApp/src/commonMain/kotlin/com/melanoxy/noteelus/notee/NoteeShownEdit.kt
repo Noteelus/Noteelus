@@ -80,6 +80,29 @@ fun noteeSourceEditOf(
     typed: String,
     valueOf: ((String) -> NoteeShownValue)? = null,
     keepsKind: (String) -> Boolean = ::readsAsNoteeParagraphs,
+): NoteeSourceEdit? = noteeSourceEditFor(
+    source = source,
+    from = from,
+    to = to,
+    typed = typed,
+    valueOf = valueOf,
+    keepsKind = keepsKind,
+    tried = HashSet(),
+    allowArrowRewrite = true,
+    allowValueRewrite = true,
+)
+
+private fun noteeSourceEditFor(
+    source: String,
+    from: Int,
+    to: Int,
+    typed: String,
+    valueOf: ((String) -> NoteeShownValue)?,
+    keepsKind: (String) -> Boolean,
+    tried: MutableSet<String>,
+    allowArrowRewrite: Boolean,
+    allowValueRewrite: Boolean,
+    forcedBracedSite: NoteeValueSite? = null,
 ): NoteeSourceEdit? {
     val (inline, map) = parseNoteeInlineWithMap(source, valueOf)
     val shown = inline.text
@@ -112,42 +135,135 @@ fun noteeSourceEditOf(
     // line end takes them out of its marks and a space shows the same
     fun isWhatIsSeen(changed: String, spacesMayChange: Boolean): Boolean {
         val after = parseNoteeInline(changed, valueOf)
-        return keepsKind(changed) && after.text == expected && after.styleKinds().let { stylesAfter ->
-            val shift = typed.length - (to - from)
-            var keptUntil = from
-            var keptFrom = to
-            if (spacesMayChange) {
-                while (keptUntil > 0 && shown[keptUntil - 1].isNoteeSpace()) keptUntil--
-                while (keptFrom < shown.length && shown[keptFrom].isNoteeSpace()) keptFrom++
-            }
-            (0 until keptUntil).all { stylesBefore[it] == stylesAfter[it] } &&
-                (keptFrom until shown.length).all { stylesBefore[it] == stylesAfter[it + shift] }
+        if (after.text != expected) return false
+        val stylesAfter = after.styleKinds()
+        val shift = typed.length - (to - from)
+        var keptUntil = from
+        var keptFrom = to
+        if (spacesMayChange) {
+            while (keptUntil > 0 && shown[keptUntil - 1].isNoteeSpace()) keptUntil--
+            while (keptFrom < shown.length && shown[keptFrom].isNoteeSpace()) keptFrom++
         }
-    }
-
-    fun editWith(text: String): NoteeSourceEdit? {
-        val replacement = buildString {
-            for (at in start until end) {
-                if (at == insertAt) append(text)
-                if (!deleted[at]) append(source[at])
-            }
-            if (insertAt == end) append(text)
-        }
-        val changed = source.substring(0, start) + replacement + source.substring(end)
-        return if (isWhatIsSeen(changed, spacesMayChange = false)) NoteeSourceEdit(start, end, replacement) else null
+        val stylesKept = (0 until keptUntil).all { stylesBefore[it] == stylesAfter[it] } &&
+            (keptFrom until shown.length).all { stylesBefore[it] == stylesAfter[it + shift] }
+        // Call keepsKind last because callers like noteePaneTextEditOf cache the block when it returns true
+        return stylesKept && keepsKind(changed)
     }
 
     val escaped = if (typed.none { it in ASCII_PUNCTUATION }) null else buildString { typed.forEach { if (it in ASCII_PUNCTUATION) append('\\'); append(it) } }
-    editWith(typed)?.let { return it }
-    escaped?.let(::editWith)?.let { return it }
-    if (typed.none { it == '\n' || it == '\r' }) return null
-    // A line reads its marks alone: a line end typed inside a style, at its end, or before a line
-    // that would read as a block, is written where a line can end, Enter being a line wherever it is
-    val tried = HashSet<String>()
-    for (text in listOfNotNull(typed, escaped)) for (spacesOut in listOf(false, true)) for (escapesLines in listOf(false, true)) {
-        val changed = withLineEndsOutOfTheMarks(source, deleted, insertAt, text, map.styles, spacesOut, escapesLines)
-        if (changed != null && tried.add(changed) && isWhatIsSeen(changed, spacesMayChange = spacesOut)) return noteeChangeOf(source, changed)
+
+    fun runPasses(bracedSite: NoteeValueSite?): NoteeSourceEdit? {
+        fun accept(
+            changed: String,
+            spacesMayChange: Boolean,
+            directEdit: (() -> NoteeSourceEdit)? = null,
+        ): NoteeSourceEdit? {
+            val candidate = if (bracedSite == null) {
+                changed
+            } else {
+                changed.withBracedValue(source, bracedSite) ?: return null
+            }
+            if (!tried.add(candidate) || !isWhatIsSeen(candidate, spacesMayChange)) return null
+            return if (bracedSite == null && directEdit != null) directEdit() else noteeChangeOf(source, candidate)
+        }
+
+        fun editWith(text: String, place: Int = insertAt): NoteeSourceEdit? {
+            val editStart = minOf(start, place)
+            val editEnd = maxOf(end, place)
+            val replacement = buildString {
+                for (at in editStart until editEnd) {
+                    if (at == place) append(text)
+                    if (!deleted[at]) append(source[at])
+                }
+                if (place == editEnd) append(text)
+            }
+            val changed = source.substring(0, editStart) + replacement + source.substring(editEnd)
+            return accept(changed, spacesMayChange = false) { NoteeSourceEdit(editStart, editEnd, replacement) }
+        }
+
+        editWith(typed)?.let { return it }
+        escaped?.let { editWith(it) }?.let { return it }
+        if (typed.none { it == '\n' || it == '\r' }) {
+            b1StylePlaceEdit(source, map.styles, deleted, insertAt, typed, escaped) { text, place -> editWith(text, place) }
+                ?.let { return it }
+            b2StyleMoveOrDropEdit(
+                source = source,
+                shown = shown,
+                map = map,
+                deleted = deleted,
+                insertAt = insertAt,
+                start = start,
+                end = end,
+                from = from,
+                to = to,
+                typed = typed,
+                expected = expected,
+                stylesBefore = stylesBefore,
+                valueOf = valueOf,
+                keepsKind = keepsKind,
+                tried = tried,
+                bracedSite = bracedSite,
+            )?.let { return it }
+            inlineCodeBacktickRewriteEdit(
+                source = source,
+                shown = shown,
+                map = map,
+                from = from,
+                to = to,
+                typed = typed,
+                acceptCandidate = { changed, openFrom, closeTo, replacement ->
+                    accept(changed, spacesMayChange = false) { NoteeSourceEdit(openFrom, closeTo, replacement) }
+                },
+            )?.let { return it }
+        } else {
+            // A line reads its marks alone: a line end typed inside a style, at its end, or before a line
+            // that would read as a block, is written where a line can end, Enter being a line wherever it is
+            val linePlaces = b1StylePlaces(source, map.styles, deleted, insertAt).ifEmpty { listOf(insertAt) }
+            val hasFirstPart = typed[0] != '\n' && typed[0] != '\r'
+            for (linePlace in linePlaces) {
+                // Keep any prefix before the first line end at insertAt first so its style matches the
+                // character before the caret before moving inside an opening mark
+                val firstPlaces = if (hasFirstPart && insertAt < linePlace) listOf(insertAt, linePlace) else listOf(linePlace)
+                for (firstPlace in firstPlaces) for (text in listOfNotNull(typed, escaped)) for (spacesOut in listOf(false, true)) for (escapesLines in listOf(false, true)) {
+                    val changed = withLineEndsOutOfTheMarks(source, deleted, firstPlace, linePlace, text, map.styles, spacesOut, escapesLines)
+                    if (changed != null) accept(changed, spacesMayChange = spacesOut)?.let { return it }
+                }
+            }
+        }
+
+        if (allowArrowRewrite) {
+            for (literalSource in arrowLiteralCandidateSources(source, shown.length, map, from, to)) {
+                val check = parseNoteeInline(literalSource, valueOf)
+                if (check.text == shown && check.styleKinds() == stylesBefore) {
+                    noteeSourceEditFor(
+                        source = literalSource,
+                        from = from,
+                        to = to,
+                        typed = typed,
+                        valueOf = valueOf,
+                        keepsKind = keepsKind,
+                        tried = tried,
+                        allowArrowRewrite = false,
+                        allowValueRewrite = false,
+                        forcedBracedSite = bracedSite,
+                    )?.let { edit ->
+                        return noteeChangeOf(source, literalSource.replaceRange(edit.start, edit.end, edit.text))
+                    }
+                }
+            }
+        }
+        return null
     }
+
+    if (forcedBracedSite != null) return runPasses(forcedBracedSite)
+    runPasses(null)?.let { return it }
+    if (allowValueRewrite) {
+        // Brace the adjacent value after building each candidate, so later marks are judged on the edited text
+        valueBracedSite(source, deleted, start)?.let { site ->
+            runPasses(site)?.let { return it }
+        }
+    }
+
     return null
 }
 
@@ -162,7 +278,8 @@ fun noteeSourceEditOf(
 private fun withLineEndsOutOfTheMarks(
     source: String,
     deleted: BooleanArray,
-    insertAt: Int,
+    firstPlace: Int,
+    linePlace: Int,
     typed: String,
     styles: List<IntArray>,
     spacesOut: Boolean,
@@ -189,12 +306,12 @@ private fun withLineEndsOutOfTheMarks(
     if (lineEnds.isEmpty()) return null
 
     // The styles the caret is in, the outermost first: their marks are where they were, around it
-    val around = styles.filter { (openFrom, openTo, closeFrom, _) -> openTo <= insertAt && insertAt <= closeFrom && !deleted[openFrom] && !deleted[closeFrom] }
+    val around = styles.filter { (openFrom, openTo, closeFrom, _) -> openTo <= linePlace && linePlace <= closeFrom && !deleted[openFrom] && !deleted[closeFrom] }
         .sortedWith(compareBy({ it[0] }, { -it[3] }))
     fun isMarkAround(at: Int) = around.any { at in it[0] until it[1] || at in it[2] until it[3] }
     fun holdsText(from: Int, until: Int) = (from until until).any { !deleted[it] && !isMarkAround(it) }
-    val hasBefore = BooleanArray(around.size) { parts.first().isNotEmpty() || holdsText(around[it][1], insertAt) }
-    val hasAfter = BooleanArray(around.size) { holdsText(insertAt, around[it][2]) }
+    val hasBefore = BooleanArray(around.size) { holdsText(around[it][1], linePlace) || parts.first().isNotEmpty() && around[it][1] <= firstPlace }
+    val hasAfter = BooleanArray(around.size) { holdsText(linePlace, around[it][2]) }
     if (around.indices.any { !hasBefore[it] && !hasAfter[it] }) return null
     val isOpen = hasBefore.copyOf()
 
@@ -211,8 +328,10 @@ private fun withLineEndsOutOfTheMarks(
         }
         pieces += piece
     }
-    fun addTyped() {
+    fun addFirstPart() {
         parts.first().forEach { add(it.toString(), isText = true) }
+    }
+    fun addLineEnds() {
         lineEnds.forEachIndexed { line, lineEnd ->
             // The spaces before it stay after the marks that close
             var spaces = 0
@@ -238,7 +357,8 @@ private fun withLineEndsOutOfTheMarks(
 
     var at = 0
     while (true) {
-        if (at == insertAt) addTyped()
+        if (at == firstPlace) addFirstPart()
+        if (at == linePlace) addLineEnds()
         if (at >= source.length) break
         val opening = around.indexOfFirst { it[0] == at }
         val closing = around.indexOfFirst { it[2] == at }
@@ -286,7 +406,7 @@ private fun String.splitsACharacter(offset: Int) = offset in 1 until length &&
 
 // The styles over each shown character. A link's is left out, since typing into a bare address
 // changes where it ends
-private fun NoteeInline.styleKinds(): List<Set<Any>> {
+internal fun NoteeInline.styleKinds(): List<Set<Any>> {
     val kinds = List(text.length) { mutableSetOf<Any>() }
     spans.forEach { span ->
         val kind: Any = when (span) {
