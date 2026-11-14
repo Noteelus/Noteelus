@@ -59,15 +59,35 @@ internal fun b1StylePlaceEdit(
     editWith: (text: String, place: Int) -> NoteeSourceEdit?,
 ): NoteeSourceEdit? {
     if (typed.isEmpty()) return null
+    val ordered = b1StylePlaces(source, styles, deleted, insertAt)
+    if (ordered.isEmpty()) return null
+
+    val texts = listOfNotNull(typed, escaped)
+    for (place in ordered) {
+        for (text in texts) {
+            editWith(text, place)?.let { return it }
+        }
+    }
+    return null
+}
+
+// Ordered B1 insertion points around insertAt across adjacent marks: fewest open styles first,
+// then closest to insertAt. Also reused when placing line ends at style edges.
+internal fun b1StylePlaces(
+    source: String,
+    styles: List<IntArray>,
+    deleted: BooleanArray,
+    insertAt: Int,
+): List<Int> {
     val activeStyles = styles.activeIn(deleted)
-    if (activeStyles.isEmpty()) return null
+    if (activeStyles.isEmpty()) return emptyList()
     val marks = activeMarksOf(activeStyles)
 
     // Deleted characters sit between marks as though absent, so the contiguous mark run walks across them
     val containing = marks.firstOrNull { insertAt in it.from until it.to }
     val runStart = walkMarksLeft(containing?.from ?: insertAt, deleted, marks)
     val runEnd = walkMarksRight(source.length, containing?.to ?: insertAt, deleted, marks)
-    if (runStart == runEnd) return null
+    if (runStart == runEnd) return emptyList()
 
     val places = LinkedHashSet<Int>()
     places += insertAt
@@ -78,21 +98,13 @@ internal fun b1StylePlaceEdit(
         }
     }
 
-    val ordered = places.sortedWith(
+    return places.sortedWith(
         compareBy<Int>(
             { place -> activeStyles.count { it[1] <= place && place <= it[2] } },
             { place -> abs(place - insertAt) },
             { it },
         ),
     )
-
-    val texts = listOfNotNull(typed, escaped)
-    for (place in ordered) {
-        for (text in texts) {
-            editWith(text, place)?.let { return it }
-        }
-    }
-    return null
 }
 
 // Phase B2: moves a touching style's opening mark left or closing mark right over shown pieces
