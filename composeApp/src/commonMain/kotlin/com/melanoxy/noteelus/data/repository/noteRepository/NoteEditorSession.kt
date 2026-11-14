@@ -46,6 +46,9 @@ data class NoteEditorState(
     val bufferId: Long, // new for each note opened, a draft that becomes a note keeps its own
     val undoHistory: UndoHistory = UndoHistory(), // goes with the text, so an undo stays in its note
     val containerId: Long? = null, // set instead of folderId for a note directly in a container
+    // Reached by Précédent or Suivant: the pane shows it where it was left, as a note opened any other
+    // way starts at its top
+    val byHistory: Boolean = false,
 ) {
     // Where Nouvelle note, Importer and Télécharger go: the open note's folder or container
     val place: NotePlace? get() = folderId?.let { NotePlace.Folder(it) } ?: containerId?.let { NotePlace.Container(it) }
@@ -619,6 +622,7 @@ class NoteEditorSession(
                 savedText = text,
                 bufferId = current.bufferId + 1,
                 undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
+                byHistory = arrival == Arrival.Back || arrival == Arrival.Forward,
             )
             if (editorStateMutableStateFlow.compareAndSet(current, next)) {
                 current.noteId?.let { caretOfNotes[it] = current.textFieldValue.selection }

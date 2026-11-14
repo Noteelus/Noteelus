@@ -578,7 +578,13 @@ class CompositionViewModel(
     private var linkedValues: Map<Pair<LinkedKey, String>, NoteeNoteValues> = emptyMap()
 
     // Where each item of the pane starts in the text it was built from. Replaced whole by each build
-    private class ItemSourceStarts(val bufferId: Long, val text: String, val starts: Map<String, PaneItemSource>)
+    private class ItemSourceStarts(
+        val bufferId: Long,
+        val text: String,
+        val starts: Map<String, PaneItemSource>,
+        val noteId: Long? = null,
+        val byHistory: Boolean = false,
+    )
 
     private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
     private val sourceStarts get() = sourceStartsFlow.value
@@ -643,7 +649,11 @@ class CompositionViewModel(
                         colors = paneColors,
                         starts = starts,
                         calls = calls,
-                    ).also { sourceStartsFlow.value = ItemSourceStarts(editorState.bufferId, editorState.textFieldValue.text, starts) }
+                    ).also {
+                        sourceStartsFlow.value = ItemSourceStarts(
+                            editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
+                        )
+                    }
                         // Nothing suspends from here on: a newer text cannot cancel it half way
                         .let { items -> itemsKept.keep(items, calls) }
                 }
@@ -686,7 +696,7 @@ class CompositionViewModel(
         onGapClicked = ::openParagraphInGap,
         builtTextStateFlow = sourceStartsFlow.map { built ->
             // The items of the pane's own list only: those inside a container scroll with it
-            PaneBuiltText(built.bufferId, built.text) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
+            PaneBuiltText(built.bufferId, built.text, built.noteId, built.byHistory) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
     )
 
