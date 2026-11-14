@@ -251,6 +251,32 @@ class PictureControlsTest {
         look("![a](q.png)\n\nAprès")
     }
 
+    // The pointer goes from a small picture down to its pill, which lies under it over the next block:
+    // the controls stay all the way, in the gap too, and a click on « Moyen » sizes the picture and
+    // does not fall through to the block under
+    @Test
+    fun thePointerGoingFromASmallPictureToItsPillKeepsTheControlsAndTheClickSizesWithoutReachingTheBlockUnder() = runBlocking {
+        openNote("![a](q.png){w=33%}\n\nAprès")
+        val start = Offset(100f, 60f)
+        hover(start)
+        val pill = checkNotNull(scene.boundsOf(text(MEDIUM)))
+        val apres = scene.texts.first { it.first == "Après" }.second
+        assertTrue(pill.bottom > apres.top, "the pill lies over the block under: $pill, « Après » at $apres")
+        val end = pill.center
+        val steps = 16
+        for (step in 1..steps) {
+            val at = start + (end - start) * (step.toFloat() / steps)
+            scene.hoverAt(at.x, at.y)
+            scene.clockMillis += 100
+            scene.renderFrame()
+            assertNotNull(scene.boundsOf(described(OPTIONS)), "the controls went at $at, on the way to the pill at $pill")
+            assertNotNull(scene.boundsOf(text(MEDIUM)), "the pill went at $at")
+        }
+        clickText(MEDIUM)
+        look("![a](q.png){w=66%}\n\nAprès")
+        assertTrue(scene.focusedFieldText != "Après", "the click fell through to the block under: the focus shows '${scene.focusedFieldText}'")
+    }
+
     // Grand takes only w out: the other keys stay as typed
     @Test
     fun grandTakesOnlyTheWidthOut() = runBlocking {
