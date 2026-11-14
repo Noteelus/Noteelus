@@ -179,6 +179,8 @@ internal class SealedDrivePass(
         }.toMap()
         val folderIds = dao.foldersOfContainer(container.id).map { it.id }.toSet()
         val noteIds = dao.notesOfContainer(container.id).map { it.id }.toSet()
+        // Its notes are sealed twins from now on: the plain files they name wait for its unlock
+        vault.sealedNotesCome(container.uuid)
         // In the session's order: its open note saved and left first, so that nothing of it is
         // written in clear after this
         session.leaveContainer(
@@ -885,6 +887,7 @@ internal class SealedDrivePass(
             ?: remote.noteFolder?.takeIf { dao.folderByUuid(it) != null && it !in crossings.waitingFolders }?.let { NotePlace.Container(container.id) }
             ?: return
         val bytes = sealedNoteOf(drive.download(remote.id)) ?: return
+        vault.sealedNotesCome(container.uuid)
         dao.insertNote(
             NoteEntity(
                 folderId = place.folderId, containerId = place.containerId, title = "", content = "", uuid = uuid,
@@ -953,6 +956,7 @@ internal class SealedDrivePass(
                     if (next.text != shown.text && !session.replaceOpenTextAsSaved(now.id, shown.text, next.text)) return@holdForDrive false
                 }
             }
+            if (bytesChange) vault.sealedNotesCome(container.uuid)
             val written = dao.writeSealedNoteIfUnchanged(
                 now.id, head, body, place.folderId, place.containerId, deletedAt,
                 checkNotNull(now.sealedHead), checkNotNull(now.sealedBody), now.folderId, now.containerId, now.deletedAt?.toEpochMilliseconds(),
@@ -1152,6 +1156,8 @@ internal class SealedDrivePass(
     private suspend fun takeInNote(container: ContainerEntity, sealedFolder: DriveFile, plain: DriveFile, deletion: DriveDeleteForGoodEntity?, tree: SealedTree, open: OpenContainer): Boolean {
         val uuid = plain.itemUuid ?: return true
         val text = drive.download(plain.id)
+        // A plain text sealed here: the plain files it names wait for the files' job
+        vault.sealedNotesCome(container.uuid)
         val title = noteTitleOf(plain.name)
         val folderUuid = plain.parents.firstNotNullOfOrNull { parent -> tree.byId[parent]?.takeIf { it.kind == DRIVE_KIND_FOLDER }?.itemUuid }
         val edited = plain.editedMillis

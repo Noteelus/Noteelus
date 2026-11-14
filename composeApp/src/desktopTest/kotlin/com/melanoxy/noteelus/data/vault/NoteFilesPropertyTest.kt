@@ -44,7 +44,9 @@ class NoteFilesPropertyTest {
         var noteFiles = aNewRun()
         val dao = app.database.sealedDao()
 
-        val markers = listOf("MQA", "MQB", "MQC", "MQD")
+        // Long enough that no sealed file holds one by chance: three bytes are found in the 70 KB of
+        // a sealed file about once in 240 files (the review met it on seed 3)
+        val markers = listOf("MQA-aaaaaaaa", "MQB-bbbbbbbb", "MQC-cccccccc", "MQD-d")
         val contents = listOf(
             ("MQA-" + "a".repeat(2_996)).encodeToByteArray(),
             ("MQB-" + "b".repeat(2_996)).encodeToByteArray(), // the size of the first

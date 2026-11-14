@@ -127,29 +127,48 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     // ---- THE FILES NO NOTE NAMES ANY MORE (docs/design/note-files.md) ----
 
-    // The uuids of the sealed files the clean-up of an open container deleted here, until Drive's
-    // pass has deleted them there too: uuids only, nothing of what they held. Without it the pass
-    // would bring them down again, as a file there and not here
+    // The uuids of the sealed files the clean-up of an open container deleted here: uuids only,
+    // nothing of what they held. One line each: « <uuid> » until Drive's pass has taken it out of
+    // Drive, « <uuid> told » after. It stays listed while no note of the container names it, so
+    // that the pass never brings it down again: a device whose copy of the container is locked
+    // cannot judge, and sends its own copy up again
     private fun filesGoneMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_GONE_MARK
 
-    fun goneUuidsOf(containerUuid: String): Set<String> {
+    // uuid to whether Drive was told
+    private fun gone(containerUuid: String): Map<String, Boolean> {
         val mark = filesGoneMark(containerUuid)
-        if (!fileSystem.exists(mark)) return emptySet()
-        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (!fileSystem.exists(mark)) return emptyMap()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+            .associate { it.substringBefore(' ') to it.endsWith(GONE_TOLD) }
     }
+
+    private fun writeGone(containerUuid: String, gone: Map<String, Boolean>) {
+        if (gone.isEmpty()) fileSystem.delete(filesGoneMark(containerUuid), mustExist = false)
+        else writeWhole(filesGoneMark(containerUuid)) { sink ->
+            gone.entries.joinToString("\n") { (uuid, told) -> if (told) "$uuid$GONE_TOLD" else uuid }.encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun goneUuidsOf(containerUuid: String): Set<String> = gone(containerUuid).keys
+
+    // Those Drive's pass has not taken out of Drive yet
+    fun goneNotToldOf(containerUuid: String): Set<String> = gone(containerUuid).filterValues { !it }.keys
 
     // Written whole before the files go, so that a file deleted here is always one Drive is told of
     fun markGone(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        val all = goneUuidsOf(containerUuid) + uuids
-        writeWhole(filesGoneMark(containerUuid)) { sink -> all.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) } }
+        writeGone(containerUuid, gone(containerUuid) + uuids.associateWith { false })
+    }
+
+    fun goneTold(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        val gone = gone(containerUuid)
+        writeGone(containerUuid, gone + uuids.filter { it in gone }.associateWith { true })
     }
 
     fun forgetGone(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        val left = goneUuidsOf(containerUuid) - uuids.toSet()
-        if (left.isEmpty()) fileSystem.delete(filesGoneMark(containerUuid), mustExist = false)
-        else writeWhole(filesGoneMark(containerUuid)) { sink -> left.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) } }
+        writeGone(containerUuid, gone(containerUuid) - uuids.toSet())
     }
 
     // The uuids of the files sealed whole in a container's folder (its parts left out)
@@ -233,6 +252,7 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
 private const val FILES_LEFT_MARK = "files.left"
 private const val FILES_GONE_MARK = "files.gone"
+private const val GONE_TOLD = " told"
 
 private val STORED_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 

@@ -26,7 +26,9 @@ class NoteFilesDriveTest {
     private val picture = "5d3a1c22-8e4b-4f0a-9c6d-7b2e1f3a4c5d.png"
     private val pictureBytes = ByteArray(3000) { (it * 11).toByte() }
 
-    private fun copiesOnDrive(name: String) = drive.attachmentFiles().count { it.appProperties[DRIVE_STORED_NAME] == name }
+    // Out of Drive's own Corbeille, where a file deleted here goes (the review)
+    private fun copiesOnDrive(name: String) = drive.attachmentFiles().count { it.appProperties[DRIVE_STORED_NAME] == name && !drive.isTrashed(it) }
+    private fun sealedFilesOnDrive() = drive.ofKind(DRIVE_KIND_SEALED_FILE).count { !drive.isTrashed(it) }
 
     // The next launch of a device, as the app makes it
     private suspend fun SyncDevice.launch(): Set<String> = NoteFiles(storage, database, null, vault, session = { session }).cleanUpAtLaunch()
@@ -47,7 +49,8 @@ class NoteFilesDriveTest {
         assertNull(a.fileOrNull(picture))
         a.syncedWithFiles()
         assertEquals(0, copiesOnDrive(picture))
-        assertTrue(drive.requests.any { it.startsWith("DELETE") })
+        assertTrue(drive.requests.none { it.startsWith("DELETE") }, "to Drive's Corbeille, never for good")
+        assertEquals(1, drive.attachmentFiles().count { drive.isTrashed(it) })
 
         // B holds it still, named by nothing: it never sends it up again, and its launch deletes it
         b.syncedWithFiles()
@@ -82,27 +85,8 @@ class NoteFilesDriveTest {
         assertEquals(emptySet(), a.launch())
     }
 
-    // The one way to lose it, written down in the design: a device whose note names a file it never
-    // downloaded, a line copied before its pass of the files ran, while the last device that held it
-    // deletes it. The file is then on no device and not on Drive
-    @Test
-    fun aDeviceThatNamesItWithoutHoldingItFindsItNowhere() = runBlocking {
-        a.file(picture, pictureBytes)
-        val note = a.note(a.folder("Photos"), "Voyage", "Lisbonne\n\n![Le tram]($picture)")
-        a.syncedWithFiles()
-        b.synced() // the notes only: its pass of the files has not run
-        b.note(b.folders().single().id, "Souvenir", "![Encore]($picture)")
-
-        a.edit(note, "Lisbonne, sans photo")
-        a.synced()
-        assertEquals(setOf(picture), a.launch())
-        a.syncedWithFiles()
-        b.syncedWithFiles()
-        assertNull(b.fileOrNull(picture))
-        assertEquals(0, copiesOnDrive(picture))
-        assertEquals(AttachmentTransfer.NotOnDrive, b.sync.attachments.value[picture])
-        assertTrue(note > 0)
-    }
+    // The one way the builder left to lose a file (a device that names it and never downloaded it)
+    // is closed: NoteFilesReviewDriveTest.aDeviceThatNamesItWithoutHoldingItTakesItBackFromDrivesCorbeille
 
     // A sealed file the unlock's clean-up deleted goes from the container's folder on Drive, and does
     // not come down again
@@ -118,7 +102,7 @@ class NoteFilesDriveTest {
         a.session.edit(a.session.editorStateFlow.value.bufferId) { it.copy(text = "texte\n![photo]($stored)") }
         a.session.flush()
         a.syncedWithFiles()
-        assertEquals(1, drive.ofKind(DRIVE_KIND_SEALED_FILE).size)
+        assertEquals(1, sealedFilesOnDrive())
 
         a.session.edit(a.session.editorStateFlow.value.bufferId) { it.copy(text = "texte") }
         a.session.flush()
@@ -126,9 +110,10 @@ class NoteFilesDriveTest {
         a.unlock(box)
         assertEquals(emptySet(), checkNotNull(a.sealedFiles).sealedFileUuids(uuid))
         a.syncedWithFiles()
-        assertEquals(0, drive.ofKind(DRIVE_KIND_SEALED_FILE).size)
+        assertEquals(0, sealedFilesOnDrive())
         a.syncedWithFiles()
         assertEquals(emptySet(), checkNotNull(a.sealedFiles).sealedFileUuids(uuid))
-        assertEquals(emptySet(), checkNotNull(a.sealedFiles).goneUuidsOf(uuid))
+        // Listed still, as told to Drive: it never comes down again while no note names it (the review)
+        assertEquals(emptySet(), checkNotNull(a.sealedFiles).goneNotToldOf(uuid))
     }
 }

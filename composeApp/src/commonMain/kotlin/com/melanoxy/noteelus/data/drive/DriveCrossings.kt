@@ -367,6 +367,7 @@ internal class DriveCrossings(
         val to = encryptedHere(seen.containerUuid) ?: return false
         if (placeIn(to, seen.file.noteFolder) == null) return false
         val twin = sealedNoteOf(drive.download(seen.file.id)) ?: return false
+        vault.sealedNotesCome(to.uuid)
         val done = leaving(setOf(local.id), emptySet()) {
             database.withWriteTransaction {
                 val now = dao.note(local.id)
@@ -457,6 +458,7 @@ internal class DriveCrossings(
         val twin = sealedNoteOf(drive.download(seen.file.id)) ?: return false
         val unchanged = !seen.asAChange && isUnchanged(local, from)
         val mine = if (unchanged) null else resealed(local, from, to) ?: return false
+        vault.sealedNotesCome(to.uuid)
         return leaving(setOf(local.id), emptySet()) {
             database.withWriteTransaction {
                 val now = dao.note(local.id)
@@ -550,6 +552,7 @@ internal class DriveCrossings(
         val head = sealedFolderOf(drive.download(seen.file.id)) ?: return false
         val twins = twinsIn(local, notes, to) ?: return false
         val file = seen.file
+        vault.sealedNotesCome(to.uuid)
         val done = leaving(notes.map { it.id }.toSet(), setOf(local.id)) {
             database.withWriteTransaction {
                 val current = dao.folder(local.id)
@@ -654,6 +657,7 @@ internal class DriveCrossings(
             val opened = vault.openContainer(from.uuid)?.openFolder(local.uuid, checkNotNull(local.sealedHead)) ?: return false
             vault.openContainer(to.uuid)?.sealFolder(local.uuid, opened) ?: return false
         }
+        vault.sealedNotesCome(to.uuid)
         return leaving(notes.map { it.id }.toSet(), setOf(local.id)) {
             database.withWriteTransaction {
                 val current = dao.folder(local.id)
