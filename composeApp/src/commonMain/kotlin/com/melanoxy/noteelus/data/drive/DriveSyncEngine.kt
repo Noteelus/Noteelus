@@ -5,6 +5,8 @@ import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -180,6 +182,15 @@ internal class DriveSyncEngine(
 
     private var sealedHere = SealedHere()
 
+    // The files of the listing this pass changed or deleted: the sealed pass, which reads the same
+    // listing after it, must not take them as they were (a note deleted for good here, read again
+    // under a folder that crossed into an encrypted container, would come back)
+    private val touched = mutableSetOf<String>()
+
+    // The files this pass made: not in its listing, on Drive all the same (the sealed pass deletes an
+    // old side's file only once the new side's is there)
+    private val made = mutableSetOf<String>()
+
     suspend fun syncOnce() {
         session.flush()
         val rootId = root()
@@ -188,11 +199,14 @@ internal class DriveSyncEngine(
         // A container another device encrypted turns encrypted here, and one whose encryption was
         // removed here or elsewhere plain, before the plain pass looks at anything (§6)
         val unsealing = sealed?.beforePlainPass(rootId, files) ?: emptyMap()
+        // What crossed the border on another device is the sealed pass's too, until it takes it
         sealedHere = SealedHere(
             (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet(),
-            (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet(),
-            (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet(),
+            (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet() + sealed?.crossings?.crossingFolders.orEmpty(),
+            (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.crossingNotes.orEmpty(),
         )
+        touched.clear()
+        made.clear()
         val tree = DriveTree(
             rootId,
             files,
@@ -208,7 +222,7 @@ internal class DriveSyncEngine(
         val deletedOnDrive = syncNotes(tree, tree.folders.mapValues { it.value.id } + createdFolders + containerFileIds)
         val goneFolders = finishFolders(tree, createdFolders.keys, deletedOnDrive)
         finishContainers(tree, createdContainers.keys, deletedOnDrive, goneFolders)
-        sealed?.pass(rootId, files, unsealing)
+        sealed?.pass(rootId, files.filter { it.id !in touched }, unsealing, made)
         dao.restoreFoldersOfLiveNotes(now())
     }
 
@@ -282,6 +296,7 @@ internal class DriveSyncEngine(
             if (written == 0) return
         }
         if (merged != driveState) {
+            touched += remote.id
             drive.update(
                 remote.id,
                 name = merged.name,
@@ -305,7 +320,10 @@ internal class DriveSyncEngine(
                 local == null -> {
                     val holds = tree.notes.values.any { remote!!.id in it.parents && it.uuid !in deletedOnDrive } ||
                         tree.folders.any { (uuid, folder) -> remote!!.id in folder.parents && uuid !in goneFolders }
-                    if (!holds) drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                    if (!holds) {
+                        touched += remote!!.id
+                        drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                    }
                     dao.deleteContainerSyncRow(base.uuid)
                 }
                 remote == null -> {
@@ -326,7 +344,9 @@ internal class DriveSyncEngine(
         val bases = dao.folderSyncRows().associateBy { it.uuid }
         for (uuid in locals.keys + bases.keys + tree.folders.keys - sealedHere.folders) {
             val local = locals[uuid]
-            val base = bases[uuid]
+            // A row that keeps only the folder's file (moved into an encrypted container and out
+            // again before any sync) is no base: this device's side wins, as after a sync cut
+            val base = bases[uuid]?.takeIf { it.name != FOLDER_SYNC_UNKNOWN_BASE }
             val remote = tree.folders[uuid]
             when {
                 // Deleted for good on one side: settled once the notes are, in finishFolders
@@ -355,6 +375,7 @@ internal class DriveSyncEngine(
         val parent = levels.fileIdOf(containerUuid) ?: return null
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_FOLDER, DRIVE_UUID to local.uuid) + (if (deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
         val file = drive.createFolder(local.name, parent, properties)
+        made += file.id
         dao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, local.name, deleted, containerUuid))
         return file.id
     }
@@ -401,6 +422,7 @@ internal class DriveSyncEngine(
             val moved = merged.containerUuid != driveState.containerUuid
             val moveTo = levels.fileIdOf(merged.containerUuid)
             if (moved && moveTo == null) return // its new container goes to Drive first
+            touched += remote.id
             drive.update(
                 remote.id,
                 name = merged.name,
@@ -428,7 +450,8 @@ internal class DriveSyncEngine(
                 local == null -> {
                     val holdsNotes = tree.notes.values.any { remote!!.id in it.parents && it.uuid !in deletedOnDrive }
                     if (!holdsNotes) {
-                        drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        touched += remote!!.id
+                        drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
                         gone += base.uuid
                     }
                     dao.deleteFolderSyncRow(base.uuid)
@@ -471,7 +494,11 @@ internal class DriveSyncEngine(
                 // Its sync row is Drive's side already: the merged text goes as an edit made here
                 dao.deleteConflict(uuid)
             }
-            pass.syncNote(uuid, local, bases[uuid], tree.notes[uuid])
+            // A row that keeps only the note's file (moved into an encrypted container and out again
+            // before any sync) is no base: both sides are compared, as after a sync cut
+            val base = bases[uuid]?.takeIf { it.revision != NOTE_SYNC_UNKNOWN_BASE }
+            if (base == null && local == null && tree.notes[uuid] == null) dao.deleteNoteSyncRow(uuid)
+            pass.syncNote(uuid, local, base, tree.notes[uuid])
         }
         return pass.deletedOnDrive
     }
@@ -498,6 +525,7 @@ internal class DriveSyncEngine(
                 if (remote!!.revision == base.revision && driveState(remote, base.content) == base.state()) {
                     // Another device's edit since the listing: the note comes back at the next sync
                     if (changedSinceTheListing(remote)) return
+                    touched += remote.id
                     drive.delete(remote.id)
                     dao.deleteNoteSyncRow(uuid)
                     deletedOnDrive += uuid
@@ -559,6 +587,7 @@ internal class DriveSyncEngine(
         val parent = folderFileIds[state.folderUuid] ?: return // its folder is not on Drive yet
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to local.uuid, NOTE_EDITED_AT to local.updatedInstant.toString())
         val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
+        made += file.id
         val created = state.copy(deleted = false)
         saveRow(local.uuid, file, created)
         if (state.deleted) push(local.uuid, state, file, created, local.updatedInstant)
@@ -594,6 +623,7 @@ internal class DriveSyncEngine(
         val parent = folderFileIds[target.folderUuid] ?: return
         if (target.content != driveState.content && changedSinceTheListing(remote)) return
         val moved = target.folderUuid != driveState.folderUuid
+        touched += remote.id
         val file = drive.update(
             remote.id,
             name = noteFileName(target.title).takeIf { target.title != driveState.title },

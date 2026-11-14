@@ -68,9 +68,20 @@ class DriveSyncService(
     private val oneAtATime = Mutex()
     private var started = false
 
+    // Two encryptions of one container: the names of those this device keeps to itself
+    private val keptOut = MutableStateFlow<List<String>>(emptyList())
+    override val keptOutOfDrive: StateFlow<List<String>> = keptOut.asStateFlow()
+
+    private suspend fun readKeptOut() {
+        val uuids = sealed?.keptOutOfDrive?.value.orEmpty()
+        keptOut.value = if (uuids.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in uuids }.sortedBy { it.position }.map { it.name }
+    }
+
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
-    private val files = storage?.let { DriveAttachments(drive, dao, it, transfers, vault, sealedDao) }
+    private val files = storage?.let {
+        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() } == true }
+    }
 
     init {
         // What waited for a container's key, settled as it opens, with no network: then a sync
@@ -175,6 +186,7 @@ class DriveSyncService(
                 stateFlow.value = DriveSyncState.Syncing
                 stateFlow.value = try {
                     engine.syncOnce()
+                    readKeptOut()
                     // The pass after this sync looks for every file: the pane may ask again
                     askedSinceSync.value = emptySet()
                     // The notes are synced already: their files go after, out of this lock, so
