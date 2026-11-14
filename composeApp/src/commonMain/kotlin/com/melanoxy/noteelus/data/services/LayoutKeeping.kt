@@ -36,8 +36,8 @@ suspend fun keepTheLayout(preferences: UserPreferencesRepository, noteeManager: 
     var written = noteeManager.keptLayout
     noteeManager.keptLayoutFlow().distinctUntilChanged().collectLatest { now ->
         if (now == written) return@collectLatest
-        val onlyTheWindowMoved = now.copy(layout = now.layout.copy(windows = emptyMap())) ==
-            written.copy(layout = written.layout.copy(windows = emptyMap()))
+        val onlyTheWindowMoved = now.copy(layout = now.layout.copy(window = null)) ==
+            written.copy(layout = written.layout.copy(window = null))
         if (onlyTheWindowMoved) delay(WINDOW_SETTLE_MILLIS)
         preferences.setLayout(now.mode, now.layout)
         written = now
@@ -50,6 +50,6 @@ private fun NoteeManager.keptLayoutFlow(): Flow<KeptLayout> = combine(
     splitPositionStateFlow,
     isSecondScreenToFoldStateFlow,
     windowBoundsStateFlow,
-) { mode, explorer, split, folded, windows ->
-    KeptLayout(mode, DesktopLayout(split, explorer, folded, windows))
+) { mode, explorer, split, folded, window ->
+    KeptLayout(mode, DesktopLayout(split, explorer, folded, window))
 }

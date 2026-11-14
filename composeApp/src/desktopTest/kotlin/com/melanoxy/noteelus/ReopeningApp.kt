@@ -22,13 +22,13 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 // The desktop app as it runs, from main(), for LayoutKeptAcrossLaunchesTest. It says the layout it
-// opened in, then, when asked, goes to another one with its window, and ends one way:
+// opened in, then, when asked, goes to another one with a window the user gave it, and ends one way:
 //   close : the window's red button, as the user clicks it
 //   exit  : System.exit at once, off the Swing main thread, as Cmd+Q and the Dock's Quit do
 //   wait  : it says READY and waits for the test to kill it
 // Arguments: the mode to go to (or -), then the way to end, then « asis » to go to the mode as the
-// orange button does, the window left alone. Else the mode goes with its window's place and size,
-// and Avancé with its explorer open and its split moved
+// orange button does, the window left alone. Else the window is given a place and size in the new
+// mode, and Avancé with its explorer open and its split moved
 object ReopeningApp {
 
     @JvmStatic
@@ -41,8 +41,9 @@ object ReopeningApp {
         }
     }
 
-    // What each mode is left with, which the next launch must find. Avancé and the pane alone are one
-    // window: of the two, the one set last is the one kept, so a test never sets both
+    // The window a test gives the app when it is in a mode, which the next launch must find. The app
+    // has one window for the three layouts: of the sizes given, the last is the one kept. Three
+    // different ones, so that a launch that opens at a size of another layout is seen
     fun boundsFor(mode: LayoutMode) = when (mode) {
         LayoutMode.Minimal -> WindowBounds(140, 120, 520, 640)
         LayoutMode.Advanced -> WindowBounds(90, 100, 1000, 700)
@@ -94,11 +95,11 @@ object ReopeningApp {
                 val now = window.bounds
                 println("SWITCHED window=${now.x},${now.y},${now.width},${now.height}")
             } else {
-                // The mode's window once the switch has settled, as the user would drag it
+                // A window given in the new mode once the switch has settled, as the user would drag it
                 Thread.sleep(300)
                 val wanted = boundsFor(goTo)
                 SwingUtilities.invokeAndWait { window.setBounds(wanted.x, wanted.y, wanted.width, wanted.height) }
-                waitUntil("the window of $goTo is followed") { noteeManager.keptWindowOf(goTo) == wanted }
+                waitUntil("the window given in $goTo is followed") { noteeManager.windowBoundsStateFlow.value == wanted }
             }
             println("LEFT mode=$goTo")
         }

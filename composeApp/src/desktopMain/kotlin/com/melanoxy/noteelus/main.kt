@@ -118,8 +118,8 @@ fun main(args: Array<String>) {
     // A new installation starts with the demo notes, « Bienvenue » open
     CoroutineScope(Dispatchers.IO).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }
 
-    // The layout the window was left in, read before it opens: it opens in it, at its window's size
-    // and place (Avancé and the pane alone share one), with no frame of another layout first. A new
+    // The layout the window was left in, read before it opens: it opens in it, at the window's size
+    // and place (one window for the three layouts), with no frame of another layout first. A new
     // installation opens on the rendered pane alone. A disk too slow, or a database that cannot be
     // read, leaves it to App: the window then opens at the default size, and the layout is never a
     // reason not to open
@@ -129,7 +129,7 @@ fun main(args: Array<String>) {
     } catch (exception: Exception) {
         exception.printStackTrace()
     }
-    val firstPlace = noteeManager.keptWindowOf(noteeManager.layoutModeStateFlow.value)?.let { placeOnScreens(it) }
+    val firstPlace = noteeManager.windowBoundsStateFlow.value?.let { placeOnScreens(it) }
 
     application {
 

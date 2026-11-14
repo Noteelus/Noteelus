@@ -13,12 +13,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
-import com.melanoxy.noteelus.data.local.domain.model.windowKey
 
 interface NoteeManager {
 
@@ -48,11 +46,9 @@ interface NoteeManager {
     fun setExplorerOpen(open: Boolean)
     val splitPositionStateFlow: StateFlow<Float>
     fun setSplitPosition(position: Float)
-    // The windows as the user left them: one for Avancé and the pane alone (held under Avancé), and
-    // Minimal's. Ask for a mode's with keptWindowOf, which knows which one is its
-    val windowBoundsStateFlow: StateFlow<Map<LayoutMode, WindowBounds>>
-    fun keepWindowBounds(mode: LayoutMode, bounds: WindowBounds)
-    fun keptWindowOf(mode: LayoutMode): WindowBounds? = windowBoundsStateFlow.value[mode.windowKey]
+    // The window as the user left it: one for the three layouts, null until it has been seen
+    val windowBoundsStateFlow: StateFlow<WindowBounds?>
+    fun keepWindowBounds(bounds: WindowBounds)
     // The layout the preferences kept, once: until then nothing is written, so that the defaults
     // never take the place of what was kept. A second call does nothing
     val isLayoutRestored: Boolean
@@ -62,7 +58,7 @@ interface NoteeManager {
             splitPosition = splitPositionStateFlow.value,
             isExplorerOpen = isExplorerOpenStateFlow.value,
             isPaneFolded = isSecondScreenToFoldStateFlow.value,
-            windows = windowBoundsStateFlow.value,
+            window = windowBoundsStateFlow.value,
         )
     fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
     fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity)
@@ -194,10 +190,10 @@ class NoteeManagerImpl : NoteeManager {
         if (!position.isNaN()) splitPositionMutableStateFlow.value = position.coerceIn(DesktopLayout.SPLIT_RANGE)
     }
 
-    private val windowBoundsMutableStateFlow = MutableStateFlow<Map<LayoutMode, WindowBounds>>(emptyMap())
+    private val windowBoundsMutableStateFlow = MutableStateFlow<WindowBounds?>(null)
     override val windowBoundsStateFlow = windowBoundsMutableStateFlow.asStateFlow()
-    override fun keepWindowBounds(mode: LayoutMode, bounds: WindowBounds) {
-        windowBoundsMutableStateFlow.update { it + (mode.windowKey to bounds) }
+    override fun keepWindowBounds(bounds: WindowBounds) {
+        windowBoundsMutableStateFlow.value = bounds
     }
 
     override var isLayoutRestored = false
@@ -210,7 +206,7 @@ class NoteeManagerImpl : NoteeManager {
         isExplorerOpenMutableStateFlow.value = layout.isExplorerOpen
         isSecondScreenToFoldMutableStateFlow.value = layout.isPaneFolded
         setSplitPosition(layout.splitPosition)
-        windowBoundsMutableStateFlow.value = layout.withOneWindowForAvanceAndThePane(mode).windows
+        windowBoundsMutableStateFlow.value = layout.window
     }
 
 
