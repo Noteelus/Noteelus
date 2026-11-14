@@ -2,7 +2,10 @@ package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.ZipArchive
+import com.melanoxy.noteelus.data.services.storageFileName
+import kotlin.test.assertTrue
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.zipOf
 import kotlinx.serialization.json.Json
@@ -100,3 +103,40 @@ internal fun VaultFixture.dataFiles(): List<String> =
 internal fun jsonArrayOf(values: List<String>) = JsonArray(values.map { JsonPrimitive(it) })
 
 internal fun JsonObject.strings(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
+
+// An encrypted container exported and what it held, for the tests of the zip and of Importer
+internal class Exported(
+    val zip: ByteArray,
+    val containerId: Long,
+    val containerUuid: String,
+    val recoveryKey: String,
+    // stored name to bytes
+    val files: Map<String, ByteArray>,
+)
+
+// On a device: « Travail » in clear, and the container encrypted with a folder, two notes in it (one
+// a favourite, each naming a picture), one directly in it and one in the Corbeille. The zip is
+// « Tout exporter »'s
+internal suspend fun exportedFrom(device: VaultFixture, marker: String, name: String = "Coffre"): Exported {
+    val plain = device.container("Travail")
+    device.note(NotePlace.Container(plain), "Claire", "un texte clair")
+    val containerId = device.container(name)
+    val folderId = device.folder("Dossier $marker", containerId)
+    val files = (1..2).associate { number ->
+        val stored = storageFileName("photo$number.png")
+        val bytes = "image $number $marker ".repeat(9_000 * number).encodeToByteArray()
+        File(device.folder, stored).writeBytes(bytes)
+        stored to bytes
+    }
+    val named = files.keys.toList()
+    val first = device.note(NotePlace.Folder(folderId), "Titre $marker", "Le texte $marker\n![p](${named[0]})\n", isFavorite = true)
+    device.note(NotePlace.Folder(folderId), "Second $marker", "deuxième $marker\n![q](${named[1]})\n")
+    device.note(NotePlace.Container(containerId), "Directe $marker", "texte direct $marker")
+    val trashed = device.note(NotePlace.Container(containerId), "Jetée $marker", "jeté $marker")
+    device.repository.deleteNote(trashed)
+    val recoveryKey = String(device.encrypt(containerId).recoveryKey.formatted())
+    val uuid = checkNotNull(device.database.sealedDao().container(containerId)).uuid
+    device.vault.filesDone(uuid)
+    assertTrue(device.row(first)?.isFavorite == true, "the note is a favourite where it was made")
+    return Exported(zipOf(device.repository.exportAllEntries("Sans titre")), containerId, uuid, recoveryKey, files)
+}

@@ -124,7 +124,7 @@ class ImportTest {
         app.waitUntil("its tab is the selected one, it is ${app.selectedTab}") {
             app.selectedTab?.noteId == imported.id && app.selectedTab?.title == "Plan d'été"
         }
-        assertEquals(listOf(listOf("md", "txt")), app.filePicker.requests.toList())
+        assertEquals(listOf(listOf("md", "txt", "zip")), app.filePicker.requests.toList())
     }
 
     @Test
@@ -222,15 +222,17 @@ class ImportTest {
         assertEquals("", app.editorText)
     }
 
+    // Changed by lot K6, by design: the dialog opens whatever is open, since a zip may hold an
+    // encrypted container, which needs no folder; the folder is asked for once the files chosen hold a note
     @Test
-    fun withNoFolderOpenItAsksForOneWithoutOpeningTheDialog() = runBlocking {
+    fun withNoFolderOpenItAsksForOneOnceTheNotesAreChosen() = runBlocking {
         pick(file("Plan.md", "texte"))
 
         clickImport()
 
         waitForSnackbar("Veuillez sélectionner un dossier")
         app.settle()
-        assertEquals(emptyList(), app.filePicker.requests.toList())
+        assertEquals(listOf(listOf("md", "txt", "zip")), app.filePicker.requests.toList())
         assertEquals(emptyList(), app.liveNotes())
     }
 
