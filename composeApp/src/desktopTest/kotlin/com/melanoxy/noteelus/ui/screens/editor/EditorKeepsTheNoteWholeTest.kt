@@ -386,18 +386,27 @@ class EditorKeepsTheNoteWholeTest {
             scene.frames()
             if (clipboard.text != "![oui]($video.mp4)") failures += "a drag into the name, copied: « ${clipboard.text} »"
         }
-        // A click in the middle of a file's name: the caret at an end of the identifier
+        // A click in the middle of a file's name shows its identifier again (the owner's « 1-a »), the
+        // caret in it at the same column; Esc folds it again, the caret out of it
         for (index in name until name + 11) {
             val point = scene.pointOf(index)
+            // A click of its own, never the second of a double click
+            Thread.sleep(350)
             scene.clickAt(point.x, point.y)
             scene.frames()
-            if (app.selection != TextRange(fold.start) && app.selection != TextRange(fold.end)) failures += "a click on « concert.mp4 » at ${index - name}: ${app.selection}"
+            val caret = app.selection
+            if (!caret.collapsed || caret.start !in fold.idStart..fold.idEnd || video !in scene.shownText()) failures += "a click on « concert.mp4 » at ${index - name}: $caret"
+            scene.pressKey(Key.Escape)
+            scene.frames()
+            checkSelection("Esc after a click on the file's name")
+            if (video in scene.shownText()) failures += "Esc after a click on « concert.mp4 » at ${index - name} leaves the identifier shown"
         }
-        // A word double-clicked in it, then a letter: the identifier whole or gone
+        if (app.editorText != note) failures += "the clicks on the name changed the note"
+        // A word double-clicked in it selects the identifier whole; a letter then takes it whole
         val word = scene.pointOf(name + 3)
         scene.doubleClickAt(word.x, word.y)
         scene.frames()
-        checkSelection("a double click on the file's name")
+        if (app.selection != TextRange(fold.idStart, fold.idEnd)) failures += "a double click on the file's name selects ${app.selection}"
         scene.typeText("x")
         scene.frames()
         for (problem in problemsOf(app.editorText)) failures += "a letter over the name double-clicked: $problem"
