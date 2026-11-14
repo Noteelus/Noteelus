@@ -426,6 +426,30 @@ class PaneEnterRulesTest {
         Part("> [!tip] Astuce\n> Le texte de l'astuce", listOf("Le texte de l'astuce")),
     )
 
+    // Where the caret of the field with the focus is drawn: its line's top, and the field's left
+    private fun caretAt(): Pair<Float, Float>? {
+        val bounds = scene!!.focusedBounds ?: return null
+        val text = field ?: return null
+        val selection = scene!!.focusedFieldSelection ?: return null
+        val line = text.take(selection.start.coerceAtMost(text.length)).count { it == '\n' }
+        return bounds.top + line * 16f to bounds.left
+    }
+
+    // The same, once it stayed where it is for five frames: a box that lost a line is one line
+    // shorter a frame after the text under it took the caret
+    private fun settledCaret(): Pair<Float, Float>? {
+        var last = caretAt()
+        var same = 0
+        val end = System.currentTimeMillis() + 1_000
+        while (same < 5 && System.currentTimeMillis() < end) {
+            scene!!.renderFrame()
+            val now = caretAt()
+            if (now == last) same++ else same = 0
+            last = now
+        }
+        return last
+    }
+
     // A line that is a mark alone, which shows an empty box, item or line of a card
     private fun emptyMarks(text: String) = text.lines().count { line -> Regex("""\s*(>|[-*+]|\d{1,3}[.)])\s*(\[[ xX]])?\s*""").matches(line) }
 
@@ -451,12 +475,33 @@ class PaneEnterRulesTest {
             app.waitForEditorText(text)
             until({ "$what: the note is drawn" }) { built() == text && boundsOf(shown) != null }
             clickAtTheEndOf(shown)
-            repeat(enters) {
+            var isStuck = false
+            for (enter in 1..enters) {
                 val before = app.editorText
+                val caretBefore = settledCaret()
                 scene!!.pressKey(Key.Enter)
-                until({ "$what: Enter ${it + 1} wrote nothing" }) { app.editorText != before && built() == app.editorText }
-                until({ "$what: the caret after Enter ${it + 1}" }) { field != null }
-                if (System.getenv("PANE_ENTER_DEBUG") != null) println("PANE_ENTER $index $what, Enter ${it + 1}: '${show(app.editorText)}' field '${show(field)}' items ${app.renderedItems.map { item -> item.key }}")
+                until({ "$what: Enter $enter wrote nothing" }) { app.editorText != before && built() == app.editorText }
+                // The caret goes down a line, or left as an item goes up a level or ends its list,
+                // once the blocks around it are laid out again
+                val hasMoved = try {
+                    until({ "$what: the caret after Enter $enter" }, timeoutMillis = 2_000) {
+                        val now = settledCaret()
+                        now != null && caretBefore != null && (now.first > caretBefore.first + 4 || now.second < caretBefore.second - 4)
+                    }
+                    true
+                } catch (e: AssertionError) {
+                    false
+                }
+                if (System.getenv("PANE_ENTER_DEBUG") != null) println("PANE_ENTER $index $what, Enter $enter: '${show(app.editorText)}' field '${show(field)}' caret $caretBefore -> ${caretAt()}")
+                if (!hasMoved) {
+                    problems += "$what: the caret did not move at Enter $enter, from $caretBefore to ${caretAt()}: '${show(app.editorText)}'"
+                    isStuck = true
+                    break
+                }
+            }
+            if (isStuck) {
+                undoTo(text, times = enters + 1)
+                return@forEachIndexed
             }
             scene!!.typeText("Q")
             val isWritten = try {
