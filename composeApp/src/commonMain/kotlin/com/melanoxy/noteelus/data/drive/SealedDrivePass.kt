@@ -562,6 +562,16 @@ internal class SealedDrivePass(
         return vault.wrapTheSameKey(local, drive.download(first.id)) == false
     }
 
+    // The first device's key file of a container encrypted twice, as Drive holds it now: what the
+    // merge adopts (ContainerVault.mergeInto). null when Drive holds none
+    suspend fun firstKeyFileOf(containerUuid: String): com.melanoxy.noteelus.data.vault.FirstKeyFile? {
+        val root = drive.findRoot() ?: return null
+        val tree = SealedTree(root.id, drive.listItems(), dao.sealedSyncRowsOfKind(SEALED_CONTAINER).associate { it.uuid to it.fileId })
+        val folder = tree.sealedContainers[containerUuid] ?: return null
+        val first = firstKeyFile(folder, tree) ?: return null
+        return com.melanoxy.noteelus.data.vault.FirstKeyFile(drive.download(first.id), first.id, first.revision)
+    }
+
     private fun firstKeyFile(folder: DriveFile, tree: SealedTree): DriveFile? =
         tree.childrenOf(folder.id).filter { it.kind == DRIVE_KIND_CONTAINER_KEY }.minWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
 

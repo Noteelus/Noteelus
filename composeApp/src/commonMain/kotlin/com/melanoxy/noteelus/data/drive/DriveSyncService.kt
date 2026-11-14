@@ -104,6 +104,29 @@ class DriveSyncService(
         return true
     }
 
+    override suspend fun merge(
+        containerUuid: String,
+        thisPassword: CharArray?,
+        otherPassword: CharArray?,
+        otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?,
+    ): com.melanoxy.noteelus.data.vault.MergeAnswer {
+        val refused = { answer: com.melanoxy.noteelus.data.vault.VaultAnswer -> com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(answer) }
+        val vault = vault ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
+        val sealed = sealed ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
+        val container = dao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
+        // Drive's key file read as Drive holds it now, in the sync's turn
+        val first = try {
+            withContext(context) { oneAtATime.withLock { sealed.firstKeyFileOf(containerUuid) } }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.KeyFileDamaged)
+        val answer = vault.mergeInto(container.id, first, thisPassword, otherPassword, otherRecovery)
+        if (answer == com.melanoxy.noteelus.data.vault.MergeAnswer.Done) syncNow()
+        return answer
+    }
+
     private suspend fun readKeptOut() {
         val uuids = sealed?.keptOutOfDrive?.value.orEmpty()
         keptOut.value = if (uuids.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in uuids }.sortedBy { it.position }.map { it.name }
