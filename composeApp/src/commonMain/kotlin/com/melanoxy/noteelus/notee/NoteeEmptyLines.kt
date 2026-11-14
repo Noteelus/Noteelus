@@ -19,12 +19,56 @@ fun noteeLineStartsIn(text: String, blank: NoteeBlock.Blank): List<Int> {
 
 // The lines of a run that show as empty lines, by where they start. Between two blocks the first
 // line is the usual gap and each further one shows. At the very start of the note each one shows,
-// since no block is above them; at its very end none does. A container's opener and closer count
-// as blocks, so that the blank lines the toolbar writes inside a section show as the usual gap
-fun noteeShownEmptyLines(lineStarts: List<Int>, isFirst: Boolean, isLast: Boolean, isInTheNote: Boolean): List<Int> = when {
-    isInTheNote && isLast -> emptyList()
+// since no block is above them; at its very end none does, but for the lines the pane's keys are
+// typing there (docs/design/pane-enter.md): those down to typedUntil show while the caret is on
+// them, as they will once a text is typed under them. A container's opener and closer count as
+// blocks, so that the blank lines the toolbar writes inside a section show as the usual gap
+fun noteeShownEmptyLines(lineStarts: List<Int>, isFirst: Boolean, isLast: Boolean, isInTheNote: Boolean, typedUntil: Int? = null): List<Int> = when {
+    isInTheNote && isLast && isFirst && typedUntil != null -> lineStarts.filter { it <= typedUntil }
+    isInTheNote && isLast -> if (typedUntil == null) emptyList() else lineStarts.drop(1).filter { it <= typedUntil }
     isInTheNote && isFirst -> lineStarts
     else -> lineStarts.drop(1)
+}
+
+// Where the blank lines a note ends with start: at the line end of its last line that holds
+// anything, or at its start when none does. The note's length when it ends on such a line
+fun noteeEndBlankStart(note: String): Int {
+    var last = note.length
+    while (last > 0 && (note[last - 1].isNoteeSpace() || note[last - 1] == '\n' || note[last - 1] == '\r')) last--
+    if (last == 0) return 0
+    while (last < note.length && note[last] != '\n' && note[last] != '\r') last++
+    return last
+}
+
+// The blank lines a note ends with, from the line end of its last line that holds anything
+fun noteeEndBlankLines(note: String): String = note.substring(noteeEndBlankStart(note))
+
+// How many line ends a text holds, a \r\n being one
+fun noteeLineEndCount(text: String): Int {
+    var count = 0
+    var at = 0
+    while (at < text.length) {
+        if (text[at] == '\n' || text[at] == '\r') {
+            count++
+            if (text[at] == '\r' && text.getOrNull(at + 1) == '\n') at++
+        }
+        at++
+    }
+    return count
+}
+
+// The note ending again with the blank lines it ended with before, when it now ends with more of
+// them: those the pane's keys wrote under its last block, which show nothing there (4.2). What they
+// typed is kept, and the note is left as it is when it ends with as many blank lines or fewer
+fun noteeEndTrimmed(note: String, endedWith: String): String {
+    val start = noteeEndBlankStart(note)
+    return if (noteeLineEndCount(note.substring(start)) > noteeLineEndCount(endedWith)) note.substring(0, start) + endedWith else note
+}
+
+// Whether two notes show the same: they differ at most in the blank lines they end with
+fun noteeShowsTheSame(a: String, b: String): Boolean {
+    val endA = noteeEndBlankStart(a)
+    return endA == noteeEndBlankStart(b) && a.regionMatches(0, b, 0, endA)
 }
 
 // What typing source on the empty line at at writes: the text on that very line, in place of the
