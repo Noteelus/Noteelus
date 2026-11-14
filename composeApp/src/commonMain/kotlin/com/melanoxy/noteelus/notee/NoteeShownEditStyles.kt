@@ -108,7 +108,7 @@ internal fun b1StylePlaces(
 }
 
 // Phase B2: moves a touching style's opening mark left or closing mark right over shown pieces
-// from the original parse, or drops the style when no mark move reads back
+// from the original parse, moves contiguous mark runs together, or drops styles when no move reads back
 internal fun b2StyleMoveOrDropEdit(
     source: String,
     shown: String,
@@ -125,44 +125,83 @@ internal fun b2StyleMoveOrDropEdit(
     valueOf: ((String) -> NoteeShownValue)?,
     keepsKind: (String) -> Boolean,
     tried: MutableSet<String>,
+    bracedSite: NoteeValueSite? = null,
 ): NoteeSourceEdit? {
     val styles = map.styles
     if (styles.isEmpty()) return null
     val pieces = buildB2Pieces(source, shown, map, deleted, insertAt, typed)
-    val touching = findTouchingStyles(source, styles, deleted, start, end, pieces)
+    val openIndices = IntArray(styles.size) { -1 }
+    val closeIndices = IntArray(styles.size) { -1 }
+    pieces.forEachIndexed { idx, piece ->
+        if (piece is B2Piece.Mark) {
+            if (piece.isOpen) openIndices[piece.styleIndex] = idx else closeIndices[piece.styleIndex] = idx
+        }
+    }
+    val touching = findTouchingStyles(source, styles, deleted, start, end, openIndices, closeIndices)
     if (touching.isEmpty()) return null
 
     val moved = BooleanArray(stylesBefore.size)
+    fun tryMove(groupStart: Int, groupEnd: Int, step: Int, kinds: Set<Any>): NoteeSourceEdit? =
+        b2TryMovedMarks(pieces, groupStart, groupEnd, step, moved) { changed ->
+            b2CheckCandidate(source, changed, expected, from, to, typed, stylesBefore, valueOf, keepsKind, tried, bracedSite) { beforeIdx, beforeStyles, afterStyles ->
+                val want = if (moved[beforeIdx]) beforeStyles + kinds else beforeStyles
+                afterStyles == want
+            }
+        }
+
+    for (target in touching) {
+        val kinds = setOf(target.kind)
+        tryMove(target.openPieceIdx, target.openPieceIdx, -1, kinds)?.let { return it }
+        tryMove(target.closePieceIdx, target.closePieceIdx, 1, kinds)?.let { return it }
+    }
+
+    // When adjacent styles share an edge (like *** or :red[**), move the whole contiguous mark run together
+    val triedGroups = HashSet<Pair<Int, Int>>()
+    val markGroups = ArrayList<IntRange>()
     for (target in touching) {
         for (markIdx in intArrayOf(target.openPieceIdx, target.closePieceIdx)) {
-            val step = if (markIdx == target.openPieceIdx) -1 else 1
-            b2TryMovedMark(pieces, markIdx, step, moved) { changed ->
-                b2CheckCandidate(source, changed, expected, from, to, typed, stylesBefore, valueOf, keepsKind, tried) { beforeIdx, beforeStyles, afterStyles ->
-                    val want = if (moved[beforeIdx]) beforeStyles + target.kind else beforeStyles
-                    afterStyles == want
-                }
-            }?.let { return it }
+            val range = pieces.markGroupRange(source, styles, markIdx)
+            if (range.first == range.last || !triedGroups.add(range.first to range.last)) continue
+            markGroups += range
+            val step = if ((pieces[markIdx] as B2Piece.Mark).isOpen) -1 else 1
+            val kinds = (range.first..range.last).mapNotNullTo(LinkedHashSet<Any>()) { idx ->
+                b2StyleKind(source, styles[(pieces[idx] as B2Piece.Mark).styleIndex])
+            }
+            tryMove(range.first, range.last, step, kinds)?.let { return it }
         }
     }
 
-    // Only drop a style after every mark move has failed, so styles survive whenever possible
-    for (target in touching) {
-        val candidate = buildString {
-            for (i in pieces.indices) {
-                if (i != target.openPieceIdx && i != target.closePieceIdx) append(pieces[i].sourceText)
-            }
+    fun tryDrop(dropped: List<TouchingStyle>): NoteeSourceEdit? {
+        val droppedMarks = HashSet<Int>(dropped.size * 2)
+        for (style in dropped) {
+            droppedMarks += style.openPieceIdx
+            droppedMarks += style.closePieceIdx
         }
-        val openTo = target.style[1]
-        val closeFrom = target.style[2]
-        val droppedKind = target.kind
-        b2CheckCandidate(source, candidate, expected, from, to, typed, stylesBefore, valueOf, keepsKind, tried) { beforeIdx, beforeStyles, afterStyles ->
-            val inDropped = map.sourceStart(beforeIdx) >= openTo && map.sourceEnd(beforeIdx) <= closeFrom
-            if (inDropped) {
-                afterStyles == beforeStyles - droppedKind || (droppedKind in beforeStyles && afterStyles == beforeStyles)
-            } else {
-                afterStyles == beforeStyles
-            }
-        }?.let { return it }
+        val candidate = buildString {
+            for (i in pieces.indices) if (i !in droppedMarks) append(pieces[i].sourceText)
+        }
+        return b2CheckCandidate(source, candidate, expected, from, to, typed, stylesBefore, valueOf, keepsKind, tried, bracedSite) { beforeIdx, beforeStyles, afterStyles ->
+            val srcStart = map.sourceStart(beforeIdx)
+            val srcEnd = map.sourceEnd(beforeIdx)
+            afterStyles.all { it in beforeStyles } &&
+                beforeStyles.all { kind ->
+                    kind in afterStyles ||
+                        dropped.any { s -> s.kind == kind && srcStart >= s.style[1] && srcEnd <= s.style[2] }
+                }
+        }
+    }
+
+    // Only drop styles after every mark move has failed, a single style before a whole contiguous run
+    for (target in touching) {
+        tryDrop(listOf(target))?.let { return it }
+    }
+    for (range in markGroups) {
+        val groupStyles = (range.first..range.last).mapNotNull { idx ->
+            val styleIdx = (pieces[idx] as B2Piece.Mark).styleIndex
+            val kind = b2StyleKind(source, styles[styleIdx]) ?: return@mapNotNull null
+            TouchingStyle(styles[styleIdx], kind, openIndices[styleIdx], closeIndices[styleIdx])
+        }
+        tryDrop(groupStyles)?.let { return it }
     }
     return null
 }
@@ -303,19 +342,12 @@ private fun findTouchingStyles(
     deleted: BooleanArray,
     start: Int,
     end: Int,
-    pieces: List<B2Piece>,
+    openIndices: IntArray,
+    closeIndices: IntArray,
 ): List<TouchingStyle> {
     val activeMarks = activeMarksOf(styles.activeIn(deleted))
     val touchFrom = walkMarksLeft(start, deleted, activeMarks)
     val touchTo = walkMarksRight(source.length, end, deleted, activeMarks)
-
-    val openIndices = IntArray(styles.size) { -1 }
-    val closeIndices = IntArray(styles.size) { -1 }
-    pieces.forEachIndexed { idx, piece ->
-        if (piece is B2Piece.Mark) {
-            if (piece.isOpen) openIndices[piece.styleIndex] = idx else closeIndices[piece.styleIndex] = idx
-        }
-    }
 
     val touching = ArrayList<TouchingStyle>()
     styles.forEachIndexed { styleIndex, style ->
@@ -330,16 +362,30 @@ private fun findTouchingStyles(
     return touching
 }
 
-private fun b2TryMovedMark(
+private fun List<B2Piece>.markGroupRange(source: String, styles: List<IntArray>, markIdx: Int): IntRange {
+    val anchor = this[markIdx] as B2Piece.Mark
+    fun isSameSideStyleMark(idx: Int): Boolean {
+        val piece = this[idx] as? B2Piece.Mark ?: return false
+        return piece.isOpen == anchor.isOpen && b2StyleKind(source, styles[piece.styleIndex]) != null
+    }
+    var groupStart = markIdx
+    while (groupStart > 0 && isSameSideStyleMark(groupStart - 1)) groupStart--
+    var groupEnd = markIdx
+    while (groupEnd + 1 < size && isSameSideStyleMark(groupEnd + 1)) groupEnd++
+    return groupStart..groupEnd
+}
+
+private fun b2TryMovedMarks(
     pieces: List<B2Piece>,
-    markIdx: Int,
+    groupStart: Int,
+    groupEnd: Int,
     step: Int,
     moved: BooleanArray,
     check: (changed: String) -> NoteeSourceEdit?,
 ): NoteeSourceEdit? {
     val marked = ArrayList<Int>(MAX_MARK_MOVE)
     var steps = 0
-    var pos = markIdx + step
+    var pos = if (step < 0) groupStart - 1 else groupEnd + 1
     try {
         while (pos in pieces.indices && steps < MAX_MARK_MOVE) {
             val piece = pieces[pos]
@@ -355,15 +401,15 @@ private fun b2TryMovedMark(
                 val candidate = if (step < 0) {
                     buildString {
                         for (i in 0 until pos) append(pieces[i].sourceText)
-                        append(pieces[markIdx].sourceText)
-                        for (i in pos until markIdx) append(pieces[i].sourceText)
-                        for (i in markIdx + 1 until pieces.size) append(pieces[i].sourceText)
+                        for (i in groupStart..groupEnd) append(pieces[i].sourceText)
+                        for (i in pos until groupStart) append(pieces[i].sourceText)
+                        for (i in groupEnd + 1 until pieces.size) append(pieces[i].sourceText)
                     }
                 } else {
                     buildString {
-                        for (i in 0 until markIdx) append(pieces[i].sourceText)
-                        for (i in markIdx + 1..pos) append(pieces[i].sourceText)
-                        append(pieces[markIdx].sourceText)
+                        for (i in 0 until groupStart) append(pieces[i].sourceText)
+                        for (i in groupEnd + 1..pos) append(pieces[i].sourceText)
+                        for (i in groupStart..groupEnd) append(pieces[i].sourceText)
                         for (i in pos + 1 until pieces.size) append(pieces[i].sourceText)
                     }
                 }
@@ -388,18 +434,20 @@ private fun b2CheckCandidate(
     valueOf: ((String) -> NoteeShownValue)?,
     keepsKind: (String) -> Boolean,
     tried: MutableSet<String>,
+    bracedSite: NoteeValueSite?,
     stylesMatch: (beforeIdx: Int, beforeStyles: Set<Any>, afterStyles: Set<Any>) -> Boolean,
 ): NoteeSourceEdit? {
-    if (!tried.add(changed)) return null
-    val after = parseNoteeInline(changed, valueOf)
+    val candidate = if (bracedSite == null) changed else changed.withBracedValue(source, bracedSite) ?: return null
+    if (!tried.add(candidate)) return null
+    val after = parseNoteeInline(candidate, valueOf)
     if (after.text != expected) return null
     val stylesAfter = after.styleKinds()
     val shift = typed.length - (to - from)
     for (i in 0 until from) if (!stylesMatch(i, stylesBefore[i], stylesAfter[i])) return null
     for (i in to until stylesBefore.size) if (!stylesMatch(i, stylesBefore[i], stylesAfter[i + shift])) return null
     // keepsKind can update block-write state when true, so only call it once text and styles match
-    if (!keepsKind(changed)) return null
-    return noteeChangeOf(source, changed)
+    if (!keepsKind(candidate)) return null
+    return noteeChangeOf(source, candidate)
 }
 
 // Inline code and links are left out of B2: a dropped or shifted backtick/link mark is outside this round

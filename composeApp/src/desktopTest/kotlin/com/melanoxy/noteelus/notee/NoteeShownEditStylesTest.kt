@@ -235,6 +235,60 @@ class NoteeShownEditStylesTest {
     }
 
     @Test
+    fun moveContiguousMarkGroupTogether() {
+        val redBold = "Styles : :u[souligné] et :red[**gras rouge**]"
+        val spaceBeforeRedBold = shownOf(redBold).indexOf("gras rouge") - 1
+        val movedRedBold = change(redBold, spaceBeforeRedBold, spaceBeforeRedBold + 1, "")
+        assertEquals("Styles : :u[souligné] :red[**etgras rouge**]", movedRedBold)
+        val redBoldKinds = parseNoteeInline(movedRedBold!!, ::valueOf).styleKinds()
+        val etAt = shownOf(movedRedBold).indexOf("etgras")
+        assertEquals(setOf<Any>(NoteeColor.Red, NoteeSpan.Bold::class), redBoldKinds[etAt])
+        assertEquals(setOf<Any>(NoteeColor.Red, NoteeSpan.Bold::class), redBoldKinds[etAt + 1])
+
+        assertEquals(
+            "Styles : :u[souligné] :red[**etxygras rouge**]",
+            change(redBold, spaceBeforeRedBold, spaceBeforeRedBold + 1, "xy"),
+        )
+        assertEquals(
+            "Styles : :u[souligné] :red[**etras rouge**]",
+            change(redBold, spaceBeforeRedBold, spaceBeforeRedBold + 2, ""),
+        )
+
+        val boldItalic = "donne ***les deux*** et"
+        val spaceBeforeBoldItalic = shownOf(boldItalic).indexOf("les deux") - 1
+        val movedBoldItalic = change(boldItalic, spaceBeforeBoldItalic, spaceBeforeBoldItalic + 1, "")
+        assertEquals("***donneles deux*** et", movedBoldItalic)
+        assertEquals(
+            setOf<Any>(NoteeSpan.Bold::class, NoteeSpan.Italic::class),
+            parseNoteeInline(movedBoldItalic!!, ::valueOf).styleKinds()[0],
+        )
+        assertEquals("***donnexyles deux*** et", change(boldItalic, spaceBeforeBoldItalic, spaceBeforeBoldItalic + 1, "xy"))
+        assertEquals("***donnees deux*** et", change(boldItalic, spaceBeforeBoldItalic, spaceBeforeBoldItalic + 2, ""))
+
+        val spaceAfterBoldItalic = shownOf(boldItalic).indexOf(" et")
+        assertEquals("donne ***les deuxet***", change(boldItalic, spaceAfterBoldItalic, spaceAfterBoldItalic + 1, ""))
+        assertEquals("donne ***les deuet***", change(boldItalic, spaceAfterBoldItalic - 1, spaceAfterBoldItalic + 1, ""))
+
+        assertEquals(":hl[***Etmot***]", change("Et :hl[***mot***]", 2, 3, ""))
+        val nested = ":hl[avant :red[**mot**]]"
+        val nestedSpace = shownOf(nested).indexOf("mot") - 1
+        assertEquals(":hl[:red[**avantmot**]]", change(nested, nestedSpace, nestedSpace + 1, ""))
+    }
+
+    @Test
+    fun dropContiguousMarkGroupOnlyAsLastResort() {
+        val head = "a".repeat(65)
+        assertEquals("${head}mot", change("$head ***mot***", 65, 66, ""))
+        assertEquals("${head}mot", change("$head :red[**mot**]", 65, 66, ""))
+
+        val wrapped = ":u[$head ***mot***]"
+        val wrappedDropped = change(wrapped, 65, 66, "")
+        assertEquals(":u[${head}mot]", wrappedDropped)
+        val stylesAfter = parseNoteeInline(wrappedDropped!!, ::valueOf).styleKinds()
+        assertTrue(stylesAfter.all { NoteeSpan.Underline::class in it && NoteeSpan.Bold::class !in it && NoteeSpan.Italic::class !in it })
+    }
+
+    @Test
     fun statefulKeepsKindSeesReturnedChangedLast() {
         // Simulates noteePaneTextEditOf caching the changed string every time keepsKind returns true
         fun assertKeepsKindMatchesResult(source: String, from: Int, to: Int, typed: String): String {
@@ -259,6 +313,9 @@ class NoteeShownEditStylesTest {
         assertEquals("Premier **un**(", assertKeepsKindMatchesResult("Premier **un**", 10, 10, "("))
         val tail = "b".repeat(65)
         assertEquals("a$tail", assertKeepsKindMatchesResult("**a** $tail", 1, 2, ""))
+        assertEquals("***donneles deux*** et", assertKeepsKindMatchesResult("donne ***les deux*** et", 5, 6, ""))
+        val head = "a".repeat(65)
+        assertEquals("${head}mot", assertKeepsKindMatchesResult("$head ***mot***", 65, 66, ""))
 
         var rejectedSeen = false
         val refused = change("Niveau 1 **gras**", 9, 9, "x") {

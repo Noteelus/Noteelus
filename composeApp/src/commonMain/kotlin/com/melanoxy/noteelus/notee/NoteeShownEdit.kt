@@ -102,6 +102,7 @@ private fun noteeSourceEditFor(
     tried: MutableSet<String>,
     allowArrowRewrite: Boolean,
     allowValueRewrite: Boolean,
+    forcedBracedSite: NoteeValueSite? = null,
 ): NoteeSourceEdit? {
     val (inline, map) = parseNoteeInlineWithMap(source, valueOf)
     val shown = inline.text
@@ -149,112 +150,117 @@ private fun noteeSourceEditFor(
         return stylesKept && keepsKind(changed)
     }
 
-    fun editWith(text: String, place: Int = insertAt): NoteeSourceEdit? {
-        val editStart = minOf(start, place)
-        val editEnd = maxOf(end, place)
-        val replacement = buildString {
-            for (at in editStart until editEnd) {
-                if (at == place) append(text)
-                if (!deleted[at]) append(source[at])
-            }
-            if (place == editEnd) append(text)
-        }
-        val changed = source.substring(0, editStart) + replacement + source.substring(editEnd)
-        return if (tried.add(changed) && isWhatIsSeen(changed, spacesMayChange = false)) {
-            NoteeSourceEdit(editStart, editEnd, replacement)
-        } else {
-            null
-        }
-    }
-
     val escaped = if (typed.none { it in ASCII_PUNCTUATION }) null else buildString { typed.forEach { if (it in ASCII_PUNCTUATION) append('\\'); append(it) } }
-    editWith(typed)?.let { return it }
-    escaped?.let { editWith(it) }?.let { return it }
-    if (typed.none { it == '\n' || it == '\r' }) {
-        b1StylePlaceEdit(source, map.styles, deleted, insertAt, typed, escaped) { text, place -> editWith(text, place) }
-            ?.let { return it }
-        b2StyleMoveOrDropEdit(
-            source = source,
-            shown = shown,
-            map = map,
-            deleted = deleted,
-            insertAt = insertAt,
-            start = start,
-            end = end,
-            from = from,
-            to = to,
-            typed = typed,
-            expected = expected,
-            stylesBefore = stylesBefore,
-            valueOf = valueOf,
-            keepsKind = keepsKind,
-            tried = tried,
-        )?.let { return it }
-        inlineCodeBacktickRewriteEdit(
-            source = source,
-            shown = shown,
-            map = map,
-            from = from,
-            to = to,
-            typed = typed,
-            isWhatIsSeen = { isWhatIsSeen(it, spacesMayChange = false) },
-            tried = tried,
-        )?.let { return it }
-    } else {
-        // A line reads its marks alone: a line end typed inside a style, at its end, or before a line
-        // that would read as a block, is written where a line can end, Enter being a line wherever it is
-        val linePlaces = b1StylePlaces(source, map.styles, deleted, insertAt).ifEmpty { listOf(insertAt) }
-        val hasFirstPart = typed[0] != '\n' && typed[0] != '\r'
-        for (linePlace in linePlaces) {
-            // Keep any prefix before the first line end at insertAt first so its style matches the
-            // character before the caret before moving inside an opening mark
-            val firstPlaces = if (hasFirstPart && insertAt < linePlace) listOf(insertAt, linePlace) else listOf(linePlace)
-            for (firstPlace in firstPlaces) for (text in listOfNotNull(typed, escaped)) for (spacesOut in listOf(false, true)) for (escapesLines in listOf(false, true)) {
-                val changed = withLineEndsOutOfTheMarks(source, deleted, firstPlace, linePlace, text, map.styles, spacesOut, escapesLines)
-                if (changed != null && tried.add(changed) && isWhatIsSeen(changed, spacesMayChange = spacesOut)) return noteeChangeOf(source, changed)
-            }
-        }
-    }
 
-    if (allowArrowRewrite) {
-        for (literalSource in arrowLiteralCandidateSources(source, shown.length, map, from, to)) {
-            val check = parseNoteeInline(literalSource, valueOf)
-            if (check.text == shown && check.styleKinds() == stylesBefore) {
-                noteeSourceEditFor(
-                    source = literalSource,
-                    from = from,
-                    to = to,
-                    typed = typed,
-                    valueOf = valueOf,
-                    keepsKind = keepsKind,
-                    tried = tried,
-                    allowArrowRewrite = false,
-                    allowValueRewrite = false,
-                )?.let { edit ->
-                    return noteeChangeOf(source, literalSource.replaceRange(edit.start, edit.end, edit.text))
+    fun runPasses(bracedSite: NoteeValueSite?): NoteeSourceEdit? {
+        fun accept(
+            changed: String,
+            spacesMayChange: Boolean,
+            directEdit: (() -> NoteeSourceEdit)? = null,
+        ): NoteeSourceEdit? {
+            val candidate = if (bracedSite == null) {
+                changed
+            } else {
+                changed.withBracedValue(source, bracedSite) ?: return null
+            }
+            if (!tried.add(candidate) || !isWhatIsSeen(candidate, spacesMayChange)) return null
+            return if (bracedSite == null && directEdit != null) directEdit() else noteeChangeOf(source, candidate)
+        }
+
+        fun editWith(text: String, place: Int = insertAt): NoteeSourceEdit? {
+            val editStart = minOf(start, place)
+            val editEnd = maxOf(end, place)
+            val replacement = buildString {
+                for (at in editStart until editEnd) {
+                    if (at == place) append(text)
+                    if (!deleted[at]) append(source[at])
+                }
+                if (place == editEnd) append(text)
+            }
+            val changed = source.substring(0, editStart) + replacement + source.substring(editEnd)
+            return accept(changed, spacesMayChange = false) { NoteeSourceEdit(editStart, editEnd, replacement) }
+        }
+
+        editWith(typed)?.let { return it }
+        escaped?.let { editWith(it) }?.let { return it }
+        if (typed.none { it == '\n' || it == '\r' }) {
+            b1StylePlaceEdit(source, map.styles, deleted, insertAt, typed, escaped) { text, place -> editWith(text, place) }
+                ?.let { return it }
+            b2StyleMoveOrDropEdit(
+                source = source,
+                shown = shown,
+                map = map,
+                deleted = deleted,
+                insertAt = insertAt,
+                start = start,
+                end = end,
+                from = from,
+                to = to,
+                typed = typed,
+                expected = expected,
+                stylesBefore = stylesBefore,
+                valueOf = valueOf,
+                keepsKind = keepsKind,
+                tried = tried,
+                bracedSite = bracedSite,
+            )?.let { return it }
+            inlineCodeBacktickRewriteEdit(
+                source = source,
+                shown = shown,
+                map = map,
+                from = from,
+                to = to,
+                typed = typed,
+                acceptCandidate = { changed, openFrom, closeTo, replacement ->
+                    accept(changed, spacesMayChange = false) { NoteeSourceEdit(openFrom, closeTo, replacement) }
+                },
+            )?.let { return it }
+        } else {
+            // A line reads its marks alone: a line end typed inside a style, at its end, or before a line
+            // that would read as a block, is written where a line can end, Enter being a line wherever it is
+            val linePlaces = b1StylePlaces(source, map.styles, deleted, insertAt).ifEmpty { listOf(insertAt) }
+            val hasFirstPart = typed[0] != '\n' && typed[0] != '\r'
+            for (linePlace in linePlaces) {
+                // Keep any prefix before the first line end at insertAt first so its style matches the
+                // character before the caret before moving inside an opening mark
+                val firstPlaces = if (hasFirstPart && insertAt < linePlace) listOf(insertAt, linePlace) else listOf(linePlace)
+                for (firstPlace in firstPlaces) for (text in listOfNotNull(typed, escaped)) for (spacesOut in listOf(false, true)) for (escapesLines in listOf(false, true)) {
+                    val changed = withLineEndsOutOfTheMarks(source, deleted, firstPlace, linePlace, text, map.styles, spacesOut, escapesLines)
+                    if (changed != null) accept(changed, spacesMayChange = spacesOut)?.let { return it }
                 }
             }
         }
+
+        if (allowArrowRewrite) {
+            for (literalSource in arrowLiteralCandidateSources(source, shown.length, map, from, to)) {
+                val check = parseNoteeInline(literalSource, valueOf)
+                if (check.text == shown && check.styleKinds() == stylesBefore) {
+                    noteeSourceEditFor(
+                        source = literalSource,
+                        from = from,
+                        to = to,
+                        typed = typed,
+                        valueOf = valueOf,
+                        keepsKind = keepsKind,
+                        tried = tried,
+                        allowArrowRewrite = false,
+                        allowValueRewrite = false,
+                        forcedBracedSite = bracedSite,
+                    )?.let { edit ->
+                        return noteeChangeOf(source, literalSource.replaceRange(edit.start, edit.end, edit.text))
+                    }
+                }
+            }
+        }
+        return null
     }
 
+    if (forcedBracedSite != null) return runPasses(forcedBracedSite)
+    runPasses(null)?.let { return it }
     if (allowValueRewrite) {
-        valueBracedCandidateSource(source, deleted, start)?.let { bracedSource ->
-            val check = parseNoteeInline(bracedSource, valueOf)
-            if (check.text == shown && check.styleKinds() == stylesBefore) {
-                noteeSourceEditFor(
-                    source = bracedSource,
-                    from = from,
-                    to = to,
-                    typed = typed,
-                    valueOf = valueOf,
-                    keepsKind = keepsKind,
-                    tried = tried,
-                    allowArrowRewrite = allowArrowRewrite,
-                    allowValueRewrite = false,
-                )?.let { edit ->
-                    return noteeChangeOf(source, bracedSource.replaceRange(edit.start, edit.end, edit.text))
-                }
-            }
+        // Brace the adjacent value after building each candidate, so later marks are judged on the edited text
+        valueBracedSite(source, deleted, start)?.let { site ->
+            runPasses(site)?.let { return it }
         }
     }
 
