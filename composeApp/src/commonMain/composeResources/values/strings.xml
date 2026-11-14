@@ -518,6 +518,12 @@
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
     <string name="settings_align_tables">Line up the columns of tables</string>
     <string name="settings_align_tables_detail">On the screen only, with JetBrains Mono: the note's text does not change</string>
+    <string name="settings_show_identifiers">Show identifiers</string>
+    <string name="settings_show_identifiers_detail">In the editor, links to notes and files as the note keeps them, with their identifiers</string>
+    <string name="editor_fold_image">image</string>
+    <string name="editor_fold_video">video</string>
+    <string name="editor_fold_sound">sound</string>
+    <string name="editor_fold_file">file</string>
     <string name="settings_export_action">Export…</string>
     <string name="settings_demo_notes">Demo notes</string>
     <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: everything the app can do, in French</string>

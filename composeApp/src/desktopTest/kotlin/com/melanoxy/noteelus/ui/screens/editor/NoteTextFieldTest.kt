@@ -272,7 +272,20 @@ class NoteTextFieldTest {
         val note = File("../docs/notee1/final-reference-note.md").readText()
 
         app.type(note)
-        app.waitUntil("the field shows the reference note") { screen.textFields.any { it.first == note } }
+        // The field shows it with its identifiers folded: a file by its kind (« image.jpg », the word
+        // in the app's language), a link by its name alone
+        val uuid = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+        val folded = buildString {
+            var at = 0
+            for (match in Regex("""\(($uuid)(\.\w+)?\)|=($uuid)\}""").findAll(note)) {
+                append(Regex.escape(note.substring(at, match.range.first)))
+                append(if (match.value.startsWith("(")) """\([^()\n]+""" + Regex.escape(match.groupValues[2]) + """\)""" else """\}""")
+                at = match.range.last + 1
+            }
+            append(Regex.escape(note.substring(at)))
+        }.toRegex()
+        app.waitUntil("the field shows the reference note") { screen.textFields.any { folded.matches(it.first) && Regex(uuid).find(it.first) == null } }
+        assertEquals(note, app.editorText)
 
         val shown = app.editorAnnotatedText
         assertEquals(

@@ -104,6 +104,30 @@ fun findNoteeStyleMarks(text: String): List<NoteeMark> {
     return marks
 }
 
+// Where each $name and ${formula} the pane shows as its value is in a text, with its source: name
+// for $name, the formula for ${formula}. Only the lines that hold a $ are read
+fun findNoteeValues(text: String): List<NoteeValueSite> {
+    if ('$' !in text) return emptyList()
+    val sites = mutableListOf<NoteeValueSite>()
+    var start = 0
+    while (true) {
+        var end = start
+        while (!isNoteeLineEnd(text, end)) end++
+        if (text.indexOf('$', start) in start until end) {
+            val lineStart = start
+            NoteeLineReader(text.substring(start, end), StringBuilder(), mutableListOf(), valueOf = null, map = null, onMark = { _, _ -> }) { from, to, source ->
+                sites += NoteeValueSite(lineStart + from, lineStart + to, source, isBraced = text[lineStart + from + 1] == '{')
+            }.read()
+        }
+        if (end == text.length) break
+        start = if (text.startsWith("\r\n", end)) end + 2 else end + 1
+    }
+    return sites
+}
+
+// A $name or a ${formula} of a text: from its $ to its end, and its source
+data class NoteeValueSite(val start: Int, val end: Int, val source: String, val isBraced: Boolean)
+
 // Reads the text line by line, and tells onMark where each mark of a style is
 private fun readNoteeInline(
     text: String,
@@ -119,7 +143,7 @@ private fun readNoteeInline(
         while (!isNoteeLineEnd(text, end)) end++
         val lineStart = start
         map?.lineStart = lineStart
-        NoteeLineReader(text.substring(start, end), shown, spans, valueOf, map) { from, to -> onMark(lineStart + from, lineStart + to) }.read()
+        NoteeLineReader(text.substring(start, end), shown, spans, valueOf, map, onMark = { from, to -> onMark(lineStart + from, lineStart + to) }).read()
         if (end == text.length) break
         // \n, \r\n and \r all end a line, and are shown as typed
         val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
@@ -158,6 +182,8 @@ private class NoteeLineReader(
     private val valueOf: ((String) -> NoteeShownValue)?,
     private val map: NoteeShownMap?,
     private val onMark: (start: Int, end: Int) -> Unit,
+    // Where each value is, with its source
+    private val onValue: ((start: Int, end: Int, source: String) -> Unit)? = null,
 ) {
 
     // Whether the character at an offset is a \ that shows the next one as typed
@@ -434,6 +460,7 @@ private class NoteeLineReader(
                 map?.atomic(at, construct.end, shown.length - 1, shown.length)
             }
             is Construct.Value -> {
+                onValue?.invoke(at, construct.end, construct.source)
                 val shownFrom = shown.length
                 if (valueOf == null) shown.append(line, at, construct.end) else {
                     val value = valueOf.invoke(construct.source)

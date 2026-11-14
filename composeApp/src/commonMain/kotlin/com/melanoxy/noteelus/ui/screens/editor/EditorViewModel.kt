@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.notee.NoteeFoldWords
+import com.melanoxy.noteelus.notee.noteeFoldsOf
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
@@ -895,8 +897,24 @@ class EditorViewModel : ViewModel(), KoinComponent {
             baseAnnotatedString = AnnotatedString(text),
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
-            theme = editorTheme
+            theme = editorTheme,
+            isHidden = foldedIn(text),
         ).matchPositions
+    }
+
+    // The names the files were added with, by the name the app stored them under: what the editor
+    // shows in place of a file's identifier
+    val fileNamesStateFlow: StateFlow<Map<String, String>> = documentFileRepository.getAllDocumentFilesFlow()
+        .map { rows -> rows.associate { it.filePath.substringAfterLast('/').substringAfterLast('\\') to it.fileName } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyMap())
+
+    // Whether a match is in an identifier the editor folds: Rechercher and Remplacer never find
+    // one there, unless Réglages show the identifiers. Replacing in a uuid would break its link
+    private fun foldedIn(text: String): (Int, Int) -> Boolean {
+        if (userPreferencesRepository.showIdentifiersFlow.value) return { _, _ -> false }
+        val folds = noteeFoldsOf(text, nameOf = { null }, words = NoteeFoldWords("", "", "", ""))
+        if (folds.isEmpty()) return { _, _ -> false }
+        return { start, end -> folds.any { start < it.end && end > it.start } }
     }
 
     private fun showSearchResult(selectedIndex: Int) {
@@ -908,7 +926,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
             theme = editorTheme,
-            selectedMatchIndex = selectedIndex
+            selectedMatchIndex = selectedIndex,
+            isHidden = foldedIn(editorState.textFieldValue.text),
         )
 
         searchOnEditorTextRangeListFoundMutableStateFlow.value =
