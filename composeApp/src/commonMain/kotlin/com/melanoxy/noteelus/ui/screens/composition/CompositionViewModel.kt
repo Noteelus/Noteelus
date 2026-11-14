@@ -681,6 +681,7 @@ class CompositionViewModel(
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
         newParagraphAtTheEnd = ::newParagraphAtTheEnd,
+        onContainerLock = { listener -> vault?.onLock(beforeTheKeyGoes = true) { listener() } ?: {} },
         placedParagraphStateFlow = placedParagraph.asStateFlow(),
         onGapClicked = ::openParagraphInGap,
         builtTextStateFlow = sourceStartsFlow.map { built ->

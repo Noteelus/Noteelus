@@ -38,6 +38,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
+import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.settings_animate_gifs
 import org.jetbrains.compose.resources.getString
 import java.awt.BasicStroke
@@ -179,6 +180,11 @@ class GifPicturesTest {
         val under = scene.top("À refaire")
         val at = androidx.compose.ui.geometry.Offset(120f, (above.bottom + under.top) / 2)
         scene.touch(listOf(at, at))
+        // The tap opens it large (docs/design/pictures-large.md) and selects its block: Back, and the
+        // pane shows its controls as a tap did before
+        val large = getString(Res.string.composition_large_view)
+        app.waitUntil("the large view opens") { scene.renderFrame(); scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(large) == true }.isNotEmpty() }
+        scene.back()
         scene.buttonShows()
         scene.showFrame(2)
         repeat(3) { scene.clockMillis += 400; scene.renderFrame() }

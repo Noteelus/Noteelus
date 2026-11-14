@@ -188,29 +188,6 @@ internal fun Modifier.noteeFramingClear(clearance: GestureClearance): Modifier =
 internal fun Modifier.noteeFramingDims(controls: NoteePictureControls, index: Int): Modifier =
     graphicsLayer { alpha = if (controls.framing != null && controls.framing != index) 0.35f else 1f }
 
-// A double click on a tile frames its picture: read without taking anything, so that a click, a
-// drag or a right click goes on as without it
-internal fun Modifier.noteeDoubleClickFrames(controls: NoteePictureControls, index: Int): Modifier = pointerInput(controls, index) {
-    var lastUp = 0L
-    var lastAt = Offset.Unspecified
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type != PointerEventType.Release) continue
-            val change = event.changes.firstOrNull() ?: continue
-            val isNear = lastAt != Offset.Unspecified && (change.position - lastAt).getDistance() < viewConfiguration.touchSlop
-            val isSoon = change.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis
-            if (isNear && isSoon && controls.framing == null && controls.cropping == null && !controls.isMoving) {
-                controls.startFrame(index)
-                lastAt = Offset.Unspecified
-            } else {
-                lastUp = change.uptimeMillis
-                lastAt = change.position
-            }
-        }
-    }
-}
-
 // Annuler, the zoom's slider, Réinitialiser and Valider under the mosaic, on the crop bar's card
 // On a phone Back is Annuler, as in the crop mode: it never leaves the app with the framing lost
 @Composable

@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_video_full_window
@@ -426,6 +427,11 @@ class VideoPaneTest {
             assertFalse(isMarkShown(screen, centre), "no pointer, no mark")
             val finger = Offset(poster.left + 20f, centre.y)
             screen.touch(listOf(finger, finger))
+            // The tap opened it large (docs/design/pictures-large.md): Back, and the card is as the finger left it
+            val large = getString(Res.string.composition_large_view)
+            withTimeoutOrNull(3_000) { while (screen.boundsOf(withDescription(large)) == null) { screen.renderFrame(); delay(20) } }
+            screen.back()
+            withTimeoutOrNull(3_000) { while (screen.boundsOf(withDescription(large)) != null) { screen.renderFrame(); delay(20) } }
             assertTrue(isMarkShown(screen, centre), "a finger touched it")
             screen.hoverAt(centre.x, centre.y)
             assertTrue(isMarkShown(screen, centre), "the mouse comes over it")
