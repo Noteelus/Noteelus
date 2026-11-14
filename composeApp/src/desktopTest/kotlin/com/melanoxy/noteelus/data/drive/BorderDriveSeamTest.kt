@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import kotlinx.coroutines.flow.first
@@ -69,7 +70,7 @@ class BorderDriveSeamTest {
         val secondFolder = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single { it.name == "Second" }.id
 
         // In: the plain file goes for good once the sealed one is up; B takes the twin, locked
-        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
         type(noteId, "avant $marker")
         a.synced()
         assertEquals(listOf("$DRIVE_KIND_SEALED_NOTE in [Coffre]"), filesOf(uuid))
@@ -88,7 +89,7 @@ class BorderDriveSeamTest {
 
         // Between: the first container's sealed file goes once the second's is up; B follows, locked
         val inCoffre = drive.ofKind(DRIVE_KIND_SEALED_NOTE).single { it.appProperties[DRIVE_UUID] == uuid }.id
-        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(second), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(second), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
         type(noteId, "avant $marker entre")
         a.synced()
         assertEquals(listOf("$DRIVE_KIND_SEALED_NOTE in [Second]"), filesOf(uuid))
@@ -103,7 +104,7 @@ class BorderDriveSeamTest {
 
         // Out: the plain file goes up, the sealed one goes for good; B gets it in clear, no key asked
         val inSecond = drive.ofKind(DRIVE_KIND_SEALED_NOTE).single { it.appProperties[DRIVE_UUID] == uuid }.id
-        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(travail), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(travail), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
         a.synced()
         assertEquals(listOf("$DRIVE_KIND_NOTE in [Travail]"), filesOf(uuid))
         assertTrue(inSecond in drive.deletedIds())

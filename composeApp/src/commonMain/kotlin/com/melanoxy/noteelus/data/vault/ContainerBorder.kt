@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
+import com.melanoxy.noteelus.data.local.domain.model.BorderExit
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -81,12 +82,16 @@ class ContainerBorder(private val vault: ContainerVault) {
 
     // Whether rows cross the border, what is locked, and how many notes leave the encryption: asked
     // before anything moves, so that the explorer can ask for a password or a question first
+    // Each encrypted container a row leaves (out, or into another one) is an exit, which asks for that
+    // container's password (ExitPass.kt), with the notes that leave it. A locked container, the target
+    // or one a row leaves, is opened by its own password first, as before; then the exits are asked
     suspend fun crossingOf(paste: RowsPaste): BorderCrossing {
         var crosses = false
         var locked: ContainerEntity? = null
         var leaving = 0
         var notes = 0
         var from: ContainerEntity? = null
+        val exits = linkedMapOf<String, BorderExit>()
         for (row in paste.rows) {
             val source = sourceOf(row)
             val target = targetOf(row, paste)
@@ -95,6 +100,10 @@ class ContainerBorder(private val vault: ContainerVault) {
             if (source?.uuid == target?.uuid) continue
             crosses = true
             locked = locked ?: listOfNotNull(target, source).firstOrNull { !vault.isOpen(it.uuid) }
+            if (source != null) {
+                val exit = exits[source.uuid] ?: BorderExit(source, 0, target)
+                exits[source.uuid] = exit.copy(notes = exit.notes + carried)
+            }
             if (source != null && target == null) {
                 leaving += carried
                 from = from ?: source
@@ -103,7 +112,7 @@ class ContainerBorder(private val vault: ContainerVault) {
         return when {
             !crosses -> BorderCrossing.None
             locked != null -> BorderCrossing.Locked(locked)
-            else -> BorderCrossing.Crosses(leaving, notes, from)
+            else -> BorderCrossing.Crosses(leaving, notes, from, exits.values.toList())
         }
     }
 
@@ -131,10 +140,12 @@ class ContainerBorder(private val vault: ContainerVault) {
 
     // Never cut short by its caller: the question's button or the view model's scope can be cancelled
     // half-way, and the files made before the transaction would stay without their rows
-    suspend fun paste(paste: RowsPaste, copySuffix: String, now: Instant): PasteOutcome = withContext(NonCancellable) {
+    // exits: the passes of the passwords typed for this action, spent here whatever happens
+    suspend fun paste(paste: RowsPaste, copySuffix: String, now: Instant, exits: List<ExitPass> = emptyList()): PasteOutcome = withContext(NonCancellable) {
         vault.turns.withLock {
+            val granted = vault.spendEach(exits)
             val session = vault.session
-            if (session == null) inTurn(paste, copySuffix, now) else session.afterSavingTheOpenNote { inTurn(paste, copySuffix, now) }
+            if (session == null) inTurn(paste, copySuffix, now, granted) else session.afterSavingTheOpenNote { inTurn(paste, copySuffix, now, granted) }
         }
     }
 
@@ -152,12 +163,24 @@ class ContainerBorder(private val vault: ContainerVault) {
         val crosses get() = from?.uuid != to?.uuid
     }
 
-    private suspend fun inTurn(paste: RowsPaste, copySuffix: String, now: Instant): PasteOutcome {
+    private suspend fun inTurn(paste: RowsPaste, copySuffix: String, now: Instant, granted: Map<String, ExitPass>): PasteOutcome {
         // Planned again in the turn: what changed since the question counts
         val plans = paste.rows.map { Planned(it, sourceOf(it), targetOf(it, paste)) }
         val involved = plans.flatMap { listOfNotNull(it.from, it.to) }.distinctBy { it.uuid }
         val keys = mutableMapOf<String, ContainerKey>()
         for (container in involved) keys[container.uuid] = vault.keyOf(container.uuid) ?: return PasteOutcome.Locked
+        // No row leaves an encrypted container without its password typed for this action, whatever
+        // asked for it (a paste, a drag, Déplacer, a call that crosses straight away), the container
+        // open or not: the owner's decision of 14 November
+        if (plans.any { plan -> plan.crosses && plan.from != null && plan.from.uuid !in granted }) return PasteOutcome.PasswordFirst
+        // Each pass for the rows its question was asked for, and no more notes than it counted: not a
+        // wider paste, not a folder that gained notes meanwhile (the review of the password at the exit)
+        for ((uuid, pass) in granted) {
+            val scope = pass.scope ?: continue
+            val leaving = plans.filter { it.crosses && it.from?.uuid == uuid }
+            if (leaving.any { it.row !in scope.rows }) return PasteOutcome.PasswordFirst
+            if (leaving.sumOf { notesCarried(it.row, paste.isCut) } > scope.notes) return PasteOutcome.PasswordFirst
+        }
         // The files' jobs of these containers wait for the crossing: they delete plain copies
         val running = involved.filter { vault.filesJobs[it.uuid]?.isActive == true }
         involved.forEach { vault.filesJobs.remove(it.uuid)?.cancelAndJoin() }

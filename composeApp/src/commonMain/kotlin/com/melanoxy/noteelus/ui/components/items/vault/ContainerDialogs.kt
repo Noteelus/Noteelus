@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.vault
 
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -9,6 +10,9 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.vault.MergeAnswer
+import noteelus.composeapp.generated.resources.merge_done
 import com.melanoxy.noteelus.data.vault.Preparation
 import com.melanoxy.noteelus.data.vault.PreparedEncryption
 import com.melanoxy.noteelus.data.vault.SystemClipboard
@@ -65,12 +69,37 @@ sealed interface ContainerDialog {
         override val container: ContainerEntity,
         val toChange: Boolean = false,
         val then: (suspend () -> Unit)? = null,
+        // From the exit's question: the pass, once the key opened and the new password is set
+        val atTheExit: (suspend (ExitPass) -> Unit)? = null,
+        // What the exit's pass is bound to, as the question that led here asked
+        val exitScope: com.melanoxy.noteelus.data.vault.ExitScope? = null,
     ) : ContainerDialog
+
+    // « Sortir de « Coffre » ? » with the password of the container left, open or not (the owner's
+    // decision of 14 November, data/vault/ExitPass.kt). then: what asked for it, with the pass, once
+    // the password opened the container's key file. Annuler: nothing moves
+    data class Exit(override val container: ContainerEntity, val question: ExitQuestion, val then: suspend (ExitPass) -> Unit) : ContainerDialog
+
+    // « Fusionner « Coffre » »: a container encrypted on two devices, merged here under the first
+    // device's key with its password (the owner's answer of 14 November). isWorking: the re-seal runs
+    data class Merge(override val container: ContainerEntity, val isWorking: Boolean = false) : ContainerDialog
 
     data class ChangePassword(override val container: ContainerEntity) : ContainerDialog
 
     // « Retirer le chiffrement de « Coffre » ? », then its progress while isRemoving
     data class RemoveEncryption(override val container: ContainerEntity, val isRemoving: Boolean = false) : ContainerDialog
+}
+
+// What the exit's question says
+sealed interface ExitQuestion {
+    // By hand: moved (isCut) or copied, to a plain place (into null) or into another encrypted
+    // container. notes: those that leave this container, outOf: those the action carries in all
+    // rows: the rows of the paste it is asked for, which the pass is bound to (ExitScope)
+    data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?, val rows: Set<com.melanoxy.noteelus.data.local.domain.model.PastedRow>? = null) : ExitQuestion
+
+    // Taken out on another device, followed here too once the password is typed here. isWhole: the
+    // encryption of the whole container was removed there
+    data class Elsewhere(val notes: Int, val isWhole: Boolean = false) : ExitQuestion
 }
 
 sealed interface EncryptStep {
@@ -143,8 +172,49 @@ class ContainerDialogs(
 
     fun removeEncryption(container: ContainerEntity) = show(ContainerDialog.RemoveEncryption(container))
 
-    fun useRecoveryKey(container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null) =
-        show(ContainerDialog.Recovery(container, toChange, then))
+    fun useRecoveryKey(
+        container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null, atTheExit: (suspend (ExitPass) -> Unit)? = null,
+        exitScope: com.melanoxy.noteelus.data.vault.ExitScope? = null,
+    ) = show(ContainerDialog.Recovery(container, toChange, then, atTheExit, exitScope))
+
+    // The exit's question: asked whether the container is open or not, as the owner decided
+    fun askToLeave(container: ContainerEntity, question: ExitQuestion, then: suspend (ExitPass) -> Unit) =
+        show(ContainerDialog.Exit(container, question, then))
+
+    // « Sortir aussi ici… » of Réglages: the same question, for what another device took out of the
+    // container; its pass is spent by Drive, which follows the move out at the sync it starts
+    fun followOutHere(taken: TakenOutElsewhere) =
+        askToLeave(taken.container, ExitQuestion.Elsewhere(taken.notes, taken.isWhole)) { pass -> driveSync()?.followOut(taken, pass) }
+
+    // « Fusionner… » of Réglages, by the container's name as its line says it
+    fun mergeByName(name: String) {
+        scope.launch { vault.encryptedContainers().firstOrNull { it.name == name }?.let { show(ContainerDialog.Merge(it)) } }
+    }
+
+    // The merge itself, in the app's scope: its progress shows while it runs, a wrong password brings
+    // the dialog back with what to say, Done closes it and says so
+    suspend fun merge(container: ContainerEntity, thisPassword: CharArray?, otherPassword: CharArray?, otherRecovery: com.melanoxy.noteelus.data.cipher.RecoveryKey?): MergeAnswer {
+        val drive = driveSync() ?: return MergeAnswer.Refused(VaultAnswer.Unavailable)
+        setMerging(container, true)
+        val answer = inTheAppsScope { drive.merge(container.uuid, thisPassword, otherPassword, otherRecovery) }
+        if (answer == MergeAnswer.Done) {
+            dialogFlow.update { shown -> if (shown is ContainerDialog.Merge && shown.container.id == container.id) null else shown }
+            say(Res.string.merge_done, container.name)
+        } else {
+            setMerging(container, false)
+        }
+        return answer
+    }
+
+    private fun setMerging(container: ContainerEntity, isWorking: Boolean) = dialogFlow.update { shown ->
+        if (shown is ContainerDialog.Merge && shown.container.id == container.id) shown.copy(isWorking = isWorking) else shown
+    }
+
+    // The exit's question answered: closed, and what asked for it goes on with the pass
+    fun leaveWith(dialog: ContainerDialog, then: suspend (ExitPass) -> Unit, pass: ExitPass) {
+        dialogFlow.update { shown -> if (shown == dialog) null else shown }
+        scope.launch { then(pass) }
+    }
 
     // Before step 1: refused at once on a system without the cipher, with a Drive conflict of it, or
     // when Drive is signed in and a sync does not succeed (§5: Drive must hold nothing newer in clear)
@@ -196,6 +266,7 @@ class ContainerDialogs(
         val shown = dialogFlow.value
         if (shown is ContainerDialog.Encrypt && shown.step == EncryptStep.Sealing) return
         if (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) return
+        if (shown is ContainerDialog.Merge && shown.isWorking) return
         prepared.getAndUpdate { null }?.discard()
         dialogFlow.value = null
     }
@@ -206,7 +277,7 @@ class ContainerDialogs(
         prepared.getAndUpdate { null }?.discard()
         val shown = dialogFlow.value
         val isWorking = (shown is ContainerDialog.Encrypt && (shown.step == EncryptStep.Sealing || shown.step == EncryptStep.Files)) ||
-            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving)
+            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) || (shown is ContainerDialog.Merge && shown.isWorking)
         if (!isWorking) dialogFlow.value = null
     }
 

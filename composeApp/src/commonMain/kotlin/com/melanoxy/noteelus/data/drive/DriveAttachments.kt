@@ -100,12 +100,17 @@ internal class DriveAttachments(
         val files = vault?.sealedFiles ?: return
         val sealedDao = sealedDao ?: return
         val encrypted = sealedDao.encryptedContainers().map { it.uuid }.toSet()
+        // A merge whose files the disk refused after its commit ends here if the disk now takes them
+        vault?.finishMergesLeft()
         // Only where this device's key file is the one on Drive (sent or taken, its row says so). A
         // container another device encrypted first is kept out of Drive here (two encryptions of
         // one container): its sealed files would go into the other's folder, and the other's come
         // here, under a key that opens neither
         val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in encrypted && it.fileId != null }
             .filter { sealedDao.sealedSyncRow(SEALED_KEY, it.uuid)?.fileId != null }
+            // A merge of two encryptions on its way, or cut and finished at the next launch: its files
+            // are not all under one key yet
+            .filter { files.mergeMarkOf(it.uuid) == null }
         if (rows.isEmpty()) return
         val onDrive = drive.listSealedFiles()
         // Only once its folder turned sealed: until then a device may still read the plain copy

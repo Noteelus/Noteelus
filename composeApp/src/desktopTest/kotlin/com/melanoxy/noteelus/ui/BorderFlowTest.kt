@@ -26,6 +26,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
+import com.melanoxy.noteelus.ui.components.items.vault.exitLinesOf
+import com.melanoxy.noteelus.ui.components.items.vault.read
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
@@ -115,12 +117,26 @@ class BorderFlowTest {
         row.containerId ?: row.folderId?.let { app.database.sealedDao().folder(it)?.containerId }
     }
 
-    private suspend fun question(): NoteeDialogBoxStateItem {
-        app.waitUntil("a question is asked") { app.noteeManager.dialogs.isNotEmpty() }
-        return app.noteeManager.dialogs.last()
+    private suspend fun titleOf(item: NoteeDialogBoxStateItem) = getString(checkNotNull(item.dialogTitleResourceId), item.dialogTitleArgument ?: "")
+
+    private val dialogs get() = checkNotNull(app.containerDialogs)
+
+    // The exit's question as the explorer asks it, with the password of the container left (the
+    // owner's decision of 14 November: ExitPasswordFlowTest drives the dialog itself)
+    private suspend fun exitAsked(): ContainerDialog.Exit {
+        app.waitUntil("the exit's question is asked") { dialogs.dialog.value is ContainerDialog.Exit }
+        return dialogs.dialog.value as ContainerDialog.Exit
     }
 
-    private suspend fun titleOf(item: NoteeDialogBoxStateItem) = getString(checkNotNull(item.dialogTitleResourceId), item.dialogTitleArgument ?: "")
+    private suspend fun titleOf(exit: ContainerDialog.Exit) = exitLinesOf(exit).title.read()
+
+    private suspend fun textOf(exit: ContainerDialog.Exit) = exitLinesOf(exit).text?.read()
+
+    // The password typed and confirmed, as the dialog does it
+    private suspend fun answer(exit: ContainerDialog.Exit) {
+        val pass = checkNotNull(vault.passToLeave(exit.container.id, password.toCharArray()).pass)
+        dialogs.leaveWith(exit, exit.then, pass)
+    }
 
     // ---- THE FLOWS ----
 
@@ -136,15 +152,18 @@ class BorderFlowTest {
         click(ActionBarAction.ExplorerHighlightChanged(element(travail)))
         click(ActionBarAction.PasteExplorerSelectedItem)
 
-        val asked = question()
+        val asked = exitAsked()
         assertEquals("Sortir de « Coffre » ?", titleOf(asked))
-        assertEquals("1 note ne sera plus chiffrée.", asked.dialogTextArgument)
+        assertEquals("1 note ne sera plus chiffrée.", textOf(asked))
         assertEquals(coffre.id, placeOf(codes), "nothing moves before the answer")
-        // Annuler closes the dialog and runs nothing: only Sortir moves it
-        withContext(Dispatchers.Main) { asked.onConfirmation() }
+        // Annuler closes the dialog and runs nothing: only Sortir with the password moves it
+        dialogs.dismiss()
+        app.settle()
+        assertEquals(coffre.id, placeOf(codes), "Annuler moves nothing")
+        click(ActionBarAction.PasteExplorerSelectedItem)
+        answer(exitAsked())
         app.waitUntil("it moved") { placeOf(codes) == travail.id }
         assertEquals("le texte de Codes", checkNotNull(app.database.sealedDao().note(codes.id)).content)
-        drawQuestion(asked, "1-move-out")
     }
 
     // Several rows, some leaving: « 2 des 3 notes sortent de « Coffre » »
@@ -159,11 +178,16 @@ class BorderFlowTest {
         app.noteeManager.dialogs.clear()
         val drop = ExplorerDrop.Into(element(travail))
         click(ActionBarAction.DropExplorerItems(listOf(element(a), element(b), element(c)), drop))
-        val asked = question()
+        val asked = exitAsked()
         assertEquals("Sortir de « Coffre » ?", titleOf(asked))
-        // Two containers left: the question names the first, and counts every note leaving
-        assertEquals("3 notes ne seront plus chiffrées.", asked.dialogTextArgument)
-        withContext(Dispatchers.Main) { asked.onConfirmation() }
+        // Two containers left: one question each, with its password and its own count
+        assertEquals("2 des 3 notes sortent de « Coffre » et ne seront plus chiffrées.", textOf(asked))
+        answer(asked)
+        app.waitUntil("the second container's question") { (dialogs.dialog.value as? ContainerDialog.Exit)?.container?.id == second.id }
+        val then = exitAsked()
+        assertEquals("1 des 3 notes sort de « Second » et ne sera plus chiffrée.", textOf(then))
+        assertEquals(coffre.id, placeOf(a), "nothing moves before every password is typed")
+        answer(then)
         app.waitUntil("they moved") { listOf(a, b, c).all { placeOf(it) == travail.id } }
 
         // Back in, one of them to the second container: nothing leaves, nothing is asked
@@ -172,11 +196,11 @@ class BorderFlowTest {
         click(ActionBarAction.DropExplorerItems(listOf(element(a), element(d)), ExplorerDrop.Into(element(coffre))))
         app.waitUntil("they went in") { placeOf(a) == coffre.id && placeOf(d) == coffre.id }
         assertTrue(app.noteeManager.dialogs.isEmpty())
+        assertNull(dialogs.dialog.value, "into an encrypted container asks nothing more")
         val e = note(NotePlace.Container(coffre.id), "Mots de passe")
         click(ActionBarAction.DropExplorerItems(listOf(element(e), element(b)), ExplorerDrop.Into(element(travail))))
-        val some = question()
-        assertEquals("1 des 2 notes sort de « Coffre » et ne sera plus chiffrée.", some.dialogTextArgument)
-        drawQuestion(some, "2-move-out-some")
+        val some = exitAsked()
+        assertEquals("1 des 2 notes sort de « Coffre » et ne sera plus chiffrée.", textOf(some))
     }
 
     // Copier then Coller out: « Copier hors de « Coffre » ? »; the original stays sealed
@@ -189,13 +213,12 @@ class BorderFlowTest {
         click(ActionBarAction.CopyExplorerSelectedItem)
         click(ActionBarAction.ExplorerHighlightChanged(element(travail)))
         click(ActionBarAction.PasteExplorerSelectedItem)
-        val asked = question()
+        val asked = exitAsked()
         assertEquals("Copier hors de « Coffre » ?", titleOf(asked))
-        withContext(Dispatchers.Main) { asked.onConfirmation() }
+        answer(asked)
         app.waitUntil("a copy is there") { repository.getNotesDirectlyInContainerFlow(travail.id).first().any { it.title == "Codes (copie)" } }
         assertEquals(coffre.id, placeOf(codes))
         assertNotNull(checkNotNull(app.database.sealedDao().note(codes.id)).sealedHead)
-        drawQuestion(asked, "3-copy-out")
     }
 
     // A drop onto a locked container asks for its password and goes on once it is open; Annuler
@@ -222,6 +245,7 @@ class BorderFlowTest {
         app.waitUntil("it went in once open") { placeOf(claire) == coffre.id }
         assertNotNull(checkNotNull(app.database.sealedDao().note(claire.id)).sealedHead)
         assertNull(app.noteeManager.dialogs.lastOrNull()?.takeIf { titleOf(it).startsWith("Sortir") }, "nothing leaves, nothing is asked")
+        assertNull(dialogs.dialog.value, "nothing leaves, nothing is asked")
         drawExplorer("4-explorer-after-a-drop-in")
     }
 
@@ -296,9 +320,9 @@ class BorderFlowTest {
 
         val sealedNote = checkNotNull(repository.getNoteById(id).first())
         click(ActionBarAction.DropExplorerItems(listOf(element(sealedNote)), ExplorerDrop.Into(element(travail))))
-        val asked = question()
+        val asked = exitAsked()
         assertEquals("Sortir de « Coffre » ?", titleOf(asked))
-        withContext(Dispatchers.Main) { asked.onConfirmation() }
+        answer(asked)
         app.waitUntil("it came out") { placeOf(sealedNote) == travail.id }
         app.waitUntil("the pane shows the plain picture again, it shows ${shown()}") { shown() == plainPath }
         assertTrue(bytes.contentEquals(File(plainPath).readBytes()))
@@ -367,33 +391,6 @@ class BorderFlowTest {
         CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(widthDp.dp, heightDp.dp)) {
             NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
                 Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) { content() }
-            }
-        }
-    }
-
-    private fun drawQuestion(item: NoteeDialogBoxStateItem, name: String) {
-        for ((theme, mode) in themes) for ((suffix, size) in sizes) {
-            val scene = TestScene((size.first * scale).toInt(), (size.second * scale).toInt(), scale) {
-                Themed(mode, size.first, size.second) {
-                    NoteeDialogBox(
-                        topCenterImageVector = item.topCenterImageVector,
-                        dialogTitleResourceId = item.dialogTitleResourceId,
-                        dialogTitleArgument = item.dialogTitleArgument,
-                        dialogTextResourceId = item.dialogTextResourceId,
-                        dialogTextArgument = item.dialogTextArgument,
-                        dismissTextResourceId = item.dismissTextResourceId,
-                        onDismissRequest = {},
-                        confirmTextResourceId = item.confirmTextResourceId,
-                        onConfirmation = {},
-                        additionalButtonTextResourceId = null,
-                        onAdditionalButtonClicked = {},
-                        additionalContent = null,
-                    )
-                }
-            }
-            scene.use {
-                scene.settle()
-                write(scene, "$name$suffix-$theme")
             }
         }
     }

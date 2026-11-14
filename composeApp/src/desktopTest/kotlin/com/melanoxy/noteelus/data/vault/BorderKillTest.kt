@@ -111,7 +111,7 @@ class BorderKillTest {
             app.encrypt(coffre)
             app.vault.filesDone(checkNotNull(app.database.sealedDao().container(coffre)).uuid)
             val scene = scene(app, NotePlace.Container(plain))
-            scene to { app.repository.pasteNote(scene.noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)") }
+            scene to { app.repository.pasteNote(scene.noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()) }
         },
         check = { next, scene, k, steps ->
             val at = "killed after ${steps[k - 1]} ($k)"
@@ -133,8 +133,8 @@ class BorderKillTest {
             val coffre = app.container("Coffre")
             app.encrypt(coffre)
             val scene = scene(app, NotePlace.Container(plain))
-            assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(scene.noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)"))
-            scene to { app.repository.pasteNote(scene.noteId, NotePlace.Container(plain), isCut = true, copySuffix = "(copie)") }
+            assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(scene.noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()))
+            scene to { app.repository.pasteNote(scene.noteId, NotePlace.Container(plain), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()) }
         },
         check = { next, scene, k, steps ->
             val at = "killed after ${steps[k - 1]} ($k)"
@@ -158,8 +158,8 @@ class BorderKillTest {
             app.encrypt(first)
             app.encrypt(second)
             val scene = scene(app, NotePlace.Container(plain))
-            assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(scene.noteId, NotePlace.Container(first), isCut = true, copySuffix = "(copie)"))
-            scene to { app.repository.pasteNote(scene.noteId, NotePlace.Container(second), isCut = true, copySuffix = "(copie)") }
+            assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(scene.noteId, NotePlace.Container(first), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()))
+            scene to { app.repository.pasteNote(scene.noteId, NotePlace.Container(second), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()) }
         },
         check = { next, scene, k, steps ->
             val at = "killed after ${steps[k - 1]} ($k)"
