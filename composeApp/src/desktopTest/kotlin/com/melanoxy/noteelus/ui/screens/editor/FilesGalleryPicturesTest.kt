@@ -58,7 +58,7 @@ class FilesGalleryPicturesTest {
     private val locale = Locale.getDefault()
     private val themes = listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)
     private val desktop = 860 to 620
-    private val phone = 392 to 820
+    private val phone = 360 to 780
     private val density = 2f
 
     @BeforeTest
