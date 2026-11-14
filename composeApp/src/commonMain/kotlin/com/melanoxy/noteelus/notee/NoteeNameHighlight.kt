@@ -357,6 +357,13 @@ private fun tableLineNameAt(text: String, lineStart: Int, lineEnd: Int, caret: I
         if (indexOfCharOnLine(text, prevStart, prevEnd, '|') < 0 || startsNonTableBlockOnLine(text, prevStart, prevEnd)) break
         firstPipeLineStart = prevStart
     }
+    // A plain cell of a body row holds no name: nothing of the table is read for a caret there
+    if (firstPipeLineStart != lineStart) {
+        val line = text.substring(lineStart, lineEnd)
+        val here = noteeTableLineCells(line).firstOrNull { caret - lineStart in it.first..it.second } ?: return null
+        val cell = line.substring(here.first, here.second).trim()
+        if (!cell.startsWith('=') && '$' !in cell) return null
+    }
     var sliceStart = firstPipeLineStart
     if (firstPipeLineStart > noteeFirstLineStart(text)) {
         val prevEnd = prevLineEnd(text, firstPipeLineStart)
