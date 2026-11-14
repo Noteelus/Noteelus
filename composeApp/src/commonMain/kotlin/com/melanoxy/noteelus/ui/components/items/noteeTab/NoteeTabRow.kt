@@ -19,16 +19,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -42,12 +41,14 @@ fun NoteeTabRow(
 ) {
     val tabPositions = remember { mutableStateListOf<Rect>() }
     val scrollState = rememberScrollState()
-    val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            // The line under the selected tab stays in the row: it showed past its end, under the
+            // buttons beside it, when the tab was out of sight
+            .clipToBounds()
     ) {
 
         val maxWidthPx = with(density) { maxWidth.toPx() }
@@ -136,45 +137,27 @@ fun NoteeTabRow(
             }
 
 
-        // Handle width changes - immediate scroll adjustment
-        LaunchedEffect(maxWidth) {
-            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex && selectedIndex != -1) {
-                val selectedTab = tabPositions[selectedIndex]
-                val tabCenter = (selectedTab.left + selectedTab.right) / 2
-                val scrollCenter = maxWidthPx / 2
-
+        // The selected tab comes to the middle of the row, or as near as the scroll goes: at once when the
+        // row changes width, with a move when another tab is selected. It waits for the tab's place: a
+        // note just opened is selected before its tab is measured, and the scroll asked then went
+        // nowhere, the tab staying out of sight past the row's end (the owner, 14 November)
+        val selected = tabPositions.getOrNull(selectedIndex)
+        val widthBefore = remember { floatArrayOf(maxWidthPx) }
+        LaunchedEffect(selectedIndex, selected, maxWidthPx) {
+            if (selected == null) return@LaunchedEffect
+            val target = ((selected.left + selected.right) / 2 - maxWidthPx / 2)
+                .coerceAtLeast(0f)
                 // The end of the scroll itself, which counts what follows the last tab
-                val maxScroll = scrollState.maxValue.toFloat()
-                val targetScroll = (tabCenter - scrollCenter)
-                    .coerceAtLeast(0f)
-                    .coerceAtMost(maxScroll)
-
-                scrollState.scrollTo(targetScroll.roundToInt())
-            }
-        }
-
-        // Handle tab selection changes - animated scroll
-        LaunchedEffect(selectedIndex) {
-            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex && selectedIndex != -1) {
-                val selectedTab = tabPositions[selectedIndex]
-                val tabCenter = (selectedTab.left + selectedTab.right) / 2
-                val scrollCenter = maxWidthPx / 2
-
-                // The end of the scroll itself, which counts what follows the last tab
-                val maxScroll = scrollState.maxValue.toFloat()
-                val targetScroll = (tabCenter - scrollCenter)
-                    .coerceAtLeast(0f)
-                    .coerceAtMost(maxScroll)
-
-                coroutineScope.launch {
-                    scrollState.animateScrollTo(
-                        targetScroll.roundToInt(),
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    )
-                }
+                .coerceAtMost(scrollState.maxValue.toFloat())
+                .roundToInt()
+            if (widthBefore[0] != maxWidthPx) {
+                widthBefore[0] = maxWidthPx
+                scrollState.scrollTo(target)
+            } else {
+                scrollState.animateScrollTo(
+                    target,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                )
             }
         }
     }
