@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -20,6 +21,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_crop_apply
 import noteelus.composeapp.generated.resources.composition_crop_cancel
 import noteelus.composeapp.generated.resources.composition_frame_tile
+import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_menu_frame
 import noteelus.composeapp.generated.resources.composition_picture_add_beside
 import noteelus.composeapp.generated.resources.composition_picture_options
@@ -66,7 +68,10 @@ class PictureFrameTest {
         override fun openUri(uri: String) {}
     }
 
+    private var doubleTapTimeoutMillis: Long = 0L
+
     private val scene = TestScene {
+        doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
         CompositionLocalProvider(LocalUriHandler provides platformUriHandler) {
             NoteeTheme {
                 CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
@@ -278,9 +283,81 @@ class PictureFrameTest {
         undo(note)
     }
 
+    // A mouse double click at a user's speed (150 ms) frames at once, never opens the large view,
+    // the wheel zooms, a drag moves the picture in its tile and Valider writes its crop. At 450 ms
+    // between two clicks it frames too if doubleTapTimeoutMillis allows it, and at least never opens large
+    @Test
+    fun aMouseDoubleClickAtUsersSpeedAnd450MsIfInWindowFramesWithWheelAndDrag() = runBlocking {
+        val note = "![a](q.png)\n![b](r.png)"
+        openNote(note)
+        scene.clickAt(second.x, second.y)
+        Thread.sleep(150)
+        scene.clickAt(second.x, second.y)
+        app.waitUntil("the framing shows at user's speed") { scene.renderFrame(); scene.boundsOf(described(FRAMED)) != null }
+        Thread.sleep(700)
+        scene.renderFrame()
+        assertNull(scene.boundsOf(described(LARGE)), "the large view never opens on framing")
+        repeat(4) { scene.wheelAt(second.x, second.y, deltaY = -2f) }
+        scene.drag(second, second + Offset(60f, 20f), steps = 10)
+        scene.renderFrame()
+        scene.clickOn(text(APPLY))
+        app.waitUntil("Valider writes the crop and ends framing") {
+            scene.renderFrame()
+            app.editorText != note && scene.boundsOf(described(FRAMED)) == null
+        }
+        undo(note)
+
+        // 450 ms between two clicks: test framing if window allows it, else assert first click never opened large
+        scene.clickAt(second.x, second.y)
+        Thread.sleep(450)
+        scene.renderFrame()
+        assertNull(scene.boundsOf(described(LARGE)), "after 450 ms a single click has not opened the large view (doubleTapTimeoutMillis=$doubleTapTimeoutMillis)")
+        scene.clickAt(second.x, second.y)
+        Thread.sleep(700)
+        scene.renderFrame()
+        assertNull(scene.boundsOf(described(LARGE)), "after 450 ms two clicks still open no large view")
+        if (450L < doubleTapTimeoutMillis) {
+            assertNotNull(scene.boundsOf(described(FRAMED)), "within $doubleTapTimeoutMillis ms, 450 ms frames")
+        }
+    }
+
+    // A finger's double tap on a tile frames it, a drag moves it and Enter/Valider writes the crop
+    @Test
+    fun aFingerDoubleTapOnATileFramesAndDragsWithoutOpeningLarge() = runBlocking {
+        val touchScene = TestScene {
+            CompositionLocalProvider(LocalUriHandler provides platformUriHandler, LocalPaneIsTouch provides true) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = true)
+                }
+            }
+        }
+        try {
+            val note = "![a](q.png)\n![b](r.png)"
+            openNote(note)
+            repeat(4) { app.settle(); touchScene.renderFrame(); Thread.sleep(100) }
+            touchScene.touch(listOf(second, second))
+            Thread.sleep(120)
+            touchScene.touch(listOf(second, second))
+            app.waitUntil("a double tap frames the tile") { touchScene.renderFrame(); touchScene.boundsOf(described(FRAMED)) != null }
+            Thread.sleep(700)
+            touchScene.renderFrame()
+            assertNull(touchScene.boundsOf(described(LARGE)), "no large view on a finger's double tap")
+            touchScene.setProgress(slider, 2f)
+            touchScene.renderFrame()
+            touchScene.touch(listOf(second, second - Offset(300f, 0f)))
+            touchScene.renderFrame()
+            touchScene.clickOn(text(APPLY))
+            look("![a](q.png)\n![b](r.png){crop=50,25,50,50}")
+            undo(note)
+        } finally {
+            touchScene.close()
+        }
+    }
+
     private val APPLY = words(Res.string.composition_crop_apply)
     private val CANCEL = words(Res.string.composition_crop_cancel)
     private val FRAMED = words(Res.string.composition_frame_tile)
+    private val LARGE = words(Res.string.composition_large_view)
     private val FRAME = words(Res.string.composition_menu_frame)
     private val OPTIONS = words(Res.string.composition_picture_options)
     private val TAKE_OUT = words(Res.string.composition_picture_take_out)
