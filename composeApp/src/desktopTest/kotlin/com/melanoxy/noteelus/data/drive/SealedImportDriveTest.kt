@@ -181,7 +181,9 @@ class SealedImportDriveTest {
         val uuid = checkNotNull(a.database.sealedDao().container(id)).uuid
         val texts = a.texts(id)
         val zip = zipOf(a.repository.exportAllEntries("Sans titre"))
-        // Deleted for good before any pass: the rows the encryption wrote are all that knows those files
+        // Locked, then deleted for good before any pass: the rows the encryption wrote are all that
+        // knows those files, and the imported container is locked, so that no clear note can be taken in
+        a.lock(id)
         a.database.useWriterConnection { it.usePrepared("DELETE FROM container WHERE id = $id") { statement -> statement.step() } }
         assertTrue(drive.holds(marker), "no pass ran: the plain files are still on Drive")
         assertTrue(a.database.sealedDao().sealedSyncRows(uuid).any { it.isOldPlainFile })
