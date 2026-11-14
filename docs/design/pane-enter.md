@@ -87,6 +87,13 @@ Pictures in `docs/design/pane-enter/`. Each one is the window with the editor at
 - `*-4a-left-built`: A, once the caret has left them without a letter.
 - `*-4b-left-kept`: B, the lines kept and shown. It is drawn from the typing state, with the caret hidden.
 
+## Seen, and left
+
+- **Leaving the lines.** The lines go as soon as the pane's text loses the caret. That includes the window losing it (another app) and, on a phone, maybe the keyboard put away if that takes the focus. He may see them go without having meant to leave. This is behaviour, not a fault.
+- **A jump after leaving a box.** For one frame after leaving a box, the paragraph under it is drawn a line too low, and moves up when the box loses its empty line. It is the same on main. The tests measure the caret once the blocks have settled.
+- **A letter out twice, once.** Once in about 440 generated runs, early in the work, a letter typed while the caret was still on its way to the new line came out twice (`QQ`). It has not been seen again in 400 further runs, and its cause was not found.
+- **Not in these rules, as before.** Enter in a table's last row does nothing. Backspace at the start of an item with text does nothing.
+
 ## Proof
 
 - `PaneEnterRulesTest`, through the window's keys:
@@ -97,6 +104,7 @@ Pictures in `docs/design/pane-enter/`. Each one is the window with the editor at
   - Backspace under the box;
   - the three-key sequence for a quote, a call-out, a bullet item, a nested item (two Enters lift it once, three leave the list), an item two levels down, a numbered item, a checkbox item, an item in a section, a title and a paragraph that end the note;
   - a property test: generated notes, 1 to 4 Enters in any text, then a letter. The caret moves at every Enter, once the blocks around it are laid out again. The letter is never lost and lands where the caret is. No empty mark is left (`>`, `-`, `1.`, `- [ ]` alone). Annuler as many times gives the original bytes back.
+- `PaneEnterRulesTest.enterAtEveryCaretOfLaValise`: Enter at the 627 carets of his note ending on its call-out, beside the editor, then Z. This is yesterday's every-caret test (`PaneEnterTest`, « Idées en vrac », unchanged and green) on titles, checkbox items and the nested one, the value's paragraph, the quote and the call-out.
 - `NoteeEndTypingTest`: the pure parts, namely the end's blank lines, the trim, the lines shown, and the steps of Annuler tidied.
 - Red on main: 14 of the 21 tests of `PaneEnterRulesTest`, the property test among them (5 of its 40 notes). Each of ten rules taken out turns its tests red:
   - the lines under the last block shown;
