@@ -1057,7 +1057,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val most = minOf(room / 3, Int.MAX_VALUE - 8L)
             val bytes = zipBytesAtMost(file, most) ?: return@withContext tooBigHere(most)
             val contents = ZipArchive.of(bytes).contents()
-            if (bytes.size + 3 * contents.notes.sumOf { it.size } > room / 2) return@withContext tooBigHere(most)
+            // and the biggest sealed piece read whole (a note, a folder, a key file, an index: one at a
+            // time, as bytes then as text), never a sealed file, which goes to the disk in pieces
+            val biggestPiece = contents.folders.maxOfOrNull { folder -> folder.pieces.filterKeys { !it.endsWith(".nfile") }.values.maxOfOrNull { it.size } ?: 0L } ?: 0L
+            if (bytes.size + 3 * contents.notes.sumOf { it.size } + 4 * biggestPiece > room / 2) return@withContext tooBigHere(most)
             val notes = mutableListOf<Pair<String, String>>()
             val leftOut = mutableListOf<String>()
             contents.notes.forEach { entry ->
