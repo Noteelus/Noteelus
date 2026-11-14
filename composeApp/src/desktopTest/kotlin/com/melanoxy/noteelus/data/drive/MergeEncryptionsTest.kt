@@ -53,6 +53,9 @@ class MergeEncryptionsTest {
         val noteOfB = b.newSealedNote(onB, "De B $marker", "écrite sur B $marker")
         onlyOnB = b.database.sealedDao().note(noteOfB)!!.uuid
         fileOfB = checkNotNull(b.vaultHere().sealNewFile(noteOfB, "son.m4a", sound))
+        // A folder of B's, with a note in it: its name sealed again too
+        val folderOfB = b.folder("Dossier de B $marker", onB)
+        b.repository.createNote(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(folderOfB), "Rangée $marker", "rangée sur B $marker", kotlin.uuid.Uuid.random().toString())
         b.type(noteOfB, "écrite sur B $marker\n![son]($fileOfB)\n")
         if (bChangesTheShared) b.type(b.noteIdOf(shared), "changée sur B $marker")
         a.synced()
@@ -91,6 +94,9 @@ class MergeEncryptionsTest {
             assertEquals(onA[uuid], onB[uuid], "$uuid is the same on both")
         }
         assertTrue(onA.getValue(onlyOnB).second.startsWith("écrite sur B $marker"))
+        assertTrue(onA.values.any { it.second == "rangée sur B $marker" }, "B's note of its folder is on A")
+        val foldersOnA = a.vaultHere().foldersOf(a.database.sealedDao().foldersOfContainer(a.containerNamed("Coffre").id)).map { it.name }
+        assertTrue("Dossier de B $marker" in foldersOnA, "B's folder, its name opened on A: $foldersOnA")
         assertEquals(emptyList(), a.conflicts() + b.conflicts(), "equal texts settled alone")
         // B's file, sealed again under A's key, went up and opens on A
         assertTrue(drive.ofKind(DRIVE_KIND_SEALED_FILE).isNotEmpty())

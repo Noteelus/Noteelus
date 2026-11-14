@@ -103,6 +103,12 @@ class MergeDialogTest {
             assertTrue(screen.texts.any { it.first == other }, "${screen.texts.map { it.first }}")
             assertTrue(screen.texts.none { it.first == here })
             assertEquals(listOf(ToggleableState.Off), screen.toggles.map { it.first })
+            // Typed and confirmed without the box ticked: nothing is tried, the dialog stays as it is
+            screen.typeText("mot de passe de A")
+            screen.pressKey(androidx.compose.ui.input.key.Key.Enter)
+            screen.settle()
+            assertEquals(ContainerDialog.Merge(container), dialogs.dialog.value)
+            assertEquals(1, screen.textFields.size, "the merge was tried")
             dialogs.close()
             app.settle()
 

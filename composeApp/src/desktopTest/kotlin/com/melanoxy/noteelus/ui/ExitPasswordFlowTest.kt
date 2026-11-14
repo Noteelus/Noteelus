@@ -158,6 +158,8 @@ class ExitPasswordFlowTest {
             assertIs<VaultAnswer.Wrong>(answer(again, "pas le bon"), way)
             app.settle()
             assertEquals(coffre.id, placeOf(note.id), "$way: a wrong password moves nothing")
+            // No way to try faster here than at the unlock: the right password waits too
+            assertIs<VaultAnswer.Waiting>(vault.passToLeave(coffre.id, password.toCharArray()).answer, way)
             Thread.sleep(1_100)
             assertEquals(VaultAnswer.Done, answer(again), way)
             app.waitUntil("$way: it moved", WAIT) { placeOf(note.id) == travail.id }
