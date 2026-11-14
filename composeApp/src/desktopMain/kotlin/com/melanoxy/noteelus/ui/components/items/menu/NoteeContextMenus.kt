@@ -2,6 +2,8 @@
 
 package com.melanoxy.noteelus.ui.components.items.menu
 
+import com.melanoxy.noteelus.ui.components.items.LocalEditorTextMenus
+
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.ContextMenuRepresentation
 import androidx.compose.foundation.ContextMenuState
@@ -51,9 +53,14 @@ internal class NoteeContextMenuItem(
     onClick: () -> Unit,
 ) : ContextMenuItem(label, onClick)
 
-private fun ContextMenuItem.toEntry(): NoteeMenuEntry.Action =
-    if (this is NoteeContextMenuItem) NoteeMenuEntry.Action(label, icon, shortcut, onClick = onClick)
-    else NoteeMenuEntry.Action(label, onClick = onClick)
+// An entry of Compose's menus that carries any NoteeMenuEntry (submenus, dividers, destructive rows)
+internal class NoteeEntryContextMenuItem(val entry: NoteeMenuEntry) : ContextMenuItem("", {})
+
+private fun ContextMenuItem.toEntry(): NoteeMenuEntry = when (this) {
+    is NoteeEntryContextMenuItem -> entry
+    is NoteeContextMenuItem -> NoteeMenuEntry.Action(label, icon, shortcut, onClick = onClick)
+    else -> NoteeMenuEntry.Action(label, onClick = onClick)
+}
 
 // What the last open menu showed: the menu fades out with its entries, where it was
 private class LastContextMenu(var at: Offset = Offset.Zero, var entries: List<NoteeMenuEntry> = emptyList())
@@ -122,11 +129,19 @@ internal object NoteeTextContextMenu : TextContextMenu {
             // The same box as Compose's own menu area, so that the text is laid out as before
             Box(propagateMinConstraints = true) { content() }
         } else {
+            val editorMenus = LocalEditorTextMenus.current
             TextContextMenuArea(
                 textManager = textManager,
                 items = {
-                    textEntries(textManager, labels, withSelectAll = true).map { entry ->
-                        NoteeContextMenuItem(entry.label, entry.icon, entry.shortcut, entry.onClick)
+                    buildList {
+                        textEntries(textManager, labels, withSelectAll = true).forEach { entry ->
+                            add(NoteeContextMenuItem(entry.label, entry.icon, entry.shortcut, entry.onClick))
+                        }
+                        val extra = editorMenus?.invoke().orEmpty()
+                        if (extra.isNotEmpty()) {
+                            add(NoteeEntryContextMenuItem(NoteeMenuEntry.Divider))
+                            extra.forEach { add(NoteeEntryContextMenuItem(it)) }
+                        }
                     }
                 },
                 state = state,
