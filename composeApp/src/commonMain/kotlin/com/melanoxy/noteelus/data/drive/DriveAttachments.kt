@@ -56,8 +56,8 @@ fun attachmentNamesOf(content: String): Set<String> {
 // The files of the notes, after the notes: each one a note uses goes to Drive once, by its stored
 // name, which is unique; each one a live note here lacks comes from Drive. Nothing is kept of it
 // in the database: each pass compares the notes, this device's folder and Drive's listing, so a pass
-// cut anywhere is finished by the next. Sync never deletes a file on Drive: a note in a Corbeille or
-// on another device may still want it
+// cut anywhere is finished by the next. Sync never deletes a file a note may still want: one this
+// device deleted itself, named by no note any more, goes to Drive's own Corbeille (deleteWhatWentHere)
 internal class DriveAttachments(
     private val drive: DriveClient,
     private val dao: DriveDao,
@@ -74,6 +74,15 @@ internal class DriveAttachments(
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
     // the note on its own: the names add up, and each pass keeps those still missing
     private val first = MutableStateFlow<Set<String>>(emptySet())
+
+    // Set by each sync of the notes, taken by the pass of the files that follows it: only that one,
+    // which has every note Drive held, takes a file out of « Pièces jointes » or looks for one in
+    // Drive's Corbeille. A pass the pane asks for, or one that looks again for a file, does neither
+    private val notesJustSynced = MutableStateFlow(false)
+
+    fun notesSynced() {
+        notesJustSynced.value = true
+    }
 
     suspend fun syncOnce() {
         val rootId = dao.rootFolderId() ?: return
@@ -108,14 +117,25 @@ internal class DriveAttachments(
                 .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
             val here = files.sealedFileUuids(row.uuid)
             // Those the container's clean-up deleted here at its unlock, no note of it naming them
-            // (docs/design/note-files.md): every copy goes from Drive, and none comes down again
+            // (docs/design/note-files.md). They leave Drive only while the container is open here
+            // and once more named by none of its texts: a note come from Drive since may name one,
+            // and locked only the key can tell. Into Drive's own Corbeille, never for good, and
+            // once: a device whose copy is locked cannot judge and sends its own up again, which
+            // is then neither taken down here nor taken out of Drive again (that device's own
+            // unlock does it). One a note names again comes down as any file there and not here
             val gone = files.goneUuidsOf(row.uuid)
+            var notToTake = gone
             if (gone.isNotEmpty()) {
-                val goneHere = gone - here
-                onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in goneHere }.forEach { drive.delete(it.id) }
-                files.forgetGone(row.uuid, gone)
+                val named = vault?.fileUuidsNamedNowIn(row.uuid)
+                if (named != null) {
+                    files.forgetGone(row.uuid, gone intersect (named + here))
+                    notToTake = gone - named - here
+                    val toTell = files.goneNotToldOf(row.uuid)
+                    onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach { drive.trash(it.id) }
+                    files.goneTold(row.uuid, toTell)
+                }
             }
-            for (uuid in there.keys - here - gone) downloadSealed(files, row.uuid, uuid, there.getValue(uuid))
+            for (uuid in there.keys - here - notToTake) downloadSealed(files, row.uuid, uuid, there.getValue(uuid))
             val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
             if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
         }
@@ -179,14 +199,21 @@ internal class DriveAttachments(
             used += names
             if (note.deletedAt == null) wanted += names
         }
-        deleteWhatWentHere(used)
+        val afterTheNotes = notesJustSynced.value
+        if (afterTheNotes) deleteWhatWentHere(used)
         // Nothing to ask Drive: no note has a file
         if (used.isEmpty()) {
+            notesJustSynced.value = false
             transfers.value = emptyMap()
             return
         }
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
-        val onDrive = oldestCopies(drive.listAttachments())
+        val live = oldestCopies(drive.listAttachments())
+        // One a note names, that is neither here nor on Drive, may be in Drive's Corbeille: a device
+        // that knew of no note naming it deleted it (docs/design/note-files.md). Taken back
+        val lost = used - here - live.keys
+        val onDrive = if (lost.isEmpty() || !afterTheNotes) live else live + takenBackFromDrivesCorbeille(lost)
+        notesJustSynced.value = false
         val missing = wanted - here
         first.update { asked -> asked intersect missing }
         val downloads = missing.filter { it in onDrive }
@@ -211,14 +238,17 @@ internal class DriveAttachments(
     }
 
     // The plain files the launch deleted here because no note named them (docs/design/note-files.md)
-    // go for good from Drive too, every copy of each, as the plain twins of sealed files do. Only
-    // those this device deleted itself, never « what no note here names »: a device that misses a
-    // note would delete a file others need. One a note names again since (another device's, come
-    // with this sync) or that is here again stays; a device that names it and holds it sends it up
-    // again, as any file a note uses and Drive lacks
+    // go from Drive too, every copy of each, into Drive's own Corbeille (which Drive empties after
+    // 30 days), never for good: a device whose note names one it never downloaded takes it back
+    // from there (takenBackFromDrivesCorbeille). Only those this device deleted itself, never
+    // « what no note here names »: a device that misses a note would delete a file others need.
+    // One a note names again since (another device's, come with this sync) or that is here again
+    // stays; a device that names it and holds it sends it up again, as any file a note uses and
+    // Drive lacks. Not while a crossing of the border made elsewhere waits here: a note this device
+    // still holds sealed may be plain on another, which names the plain copy (the names wait)
     private suspend fun deleteWhatWentHere(used: Set<String>) {
         val gone = storage.goneFileNames()
-        if (gone.isEmpty()) return
+        if (gone.isEmpty() || crossingsWait()) return
         val usedLower = used.mapTo(mutableSetOf()) { it.lowercase() }
         // A conflict this sync has just shown keeps the files of both its sides
         for (conflict in dao.conflicts()) {
@@ -228,10 +258,21 @@ internal class DriveAttachments(
         if (toDelete.isNotEmpty()) {
             for (copy in drive.listAttachments()) {
                 val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
-                if (stored.lowercase() in toDelete) drive.delete(copy.id)
+                if (stored.lowercase() in toDelete) drive.trash(copy.id)
             }
         }
         storage.forgetFilesGone(gone)
+    }
+
+    // The copies of these names in Drive's Corbeille, taken out of it: the oldest of each
+    private suspend fun takenBackFromDrivesCorbeille(names: Set<String>): Map<String, DriveFile> {
+        val back = mutableMapOf<String, DriveFile>()
+        for (copy in drive.listTrashedAttachments().sortedWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })) {
+            val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
+            if (stored !in names || stored in back) continue
+            back[stored] = drive.trash(copy.id, trashed = false)
+        }
+        return back
     }
 
     // The files of a note just opened go before the others at the next pass

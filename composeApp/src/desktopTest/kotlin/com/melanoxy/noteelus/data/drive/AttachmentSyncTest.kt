@@ -275,7 +275,9 @@ class AttachmentSyncTest {
         val soon = SyncDevice(drive, lookAgainFirst = 100.milliseconds, every = 1600.milliseconds).also { devices += it }
         a.note(a.folder("Photos"), "Voyage", "![Le tram]($picture)")
         a.synced()
-        soon.synced()
+        // With its pass of the files, as the app makes one after each sync of the notes: that one
+        // also looks in Drive's Corbeille (docs/design/note-files.md), those that look again do not
+        soon.syncedWithFiles()
         val listings = java.util.concurrent.CopyOnWriteArrayList<Long>()
         drive.beforeAnswer = { method, path -> if (method == "GET" && path == "/drive/v3/files") listings += System.nanoTime() / 1_000_000 }
         soon.sync.fetchAttachments(setOf(picture))

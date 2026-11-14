@@ -156,6 +156,10 @@ interface SealedDao {
     @Query("SELECT localText || char(10) || driveText FROM driveConflict")
     suspend fun conflictTexts(): List<String>
 
+    // Whether the database holds a note at all, sealed or not, the Corbeille's too
+    @Query("SELECT EXISTS(SELECT 1 FROM note)")
+    suspend fun holdsANote(): Boolean
+
     // ---- WHAT THE ENCRYPTION DROPS ----
 
     @Query("SELECT * FROM noteSync WHERE uuid IN (:uuids)")

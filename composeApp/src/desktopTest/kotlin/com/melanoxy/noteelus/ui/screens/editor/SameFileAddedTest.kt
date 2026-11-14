@@ -242,6 +242,8 @@ class SameFileAddedTest {
         assertEquals(emptySet(), app.noteFiles.cleanUpAtLaunch())
         assertEquals(setOf(name), storedFiles().keys)
 
+        // A third note, with no file: a database that holds no note at all judges nothing (the review)
+        openNote("C")
         app.noteRepository.deleteNote(b)
         // In the Corbeille it is still named: Restaurer must find its picture
         assertEquals(emptySet(), app.noteFiles.cleanUpAtLaunch())
