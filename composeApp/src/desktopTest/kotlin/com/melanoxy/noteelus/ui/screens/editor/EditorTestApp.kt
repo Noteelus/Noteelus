@@ -307,6 +307,10 @@ class EditorTestApp(
     val videoPlayer = FakeVideoPlayer() // and videos
     val noteSnapshotter = NoteSnapshotter() // drawn by a NoteSnapshotHost a test composes
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
+    // The files of the notes as the app keeps them: once, and while a note names them
+    val noteFiles = com.melanoxy.noteelus.data.services.NoteFiles(
+        fileStorageManager, database, documentFileRepository, vault, session = { noteRepository.noteEditorSession },
+    )
     val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
     val backupFolder = InMemoryBackupFolder()
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
@@ -335,6 +339,7 @@ class EditorTestApp(
                 single<Navigator> { NavigatorImpl() }
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
+                single { noteFiles }
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }

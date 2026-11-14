@@ -354,6 +354,22 @@ class ContainerVault(
         }
     }
 
+    // Sealed notes are about to be written into an encrypted container by Google Drive's pass (a note
+    // or an edit made elsewhere, a crossing, the hand-off of an encryption made on another device):
+    // their text may name a plain file this device holds and has no sealed copy of, as a line pasted
+    // on a device that never had the file, or a container encrypted there before its files came
+    // down. Only the key could tell. The container waits for its files as after a save
+    // (waitsForTheFilesOf), said on the disk BEFORE the rows are written: until its next unlock,
+    // whose files' job seals what its notes name, no plain copy it may need is deleted, by the
+    // launch's clean-up either (docs/design/note-files.md, « What the review changed »)
+    internal suspend fun sealedNotesCome(containerUuid: String) {
+        val files = files ?: return
+        mutex.withLock {
+            namedSince += containerUuid
+            runCatching { files.markFilesLeft(containerUuid) }
+        }
+    }
+
     // Rows have crossed the border: what shows a note's files reads them again
     internal fun crossed() = stateFlow.update { it.copy(crossings = it.crossings + 1) }
 
@@ -362,9 +378,33 @@ class ContainerVault(
     // disk) and that has no sealed copy of this file may name it in a sealed note: only its key
     // could tell, and the plain copy would be the only one that note has
     internal suspend fun plainCopyMayGo(storedName: String): Boolean {
-        val files = files ?: return false
+        if (files == null) return false
         if (dao.aPlainNoteNames(storedName)) return false
-        return dao.encryptedContainers().none { container ->
+        return !aContainerWaitsFor(storedName)
+    }
+
+    // For the launch's clean-up of the files no note names (docs/design/note-files.md): of these
+    // plain files that no text in clear names, those that are not its to delete. One with a sealed
+    // copy in an encrypted container here is the border's (deletePlainTwinsOfSealedFiles, by
+    // plainCopyMayGo) and, on Drive, the sealed pass's, each under its own rules; one a container
+    // still waits for (aContainerWaitsFor) may be the only copy a sealed note has
+    internal suspend fun plainFilesTheBorderKeeps(storedNames: Collection<String>): Set<String> {
+        val files = files ?: return storedNames.toSet()
+        val containers = dao.encryptedContainers()
+        if (containers.isEmpty() || storedNames.isEmpty()) return emptySet()
+        val sealed = containers.associate { it.uuid to files.sealedFileUuids(it.uuid) }
+        val waiting = containers.filter { files.filesAreLeft(it.uuid) }.map { it.uuid }
+        return storedNames.filterTo(mutableSetOf()) { name ->
+            val uuid = uuidPartOf(name) ?: return@filterTo true
+            sealed.values.any { uuid in it } || waiting.any { uuid !in sealed.getValue(it) }
+        }
+    }
+
+    // The second half of plainCopyMayGo, for a caller that knows already that no plain note names
+    // the file (the launch's clean-up of the files no note names, docs/design/note-files.md)
+    internal suspend fun aContainerWaitsFor(storedName: String): Boolean {
+        val files = files ?: return true
+        return dao.encryptedContainers().any { container ->
             files.filesAreLeft(container.uuid) && files.sealedFile(container.uuid, storedName)?.let(files::exists) != true
         }
     }
@@ -743,6 +783,14 @@ class ContainerVault(
         // A failure leaves them aside, hidden, for the next unlock
         try {
             sealWaiting(container, key)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        // Then the sealed files no note of it names any more go, before anything of it shows open:
+        // its lock left nothing of it in memory, so no Annuler can bring such a line back
+        try {
+            if (!isOpen(container.uuid)) withContext(Dispatchers.Default) { sweepSealedFiles(container, key) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1341,11 +1389,27 @@ class ContainerVault(
     // draftPlace is the place of a draft, which has no row yet: the empty folder of an encrypted
     // container, or the place the open note was deleted from. Its file is sealed there too, where
     // its first save will seal the note
-    suspend fun sealNewFile(noteId: Long?, originalName: String, bytes: ByteArray, draftPlace: NotePlace? = null): String? {
+    suspend fun sealNewFile(noteId: Long?, originalName: String, bytes: ByteArray, draftPlace: NotePlace? = null): String? =
+        sealNewFileOrTwin(noteId, originalName, bytes, draftPlace, lookForTwin = false)?.storedName
+
+    // The same, unless the container holds a sealed file of these very bytes already: then no second
+    // copy, the note's line names that one (docs/design/note-files.md). Only the container's own
+    // folder is looked at, with its key already open, and nothing is written to find it
+    suspend fun sealNewFileOrTwin(
+        noteId: Long?,
+        originalName: String,
+        bytes: ByteArray,
+        draftPlace: NotePlace? = null,
+        lookForTwin: Boolean = true,
+    ): AddedFile? {
         val container = (if (noteId != null) dao.encryptedContainerOfNote(noteId) else draftPlace?.let { containerOf(it) }) ?: return null
         val files = files ?: throw IllegalStateException("no folder for the sealed files")
         val cipher = cipher ?: throw IllegalStateException("no cipher on this system")
         val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in removing } } ?: throw ContainerLockedException()
+        if (lookForTwin) {
+            val twin = withContext(Dispatchers.Default) { sealedTwinOf(files, cipher, container.uuid, key, bytes) }
+            if (twin != null) return AddedFile(storedNameWithUuid(twin, originalName), wasThere = true)
+        }
         val storedName = storageFileName(originalName)
         val uuid = checkNotNull(uuidPartOf(storedName))
         withContext(Dispatchers.Default) {
@@ -1356,7 +1420,30 @@ class ContainerVault(
                 }, sink)
             }
         }
-        return storedName
+        return AddedFile(storedName, wasThere = false)
+    }
+
+    // A sealed file of the container whose bytes, once opened, are these: its size first, from the
+    // size the seal adds, then each one of that size opened chunk by chunk into a comparison that
+    // stops at the first byte that differs. Nothing opened is kept or written
+    private fun sealedTwinOf(files: SealedFiles, cipher: ContainerCipher, containerUuid: String, key: ContainerKey, bytes: ByteArray): String? {
+        val size = sealedSizeOf(bytes.size.toLong())
+        for (uuid in files.sealedFileUuids(containerUuid)) {
+            val path = files.sealedFileOf(containerUuid, uuid)
+            if (files.size(path) != size) continue
+            val same = SameBytesSink(bytes)
+            val opening = try {
+                files.read(path) { source -> cipher.openFile(key, uuid, source, same) }
+            } catch (_: NotTheSameBytes) {
+                continue
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue // a file that cannot be read is no twin: a new copy is made
+            }
+            if (opening is FileOpening.Opened && same.isWhole) return uuid
+        }
+        return null
     }
 
     // Where the pane finds a file of a note: under sealed/ for a note of an encrypted container
@@ -1470,6 +1557,54 @@ class ContainerVault(
     }
 
     // ---- OPENING PIECES ----
+
+    // The clean-up of an encrypted container's files at its unlock (docs/design/note-files.md): a
+    // sealed file none of its notes names (the Corbeille's included, and the other side of a Drive
+    // conflict) goes, here and, through its mark, from Drive. A note or a conflict that does not
+    // open stops it: nothing goes. Only its own folder is looked at: a plain copy, whatever its uuid,
+    // is the launch's (plainCopyMayGo)
+    private suspend fun sweepSealedFiles(container: ContainerEntity, key: ContainerKey) {
+        val files = files ?: return
+        val here = files.sealedFileUuids(container.uuid)
+        if (here.isEmpty()) return
+        val named = fileUuidsNamedIn(container, key) ?: return
+        val gone = here - named
+        if (gone.isEmpty()) return
+        files.markGone(container.uuid, gone)
+        for (uuid in gone) runCatching { files.delete(files.sealedFileOf(container.uuid, uuid)) }
+    }
+
+    // Every uuid the texts of an encrypted container hold: its notes (the Corbeille's and those
+    // kept aside in clear included) and the other side of its Drive conflicts. null when one of
+    // them does not open: nothing can then be said of its files
+    private suspend fun fileUuidsNamedIn(container: ContainerEntity, key: ContainerKey): Set<String>? {
+        val named = mutableSetOf<String>()
+        for (note in dao.notesOfContainer(container.id)) {
+            val text = if (note.sealedHead == null) note.content else fullCopy(key, note)?.content ?: return null
+            uuidsIn(text, named)
+        }
+        for (conflict in dao.sealedConflicts().filter { it.containerUuid == container.uuid }) {
+            if (conflict.theirBody.isEmpty()) continue
+            val theirs = open(key, PieceKind.NoteBody, conflict.noteUuid, conflict.theirBody)?.let(::textOf) ?: return null
+            uuidsIn(theirs, named)
+        }
+        return named
+    }
+
+    // For Google Drive's pass, before it takes from Drive a sealed file the unlock's clean-up
+    // deleted here: what the container's texts name now, the editor's text and its Annuler steps
+    // with them. null while it is locked (only its key can tell) or when a text does not open
+    internal suspend fun fileUuidsNamedNowIn(containerUuid: String): Set<String>? {
+        val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return null
+        val key = keyOf(containerUuid) ?: return null
+        val named = fileUuidsNamedIn(container, key)?.toMutableSet() ?: return null
+        session?.editorStateFlow?.value?.let { open ->
+            uuidsIn(open.textFieldValue.text, named)
+            open.undoHistory.undoSteps.forEach { uuidsIn(it.text, named) }
+            open.undoHistory.redoSteps.forEach { uuidsIn(it.text, named) }
+        }
+        return named
+    }
 
     private class CachedHead(val bytes: ByteArray, val title: String?, val created: Long, val edited: Long)
 

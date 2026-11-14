@@ -189,6 +189,7 @@ class DriveSyncService(
                     readKeptOut()
                     // The pass after this sync looks for every file: the pane may ask again
                     askedSinceSync.value = emptySet()
+                    files?.notesSynced()
                     // The notes are synced already: their files go after, out of this lock, so
                     // that a large one never holds back the next sync of the notes
                     if (filesAfterNotes) startFiles()

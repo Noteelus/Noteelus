@@ -125,6 +125,52 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     fun filesAreLeft(containerUuid: String): Boolean = fileSystem.exists(filesLeftMark(containerUuid))
 
+    // ---- THE FILES NO NOTE NAMES ANY MORE (docs/design/note-files.md) ----
+
+    // The uuids of the sealed files the clean-up of an open container deleted here: uuids only,
+    // nothing of what they held. One line each: « <uuid> » until Drive's pass has taken it out of
+    // Drive, « <uuid> told » after. It stays listed while no note of the container names it, so
+    // that the pass never brings it down again: a device whose copy of the container is locked
+    // cannot judge, and sends its own copy up again
+    private fun filesGoneMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_GONE_MARK
+
+    // uuid to whether Drive was told
+    private fun gone(containerUuid: String): Map<String, Boolean> {
+        val mark = filesGoneMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptyMap()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+            .associate { it.substringBefore(' ') to it.endsWith(GONE_TOLD) }
+    }
+
+    private fun writeGone(containerUuid: String, gone: Map<String, Boolean>) {
+        if (gone.isEmpty()) fileSystem.delete(filesGoneMark(containerUuid), mustExist = false)
+        else writeWhole(filesGoneMark(containerUuid)) { sink ->
+            gone.entries.joinToString("\n") { (uuid, told) -> if (told) "$uuid$GONE_TOLD" else uuid }.encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun goneUuidsOf(containerUuid: String): Set<String> = gone(containerUuid).keys
+
+    // Those Drive's pass has not taken out of Drive yet
+    fun goneNotToldOf(containerUuid: String): Set<String> = gone(containerUuid).filterValues { !it }.keys
+
+    // Written whole before the files go, so that a file deleted here is always one Drive is told of
+    fun markGone(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        writeGone(containerUuid, gone(containerUuid) + uuids.associateWith { false })
+    }
+
+    fun goneTold(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        val gone = gone(containerUuid)
+        writeGone(containerUuid, gone + uuids.filter { it in gone }.associateWith { true })
+    }
+
+    fun forgetGone(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        writeGone(containerUuid, gone(containerUuid) - uuids.toSet())
+    }
+
     // The uuids of the files sealed whole in a container's folder (its parts left out)
     fun sealedUuidsOf(containerUuid: String): List<String> {
         val folder = sealedFolder(containerUuid)
@@ -205,8 +251,35 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 }
 
 private const val FILES_LEFT_MARK = "files.left"
+private const val FILES_GONE_MARK = "files.gone"
+private const val GONE_TOLD = " told"
 
 private val STORED_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
+
+// A name as storageFileName writes it: the uuid in lower case, then one plain extension or none.
+// Nothing else of the data folder (the crash log, a .part, the api answers, the database) is ever a
+// note's file
+internal fun isAStoredName(name: String): Boolean {
+    val part = name.substringBefore('.')
+    return uuidPartOf(name) == part && (name == part || STORED_EXTENSION.matches(name.substring(part.length + 1)))
+}
+
+private val ANY_UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+// Every uuid a text holds, in lower case, wherever it is: a file whose uuid a text holds in any way
+// is named by it. More than the embeds alone, so that a clean-up never takes a file a text still
+// points at
+internal fun uuidsIn(text: String, into: MutableSet<String>) {
+    if ('-' !in text) return
+    ANY_UUID.findAll(text).forEach { into += it.value.lowercase() }
+}
+
+// The size a file of size bytes has once sealed (SealedFileStream: a 28-byte header, then each
+// 64 KiB chunk with its 16-byte tag, an empty file one empty chunk)
+internal fun sealedSizeOf(size: Long): Long {
+    val chunks = maxOf(1L, (size + 65_535L) / 65_536L)
+    return 28L + size + 16L * chunks
+}
 
 // The uuid a stored name begins with, as storageFileName writes it, lower case: the associated
 // data of the file's seal. null for any other name
