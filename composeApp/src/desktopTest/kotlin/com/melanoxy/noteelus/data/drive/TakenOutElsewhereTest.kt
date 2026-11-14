@@ -213,6 +213,47 @@ class TakenOutElsewhereTest {
         assertEquals("le texte $marker", b.noteOrNull(uuid)?.content)
     }
 
+    // While a move out or a removal made elsewhere waits here, the files' pass of this device deletes
+    // no plain copy the other device sent, and sends nothing into the plain folder
+    @Test
+    fun whileItWaitsTheFilesPassKeepsThePlainCopiesAndSendsNothingInClear() = runBlocking<Unit> {
+        made()
+        val stored = "5b7c3a52-7b1e-4c55-9d3e-2a6b7c8d9e07.jpg"
+        val picture = ByteArray(60_000) { (it * 13 % 251).toByte() }
+        val photo = a.noteIn(a.containerNamed("Travail").id, "Photo $marker", "avant $marker\n![légende]($stored)\n")
+        a.file(stored, picture)
+        java.io.File(checkNotNull(a.dataFolder), stored).writeBytes(picture)
+        a.syncedWithFiles()
+        b.syncedWithFiles()
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(photo, NotePlace.Container(a.containerNamed("Coffre").id), isCut = true, copySuffix = "(copie)"))
+        a.syncedWithFiles()
+        b.syncedWithFiles()
+        a.syncedWithFiles()
+        // Out again on A; B refuses for a while
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(photo, NotePlace.Container(a.containerNamed("Travail").id), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
+        b.exits = SyncDevice.Exits.Refuses
+        repeat(3) {
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+        }
+        assertTrue(drive.attachmentFiles().any { it.appProperties[DRIVE_STORED_NAME] == stored }, "the plain copy A sent is gone from Drive")
+        assertEquals(1, b.sync.takenOutElsewhere.value.single().notes)
+
+        // The whole encryption removed on A: B waits, sends nothing into the plain folder
+        assertEquals(VaultAnswer.Done, a.vaultHere().removeEncryption(a.containerNamed("Coffre").id, CONTAINER_PASSWORD.toCharArray()))
+        repeat(3) { a.syncedWithFiles() }
+        val folder = drive.files.values.single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_CONTAINER && it.name == "Coffre" }
+        val inIt = drive.files.values.filter { folder.id in it.parents }.map { it.id }.toSet()
+        repeat(3) {
+            b.syncedWithFiles()
+            a.syncedWithFiles()
+        }
+        assertTrue(b.containerNamed("Coffre").isEncrypted)
+        assertEquals(inIt, drive.files.values.filter { folder.id in it.parents }.map { it.id }.toSet(), "B sent something into the plain folder")
+        assertTrue(drive.attachmentFiles().any { it.appProperties[DRIVE_STORED_NAME] == stored })
+        assertEquals(emptyList(), drive.holding("le texte forgé"))
+    }
+
     // A move into an encrypted container made elsewhere only seals: followed as before, nothing asked
     @Test
     fun aMoveIntoAnEncryptedContainerMadeElsewhereAsksNothing() = runBlocking<Unit> {

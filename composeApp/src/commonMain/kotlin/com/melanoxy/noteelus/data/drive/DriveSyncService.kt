@@ -114,15 +114,20 @@ class DriveSyncService(
         val vault = vault ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
         val sealed = sealed ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
         val container = dao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
-        // Drive's key file read as Drive holds it now, in the sync's turn
-        val first = try {
-            withContext(context) { oneAtATime.withLock { sealed.firstKeyFileOf(containerUuid) } }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.KeyFileDamaged)
-        val answer = vault.mergeInto(container.id, first, thisPassword, otherPassword, otherRecovery)
+        // Drive's key file read as Drive holds it now, and the merge made, in the sync's turn: no pass
+        // reads the container while it changes key (the order of the sync: its turn, then the vault's)
+        val answer = withContext(context) {
+            oneAtATime.withLock {
+                val first = try {
+                    sealed.firstKeyFileOf(containerUuid)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } ?: return@withLock refused(com.melanoxy.noteelus.data.vault.VaultAnswer.KeyFileDamaged)
+                vault.mergeInto(container.id, first, thisPassword, otherPassword, otherRecovery)
+            }
+        }
         if (answer == com.melanoxy.noteelus.data.vault.MergeAnswer.Done) syncNow()
         return answer
     }
@@ -135,7 +140,7 @@ class DriveSyncService(
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
     private val files = storage?.let {
-        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() } == true }
+        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() || c.takenOut.value.isNotEmpty() } == true }
     }
 
     init {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
@@ -119,6 +120,30 @@ class MergeDialogTest {
             val labels = screen.texts.map { it.first }
             assertTrue(here in labels && other in labels, "$labels")
             assertTrue(screen.texts.first { it.first == here }.second.top < screen.texts.first { it.first == other }.second.top, "this device's first")
+        }
+    }
+
+    // The tallest of the new dialogs, locked here, on the owner's Pixel with its keyboard up: its two
+    // fields whole above the keyboard
+    @Test
+    fun onAPhoneWithItsKeyboardUpTheMergesFieldsAreInSight() = runBlocking<Unit> {
+        val container = coffre()
+        vault.lock(container.id)
+        TestScene(411, 914) {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(411.dp, 914.dp)) {
+                NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg).then(com.melanoxy.noteelus.PhoneWithKeyboard(statusBarHeight = 50, keyboardHeight = 363))) {
+                        ContainerDialogHost(dialogs, null)
+                    }
+                }
+            }
+        }.use { screen ->
+            dialogs.show(ContainerDialog.Merge(container))
+            app.waitUntil("two fields", WAIT) { screen.textFields.size == 2 }
+            repeat(3) { screen.renderFrame(); Thread.sleep(200); screen.clockMillis += 5_000 }
+            val fields = screen.allBoundsOf { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText) != null }
+            assertEquals(2, fields.size)
+            for (field in fields) assertTrue(field.height >= 55f && field.top >= 50f && field.bottom <= 914f - 363f, "a field is out of sight: $field")
         }
     }
 
