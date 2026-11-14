@@ -120,24 +120,72 @@ class LayoutKeptAcrossLaunchesTest {
         assertEquals(ReopeningApp.boundsFor(LayoutMode.Rendered).text(), third.value("window"))
     }
 
-    // A line written when each mode had its window can hold one for Avancé and another for the pane
-    // alone: the mode the app opens in decides which the window is
+    // Minimal is the same window: Minimal was left at a size some day, then Avancé at another; to
+    // Minimal by a switch that leaves the window alone, and left there, through the red button: the app
+    // opens in Minimal in the very window Avancé had, not the one Minimal had (the owner, 14 November:
+    // « l'utilisateur règle qu'une taille d'app »)
     @Test
-    fun anOldLineWithTwoWindowsOpensInTheWindowOfTheModeItOpensIn() {
+    fun quitInMinimalTheAppOpensInTheWindowAvanceHad() {
+        launch(LayoutMode.Minimal, "exit")
+        launch(LayoutMode.Advanced, "exit")
+
+        val third = launch(LayoutMode.Minimal, "close", asIs = true)
+        assertEquals("Advanced", third.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), third.value("window"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), third.switchedWindow)
+
+        val fourth = launch(null, "exit")
+        assertEquals("Minimal", fourth.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), fourth.value("window"))
+    }
+
+    // And the window the user gave in Minimal is what Avancé and the pane alone have, through a kill
+    @Test
+    fun aWindowGivenInMinimalIsTheOneAvanceAndThePaneAloneOpenWith() {
+        launch(LayoutMode.Minimal, "exit")
+        val second = launch(LayoutMode.Advanced, "wait", asIs = true)
+        assertEquals("Minimal", second.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Minimal).text(), second.value("window"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Minimal).text(), second.switchedWindow)
+
+        val third = launch(LayoutMode.Rendered, "close", asIs = true)
+        assertEquals("Advanced", third.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Minimal).text(), third.value("window"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Minimal).text(), third.switchedWindow)
+
+        val fourth = launch(null, "exit")
+        assertEquals("Rendered", fourth.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Minimal).text(), fourth.value("window"))
+    }
+
+    // A line written when each layout had its window can hold one for each: the layout the app opens
+    // in decides which the window is, and what the app writes on its way out holds that one only, so
+    // the others never come back
+    @Test
+    fun anOldLineWithThreeWindowsOpensInTheWindowOfTheLayoutItOpensInAndDropsTheOthers() {
         val first = launch(LayoutMode.Minimal, "exit")
         val avance = ReopeningApp.boundsFor(LayoutMode.Advanced)
         val pane = ReopeningApp.boundsFor(LayoutMode.Rendered)
-        for ((mode, expected) in listOf(LayoutMode.Rendered to pane, LayoutMode.Advanced to avance)) {
+        val minimal = ReopeningApp.boundsFor(LayoutMode.Minimal)
+        for ((mode, expected) in listOf(LayoutMode.Rendered to pane, LayoutMode.Advanced to avance, LayoutMode.Minimal to minimal)) {
             BundledSQLiteDriver().open(first.database).use { connection ->
                 connection.execSQL(
                     "UPDATE userPreferences SET isEditorStartInMinimalistMode = ${mode.stored}, " +
-                        "uniqueId = 'split=600;explorer=0;folded=0;window0=${avance.text()};window2=${pane.text()}'"
+                        "uniqueId = 'split=600;explorer=0;folded=0;window0=${avance.text()};window1=${minimal.text()};window2=${pane.text()}'"
                 )
             }
             val opened = launch(null, "exit")
             assertEquals(mode.name, opened.value("mode"))
             assertEquals(expected.text(), opened.value("window"), "opening in $mode")
         }
+        // The last launch opened in Minimal and wrote its window only: the pane alone, opened next,
+        // has it, not the pane's old numbers
+        BundledSQLiteDriver().open(first.database).use { connection ->
+            connection.execSQL("UPDATE userPreferences SET isEditorStartInMinimalistMode = ${LayoutMode.Rendered.stored}")
+        }
+        val dropped = launch(null, "exit")
+        assertEquals("Rendered", dropped.value("mode"))
+        assertEquals(minimal.text(), dropped.value("window"))
     }
 
     private fun com.melanoxy.noteelus.data.local.domain.model.WindowBounds.text() = "$x,$y,$width,$height"

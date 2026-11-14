@@ -94,4 +94,4 @@ data class UserPreferencesEntity (
 
 // Outside the entity: Room would take a property inside it for a column
 val UserPreferencesEntity.keptLayoutMode: LayoutMode get() = LayoutMode.ofStored(layoutMode)
-val UserPreferencesEntity.keptDesktopLayout: DesktopLayout get() = DesktopLayout.decode(desktopLayout)
+val UserPreferencesEntity.keptDesktopLayout: DesktopLayout get() = DesktopLayout.decode(desktopLayout, keptLayoutMode)

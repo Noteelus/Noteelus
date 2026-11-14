@@ -61,17 +61,14 @@ class UserPreferencesRepositoryTest {
     }
 
     // The mode in the column of the old setting, whose 0 and 1 were Avancé and Minimal; the split,
-    // the panels and the windows in a column no version wrote. Neither needs a new schema
+    // the panels and the window in a column no version wrote. Neither needs a new schema
     @Test
     fun theLayoutIsWrittenAndReadBackInTheColumnsTheSchemaHad() = runTest {
         val layout = DesktopLayout(
             splitPosition = 0.62f,
             isExplorerOpen = true,
             isPaneFolded = true,
-            windows = mapOf(
-                LayoutMode.Minimal to WindowBounds(30, 40, 500, 700),
-                LayoutMode.Advanced to WindowBounds(-1800, 20, 1400, 900),
-            ),
+            window = WindowBounds(-1800, 20, 1400, 900),
         )
         repository.setLayout(LayoutMode.Minimal, layout)
 
@@ -79,6 +76,8 @@ class UserPreferencesRepositoryTest {
         assertEquals(layout, preferences().keptDesktopLayout)
         assertEquals(1, rawColumn("isEditorStartInMinimalistMode")?.toInt())
         assertEquals(layout.encode(), rawColumn("uniqueId"))
+        // The one window is the line's window0, as Avancé's was
+        assertEquals("split=620;explorer=1;folded=1;window0=-1800,20,1400,900", rawColumn("uniqueId"))
 
         repository.setLayout(LayoutMode.Advanced, layout)
         assertEquals(0, rawColumn("isEditorStartInMinimalistMode")?.toInt())
@@ -88,20 +87,27 @@ class UserPreferencesRepositoryTest {
     // A line written by hand, cut or from a later version: what can be read is, the rest is the default
     @Test
     fun anUnreadableLayoutFallsBackToTheDefaults() {
-        assertEquals(DesktopLayout(), DesktopLayout.decode(null))
-        assertEquals(DesktopLayout(), DesktopLayout.decode("nonsense;;=;split=abc;window0=1,2"))
-        assertEquals(DesktopLayout(isExplorerOpen = true), DesktopLayout.decode("explorer=1;split=9999;future=7"))
+        assertEquals(DesktopLayout(), DesktopLayout.decode(null, LayoutMode.Rendered))
+        assertEquals(DesktopLayout(), DesktopLayout.decode("nonsense;;=;split=abc;window0=1,2", LayoutMode.Advanced))
+        assertEquals(DesktopLayout(isExplorerOpen = true), DesktopLayout.decode("explorer=1;split=9999;future=7", LayoutMode.Minimal))
         assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(42))
         assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(-1))
         // Cut in the middle of a window: what was whole before it is read
         assertEquals(
-            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = true, windows = mapOf(LayoutMode.Advanced to WindowBounds(1, 2, 3, 4))),
-            DesktopLayout.decode("split=620;explorer=1;folded=0;window0=1,2,3,4;window1=30,40,5"),
+            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = true, window = WindowBounds(1, 2, 3, 4)),
+            DesktopLayout.decode("split=620;explorer=1;folded=0;window0=1,2,3,4;window1=30,40,5", LayoutMode.Advanced),
+        )
+        // The window cut is not one: another layout's whole one stands in
+        assertEquals(
+            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = true, window = WindowBounds(1, 2, 3, 4)),
+            DesktopLayout.decode("split=620;explorer=1;folded=0;window0=1,2,3,4;window1=30,40,5", LayoutMode.Minimal),
         )
         // Numbers no Int holds, a mode that does not exist, a split at an end or not a number
-        assertEquals(DesktopLayout(), DesktopLayout.decode("window0=99999999999,1,2,3;window7=1,2,3,4;split=1000"))
-        assertEquals(DesktopLayout(), DesktopLayout.decode("split=NaN;explorer=true;folded=yes;window2=1,2,3,4,5"))
-        assertEquals(DesktopLayout(), DesktopLayout.decode("\u0000\n=;===;window1==,,,"))
+        for (opening in LayoutMode.entries) {
+            assertEquals(DesktopLayout(), DesktopLayout.decode("window0=99999999999,1,2,3;window7=1,2,3,4;split=1000", opening))
+            assertEquals(DesktopLayout(), DesktopLayout.decode("split=NaN;explorer=true;folded=yes;window2=1,2,3,4,5", opening))
+            assertEquals(DesktopLayout(), DesktopLayout.decode("\u0000\n=;===;window1==,,,", opening))
+        }
     }
 
     private suspend fun rawColumn(name: String): String? {
