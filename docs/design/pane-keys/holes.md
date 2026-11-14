@@ -99,230 +99,232 @@ Classes: `ok` = matched expected text, caret, and invariants; `refused` = reject
 
 ## Table 5 — Shortest Examples per Non-Empty Cell (up to 3)
 
-| Key | Kind | Class | Note | Caret | Punct | Before | Expected | Actual |
-|---|---|---|---|---:|---|---|---|---|
-| Backspace | Paragraph | refused | gen/inline-and-values.md | 17 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a123fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Backspace | Paragraph | refused | demo/syntaxe.md | 25 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris→ Lisbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| Backspace | Paragraph | refused | demo/syntaxe.md | 27 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris →Lisbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| Backspace | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 5 sur` | `Niveau 5sur` | `Niveau 5 sur` |
-| Backspace | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 1 gras` | `Niveau 1gras` | `Niveau 1 gras` |
-| Backspace | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 3 barré` | `Niveau 3barré` | `Niveau 3 barré` |
-| Backspace | Quote | refused | gen/seeded-1.md | 9 | - | `Citation port` | `Citationport` | `Citation port` |
-| Backspace | Quote | refused | gen/seeded-1.md | 9 | - | `Citation train` | `Citationtrain` | `Citation train` |
-| Backspace | Quote | refused | gen/titles-quotes-callouts.md | 41 | - | `Première ligne citée\nDeuxième ligne avec g…` | `Première ligne citée\nDeuxième ligne avecgr…` | `Première ligne citée\nDeuxième ligne avec g…` |
-| Backspace | CalloutTitle | refused | gen/titles-quotes-callouts.md | 10 | - | `Attention marquée` | `Attentionmarquée` | `Attention marquée` |
-| Backspace | CalloutBody | refused | gen/titles-quotes-callouts.md | 9 | - | `Vérifier le point avant départ.` | `Vérifierle point avant départ.` | `Vérifier le point avant départ.` |
-| Backspace | CalloutBody | refused | gen/titles-quotes-callouts.md | 24 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avecitalique et 250.\nDe…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Backspace | CalloutBody | refused | gen/titles-quotes-callouts.md | 33 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec italiqueet 250.\nDe…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Backspace | ListBullet | refused | demo/syntaxe.md | 3 | - | `du texte,` | `dutexte,` | `du texte,` |
-| Backspace | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous matin` | `Sousmatin` | `Sous matin` |
-| Backspace | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous billet` | `Sousbillet` | `Sous billet` |
-| Backspace | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Premier un` | `Premierun` | `Premier un` |
-| Backspace | ListNumbered | refused | gen/lists-details-code.md | 9 | - | `Deuxième parenthèse` | `Deuxièmeparenthèse` | `Deuxième parenthèse` |
-| Backspace | ListNumbered | refused | demo/monte-cristo.md | 16 | - | `Fernand Mondego → le comte de Morcerf` | `Fernand Mondego→ le comte de Morcerf` | `Fernand Mondego → le comte de Morcerf` |
-| Backspace | ListCheckbox | refused | gen/lists-details-code.md | 12 | - | `Case cochée finie` | `Case cochéefinie` | `Case cochée finie` |
-| Backspace | ListCheckbox | refused | gen/lists-details-code.md | 10 | - | `Case vide important` | `Case videimportant` | `Case vide important` |
-| Backspace | ListCheckbox | refused | demo/atlas-reunion.md | 24 | - | `Réserver la salle du 24 la réunion se fera …` | `Réserver la salle du 24la réunion se fera e…` | `Réserver la salle du 24 la réunion se fera …` |
-| Backspace | DetailsLabel | refused | gen/lists-details-code.md | 8 | - | `Section pliée` | `Sectionpliée` | `Section pliée` |
-| Backspace | TableHeader | wrong | gen/tables.md | 3 | - | `P \\| U` | `P \| U` | `P \\| U` |
-| Backspace | TableCell | wrong | gen/tables.md | 3 | - | `3 \\| 5` | `3 \| 5` | `3 \\| 5` |
-| Delete | Paragraph | refused | gen/inline-and-values.md | 16 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a123fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Delete | Paragraph | refused | demo/syntaxe.md | 24 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris→ Lisbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| Delete | Paragraph | refused | demo/syntaxe.md | 26 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris →Lisbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| Delete | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 5 sur` | `Niveau 5sur` | `Niveau 5 sur` |
-| Delete | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 1 gras` | `Niveau 1gras` | `Niveau 1 gras` |
-| Delete | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 3 barré` | `Niveau 3barré` | `Niveau 3 barré` |
-| Delete | Quote | refused | gen/seeded-1.md | 8 | - | `Citation port` | `Citationport` | `Citation port` |
-| Delete | Quote | refused | gen/seeded-1.md | 8 | - | `Citation train` | `Citationtrain` | `Citation train` |
-| Delete | Quote | refused | gen/titles-quotes-callouts.md | 40 | - | `Première ligne citée\nDeuxième ligne avec g…` | `Première ligne citée\nDeuxième ligne avecgr…` | `Première ligne citée\nDeuxième ligne avec g…` |
-| Delete | CalloutTitle | refused | gen/titles-quotes-callouts.md | 9 | - | `Attention marquée` | `Attentionmarquée` | `Attention marquée` |
-| Delete | CalloutBody | refused | gen/titles-quotes-callouts.md | 8 | - | `Vérifier le point avant départ.` | `Vérifierle point avant départ.` | `Vérifier le point avant départ.` |
-| Delete | CalloutBody | refused | gen/titles-quotes-callouts.md | 23 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avecitalique et 250.\nDe…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Delete | CalloutBody | refused | gen/titles-quotes-callouts.md | 32 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec italiqueet 250.\nDe…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Delete | ListBullet | refused | demo/syntaxe.md | 2 | - | `du texte,` | `dutexte,` | `du texte,` |
-| Delete | ListBullet | refused | gen/seeded-2.md | 4 | - | `Sous matin` | `Sousmatin` | `Sous matin` |
-| Delete | ListBullet | refused | gen/seeded-2.md | 4 | - | `Sous billet` | `Sousbillet` | `Sous billet` |
-| Delete | ListNumbered | refused | gen/lists-details-code.md | 7 | - | `Premier un` | `Premierun` | `Premier un` |
-| Delete | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Deuxième parenthèse` | `Deuxièmeparenthèse` | `Deuxième parenthèse` |
-| Delete | ListNumbered | refused | demo/monte-cristo.md | 15 | - | `Fernand Mondego → le comte de Morcerf` | `Fernand Mondego→ le comte de Morcerf` | `Fernand Mondego → le comte de Morcerf` |
-| Delete | ListCheckbox | refused | gen/lists-details-code.md | 11 | - | `Case cochée finie` | `Case cochéefinie` | `Case cochée finie` |
-| Delete | ListCheckbox | refused | gen/lists-details-code.md | 9 | - | `Case vide important` | `Case videimportant` | `Case vide important` |
-| Delete | ListCheckbox | refused | demo/atlas-reunion.md | 23 | - | `Réserver la salle du 24 la réunion se fera …` | `Réserver la salle du 24la réunion se fera e…` | `Réserver la salle du 24 la réunion se fera …` |
-| Delete | DetailsLabel | refused | gen/lists-details-code.md | 7 | - | `Section pliée` | `Sectionpliée` | `Section pliée` |
-| Delete | TableHeader | wrong | gen/tables.md | 2 | - | `P \\| U` | `P \| U` | `P \\| U` |
-| Delete | TableCell | wrong | gen/tables.md | 2 | - | `3 \\| 5` | `3 \| 5` | `3 \\| 5` |
-| Letter | Paragraph | refused | gen/lists-details-code.md | 19 | - | `Texte dedans avec 4.` | `Texte dedans avec 4x.` | `Texte dedans avec 4.` |
-| Letter | Paragraph | refused | gen/lists-details-code.md | 20 | - | `Texte dedans avec 4.` | `Texte dedans avec 4.x` | `Texte dedans avec 4.` |
-| Letter | Paragraph | refused | gen/inline-and-values.md | 15 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a12x3*fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Letter | Title | refused | gen/seeded-2.md | 6 | - | `mer 12 mer ` | `mer 12x mer ` | `mer 12 mer ` |
-| Letter | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 5 sur` | `Niveau 5 xsur` | `Niveau 5 sur` |
-| Letter | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 1 gras` | `Niveau 1 xgras` | `Niveau 1 gras` |
-| Letter | Quote | refused | gen/seeded-2.md | 11 | - | `Citation 12` | `Citation 12x` | `Citation 12` |
-| Letter | Quote | refused | gen/seeded-1.md | 9 | - | `Citation port` | `Citation xport` | `Citation port` |
-| Letter | Quote | refused | gen/seeded-1.md | 9 | - | `Citation train` | `Citation xtrain` | `Citation train` |
-| Letter | CalloutTitle | refused | gen/titles-quotes-callouts.md | 10 | - | `Attention marquée` | `Attention xmarquée` | `Attention marquée` |
-| Letter | CalloutBody | refused | gen/titles-quotes-callouts.md | 9 | - | `Vérifier le point avant départ.` | `Vérifier xle point avant départ.` | `Vérifier le point avant départ.` |
-| Letter | CalloutBody | refused | gen/titles-quotes-callouts.md | 24 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec xitalique et 250.\n…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Letter | CalloutBody | refused | gen/titles-quotes-callouts.md | 39 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec italique et 250x.\n…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Letter | ListBullet | refused | demo/syntaxe.md | 3 | - | `du texte,` | `du xtexte,` | `du texte,` |
-| Letter | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous matin` | `Sous xmatin` | `Sous matin` |
-| Letter | ListBullet | refused | gen/seeded-1.md | 10 | - | `Élément 11` | `Élément 11x` | `Élément 11` |
-| Letter | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Premier un` | `Premier xun` | `Premier un` |
-| Letter | ListNumbered | refused | gen/lists-details-code.md | 11 | - | `Troisième 4` | `Troisième 4x` | `Troisième 4` |
-| Letter | ListNumbered | refused | gen/lists-details-code.md | 9 | - | `Deuxième parenthèse` | `Deuxième xparenthèse` | `Deuxième parenthèse` |
-| Letter | ListCheckbox | refused | gen/lists-details-code.md | 12 | - | `Case cochée finie` | `Case cochée xfinie` | `Case cochée finie` |
-| Letter | ListCheckbox | refused | gen/lists-details-code.md | 10 | - | `Case vide important` | `Case vide ximportant` | `Case vide important` |
-| Letter | DetailsLabel | refused | gen/lists-details-code.md | 8 | - | `Section pliée` | `Section xpliée` | `Section pliée` |
-| Letter | TableHeader | wrong | gen/tables.md | 3 | - | `P \\| U` | `P \x\| U` | `P \x\\| U` |
-| Letter | TableCell | wrong | gen/tables.md | 3 | - | `3 \\| 5` | `3 \x\| 5` | `3 \x\\| 5` |
-| Punct | Paragraph | refused | gen/inline-and-values.md | 16 | `#` | `Adjacence : a123*fin* 👍.` | `Adjacence : a123#*fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Punct | Paragraph | refused | gen/inline-and-values.md | 16 | `$` | `Adjacence : a123*fin* 👍.` | `Adjacence : a123$*fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Punct | Paragraph | refused | gen/inline-and-values.md | 16 | `(` | `Adjacence : a123*fin* 👍.` | `Adjacence : a123(*fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Punct | Title | refused | gen/titles-quotes-callouts.md | 9 | `:` | `Niveau 5 sur` | `Niveau 5 :sur` | `Niveau 5 sur` |
-| Punct | Title | refused | gen/titles-quotes-callouts.md | 9 | `\` | `Niveau 5 sur` | `Niveau 5 \sur` | `Niveau 5 sur` |
-| Punct | Title | refused | gen/titles-quotes-callouts.md | 10 | `` ` `` | `Niveau 4 code` | `` Niveau 4 c`ode `` | `Niveau 4 code` |
-| Punct | Quote | refused | gen/seeded-1.md | 9 | `:` | `Citation port` | `Citation :port` | `Citation port` |
-| Punct | Quote | refused | gen/seeded-1.md | 9 | `\` | `Citation port` | `Citation \port` | `Citation port` |
-| Punct | Quote | refused | gen/seeded-1.md | 9 | `:` | `Citation train` | `Citation :train` | `Citation train` |
-| Punct | CalloutTitle | refused | gen/titles-quotes-callouts.md | 17 | `(` | `Attention marquée` | `Attention marquée(` | `Attention marquée` |
-| Punct | CalloutTitle | refused | gen/titles-quotes-callouts.md | 17 | `[` | `Attention marquée` | `Attention marquée[` | `Attention marquée` |
-| Punct | CalloutTitle | refused | gen/titles-quotes-callouts.md | 17 | `{` | `Attention marquée` | `Attention marquée{` | `Attention marquée` |
-| Punct | CalloutBody | refused | gen/titles-quotes-callouts.md | 26 | `` ` `` | `Action irréversible avec rm.` | `` Action irréversible avec r`m. `` | `Action irréversible avec rm.` |
-| Punct | CalloutBody | refused | gen/titles-quotes-callouts.md | 27 | `` ` `` | `Action irréversible avec rm.` | `` Action irréversible avec rm`. `` | `Action irréversible avec rm.` |
-| Punct | CalloutBody | refused | gen/titles-quotes-callouts.md | 9 | `:` | `Vérifier le point avant départ.` | `Vérifier :le point avant départ.` | `Vérifier le point avant départ.` |
-| Punct | ListBullet | refused | gen/seeded-1.md | 6 | `` ` `` | `Sous coût` | `` Sous c`oût `` | `Sous coût` |
-| Punct | ListBullet | refused | gen/seeded-1.md | 7 | `` ` `` | `Sous coût` | `` Sous co`ût `` | `Sous coût` |
-| Punct | ListBullet | refused | gen/seeded-1.md | 8 | `` ` `` | `Sous coût` | `` Sous coû`t `` | `Sous coût` |
-| Punct | ListNumbered | refused | gen/lists-details-code.md | 10 | `(` | `Premier un` | `Premier un(` | `Premier un` |
-| Punct | ListNumbered | refused | gen/lists-details-code.md | 10 | `[` | `Premier un` | `Premier un[` | `Premier un` |
-| Punct | ListNumbered | refused | gen/lists-details-code.md | 10 | `{` | `Premier un` | `Premier un{` | `Premier un` |
-| Punct | ListCheckbox | refused | gen/lists-details-code.md | 17 | `(` | `Case cochée finie` | `Case cochée finie(` | `Case cochée finie` |
-| Punct | ListCheckbox | refused | gen/lists-details-code.md | 17 | `[` | `Case cochée finie` | `Case cochée finie[` | `Case cochée finie` |
-| Punct | ListCheckbox | refused | gen/lists-details-code.md | 17 | `{` | `Case cochée finie` | `Case cochée finie{` | `Case cochée finie` |
-| Punct | DetailsLabel | refused | gen/lists-details-code.md | 13 | `(` | `Section pliée` | `Section pliée(` | `Section pliée` |
-| Punct | DetailsLabel | refused | gen/lists-details-code.md | 13 | `[` | `Section pliée` | `Section pliée[` | `Section pliée` |
-| Punct | DetailsLabel | refused | gen/lists-details-code.md | 13 | `{` | `Section pliée` | `Section pliée{` | `Section pliée` |
-| Punct | TableHeader | wrong | gen/tables.md | 3 | `#` | `P \\| U` | `P \#\| U` | `P \#\\| U` |
-| Punct | TableHeader | wrong | gen/tables.md | 3 | `$` | `P \\| U` | `P \$\| U` | `P \$\\| U` |
-| Punct | TableHeader | wrong | gen/tables.md | 3 | `(` | `P \\| U` | `P \(\| U` | `P \(\\| U` |
-| Punct | TableCell | refused | demo/atlas-suivi.md | 0 | `\` | `(empty)` | `\` | `(empty)` |
-| Punct | TableCell | refused | demo/atlas-suivi.md | 0 | `\` | `(empty)` | `\` | `(empty)` |
-| Punct | TableCell | refused | demo/lisbonne-programme.md | 0 | `\` | `(empty)` | `\` | `(empty)` |
-| Paste2 | Paragraph | refused | gen/lists-details-code.md | 19 | - | `Texte dedans avec 4.` | `Texte dedans avec 4xy.` | `Texte dedans avec 4.` |
-| Paste2 | Paragraph | refused | gen/lists-details-code.md | 20 | - | `Texte dedans avec 4.` | `Texte dedans avec 4.xy` | `Texte dedans avec 4.` |
-| Paste2 | Paragraph | refused | gen/inline-and-values.md | 15 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a12xy3*fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Paste2 | Title | refused | gen/seeded-2.md | 6 | - | `mer 12 mer ` | `mer 12xy mer ` | `mer 12 mer ` |
-| Paste2 | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 5 sur` | `Niveau 5 xysur` | `Niveau 5 sur` |
-| Paste2 | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 1 gras` | `Niveau 1 xygras` | `Niveau 1 gras` |
-| Paste2 | Quote | refused | gen/seeded-2.md | 11 | - | `Citation 12` | `Citation 12xy` | `Citation 12` |
-| Paste2 | Quote | refused | gen/seeded-1.md | 9 | - | `Citation port` | `Citation xyport` | `Citation port` |
-| Paste2 | Quote | refused | gen/seeded-1.md | 9 | - | `Citation train` | `Citation xytrain` | `Citation train` |
-| Paste2 | CalloutTitle | refused | gen/titles-quotes-callouts.md | 10 | - | `Attention marquée` | `Attention xymarquée` | `Attention marquée` |
-| Paste2 | CalloutBody | refused | gen/titles-quotes-callouts.md | 9 | - | `Vérifier le point avant départ.` | `Vérifier xyle point avant départ.` | `Vérifier le point avant départ.` |
-| Paste2 | CalloutBody | refused | gen/titles-quotes-callouts.md | 24 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec xyitalique et 250.\…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Paste2 | CalloutBody | refused | gen/titles-quotes-callouts.md | 39 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec italique et 250xy.\…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Paste2 | ListBullet | refused | demo/syntaxe.md | 3 | - | `du texte,` | `du xytexte,` | `du texte,` |
-| Paste2 | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous matin` | `Sous xymatin` | `Sous matin` |
-| Paste2 | ListBullet | refused | gen/seeded-1.md | 10 | - | `Élément 11` | `Élément 11xy` | `Élément 11` |
-| Paste2 | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Premier un` | `Premier xyun` | `Premier un` |
-| Paste2 | ListNumbered | refused | gen/lists-details-code.md | 11 | - | `Troisième 4` | `Troisième 4xy` | `Troisième 4` |
-| Paste2 | ListNumbered | refused | gen/lists-details-code.md | 9 | - | `Deuxième parenthèse` | `Deuxième xyparenthèse` | `Deuxième parenthèse` |
-| Paste2 | ListCheckbox | refused | gen/lists-details-code.md | 12 | - | `Case cochée finie` | `Case cochée xyfinie` | `Case cochée finie` |
-| Paste2 | ListCheckbox | refused | gen/lists-details-code.md | 10 | - | `Case vide important` | `Case vide xyimportant` | `Case vide important` |
-| Paste2 | DetailsLabel | refused | gen/lists-details-code.md | 8 | - | `Section pliée` | `Section xypliée` | `Section pliée` |
-| Paste2 | TableHeader | wrong | gen/tables.md | 3 | - | `P \\| U` | `P \xy\| U` | `P \xy\\| U` |
-| Paste2 | TableCell | wrong | gen/tables.md | 3 | - | `3 \\| 5` | `3 \xy\| 5` | `3 \xy\\| 5` |
-| Cut1 | Paragraph | refused | gen/inline-and-values.md | 16 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a123fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Cut1 | Paragraph | refused | demo/syntaxe.md | 24 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris→ Lisbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| Cut1 | Paragraph | refused | demo/syntaxe.md | 26 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris →Lisbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| Cut1 | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 5 sur` | `Niveau 5sur` | `Niveau 5 sur` |
-| Cut1 | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 1 gras` | `Niveau 1gras` | `Niveau 1 gras` |
-| Cut1 | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 3 barré` | `Niveau 3barré` | `Niveau 3 barré` |
-| Cut1 | Quote | refused | gen/seeded-1.md | 8 | - | `Citation port` | `Citationport` | `Citation port` |
-| Cut1 | Quote | refused | gen/seeded-1.md | 8 | - | `Citation train` | `Citationtrain` | `Citation train` |
-| Cut1 | Quote | refused | gen/titles-quotes-callouts.md | 40 | - | `Première ligne citée\nDeuxième ligne avec g…` | `Première ligne citée\nDeuxième ligne avecgr…` | `Première ligne citée\nDeuxième ligne avec g…` |
-| Cut1 | CalloutTitle | refused | gen/titles-quotes-callouts.md | 9 | - | `Attention marquée` | `Attentionmarquée` | `Attention marquée` |
-| Cut1 | CalloutBody | refused | gen/titles-quotes-callouts.md | 8 | - | `Vérifier le point avant départ.` | `Vérifierle point avant départ.` | `Vérifier le point avant départ.` |
-| Cut1 | CalloutBody | refused | gen/titles-quotes-callouts.md | 23 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avecitalique et 250.\nDe…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Cut1 | CalloutBody | refused | gen/titles-quotes-callouts.md | 32 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avec italiqueet 250.\nDe…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Cut1 | ListBullet | refused | demo/syntaxe.md | 2 | - | `du texte,` | `dutexte,` | `du texte,` |
-| Cut1 | ListBullet | refused | gen/seeded-2.md | 4 | - | `Sous matin` | `Sousmatin` | `Sous matin` |
-| Cut1 | ListBullet | refused | gen/seeded-2.md | 4 | - | `Sous billet` | `Sousbillet` | `Sous billet` |
-| Cut1 | ListNumbered | refused | gen/lists-details-code.md | 7 | - | `Premier un` | `Premierun` | `Premier un` |
-| Cut1 | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Deuxième parenthèse` | `Deuxièmeparenthèse` | `Deuxième parenthèse` |
-| Cut1 | ListNumbered | refused | demo/monte-cristo.md | 15 | - | `Fernand Mondego → le comte de Morcerf` | `Fernand Mondego→ le comte de Morcerf` | `Fernand Mondego → le comte de Morcerf` |
-| Cut1 | ListCheckbox | refused | gen/lists-details-code.md | 11 | - | `Case cochée finie` | `Case cochéefinie` | `Case cochée finie` |
-| Cut1 | ListCheckbox | refused | gen/lists-details-code.md | 9 | - | `Case vide important` | `Case videimportant` | `Case vide important` |
-| Cut1 | ListCheckbox | refused | demo/atlas-reunion.md | 23 | - | `Réserver la salle du 24 la réunion se fera …` | `Réserver la salle du 24la réunion se fera e…` | `Réserver la salle du 24 la réunion se fera …` |
-| Cut1 | DetailsLabel | refused | gen/lists-details-code.md | 7 | - | `Section pliée` | `Sectionpliée` | `Section pliée` |
-| Cut1 | TableHeader | wrong | gen/tables.md | 2 | - | `P \\| U` | `P \| U` | `P \\| U` |
-| Cut1 | TableCell | wrong | gen/tables.md | 2 | - | `3 \\| 5` | `3 \| 5` | `3 \\| 5` |
-| Replace | Paragraph | refused | gen/lists-details-code.md | 19 | - | `Texte dedans avec 4.` | `Texte dedans avec 4ab` | `Texte dedans avec 4.` |
-| Replace | Paragraph | refused | gen/inline-and-values.md | 15 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a12ab*fin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Replace | Paragraph | refused | gen/inline-and-values.md | 16 | - | `Adjacence : a123*fin* 👍.` | `Adjacence : a123abfin* 👍.` | `Adjacence : a123*fin* 👍.` |
-| Replace | Title | refused | gen/seeded-2.md | 6 | - | `mer 12 mer ` | `mer 12abmer ` | `mer 12 mer ` |
-| Replace | Title | refused | gen/titles-quotes-callouts.md | 8 | - | `Niveau 5 sur` | `Niveau 5absur` | `Niveau 5 sur` |
-| Replace | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 5 sur` | `Niveau 5 abur` | `Niveau 5 sur` |
-| Replace | Quote | refused | gen/seeded-1.md | 8 | - | `Citation port` | `Citationabport` | `Citation port` |
-| Replace | Quote | refused | gen/seeded-1.md | 9 | - | `Citation port` | `Citation abort` | `Citation port` |
-| Replace | Quote | refused | gen/seeded-1.md | 8 | - | `Citation train` | `Citationabtrain` | `Citation train` |
-| Replace | CalloutTitle | refused | gen/titles-quotes-callouts.md | 9 | - | `Attention marquée` | `Attentionabmarquée` | `Attention marquée` |
-| Replace | CalloutTitle | refused | gen/titles-quotes-callouts.md | 10 | - | `Attention marquée` | `Attention abarquée` | `Attention marquée` |
-| Replace | CalloutBody | refused | gen/titles-quotes-callouts.md | 8 | - | `Vérifier le point avant départ.` | `Vérifierable point avant départ.` | `Vérifier le point avant départ.` |
-| Replace | CalloutBody | refused | gen/titles-quotes-callouts.md | 9 | - | `Vérifier le point avant départ.` | `Vérifier abe point avant départ.` | `Vérifier le point avant départ.` |
-| Replace | CalloutBody | refused | gen/titles-quotes-callouts.md | 23 | - | `Une ligne d'astuce avec italique et 250.\nD…` | `Une ligne d'astuce avecabitalique et 250.\n…` | `Une ligne d'astuce avec italique et 250.\nD…` |
-| Replace | ListBullet | refused | demo/syntaxe.md | 2 | - | `du texte,` | `duabtexte,` | `du texte,` |
-| Replace | ListBullet | refused | demo/syntaxe.md | 3 | - | `du texte,` | `du abexte,` | `du texte,` |
-| Replace | ListBullet | refused | gen/seeded-2.md | 4 | - | `Sous matin` | `Sousabmatin` | `Sous matin` |
-| Replace | ListNumbered | refused | gen/lists-details-code.md | 7 | - | `Premier un` | `Premierabun` | `Premier un` |
-| Replace | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Premier un` | `Premier abn` | `Premier un` |
-| Replace | ListNumbered | refused | gen/lists-details-code.md | 8 | - | `Deuxième parenthèse` | `Deuxièmeabparenthèse` | `Deuxième parenthèse` |
-| Replace | ListCheckbox | refused | gen/lists-details-code.md | 11 | - | `Case cochée finie` | `Case cochéeabfinie` | `Case cochée finie` |
-| Replace | ListCheckbox | refused | gen/lists-details-code.md | 12 | - | `Case cochée finie` | `Case cochée abinie` | `Case cochée finie` |
-| Replace | ListCheckbox | refused | gen/lists-details-code.md | 9 | - | `Case vide important` | `Case videabimportant` | `Case vide important` |
-| Replace | DetailsLabel | refused | gen/lists-details-code.md | 7 | - | `Section pliée` | `Sectionabpliée` | `Section pliée` |
-| Replace | DetailsLabel | refused | gen/lists-details-code.md | 8 | - | `Section pliée` | `Section abliée` | `Section pliée` |
-| Replace | TableHeader | wrong | gen/tables.md | 2 | - | `P \\| U` | `P ab\| U` | `P ab\\| U` |
-| Replace | TableCell | wrong | gen/tables.md | 2 | - | `3 \\| 5` | `3 ab\| 5` | `3 ab\\| 5` |
-| Commit | Paragraph | refused | gen/lists-details-code.md | 20 | - | `Texte dedans avec 4.` | `Texte dedans avec 4.bon` | `Texte dedans avec 4.` |
-| Commit | Paragraph | refused | demo/lisbonne-programme.md | 117 | - | `Quatre jours dans le quartier de l'Alfama, …` | `Quatre jours dans le quartier de l'Alfama, …` | `Quatre jours dans le quartier de l'Alfama, …` |
-| Commit | Title | refused | gen/seeded-2.md | 6 | - | `mer 12 mer ` | `mer 12bon mer ` | `mer 12 mer ` |
-| Commit | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 5 sur` | `Niveau 5 bonsur` | `Niveau 5 sur` |
-| Commit | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 1 gras` | `Niveau 1 bongras` | `Niveau 1 gras` |
-| Commit | Quote | refused | gen/seeded-2.md | 11 | - | `Citation 12` | `Citation 12bon` | `Citation 12` |
-| Commit | Quote | refused | gen/seeded-1.md | 9 | - | `Citation port` | `Citation bonport` | `Citation port` |
-| Commit | Quote | refused | gen/titles-quotes-callouts.md | 53 | - | `Première ligne citée\nDeuxième ligne avec g…` | `Première ligne citée\nDeuxième ligne avec g…` | `Première ligne citée\nDeuxième ligne avec g…` |
-| Commit | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous matin` | `Sous bonmatin` | `Sous matin` |
-| Commit | ListBullet | refused | gen/seeded-1.md | 10 | - | `Élément 11` | `Élément 11bon` | `Élément 11` |
-| Commit | ListBullet | refused | gen/seeded-2.md | 10 | - | `Élément 12` | `Élément 12bon` | `Élément 12` |
-| Commit | ListNumbered | refused | gen/lists-details-code.md | 11 | - | `Troisième 4` | `Troisième 4bon` | `Troisième 4` |
-| Commit | ListNumbered | refused | gen/lists-details-code.md | 9 | - | `Deuxième parenthèse` | `Deuxième bonparenthèse` | `Deuxième parenthèse` |
-| Commit | ListNumbered | refused | demo/monte-cristo.md | 9 | - | `Danglars → le baron Danglars, banquier` | `Danglars bon→ le baron Danglars, banquier` | `Danglars → le baron Danglars, banquier` |
-| Commit | ListCheckbox | refused | gen/lists-details-code.md | 12 | - | `Case cochée finie` | `Case cochée bonfinie` | `Case cochée finie` |
-| Autocorrect | Paragraph | refused | gen/inline-and-values.md | 13 | - | `Ligne gras, italique, les deux, barré et co…` | `Ligne gras, mottalique, les deux, barré et …` | `Ligne gras, italique, les deux, barré et co…` |
-| Autocorrect | Paragraph | refused | gen/inline-and-values.md | 29 | - | `Styles : rouge, vert, bleu, clair, souligné…` | `Styles : rouge, vert, bleu, motlair, soulig…` | `Styles : rouge, vert, bleu, clair, souligné…` |
-| Autocorrect | Title | refused | gen/titles-quotes-callouts.md | 10 | - | `Niveau 3 barré` | `Niveau 3 motarré` | `Niveau 3 barré` |
-| Autocorrect | Title | refused | gen/seeded-2.md | 7 | - | `clef train mer ` | `clef motain mer ` | `clef train mer ` |
-| Autocorrect | Title | refused | gen/titles-quotes-callouts.md | 11 | - | `Niveau 2 italique et 250` | `Niveau 2 motalique et 250` | `Niveau 2 italique et 250` |
-| Autocorrect | Quote | refused | gen/seeded-1.md | 10 | - | `Citation train` | `Citation motrain` | `Citation train` |
-| Autocorrect | ListBullet | refused | demo/syntaxe.md | 4 | - | `du texte,` | `du motexte,` | `du texte,` |
-| Autocorrect | ListBullet | refused | demo/syntaxe.md | 6 | - | `du texte,` | `du motte,` | `du texte,` |
-| Autocorrect | ListBullet | refused | gen/seeded-2.md | 8 | - | `Sous billet` | `Sous motlet` | `Sous billet` |
-| Autocorrect | DetailsLabel | refused | gen/lists-details-code.md | 9 | - | `Section pliée` | `Section motliée` | `Section pliée` |
-| DeleteSurrounding | Paragraph | refused | demo/syntaxe.md | 27 | - | `a -> b s'affiche : Paris → Lisbonne.` | `a -> b s'affiche : Paris →isbonne.` | `a -> b s'affiche : Paris → Lisbonne.` |
-| DeleteSurrounding | Paragraph | refused | demo/liste-de-lecture.md | 14 | - | `Les Misérables a pris tout le mois de mai, …` | `Les Misérablea pris tout le mois de mai, et…` | `Les Misérables a pris tout le mois de mai, …` |
-| DeleteSurrounding | Paragraph | refused | demo/syntaxe.md | 77 | - | `**gras** donne gras, *italique* donne itali…` | `**gras** donne gras, *italique* donne itali…` | `**gras** donne gras, *italique* donne itali…` |
-| DeleteSurrounding | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 5 sur` | `Niveau 5ur` | `Niveau 5 sur` |
-| DeleteSurrounding | Title | refused | gen/titles-quotes-callouts.md | 9 | - | `Niveau 1 gras` | `Niveau 1ras` | `Niveau 1 gras` |
-| DeleteSurrounding | Quote | refused | gen/seeded-1.md | 9 | - | `Citation port` | `Citationort` | `Citation port` |
-| DeleteSurrounding | ListBullet | refused | demo/syntaxe.md | 2 | - | `du texte,` | `dtexte,` | `du texte,` |
-| DeleteSurrounding | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous matin` | `Sousatin` | `Sous matin` |
-| DeleteSurrounding | ListBullet | refused | gen/seeded-2.md | 5 | - | `Sous billet` | `Sousillet` | `Sous billet` |
-| DeleteSurrounding | ListNumbered | refused | gen/lists-details-code.md | 7 | - | `Premier un` | `Premieun` | `Premier un` |
-| DeleteSurrounding | ListNumbered | refused | gen/lists-details-code.md | 9 | - | `Deuxième parenthèse` | `Deuxièmearenthèse` | `Deuxième parenthèse` |
-| DeleteSurrounding | ListNumbered | refused | demo/monte-cristo.md | 18 | - | `Fernand Mondego → le comte de Morcerf` | `Fernand Mondego →e comte de Morcerf` | `Fernand Mondego → le comte de Morcerf` |
-| DeleteSurrounding | ListCheckbox | refused | gen/lists-details-code.md | 12 | - | `Case cochée finie` | `Case cochéeinie` | `Case cochée finie` |
-| DeleteSurrounding | ListCheckbox | refused | gen/lists-details-code.md | 9 | - | `Case vide important` | `Case vidimportant` | `Case vide important` |
+The caret is drawn as ▌. Source = the source of the block (of the cell, for a table) the key was played in, line ends as ⏎. Mark = what is at the caret. A text longer than 90 characters is cut to a window around the caret.
+
+| Key | Kind | Class | Note | Mark | Caret | Source | Shown | Expected | Got |
+|---|---|---|---|---|---:|---|---|---|---|
+| Backspace | Paragraph | refused | gen/inline-and-values.md | Plain | 17 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123*▌fin* 👍.` | `Adjacence : a123▌fin* 👍.` | `refused: Adjacence : a123*▌fin* 👍.` |
+| Backspace | Paragraph | refused | demo/syntaxe.md | Plain | 25 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris ▌→ Lisbonne.` | `a -> b s'affiche : Paris▌→ Lisbonne.` | `refused: a -> b s'affiche : Paris ▌→ Lisbonne.` |
+| Backspace | Paragraph | refused | demo/syntaxe.md | Plain | 27 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris → ▌Lisbonne.` | `a -> b s'affiche : Paris →▌Lisbonne.` | `refused: a -> b s'affiche : Paris → ▌Lisbonne.` |
+| Backspace | Title | refused | gen/titles-quotes-callouts.md | Style | 9 | `Niveau 5 :hl[sur]` | `Niveau 5 ▌sur` | `Niveau 5▌sur` | `refused: Niveau 5 ▌sur` |
+| Backspace | Title | refused | gen/titles-quotes-callouts.md | Bold | 9 | `Niveau 1 **gras**` | `Niveau 1 ▌gras` | `Niveau 1▌gras` | `refused: Niveau 1 ▌gras` |
+| Backspace | Title | refused | gen/titles-quotes-callouts.md | Strike | 9 | `Niveau 3 ~~barré~~` | `Niveau 3 ▌barré` | `Niveau 3▌barré` | `refused: Niveau 3 ▌barré` |
+| Backspace | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation▌port` | `refused: Citation ▌port` |
+| Backspace | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :hl[train]` | `Citation ▌train` | `Citation▌train` | `refused: Citation ▌train` |
+| Backspace | Quote | refused | gen/titles-quotes-callouts.md | Bold | 41 | `Première ligne citée⏎Deuxième ligne avec **gras** et $budget.` | `Première ligne citée\nDeuxième ligne avec ▌gras et 250.` | `Première ligne citée\nDeuxième ligne avec▌gras et 250.` | `refused: Première ligne citée\nDeuxième ligne avec ▌gras et 250.` |
+| Backspace | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 10 | `Attention *marquée*` | `Attention ▌marquée` | `Attention▌marquée` | `refused: Attention ▌marquée` |
+| Backspace | CalloutBody | refused | gen/titles-quotes-callouts.md | Style | 9 | `Vérifier :red[le point] avant départ.` | `Vérifier ▌le point avant départ.` | `Vérifier▌le point avant départ.` | `refused: Vérifier ▌le point avant départ.` |
+| Backspace | CalloutBody | refused | gen/titles-quotes-callouts.md | Italic | 24 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec ▌italique et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec▌italique et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec ▌italique et 250.\nDeuxième ligne du corps.` |
+| Backspace | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 33 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec italique ▌et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec italique▌et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec italique ▌et 250.\nDeuxième ligne du corps.` |
+| Backspace | ListBullet | refused | gen/seeded-2.md | Italic | 5 | `Sous *matin*` | `Sous ▌matin` | `Sous▌matin` | `refused: Sous ▌matin` |
+| Backspace | ListBullet | refused | demo/syntaxe.md | Bold | 3 | `du **texte**,` | `du ▌texte,` | `du▌texte,` | `refused: du ▌texte,` |
+| Backspace | ListBullet | refused | gen/seeded-2.md | Strike | 5 | `Sous ~~billet~~` | `Sous ▌billet` | `Sous▌billet` | `refused: Sous ▌billet` |
+| Backspace | ListNumbered | refused | gen/lists-details-code.md | Bold | 8 | `Premier **un**` | `Premier ▌un` | `Premier▌un` | `refused: Premier ▌un` |
+| Backspace | ListNumbered | refused | gen/lists-details-code.md | Italic | 9 | `Deuxième *parenthèse*` | `Deuxième ▌parenthèse` | `Deuxième▌parenthèse` | `refused: Deuxième ▌parenthèse` |
+| Backspace | ListNumbered | refused | demo/monte-cristo.md | Plain | 16 | `**Fernand Mondego** -> le comte de Morcerf` | `Fernand Mondego ▌→ le comte de Morcerf` | `Fernand Mondego▌→ le comte de Morcerf` | `refused: Fernand Mondego ▌→ le comte de Morcerf` |
+| Backspace | ListCheckbox | refused | gen/lists-details-code.md | Strike | 12 | `Case cochée ~~finie~~` | `Case cochée ▌finie` | `Case cochée▌finie` | `refused: Case cochée ▌finie` |
+| Backspace | ListCheckbox | refused | gen/lists-details-code.md | Style | 10 | `Case vide :u[important]` | `Case vide ▌important` | `Case vide▌important` | `refused: Case vide ▌important` |
+| Backspace | ListCheckbox | refused | demo/atlas-reunion.md | Plain | 24 | `~~Réserver la salle du 24~~ la réunion se fera en visio` | `Réserver la salle du 24 ▌la réunion se fera en visio` | `Réserver la salle du 24▌la réunion se fera en visio` | `refused: Réserver la salle du 24 ▌la réunion se fera en visio` |
+| Backspace | DetailsLabel | refused | gen/lists-details-code.md | Bold | 8 | `Section **pliée**` | `Section ▌pliée` | `Section▌pliée` | `refused: Section ▌pliée` |
+| Backspace | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P ▌\| U` | `P \▌\| U` |
+| Backspace | TableCell | wrong | gen/tables.md | TableSource | 3 | `3 \\| 5` | `3 \▌\| 5` | `3 ▌\| 5` | `3 \▌\| 5` |
+| Delete | Paragraph | refused | gen/inline-and-values.md | Value | 16 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123▌*fin* 👍.` | `Adjacence : a123▌fin* 👍.` | `refused: Adjacence : a123▌*fin* 👍.` |
+| Delete | Paragraph | refused | demo/syntaxe.md | Plain | 24 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris▌ → Lisbonne.` | `a -> b s'affiche : Paris▌→ Lisbonne.` | `refused: a -> b s'affiche : Paris▌ → Lisbonne.` |
+| Delete | Paragraph | refused | demo/syntaxe.md | Plain | 26 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris →▌ Lisbonne.` | `a -> b s'affiche : Paris →▌Lisbonne.` | `refused: a -> b s'affiche : Paris →▌ Lisbonne.` |
+| Delete | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 5 :hl[sur]` | `Niveau 5▌ sur` | `Niveau 5▌sur` | `refused: Niveau 5▌ sur` |
+| Delete | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 1 **gras**` | `Niveau 1▌ gras` | `Niveau 1▌gras` | `refused: Niveau 1▌ gras` |
+| Delete | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 3 ~~barré~~` | `Niveau 3▌ barré` | `Niveau 3▌barré` | `refused: Niveau 3▌ barré` |
+| Delete | Quote | refused | gen/seeded-1.md | Plain | 8 | `Citation :red[port]` | `Citation▌ port` | `Citation▌port` | `refused: Citation▌ port` |
+| Delete | Quote | refused | gen/seeded-1.md | Plain | 8 | `Citation :hl[train]` | `Citation▌ train` | `Citation▌train` | `refused: Citation▌ train` |
+| Delete | Quote | refused | gen/titles-quotes-callouts.md | Plain | 40 | `Première ligne citée⏎Deuxième ligne avec **gras** et $budget.` | `Première ligne citée\nDeuxième ligne avec▌ gras et 250.` | `Première ligne citée\nDeuxième ligne avec▌gras et 250.` | `refused: Première ligne citée\nDeuxième ligne avec▌ gras et 250.` |
+| Delete | CalloutTitle | refused | gen/titles-quotes-callouts.md | Plain | 9 | `Attention *marquée*` | `Attention▌ marquée` | `Attention▌marquée` | `refused: Attention▌ marquée` |
+| Delete | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Vérifier :red[le point] avant départ.` | `Vérifier▌ le point avant départ.` | `Vérifier▌le point avant départ.` | `refused: Vérifier▌ le point avant départ.` |
+| Delete | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 23 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec▌ italique et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec▌italique et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec▌ italique et 250.\nDeuxième ligne du corps.` |
+| Delete | CalloutBody | refused | gen/titles-quotes-callouts.md | Italic | 32 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec italique▌ et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec italique▌et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec italique▌ et 250.\nDeuxième ligne du corps.` |
+| Delete | ListBullet | refused | gen/seeded-2.md | Plain | 4 | `Sous *matin*` | `Sous▌ matin` | `Sous▌matin` | `refused: Sous▌ matin` |
+| Delete | ListBullet | refused | demo/syntaxe.md | Plain | 2 | `du **texte**,` | `du▌ texte,` | `du▌texte,` | `refused: du▌ texte,` |
+| Delete | ListBullet | refused | gen/seeded-2.md | Plain | 4 | `Sous ~~billet~~` | `Sous▌ billet` | `Sous▌billet` | `refused: Sous▌ billet` |
+| Delete | ListNumbered | refused | gen/lists-details-code.md | Plain | 7 | `Premier **un**` | `Premier▌ un` | `Premier▌un` | `refused: Premier▌ un` |
+| Delete | ListNumbered | refused | gen/lists-details-code.md | Plain | 8 | `Deuxième *parenthèse*` | `Deuxième▌ parenthèse` | `Deuxième▌parenthèse` | `refused: Deuxième▌ parenthèse` |
+| Delete | ListNumbered | refused | demo/monte-cristo.md | Bold | 15 | `**Fernand Mondego** -> le comte de Morcerf` | `Fernand Mondego▌ → le comte de Morcerf` | `Fernand Mondego▌→ le comte de Morcerf` | `refused: Fernand Mondego▌ → le comte de Morcerf` |
+| Delete | ListCheckbox | refused | gen/lists-details-code.md | Plain | 11 | `Case cochée ~~finie~~` | `Case cochée▌ finie` | `Case cochée▌finie` | `refused: Case cochée▌ finie` |
+| Delete | ListCheckbox | refused | gen/lists-details-code.md | Plain | 9 | `Case vide :u[important]` | `Case vide▌ important` | `Case vide▌important` | `refused: Case vide▌ important` |
+| Delete | ListCheckbox | refused | demo/atlas-reunion.md | Strike | 23 | `~~Réserver la salle du 24~~ la réunion se fera en visio` | `Réserver la salle du 24▌ la réunion se fera en visio` | `Réserver la salle du 24▌la réunion se fera en visio` | `refused: Réserver la salle du 24▌ la réunion se fera en visio` |
+| Delete | DetailsLabel | refused | gen/lists-details-code.md | Plain | 7 | `Section **pliée**` | `Section▌ pliée` | `Section▌pliée` | `refused: Section▌ pliée` |
+| Delete | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P ▌\| U` | `P ▌\\| U` |
+| Delete | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\\| 5` | `3 ▌\| 5` | `3 ▌\\| 5` |
+| Letter | Paragraph | refused | gen/lists-details-code.md | Value | 19 | `Texte dedans avec $pas.` | `Texte dedans avec 4▌.` | `Texte dedans avec 4x▌.` | `refused: Texte dedans avec 4▌.` |
+| Letter | Paragraph | refused | gen/lists-details-code.md | Plain | 20 | `Texte dedans avec $pas.` | `Texte dedans avec 4.▌` | `Texte dedans avec 4.x▌` | `refused: Texte dedans avec 4.▌` |
+| Letter | Paragraph | refused | gen/inline-and-values.md | Value | 15 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a12▌3*fin* 👍.` | `Adjacence : a12x▌3*fin* 👍.` | `refused: Adjacence : a12▌3*fin* 👍.` |
+| Letter | Title | refused | gen/titles-quotes-callouts.md | Style | 9 | `Niveau 5 :hl[sur]` | `Niveau 5 ▌sur` | `Niveau 5 x▌sur` | `refused: Niveau 5 ▌sur` |
+| Letter | Title | refused | gen/titles-quotes-callouts.md | Bold | 9 | `Niveau 1 **gras**` | `Niveau 1 ▌gras` | `Niveau 1 x▌gras` | `refused: Niveau 1 ▌gras` |
+| Letter | Title | refused | gen/titles-quotes-callouts.md | Strike | 9 | `Niveau 3 ~~barré~~` | `Niveau 3 ▌barré` | `Niveau 3 x▌barré` | `refused: Niveau 3 ▌barré` |
+| Letter | Quote | refused | gen/seeded-2.md | Value | 11 | `Citation $valA` | `Citation 12▌` | `Citation 12x▌` | `refused: Citation 12▌` |
+| Letter | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation x▌port` | `refused: Citation ▌port` |
+| Letter | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :hl[train]` | `Citation ▌train` | `Citation x▌train` | `refused: Citation ▌train` |
+| Letter | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 10 | `Attention *marquée*` | `Attention ▌marquée` | `Attention x▌marquée` | `refused: Attention ▌marquée` |
+| Letter | CalloutBody | refused | gen/titles-quotes-callouts.md | Style | 9 | `Vérifier :red[le point] avant départ.` | `Vérifier ▌le point avant départ.` | `Vérifier x▌le point avant départ.` | `refused: Vérifier ▌le point avant départ.` |
+| Letter | CalloutBody | refused | gen/titles-quotes-callouts.md | Italic | 24 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec ▌italique et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec x▌italique et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec ▌italique et 250.\nDeuxième ligne du corps.` |
+| Letter | CalloutBody | refused | gen/titles-quotes-callouts.md | Value | 39 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec italique et 250▌.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec italique et 250x▌.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec italique et 250▌.\nDeuxième ligne du corps.` |
+| Letter | ListBullet | refused | gen/seeded-2.md | Italic | 5 | `Sous *matin*` | `Sous ▌matin` | `Sous x▌matin` | `refused: Sous ▌matin` |
+| Letter | ListBullet | refused | demo/syntaxe.md | Bold | 3 | `du **texte**,` | `du ▌texte,` | `du x▌texte,` | `refused: du ▌texte,` |
+| Letter | ListBullet | refused | gen/seeded-1.md | Value | 10 | `Élément $valA` | `Élément 11▌` | `Élément 11x▌` | `refused: Élément 11▌` |
+| Letter | ListNumbered | refused | gen/lists-details-code.md | Bold | 8 | `Premier **un**` | `Premier ▌un` | `Premier x▌un` | `refused: Premier ▌un` |
+| Letter | ListNumbered | refused | gen/lists-details-code.md | Value | 11 | `Troisième $pas` | `Troisième 4▌` | `Troisième 4x▌` | `refused: Troisième 4▌` |
+| Letter | ListNumbered | refused | gen/lists-details-code.md | Italic | 9 | `Deuxième *parenthèse*` | `Deuxième ▌parenthèse` | `Deuxième x▌parenthèse` | `refused: Deuxième ▌parenthèse` |
+| Letter | ListCheckbox | refused | gen/lists-details-code.md | Strike | 12 | `Case cochée ~~finie~~` | `Case cochée ▌finie` | `Case cochée x▌finie` | `refused: Case cochée ▌finie` |
+| Letter | ListCheckbox | refused | gen/lists-details-code.md | Style | 10 | `Case vide :u[important]` | `Case vide ▌important` | `Case vide x▌important` | `refused: Case vide ▌important` |
+| Letter | DetailsLabel | refused | gen/lists-details-code.md | Bold | 8 | `Section **pliée**` | `Section ▌pliée` | `Section x▌pliée` | `refused: Section ▌pliée` |
+| Letter | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \x▌\| U` | `P \▌x\\| U` |
+| Letter | TableCell | wrong | gen/tables.md | TableSource | 3 | `3 \\| 5` | `3 \▌\| 5` | `3 \x▌\| 5` | `3 \▌x\\| 5` |
+| Punct(`(`) | Paragraph | refused | demo/idees-en-vrac.md | Italic | 26 | `*Ce qui est rayé est réglé.*` | `Ce qui est rayé est réglé.▌` | `Ce qui est rayé est réglé.(▌` | `refused: Ce qui est rayé est réglé.▌` |
+| Punct(`[`) | Paragraph | refused | demo/idees-en-vrac.md | Italic | 26 | `*Ce qui est rayé est réglé.*` | `Ce qui est rayé est réglé.▌` | `Ce qui est rayé est réglé.[▌` | `refused: Ce qui est rayé est réglé.▌` |
+| Punct(`{`) | Paragraph | refused | demo/idees-en-vrac.md | Italic | 26 | `*Ce qui est rayé est réglé.*` | `Ce qui est rayé est réglé.▌` | `Ce qui est rayé est réglé.{▌` | `refused: Ce qui est rayé est réglé.▌` |
+| Punct(`` ` ``) | Title | refused | gen/titles-quotes-callouts.md | InlineCode | 10 | `` Niveau 4 `code` `` | `Niveau 4 c▌ode` | `` Niveau 4 c`▌ode `` | `refused: Niveau 4 c▌ode` |
+| Punct(`` ` ``) | Title | refused | gen/titles-quotes-callouts.md | InlineCode | 11 | `` Niveau 4 `code` `` | `Niveau 4 co▌de` | `` Niveau 4 co`▌de `` | `refused: Niveau 4 co▌de` |
+| Punct(`` ` ``) | Title | refused | gen/titles-quotes-callouts.md | InlineCode | 12 | `` Niveau 4 `code` `` | `Niveau 4 cod▌e` | `` Niveau 4 cod`▌e `` | `refused: Niveau 4 cod▌e` |
+| Punct(`:`) | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation :▌port` | `refused: Citation ▌port` |
+| Punct(`\`) | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation \▌port` | `refused: Citation ▌port` |
+| Punct(`:`) | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :hl[train]` | `Citation ▌train` | `Citation :▌train` | `refused: Citation ▌train` |
+| Punct(`(`) | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 17 | `Attention *marquée*` | `Attention marquée▌` | `Attention marquée(▌` | `refused: Attention marquée▌` |
+| Punct(`[`) | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 17 | `Attention *marquée*` | `Attention marquée▌` | `Attention marquée[▌` | `refused: Attention marquée▌` |
+| Punct(`{`) | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 17 | `Attention *marquée*` | `Attention marquée▌` | `Attention marquée{▌` | `refused: Attention marquée▌` |
+| Punct(`` ` ``) | CalloutBody | refused | gen/titles-quotes-callouts.md | InlineCode | 26 | `` Action irréversible avec `rm`. `` | `Action irréversible avec r▌m.` | `` Action irréversible avec r`▌m. `` | `refused: Action irréversible avec r▌m.` |
+| Punct(`` ` ``) | CalloutBody | refused | gen/titles-quotes-callouts.md | InlineCode | 27 | `` Action irréversible avec `rm`. `` | `Action irréversible avec rm▌.` | `` Action irréversible avec rm`▌. `` | `refused: Action irréversible avec rm▌.` |
+| Punct(`:`) | CalloutBody | refused | gen/titles-quotes-callouts.md | Style | 9 | `Vérifier :red[le point] avant départ.` | `Vérifier ▌le point avant départ.` | `Vérifier :▌le point avant départ.` | `refused: Vérifier ▌le point avant départ.` |
+| Punct(`` ` ``) | ListBullet | refused | gen/seeded-1.md | InlineCode | 6 | `` Sous `coût` `` | `Sous c▌oût` | `` Sous c`▌oût `` | `refused: Sous c▌oût` |
+| Punct(`` ` ``) | ListBullet | refused | gen/seeded-1.md | InlineCode | 7 | `` Sous `coût` `` | `Sous co▌ût` | `` Sous co`▌ût `` | `refused: Sous co▌ût` |
+| Punct(`` ` ``) | ListBullet | refused | gen/seeded-1.md | InlineCode | 8 | `` Sous `coût` `` | `Sous coû▌t` | `` Sous coû`▌t `` | `refused: Sous coû▌t` |
+| Punct(`(`) | ListNumbered | refused | gen/lists-details-code.md | Bold | 10 | `Premier **un**` | `Premier un▌` | `Premier un(▌` | `refused: Premier un▌` |
+| Punct(`[`) | ListNumbered | refused | gen/lists-details-code.md | Bold | 10 | `Premier **un**` | `Premier un▌` | `Premier un[▌` | `refused: Premier un▌` |
+| Punct(`{`) | ListNumbered | refused | gen/lists-details-code.md | Bold | 10 | `Premier **un**` | `Premier un▌` | `Premier un{▌` | `refused: Premier un▌` |
+| Punct(`(`) | ListCheckbox | refused | gen/lists-details-code.md | Strike | 17 | `Case cochée ~~finie~~` | `Case cochée finie▌` | `Case cochée finie(▌` | `refused: Case cochée finie▌` |
+| Punct(`[`) | ListCheckbox | refused | gen/lists-details-code.md | Strike | 17 | `Case cochée ~~finie~~` | `Case cochée finie▌` | `Case cochée finie[▌` | `refused: Case cochée finie▌` |
+| Punct(`{`) | ListCheckbox | refused | gen/lists-details-code.md | Strike | 17 | `Case cochée ~~finie~~` | `Case cochée finie▌` | `Case cochée finie{▌` | `refused: Case cochée finie▌` |
+| Punct(`(`) | DetailsLabel | refused | gen/lists-details-code.md | Bold | 13 | `Section **pliée**` | `Section pliée▌` | `Section pliée(▌` | `refused: Section pliée▌` |
+| Punct(`[`) | DetailsLabel | refused | gen/lists-details-code.md | Bold | 13 | `Section **pliée**` | `Section pliée▌` | `Section pliée[▌` | `refused: Section pliée▌` |
+| Punct(`{`) | DetailsLabel | refused | gen/lists-details-code.md | Bold | 13 | `Section **pliée**` | `Section pliée▌` | `Section pliée{▌` | `refused: Section pliée▌` |
+| Punct(`\`) | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P \▌\\| U` | `P ▌\\\\| U` |
+| Punct(`#`) | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \#▌\| U` | `P \▌#\\| U` |
+| Punct(`$`) | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \$▌\| U` | `P \▌$\\| U` |
+| Punct(`\`) | TableCell | refused | demo/atlas-suivi.md | TableSource | 0 | `(empty)` | `▌` | `\▌` | `refused: ▌` |
+| Punct(`\`) | TableCell | refused | demo/atlas-suivi.md | TableSource | 0 | `(empty)` | `▌` | `\▌` | `refused: ▌` |
+| Punct(`\`) | TableCell | refused | demo/lisbonne-programme.md | TableSource | 0 | `(empty)` | `▌` | `\▌` | `refused: ▌` |
+| Paste2 | Paragraph | refused | gen/lists-details-code.md | Value | 19 | `Texte dedans avec $pas.` | `Texte dedans avec 4▌.` | `Texte dedans avec 4xy▌.` | `refused: Texte dedans avec 4▌.` |
+| Paste2 | Paragraph | refused | gen/lists-details-code.md | Plain | 20 | `Texte dedans avec $pas.` | `Texte dedans avec 4.▌` | `Texte dedans avec 4.xy▌` | `refused: Texte dedans avec 4.▌` |
+| Paste2 | Paragraph | refused | gen/inline-and-values.md | Value | 15 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a12▌3*fin* 👍.` | `Adjacence : a12xy▌3*fin* 👍.` | `refused: Adjacence : a12▌3*fin* 👍.` |
+| Paste2 | Title | refused | gen/titles-quotes-callouts.md | Style | 9 | `Niveau 5 :hl[sur]` | `Niveau 5 ▌sur` | `Niveau 5 xy▌sur` | `refused: Niveau 5 ▌sur` |
+| Paste2 | Title | refused | gen/titles-quotes-callouts.md | Bold | 9 | `Niveau 1 **gras**` | `Niveau 1 ▌gras` | `Niveau 1 xy▌gras` | `refused: Niveau 1 ▌gras` |
+| Paste2 | Title | refused | gen/titles-quotes-callouts.md | Strike | 9 | `Niveau 3 ~~barré~~` | `Niveau 3 ▌barré` | `Niveau 3 xy▌barré` | `refused: Niveau 3 ▌barré` |
+| Paste2 | Quote | refused | gen/seeded-2.md | Value | 11 | `Citation $valA` | `Citation 12▌` | `Citation 12xy▌` | `refused: Citation 12▌` |
+| Paste2 | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation xy▌port` | `refused: Citation ▌port` |
+| Paste2 | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :hl[train]` | `Citation ▌train` | `Citation xy▌train` | `refused: Citation ▌train` |
+| Paste2 | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 10 | `Attention *marquée*` | `Attention ▌marquée` | `Attention xy▌marquée` | `refused: Attention ▌marquée` |
+| Paste2 | CalloutBody | refused | gen/titles-quotes-callouts.md | Style | 9 | `Vérifier :red[le point] avant départ.` | `Vérifier ▌le point avant départ.` | `Vérifier xy▌le point avant départ.` | `refused: Vérifier ▌le point avant départ.` |
+| Paste2 | CalloutBody | refused | gen/titles-quotes-callouts.md | Italic | 24 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec ▌italique et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec xy▌italique et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec ▌italique et 250.\nDeuxième ligne du corps.` |
+| Paste2 | CalloutBody | refused | gen/titles-quotes-callouts.md | Value | 39 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec italique et 250▌.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec italique et 250xy▌.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec italique et 250▌.\nDeuxième ligne du corps.` |
+| Paste2 | ListBullet | refused | gen/seeded-2.md | Italic | 5 | `Sous *matin*` | `Sous ▌matin` | `Sous xy▌matin` | `refused: Sous ▌matin` |
+| Paste2 | ListBullet | refused | demo/syntaxe.md | Bold | 3 | `du **texte**,` | `du ▌texte,` | `du xy▌texte,` | `refused: du ▌texte,` |
+| Paste2 | ListBullet | refused | gen/seeded-1.md | Value | 10 | `Élément $valA` | `Élément 11▌` | `Élément 11xy▌` | `refused: Élément 11▌` |
+| Paste2 | ListNumbered | refused | gen/lists-details-code.md | Bold | 8 | `Premier **un**` | `Premier ▌un` | `Premier xy▌un` | `refused: Premier ▌un` |
+| Paste2 | ListNumbered | refused | gen/lists-details-code.md | Value | 11 | `Troisième $pas` | `Troisième 4▌` | `Troisième 4xy▌` | `refused: Troisième 4▌` |
+| Paste2 | ListNumbered | refused | gen/lists-details-code.md | Italic | 9 | `Deuxième *parenthèse*` | `Deuxième ▌parenthèse` | `Deuxième xy▌parenthèse` | `refused: Deuxième ▌parenthèse` |
+| Paste2 | ListCheckbox | refused | gen/lists-details-code.md | Strike | 12 | `Case cochée ~~finie~~` | `Case cochée ▌finie` | `Case cochée xy▌finie` | `refused: Case cochée ▌finie` |
+| Paste2 | ListCheckbox | refused | gen/lists-details-code.md | Style | 10 | `Case vide :u[important]` | `Case vide ▌important` | `Case vide xy▌important` | `refused: Case vide ▌important` |
+| Paste2 | DetailsLabel | refused | gen/lists-details-code.md | Bold | 8 | `Section **pliée**` | `Section ▌pliée` | `Section xy▌pliée` | `refused: Section ▌pliée` |
+| Paste2 | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \xy▌\| U` | `P \▌xy\\| U` |
+| Paste2 | TableCell | wrong | gen/tables.md | TableSource | 3 | `3 \\| 5` | `3 \▌\| 5` | `3 \xy▌\| 5` | `3 \▌xy\\| 5` |
+| Cut1 | Paragraph | refused | gen/inline-and-values.md | Value | 16 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123▌*fin* 👍.` | `Adjacence : a123▌fin* 👍.` | `refused: Adjacence : a123▌*fin* 👍.` |
+| Cut1 | Paragraph | refused | demo/syntaxe.md | Plain | 24 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris▌ → Lisbonne.` | `a -> b s'affiche : Paris▌→ Lisbonne.` | `refused: a -> b s'affiche : Paris▌ → Lisbonne.` |
+| Cut1 | Paragraph | refused | demo/syntaxe.md | Plain | 26 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris →▌ Lisbonne.` | `a -> b s'affiche : Paris →▌Lisbonne.` | `refused: a -> b s'affiche : Paris →▌ Lisbonne.` |
+| Cut1 | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 5 :hl[sur]` | `Niveau 5▌ sur` | `Niveau 5▌sur` | `refused: Niveau 5▌ sur` |
+| Cut1 | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 1 **gras**` | `Niveau 1▌ gras` | `Niveau 1▌gras` | `refused: Niveau 1▌ gras` |
+| Cut1 | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 3 ~~barré~~` | `Niveau 3▌ barré` | `Niveau 3▌barré` | `refused: Niveau 3▌ barré` |
+| Cut1 | Quote | refused | gen/seeded-1.md | Plain | 8 | `Citation :red[port]` | `Citation▌ port` | `Citation▌port` | `refused: Citation▌ port` |
+| Cut1 | Quote | refused | gen/seeded-1.md | Plain | 8 | `Citation :hl[train]` | `Citation▌ train` | `Citation▌train` | `refused: Citation▌ train` |
+| Cut1 | Quote | refused | gen/titles-quotes-callouts.md | Plain | 40 | `Première ligne citée⏎Deuxième ligne avec **gras** et $budget.` | `Première ligne citée\nDeuxième ligne avec▌ gras et 250.` | `Première ligne citée\nDeuxième ligne avec▌gras et 250.` | `refused: Première ligne citée\nDeuxième ligne avec▌ gras et 250.` |
+| Cut1 | CalloutTitle | refused | gen/titles-quotes-callouts.md | Plain | 9 | `Attention *marquée*` | `Attention▌ marquée` | `Attention▌marquée` | `refused: Attention▌ marquée` |
+| Cut1 | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Vérifier :red[le point] avant départ.` | `Vérifier▌ le point avant départ.` | `Vérifier▌le point avant départ.` | `refused: Vérifier▌ le point avant départ.` |
+| Cut1 | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 23 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec▌ italique et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec▌italique et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec▌ italique et 250.\nDeuxième ligne du corps.` |
+| Cut1 | CalloutBody | refused | gen/titles-quotes-callouts.md | Italic | 32 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec italique▌ et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avec italique▌et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec italique▌ et 250.\nDeuxième ligne du corps.` |
+| Cut1 | ListBullet | refused | gen/seeded-2.md | Plain | 4 | `Sous *matin*` | `Sous▌ matin` | `Sous▌matin` | `refused: Sous▌ matin` |
+| Cut1 | ListBullet | refused | demo/syntaxe.md | Plain | 2 | `du **texte**,` | `du▌ texte,` | `du▌texte,` | `refused: du▌ texte,` |
+| Cut1 | ListBullet | refused | gen/seeded-2.md | Plain | 4 | `Sous ~~billet~~` | `Sous▌ billet` | `Sous▌billet` | `refused: Sous▌ billet` |
+| Cut1 | ListNumbered | refused | gen/lists-details-code.md | Plain | 7 | `Premier **un**` | `Premier▌ un` | `Premier▌un` | `refused: Premier▌ un` |
+| Cut1 | ListNumbered | refused | gen/lists-details-code.md | Plain | 8 | `Deuxième *parenthèse*` | `Deuxième▌ parenthèse` | `Deuxième▌parenthèse` | `refused: Deuxième▌ parenthèse` |
+| Cut1 | ListNumbered | refused | demo/monte-cristo.md | Bold | 15 | `**Fernand Mondego** -> le comte de Morcerf` | `Fernand Mondego▌ → le comte de Morcerf` | `Fernand Mondego▌→ le comte de Morcerf` | `refused: Fernand Mondego▌ → le comte de Morcerf` |
+| Cut1 | ListCheckbox | refused | gen/lists-details-code.md | Plain | 11 | `Case cochée ~~finie~~` | `Case cochée▌ finie` | `Case cochée▌finie` | `refused: Case cochée▌ finie` |
+| Cut1 | ListCheckbox | refused | gen/lists-details-code.md | Plain | 9 | `Case vide :u[important]` | `Case vide▌ important` | `Case vide▌important` | `refused: Case vide▌ important` |
+| Cut1 | ListCheckbox | refused | demo/atlas-reunion.md | Strike | 23 | `~~Réserver la salle du 24~~ la réunion se fera en visio` | `Réserver la salle du 24▌ la réunion se fera en visio` | `Réserver la salle du 24▌la réunion se fera en visio` | `refused: Réserver la salle du 24▌ la réunion se fera en visio` |
+| Cut1 | DetailsLabel | refused | gen/lists-details-code.md | Plain | 7 | `Section **pliée**` | `Section▌ pliée` | `Section▌pliée` | `refused: Section▌ pliée` |
+| Cut1 | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P ▌\| U` | `P ▌\\| U` |
+| Cut1 | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\\| 5` | `3 ▌\| 5` | `3 ▌\\| 5` |
+| Replace | Paragraph | refused | gen/lists-details-code.md | Value | 19 | `Texte dedans avec $pas.` | `Texte dedans avec 4▌.` | `Texte dedans avec 4ab▌` | `refused: Texte dedans avec 4▌.` |
+| Replace | Paragraph | refused | gen/inline-and-values.md | Value | 15 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a12▌3*fin* 👍.` | `Adjacence : a12ab▌*fin* 👍.` | `refused: Adjacence : a12▌3*fin* 👍.` |
+| Replace | Paragraph | refused | gen/inline-and-values.md | Value | 16 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123▌*fin* 👍.` | `Adjacence : a123ab▌fin* 👍.` | `refused: Adjacence : a123▌*fin* 👍.` |
+| Replace | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 5 :hl[sur]` | `Niveau 5▌ sur` | `Niveau 5ab▌sur` | `refused: Niveau 5▌ sur` |
+| Replace | Title | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Niveau 1 **gras**` | `Niveau 1▌ gras` | `Niveau 1ab▌gras` | `refused: Niveau 1▌ gras` |
+| Replace | Title | refused | gen/titles-quotes-callouts.md | Style | 9 | `Niveau 5 :hl[sur]` | `Niveau 5 ▌sur` | `Niveau 5 ab▌ur` | `refused: Niveau 5 ▌sur` |
+| Replace | Quote | refused | gen/seeded-1.md | Plain | 8 | `Citation :red[port]` | `Citation▌ port` | `Citationab▌port` | `refused: Citation▌ port` |
+| Replace | Quote | refused | gen/seeded-1.md | Plain | 8 | `Citation :hl[train]` | `Citation▌ train` | `Citationab▌train` | `refused: Citation▌ train` |
+| Replace | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation ab▌ort` | `refused: Citation ▌port` |
+| Replace | CalloutTitle | refused | gen/titles-quotes-callouts.md | Plain | 9 | `Attention *marquée*` | `Attention▌ marquée` | `Attentionab▌marquée` | `refused: Attention▌ marquée` |
+| Replace | CalloutTitle | refused | gen/titles-quotes-callouts.md | Italic | 10 | `Attention *marquée*` | `Attention ▌marquée` | `Attention ab▌arquée` | `refused: Attention ▌marquée` |
+| Replace | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 8 | `Vérifier :red[le point] avant départ.` | `Vérifier▌ le point avant départ.` | `Vérifierab▌le point avant départ.` | `refused: Vérifier▌ le point avant départ.` |
+| Replace | CalloutBody | refused | gen/titles-quotes-callouts.md | Style | 9 | `Vérifier :red[le point] avant départ.` | `Vérifier ▌le point avant départ.` | `Vérifier ab▌e point avant départ.` | `refused: Vérifier ▌le point avant départ.` |
+| Replace | CalloutBody | refused | gen/titles-quotes-callouts.md | Plain | 23 | `Une ligne d'astuce avec *italique* et $budget.⏎Deuxième ligne du corps.` | `Une ligne d'astuce avec▌ italique et 250.\nDeuxième ligne du corps.` | `Une ligne d'astuce avecab▌italique et 250.\nDeuxième ligne du corps.` | `refused: Une ligne d'astuce avec▌ italique et 250.\nDeuxième ligne du corps.` |
+| Replace | ListBullet | refused | gen/seeded-2.md | Plain | 4 | `Sous *matin*` | `Sous▌ matin` | `Sousab▌matin` | `refused: Sous▌ matin` |
+| Replace | ListBullet | refused | gen/seeded-2.md | Italic | 5 | `Sous *matin*` | `Sous ▌matin` | `Sous ab▌atin` | `refused: Sous ▌matin` |
+| Replace | ListBullet | refused | demo/syntaxe.md | Plain | 2 | `du **texte**,` | `du▌ texte,` | `duab▌texte,` | `refused: du▌ texte,` |
+| Replace | ListNumbered | refused | gen/lists-details-code.md | Plain | 7 | `Premier **un**` | `Premier▌ un` | `Premierab▌un` | `refused: Premier▌ un` |
+| Replace | ListNumbered | refused | gen/lists-details-code.md | Bold | 8 | `Premier **un**` | `Premier ▌un` | `Premier ab▌n` | `refused: Premier ▌un` |
+| Replace | ListNumbered | refused | gen/lists-details-code.md | Plain | 8 | `Deuxième *parenthèse*` | `Deuxième▌ parenthèse` | `Deuxièmeab▌parenthèse` | `refused: Deuxième▌ parenthèse` |
+| Replace | ListCheckbox | refused | gen/lists-details-code.md | Plain | 11 | `Case cochée ~~finie~~` | `Case cochée▌ finie` | `Case cochéeab▌finie` | `refused: Case cochée▌ finie` |
+| Replace | ListCheckbox | refused | gen/lists-details-code.md | Strike | 12 | `Case cochée ~~finie~~` | `Case cochée ▌finie` | `Case cochée ab▌inie` | `refused: Case cochée ▌finie` |
+| Replace | ListCheckbox | refused | gen/lists-details-code.md | Plain | 9 | `Case vide :u[important]` | `Case vide▌ important` | `Case videab▌important` | `refused: Case vide▌ important` |
+| Replace | DetailsLabel | refused | gen/lists-details-code.md | Plain | 7 | `Section **pliée**` | `Section▌ pliée` | `Sectionab▌pliée` | `refused: Section▌ pliée` |
+| Replace | DetailsLabel | refused | gen/lists-details-code.md | Bold | 8 | `Section **pliée**` | `Section ▌pliée` | `Section ab▌liée` | `refused: Section ▌pliée` |
+| Replace | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P ab▌\| U` | `P ▌ab\\| U` |
+| Replace | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\\| 5` | `3 ab▌\| 5` | `3 ▌ab\\| 5` |
+| Commit | Paragraph | refused | gen/lists-details-code.md | Plain | 20 | `Texte dedans avec $pas.` | `Texte dedans avec 4.▌` | `Texte dedans avec 4.bon▌` | `refused: Texte dedans avec 4.▌` |
+| Commit | Paragraph | refused | demo/lisbonne-programme.md | Plain | 117 | `…tier, ${if(billets, "billets en poche", "billets encore à prendre")}. Le budget est dans s…` | `…st dans sa note : #NOM? budget absente € à 2.▌` | `…dans sa note : #NOM? budget absente € à 2.bon▌` | `refused: …st dans sa note : #NOM? budget absente € à 2.▌` |
+| Commit | Title | refused | gen/titles-quotes-callouts.md | Style | 9 | `Niveau 5 :hl[sur]` | `Niveau 5 ▌sur` | `Niveau 5 bon▌sur` | `refused: Niveau 5 ▌sur` |
+| Commit | Title | refused | gen/titles-quotes-callouts.md | Bold | 9 | `Niveau 1 **gras**` | `Niveau 1 ▌gras` | `Niveau 1 bon▌gras` | `refused: Niveau 1 ▌gras` |
+| Commit | Title | refused | gen/seeded-2.md | Style | 11 | `~~clef~~ **train** :hl[mer] ` | `clef train ▌mer ` | `clef train bon▌mer ` | `refused: clef train ▌mer ` |
+| Commit | Quote | refused | gen/seeded-2.md | Value | 11 | `Citation $valA` | `Citation 12▌` | `Citation 12bon▌` | `refused: Citation 12▌` |
+| Commit | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation bon▌port` | `refused: Citation ▌port` |
+| Commit | Quote | refused | gen/titles-quotes-callouts.md | Plain | 53 | `Première ligne citée⏎Deuxième ligne avec **gras** et $budget.` | `Première ligne citée\nDeuxième ligne avec gras et 250.▌` | `Première ligne citée\nDeuxième ligne avec gras et 250.bon▌` | `refused: Première ligne citée\nDeuxième ligne avec gras et 250.▌` |
+| Commit | ListBullet | refused | gen/seeded-2.md | Italic | 5 | `Sous *matin*` | `Sous ▌matin` | `Sous bon▌matin` | `refused: Sous ▌matin` |
+| Commit | ListBullet | refused | gen/seeded-1.md | Value | 10 | `Élément $valA` | `Élément 11▌` | `Élément 11bon▌` | `refused: Élément 11▌` |
+| Commit | ListBullet | refused | gen/seeded-2.md | Value | 10 | `Élément $valA` | `Élément 12▌` | `Élément 12bon▌` | `refused: Élément 12▌` |
+| Commit | ListNumbered | refused | gen/lists-details-code.md | Value | 11 | `Troisième $pas` | `Troisième 4▌` | `Troisième 4bon▌` | `refused: Troisième 4▌` |
+| Commit | ListNumbered | refused | gen/lists-details-code.md | Italic | 9 | `Deuxième *parenthèse*` | `Deuxième ▌parenthèse` | `Deuxième bon▌parenthèse` | `refused: Deuxième ▌parenthèse` |
+| Commit | ListNumbered | refused | demo/monte-cristo.md | Plain | 9 | `**Danglars** -> le baron Danglars, banquier` | `Danglars ▌→ le baron Danglars, banquier` | `Danglars bon▌→ le baron Danglars, banquier` | `refused: Danglars ▌→ le baron Danglars, banquier` |
+| Commit | ListCheckbox | refused | gen/lists-details-code.md | Strike | 12 | `Case cochée ~~finie~~` | `Case cochée ▌finie` | `Case cochée bon▌finie` | `refused: Case cochée ▌finie` |
+| Autocorrect | Paragraph | refused | gen/inline-and-values.md | Italic | 13 | `` Ligne **gras**, *italique*, ***les deux***, ~~barré~~ et `code *brut*`. `` | `Ligne gras, i▌talique, les deux, barré et code *brut*.` | `Ligne gras, mot▌talique, les deux, barré et code *brut*.` | `refused: Ligne gras, i▌talique, les deux, barré et code *brut*.` |
+| Autocorrect | Paragraph | refused | gen/inline-and-values.md | Style | 29 | `…es : :red[rouge], :green[vert], :blue[bleu], :hl[clair], :u[souligné] et :red[**gras rouge…` | `Styles : rouge, vert, bleu, c▌lair, souligné et gras rouge.` | `Styles : rouge, vert, bleu, mot▌lair, souligné et gras rouge.` | `refused: Styles : rouge, vert, bleu, c▌lair, souligné et gras rouge.` |
+| Autocorrect | Title | refused | gen/titles-quotes-callouts.md | Strike | 10 | `Niveau 3 ~~barré~~` | `Niveau 3 b▌arré` | `Niveau 3 mot▌arré` | `refused: Niveau 3 b▌arré` |
+| Autocorrect | Title | refused | gen/seeded-2.md | Bold | 7 | `~~clef~~ **train** :hl[mer] ` | `clef tr▌ain mer ` | `clef mot▌ain mer ` | `refused: clef tr▌ain mer ` |
+| Autocorrect | Title | refused | gen/titles-quotes-callouts.md | Italic | 11 | `Niveau 2 *italique* et $budget` | `Niveau 2 it▌alique et 250` | `Niveau 2 mot▌alique et 250` | `refused: Niveau 2 it▌alique et 250` |
+| Autocorrect | Quote | refused | gen/seeded-1.md | Style | 10 | `Citation :hl[train]` | `Citation t▌rain` | `Citation mot▌rain` | `refused: Citation t▌rain` |
+| Autocorrect | ListBullet | refused | demo/syntaxe.md | Bold | 4 | `du **texte**,` | `du t▌exte,` | `du mot▌exte,` | `refused: du t▌exte,` |
+| Autocorrect | ListBullet | refused | demo/syntaxe.md | Bold | 6 | `du **texte**,` | `du tex▌te,` | `du mot▌te,` | `refused: du tex▌te,` |
+| Autocorrect | ListBullet | refused | gen/seeded-2.md | Strike | 8 | `Sous ~~billet~~` | `Sous bil▌let` | `Sous mot▌let` | `refused: Sous bil▌let` |
+| Autocorrect | DetailsLabel | refused | gen/lists-details-code.md | Bold | 9 | `Section **pliée**` | `Section p▌liée` | `Section mot▌liée` | `refused: Section p▌liée` |
+| DeleteSurrounding | Paragraph | refused | demo/syntaxe.md | Plain | 27 | `` `a -> b` s'affiche : Paris -> Lisbonne. `` | `a -> b s'affiche : Paris → ▌Lisbonne.` | `a -> b s'affiche : Paris →▌isbonne.` | `refused: a -> b s'affiche : Paris → ▌Lisbonne.` |
+| DeleteSurrounding | Paragraph | refused | demo/liste-de-lecture.md | Italic | 14 | `*Les Misérables* a pris tout le mois de mai, et l'a mérité.` | `Les Misérables▌ a pris tout le mois de mai, et l'a mérité.` | `Les Misérable▌a pris tout le mois de mai, et l'a mérité.` | `refused: Les Misérables▌ a pris tout le mois de mai, et l'a mérité.` |
+| DeleteSurrounding | Paragraph | refused | demo/syntaxe.md | Bold | 77 | `` …*gras**, `*italique*` donne *italique*, `***les deux***` donne ***les deux*** et `~~barré~… `` | `…donne italique, ***les deux*** donne les deux▌ et ~~barré~~ donne barré.` | `… donne italique, ***les deux*** donne les deu▌et ~~barré~~ donne barré.` | `refused: …donne italique, ***les deux*** donne les deux▌ et ~~barré~~ donne barré.` |
+| DeleteSurrounding | Title | refused | gen/titles-quotes-callouts.md | Style | 9 | `Niveau 5 :hl[sur]` | `Niveau 5 ▌sur` | `Niveau 5▌ur` | `refused: Niveau 5 ▌sur` |
+| DeleteSurrounding | Title | refused | gen/titles-quotes-callouts.md | Bold | 9 | `Niveau 1 **gras**` | `Niveau 1 ▌gras` | `Niveau 1▌ras` | `refused: Niveau 1 ▌gras` |
+| DeleteSurrounding | Quote | refused | gen/seeded-1.md | Style | 9 | `Citation :red[port]` | `Citation ▌port` | `Citation▌ort` | `refused: Citation ▌port` |
+| DeleteSurrounding | ListBullet | refused | gen/seeded-2.md | Italic | 5 | `Sous *matin*` | `Sous ▌matin` | `Sous▌atin` | `refused: Sous ▌matin` |
+| DeleteSurrounding | ListBullet | refused | demo/syntaxe.md | Plain | 2 | `du **texte**,` | `du▌ texte,` | `d▌texte,` | `refused: du▌ texte,` |
+| DeleteSurrounding | ListBullet | refused | gen/seeded-2.md | Strike | 5 | `Sous ~~billet~~` | `Sous ▌billet` | `Sous▌illet` | `refused: Sous ▌billet` |
+| DeleteSurrounding | ListNumbered | refused | gen/lists-details-code.md | Plain | 7 | `Premier **un**` | `Premier▌ un` | `Premie▌un` | `refused: Premier▌ un` |
+| DeleteSurrounding | ListNumbered | refused | gen/lists-details-code.md | Italic | 9 | `Deuxième *parenthèse*` | `Deuxième ▌parenthèse` | `Deuxième▌arenthèse` | `refused: Deuxième ▌parenthèse` |
+| DeleteSurrounding | ListNumbered | refused | demo/monte-cristo.md | Plain | 18 | `**Fernand Mondego** -> le comte de Morcerf` | `Fernand Mondego → ▌le comte de Morcerf` | `Fernand Mondego →▌e comte de Morcerf` | `refused: Fernand Mondego → ▌le comte de Morcerf` |
+| DeleteSurrounding | ListCheckbox | refused | gen/lists-details-code.md | Strike | 12 | `Case cochée ~~finie~~` | `Case cochée ▌finie` | `Case cochée▌inie` | `refused: Case cochée ▌finie` |
+| DeleteSurrounding | ListCheckbox | refused | gen/lists-details-code.md | Plain | 9 | `Case vide :u[important]` | `Case vide▌ important` | `Case vid▌important` | `refused: Case vide▌ important` |
 
 ## Part B — Real Pane (`TestScene`)
 
@@ -336,28 +338,28 @@ Classes: `ok` = matched expected text, caret, and invariants; `refused` = reject
 
 | Border play | Holes (`refused`) / Plays |
 |---|---:|
-| BorderBackspace | 32/32 |
-| BorderDelete | 32/32 |
+| BorderBackspace | 20/20 |
+| BorderDelete | 19/19 |
 | BorderDown | 13/32 |
-| BorderLeft | 32/32 |
-| BorderRight | 32/32 |
+| BorderLeft | 20/20 |
+| BorderRight | 19/19 |
 | BorderUp | 12/32 |
 
 Shortest border hole examples:
 
 - BorderBackspace | demo/lisbonne-budget.md | Paragraph | `Le voyage coûte 955 €, soit 477,50 …` | nothing changed
 - BorderBackspace | demo/lisbonne-budget.md | Paragraph | `Retour au point de départ :` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `120` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `142` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `25` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `48` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `Avion aller-retour` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `Hôtel` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `Repas` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `Transports, billets de 24 h` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableCell | `Visites` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableHeader | `Par personne (€)` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableHeader | `Poste` | nothing changed
-- BorderBackspace | demo/lisbonne-budget.md | TableHeader | `Total (€)` | nothing changed
 - BorderBackspace | demo/lisbonne-valise.md | CalloutBody | `Un billet de 24 heures, environ 7 €…` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Adaptateur : inutile, prises europé…` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Billets, dans l'appli de la compagn…` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Carte d'identité` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Carte européenne d'assurance maladie` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Chargeur et batterie externe` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Des chaussures de marche` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Imprimer la réservation de l'hôtel` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Un imperméable qui se plie` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Un livre pour l'avion` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Un maillot, au cas où` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `Un pull léger : il fait 15 à 18 °C …` | nothing changed
+- BorderBackspace | demo/lisbonne-valise.md | ListCheckbox | `avec de bonnes semelles : les pavés…` | nothing changed
 
