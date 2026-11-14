@@ -148,7 +148,7 @@ suspend fun moveExplorerRows(repository: NoteRepository, rows: List<ExplorerElem
             PasteOutcome.Pasted -> moved = true
             PasteOutcome.AlreadyThere -> Unit
             PasteOutcome.SourceGone, PasteOutcome.TargetGone, PasteOutcome.Encrypted, PasteOutcome.Locked, PasteOutcome.ConflictsFirst,
-                PasteOutcome.Damaged, PasteOutcome.NoRoom -> return outcome
+                PasteOutcome.Damaged, PasteOutcome.NoRoom, PasteOutcome.PasswordFirst -> return outcome
         }
         if (beside != null) beside = ExplorerNeighbour(row.id, isAfter = true)
     }

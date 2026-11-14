@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import kotlinx.coroutines.runBlocking
@@ -53,7 +54,7 @@ class BorderCrossingEditsTest {
         uuid = checkNotNull(a.database.sealedDao().note(noteId)).uuid
     }
 
-    private suspend fun move(to: Long) = assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(to), isCut = true, copySuffix = "(copie)"))
+    private suspend fun move(to: Long) = assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(to), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)))
 
     private suspend fun SyncDevice.open(name: String) {
         val container = containerNamed(name)

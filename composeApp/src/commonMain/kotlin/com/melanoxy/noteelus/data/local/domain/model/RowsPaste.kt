@@ -33,6 +33,12 @@ sealed interface BorderCrossing {
 
     // Rows cross it, all in one transaction. leaving: the notes that will no longer be encrypted, out
     // of notes carried in all (« 2 des 5 notes sortent de « Coffre » »); from: the encrypted container
-    // the first of them leaves, null when none leaves
-    data class Crosses(val leaving: Int, val notes: Int, val from: ContainerEntity?) : BorderCrossing
+    // the first of them leaves, null when none leaves. exits: each encrypted container a row leaves,
+    // to a plain place or into another one, whose password is asked first (the owner's decision of
+    // 14 November), in the order of the rows
+    data class Crosses(val leaving: Int, val notes: Int, val from: ContainerEntity?, val exits: List<BorderExit> = emptyList()) : BorderCrossing
 }
+
+// An encrypted container that rows leave: the notes that leave it (0 for an empty folder, whose name
+// leaves it all the same), and the encrypted container they go into, null for a plain place
+data class BorderExit(val from: ContainerEntity, val notes: Int, val into: ContainerEntity?)

@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
@@ -70,14 +71,14 @@ class BorderCrossingPropertyTest {
                 val to = containers.random(random)
                 d.ensureOpen(d.containerOf(note.id))
                 d.ensureOpen(to.id)
-                d.repository.pasteNote(note.id, NotePlace.Container(to.id), isCut = true, copySuffix = "(copie)")
+                d.repository.pasteNote(note.id, NotePlace.Container(to.id), isCut = true, copySuffix = "(copie)", exits = d.vaultHere().passesOut(CONTAINER_PASSWORD))
             }
             2 -> {
                 val folder = d.folders().filter { !it.waitsForSeal && it.deletedAt == null }.randomOrNull(random) ?: return
                 val to = containers.random(random)
                 d.ensureOpen(folder.containerId)
                 d.ensureOpen(to.id)
-                d.repository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = to.id)
+                d.repository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = to.id, exits = d.vaultHere().passesOut(CONTAINER_PASSWORD))
             }
             3, 4 -> {
                 val note = notes.randomOrNull(random) ?: return

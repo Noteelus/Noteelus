@@ -766,6 +766,33 @@
     <string name="move_out_button">Move out</string>
     <string name="copy_out_title">Copy out of “%1$s”?</string>
     <string name="copy_out_text">The copies will not be encrypted.</string>
+    <!-- The password at the exit of an encrypted container (the owner's decision of 14 November) -->
+    <string name="exit_password">Password of “%1$s”</string>
+    <string name="exit_between_title">Move from “%1$s” to “%2$s”?</string>
+    <plurals name="exit_between_text"><item quantity="one">%1$d note leaves “%2$s”: it will open only with the password of “%3$s”.</item><item quantity="other">%1$d notes leave “%2$s”: they will open only with the password of “%3$s”.</item></plurals>
+    <string name="exit_copy_between_title">Copy from “%1$s” to “%2$s”?</string>
+    <string name="exit_copy_between_text">The copies will open only with the password of “%1$s”.</string>
+    <string name="exit_folder_name_only">The folder's name will no longer be encrypted.</string>
+    <string name="exit_move_button">Move</string>
+    <string name="snackbar_paste_password_first">Leaving an encrypted container needs its password: nothing moved</string>
+    <string name="exit_here_too_title">Take out of “%1$s” here too?</string>
+    <plurals name="exit_here_too_text"><item quantity="one">%1$d note was taken out of “%2$s” on another device. It will no longer be encrypted here either.</item><item quantity="other">%1$d notes were taken out of “%2$s” on another device. They will no longer be encrypted here either.</item></plurals>
+    <string name="exit_here_too_not_you">Not you? Cancel: they stay encrypted here.</string>
+    <string name="drive_warning_taken_out">Notes taken out of an encrypted container on another device wait for its password here. Click to see them in Settings.</string>
+    <plurals name="drive_taken_out_title"><item quantity="one">%1$d note of “%2$s” taken out on another device</item><item quantity="other">%1$d notes of “%2$s” taken out on another device</item></plurals>
+    <string name="drive_taken_out_description">They stay encrypted here until the password of “%1$s” is typed on this device.</string>
+    <string name="drive_taken_out_button">Take out here too…</string>
+    <!-- Two encryptions of one container, merged by the first device's password -->
+    <string name="drive_merge_button">Merge…</string>
+    <string name="merge_title">Merge “%1$s”</string>
+    <string name="merge_text">Google Drive keeps “%1$s” as the other device encrypted it. The notes of this device will join it, under the other device's password.</string>
+    <string name="merge_this_device_password">This device's password</string>
+    <string name="merge_other_device_password">The other device's password</string>
+    <string name="merge_old_key_line">The password and the recovery key chosen on this device will no longer open anything.</string>
+    <string name="merge_understood">I understand</string>
+    <string name="merge_button">Merge</string>
+    <string name="merging">Merging “%1$s”…</string>
+    <string name="merge_done">“%1$s” is merged.</string>
     <string name="delete_locked_title">Delete “%1$s”?</string>
     <string name="delete_locked_text">What it holds goes to the Trash; its password brings it back.</string>
     <string name="export_not_encrypted">This file will not be encrypted.</string>

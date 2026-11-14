@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFil
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
+import com.melanoxy.noteelus.data.local.domain.model.BorderExit
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.PastedRow
@@ -93,7 +94,7 @@ class BorderTest {
             BorderCrossing.Crosses(leaving = 0, notes = 1, from = null),
             app.repository.crossingOf(RowsPaste(listOf(PastedRow.Note(noteId)), true, NotePlace.Container(containerId), null)),
         )
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(containerId), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(containerId), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()))
 
         val row = checkNotNull(app.row(noteId))
         assertEquals(uuid, row.uuid)
@@ -118,10 +119,10 @@ class BorderTest {
         // Out: asked by the explorer, « Sortir de « Coffre » ? 1 note ne sera plus chiffrée. »
         app.unlock(containerId)
         assertEquals(
-            BorderCrossing.Crosses(leaving = 1, notes = 1, from = coffre),
+            BorderCrossing.Crosses(leaving = 1, notes = 1, from = coffre, exits = listOf(BorderExit(coffre, 1, null))),
             app.repository.crossingOf(RowsPaste(listOf(PastedRow.Note(noteId)), true, NotePlace.Container(plain), null)),
         )
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(plain), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(plain), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()))
         val out = checkNotNull(app.row(noteId))
         assertEquals(uuid, out.uuid)
         assertNull(out.sealedHead)
@@ -140,7 +141,7 @@ class BorderTest {
         val noteId = app.note(NotePlace.Container(plain), "Ouverte", "début")
         app.session.openNote(noteId)
         app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = it.text + " $marker") }
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(containerId), isCut = true, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(containerId), isCut = true, copySuffix = "(copie)", exits = app.vault.passesOut()))
         assertEquals(noteId, app.session.editorStateFlow.value.noteId)
         assertEquals(containerId, app.session.editorStateFlow.value.containerId)
         app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = it.text + " encore") }
@@ -161,7 +162,7 @@ class BorderTest {
         val stored = attachment(app, "image.png", bytes)
         val original = app.note(NotePlace.Container(plain), "Claire", "texte\n![i]($stored)\n")
 
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(original, NotePlace.Container(containerId), isCut = false, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(original, NotePlace.Container(containerId), isCut = false, copySuffix = "(copie)", exits = app.vault.passesOut()))
         val copyIn = app.repository.getNotesDirectlyInContainerFlow(containerId).first().single()
         assertNotEquals(uuidOf(original), copyIn.uuid)
         assertEquals("Claire (copie)", copyIn.title)
@@ -172,7 +173,7 @@ class BorderTest {
 
         // Out again: a plain copy of the sealed one, its file opened if it was not there
         File(app.folder, stored).delete()
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(copyIn.id, NotePlace.Container(plain), isCut = false, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(copyIn.id, NotePlace.Container(plain), isCut = false, copySuffix = "(copie)", exits = app.vault.passesOut()))
         val copyOut = app.repository.getNotesDirectlyInContainerFlow(plain).first().single { it.title == "Claire (copie) (copie)" }
         assertNotEquals(copyIn.uuid, copyOut.uuid)
         assertNull(checkNotNull(app.row(copyOut.id)).sealedHead)
@@ -204,14 +205,14 @@ class BorderTest {
             BorderCrossing.Crosses(0, 2, null),
             app.repository.crossingOf(RowsPaste(listOf(PastedRow.Folder(folderId)), true, null, first)),
         )
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = first))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = first, exits = app.vault.passesOut()))
         assertEquals(folderUuid, checkNotNull(app.database.sealedDao().folder(folderId)).uuid)
         assertNotNull(checkNotNull(app.row(trashed)).sealedHead, "a note of the Corbeille follows its folder sealed")
         assertEquals(listOf("Dossier $marker"), app.liveTree().containers.single { it.container.id == first }.folders.map { it.folder.name })
         app.checkpoint()
         assertEquals(emptyList(), app.filesHolding(marker))
 
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = second))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = second, exits = app.vault.passesOut()))
         assertFalse(sealedFile(app, firstUuid, stored).exists())
         assertContentEquals(bytes, bytesOf(app, stored, secondUuid))
         assertEquals("texte $marker\n![p]($stored)\n", app.repository.getNoteById(live).first()?.content)
@@ -239,7 +240,7 @@ class BorderTest {
 
         var rows = 0
         checkNotNull(app.repository.border).step = { if (it == "row" && ++rows == 2) throw IllegalStateException("a failure in the middle") }
-        runCatching { app.repository.pasteAcross(paste, "(copie)") }.also { assertTrue(it.isFailure) }
+        runCatching { app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()) }.also { assertTrue(it.isFailure) }
         checkNotNull(app.repository.border).step = {}
         assertEquals(plain, checkNotNull(app.row(one)).containerId)
         assertEquals("texte un $marker\n![a]($stored)\n", checkNotNull(app.row(one)).content)
@@ -251,10 +252,10 @@ class BorderTest {
         // A row gone in the middle: none of the others moves either
         app.repository.deleteNote(two)
         val gone = RowsPaste(listOf(PastedRow.Note(one), PastedRow.Note(two)), true, NotePlace.Container(containerId), null)
-        assertEquals(PasteOutcome.SourceGone, app.repository.pasteAcross(gone, "(copie)"))
+        assertEquals(PasteOutcome.SourceGone, app.repository.pasteAcross(gone, "(copie)", exits = app.vault.passesOut()))
         assertEquals(plain, checkNotNull(app.row(one)).containerId)
 
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(paste, "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()))
         assertEquals(containerId, checkNotNull(app.row(one)).containerId)
         assertEquals(containerId, checkNotNull(app.database.sealedDao().folder(folderId)).containerId)
         assertEquals("Dedans", app.repository.getNoteById(inside).first()?.title)
@@ -276,7 +277,7 @@ class BorderTest {
             listOf(PastedRow.Note(moved)), true, NotePlace.Container(containerId), null,
             com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour(second, isAfter = false),
         )
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(drop, "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(drop, "(copie)", exits = app.vault.passesOut()))
         val branch = app.liveTree().containers.single { it.container.id == containerId }
         assertEquals(listOf("Première", "Venue", "Seconde"), branch.notes.map { it.title })
         assertNotNull(checkNotNull(app.row(moved)).sealedHead)
@@ -328,12 +329,12 @@ class BorderTest {
         app.vault.lock(containerId)
         val paste = RowsPaste(listOf(PastedRow.Note(noteId)), true, NotePlace.Container(containerId), null)
         assertEquals(BorderCrossing.Locked(coffre), app.repository.crossingOf(paste))
-        assertEquals(PasteOutcome.Locked, app.repository.pasteAcross(paste, "(copie)"))
+        assertEquals(PasteOutcome.Locked, app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()))
         assertEquals(plain, checkNotNull(app.row(noteId)).containerId)
 
         app.unlock(containerId)
         app.database.driveDao().upsertConflict(DriveConflictEntity(uuidOf(noteId), "Claire", "ici", false, 0, "drive-1", "r2", "Claire", "là", "c", false, 0))
-        assertEquals(PasteOutcome.ConflictsFirst, app.repository.pasteAcross(paste, "(copie)"))
+        assertEquals(PasteOutcome.ConflictsFirst, app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()))
         assertEquals(plain, checkNotNull(app.row(noteId)).containerId)
     }
 }

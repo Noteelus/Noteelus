@@ -155,7 +155,7 @@ class NoteFilesReviewTest {
         val container = app.container("Coffre")
         app.encrypt(container)
         app.vault.filesDone(uuidOf(container))
-        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(note, NotePlace.Container(container), isCut = false, copySuffix = "(copie)"))
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(note, NotePlace.Container(container), isCut = false, copySuffix = "(copie)", exits = app.vault.passesOut()))
         assertEquals(setOf(uuidPartOf(x)), sealedFiles(container))
         type(note, "sans photo")
         app.session.openNote(app.note(NotePlace.Container(plain), "Autre", "rien"))
