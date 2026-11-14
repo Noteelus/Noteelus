@@ -294,8 +294,8 @@ internal class SealedDrivePass(
         // (its folder is plain on Drive and its row is not an old plain file: the sealed pass leaves
         // it), so that a folder's kind changed on Drive by someone who can write the account never
         // opens it here, nor sends its notes in clear
-        if (!crossings.isApprovedWhole(container, folder.id)) {
-            crossings.awaitThePasswordForAll(container, dao.notesOfContainer(container.id).filter { !it.waitsForSeal }.map { it.uuid }, folder.id)
+        if (!crossings.isApprovedWhole(container, folder)) {
+            crossings.awaitThePasswordForAll(container, dao.notesOfContainer(container.id).filter { !it.waitsForSeal }.map { it.uuid }, folder)
             return
         }
         val rows = dao.sealedSyncRows(container.uuid).associateBy { it.kind to it.uuid }

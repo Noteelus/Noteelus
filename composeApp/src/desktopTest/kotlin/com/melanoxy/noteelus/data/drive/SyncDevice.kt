@@ -89,7 +89,7 @@ class SyncDevice(
         val vault = vault ?: return emptyList()
         return sync.takenOutEverywhere.mapNotNull { taken ->
             val pass = vault.passToLeave(taken.container.id, password.toCharArray()).pass ?: return@mapNotNull null
-            if (sync.followOut(taken.container.uuid, pass)) taken.container.name else null
+            if (sync.followOut(taken, pass)) taken.container.name else null
         }
     }
 
@@ -135,6 +135,16 @@ class SyncDevice(
     suspend fun folders(): List<FolderEntity> = dao.allFolders().sortedBy { it.id }
 
     suspend fun conflicts(): List<DriveConflict> = sync.conflicts.first()
+
+    private val fakeDrive = drive
+
+    // The app quit and launched again: what this device holds on disk (its database, its files) and
+    // nothing of what it held in memory (the vault's keys, Drive's approvals). The old one is not
+    // closed: its database is the new one's
+    fun restarted(): SyncDevice {
+        scope.cancel()
+        return SyncDevice(fakeDrive, database = database, auth = auth, storage = storage).also { it.exits = exits }
+    }
 
     override fun close() {
         scope.cancel()

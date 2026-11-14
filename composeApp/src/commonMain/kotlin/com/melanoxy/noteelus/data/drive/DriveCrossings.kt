@@ -49,9 +49,15 @@ private val NoteEntity.here: NotePlace get() = folderId?.let { NotePlace.Folder(
 // stays where it is, out of both passes, until the unlock. A folder crosses with all its notes in one
 // write, or waits with them
 // What waits here for a container's password, taken out of it on another device: the notes (those of
-// a folder taken out too), and by uuid the Drive file each crossing goes to. isWhole: the encryption
-// of the whole container was removed elsewhere
+// a folder taken out too), and by uuid the Drive file each crossing goes to, as it was seen (its id,
+// its revision and its version: stampOf). isWhole: the encryption of the whole container was removed
+// elsewhere
 class TakenOut(val notes: Set<String> = emptySet(), val files: Map<String, String> = emptyMap(), val isWhole: Boolean = false)
+
+// A Drive file as a question showed it: another content, name, place or property since is another
+// file to the owner's yes (the review of the password at the exit: a yes bound to the id alone let
+// someone who writes the account change the text between the yes and the sync that takes it)
+internal fun stampOf(file: DriveFile): String = "${file.id}@${file.revision}@${file.version}"
 
 internal class DriveCrossings(
     private val drive: DriveClient,
@@ -111,28 +117,38 @@ internal class DriveCrossings(
     val takenOut = kotlinx.coroutines.flow.MutableStateFlow<Map<String, TakenOut>>(emptyMap())
 
     // What the owner said yes to, with the password: by uuid, the plain file Drive held when he was
-    // asked. Another file since (made again, forged after) asks again
+    // asked, as the question showed it (stampOf). Another file since (made again, forged after), or
+    // the same file changed since (its text rewritten between the yes and the sync), asks again
     private val approved = mutableMapOf<String, String>()
 
-    // The password was typed here for what waits of this container: followed at the next pass
-    fun approve(containerUuid: String) {
+    // The password was typed here for what waits of this container, as the question showed it
+    // (shown: TakenOut.files of then): followed at the next pass. What the question did not show, or
+    // what changed since, waits and is asked again
+    fun approve(containerUuid: String, shown: Map<String, String>) {
         val waiting = takenOut.value[containerUuid] ?: return
-        approved += waiting.files
+        approved += shown.filter { (uuid, stamp) -> waiting.files[uuid] == stamp }
     }
 
-    private fun isApproved(uuid: String, seen: Seen): Boolean = approved[uuid] == seen.file.id
+    private fun isApproved(uuid: String, seen: Seen): Boolean = approved[uuid] == stampOf(seen.file)
 
-    private suspend fun awaitThePassword(from: ContainerEntity, uuid: String, seen: Seen, notes: Collection<String>) {
+    // A folder: its own file and the plain file of each of its notes Drive holds in clear, as shown
+    private fun isApprovedFolder(uuid: String, seen: Seen, notes: List<NoteEntity>): Boolean =
+        isApproved(uuid, seen) && plainSidesOf(notes).all { (note, stamp) -> approved[note] == stamp }
+
+    private fun plainSidesOf(notes: List<NoteEntity>): Map<String, String> =
+        notes.mapNotNull { note -> this.notes[note.uuid]?.takeIf { it.containerUuid == null }?.let { note.uuid to stampOf(it.file) } }.toMap()
+
+    private suspend fun awaitThePassword(from: ContainerEntity, uuid: String, seen: Seen, notes: Collection<String>, alsoShown: Map<String, String> = emptyMap()) {
         val was = waitingForThePassword[from.uuid] ?: TakenOut()
-        waitingForThePassword[from.uuid] = TakenOut(was.notes + notes, was.files + (uuid to seen.file.id), was.isWhole)
+        waitingForThePassword[from.uuid] = TakenOut(was.notes + notes, was.files + alsoShown + (uuid to stampOf(seen.file)), was.isWhole)
     }
 
     // The encryption of a whole container removed elsewhere: followed only with its password too
-    internal fun awaitThePasswordForAll(container: ContainerEntity, notes: Collection<String>, folderFileId: String) {
-        waitingForThePassword[container.uuid] = TakenOut(notes.toSet(), mapOf(container.uuid to folderFileId), isWhole = true)
+    internal fun awaitThePasswordForAll(container: ContainerEntity, notes: Collection<String>, folder: DriveFile) {
+        waitingForThePassword[container.uuid] = TakenOut(notes.toSet(), mapOf(container.uuid to stampOf(folder)), isWhole = true)
     }
 
-    internal fun isApprovedWhole(container: ContainerEntity, folderFileId: String): Boolean = approved[container.uuid] == folderFileId
+    internal fun isApprovedWhole(container: ContainerEntity, folder: DriveFile): Boolean = approved[container.uuid] == stampOf(folder)
 
     internal fun followed(uuid: String) {
         approved -= uuid
@@ -567,11 +583,11 @@ internal class DriveCrossings(
         return when {
             from == null && to != null -> folderIn(local, notes, seen)
             // Out, with all its notes: only once the password was typed here for it, as a note's
-            from != null && to == null -> if (!isApproved(local.uuid, seen)) {
-                awaitThePassword(from, local.uuid, seen, notes.map { it.uuid })
+            from != null && to == null -> if (!isApprovedFolder(local.uuid, seen, notes)) {
+                awaitThePassword(from, local.uuid, seen, notes.map { it.uuid }, plainSidesOf(notes))
                 false
             } else {
-                folderOut(local, from, notes, seen, tree).also { if (it) followed(local.uuid) }
+                folderOut(local, from, notes, seen, tree).also { if (it) (notes.map { n -> n.uuid } + local.uuid).forEach { u -> followed(u) } }
             }
             from != null && to != null -> folderBetween(local, from, notes, seen)
             else -> false

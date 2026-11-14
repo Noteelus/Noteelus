@@ -82,7 +82,7 @@ class DriveSyncService(
         val found = sealed?.crossings?.takenOut?.value.orEmpty()
         takenOutAll = if (found.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in found }.sortedBy { it.position }.map { container ->
             val waiting = found.getValue(container.uuid)
-            TakenOutElsewhere(container, waiting.notes.size, waiting.isWhole)
+            TakenOutElsewhere(container, waiting.notes.size, waiting.isWhole, waiting.files)
         }
         showTakenOut()
     }
@@ -95,11 +95,12 @@ class DriveSyncService(
         takenOutOpen.value = takenOutAll.filter { it.container.uuid in open }
     }
 
-    override suspend fun followOut(containerUuid: String, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean {
+    override suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean {
         val vault = vault ?: return false
         val crossings = sealed?.crossings ?: return false
+        val containerUuid = taken.container.uuid
         if (containerUuid !in vault.spend(listOf(pass))) return false
-        withContext(context) { oneAtATime.withLock { crossings.approve(containerUuid) } }
+        withContext(context) { oneAtATime.withLock { crossings.approve(containerUuid, taken.shown) } }
         syncNow()
         return true
     }
