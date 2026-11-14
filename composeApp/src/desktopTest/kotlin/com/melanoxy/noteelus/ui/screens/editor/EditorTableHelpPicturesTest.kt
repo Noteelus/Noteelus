@@ -203,7 +203,8 @@ class EditorTableHelpPicturesTest {
             // Desktop edge '+' marks (pointer hovers Column + so it lights up alongside Row +)
             scene(880, 460, theme, isTouch = false).use { screen ->
                 openIn(screen, note.indexOf("Budget du voyage") + 4)
-                val headerPt = pointAtNoteOffset(screen, headerMid)
+                // Over the header's last column, where the pointer asks for the mark for a column
+                val headerPt = pointAtNoteOffset(screen, note.indexOf("| Note") + 3)
                 screen.hoverAt(headerPt.x, headerPt.y)
                 app.waitUntil("desktop + marks appear") {
                     screen.clockMillis += 100
