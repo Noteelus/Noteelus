@@ -37,7 +37,7 @@ fun NoteeIconWithShadow(
 
         Icon(
             imageVector = imageVector,
-            contentDescription = "iconShadow",
+            contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()
                 .offset(x = 2.dp, y = 0.dp),
@@ -46,7 +46,7 @@ fun NoteeIconWithShadow(
 
         Icon(
             imageVector = imageVector,
-            contentDescription = "icon",
+            contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             tint = tint
         )

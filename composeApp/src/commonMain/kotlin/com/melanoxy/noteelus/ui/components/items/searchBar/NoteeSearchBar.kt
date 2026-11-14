@@ -48,6 +48,9 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_search_clear
+import noteelus.composeapp.generated.resources.searchbar_search_hint
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -96,7 +99,7 @@ fun NoteeSearchBar(
 
             Icon(
                 imageVector = it,
-                contentDescription = "Search",
+                contentDescription = stringResource(Res.string.searchbar_search_hint),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.clickable{
                     isSearchOptionExpanded  = true
@@ -192,7 +195,7 @@ fun NoteeSearchBar(
 
                 Icon(
                     imageVector = Icons.Default.Clear,
-                    contentDescription = "Clear search",
+                    contentDescription = stringResource(Res.string.a11y_search_clear),
                     tint = MaterialTheme.colorScheme.surfaceTint,
                     modifier = Modifier.size(16.dp)
                 )

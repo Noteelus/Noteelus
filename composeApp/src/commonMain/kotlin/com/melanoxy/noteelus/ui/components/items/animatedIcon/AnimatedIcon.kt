@@ -25,6 +25,7 @@ import io.github.alexzhirkevich.compottie.rememberLottieComposition
 import io.github.alexzhirkevich.compottie.rememberLottiePainter
 import noteelus.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable
@@ -64,7 +65,7 @@ fun AnimatedIcon(
             composition = composition,
             progress = { progress }
         ),
-        contentDescription = animatedIconAnimation.name,
+        contentDescription = stringResource(animatedIconAnimation.label),
         modifier = modifier
             .pointerHoverIcon(PointerIcon.Hand)
             .then(

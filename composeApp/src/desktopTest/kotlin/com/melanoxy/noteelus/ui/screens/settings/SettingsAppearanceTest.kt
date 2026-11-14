@@ -16,6 +16,7 @@ import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 // Réglages' Langue, Thème, Fond sombre and Couleur d'accent each store what is clicked
 class SettingsAppearanceTest {
@@ -72,6 +73,37 @@ class SettingsAppearanceTest {
             screen.tap(text("English"))
             app.waitUntil("English is stored") { preferences.userPreferencesFlow.first().language == AppLanguage.English }
             preferences.setLanguage(AppLanguage.System)
+        }
+    }
+
+    // « Animer les GIF »: the line under it says the state the switch is in, not one position's
+    // rule. On, it read « Désactivé, … » (the Pixel pass, 14 November)
+    @Test
+    fun theLineUnderAnimerLesGifSaysTheStateItIsIn() = runBlocking<Unit> {
+        val preferences = app.userPreferencesRepository
+        val on = "Activé, un GIF s'anime dans la note"
+        val off = "Désactivé, un GIF montre sa première image"
+        TestScene {
+            NoteeTheme {
+                SettingsScreen(
+                    onClose = {},
+                    userPreferencesRepository = preferences,
+                    noteRepository = app.noteRepository,
+                    sharedComponentViewModel = app.sharedComponentViewModel,
+                    fileStorageManager = app.fileStorageManager,
+                )
+            }
+        }.use { screen ->
+            preferences.setAnimateGifs(true)
+            app.settle()
+            screen.scrollIntoView(text("Animer les GIF"))
+            app.waitUntil("the line of the switch on") { screen.allBoundsOf(text(on)).isNotEmpty() }
+            assertTrue(screen.allBoundsOf(text(off)).isEmpty(), "a switch that is on says it is off")
+
+            preferences.setAnimateGifs(false)
+            app.waitUntil("the line of the switch off") { screen.allBoundsOf(text(off)).isNotEmpty() }
+            assertTrue(screen.allBoundsOf(text(on)).isEmpty(), "a switch that is off says it is on")
+            preferences.setAnimateGifs(true)
         }
     }
 }

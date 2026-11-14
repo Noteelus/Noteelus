@@ -27,6 +27,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_photo_save
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PhotoItem(
@@ -93,7 +96,7 @@ fun PhotoItem(
                     Icon(
                         Icons.Default.Check,
                         modifier = Modifier.size(22.dp),
-                        contentDescription = "Save",
+                        contentDescription = stringResource(Res.string.a11y_photo_save),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
