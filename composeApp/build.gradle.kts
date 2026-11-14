@@ -177,6 +177,10 @@ tasks.named<Test>("desktopTest") {
     // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).
     // An app a test starts in a JVM of its own is given the three on its command line (AppQuitTest)
     systemProperty("noteelus.keystore", "memory")
+    // The zip reader's fuzzing at its big count (-PzipFuzz=4000) and the timing of a 200 MB import
+    // (-PzipTiming=200), both left out of the suite's own run (the check of K6)
+    providers.gradleProperty("zipFuzz").orNull?.let { systemProperty("noteelus.zipFuzz", it) }
+    providers.gradleProperty("zipTiming").orNull?.let { systemProperty("noteelus.zipTiming", it) }
 }
 
 room3 {
