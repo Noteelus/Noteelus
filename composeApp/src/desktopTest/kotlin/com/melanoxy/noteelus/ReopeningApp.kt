@@ -26,21 +26,23 @@ import kotlin.system.exitProcess
 //   close : the window's red button, as the user clicks it
 //   exit  : System.exit at once, off the Swing main thread, as Cmd+Q and the Dock's Quit do
 //   wait  : it says READY and waits for the test to kill it
-// Arguments: the mode to go to (or -), then the way to end. The mode goes with its window's place
-// and size, and Avancé with its explorer open and its split moved
+// Arguments: the mode to go to (or -), then the way to end, then « asis » to go to the mode as the
+// orange button does, the window left alone. Else the mode goes with its window's place and size,
+// and Avancé with its explorer open and its split moved
 object ReopeningApp {
 
     @JvmStatic
     fun main(args: Array<String>) {
         try {
-            run(LayoutMode.entries.firstOrNull { it.name == args[0] }, args[1])
+            run(LayoutMode.entries.firstOrNull { it.name == args[0] }, args[1], asIs = args.getOrNull(2) == "asis")
         } catch (throwable: Throwable) {
             throwable.printStackTrace()
             exitProcess(3)
         }
     }
 
-    // What each mode is left with, which the next launch must find
+    // What each mode is left with, which the next launch must find. Avancé and the pane alone are one
+    // window: of the two, the one set last is the one kept, so a test never sets both
     fun boundsFor(mode: LayoutMode) = when (mode) {
         LayoutMode.Minimal -> WindowBounds(140, 120, 520, 640)
         LayoutMode.Advanced -> WindowBounds(90, 100, 1000, 700)
@@ -48,7 +50,7 @@ object ReopeningApp {
     }
     const val ADVANCED_SPLIT = 0.6f
 
-    private fun run(goTo: LayoutMode?, quit: String) {
+    private fun run(goTo: LayoutMode?, quit: String, asIs: Boolean) {
         check(System.getProperty(DRIVE_SWITCH) == "off" && System.getProperty(KEY_STORE_SWITCH) == "memory" &&
             System.getProperty(LOCK_STORE_SWITCH) == "memory") {
             "Started without -D$DRIVE_SWITCH=off -D$KEY_STORE_SWITCH=memory -D$LOCK_STORE_SWITCH=memory"
@@ -86,11 +88,18 @@ object ReopeningApp {
                     noteeManager.setSplitPosition(ADVANCED_SPLIT)
                 }
             }
-            // The mode's window once the switch has settled, as the user would drag it
-            Thread.sleep(300)
-            val wanted = boundsFor(goTo)
-            SwingUtilities.invokeAndWait { window.setBounds(wanted.x, wanted.y, wanted.width, wanted.height) }
-            waitUntil("the window of $goTo is followed") { noteeManager.windowBoundsStateFlow.value[goTo] == wanted }
+            if (asIs) {
+                // Only the switch, as the orange button makes it: the window is as it was
+                Thread.sleep(600)
+                val now = window.bounds
+                println("SWITCHED window=${now.x},${now.y},${now.width},${now.height}")
+            } else {
+                // The mode's window once the switch has settled, as the user would drag it
+                Thread.sleep(300)
+                val wanted = boundsFor(goTo)
+                SwingUtilities.invokeAndWait { window.setBounds(wanted.x, wanted.y, wanted.width, wanted.height) }
+                waitUntil("the window of $goTo is followed") { noteeManager.keptWindowOf(goTo) == wanted }
+            }
             println("LEFT mode=$goTo")
         }
 

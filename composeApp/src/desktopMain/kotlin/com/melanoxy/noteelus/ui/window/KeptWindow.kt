@@ -13,6 +13,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
+import com.melanoxy.noteelus.data.local.domain.model.windowKey
 import com.melanoxy.noteelus.data.services.NoteeManager
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
@@ -72,8 +73,10 @@ fun screenBounds(): List<Rectangle> =
     if (GraphicsEnvironment.isHeadless()) emptyList()
     else GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }
 
-// Each mode has its window: the one it is in follows the user's moves and resizes, and a switch to
-// another mode takes the size and place that mode was left at. Full screen and a maximised window
+// There are two windows: Avancé's, which the pane alone shares (it is Avancé without the editor, and
+// a switch between them never moves nor resizes the window: the owner, 14 November), and Minimal's,
+// the compact layout's own. The one in use follows the user's moves and resizes; a switch to the other
+// takes the size and place that one was left at, if it has one. Full screen and a maximised window
 // are the system's, never kept
 @Composable
 fun KeepTheWindow(
@@ -82,10 +85,13 @@ fun KeepTheWindow(
     screens: () -> List<Rectangle> = ::screenBounds, // a test gives its own
 ) {
     val mode by noteeManager.layoutModeStateFlow.collectAsState()
-    // The first mode's window is the one the window opened with
+    // Keyed by the window, not the mode: from Avancé to the pane alone and back nothing restarts here,
+    // so nothing can touch the window
+    val window = mode.windowKey
+    // The first window is the one the window opened with
     val hasStarted = remember { AtomicBoolean(false) }
-    LaunchedEffect(mode) {
-        val kept = noteeManager.windowBoundsStateFlow.value[mode]
+    LaunchedEffect(window) {
+        val kept = noteeManager.keptWindowOf(window)
         if (hasStarted.getAndSet(true) && kept != null && windowState.placement == WindowPlacement.Floating) {
             val place = placeOnScreens(kept, screens())
             windowState.size = place.size
@@ -95,7 +101,7 @@ fun KeepTheWindow(
             .collect { (placement, position, size) ->
                 if (placement == WindowPlacement.Floating && position is WindowPosition.Absolute && size.isSpecified) {
                     noteeManager.keepWindowBounds(
-                        mode,
+                        window,
                         WindowBounds(
                             x = position.x.value.roundToInt(),
                             y = position.y.value.roundToInt(),
