@@ -140,14 +140,15 @@ class ImportHtmlTest {
         assertEquals(1, doc.pictures.size)
         assertEquals("pixel.png", doc.pictures[0].name)
 
-        val text = doc.text { "att_$it.png" }
-        assertTrue((doc.losses[ImportLoss.MergedCells] ?: 0) >= 1)
-        assertTrue((doc.losses[ImportLoss.NestedTables] ?: 0) >= 1)
-        assertTrue((doc.losses[ImportLoss.PicturesNotKept] ?: 0) >= 1)
-        assertTrue((doc.losses[ImportLoss.RemotePictures] ?: 0) >= 1)
-        assertTrue((doc.losses[ImportLoss.LinksNotKept] ?: 0) >= 1)
-        assertTrue((doc.losses[ImportLoss.ActiveContent] ?: 0) >= 2)
-        assertTrue((doc.losses[ImportLoss.Drawings] ?: 0) >= 1)
+        val rendered = doc.render { "att_$it.png" }
+        val text = rendered.text
+        assertTrue((rendered.losses[ImportLoss.MergedCells] ?: 0) >= 1)
+        assertTrue((rendered.losses[ImportLoss.NestedTables] ?: 0) >= 1)
+        assertTrue((rendered.losses[ImportLoss.PicturesNotKept] ?: 0) >= 1)
+        assertTrue((rendered.losses[ImportLoss.RemotePictures] ?: 0) >= 1)
+        assertTrue((rendered.losses[ImportLoss.LinksNotKept] ?: 0) >= 1)
+        assertTrue((rendered.losses[ImportLoss.ActiveContent] ?: 0) >= 2)
+        assertTrue((rendered.losses[ImportLoss.Drawings] ?: 0) >= 1)
 
         val blocks = parseNoteeBlocks(text).filterNot { it is NoteeBlock.Blank }
         val list = assertIs<NoteeBlock.ItemList>(blocks[1])
@@ -211,7 +212,8 @@ class ImportHtmlTest {
         val doc = assertIs<ImportedNote>(readImportedFile(html, "courses.textutil.html")).document
 
         assertEquals("Courses de la semaine", doc.title)
-        val text = doc.text { "p$it.png" }
+        val rendered = doc.render { "p$it.png" }
+        val text = rendered.text
         assertEquals(extractOracleWords(oracle), extractNoteShownWords(text))
 
         val blocks = parseNoteeBlocks(text).filterNot { it is NoteeBlock.Blank }
@@ -221,7 +223,7 @@ class ImportHtmlTest {
             listOf(NoteeTableAlignment.None, NoteeTableAlignment.Center, NoteeTableAlignment.Right),
             tables[0].columns.map { it.alignment },
         )
-        assertEquals(1, doc.losses[ImportLoss.StylesNotKept]) // mailto: cannot be parsed as a link by NoteeInline.
+        assertEquals(1, rendered.losses[ImportLoss.LinksNotKept]) // mailto: is not parsed as a link by NoteeInline.
     }
 
     @Test
@@ -248,9 +250,96 @@ class ImportHtmlTest {
         val oracle = readFixture("/import/oracle/lettre.textutil.html.txt").decodeToString()
         val doc = assertIs<ImportedNote>(readImportedFile(html, "lettre.textutil.html")).document
 
-        val text = doc.text { "p$it.png" }
-        assertEquals(extractOracleWords(oracle), extractNoteShownWords(text))
+        val rendered = doc.render { "p$it.png" }
+        assertEquals(extractOracleWords(oracle), extractNoteShownWords(rendered.text))
         assertTrue(doc.pictures.isEmpty())
-        assertEquals(1, doc.losses[ImportLoss.PicturesNotKept])
+        assertEquals(1, rendered.losses[ImportLoss.PicturesNotKept])
+    }
+
+    @Test
+    fun exactOutputOfRealHtmlFixturesAndEmptyHtmlRefusal() {
+        val lettreDoc = assertIs<ImportedNote>(readImportedFile(readFixture("/import/lettre.textutil.html"), "lettre.html")).document
+        assertEquals(null, lettreDoc.title)
+        assertTrue(lettreDoc.pictures.isEmpty())
+        val lettreRendered = lettreDoc.render { "pic$it.png" }
+        assertEquals(mapOf(ImportLoss.PicturesNotKept to 1), lettreRendered.losses)
+        assertEquals(
+            """
+            Madame, Monsieur,
+
+            Je vous écris au sujet du stationnement de la rue des Lilas, où plusieurs véhicules gênent chaque matin le passage des bus scolaires. Les enfants, les parents et les conducteurs perdent un temps précieux.
+
+            Pourriez-vous étudier une solution ?
+            Je reste disponible pour en discuter,
+            cordialement.
+
+            **Camille Martin**
+            12, rue des Lilas
+            """.trimIndent(),
+            lettreRendered.text,
+        )
+
+        val memoDoc = assertIs<ImportedNote>(readImportedFile(readFixture("/import/memo.textutil.html"), "memo.html")).document
+        assertEquals("Release notes", memoDoc.title)
+        assertTrue(memoDoc.pictures.isEmpty())
+        val memoRendered = memoDoc.render { "pic$it.png" }
+        assertEquals(emptyMap(), memoRendered.losses)
+        assertEquals(
+            listOf(
+                "# Release notes",
+                "## Highlights",
+                "This release adds ***faster sync*** and a new :u[import] option. Read the [full changelog](https://example.com/changes).",
+                "### Install",
+                "```\n./install.sh --fast\necho \"done\"\n```",
+                "Use the `--fast` flag.",
+                "- Faster start\n- Fewer crashes",
+                "> Quote of the day.\n>\n> Second line of the quote.",
+            ).joinToString("\n\n"),
+            memoRendered.text,
+        )
+
+        val rapportDoc = assertIs<ImportedNote>(readImportedFile(readFixture("/import/rapport.textutil.html"), "rapport.html")).document
+        assertEquals("Rapport de voyage", rapportDoc.title)
+        assertTrue(rapportDoc.pictures.isEmpty())
+        val rapportRendered = rapportDoc.render { "pic$it.png" }
+        assertEquals(mapOf(ImportLoss.PicturesNotKept to 1), rapportRendered.losses)
+        assertEquals(
+            listOf(
+                "# Rapport de voyage",
+                "Un séjour de trois jours à **Lisbonne**, *très ensoleillé*, avec une visite « guidée » du quartier de l’Alfama et un dîner :u[tardif] près du fleuve. Le prix a été ~~trop élevé~~ finalement raisonnable.",
+                "## Les étapes",
+                "- Arrivée à l’aéroport\n  - Navette vers le centre\n  - Dépôt des valises\n- Visite du château\n- Soirée fado",
+                "1. Réserver les billets\n2. Prévoir **des chaussures** confortables\n3. Garder la [carte de la ville](https://example.com/lisbonne)",
+                "### Le budget",
+                "| Poste | Montant | Note |\n| --- | ---: | --- |\n| Hôtel | 240 € | 3 nuits |\n| Repas | 95 € | *sans l’apéritif* |\n| Transports | 38 € | métro et tram |",
+                "> « On ne visite pas Lisbonne, on y flâne. »",
+                ":hl[Un passage surligné] puis :red[du texte rouge] et :blue[du texte bleu].",
+                "Ligne un\nLigne deux après un saut de ligne.",
+                "Un très long paragraphe pour vérifier que rien n’est coupé en route : Lisbonne s’étend sur sept collines, et chacune a son belvédère, son café, ses escaliers étroits, ses fils à linge tendus d’une fenêtre à l’autre, ses tramways jaunes qui grincent dans les virages, ses azulejos bleus et blancs qui racontent des batailles, des saints et des poissons. Au bout de la journée, on redescend vers le Tage, les jambes lourdes, avec dans le sac une boîte de pastéis de nata encore tièdes.",
+            ).joinToString("\n\n"),
+            rapportRendered.text,
+        )
+
+        val coursesDoc = assertIs<ImportedNote>(readImportedFile(readFixture("/import/courses.textutil.html"), "courses.html")).document
+        assertEquals("Courses de la semaine", coursesDoc.title)
+        assertTrue(coursesDoc.pictures.isEmpty())
+        val coursesRendered = coursesDoc.render { "pic$it.png" }
+        assertEquals(mapOf(ImportLoss.LinksNotKept to 1), coursesRendered.losses)
+        assertEquals(
+            listOf(
+                "# Courses de la semaine",
+                "Penser à l’essentiel : 2\\*3 = 6 et un tarif de 5 \\$ le kilo, soit environ 10 \\| 12 euros.",
+                "\\# ceci n’est pas un titre, et :: pas une directive non plus.",
+                "## Marché",
+                "1. Fruits\n  1. Pommes\n  2. Poires\n2. Légumes\n3. Fromages",
+                "- Pain complet\n- Œufs frais",
+                "| Article | Qté | Prix |\n| --- | :---: | ---: |\n| Pâtes | 2 | 1,20 |\n| Café **moulu** | 1 | 4,80 |",
+                "Le tableau ci-dessus donne les prix de info@example.org et de https\\://example.org/prix pour la semaine.",
+            ).joinToString("\n\n"),
+            coursesRendered.text,
+        )
+
+        val emptyHtml = "<html><body><p>   </p></body></html>".encodeToByteArray()
+        assertEquals(ImportRefusal.Empty, assertIs<ImportRefused>(readImportedFile(emptyHtml, "empty.html")).why)
     }
 }

@@ -20,13 +20,6 @@ private val HTML_BLOCK_AUTOCLOSE_ON_P = setOf(
 
 private val HTML_HEADING_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
-private val MONOSPACE_FONT_KEYWORDS = listOf(
-    "courier", "menlo", "monaco", "consolas", "monospace",
-    "dejavu sans mono", "liberation mono", "fira code", "jetbrains mono",
-    "sf mono", "andale mono", "lucida console", "ubuntu mono",
-    "source code pro", "roboto mono", "inconsolata",
-)
-
 // Decodes HTML bytes honoring BOM or declared <meta charset=...>, with UTF-8 -> Windows-1252 fallback.
 internal fun decodeHtmlBytes(bytes: ByteArray): String? {
     if (bytes.isEmpty()) return ""
@@ -580,15 +573,14 @@ private fun parseCssDeclarations(body: String): CssDecls {
             }
 
             "font-family" -> {
-                val lower = value.lowercase()
-                decls.mono = MONOSPACE_FONT_KEYWORDS.any { it in lower }
+                decls.mono = isMonospaceFamily(value)
             }
 
             "font" -> {
                 val lower = value.lowercase()
                 if (CSS_FONT_BOLD_REGEX.containsMatchIn(lower)) decls.bold = true
                 if (CSS_FONT_ITALIC_REGEX.containsMatchIn(lower)) decls.italic = true
-                decls.mono = MONOSPACE_FONT_KEYWORDS.any { it in lower }
+                decls.mono = isMonospaceFamily(lower)
             }
 
             "color" -> {
@@ -849,19 +841,14 @@ private class HtmlConverter(
 
     private fun classifyHref(rawHref: String): String? {
         val href = rawHref.trim()
-        if (href.isEmpty() || href.startsWith("#")) return null
+        if (href.isEmpty()) return null
         val lower = href.lowercase()
-        return when {
-            lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("mailto:") -> href
-            lower.startsWith("javascript:") || lower.startsWith("vbscript:") -> {
-                losses.add(ImportLoss.ActiveContent)
-                null
-            }
-
-            else -> {
-                losses.add(ImportLoss.LinksNotKept)
-                null
-            }
+        return if (lower.startsWith("javascript:") || lower.startsWith("vbscript:")) {
+            losses.add(ImportLoss.ActiveContent)
+            null
+        } else {
+            // Leave destination filtering (#anchors, mailto:, ftp:) to the writer so link marks are stripped uniformly.
+            href
         }
     }
 

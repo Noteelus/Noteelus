@@ -98,15 +98,47 @@ class ImportFuzzTest {
         assertEquals(ImportRefusal.OldWord, assertIs<ImportRefused>(readImportedFile(oldWord, "renamed.html")).why)
 
         val rtfBytes = readFixture("/import/courses.rtf")
-        assertEquals(ImportRefusal.NotYet, assertIs<ImportRefused>(readImportedFile(rtfBytes, "renamed.txt")).why)
+        val rtfDoc = assertIs<ImportedNote>(readImportedFile(rtfBytes, "renamed.txt")).document
+        assertEquals(
+            assertIs<ImportedNote>(readImportedFile(rtfBytes, "courses.rtf")).document.text { "p$it.png" },
+            rtfDoc.text { "p$it.png" },
+        )
 
         val docxBytes = readFixture("/import/courses.docx")
-        assertEquals(ImportRefusal.NotYet, assertIs<ImportRefused>(readImportedFile(docxBytes, "renamed.html")).why)
+        val docxDoc = assertIs<ImportedNote>(readImportedFile(docxBytes, "renamed.html")).document
+        assertEquals(
+            assertIs<ImportedNote>(readImportedFile(docxBytes, "courses.docx")).document.text { "p$it.png" },
+            docxDoc.text { "p$it.png" },
+        )
 
         val odtBytes = readFixture("/import/courses.odt")
-        assertEquals(ImportRefusal.NotYet, assertIs<ImportRefused>(readImportedFile(odtBytes, "renamed.txt")).why)
+        val odtDoc = assertIs<ImportedNote>(readImportedFile(odtBytes, "renamed.txt")).document
+        assertEquals(
+            assertIs<ImportedNote>(readImportedFile(odtBytes, "courses.odt")).document.text { "p$it.png" },
+            odtDoc.text { "p$it.png" },
+        )
 
         val badZip = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4, 5)
         assertEquals(ImportRefusal.Unreadable, assertIs<ImportRefused>(readImportedFile(badZip, "broken.docx")).why)
+    }
+
+    @Test
+    fun malformedHtmlTagsWithStrayPunctuationFinishQuickly() {
+        val trickyCases = listOf(
+            "<html><body><a / b>texte</a></body></html>",
+            "<html><body><a = b>texte</a></body></html>",
+            "<html><body><a < b>texte</a></body></html>",
+            "<html><body><a \" b>texte</a></body></html>",
+            "<html><body><a ' b>texte</a></body></html>",
+            "<html><body><a / = < \" ' href=\"https://example.org\">lien</a></body></html>",
+            "<html><body><span style=\"color:red\" / = < ' \">ok</span></body></html>",
+        )
+        for (html in trickyCases) {
+            runBounded(1_000L) {
+                val doc = assertIs<ImportedNote>(readImportedFile(html.encodeToByteArray(), "tricky.html")).document
+                val text = doc.text { "p$it.png" }
+                assertTrue(text.isNotEmpty())
+            }
+        }
     }
 }

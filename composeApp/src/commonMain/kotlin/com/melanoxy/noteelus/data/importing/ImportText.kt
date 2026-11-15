@@ -42,6 +42,16 @@ internal fun decodeStrictUtf8OrNull(bytes: ByteArray, start: Int = 0): String? {
     return if (hasBinaryControlChar(decoded)) null else decoded
 }
 
+// Decodes a single Windows-1252 byte, falling back to Latin-1 for undefined 0x80..0x9F slots.
+internal fun windows1252ByteToChar(unsignedByte: Int): Char {
+    val u = unsignedByte and 0xFF
+    return when {
+        u < 0x80 -> u.toChar()
+        u <= 0x9F -> WINDOWS_1252_HIGH[u - 0x80].let { if (it == '\u0000') u.toChar() else it }
+        else -> u.toChar()
+    }
+}
+
 internal fun decodeWindows1252OrNull(bytes: ByteArray, start: Int = 0): String? {
     val sb = StringBuilder(bytes.size - start)
     for (i in start until bytes.size) {

@@ -44,7 +44,7 @@ private data class LineRenderResult(
 
 internal fun writeImportDocument(
     blocks: List<ImportBlock>,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
 ): WriteResult {
     val losses = LossCounter()
     val renderedBlocks = mutableListOf<String>()
@@ -79,7 +79,7 @@ internal fun writeImportDocument(
 // Expands an internal block into one or more Notee block strings (splitting inline pictures out as embed blocks).
 private fun expandBlock(
     block: ImportBlock,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
     losses: LossCounter,
 ): List<String> = when (block) {
     is ImportBlock.Heading -> buildList {
@@ -87,7 +87,7 @@ private fun expandBlock(
         val pictures = mutableListOf<InlinePiece.Picture>()
         val linePieces = mutableListOf<InlinePiece.Text>()
         for (piece in block.content) when (piece) {
-            is InlinePiece.Text -> linePieces += piece
+            is InlinePiece.Text -> linePieces += if (piece.style.bold) piece.copy(style = piece.style.copy(bold = false)) else piece
             InlinePiece.Break -> linePieces += InlinePiece.Text(" ", pieceBeforeStyle(linePieces))
             is InlinePiece.Picture -> pictures += piece
         }
@@ -95,7 +95,7 @@ private fun expandBlock(
         if (rendered.shownText.isNotEmpty()) {
             add("${"#".repeat(level)} ${rendered.text}")
         }
-        addEmbedGalleries(pictures, embedOf, this)
+        addEmbedGalleries(pictures, embedOf, this, losses)
     }
 
     is ImportBlock.Paragraph -> renderParagraphWithEmbeds(block.content, embedOf, losses)
@@ -116,7 +116,7 @@ private fun pieceBeforeStyle(pieces: List<InlinePiece.Text>): TextStyle =
 
 private fun renderParagraphWithEmbeds(
     content: List<InlinePiece>,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
     losses: LossCounter,
 ): List<String> {
     if (content.none { it is InlinePiece.Picture }) {
@@ -124,10 +124,10 @@ private fun renderParagraphWithEmbeds(
         return if (single.isEmpty()) emptyList() else listOf(single)
     }
 
-    // ReadNoteeEmbeds only accepts lines holding embeds alone, so prose and pictures split into separate blocks.
+    // ReadNoteeEmbeds only accepts lines holding embeds alone, so prose and stored pictures split into separate blocks.
     val out = mutableListOf<String>()
     val textRun = mutableListOf<InlinePiece>()
-    val pictureRun = mutableListOf<InlinePiece.Picture>()
+    val pictureRun = mutableListOf<Pair<InlinePiece.Picture, String>>()
 
     fun flushText() {
         val trimmed = trimBoundarySpacesAndBreaks(textRun)
@@ -140,12 +140,21 @@ private fun renderParagraphWithEmbeds(
 
     fun flushPictures() {
         if (pictureRun.isEmpty()) return
-        addEmbedGalleries(pictureRun, embedOf, out)
+        out += pictureRun.joinToString(" ") { (pic, dest) ->
+            val safeAlt = noteeEscapedAlt(pic.alt.replace('\n', ' ').replace('\r', ' ').trim())
+            val safeDest = encodeEmbedDestination(dest)
+            "![$safeAlt]($safeDest)"
+        }
         pictureRun.clear()
     }
 
     for (piece in content) when (piece) {
         is InlinePiece.Picture -> {
+            val dest = embedOf(piece.index)
+            if (dest == null) {
+                losses.add(ImportLoss.PicturesNotKept)
+                continue
+            }
             val onlyWhitespaceSoFar = textRun.all {
                 it is InlinePiece.Break || (it is InlinePiece.Text && it.text.all { ch -> ch.isNoteeSpace() })
             }
@@ -154,7 +163,7 @@ private fun renderParagraphWithEmbeds(
             } else {
                 flushText()
             }
-            pictureRun += piece
+            pictureRun += piece to dest
         }
 
         else -> {
@@ -197,16 +206,24 @@ private fun trimBoundarySpacesAndBreaks(pieces: List<InlinePiece>): List<InlineP
 
 private fun addEmbedGalleries(
     pictures: List<InlinePiece.Picture>,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
     target: MutableList<String>,
+    losses: LossCounter,
 ) {
     if (pictures.isEmpty()) return
-    val line = pictures.joinToString(" ") { pic ->
-        val safeAlt = noteeEscapedAlt(pic.alt.replace('\n', ' ').replace('\r', ' ').trim())
-        val safeDest = encodeEmbedDestination(embedOf(pic.index))
-        "![$safeAlt]($safeDest)"
+    val kept = buildList {
+        for (pic in pictures) {
+            val dest = embedOf(pic.index)
+            if (dest == null) {
+                losses.add(ImportLoss.PicturesNotKept)
+            } else {
+                val safeAlt = noteeEscapedAlt(pic.alt.replace('\n', ' ').replace('\r', ' ').trim())
+                val safeDest = encodeEmbedDestination(dest)
+                add("![$safeAlt]($safeDest)")
+            }
+        }
     }
-    target += line
+    if (kept.isNotEmpty()) target += kept.joinToString(" ")
 }
 
 private fun encodeEmbedDestination(raw: String): String {
@@ -246,7 +263,7 @@ private fun renderParagraphLines(
 
 private fun renderItemList(
     list: ImportBlock.ItemList,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
     losses: LossCounter,
 ): List<String> {
     if (list.items.isEmpty()) return emptyList()
@@ -254,15 +271,20 @@ private fun renderItemList(
     val lines = mutableListOf<String>()
     val nextNumberByLevel = HashMap<Int, Int>()
     var previousKind: ItemKind? = null
+    var previousLevel = -1
 
     for (item in list.items) {
         val level = item.level.coerceIn(0, 7)
+        if (level < previousLevel) {
+            nextNumberByLevel.keys.removeAll { it > level }
+        }
         if (item.kind != ItemKind.Numbered) {
             nextNumberByLevel.remove(level)
         } else if (previousKind != ItemKind.Numbered && item.number != null) {
             nextNumberByLevel[level] = item.number
         }
         previousKind = item.kind
+        previousLevel = level
 
         val prefix = when (item.kind) {
             ItemKind.Bullet -> "- "
@@ -302,13 +324,13 @@ private fun renderItemList(
 
     val out = mutableListOf<String>()
     if (lines.isNotEmpty()) out += lines.joinToString("\n")
-    addEmbedGalleries(extraPictures, embedOf, out)
+    addEmbedGalleries(extraPictures, embedOf, out, losses)
     return out
 }
 
 private fun renderQuote(
     quote: ImportBlock.Quote,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
     losses: LossCounter,
 ): List<String> {
     val extraPictures = mutableListOf<InlinePiece.Picture>()
@@ -320,7 +342,12 @@ private fun renderQuote(
             is InlinePiece.Picture -> extraPictures += piece
             else -> textOnly += piece
         }
-        val linePiecesList = splitByBreak(textOnly)
+        val strippedItalic = stripStyleIfWhole(
+            pieces = textOnly,
+            hasStyle = { it.italic },
+            clearStyle = { it.copy(italic = false) },
+        )
+        val linePiecesList = splitByBreak(strippedItalic)
         if (linePiecesList.all { lp -> lp.all { it.text.all { ch -> ch.isNoteeSpace() } } }) continue
         val qLines = linePiecesList.map { lp ->
             val r = renderSingleLine(lp, LineContext.QuoteLine, trimOuter = false, losses)
@@ -334,7 +361,7 @@ private fun renderQuote(
         val joined = renderedParagraphs.joinToString("\n>\n") { it.joinToString("\n") }
         out += joined
     }
-    addEmbedGalleries(extraPictures, embedOf, out)
+    addEmbedGalleries(extraPictures, embedOf, out, losses)
     return out
 }
 
@@ -361,7 +388,7 @@ private fun maxBacktickRun(text: String): Int {
 
 private fun renderTable(
     table: ImportBlock.Table,
-    embedOf: (index: Int) -> String,
+    embedOf: (index: Int) -> String?,
     losses: LossCounter,
 ): List<String> {
     if (table.rows.isEmpty()) return emptyList()
@@ -370,18 +397,27 @@ private fun renderTable(
 
     val extraPictures = mutableListOf<InlinePiece.Picture>()
 
-    fun renderCell(cellPieces: List<InlinePiece>): String {
+    fun renderCell(cellPieces: List<InlinePiece>, isHeader: Boolean): String {
         val linePieces = mutableListOf<InlinePiece.Text>()
         for (piece in cellPieces) when (piece) {
             is InlinePiece.Text -> linePieces += piece
             InlinePiece.Break -> linePieces += InlinePiece.Text(" ", pieceBeforeStyle(linePieces))
             is InlinePiece.Picture -> extraPictures += piece
         }
-        return renderSingleLine(linePieces, LineContext.TableCell, trimOuter = true, losses).text
+        val normalized = if (isHeader) {
+            stripTextStyleIfWhole(
+                pieces = linePieces,
+                hasStyle = { it.bold },
+                clearStyle = { it.copy(bold = false) },
+            )
+        } else {
+            linePieces
+        }
+        return renderSingleLine(normalized, LineContext.TableCell, trimOuter = true, losses).text
     }
 
     val headerRow = (0 until colCount).map { col ->
-        renderCell(table.rows[0].getOrElse(col) { emptyList() })
+        renderCell(table.rows[0].getOrElse(col) { emptyList() }, isHeader = true)
     }
     val delimiterRow = (0 until colCount).map { col ->
         when (table.alignments.getOrElse(col) { TableAlignment.None }) {
@@ -393,7 +429,7 @@ private fun renderTable(
     }
     val bodyRows = table.rows.drop(1).map { row ->
         (0 until colCount).map { col ->
-            renderCell(row.getOrElse(col) { emptyList() })
+            renderCell(row.getOrElse(col) { emptyList() }, isHeader = false)
         }
     }
 
@@ -404,8 +440,32 @@ private fun renderTable(
     }
     val out = mutableListOf<String>()
     out += tableLines.joinToString("\n")
-    addEmbedGalleries(extraPictures, embedOf, out)
+    addEmbedGalleries(extraPictures, embedOf, out, losses)
     return out
+}
+
+private inline fun stripStyleIfWhole(
+    pieces: List<InlinePiece>,
+    hasStyle: (TextStyle) -> Boolean,
+    clearStyle: (TextStyle) -> TextStyle,
+): List<InlinePiece> {
+    val nonSpaceTexts = pieces.filterIsInstance<InlinePiece.Text>().filter { p -> p.text.any { !it.isNoteeSpace() } }
+    if (nonSpaceTexts.isEmpty() || !nonSpaceTexts.all { hasStyle(it.style) }) return pieces
+    return pieces.map { piece ->
+        if (piece is InlinePiece.Text && hasStyle(piece.style)) piece.copy(style = clearStyle(piece.style)) else piece
+    }
+}
+
+private inline fun stripTextStyleIfWhole(
+    pieces: List<InlinePiece.Text>,
+    hasStyle: (TextStyle) -> Boolean,
+    clearStyle: (TextStyle) -> TextStyle,
+): List<InlinePiece.Text> {
+    val nonSpaceTexts = pieces.filter { p -> p.text.any { !it.isNoteeSpace() } }
+    if (nonSpaceTexts.isEmpty() || !nonSpaceTexts.all { hasStyle(it.style) }) return pieces
+    return pieces.map { piece ->
+        if (hasStyle(piece.style)) piece.copy(style = clearStyle(piece.style)) else piece
+    }
 }
 
 private fun formatTableRow(cells: List<String>): String =
@@ -454,19 +514,42 @@ private fun normalizeLineRuns(
     losses: LossCounter,
 ): List<InlinePiece.Text> {
     if (rawRuns.isEmpty()) return emptyList()
-    val expanded = mutableListOf<InlinePiece.Text>()
+    val preMerged = mutableListOf<InlinePiece.Text>()
+    var lastUnsupportedLink: String? = null
     for (run in rawRuns) {
         val rawText = run.text.replace('\r', ' ').replace('\n', ' ')
         var style = run.style
-        if (style.link != null && !isSupportedWebUrl(style.link)) {
-            losses.add(ImportLoss.StylesNotKept)
-            style = style.copy(link = null)
+        val rawLink = style.link
+        if (rawLink != null) {
+            // Strip a link's own underline and colour before deciding whether the destination stays.
+            style = style.copy(underline = false, colour = null)
+            val trimmedLink = rawLink.trim()
+            if (isSupportedWebUrl(trimmedLink)) {
+                style = style.copy(link = trimmedLink)
+                lastUnsupportedLink = null
+            } else {
+                if (trimmedLink.isNotEmpty() && !trimmedLink.startsWith("#") && trimmedLink != lastUnsupportedLink) {
+                    losses.add(ImportLoss.LinksNotKept)
+                    lastUnsupportedLink = trimmedLink
+                }
+                style = style.copy(link = null)
+            }
+        } else {
+            lastUnsupportedLink = null
         }
         val text = if (rawText.isEmpty() && style.link != null) style.link else rawText
         if (text.isEmpty()) continue
+        preMerged += InlinePiece.Text(text, style)
+    }
 
+    // Merge equal-styled adjacent pieces before splitting outer whitespace around style marks.
+    val consolidated = mergeAdjacentEqualRuns(preMerged)
+    val expanded = mutableListOf<InlinePiece.Text>()
+    for (run in consolidated) {
+        val text = run.text
+        val style = run.style
         if (style.isPlain) {
-            expanded += InlinePiece.Text(text, style)
+            expanded += run
         } else {
             // Move edge spaces outside marks so emphasis rules work naturally around neighbours.
             var start = 0

@@ -26,6 +26,11 @@ enum class ImportLoss {
 
 class ImportedPicture(val name: String, val bytes: ByteArray)
 
+class ImportedText(
+    val text: String,
+    val losses: Map<ImportLoss, Int>,
+)
+
 class ImportedDocument internal constructor(
     val title: String?,
     val pictures: List<ImportedPicture>,
@@ -38,25 +43,21 @@ class ImportedDocument internal constructor(
         losses: Map<ImportLoss, Int>,
     ) : this(title, pictures, losses, emptyList())
 
-    private val baseLosses: Map<ImportLoss, Int> = readerLosses.filterValues { it > 0 }
-    private var lastWriterLosses: Map<ImportLoss, Int> = emptyMap()
+    /** Reader-detected losses only; use [render] to obtain reader plus writer losses together. */
+    val losses: Map<ImportLoss, Int> = readerLosses.filterValues { it > 0 }
 
-    val losses: Map<ImportLoss, Int>
-        get() {
-            if (lastWriterLosses.isEmpty()) return baseLosses
-            val merged = LinkedHashMap<ImportLoss, Int>(baseLosses.size + lastWriterLosses.size)
-            for (kind in ImportLoss.entries) {
-                val total = (baseLosses[kind] ?: 0) + (lastWriterLosses[kind] ?: 0)
-                if (total > 0) merged[kind] = total
-            }
-            return merged
-        }
-
-    fun text(embedOf: (index: Int) -> String): String {
+    fun render(embedOf: (index: Int) -> String?): ImportedText {
         val written = writeImportDocument(blocks, embedOf)
-        lastWriterLosses = written.losses
-        return written.text
+        if (written.losses.isEmpty()) return ImportedText(written.text, losses)
+        val merged = LinkedHashMap<ImportLoss, Int>(losses.size + written.losses.size)
+        for (kind in ImportLoss.entries) {
+            val total = (losses[kind] ?: 0) + (written.losses[kind] ?: 0)
+            if (total > 0) merged[kind] = total
+        }
+        return ImportedText(written.text, merged)
     }
+
+    fun text(embedOf: (index: Int) -> String?): String = render(embedOf).text
 }
 
 sealed interface ImportOutcome
@@ -64,7 +65,7 @@ class ImportedNote(val document: ImportedDocument) : ImportOutcome
 class ImportVerbatim(val text: String) : ImportOutcome
 class ImportRefused(val why: ImportRefusal) : ImportOutcome
 
-enum class ImportRefusal { Unreadable, TooBig, Pdf, OldWord, Empty, NotYet }
+enum class ImportRefusal { Unreadable, TooBig, Pdf, OldWord, Empty }
 
 internal class ImportTooBigException(message: String) : Exception(message)
 

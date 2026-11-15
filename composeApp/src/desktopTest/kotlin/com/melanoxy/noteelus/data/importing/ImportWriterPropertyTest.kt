@@ -51,14 +51,15 @@ class ImportWriterPropertyTest {
                 readerLosses = emptyMap(),
                 blocks = listOf(ImportBlock.Paragraph(pieces)),
             )
-            val written = doc.text { "p$it.png" }
+            val rendered = doc.render { "p$it.png" }
+            val written = rendered.text
             val blocks = parseNoteeBlocks(written)
             assertEquals(1, blocks.size, "Iteration $iteration should stay one paragraph:\n$written")
             val para = assertIs<NoteeBlock.Paragraph>(blocks.single())
             val parsed = parseNoteeInline(written.substring(para.start, para.end))
             assertEquals(lines.joinToString("\n"), parsed.text, "Iteration $iteration shown mismatch:\n$written")
             assertTrue(parsed.spans.isEmpty(), "Iteration $iteration unexpected spans ${parsed.spans} in:\n$written")
-            assertTrue(doc.losses.isEmpty(), "Iteration $iteration unexpected losses ${doc.losses}")
+            assertTrue(rendered.losses.isEmpty(), "Iteration $iteration unexpected losses ${rendered.losses}")
         }
     }
 
@@ -126,12 +127,13 @@ class ImportWriterPropertyTest {
                 readerLosses = emptyMap(),
                 blocks = listOf(ImportBlock.Paragraph(trimmedRuns)),
             )
-            val written = doc.text { "p$it.png" }
+            val rendered = doc.render { "p$it.png" }
+            val written = rendered.text
             val inline = parseNoteeInline(written)
             assertEquals(expectedFull, inline.text, "Iteration $iteration text corrupted! written=$written")
 
             val actualStyles = noteeShownStylesOf(inline)
-            val fallbackCount = doc.losses[ImportLoss.StylesNotKept] ?: 0
+            val fallbackCount = rendered.losses[ImportLoss.StylesNotKept] ?: 0
             if (fallbackCount == 0) {
                 assertEquals(expectedFull.length, actualStyles.size)
                 // Edge characters "A" and "Z" must carry no style.

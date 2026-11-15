@@ -55,11 +55,12 @@ class ImportWriterTest {
         )
         assertEquals("Un titre", doc.title)
         val out = doc.text { "p$it.png" }
-        assertEquals("# Un titre\n\n## **Sous**\n\n###### Six\n\n###### Clamped", out)
+        assertEquals("# Un titre\n\n## Sous\n\n###### Six\n\n###### Clamped", out)
         val blocks = parseNoteeBlocks(out).filterNot { it is NoteeBlock.Blank }.filterIsInstance<NoteeBlock.Title>()
         assertEquals(listOf(1, 2, 6, 6), blocks.map { it.level })
         assertEquals("Un titre", parseNoteeInline(blocks[0].text).text)
         assertEquals("Sous", parseNoteeInline(blocks[1].text).text)
+        assertTrue(noteeShownStylesOf(parseNoteeInline(blocks[1].text)).flatten().none { it == NoteeSpan.Bold::class })
     }
 
     @Test
@@ -172,7 +173,8 @@ class ImportWriterTest {
                 )
             ),
         )
-        val out = doc.text { "p$it.png" }
+        val rendered = doc.render { "p$it.png" }
+        val out = rendered.text
         val expected = listOf(
             " **gras** *italique* ~~barré~~ :u[souligné] :hl[surligné]",
             ":red[rouge] :green[vert] :blue[bleu] ***a\\*b***",
@@ -181,8 +183,9 @@ class ImportWriterTest {
         ).joinToString("\n\n")
         assertEquals(expected, out)
 
-        // mailto: is rejected by NoteeInline (parser wins per Conflicts rule) and counted in StylesNotKept.
-        assertEquals(1, doc.losses[ImportLoss.StylesNotKept])
+        // mailto: is rejected by NoteeInline (parser wins) and counted in LinksNotKept via render().losses.
+        assertEquals(1, rendered.losses[ImportLoss.LinksNotKept])
+        assertTrue(doc.losses.isEmpty())
 
         val paragraphs = parseNoteeBlocks(out).filterIsInstance<NoteeBlock.Paragraph>()
         assertEquals(4, paragraphs.size)
@@ -341,10 +344,98 @@ class ImportWriterTest {
                 )
             )
         )
-        val out = doc.text { "p$it.png" }
+        val rendered = doc.render { "p$it.png" }
+        val out = rendered.text
         val parsed = parseNoteeInline(out)
         assertEquals("foobar", parsed.text)
         assertTrue(noteeShownStylesOf(parsed).all { it.isEmpty() })
-        assertTrue((doc.losses[ImportLoss.StylesNotKept] ?: 0) > 0)
+        assertTrue((rendered.losses[ImportLoss.StylesNotKept] ?: 0) > 0)
+        assertTrue(doc.losses.isEmpty())
+    }
+
+    @Test
+    fun headingBoldTableHeaderWholeBoldAndQuoteWholeItalicAreDropped() {
+        val doc = docOf(
+            ImportBlock.Heading(1, listOf(InlinePiece.Text("Gras", TextStyle(bold = true)), InlinePiece.Text(" et italique", TextStyle(bold = true, italic = true)))),
+            ImportBlock.Table(
+                rows = listOf(
+                    listOf(
+                        listOf(InlinePiece.Text("Poste", TextStyle(bold = true))),
+                        listOf(plain("Partiel "), InlinePiece.Text("fort", TextStyle(bold = true))),
+                    ),
+                    listOf(
+                        listOf(InlinePiece.Text("Corps", TextStyle(bold = true))),
+                        listOf(plain("ok")),
+                    ),
+                ),
+                alignments = listOf(TableAlignment.None, TableAlignment.None),
+            ),
+            ImportBlock.Quote(
+                listOf(
+                    listOf(InlinePiece.Text("Toute italique", TextStyle(italic = true))),
+                    listOf(plain("Mot "), InlinePiece.Text("italique", TextStyle(italic = true))),
+                )
+            ),
+        )
+        val rendered = doc.render { "p$it.png" }
+        val expected = listOf(
+            "# Gras *et italique*",
+            "| Poste | Partiel **fort** |\n| --- | --- |\n| **Corps** | ok |",
+            "> Toute italique\n>\n> Mot *italique*",
+        ).joinToString("\n\n")
+        assertEquals(expected, rendered.text)
+        assertTrue(rendered.losses.isEmpty())
+    }
+
+    @Test
+    fun linkDropsOwnUnderlineAndColourWhetherKeptOrNotAndCountsLinksNotKeptExceptAnchors() {
+        val doc = docOf(
+            ImportBlock.Paragraph(
+                listOf(
+                    InlinePiece.Text("web", TextStyle(underline = true, colour = NoteeColor.Blue, link = "https://example.org/a")),
+                    plain(" "),
+                    InlinePiece.Text("mail", TextStyle(underline = true, colour = NoteeColor.Blue, link = "mailto:info@example.org")),
+                    plain(" "),
+                    InlinePiece.Text("ftp", TextStyle(underline = true, colour = NoteeColor.Red, link = "ftp://example.org/f")),
+                    plain(" "),
+                    InlinePiece.Text("anc", TextStyle(underline = true, colour = NoteeColor.Blue, link = "#sec")),
+                )
+            )
+        )
+        val rendered = doc.render { "p$it.png" }
+        assertEquals("[web](https://example.org/a) mail ftp anc", rendered.text)
+        assertEquals(mapOf(ImportLoss.LinksNotKept to 2), rendered.losses)
+    }
+
+    @Test
+    fun nullableEmbedOfOmitsUnstoredPicturesAndCountsPicturesNotKept() {
+        val pngHeader = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val doc = ImportedDocument(
+            title = null,
+            pictures = listOf(ImportedPicture("a.png", pngHeader), ImportedPicture("b.png", pngHeader)),
+            readerLosses = mapOf(ImportLoss.Footnotes to 1),
+            blocks = listOf(
+                ImportBlock.Paragraph(
+                    listOf(
+                        plain("Avant"),
+                        InlinePiece.Picture(0, "imgA"),
+                        InlinePiece.Picture(1, "imgB"),
+                        plain("Après"),
+                    )
+                )
+            ),
+        )
+        val rendered = doc.render { index -> if (index == 0) "kept0.png" else null }
+        assertEquals("Avant\n\n![imgA](kept0.png)\n\nAprès", rendered.text)
+        assertEquals(mapOf(ImportLoss.Footnotes to 1, ImportLoss.PicturesNotKept to 1), rendered.losses)
+        // Reader's own losses remain untouched after render.
+        assertEquals(mapOf(ImportLoss.Footnotes to 1), doc.losses)
+    }
+
+    @Test
+    fun emptyMarkdownAndTextFilesReturnVerbatimEmptyNotes() {
+        assertEquals("", assertIs<ImportVerbatim>(readImportedFile(ByteArray(0), "Vide.md")).text)
+        assertEquals("", assertIs<ImportVerbatim>(readImportedFile(ByteArray(0), "Vide.txt")).text)
+        assertEquals("   \n\t", assertIs<ImportVerbatim>(readImportedFile("   \n\t".encodeToByteArray(), "Blank.txt")).text)
     }
 }
