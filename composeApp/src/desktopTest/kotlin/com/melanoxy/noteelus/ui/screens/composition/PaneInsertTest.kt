@@ -97,24 +97,41 @@ class PaneInsertTest {
     private fun menuLabels(): List<String> = scene.popupTexts.map { it.first }
     private fun undo() = app.ui { session.undo(app.bufferId) }
 
+    // Wait until a popup matches ready and its open animation has stopped moving entries across two rendered frames
+    private suspend fun waitForMenu(what: String, ready: () -> Boolean) {
+        var settled: List<Rect>? = null
+        app.waitUntil(what) {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            if (!ready()) {
+                settled = null
+                return@waitUntil false
+            }
+            val bounds = scene.popupNodeBounds
+            val done = bounds.isNotEmpty() && bounds == settled
+            settled = bounds
+            done
+        }
+    }
+
     private suspend fun openMenuOn(text: String) {
         val bounds = boundsOfText(text)
         if (isTouch) scene.touch(listOf(Offset(bounds.left + 4f, bounds.center.y)), isLongPress = true)
         else scene.rightClickAt(bounds.left + 4f, bounds.center.y)
-        app.waitUntil("the menu of '$text' is open, it shows ${menuLabels()}") { scene.clockMillis += 100; scene.popupCount == 1 && menuLabels().isNotEmpty() }
+        waitForMenu("the menu of '$text' is open, it shows ${menuLabels()}") { scene.popupCount == 1 && menuLabels().isNotEmpty() }
     }
 
     // Insérer, then the kind, under its family when it has one
     private suspend fun insertUnder(text: String, kind: PaneInsertKind) {
         openMenuOn(text)
-        app.waitUntil("the menu of '$text' offers $insert, it shows ${menuLabels()}") { scene.clockMillis += 100; insert in menuLabels() }
+        waitForMenu("the menu of '$text' offers $insert, it shows ${menuLabels()}") { insert in menuLabels() }
         scene.clickOn(isText(insert))
         val family = kind.family
         if (family != null) {
-            app.waitUntil("the list shows ${label(family)}") { scene.clockMillis += 100; label(family) in menuLabels() }
+            waitForMenu("the list shows ${label(family)}") { label(family) in menuLabels() }
             scene.clickOn(isText(label(family)))
         }
-        app.waitUntil("the list shows ${label(kind)}, it shows ${menuLabels()}") { scene.clockMillis += 100; label(kind) in menuLabels() }
+        waitForMenu("the list shows ${label(kind)}, it shows ${menuLabels()}") { label(kind) in menuLabels() }
         // The title's « Titre » is in its family too, of the same word: the last one is the kind
         val entry = scene.popupTexts.last { it.first == label(kind) }.second
         scene.clickAt(entry.center.x, entry.center.y)
@@ -134,13 +151,13 @@ class PaneInsertTest {
         openMenuOn("Un paragraphe")
         scene.clickOn(isText(insert))
         val alone = PaneInsertKind.entries.filter { it.family == null }.map(::label)
-        app.waitUntil("the list is open, it shows ${menuLabels()}") { scene.clockMillis += 100; menuLabels().containsAll(alone) }
+        waitForMenu("the list is open, it shows ${menuLabels()}") { menuLabels().containsAll(alone) }
         val list = menuLabels() - listOf(up, down, insert, editInEditor).toSet()
         assertEquals(listOf(label(PaneInsertKind.Text), label(PaneInsertFamily.Title), label(PaneInsertFamily.List)) + (alone - label(PaneInsertKind.Text)), list)
 
         scene.clickOn(isText(label(PaneInsertFamily.List)))
         val lists = PaneInsertKind.entries.filter { it.family == PaneInsertFamily.List }.map(::label)
-        app.waitUntil("the lists show, the menus show ${menuLabels()}") { scene.clockMillis += 100; menuLabels().containsAll(lists) }
+        waitForMenu("the lists show, the menus show ${menuLabels()}") { menuLabels().containsAll(lists) }
         assertEquals(3, lists.size)
     }
 
@@ -184,7 +201,7 @@ class PaneInsertTest {
     fun aCellOfATableKeepsTheTablesOwnMenu() = runBlocking {
         open()
         openMenuOn("1")
-        app.waitUntil("the cell's menu offers $insert, it shows ${menuLabels()}") { scene.clockMillis += 100; insert in menuLabels() }
+        waitForMenu("the cell's menu offers $insert, it shows ${menuLabels()}") { insert in menuLabels() }
         assertEquals(insert, menuLabels().last(), "the menu shows ${menuLabels()}")
         assertFalse(up in menuLabels(), "the table's menu has the block's entries now: ${menuLabels()}")
     }

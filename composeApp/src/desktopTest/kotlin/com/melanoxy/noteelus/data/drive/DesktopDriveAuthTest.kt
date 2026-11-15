@@ -98,6 +98,12 @@ class DesktopDriveAuthTest {
         now = { clock },
     )
 
+    // signIn() returns as soon as the loopback server has what Google sent back; the browser's own thread
+    // reads the server's answer a moment later, and only then is the page in the list
+    private suspend fun waitForPages(count: Int) = withTimeout(10.seconds) {
+        while (pages.size < count) kotlinx.coroutines.delay(10)
+    }
+
     @Test
     fun theAuthorizationUrlAsksForDriveFileWithPkceAndAState() {
         val url = URI(authorizationUrl(CLIENT_ID, "http://127.0.0.1:5555", "challenge", "the-state"))
@@ -145,6 +151,7 @@ class DesktopDriveAuthTest {
         assertEquals(url["redirect_uri"], exchange["redirect_uri"])
         assertTrue(url["redirect_uri"]!!.startsWith("http://127.0.0.1:"))
         assertEquals(url["code_challenge"], pkceChallenge(exchange["code_verifier"]!!))
+        waitForPages(1)
         assertEquals(200, pages.single().first)
         assertTrue(pages.single().second.contains("Noteelus"))
 
@@ -164,6 +171,7 @@ class DesktopDriveAuthTest {
         val auth = auth()
         auth.signIn()
 
+        waitForPages(4)
         assertEquals(listOf(400, 400, 404, 200), pages.map { it.first })
         assertEquals(CODE, tokenCalls.single()["code"])
         assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
@@ -196,6 +204,7 @@ class DesktopDriveAuthTest {
         assertEquals(DriveAccount.SignedOut, auth.account.value)
         assertTrue(tokenCalls.isEmpty())
         assertTrue(store.keys.isEmpty())
+        waitForPages(1)
         assertEquals(200, pages.single().first)
     }
 
