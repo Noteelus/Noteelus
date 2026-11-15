@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.import_file_too_big_here
 import noteelus.composeapp.generated.resources.import_lost_active_content
+import noteelus.composeapp.generated.resources.import_lost_annotations
 import noteelus.composeapp.generated.resources.import_lost_colours
 import noteelus.composeapp.generated.resources.import_lost_comments
 import noteelus.composeapp.generated.resources.import_lost_cut_short
@@ -32,13 +33,17 @@ import noteelus.composeapp.generated.resources.import_lost_links
 import noteelus.composeapp.generated.resources.import_lost_merged_cells
 import noteelus.composeapp.generated.resources.import_lost_nested_tables
 import noteelus.composeapp.generated.resources.import_lost_page_layout
+import noteelus.composeapp.generated.resources.import_lost_pages_no_text
 import noteelus.composeapp.generated.resources.import_lost_pictures
 import noteelus.composeapp.generated.resources.import_lost_remote_pictures
 import noteelus.composeapp.generated.resources.import_lost_styles
+import noteelus.composeapp.generated.resources.import_lost_tables_flattened
 import noteelus.composeapp.generated.resources.import_lost_text_boxes
+import noteelus.composeapp.generated.resources.import_lost_text_not_read
 import noteelus.composeapp.generated.resources.import_lost_tracked_changes
 import noteelus.composeapp.generated.resources.import_old_word
-import noteelus.composeapp.generated.resources.import_pdf_later
+import noteelus.composeapp.generated.resources.import_pdf_encrypted
+import noteelus.composeapp.generated.resources.import_pdf_nothing
 import org.jetbrains.compose.resources.StringResource
 
 // What Importer offers in the picker dialog (the zip reader is added beside it).
@@ -68,7 +73,6 @@ internal class ImportedDocuments(
     suspend fun readOne(file: PlatformFile, name: String, untitled: String): SingleFileImport {
         val ext = name.substringAfterLast('.', "").lowercase()
         if (ext !in TRIED_EXTENSIONS) return SingleFileImport.LeftOut
-        if (ext == "pdf") return SingleFileImport.RefusalLine(getString(Res.string.import_pdf_later, name))
         return try {
             val room = memoryForAnImport()
             val outcome = withContext(Dispatchers.Default) {
@@ -82,10 +86,12 @@ internal class ImportedDocuments(
                     text = outcome.text,
                 )
                 is ImportRefused -> when (outcome.why) {
-                    ImportRefusal.Pdf -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_later, name))
                     ImportRefusal.OldWord -> SingleFileImport.RefusalLine(getString(Res.string.import_old_word, name))
                     ImportRefusal.TooBig -> SingleFileImport.RefusalLine(getString(Res.string.import_file_too_big_here, name))
-                    ImportRefusal.Unreadable, ImportRefusal.Empty -> SingleFileImport.LeftOut
+                    ImportRefusal.Encrypted -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_encrypted, name))
+                    ImportRefusal.NothingReadable -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_nothing, name))
+                    ImportRefusal.Unreadable,
+                    ImportRefusal.Empty -> SingleFileImport.LeftOut
                 }
                 is ImportedNote -> renderDocument(outcome.document, name, untitled)
             }
@@ -206,5 +212,9 @@ private fun lossWordResource(loss: ImportLoss): StringResource = when (loss) {
     ImportLoss.Drawings -> Res.string.import_lost_drawings
     ImportLoss.LinksNotKept -> Res.string.import_lost_links
     ImportLoss.NestedTables -> Res.string.import_lost_nested_tables
+    ImportLoss.PagesWithoutText -> Res.string.import_lost_pages_no_text
+    ImportLoss.TextNotRead -> Res.string.import_lost_text_not_read
+    ImportLoss.Annotations -> Res.string.import_lost_annotations
+    ImportLoss.TablesFlattened -> Res.string.import_lost_tables_flattened
     ImportLoss.CutShort -> Res.string.import_lost_cut_short
 }

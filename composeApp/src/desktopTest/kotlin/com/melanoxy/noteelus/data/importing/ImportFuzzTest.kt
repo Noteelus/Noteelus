@@ -88,7 +88,7 @@ class ImportFuzzTest {
     @Test
     fun magicByteSniffingRefusesPdfOldWordDocxOdtRtfRegardlessOfExtension() {
         val pdf = "%PDF-1.7\n1 0 obj".encodeToByteArray()
-        assertEquals(ImportRefusal.Pdf, assertIs<ImportRefused>(readImportedFile(pdf, "renamed.txt")).why)
+        assertEquals(ImportRefusal.Unreadable, assertIs<ImportRefused>(readImportedFile(pdf, "renamed.txt")).why)
 
         val oldWord = byteArrayOf(
             0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(),

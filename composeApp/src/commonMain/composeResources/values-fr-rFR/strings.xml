@@ -859,7 +859,8 @@
     <string name="import_zip_working">Importation de « %1$s »…</string>
     <string name="import_zip_unsafe">« %1$s » contient un chemin ou un lien qui sort de son dossier : rien n'en a été importé</string>
     <string name="import_zip_too_big">« %1$s » dépasse ce qu'un import accepte, en fichiers ou en octets : rien n'en a été importé</string>
-    <string name="import_pdf_later">« %1$s » est un PDF : l'import des PDF viendra plus tard, rien n'en a été importé</string>
+    <string name="import_pdf_encrypted">« %1$s » est un PDF protégé (mot de passe ou restrictions) : l'import des PDF protégés n'est pas encore possible, rien n'en a été importé</string>
+    <string name="import_pdf_nothing">« %1$s » est un PDF dont l'application ne peut rien lire ni garder (pages faites seulement d'images qu'elle ne sait pas garder, ou texte dans des polices qu'elle ne sait pas lire) : rien n'en a été importé</string>
     <string name="import_old_word">« %1$s » est un ancien fichier Word (.doc) : enregistrez-le en .docx, puis importez celui-ci</string>
     <string name="import_file_too_big_here">« %1$s » est trop gros pour la mémoire de cet appareil : rien n'en a été importé</string>
     <string name="import_lost_line">Non repris du fichier d'origine : %1$s.</string>
@@ -880,6 +881,10 @@
     <string name="import_lost_drawings">dessins et objets</string>
     <string name="import_lost_links">liens</string>
     <string name="import_lost_nested_tables">tableaux dans des tableaux</string>
+    <string name="import_lost_pages_no_text">pages sans texte lisible</string>
+    <string name="import_lost_text_not_read">pages dont le texte n'a pas pu être lu</string>
+    <string name="import_lost_annotations">annotations et champs de formulaire</string>
+    <string name="import_lost_tables_flattened">tableaux, lus ligne par ligne</string>
     <string name="import_lost_cut_short">la fin du document, trop long</string>
     <string name="sealed_export_readme">Ce dossier est le conteneur chiffré « %1$s » de Noteelus, tel qu'il est gardé : ses notes, ses dossiers et ses fichiers y restent chiffrés. Seul Noteelus les rouvre, avec son mot de passe ou sa clé de secours.</string>
     <!-- What a screen reader says of an icon that has no words beside it -->
