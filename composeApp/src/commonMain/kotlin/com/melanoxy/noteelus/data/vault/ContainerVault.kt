@@ -1785,12 +1785,15 @@ class ContainerVault(
     // The texts of an open container's live notes (the Corbeille's left out), by note id, opened in
     // memory only. null while it is locked or locking, or when the key goes meanwhile: nothing of
     // a locked container is ever listed. A note that does not open is left out
-    suspend fun liveTextsOf(container: ContainerEntity): List<Pair<Long, String>>? {
+    suspend fun liveTextsOf(container: ContainerEntity): List<Pair<Long, String>>? = liveNotesOf(container)?.map { it.first to it.third }
+
+    // The same with each note's title, for the library of the files (« Fichiers »): id, title, text
+    suspend fun liveNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? {
         val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } } ?: return null
         return try {
             withContext(Dispatchers.Default) {
                 dao.notesOfContainer(container.id).filter { it.deletedAt == null && !it.waitsForSeal }
-                    .mapNotNull { note -> fullCopy(key, note)?.let { note.id to it.content } }
+                    .mapNotNull { note -> fullCopy(key, note)?.let { Triple(note.id, it.title, it.content) } }
             }.takeIf { isOpen(container.uuid) }
         } catch (e: CancellationException) {
             throw e

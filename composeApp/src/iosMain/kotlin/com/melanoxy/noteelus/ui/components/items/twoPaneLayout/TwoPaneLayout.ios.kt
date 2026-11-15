@@ -47,6 +47,7 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
+import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -212,6 +213,9 @@ fun ActionBarDrawerContent(
             )
 
 
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
+            // « Fichiers », in the look that keeps it beside the gear (FilesEntry.kt)
+            FilesEntryIcon(actionBarUiState.actionStateItems)
             Icon(imageVector = ActionbarIconPack.Settings,
                 contentDescription = stringResource(Res.string.drawer_button_settings),
                 tint = MaterialTheme.colorScheme.outline,
@@ -220,6 +224,7 @@ fun ActionBarDrawerContent(
                     .clickable {
                         actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
                     })
+            }
 
 
         }

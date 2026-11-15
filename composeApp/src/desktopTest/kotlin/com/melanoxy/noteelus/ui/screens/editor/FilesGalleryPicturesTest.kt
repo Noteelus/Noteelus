@@ -103,7 +103,7 @@ class FilesGalleryPicturesTest {
         return file(name, stored, notes, File(folder, stored).length(), legend)
     }
 
-    private fun mix(): List<GalleryFile> = listOf(
+    internal fun mix(): List<GalleryFile> = listOf(
         ofTheDemo("lisbonne.png", 3, "Lisbonne au coucher du soleil"),
         picture("IMG_4821.jpg", portrait(900, 1400), 1, "La tour Saint-Jacques, un matin"),
         file("timelapse-port.mp4", "${java.util.UUID.randomUUID()}.mp4", 2, 48_200_000, "Le port de Marseille en accéléré"),
@@ -126,7 +126,7 @@ class FilesGalleryPicturesTest {
         picture("plage-du-sud.jpg", landscape(1400, 1400, Color(0xE98A6B)), 1, "La plage du Sud, au soir"),
     )
 
-    private fun sealedMix(): List<GalleryFile> = listOf(
+    internal fun sealedMix(): List<GalleryFile> = listOf(
         picture(null, portrait(900, 1300), 2, "Passeport, page 2", sealed = true),
         picture(null, receipt(900, 1200), 1, "Relevé de novembre", sealed = true),
         file(null, "${java.util.UUID.randomUUID()}.mp4", 1, 18_000_000, sealed = true),
@@ -249,7 +249,7 @@ class FilesGalleryPicturesTest {
         }
     }
 
-    private fun poster(seed: Int) = VideoPoster(
+    internal fun poster(seed: Int) = VideoPoster(
         (if (seed == 0) landscape(1280, 720, Color(0xE9D16B)) else night(1280, 720, Color(0xF29B38))).toComposeImageBitmap(),
         1280, 720, if (seed == 0) 42_000 else 135_000,
     )
