@@ -11,6 +11,7 @@ data class CompositionUiState(
     val windowControlButtonsStateFlow: StateFlow<List<WindowControlButtonStateItem>>,
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
     val isFullScreenStateFlow: StateFlow<Boolean>,
+    val isEditorFoldedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val noteTitleStateFlow: StateFlow<String?> = MutableStateFlow(null),
     val canNavigateNotesStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val onPreviousNoteClick: () -> Unit = {},

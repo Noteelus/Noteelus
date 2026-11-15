@@ -500,11 +500,11 @@ class PaneTextsTest {
     @Test
     fun anEmptyOpenSectionCanBeClickedToTypeInside() = runBlocking {
         openNote(":::details[Divers]{open}\n:::")
-        val hintBounds = {
-            scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == PANE_EMPTY_HINT_TAG }
+        val bodyBounds = {
+            scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == PANE_DETAILS_EMPTY_BODY_TAG }
         }
-        app.waitUntil("empty section shows cursor") { scene.renderFrame(); hintBounds() != null }
-        val at = hintBounds()!!.center
+        app.waitUntil("empty section shows clickable body") { scene.renderFrame(); bodyBounds() != null }
+        val at = bodyBounds()!!.center
         scene.clickAt(at.x, at.y)
         app.waitUntil("focused empty paragraph opens inside section") {
             scene.renderFrame()
@@ -523,7 +523,7 @@ class PaneTextsTest {
     fun aReadOnlyEmptySectionShowsNoEditableHint() = runBlocking {
         openNote("::notee{v=99}\n\n:::details[Divers]{open}\n:::")
         app.waitUntil("details drawn") { scene.renderFrame(); app.renderedItems.any { it is CompositionItem.Details } }
-        assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == PANE_EMPTY_HINT_TAG })
+        assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == PANE_DETAILS_EMPTY_BODY_TAG })
     }
 
     // ---- CODE ----

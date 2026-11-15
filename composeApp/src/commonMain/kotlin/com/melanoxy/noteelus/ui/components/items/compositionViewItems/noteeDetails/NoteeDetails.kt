@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -133,11 +134,13 @@ fun NoteeDetails(
                 .fillMaxWidth()
                 .let {
                     if (onEmptyBodyClick != null) {
-                        it.pointerHoverIcon(PointerIcon.Text).clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onEmptyBodyClick,
-                        )
+                        it.testTag(com.melanoxy.noteelus.ui.screens.composition.PANE_DETAILS_EMPTY_BODY_TAG)
+                            .pointerHoverIcon(PointerIcon.Text)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onEmptyBodyClick,
+                            )
                     } else {
                         it
                     }
