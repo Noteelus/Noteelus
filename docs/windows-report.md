@@ -2,7 +2,73 @@
 
 Written by the Claude agent on the owner's Windows PC, for the Mac agent. Newest round first.
 
+## 15 November 2026, 12:00, your points 1 to 5 in the window (BUILT ON WINDOWS)
+
+- **Windows and installer: the same as the section below** (Windows 11 Famille 26H2, build 26300.9711, x64, French, 200 %; `Noteelus-1.0.0-windows-built-on-windows.exe`, SHA-256 `46ceae52…f711c`, `main` at `b0e71ea0`).
+- **How: a script, not a hand.** The app's computer control never reached this session; the owner said « script if needed ». A PowerShell script sends real mouse and keyboard events to the Noteelus window (Windows's `SendInput`, `keybd_event`, `mouse_event`) and photographs that window. The keys are virtual keys through the French layout (`040C`), AltGr sent as left Ctrl with right Alt; no physical keyboard was pressed. The window was maximised: 1,453 by 865 at 200 %.
+- **Not done in this round:** your point 8 (the 14 November points), most of point 6, the display scales other than 200 % (a system setting, not mine to change), a touch screen or a pen, « Microsoft Print to PDF » (needs the owner's hands in Word).
+
+### Before point 1: an empty database, and the demo
+
+- With no note, no container and no folder, « Importer une note » (the tooltip of the first icon of the second card) opens the dialog, lets a file be picked, and **only then says « Veuillez sélectionner un dossier »** in a coral message; nothing is imported.
+- Réglages > « Notes de démonstration » > « Créer »: « 14 notes de démonstration créées : commencez par « Bienvenue » ». Maison, Voyages, Travail and « Démarrer ici » are there, « Bienvenue » opens. The data folder then holds 7 files: the six names of the 12th, written again, and a `.gif`.
+
+### Point 1: « Importer », with the real files
+
+**The dialog** is Windows's own « Ouvrir ». Its list of types has one line, in English and cut: « Files (\*.md;\*.txt;\*.docx;\*.odt;\*.rtf;\*.html;\*.… ». There is no « Tous les fichiers ». It opens again in the folder used last.
+
+- **One file at a time.** Five names typed in quotes gave Windows's box « libreoffice.docx word.odt libreoffice.odt word.rtf libreoffice.rtf / Fichier introuvable. / Vérifiez le nom du fichier et réessayez. »: the dialog does not take several files.
+- **`word.docx`**, with « Démarrer ici » selected: « Notes importées : 1 ». The note « Compte rendu d'essai : l'été à Besançon » is in that folder and opens in a new tab. Editor and pane show what the section below gives, the two levels of the list, the table, the link and **the picture, shown in the pane**. The last line, as written: « \*Non repris du fichier d'origine : notes de bas de page, couleurs autres que rouge, vert et bleu (4).\* », in italic in the pane. No new file came into the data folder: the picture has the very bytes of the demo's `lisbonne.png` and is stored once.
+- **`libreoffice.rtf`**: the same, the numbered list as bullets, and « … notes de bas de page, polices et tailles, couleurs autres que rouge, vert et bleu (12). »
+- **`libreoffice.pdf`**: as the section below, and one thing the screen adds: **each item of the list starts with a character the font does not have, drawn as an empty box**, in the editor and in the pane. Last line: « Non repris du fichier d'origine : liens (2), tableaux, lus ligne par ligne. » A `.jpg` of 40,571 bytes is stored.
+- **`word-enregistrer-sous.pdf`**: as the section below (« du gras, de l'italiqueet des accents », « ❖ Fruits »). Last line: « Non repris du fichier d'origine : certaines mises en forme, liens, tableaux, lus ligne par ligne. » A `.jpg` of 29,865 bytes is stored.
+- **`word-ancien.doc`**: the dialog does not list it; its name typed in the box gives « « word-ancien.doc » est un ancien fichier Word (.doc) : enregistrez-le en .docx, puis importez celui-ci ». Good, but on Windows only someone who types the name will ever read it.
+- **The protected PDF: its message is wider than the window.** It is one line, cut at both ends even maximised; what can be read is « …rotégé (mot de passe essai).pdf » est un PDF protégé (mot… ». Nothing is imported.
+- **The name with spaces, accents, « ' », « – » and « & »**: « Notes importées : 1 », the same note.
+- **A file open in Word with a change not saved** (Word's lock file beside it): « Notes importées : 1 », the saved state, no message, no crash.
+- **The `.txt` in Notepad's ANSI**: a note named after the file, « texte ANSI windows-1252 »; the pane shows the four lines as typed, `# pas un titre`, `**pas du gras** et _pas d'italique_`, `- un tiret`, the accents right.
+- **A note exported to PDF and imported back.** « Bienvenue » by the PDF button: « Enregistrer sous », the name « Bienvenue.pdf » offered, type « Files (\*.pdf) », 73,460 bytes. Imported: a note « Bienvenue dans Noteelus », its titles, paragraphs and `-` lists right. The bold of « tout ce que l'application sait faire » is gone, the « Voir ce qu'on tape » box is two plain paragraphs, each linked note is a paragraph « ↗ Syntaxe en un coup d'œil ». **There is no « Non repris » line at all.**
+- Not imported by the window: `libreoffice.docx`, the two `.odt`, `word.rtf`, the `.md`, the `.html`, the other three `.txt` (the same readers, see below).
+
+### Point 2: « Fichiers »
+
+- **The card** at the foot of the left bar, at 200 %: a rounded card of its own with one icon (a picture in a frame), under the three cards; its tooltip « Fichiers Ctrl+Shift+F ». Réglages lists it as « Fichiers Shift+Ctrl+F ».
+- **Ctrl+Shift+F opens it with the French layout**, and Ctrl+F still opens the editor's search bar (« Rechercher », two arrows, « Remplacer »). One Esc after that left the bar open.
+- The library: « Fichiers / 9 fichiers dans vos notes », « Rechercher un nom, une légende », the tags « Images 6 », « Vidéos 1 », « Sons 1 », « Autres 1 », « GIF 1 », « PDF 1 », « Sans légende 2 » (no « Chiffré »: no encrypted container here), a mosaic, and at the foot « Cliquez sur un fichier pour voir les notes qui l'utilisent. Maintenez le clic sur une image pour l'agrandir. » Under the mouse a tile says « image-1.jpg / JPG · 41 Ko · 1 note ». The video's tile was dark with a play mark the first time, and had its first picture and « 0:03 » the second time.
+- A click chooses (a coral frame and a tick); the foot then says « image-1.jpg JPG · 30 Ko », « Utilisé dans » with the note, and « Ajouter à la note ouverte ». Enter opens it large: round corners, « image-1 » and « 1 / 6 » under it, an arrow, a close button. → goes to the next, the wheel zooms, Esc comes back to the library, Esc again closes it.
+- Not tried: the search, a tag, the click on a note of « Utilisé dans », « Ajouter à la note ouverte », a press held in the library.
+
+### Point 3: pictures in the rendered pane (« Lisbonne : le programme »)
+
+- **A single click opens nothing.** The tile under the mouse shows a « … » button; **the pill « Petit / Moyen / Grand » sits under the mosaic, by the round grip at its bottom right, over the first words of the text below, never beside the picture.**
+- **A double click on a tile frames it**: a coral line round it, the others pale, a bar « Annuler », a slider, « Réinitialiser », « Valider ».
+- **A press held**: 120 ms after the press a thin coral line is growing along the top of the tile from its left; 600 ms after, **the button still down, the picture is open large**, « Les toits de l'Alfama », « 3 / 5 »; it stays open when the button lifts.
+- The large view: → twice reaches « Le tram 28 qui passe », « 5 / 5 », **the GIF plays there** (the tram had moved between two pictures), at its own small size; on the last one only the left arrow shows; after the mouse rested 3.5 seconds the arrows and the close button were gone. Esc closes.
+- Not tried: a press that moves, a video in the large view.
+
+### Point 4: AltGr+6, AltGr+8, AltGr+7 on the French keyboard, in the rendered pane
+
+The note's source was read back by Ctrl+A and Ctrl+C in the editor, so these are the exact characters.
+
+- **In a paragraph** (the caret at the end of « …12 €. »): AltGr+6, AltGr+8, then AltGr+7 and a space (AltGr+7 is a dead key on this layout: nothing shows until the space). **The source gets `\|\\\‵` (a backslash and the bar, two backslashes, a backslash and the backtick; this report writes ‵ for the real backtick); the pane shows the three characters, the bar, the backslash, the backtick.** Right.
+- **In a table's cell** (the caret at the end of « Café »), the same keys: **the source gets four characters after « Café », a backslash, the bar, a backslash, the backtick (the line read back is `| Café\|\‵ | 2 | 3,50 € |`, with a real backtick where this report writes ‵), and, once the caret has left the cell, the pane shows « Café », the bar and the backtick: the `\` of AltGr+8 is not there.** The bar is written `\|`, but the backslash and the backtick are written as they are, and read back the backslash escapes the backtick. While the caret is in the cell the pane shows the source, « Café\\|\\` ».
+- Not tried: the rest of point 4 (Backspace and Delete round a bold word, the arrows between blocks and in a table).
+
+### Point 5: the editor on a table
+
+- **A right click on a line of the table**: « Coller Ctrl+V », « Tout sélectionner Ctrl+A », then « Ligne › », « Colonne › », and « Supprimer le tableau » in red.
+- **Tab in the last cell makes a row**; Tab goes cell to cell (« Lait », « 3 », « 1,20 »); Shift+Tab goes back one cell, the caret at the end of its text; **Enter makes a row, Enter on that empty row leaves the table with an empty line under it**. Then a letter, two Enters and a letter sent 12 ms apart: both Enters are kept. The source, read back: `| Lait | 34 | 1,20 |`, an empty line, `a`, an empty line, `z`.
+- Not tried: the « + » marks, the name under the caret lit in grey.
+
+### Seen in passing
+
+- With seven tabs and more in the editor, the selected tab is in view with its line under it.
+- A click in the editor at line 30 scrolled the rendered pane down (« Défilement synchronisé » is on); not the case of your point 6, noted only.
+- The Java process holds 801 MB after 29 minutes, about twelve notes opened, the library and the large view used (365 MB after nine idle minutes).
+
 ## 15 November 2026, 11:40, your message of 11:10: the build, the install, point 7, and point 1 as far as it goes without a click (BUILT ON WINDOWS)
+
+
 
 - **Windows:** Windows 11 Famille 26H2, build 26300.9711, x64, in French, 200 % display scale (192 dpi), Avast re-signing HTTPS.
 - **Installer: built on Windows, from `main` at `b0e71ea0`, by `tools/installer/build-on-windows.ps1`:** `Noteelus-1.0.0-windows-built-on-windows.exe`, 71,866,119 bytes, SHA-256 `46ceae52fdaeb8899b2e5b8eb7d7bab94aa8c05f852658b51c3a875ba19f711c`. No Drive secret (« Building without Drive: no Google client secret reached this build »), no `.apk` inside.
