@@ -105,6 +105,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("zip of everything") { app().zipOfEverything() },
     Check("import of a .md file") { app().importMarkdown() },
     Check("import of a .docx file") { app().importDocx() },
+    Check("import of a .pdf file") { app().importPdf() },
     Check("api box against a local server") { app().apiBox() },
     Check("HTTPS without a network") { httpsWithoutNetwork() },
     Check("HTTPS trust") { httpsTrust() },
@@ -529,6 +530,49 @@ private suspend fun SelfTestApp.importDocx(): String {
     check(isAStoredName(storedName)) { "unexpected stored name: $storedName" }
     check(File(dataFolder, storedName).exists()) { "stored picture $storedName missing in ${dataFolder.path}" }
     return "Document.docx"
+}
+
+private suspend fun SelfTestApp.importPdf(): String {
+    val heading = "Mémo PDF d'été"
+    val paragraph = "Une note importée sans accroc à partir d'un vrai document, été comme hiver."
+    val contentStream = "BT\n/F1 24 Tf 50 750 Td ($heading) Tj\n/F2 12 Tf 0 -40 Td ($paragraph) Tj\nET"
+    val contentBytes = contentStream.toByteArray(Charsets.ISO_8859_1)
+    val objects = listOf(
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        "<< /Length ${contentBytes.size} >>\nstream\n$contentStream\nendstream",
+    )
+    val out = ByteArrayOutputStream()
+    fun writeLatin1(text: String) = out.write(text.toByteArray(Charsets.ISO_8859_1))
+    writeLatin1("%PDF-1.4\n")
+    val offsets = objects.mapIndexed { index, body ->
+        out.size().also {
+            writeLatin1("${index + 1} 0 obj\n$body\nendobj\n")
+        }
+    }
+    val xrefOffset = out.size()
+    writeLatin1("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
+    offsets.forEach { offset -> writeLatin1("${offset.toString().padStart(10, '0')} 00000 n \n") }
+    writeLatin1("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xrefOffset\n%%EOF\n")
+
+    val pdfFile = File(folder, "import/Document.pdf").apply {
+        parentFile.mkdirs()
+        writeBytes(out.toByteArray())
+    }
+    filePicker.files = listOf(pdfFile)
+    open(referenceNote())
+    val actions = newSharedComponentViewModel()
+    ui { actions.onActionClick(ActionBarAction.ImportNote) }
+    val expectedContent = "# $heading\n\n$paragraph"
+    waitUntil("the pdf became a note of the folder") {
+        noteRepository.getNotesAssociatedWithAFolderFlow(folderId()).first().any { note ->
+            note.title == heading && note.content == expectedContent
+        }
+    }
+    return pdfFile.name
 }
 
 // ---- THE NETWORK ----

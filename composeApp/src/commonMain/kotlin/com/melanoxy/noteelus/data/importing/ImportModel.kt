@@ -69,7 +69,7 @@ class ImportedNote(val document: ImportedDocument) : ImportOutcome
 class ImportVerbatim(val text: String) : ImportOutcome
 class ImportRefused(val why: ImportRefusal) : ImportOutcome
 
-enum class ImportRefusal { Unreadable, TooBig, Pdf, OldWord, Empty, Encrypted, NothingReadable }
+enum class ImportRefusal { Unreadable, TooBig, OldWord, Empty, Encrypted, NothingReadable }
 
 internal class ImportTooBigException(message: String) : Exception(message)
 
