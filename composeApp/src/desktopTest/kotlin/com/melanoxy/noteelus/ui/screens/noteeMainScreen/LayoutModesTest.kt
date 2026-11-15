@@ -36,6 +36,8 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
+import noteelus.composeapp.generated.resources.tab_bar_next_note
+import noteelus.composeapp.generated.resources.tab_bar_previous_note
 import noteelus.composeapp.generated.resources.two_pane_unfold_composition
 import noteelus.composeapp.generated.resources.two_pane_unfold_editor
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
@@ -272,6 +274,62 @@ class LayoutModesTest {
         assertFalse(again.showsTheEditor(), "editor should remain folded across relaunch")
         assertTrue(again.showsThePane(), "pane should remain visible across relaunch")
         assertTrue(again.showsTheExplorer(), "explorer should remain visible across relaunch")
+    }
+
+    @Test
+    fun prettyTopBarHoversNavigationArrowsAndDoubleClickRenames() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Première" to "contenu un", "Deuxième" to "contenu deux")
+        val scene = launch(width = wideScene)
+        app.waitUntil("the layout is read") { app.noteeManager.isLayoutRestored }
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("first note open") { app.editorText == "contenu un" }
+        showTheAnimationsToTheEnd()
+
+        val previousDesc = getString(Res.string.tab_bar_previous_note)
+        val nextDesc = getString(Res.string.tab_bar_next_note)
+        val titleMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
+        }
+        val titleFieldMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title_field"
+        }
+
+        // At rest, title shows on the left and nav arrows are hidden
+        val initialTitleBounds = checkNotNull(scene.boundsOf(titleMatcher)) { "no pretty top bar title" }
+        assertFalse(scene.has(withDescription(previousDesc)))
+        assertFalse(scene.has(withDescription(nextDesc)))
+
+        // Hovering near the title in Pretty top bar reveals < and >
+        scene.hoverAt(initialTitleBounds.center.x, initialTitleBounds.center.y)
+        app.waitUntil("hover arrows appear", 2_000) {
+            scene.has(withDescription(previousDesc)) && scene.has(withDescription(nextDesc))
+        }
+        showTheAnimationsToTheEnd()
+
+        // Clicking > moves to the next note in the folder, clicking < comes back
+        scene.clickOn(withDescription(nextDesc))
+        app.waitUntil("switches to second note", 2_000) {
+            app.editorText == "contenu deux" &&
+                scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Deuxième" } == true && titleMatcher(it) }
+        }
+        scene.clickOn(withDescription(previousDesc))
+        app.waitUntil("returns to first note", 2_000) {
+            app.editorText == "contenu un" &&
+                scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Première" } == true && titleMatcher(it) }
+        }
+
+        // Double-clicking the title in Pretty top bar edits and renames the note
+        val currentBounds = checkNotNull(scene.boundsOf(titleMatcher))
+        scene.clickAt(currentBounds.center.x, currentBounds.center.y)
+        Thread.sleep(80)
+        scene.clickAt(currentBounds.center.x, currentBounds.center.y)
+        app.waitUntil("inline title field opens", 2_000) { scene.has(titleFieldMatcher) }
+        scene.typeText("Renommée")
+        scene.pressKey(Key.Enter)
+        app.waitUntil("note is renamed in UI and repository", 2_000) {
+            app.noteRepository.getNoteById(notes[0].id).first()?.title == "Renommée" &&
+                scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Renommée" } == true && titleMatcher(it) }
+        }
     }
 
     private val wideScene = 1400
