@@ -359,11 +359,17 @@ class LayoutModesTest {
 
         // In two-pane mode, the note title still lives in the composition pane's header
         app.waitUntil("title is in composition header in two-pane mode") { scene.has(titleMatcher) }
+        val advancedFirstBlockTop = checkNotNull(scene.boundsOf(rendered("Courses"))).top
 
         // Maximizing Pretty view moves responsibility for the title/nav to the window top bar: nothing inside the white pane
         scene.clickOn(maximizeLight)
         scene.waitForTheScreenOf(LayoutMode.Rendered)
         showTheAnimationsToTheEnd()
+        val renderedFirstBlockTop = checkNotNull(scene.boundsOf(rendered("Courses"))).top
+        assertTrue(
+            renderedFirstBlockTop <= advancedFirstBlockTop - 16f,
+            "maximized Pretty view should drop redundant top contentPadding (rendered=$renderedFirstBlockTop, advanced=$advancedFirstBlockTop)",
+        )
         assertFalse(scene.has(titleMatcher), "white composition header must not duplicate title when maximized")
         val paneLightBounds = checkNotNull(scene.boundsOf(maximizeLight))
         scene.hoverAt(paneLightBounds.center.x + 20f, paneLightBounds.center.y)
