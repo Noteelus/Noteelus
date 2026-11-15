@@ -2,9 +2,9 @@
 
 - Notes: 20 (14 demo + 6 generated)
 - Targets: 662
-- Carets played: 17142/17142
-- Pure plays: 422317
-- Pure holes: 89
+- Carets played: 17140/17140
+- Pure plays: 422271
+- Pure holes: 22
 - Stale results: 0
 
 Classes: `ok` = matched expected text, caret, and invariants; `refused` = rejected edit / blocked cursor move; `rawmark` = leaked source syntax or error chip in shown text; `wrong` = mutated text/caret differently from expected; `exception` = threw; `stale` = writer/bench mismatch (bug if non-zero).
@@ -23,10 +23,10 @@ Classes: `ok` = matched expected text, caret, and invariants; `refused` = reject
 | ListCheckbox | 0/816 | 0/816 | 0/844 | 0/14348 | 0/844 | 0/816 | 0/816 | 0/19300 |
 | DetailsLabel | 0/199 | 0/199 | 0/209 | 0/3553 | 0/209 | 0/199 | 0/199 | 0/4767 |
 | Code | 0/494 | 0/494 | 0/500 | 0/8500 | 0/500 | 0/494 | 0/494 | 0/11476 |
-| TableHeader | 1/394 | 1/394 | 1/451 | 18/7667 | 1/451 | 1/394 | 1/394 | 24/10145 |
-| TableCell | 1/3085 | 1/3085 | 1/3364 | 40/57188 | 1/3364 | 1/3085 | 1/3085 | 46/76256 |
+| TableHeader | 0/393 | 0/393 | 0/450 | 1/7650 | 0/450 | 0/393 | 0/393 | 1/10122 |
+| TableCell | 0/3084 | 0/3084 | 0/3363 | 2/57171 | 0/3363 | 0/3084 | 0/3084 | 2/76233 |
 | TableCaption | 0/79 | 0/79 | 0/88 | 0/1496 | 0/88 | 0/79 | 0/79 | 0/1988 |
-| **Total** | **3/16480** | **3/16480** | **2/17142** | **74/291414** | **2/17142** | **3/16480** | **2/16480** | **89/391618** |
+| **Total** | **1/16478** | **1/16478** | **0/17140** | **19/291380** | **0/17140** | **1/16478** | **0/16478** | **22/391572** |
 
 ## Table 2 — Kind × Navigation & Phone IME Key (`holes/plays`)
 
@@ -51,14 +51,14 @@ Classes: `ok` = matched expected text, caret, and invariants; `refused` = reject
 
 | Class | Backspace | Delete | Letter | Punct | Paste2 | Cut1 | Replace | Left | Right | Composing | Commit | Autocorrect | DeleteSurrounding | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| ok | 16477 | 16477 | 17140 | 291340 | 17140 | 16477 | 16478 | 12922 | 12922 | 1527 | 1527 | 896 | 905 | 422228 |
-| refused | 1 | 1 | 0 | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 41 |
+| ok | 16477 | 16477 | 17140 | 291361 | 17140 | 16477 | 16478 | 12922 | 12922 | 1527 | 1527 | 896 | 905 | 422249 |
+| refused | 1 | 1 | 0 | 16 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 19 |
 | rawmark | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| wrong | 2 | 2 | 2 | 36 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 48 |
+| wrong | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | exception | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | stale | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total holes** | **3** | **3** | **2** | **74** | **2** | **3** | **2** | **0** | **0** | **0** | **0** | **0** | **0** | **89** |
-| **Total plays** | **16480** | **16480** | **17142** | **291414** | **17142** | **16480** | **16480** | **12922** | **12922** | **1527** | **1527** | **896** | **905** | **422317** |
+| **Total holes** | **1** | **1** | **0** | **19** | **0** | **1** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **22** |
+| **Total plays** | **16478** | **16478** | **17140** | **291380** | **17140** | **16478** | **16478** | **12922** | **12922** | **1527** | **1527** | **896** | **905** | **422271** |
 
 ## Table 4 — Mark at Caret × Key (`holes/plays`)
 
@@ -74,28 +74,28 @@ Classes: `ok` = matched expected text, caret, and invariants; `refused` = reject
 | Value | 0/80 | 0/74 | 0/83 | 16/1411 | 0/83 | 0/74 | 0/74 | 0/80 | 0/74 | 0/16 | 0/16 | 0/0 | 0/4 | 16/2069 |
 | Chip | 0/8 | 0/8 | 0/8 | 0/136 | 0/8 | 0/8 | 0/8 | 0/8 | 0/8 | 0/1 | 0/1 | 0/0 | 0/1 | 0/203 |
 | CodeBlock | 0/494 | 0/494 | 0/500 | 0/8500 | 0/500 | 0/494 | 0/494 | 0/494 | 0/494 | 0/30 | 0/30 | 0/11 | 0/18 | 0/12553 |
-| TableSource | 2/3558 | 2/3558 | 2/3903 | 58/66351 | 2/3903 | 2/3558 | 2/3558 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 | 70/88389 |
-| **Total** | **3/16480** | **3/16480** | **2/17142** | **74/291414** | **2/17142** | **3/16480** | **2/16480** | **0/12922** | **0/12922** | **0/1527** | **0/1527** | **0/896** | **0/905** | **89/422317** |
+| TableSource | 0/3556 | 0/3556 | 0/3901 | 3/66317 | 0/3901 | 0/3556 | 0/3556 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 | 3/88343 |
+| **Total** | **1/16478** | **1/16478** | **0/17140** | **19/291380** | **0/17140** | **1/16478** | **0/16478** | **0/12922** | **0/12922** | **0/1527** | **0/1527** | **0/896** | **0/905** | **22/422271** |
 
 ## Most Frequent Hole Shapes
 
 | # | Count | Shape (`class | kind | key | mark | pos`) |
 |---:|---:|---|
-| 1 | 14 | `` refused \| TableCell \| Punct(`) \| TableSource \| middle `` |
-| 2 | 4 | `` refused \| TableCell \| Punct(`) \| TableSource \| end `` |
-| 3 | 4 | `` refused \| TableCell \| Punct(`) \| TableSource \| start `` |
-| 4 | 2 | `wrong \| TableCell \| Punct(\) \| TableSource \| middle` |
-| 5 | 2 | `wrong \| TableHeader \| Punct(\) \| TableSource \| middle` |
-| 6 | 1 | `refused \| ListBullet \| Backspace \| Bold \| middle` |
-| 7 | 1 | `refused \| ListBullet \| Cut1 \| Bold \| start` |
-| 8 | 1 | `refused \| ListBullet \| Delete \| Bold \| start` |
-| 9 | 1 | `refused \| Paragraph \| Punct(#) \| Value \| middle` |
-| 10 | 1 | `refused \| Paragraph \| Punct($) \| Value \| middle` |
-| 11 | 1 | `refused \| Paragraph \| Punct(() \| Value \| middle` |
-| 12 | 1 | `refused \| Paragraph \| Punct()) \| Value \| middle` |
-| 13 | 1 | `refused \| Paragraph \| Punct(-) \| Value \| middle` |
-| 14 | 1 | `refused \| Paragraph \| Punct(:) \| Value \| middle` |
-| 15 | 1 | `refused \| Paragraph \| Punct(>) \| Value \| middle` |
+| 1 | 1 | `refused \| ListBullet \| Backspace \| Bold \| middle` |
+| 2 | 1 | `refused \| ListBullet \| Cut1 \| Bold \| start` |
+| 3 | 1 | `refused \| ListBullet \| Delete \| Bold \| start` |
+| 4 | 1 | `refused \| Paragraph \| Punct(#) \| Value \| middle` |
+| 5 | 1 | `refused \| Paragraph \| Punct($) \| Value \| middle` |
+| 6 | 1 | `refused \| Paragraph \| Punct(() \| Value \| middle` |
+| 7 | 1 | `refused \| Paragraph \| Punct()) \| Value \| middle` |
+| 8 | 1 | `refused \| Paragraph \| Punct(-) \| Value \| middle` |
+| 9 | 1 | `refused \| Paragraph \| Punct(:) \| Value \| middle` |
+| 10 | 1 | `refused \| Paragraph \| Punct(>) \| Value \| middle` |
+| 11 | 1 | `refused \| Paragraph \| Punct([) \| Value \| middle` |
+| 12 | 1 | `refused \| Paragraph \| Punct(\) \| Value \| middle` |
+| 13 | 1 | `refused \| Paragraph \| Punct(]) \| Value \| middle` |
+| 14 | 1 | `refused \| Paragraph \| Punct(_) \| Value \| middle` |
+| 15 | 1 | `` refused \| Paragraph \| Punct(`) \| Value \| middle `` |
 
 ## Table 5 — Shortest Examples per Non-Empty Cell (up to 3)
 
@@ -104,29 +104,14 @@ The caret is drawn as ▌. Source = the source of the block (of the cell, for a 
 | Key | Kind | Class | Note | Mark | Caret | Source | Shown | Expected | Got |
 |---|---|---|---|---|---:|---|---|---|---|
 | Backspace | ListBullet | refused | demo/atlas-suivi.md | Bold | 1 | `**3 septembre** : une seule base de code pour iPhone et Android.` | `3▌ septembre : une seule base de code pour iPhone et Android.` | `▌ septembre : une seule base de code pour iPhone et Android.` | `refused: 3▌ septembre : une seule base de code pour iPhone et Android.` |
-| Backspace | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P ▌\| U` | `P \▌\| U` |
-| Backspace | TableCell | wrong | gen/tables.md | TableSource | 3 | `3 \\| 5` | `3 \▌\| 5` | `3 ▌\| 5` | `3 \▌\| 5` |
 | Delete | ListBullet | refused | demo/atlas-suivi.md | Bold | 0 | `**3 septembre** : une seule base de code pour iPhone et Android.` | `▌3 septembre : une seule base de code pour iPhone et Android.` | `▌ septembre : une seule base de code pour iPhone et Android.` | `refused: ▌3 septembre : une seule base de code pour iPhone et Android.` |
-| Delete | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P ▌\| U` | `P ▌\\| U` |
-| Delete | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\\| 5` | `3 ▌\| 5` | `3 ▌\\| 5` |
-| Letter | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \x▌\| U` | `P \▌x\\| U` |
-| Letter | TableCell | wrong | gen/tables.md | TableSource | 3 | `3 \\| 5` | `3 \▌\| 5` | `3 \x▌\| 5` | `3 \▌x\\| 5` |
 | Punct(`#`) | Paragraph | refused | gen/inline-and-values.md | Value | 16 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123▌*fin* 👍.` | `Adjacence : a123#▌*fin* 👍.` | `refused: Adjacence : a123▌*fin* 👍.` |
 | Punct(`$`) | Paragraph | refused | gen/inline-and-values.md | Value | 16 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123▌*fin* 👍.` | `Adjacence : a123$▌*fin* 👍.` | `refused: Adjacence : a123▌*fin* 👍.` |
 | Punct(`(`) | Paragraph | refused | gen/inline-and-values.md | Value | 16 | `Adjacence : a$prix$qte*fin* 👍.` | `Adjacence : a123▌*fin* 👍.` | `Adjacence : a123(▌*fin* 👍.` | `refused: Adjacence : a123▌*fin* 👍.` |
-| Punct(`\`) | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P \▌\\| U` | `P ▌\\\\| U` |
-| Punct(`#`) | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \#▌\| U` | `P \▌#\\| U` |
-| Punct(`$`) | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \$▌\| U` | `P \▌$\\| U` |
-| Punct(`` ` ``) | TableCell | refused | gen/tables.md | TableSource | 0 | `5` | `▌5` | `` `▌5 `` | `refused: ▌5` |
-| Punct(`` ` ``) | TableCell | refused | gen/tables.md | TableSource | 1 | `5` | `5▌` | `` 5`▌ `` | `refused: 5▌` |
-| Punct(`` ` ``) | TableCell | refused | gen/tables.md | TableSource | 0 | `Café` | `▌Café` | `` `▌Café `` | `refused: ▌Café` |
-| Paste2 | TableHeader | wrong | gen/tables.md | TableSource | 3 | `P \\| U` | `P \▌\| U` | `P \xy▌\| U` | `P \▌xy\\| U` |
-| Paste2 | TableCell | wrong | gen/tables.md | TableSource | 3 | `3 \\| 5` | `3 \▌\| 5` | `3 \xy▌\| 5` | `3 \▌xy\\| 5` |
+| Punct(`\`) | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\| U` | `P \▌\| U` | `P ▌\\\| U` |
+| Punct(`\|`) | TableCell | wrong | gen/tables.md | TableSource | 1 | `\=prix` | `\▌=prix` | `\\|▌=prix` | `\|▌=prix` |
+| Punct(`\`) | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\| 5` | `3 \▌\| 5` | `3 ▌\\\| 5` |
 | Cut1 | ListBullet | refused | demo/atlas-suivi.md | Bold | 0 | `**3 septembre** : une seule base de code pour iPhone et Android.` | `▌3 septembre : une seule base de code pour iPhone et Android.` | `▌ septembre : une seule base de code pour iPhone et Android.` | `refused: ▌3 septembre : une seule base de code pour iPhone et Android.` |
-| Cut1 | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P ▌\| U` | `P ▌\\| U` |
-| Cut1 | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\\| 5` | `3 ▌\| 5` | `3 ▌\\| 5` |
-| Replace | TableHeader | wrong | gen/tables.md | TableSource | 2 | `P \\| U` | `P ▌\\| U` | `P ab▌\| U` | `P ▌ab\\| U` |
-| Replace | TableCell | wrong | gen/tables.md | TableSource | 2 | `3 \\| 5` | `3 ▌\\| 5` | `3 ab▌\| 5` | `3 ▌ab\\| 5` |
 
 ## Part B — Real Pane (`TestScene`)
 

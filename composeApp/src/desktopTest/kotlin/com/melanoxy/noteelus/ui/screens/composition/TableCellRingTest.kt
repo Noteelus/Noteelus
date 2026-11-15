@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
 // refuses turns that ring red, in both themes
 class TableCellRingTest {
 
-    // A ` that would open code over the next | of the row is refused
-    private val note = "| a | b |\n|---|---|\n| 1 | `y |"
+    // A {bg=red} alone in a cell would read as cell settings instead of text, so it is refused
+    private val note = "| a | b |\n|---|---|\n| {bg=red | 2 |"
 
     private fun near(a: Color, b: Color) =
         abs(a.red - b.red) < 0.03f && abs(a.green - b.green) < 0.03f && abs(a.blue - b.blue) < 0.03f
@@ -46,25 +46,25 @@ class TableCellRingTest {
             val (folder, notes) = app.folder("Folder", "Note" to note)
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText(note)
-            app.waitUntil("the table is drawn") { scene.texts.any { it.first == "1" } }
-            val cell = scene.texts.first { it.first == "1" }.second
+            app.waitUntil("the table is drawn") { scene.texts.any { it.first == "{bg=red" } }
+            val cell = scene.texts.first { it.first == "{bg=red" }.second
             // The cell's left edge is its padding away from its text, 8 dp
             val ringX = cell.left.toInt() - 8 + 1
             val ringY = cell.center.y.toInt()
             assertTrue(!near(scene.colorAt(ringX, ringY), colors.accent), "no ring without the focus")
 
             scene.clickAt(cell.center.x, cell.center.y)
-            app.waitUntil("the cell has the focus") { scene.textFields.any { it.first == "1" } }
+            app.waitUntil("the cell has the focus") { scene.textFields.any { it.first == "{bg=red" } }
             app.waitUntil("the ring is in the accent, it is ${scene.colorAt(ringX, ringY)}") {
                 near(scene.colorAt(ringX, ringY), colors.accent)
             }
 
-            scene.typeText("`")
+            scene.typeText("}")
             app.waitUntil("the ring of a refused text is red, it is ${scene.colorAt(ringX, ringY)}") {
                 near(scene.colorAt(ringX, ringY), colors.error)
             }
             assertTrue(
-                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "1`" }.isNotEmpty(),
+                scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "{bg=red}" }.isNotEmpty(),
                 "the refused text stays in the cell"
             )
         } finally {
