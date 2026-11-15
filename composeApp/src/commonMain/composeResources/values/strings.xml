@@ -885,6 +885,10 @@
     <string name="import_lost_drawings">drawings and objects</string>
     <string name="import_lost_links">links</string>
     <string name="import_lost_nested_tables">tables inside tables</string>
+    <string name="import_lost_pages_no_text">pages with no readable text</string>
+    <string name="import_lost_text_not_read">pages with text that could not be read</string>
+    <string name="import_lost_annotations">annotations and form fields</string>
+    <string name="import_lost_tables_flattened">tables, read as lines</string>
     <string name="import_lost_cut_short">the end of the document, which was too long</string>
     <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>
     <!-- What a screen reader says of an icon that has no words beside it -->
