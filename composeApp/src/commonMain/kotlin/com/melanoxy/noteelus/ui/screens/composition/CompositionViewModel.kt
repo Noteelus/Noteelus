@@ -2422,7 +2422,7 @@ class CompositionViewModel(
             if (currentBlockOf(note, block, owned = null) == null || noteeParagraphJoinedToTheOneAbove(note, block.start) == null) return@keys false
             writeAtBlock(bufferId, block) { now, current ->
                 val (edit, start) = noteeParagraphJoinedToTheOneAbove(now, block.start) ?: return@writeAtBlock null
-                pinnedParagraph = PinnedParagraph(self, start, now.substring(start, edit.start) + current)
+                pinnedParagraph = PinnedParagraph(self, start, now.substring(start, edit.start) + edit.text + now.substring(edit.end, block.start + current.length))
                 pendingFocus = PendingFocus(self, NoteeFocusRequest(shown.length, fromEnd = true))
                 edit
             }
