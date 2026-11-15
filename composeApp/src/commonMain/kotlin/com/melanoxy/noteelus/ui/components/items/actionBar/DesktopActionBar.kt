@@ -68,6 +68,8 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.PlatformOs
@@ -280,7 +282,7 @@ fun DesktopActionBar(
                         if (group.isNotEmpty()) add(group)
                     }
                     // « Fichiers » is a place, not an action on the open note: its card stands apart
-                        // from the actions', first under the menu sign or last at the bar's foot (FilesEntry.kt)
+                    // from the actions', last, at the bar's foot (the owner's choice, FilesEntry.kt)
                     val places = groups.filter { group -> group.any { it.isAPlace } }
                     val cardOf: @Composable (List<ActionStateItem>) -> Unit = { group ->
                         Column(
@@ -297,6 +299,8 @@ fun DesktopActionBar(
                                     size = ActionBarButtonSize,
                                     label = actionItem.labelResourceId?.let { stringResource(it) },
                                     tooltip = actionItem.labelResourceId,
+                                    // « Fichiers » has keys of its own, said after its name
+                                    shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
                                 ) {
                                     Icon(
                                         imageVector = actionItem.imageVector,
@@ -308,9 +312,8 @@ fun DesktopActionBar(
                             }
                         }
                     }
-                    if (filesEntryPlace == FilesEntryPlace.Prominent) places.forEach { cardOf(it) }
                     (groups - places.toSet()).forEach { cardOf(it) }
-                    if (filesEntryPlace == FilesEntryPlace.Discreet && places.isNotEmpty()) {
+                    if (places.isNotEmpty()) {
                         Spacer(Modifier.weight(1f))
                         places.forEach { cardOf(it) }
                     }
