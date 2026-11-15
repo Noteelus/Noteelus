@@ -1,0 +1,63 @@
+package com.melanoxy.noteelus.ui.components
+
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+// Makes the PDFs of the import fixtures with the app's own export (not part of the suite's checks)
+class PdfFixtureMaker {
+    private val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+    private val scene = TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }
+    private val realLocale = Locale.getDefault()
+
+    @BeforeTest fun inFrench() = Locale.setDefault(Locale.FRANCE)
+
+    @AfterTest fun restore() {
+        scene.close(); app.close(); Locale.setDefault(realLocale)
+    }
+
+    private suspend fun exportOf(name: String, title: String, text: String): ByteArray {
+        val (folder, notes) = app.folder("Dossier $name", title to text)
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText(text)
+        app.fileSaver.files.clear()
+        app.noteeManager.snackbars.clear()
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }
+        app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
+        return app.fileSaver.files.single().bytes
+    }
+
+    @Test
+    fun makeThem() = runBlocking {
+        val out = File("src/desktopTest/resources/import/pdf").apply { mkdirs() }
+        val sentences = listOf(
+            "Le marché ouvre à sept heures, et dès huit heures il est difficile d’y avancer sans croiser un voisin.",
+            "Une vendeuse de fromages nous a fait goûter trois chèvres, dont un très cendré qui sentait la cave.",
+            "Il faut compter une heure pour faire le tour complet, deux si l’on s’arrête pour un café.",
+            "Les prix ont un peu monté cette année, mais la qualité des légumes reste remarquable.",
+            "À midi, tout se range : les cageots, les parasols, et les dernières oranges bradées.",
+        )
+        val long = (1..14).joinToString("\n\n") { i ->
+            (0 until 5).joinToString(" ") { sentences[(i + it) % sentences.size] }
+        }
+        val notes = linkedMapOf(
+            "essai" to ("Un été à Lisbonne" to "# Un été à Lisbonne\n\nNous sommes arrivés le **12 mars** par un après-midi très doux, avec *un seul sac* chacun. La ville montait en terrasses vers le château, et chaque rue semblait avoir sa propre odeur de café, de poisson grillé et de linge propre. Le tramway jaune grinçait dans les virages, plein de gens qui parlaient fort.\n\nLe lendemain, nous avons marché jusqu’au fleuve en suivant les ruelles de l’Alfama : des escaliers étroits, des balcons fleuris, des chats endormis sur les marches. Au bout, la lumière sur l’eau valait à elle seule le voyage.\n\n## À emporter\n\n- Des chaussures de marche confortables\n- Un chapeau, de la crème solaire\n- Un appareil photo (et sa batterie de rechange)\n\n## Le programme\n\n1. Matin : le quartier de Belém et ses pastéis\n2. Après-midi : le château Saint-Georges\n3. Soir : un fado à l’Alfama\n\n> « On ne voit bien qu’avec le cœur. »\n\nVoir aussi [le site de la ville](https://www.visitlisboa.com) pour les horaires."),
+            "menu" to ("Menu de la semaine" to "# Menu de la semaine\n\nDu lundi 15 au dimanche 21 novembre. En vert, les soirs sans viande.\n\n| Jour | Midi | Soir |\n|:-----|:-----|:-----|\n| Lundi | Salade de lentilles | Soupe de potiron |\n| Mardi | Restes de soupe | Gratin de poireaux |\n| Mercredi | Cantine | Poulet rôti, pommes de terre |\n\nLa raclette attendra : trop lourde pour un mardi.\n\n## Courses\n\n- [x] Lentilles vertes\n- [x] Potiron\n- [ ] Poireaux (3)\n- [ ] Lait de coco, pâte de curry"),
+            "marche" to ("Le marché du samedi" to "# Le marché du samedi\n\n$long"),
+        )
+        for ((name, pair) in notes) {
+            val pdf = exportOf(name, pair.first, pair.second)
+            File(out, "app-$name.pdf").writeBytes(pdf)
+            File(out, "app-$name.md").writeBytes(pair.second.toByteArray(Charsets.UTF_8))
+            assertTrue(pdf.size > 1000)
+        }
+    }
+}
