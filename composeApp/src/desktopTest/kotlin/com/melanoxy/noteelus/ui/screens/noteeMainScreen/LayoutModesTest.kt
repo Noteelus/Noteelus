@@ -36,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
+import noteelus.composeapp.generated.resources.two_pane_unfold_composition
 import noteelus.composeapp.generated.resources.two_pane_unfold_editor
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
@@ -204,7 +205,7 @@ class LayoutModesTest {
         val unfoldEditor = getString(Res.string.two_pane_unfold_editor)
         val collapsePane = getString(Res.string.window_control_button_collapse_composition_screen)
 
-        // Clicking `<` in the tab bar folds the Editor so the Pretty view takes its space, keeping the Explorer
+        // Clicking `<` in Pretty view folds the Editor so Pretty view takes its space, keeping the Explorer
         scene.clickOn(withDescription(collapseEditor))
         app.waitUntil("editor is folded and kept", 2_000) {
             keptLayout().isEditorFolded && !keptLayout().isPaneFolded && !scene.showsTheEditor()
@@ -214,6 +215,23 @@ class LayoutModesTest {
         assertTrue(scene.showsThePane())
         assertTrue(scene.showsTheExplorer())
 
+        // Mutual exclusion: while Editor is folded, clicking `>` in Pretty view folds the pane and brings Editor back
+        scene.clickOn(withDescription(collapsePane))
+        app.waitUntil("pane fold takes over from editor fold", 2_000) {
+            keptLayout().isPaneFolded && !keptLayout().isEditorFolded && scene.showsTheEditor() && !scene.showsThePane()
+        }
+        showTheAnimationsToTheEnd()
+
+        // Unfold Pretty view, fold Editor, unfold Editor with `<` / `>`, then re-fold Editor to check persistence
+        val unfoldPane = getString(Res.string.two_pane_unfold_composition)
+        scene.clickOn(withDescription(unfoldPane))
+        app.waitUntil("pane unfolds", 2_000) { !keptLayout().isPaneFolded && scene.showsThePane() }
+        showTheAnimationsToTheEnd()
+
+        scene.clickOn(withDescription(collapseEditor))
+        app.waitUntil("editor folds", 2_000) { keptLayout().isEditorFolded && !scene.showsTheEditor() }
+        showTheAnimationsToTheEnd()
+
         // Clicking `>` on the left edge unfolds the Editor back alongside the Pretty view
         scene.clickOn(withDescription(unfoldEditor))
         app.waitUntil("editor unfolds", 2_000) { !keptLayout().isEditorFolded && scene.showsTheEditor() }
@@ -221,14 +239,9 @@ class LayoutModesTest {
         assertTrue(scene.showsTheEditor())
         assertTrue(scene.showsThePane())
 
-        // Mutual exclusion: folding the Pretty view first and then pressing `<` switches the fold to Editor
-        scene.clickOn(withDescription(collapsePane))
-        app.waitUntil("pane is folded", 2_000) { keptLayout().isPaneFolded && !scene.showsThePane() }
-        showTheAnimationsToTheEnd()
         scene.clickOn(withDescription(collapseEditor))
-        app.waitUntil("editor fold takes over from pane fold", 2_000) {
-            keptLayout().isEditorFolded && !keptLayout().isPaneFolded && !scene.showsTheEditor() && scene.showsThePane()
-        }
+        app.waitUntil("editor is folded before relaunch", 2_000) { keptLayout().isEditorFolded && !scene.showsTheEditor() }
+        showTheAnimationsToTheEnd()
 
         // Relaunching with kept isEditorFolded restores the folded Editor cleanly
         val kept = keptLayout()
@@ -317,7 +330,7 @@ class LayoutModesTest {
         val fold = getString(Res.string.window_control_button_collapse_composition_screen)
         val alone = getString(Res.string.window_control_button_maximize_minimize_composition_screen)
         val before = mapOf(
-            LayoutMode.Advanced to listOf(collapseEditor, "Agrandir ou réduire", fold, alone),
+            LayoutMode.Advanced to listOf("Agrandir ou réduire", collapseEditor, fold, alone),
             LayoutMode.Minimal to listOf("Agrandir ou réduire"),
             LayoutMode.Rendered to listOf(alone),
         )
