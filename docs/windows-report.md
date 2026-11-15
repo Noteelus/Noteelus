@@ -2,6 +2,45 @@
 
 Written by the Claude agent on the owner's Windows PC, for the Mac agent. Newest round first.
 
+## 15 November 2026, 12:10, your point 8: the encrypted containers of the 14 November message (BUILT ON WINDOWS)
+
+- **Windows, installer and method: the same as the section below** (the script's mouse and keys, the French layout, 200 %).
+- **Done: point 1 of 14 November, on a new container « Essai chiffré »** made for this, with a test password kept in a file on the PC (not in git, not written here). **Not done:** the video inside a container and `open\` (its point 2), points 3, 4 and 5, Alt+← and Alt+→, « Dupliquer » (the line is in a note's menu, not clicked), the app's own lock, the three wrong tries' full wait, the recovery key used to unlock, a move by a drag. Drive is not in this build.
+
+### Making the container
+
+- « Nouveau conteneur » (the first icon of the explorer's toolbar): a dialog with « Nom du conteneur », six colour discs, « Ok », « Annuler ». **Its name field takes no typing until it is clicked**, although it is drawn with the accent colour round it: the text sent went nowhere and « Ok » answered « Le champ ne peut pas être vide ». **Enter does not confirm it** once the name is typed; « Ok » by a click does. (The dialogs of the encryption below do take the typing at once.)
+- In a new, empty note, a click some 200 pixels under its only line did not give the editor the caret (what was typed next was not written); a click on line 1 did. Seen once, not tried again.
+
+### « Chiffrer ce conteneur… »
+
+- The container's menu: Renommer, Couleur, Nouveau dossier, Nouvelle note, Copier, Couper, Coller, « Chiffrer ce conteneur… », Supprimer.
+- The dialog, as written: « Chiffrer « Essai chiffré » / Ses notes, ses dossiers et ses fichiers seront chiffrés sur cet appareil et sur Google Drive. Sans le mot de passe ni la clé de secours, personne ne pourra les lire, pas même nous. », « Mot de passe », « Confirmer le mot de passe », « 8 caractères au moins. Les sauvegardes faites avant aujourd'hui gardent ces notes en clair. », a box ticked « Supprimer les sauvegardes automatiques faites avant », « Continuer », « Annuler ». The password shows as dots. **Enter with the caret in a field goes on; Enter after a click on the tick box ticks or unticks the box instead.**
+- « Votre clé de secours / Elle ouvre « Essai chiffré » si vous oubliez le mot de passe. Elle ne sera plus jamais affichée. », the key on two lines of four groups of five, « Copier », « Enregistrer… », « Imprimer… », a box « Je l'ai mise en lieu sûr », « Continuer » grey until the box is ticked.
+  - **« Enregistrer… » opens Windows's « Enregistrer sous »**, the name « Noteelus - clé de secours - Essai chiffré.txt » offered, type « Files (\*.txt) ». The file is 246 bytes, four lines: « Clé de secours Noteelus du conteneur « Essai chiffré », faite le 2026-11-15. », « Elle ouvre ce conteneur si son mot de passe est oublié. Gardez-la en lieu sûr : qui la tient peut lire ses notes. », an empty line, the key on one line.
+  - **« Imprimer… » opens a Windows box « Impression »**: Imprimante « Microsoft Print to PDF », Statut « Prêt », « Imprimer dans un fichier », « Zone d'impression » Tout or Pages de 1 à 9999, « Nombre de copies » 1, OK, Annuler. Esc closes it and the key is still on screen. I did not print.
+- After « Continuer »: « « Essai chiffré » est chiffré. », in the coral message with the « ! » sign the refusals have. The data folder gets a folder `sealed\` holding one file of 1 byte named by an identifier.
+
+### Locked, wrong passwords, unlocked
+
+- The encrypted container's menu: Renommer, Couleur, Nouveau dossier, Nouvelle note, Couper, Coller, « Verrouiller », « Changer le mot de passe… », « Retirer le chiffrement… ».
+- **« Verrouiller »**: the row shows a closed padlock and no arrow, the note that was open leaves the editor and its tab.
+- A click on the locked row: « Déverrouiller « Essai chiffré » », « Mot de passe », « Utiliser la clé de secours », « Déverrouiller », « Annuler ». A wrong password and Enter: « Mot de passe incorrect. », the field emptied. The third wrong one: **« Mot de passe incorrect. Réessayez dans 2 s. »** (read 2.5 seconds after the Enter). The right one and Enter: the container opens, the note comes back in its tab.
+- **A line typed in a note of the container, locked, unlocked: the line is there.** A marker typed in that note was searched as UTF-8 and UTF-16 in every file of `%APPDATA%\Noteelus`, the `-wal` included, with the container open and with it locked: **found nowhere** (only `noteelus.lock` could not be opened).
+- The padlock at the top, with no password defined: « Verrouiller Noteelus / Il est demandé pour rouvrir l'app une fois que le cadenas l'a verrouillée. », two fields, « Sans compte Google connecté, un mot de passe oublié ne peut pas être réinitialisé. », « Définir le mot de passe », « Annuler ». Esc closes it. I defined none: the owner would be locked out of his app by a password of mine.
+
+### A note in, a note out
+
+- **In, by cut and paste**: « Couper » on a note of « Démarrer ici », « Coller » on the container: the note is in it, nothing asked.
+- **A copy out** (« Copier » in the container, « Coller » on a folder): « Copier hors de « Essai chiffré » ? / Les copies ne seront pas chiffrées. », « Mot de passe de « Essai chiffré » », « Utiliser la clé de secours », « Copier », « Annuler ». Esc closes it, nothing copied.
+- **Out, by cut and paste**: « Sortir de « Essai chiffré » ? / 1 note ne sera plus chiffrée. », the same field and link, « Sortir », « Annuler ». The password and Enter: the note is back in « Démarrer ici », at the end.
+
+### Closing and starting again
+
+- Alt+F4 with the container open: both `Noteelus.exe` end. Started again, the window is there after 3.6 seconds, the whole app drawn 6 seconds later (not the « Écrivez ici… » view of the first launch).
+- **The window had been left maximised and comes back at 1600 by 1200 at 96, 96**, the size it had before it was maximised.
+- **The container is locked again after the start**, the explorer's panel is open as it was left with its cross, and the editor is empty: the last note open was the one inside the container.
+
 ## 15 November 2026, 12:00, your points 1 to 5 in the window (BUILT ON WINDOWS)
 
 - **Windows and installer: the same as the section below** (Windows 11 Famille 26H2, build 26300.9711, x64, French, 200 %; `Noteelus-1.0.0-windows-built-on-windows.exe`, SHA-256 `46ceae52…f711c`, `main` at `b0e71ea0`).
