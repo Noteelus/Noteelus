@@ -884,7 +884,8 @@
     <string name="import_zip_working">Importing “%1$s”…</string>
     <string name="import_zip_unsafe">“%1$s” holds a path or a link that leaves its folder: nothing of it was imported</string>
     <string name="import_zip_too_big">“%1$s” goes beyond what an import takes, in files or in bytes: nothing of it was imported</string>
-    <string name="import_pdf_later">“%1$s” is a PDF: importing PDFs is coming later, nothing of it was imported</string>
+    <string name="import_pdf_encrypted">“%1$s” is a protected PDF (a password or restrictions): importing protected PDFs is not possible yet, nothing of it was imported</string>
+    <string name="import_pdf_nothing">“%1$s” is a PDF with nothing the app can read or keep (pages that are only pictures it cannot keep, or text in fonts it cannot read): nothing of it was imported</string>
     <string name="import_old_word">“%1$s” is an old Word file (.doc): save it as .docx, then import that</string>
     <string name="import_file_too_big_here">“%1$s” is too big for this device’s memory: nothing of it was imported</string>
     <string name="import_lost_line">Not kept from the original file: %1$s.</string>
@@ -905,6 +906,10 @@
     <string name="import_lost_drawings">drawings and objects</string>
     <string name="import_lost_links">links</string>
     <string name="import_lost_nested_tables">tables inside tables</string>
+    <string name="import_lost_pages_no_text">pages with no readable text</string>
+    <string name="import_lost_text_not_read">pages with text that could not be read</string>
+    <string name="import_lost_annotations">annotations and form fields</string>
+    <string name="import_lost_tables_flattened">tables, read as lines</string>
     <string name="import_lost_cut_short">the end of the document, which was too long</string>
     <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>
     <!-- What a screen reader says of an icon that has no words beside it -->

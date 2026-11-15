@@ -11,8 +11,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NOTEE_MOUSE_HOLD_MILLIS
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeHoldCueLook
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueProbe
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldMillis
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -46,7 +44,6 @@ class PictureHoldCueTest {
     private val app = EditorTestApp()
     private val session = app.noteRepository.noteEditorSession
     private val folder = Files.createTempDirectory("picture-hold").toFile()
-    private val look = noteeHoldCueLook
 
     // How far the cue showed, each time it changed: -1 when it went
     private val shown = CopyOnWriteArrayList<Float>()
@@ -78,7 +75,6 @@ class PictureHoldCueTest {
     @AfterTest
     fun close() {
         noteeHoldCueProbe = null
-        noteeHoldCueLook = look
         scene?.close()
         app.close()
         folder.deleteRecursively()
@@ -131,8 +127,7 @@ class PictureHoldCueTest {
 
     @Test
     fun theCueShowsWhileAMousesPressIsHeldAndAtItsEndItOpensTheButtonStillDownAndTheReleaseDoesNothing() = runBlocking {
-        for (which in NoteeHoldCueLook.entries) {
-            noteeHoldCueLook = which
+        for (which in listOf("the frame")) {
             shown.clear()
             // A small picture over two lines of text: dragged down, its block would go under them
             val note = "![a](q.png){w=33%}\n\nTexte\n\nFin"

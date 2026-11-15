@@ -15,9 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.IntSize
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeHoldCueLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueFixed
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueLook
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -266,18 +264,16 @@ class PicturesLargeRedesignPicturesTest {
 
     // ---- THE HELD PRESS ----
 
-    // The cue of a press held on a picture, in its two looks (a the Frame, b the Ring), near the
+    // The cue of a press held on a picture, the Frame the owner chose, near the
     // start of the hold, at its half and at its end: a mouse on the left tile of two, a finger on a
     // picture alone. Written to docs/design/pictures-large/long-press
     @Test
-    fun theCueOfAHeldPressInItsTwoLooks() = runBlocking {
+    fun theCueOfAHeldPress() = runBlocking {
         val hold = File("../docs/design/pictures-large/long-press").apply { mkdirs() }
-        val look = noteeHoldCueLook
         val two = "Lisbonne : le programme.\n\n![Lisbonne au coucher du soleil](lisbonne.png) ![Le tram 28](tram.png)\n\nDeux photos du premier soir."
         val large = getString(Res.string.composition_large_view)
         try {
-            for ((letter, which) in listOf("a" to NoteeHoldCueLook.Frame, "b" to NoteeHoldCueLook.Ring)) for ((theme, mode) in themes) {
-                noteeHoldCueLook = which
+            for ((theme, mode) in themes) {
                 for ((place, size, isTouch) in listOf(Triple("desktop", 900 to 600, false), Triple("phone", 360 to 740, true))) {
                     val note = if (isTouch) alone("![Lisbonne au coucher du soleil](lisbonne.png)") + "\n\nLe premier soir, depuis le belvédère." else two
                     shoot(note, mode, size.first, size.second, isTouch) {
@@ -290,7 +286,7 @@ class PicturesLargeRedesignPicturesTest {
                             Thread.sleep(160)
                             renderFrame()
                             settled()
-                            File(hold, "$letter-$name-$place-$theme.png").writeBytes(pngAtTheClock())
+                            File(hold, "hold-$name-$place-$theme.png").writeBytes(pngAtTheClock())
                             if (isTouch) touchUp(at) else release(at)
                             // A finger held past its time and lifted opened it large: closed again for the
                             // next one. A mouse's hold, kept where the picture wants it, opens nothing
@@ -306,7 +302,6 @@ class PicturesLargeRedesignPicturesTest {
             }
         } finally {
             noteeHoldCueFixed = null
-            noteeHoldCueLook = look
         }
     }
 }

@@ -1113,7 +1113,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
-    // Reads one non-zip document (plain text, markdown, html, docx, odt, rtf or pdf refusal).
+    // Reads one non-zip document (plain text, markdown, html, docx, odt, rtf or pdf).
     private suspend fun importedNote(
         file: PlatformFile,
         name: String,

@@ -1,0 +1,12 @@
+Compte rendu de la réunion du 10 novembre
+
+Présents : Léa, Mathieu, Zoé et Émile.
+
+Le projet avance bien. Nous avons décidé de publier la première version avant la fin du mois, après avoir corrigé les derniers défauts d'affichage sur téléphone. L'équipe a aussi relu le texte d'accueil : les accents, les guillemets « français » et le symbole € s'affichent correctement.
+
+Prochaines étapes :
+  1. Corriger les défauts restants
+  2. Écrire les notes de version
+  3. Préparer la démonstration du vendredi
+
+Fin de la réunion à 11 h 30. Prochaine réunion le 17 novembre.

@@ -25,6 +25,10 @@ class ImportLostLineTest {
         ImportLoss.Drawings -> "drawings and objects"
         ImportLoss.LinksNotKept -> "links"
         ImportLoss.NestedTables -> "tables inside tables"
+        ImportLoss.PagesWithoutText -> "pages with no readable text"
+        ImportLoss.TextNotRead -> "pages with text that could not be read"
+        ImportLoss.Annotations -> "annotations and form fields"
+        ImportLoss.TablesFlattened -> "tables, read as lines"
         ImportLoss.CutShort -> "the end of the document, which was too long"
     }
 
