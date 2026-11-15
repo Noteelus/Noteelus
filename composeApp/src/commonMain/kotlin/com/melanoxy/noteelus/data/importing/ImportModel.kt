@@ -21,6 +21,10 @@ enum class ImportLoss {
     Drawings,
     LinksNotKept,
     NestedTables,
+    PagesWithoutText,
+    TextNotRead,
+    Annotations,
+    TablesFlattened,
     CutShort,
 }
 
@@ -65,7 +69,7 @@ class ImportedNote(val document: ImportedDocument) : ImportOutcome
 class ImportVerbatim(val text: String) : ImportOutcome
 class ImportRefused(val why: ImportRefusal) : ImportOutcome
 
-enum class ImportRefusal { Unreadable, TooBig, Pdf, OldWord, Empty }
+enum class ImportRefusal { Unreadable, TooBig, OldWord, Empty, Encrypted, NothingReadable }
 
 internal class ImportTooBigException(message: String) : Exception(message)
 
