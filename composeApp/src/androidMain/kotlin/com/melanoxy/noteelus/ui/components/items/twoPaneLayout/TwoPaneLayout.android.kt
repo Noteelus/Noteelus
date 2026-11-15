@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
+import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -259,6 +260,8 @@ fun ActionBarDrawerContent(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
                 // Only when Drive has a problem, beside the way to Réglages
                 DriveWarning(size = IconSize)
+                // « Fichiers », in the look that keeps it beside the gear (FilesEntry.kt)
+                FilesEntryIcon(actionBarUiState.actionStateItems)
                 val appLock = currentKoinScope().getOrNull<AppLock>()
                 if (appLock != null && appLock.canLock) {
                     Icon(imageVector = ActionbarIconPack.Lock,

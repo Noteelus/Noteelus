@@ -1,0 +1,496 @@
+package com.melanoxy.noteelus.ui.components.items.noteFilesGallery
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.services.GalleryFile
+import com.melanoxy.noteelus.data.services.GalleryKind
+import com.melanoxy.noteelus.data.services.GalleryNote
+import com.melanoxy.noteelus.data.vault.VaultState
+import kotlinx.coroutines.flow.StateFlow
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeEntry
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeKind
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.Notee
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_gallery_note
+import noteelus.composeapp.generated.resources.a11y_gallery_tag
+import noteelus.composeapp.generated.resources.file_name_untitled
+import noteelus.composeapp.generated.resources.gallery_badge_gif
+import noteelus.composeapp.generated.resources.gallery_filter_others
+import noteelus.composeapp.generated.resources.gallery_filter_pictures
+import noteelus.composeapp.generated.resources.gallery_filter_sounds
+import noteelus.composeapp.generated.resources.gallery_filter_videos
+import noteelus.composeapp.generated.resources.gallery_library_add
+import noteelus.composeapp.generated.resources.gallery_library_chosen
+import noteelus.composeapp.generated.resources.gallery_library_clear
+import noteelus.composeapp.generated.resources.gallery_library_hint_pointer
+import noteelus.composeapp.generated.resources.gallery_library_hint_touch
+import noteelus.composeapp.generated.resources.gallery_library_used_in
+import noteelus.composeapp.generated.resources.gallery_tag_no_legend
+import noteelus.composeapp.generated.resources.gallery_tag_pdf
+import noteelus.composeapp.generated.resources.gallery_tag_sealed
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+// « Fichiers »: the gallery opened as a library, from the action bar or the drawer and not from
+// « Joindre des fichiers » (docs/design/files-gallery.md, « The library »). The same mosaic, over
+// every file of the notes: a click chooses, a held press on a picture opens it large, the files
+// chosen say the notes that use them, and go into the note open in the editor when there is one
+
+// What the library needs that the picker does not
+class GalleryLibrary(
+    // A click on a note of a file chosen
+    val onGoToNote: (GalleryNote) -> Unit,
+    openNote: OpenNote? = null,
+) {
+    // The note open in the editor, when one is and it takes files: without it no « Ajouter à la note
+    // ouverte » is drawn. Known once the files are read (its side of the border is read with them)
+    var openNote by mutableStateOf(openNote)
+
+
+    // The side of the border the open note is on: its encrypted container, null for a plain note
+    class OpenNote(val containerUuid: String?)
+
+    // Whether that file may go into the open note: a plain file into a plain note, a sealed one
+    // into a note of its own container, as in the picker
+    fun takes(file: GalleryFile): Boolean = openNote.let { note -> note != null && file.containerUuid == note.containerUuid }
+}
+
+// The library on screen: the gallery's dialog with what the library adds. It goes when an encrypted
+// container that was open as it showed locks: nothing of a locked container stays listed (the app's
+// own lock takes the dialog host's dialogs out, this one with them)
+@Composable
+fun NoteFilesLibraryDialog(
+    state: NoteFilesGalleryState,
+    library: GalleryLibrary,
+    vaultState: StateFlow<VaultState>?,
+    onShown: (Boolean) -> Unit,
+    onClose: () -> Unit,
+    onAdd: (List<GalleryFile>) -> Unit,
+    onNewFiles: () -> Unit,
+) {
+    DisposableEffect(state) {
+        onShown(true)
+        onDispose { onShown(false) }
+    }
+    if (vaultState != null) {
+        val open = vaultState.collectAsState().value.open
+        val atFirst = remember(state) { open }
+        val close by rememberUpdatedState(onClose)
+        LaunchedEffect(open) { if (!open.containsAll(atFirst)) close() }
+    }
+    NoteFilesGalleryDialog(state = state, onBack = onClose, onClose = onClose, onAdd = onAdd, onNewFiles = onNewFiles, library = library)
+}
+
+// ---- THE TAGS THE APP GIVES ----
+
+// The tags the app gives a file by itself, read without opening it (docs/BACKLOG.md, row W): its
+// kind, then what its name and its lines say. They are not stored, cannot be renamed nor taken off
+// a file. The owner's own tags, later, follow them in the same row
+enum class GalleryTag {
+    Pictures, Videos, Sounds, Others, Gif, Pdf, NoLegend, Sealed;
+
+    fun holdsFor(file: GalleryFile): Boolean = when (this) {
+        Pictures -> file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif
+        Videos -> file.kind == GalleryKind.Video
+        Sounds -> file.kind == GalleryKind.Sound
+        Others -> file.kind == GalleryKind.Other
+        Gif -> file.kind == GalleryKind.Gif
+        Pdf -> file.extension.equals("pdf", ignoreCase = true)
+        // No words were written for it: no legend that says more than its name, no description
+        NoLegend -> !file.hasWords
+        Sealed -> file.isSealed
+    }
+
+    // The kind a tag is of: its own for a kind, Images for GIF, Autres for PDF. null for a tag a file
+    // of any kind may have
+    val kind: GalleryTag?
+        get() = when (this) {
+            Pictures, Gif -> Pictures
+            Videos -> Videos
+            Sounds -> Sounds
+            Others, Pdf -> Others
+            NoLegend, Sealed -> null
+        }
+}
+
+// The tags chosen once that one is clicked. Two tags chosen: both must hold. But a file has one kind
+// only: a tag of another kind replaces the ones chosen of the first (Vidéos replaces Images, and GIF
+// with it; PDF replaces Sons), where two that would never hold together would show nothing
+fun Set<GalleryTag>.toggled(tag: GalleryTag): Set<GalleryTag> =
+    if (tag in this) this - tag
+    else filterTo(LinkedHashSet()) { it.kind == null || tag.kind == null || it.kind == tag.kind } + tag
+
+private fun labelOf(tag: GalleryTag): StringResource = when (tag) {
+    GalleryTag.Pictures -> Res.string.gallery_filter_pictures
+    GalleryTag.Videos -> Res.string.gallery_filter_videos
+    GalleryTag.Sounds -> Res.string.gallery_filter_sounds
+    GalleryTag.Others -> Res.string.gallery_filter_others
+    GalleryTag.Gif -> Res.string.gallery_badge_gif
+    GalleryTag.Pdf -> Res.string.gallery_tag_pdf
+    GalleryTag.NoLegend -> Res.string.gallery_tag_no_legend
+    GalleryTag.Sealed -> Res.string.gallery_tag_sealed
+}
+
+private fun glyphOf(tag: GalleryTag): ImageVector = when (tag) {
+    GalleryTag.Pictures -> ToolbarIconPack.Polaroid
+    GalleryTag.Videos -> VideoIcon
+    GalleryTag.Sounds -> MusicIcon
+    GalleryTag.Others -> ActionbarIconPack.FileDescription
+    GalleryTag.Gif -> GifIcon
+    GalleryTag.Pdf -> ActionbarIconPack.FileTypePdf
+    GalleryTag.NoLegend -> NoLegendIcon
+    GalleryTag.Sealed -> ActionbarIconPack.Lock
+}
+
+internal val TAG_HEIGHT = 32.dp
+
+// What a file chosen takes under the hairline on a computer: its line, then its notes
+private val CHOSEN_HEIGHT = 56.dp
+
+// The row of the tags, under the search: the ones the app gives, each with its sign, which says it
+// is the app's (the owner's own, later, are plain words with a cross). It scrolls sideways where
+// the width is short, its end fading into the card
+@Composable
+internal fun GalleryTags(state: NoteFilesGalleryState, tags: List<Pair<GalleryTag, Int>>, modifier: Modifier, side: Dp, showsCounts: Boolean) {
+    val scroll = rememberScrollState()
+    Box(modifier.fillMaxWidth()) {
+        Row(Modifier.horizontalScroll(scroll).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            tags.forEach { (tag, count) -> TagChip(state, tag, count, showsCounts) }
+        }
+        val card = Notee.colors.dialogBg
+        if (scroll.canScrollBackward) Box(Modifier.align(Alignment.CenterStart).width(side + 12.dp).height(TAG_HEIGHT).background(Brush.horizontalGradient(listOf(card, card.copy(alpha = 0f)))))
+        if (scroll.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).width(side + 12.dp).height(TAG_HEIGHT).background(Brush.horizontalGradient(listOf(card.copy(alpha = 0f), card))))
+    }
+}
+
+@Composable
+private fun TagChip(state: NoteFilesGalleryState, tag: GalleryTag, count: Int, showsCount: Boolean) {
+    val isChosen = tag in state.tags
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val isPressed by interaction.collectIsPressedAsState()
+    val isFocused by interaction.collectIsFocusedAsState()
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val rest = colors.insetBg.compositeOver(colors.dialogBg)
+    val background by animateColorAsState(
+        when {
+            isChosen -> colors.accent.copy(alpha = if (isPressed) 0.24f else if (isHovered) 0.2f else 0.14f).compositeOver(colors.dialogBg)
+            isPressed -> colors.selectedBg.compositeOver(rest)
+            isHovered -> colors.menuLit.compositeOver(rest)
+            else -> rest
+        },
+        tween(durationMillis = 120),
+    )
+    val outline = when {
+        isFocused -> colors.focus
+        isChosen -> colors.accent.copy(alpha = 0.6f)
+        else -> colors.dividerSoft
+    }
+    val label = stringResource(labelOf(tag))
+    val spoken = pluralStringResource(Res.plurals.a11y_gallery_tag, count, label, count)
+    Row(
+        modifier = Modifier.height(TAG_HEIGHT).clip(shape).background(background).border(if (isFocused) 1.5.dp else 1.dp, outline, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .semantics(mergeDescendants = true) { contentDescription = spoken }
+            .toggleable(value = isChosen, interactionSource = interaction, indication = null, role = Role.Checkbox) {
+                state.tags = state.tags.toggled(tag)
+                state.current = 0
+            }
+            .padding(start = 9.dp, end = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(imageVector = glyphOf(tag), contentDescription = null, tint = if (isChosen) colors.accent else colors.textFaded.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+        Text(
+            modifier = Modifier.padding(start = 6.dp),
+            text = label,
+            maxLines = 1,
+            style = words(13.sp, if (isChosen) FontWeight.SemiBold else FontWeight.Medium, if (isChosen) colors.textDefault else colors.textFaded),
+        )
+        if (showsCount) Text(
+            modifier = Modifier.padding(start = 6.dp),
+            text = count.toString(),
+            maxLines = 1,
+            style = words(11.5.sp, FontWeight.Medium, if (isChosen) colors.textFaded else colors.textHint),
+        )
+    }
+}
+
+// ---- THE BOTTOM: THE FILES CHOSEN, THEIR NOTES, « AJOUTER À LA NOTE OUVERTE » ----
+
+// Under the hairline. Nothing chosen: one quiet line that says what a click and a held press do.
+// Files chosen: what they are, the notes that use them, each a way to that note, and when a note is
+// open in the editor and takes them, the button that writes them into it as the picker does. With
+// no note open there is no button
+@Composable
+internal fun LibraryBottom(
+    state: NoteFilesGalleryState,
+    library: GalleryLibrary,
+    isNarrow: Boolean,
+    hasAPointer: Boolean,
+    side: Dp,
+    onAdd: (List<GalleryFile>) -> Unit,
+) {
+    val chosen = state.chosenFiles()
+    val around = Modifier.fillMaxWidth().animateContentSize(tween(durationMillis = 140))
+        .padding(start = side, end = side, top = if (isNarrow) 12.dp else 14.dp, bottom = if (isNarrow) 14.dp else 16.dp)
+    if (chosen.isEmpty()) {
+        // On a computer it keeps the height the files chosen take, so that the mosaic does not move at the first click
+        Row(around.heightIn(min = if (isNarrow) 36.dp else CHOSEN_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+            // Said while there is a file to click: not under a search or tags that show none
+            if (state.shown().isNotEmpty()) Text(
+                text = stringResource(if (hasAPointer) Res.string.gallery_library_hint_pointer else Res.string.gallery_library_hint_touch),
+                style = quiet(13.sp).copy(lineHeight = 18.sp),
+            )
+        }
+        return
+    }
+    val notes = remember(chosen) { chosen.flatMap { it.notes }.distinctBy { it.id } }
+    val goes = remember(chosen, library) { chosen.filter(library::takes) }
+    val what: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    modifier = Modifier.weight(1f, fill = false),
+                    text = if (chosen.size == 1) titleOf(chosen[0]) else pluralStringResource(Res.plurals.gallery_library_chosen, chosen.size, chosen.size),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = words(14.sp, FontWeight.SemiBold, Notee.colors.textDefault, 20.sp),
+                )
+                if (chosen.size == 1) Text(
+                    modifier = Modifier.padding(start = 8.dp),
+                    text = factsOf(chosen[0], withNotes = false),
+                    maxLines = 1,
+                    style = quiet(12.5.sp),
+                ) else Text(
+                    modifier = Modifier.padding(start = 10.dp).clip(RoundedCornerShape(4.dp))
+                        .clickable(role = Role.Button) { state.chosen.clear() }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    text = stringResource(Res.string.gallery_library_clear),
+                    maxLines = 1,
+                    style = words(12.5.sp, FontWeight.Medium, Notee.colors.accent),
+                )
+            }
+            if (notes.isNotEmpty()) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    modifier = Modifier.padding(end = 8.dp),
+                    text = pluralStringResource(Res.plurals.gallery_library_used_in, chosen.size),
+                    maxLines = 1,
+                    style = quiet(12.5.sp),
+                )
+                // Many notes scroll sideways, the row's end fading into the card where more wait
+                val scroll = rememberScrollState()
+                Box(Modifier.weight(1f)) {
+                    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        notes.forEach { note -> NoteChip(note, library.onGoToNote) }
+                    }
+                    val card = Notee.colors.dialogBg
+                    if (scroll.canScrollBackward) Box(Modifier.align(Alignment.CenterStart).width(24.dp).height(28.dp).background(Brush.horizontalGradient(listOf(card, card.copy(alpha = 0f)))))
+                    if (scroll.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).width(24.dp).height(28.dp).background(Brush.horizontalGradient(listOf(card.copy(alpha = 0f), card))))
+                }
+            }
+        }
+    }
+    val add: @Composable (Modifier) -> Unit = { modifier ->
+        Button(
+            onClick = { onAdd(goes) },
+            modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
+            shape = RoundedCornerShape(CornerShapeInSize),
+            contentPadding = PaddingValues(horizontal = 20.dp),
+        ) {
+            Text(text = pluralStringResource(Res.plurals.gallery_library_add, goes.size, goes.size), maxLines = 1)
+        }
+    }
+    if (isNarrow) Column(around) {
+        what(Modifier.fillMaxWidth())
+        if (goes.isNotEmpty()) add(Modifier.padding(top = 12.dp).fillMaxWidth().height(44.dp))
+    } else Row(around.heightIn(min = CHOSEN_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        what(Modifier.weight(1f))
+        if (goes.isNotEmpty()) {
+            Spacer(Modifier.width(16.dp))
+            add(Modifier.height(CONTROL))
+        }
+    }
+}
+
+// A note that uses a file chosen: a quiet chip, a click goes to it
+@Composable
+private fun NoteChip(note: GalleryNote, onGoTo: (GalleryNote) -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(CornerShapeInSize - 1.dp)
+    val rest = colors.insetBg.compositeOver(colors.dialogBg)
+    val title = note.title.ifBlank { stringResource(Res.string.file_name_untitled) }
+    val spoken = stringResource(Res.string.a11y_gallery_note, title)
+    Row(
+        modifier = Modifier.height(28.dp).clip(shape).background(if (isHovered) colors.menuLit.compositeOver(rest) else rest)
+            .border(1.dp, if (isHovered) colors.border else colors.dividerSoft, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .semantics(mergeDescendants = true) { contentDescription = spoken }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onGoTo(note) }
+            .padding(start = 8.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(imageVector = ActionbarIconPack.FileDescription, contentDescription = null, tint = if (isHovered) colors.accent else colors.textFaded.copy(alpha = 0.7f), modifier = Modifier.size(13.dp))
+        Text(
+            modifier = Modifier.padding(start = 6.dp).widthIn(max = 200.dp),
+            text = title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = words(12.5.sp, FontWeight.Medium, colors.textDefault),
+        )
+    }
+}
+
+// ---- THE LARGE VIEW ----
+
+internal const val LIBRARY_LARGE_KEY = "library"
+
+// Whether the library opens that file large: a picture or a gif. A video's player belongs to the
+// pane of its note, and a sealed one would need a copy in clear, which the gallery never writes
+internal fun opensLarge(file: GalleryFile): Boolean = file.kind == GalleryKind.Picture || file.kind == GalleryKind.Gif
+
+// The pictures and gifs shown, as the Stage walks them: in the mosaic's order, each called by the
+// words written for it
+internal fun libraryLargeEntries(files: List<GalleryFile>): List<NoteeLargeEntry> {
+    val attached = files.map { NoteeAttachedFile(alt = it.caption ?: it.name?.substringBeforeLast('.') ?: "", name = it.storedName, path = it.path, hasIgnoredAttributes = false) }
+    val uiState = NoteeAttachmentUiState(kind = NoteeAttachmentKind.Gallery, files = attached)
+    return attached.mapIndexed { index, file ->
+        NoteeLargeEntry(LIBRARY_LARGE_KEY, index, file, if (files[index].kind == GalleryKind.Gif) NoteeLargeKind.Gif else NoteeLargeKind.Picture, uiState)
+    }
+}
+
+// ---- THE SIGNS OF THE TAGS, drawn in lines as the app's icons are (Tabler's) ----
+
+private fun lines(name: String, draw: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = draw)
+    }.build()
+
+// A camera: its body and its lens
+private val VideoIcon: ImageVector by lazy {
+    lines("Video") {
+        moveTo(5f, 6f)
+        lineTo(13f, 6f)
+        arcTo(2f, 2f, 0f, false, true, 15f, 8f)
+        lineTo(15f, 16f)
+        arcTo(2f, 2f, 0f, false, true, 13f, 18f)
+        lineTo(5f, 18f)
+        arcTo(2f, 2f, 0f, false, true, 3f, 16f)
+        lineTo(3f, 8f)
+        arcTo(2f, 2f, 0f, false, true, 5f, 6f)
+        close()
+        moveTo(15f, 10.5f)
+        lineTo(21f, 7.5f)
+        lineTo(21f, 16.5f)
+        lineTo(15f, 13.5f)
+    }
+}
+
+// The three letters
+private val GifIcon: ImageVector by lazy {
+    lines("Gif") {
+        moveTo(8f, 8f)
+        lineTo(6f, 8f)
+        arcTo(2f, 2f, 0f, false, false, 4f, 10f)
+        lineTo(4f, 14f)
+        arcTo(2f, 2f, 0f, false, false, 6f, 16f)
+        lineTo(8f, 16f)
+        lineTo(8f, 12f)
+        lineTo(7f, 12f)
+        moveTo(12f, 8f)
+        lineTo(12f, 16f)
+        moveTo(16f, 16f)
+        lineTo(16f, 8f)
+        lineTo(20.5f, 8f)
+        moveTo(19.5f, 12f)
+        lineTo(16f, 12f)
+    }
+}
+
+// Lines of words, struck through: none were written
+private val NoLegendIcon: ImageVector by lazy {
+    lines("NoLegend") {
+        moveTo(9.5f, 6f)
+        lineTo(20f, 6f)
+        moveTo(4f, 12f)
+        lineTo(8.5f, 12f)
+        moveTo(15.5f, 12f)
+        lineTo(20f, 12f)
+        moveTo(4f, 18f)
+        lineTo(14.5f, 18f)
+        moveTo(3f, 3f)
+        lineTo(21f, 21f)
+    }
+}

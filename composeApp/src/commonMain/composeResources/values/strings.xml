@@ -108,6 +108,26 @@
     <string name="a11y_gallery_kind_sound">sound</string>
     <string name="a11y_gallery_kind_file">file</string>
     <string name="a11y_gallery_clear_search">Clear the search</string>
+    <string name="a11y_gallery_close">Close Files</string>
+    <plurals name="a11y_gallery_tag"><item quantity="one">%1$s, a tag given by the app, %2$d file</item><item quantity="other">%1$s, a tag given by the app, %2$d files</item></plurals>
+    <string name="a11y_gallery_note">Go to the note %1$s</string>
+    <string name="gallery_library_title">Files</string>
+    <plurals name="gallery_library_subtitle"><item quantity="one">%1$d file in your notes</item><item quantity="other">%1$d files in your notes</item></plurals>
+    <string name="gallery_library_empty_text">Every picture, video, sound or document you attach to a note shows up here: to see it again, find the notes that use it, or put it into another note without copying it.</string>
+    <string name="gallery_library_hint_pointer">Click a file to see the notes that use it. Hold the click on a picture to see it large.</string>
+    <string name="gallery_library_hint_touch">Tap a file to see its notes. Press and hold a picture to see it large.</string>
+    <plurals name="gallery_library_chosen"><item quantity="one">%1$d file chosen</item><item quantity="other">%1$d files chosen</item></plurals>
+    <plurals name="gallery_library_used_in"><item quantity="one">Used in</item><item quantity="other">Used in</item></plurals>
+    <string name="gallery_library_clear">Deselect all</string>
+    <plurals name="gallery_library_add"><item quantity="one">Add to the open note</item><item quantity="other">Add %1$d files to the open note</item></plurals>
+    <string name="gallery_tag_pdf" translatable="false">PDF</string>
+    <string name="gallery_tag_no_legend">No legend</string>
+    <string name="gallery_tag_sealed">Encrypted</string>
+    <string name="gallery_no_match_tags">No file has these tags together</string>
+    <string name="gallery_clear_tags">Remove the tags</string>
+    <string name="action_item_files">Files</string>
+    <string name="action_item_files_short">Files</string>
+    <string name="settings_shortcut_files">Files</string>
     <string name="dialog_box_confirm_delete">Delete</string>
     <string name="dialog_box_title_delete_folder">Delete this folder?</string>
     <string name="dialog_box_text_delete_folder">“%1$s” and all its notes will be deleted.</string>

@@ -24,6 +24,71 @@ Two looks were drawn for him behind one switch, a mosaic and a calm grid of thum
 
 **The mosaic's rows need each picture's proportions before it is drawn**: they are read in the gallery's order, four at a time, each picture decoded small by Coil (a sealed one in memory, as the pane opens it) and kept out of its cache, and forgotten with the gallery. The rows show as their pictures are known and never move afterwards: a row short of files waits until the reading is over. `mosaicRows` is the rule, tried alone. **Not read from the file's header:** the app has no such reader, and one that is right for a JPEG's turn (its EXIF) and for a sealed file (opened in memory through the vault) is more than a few lines; measured with 2,000 pictures of 640 × 480, the first frame comes in about 200 ms.
 
+## The library, « Fichiers » (15 November, `docs/design/files-gallery/library/`)
+
+The owner, 15 November: « ajoute un moyen d'ouvrir la galerie car il n'y en a pas ». There was one, buried under the editor's paperclip. Since then the gallery has **an entry of its own, « Fichiers »**, and opened from there it is a **library**: the same mosaic over every file of the notes, to browse, search, see large, find the notes that use a file and go to one. The way in through « Joindre des fichiers » is as it was (the picker: its arrow back, its kinds as one control, its description, Annuler and « Ajouter 3 fichiers », a double click that adds at once).
+
+The code: `ui/components/items/noteFilesGallery/NoteFilesLibrary.kt` (what the library adds: `GalleryLibrary`, the tags, its bottom, its dialog), `NoteFilesGallery.kt` (the same dialog, `library` given), `data/services/NoteFilesGallery.kt` (`library()`, `GallerySide.Library`, a file's `notes`), `EditorViewModel.openFilesLibrary`, `ui/components/items/actionBar/FilesEntry.kt` (the entry and its switch), `ActionBarAction.OpenFilesLibrary`, `NoteeManager.requestFilesLibrary`. **No schema change, nothing stored.**
+
+### The entry, in two places behind one switch (`filesEntryPlace`, `FilesEntry.kt`)
+
+« Fichiers » is a place of the app, as the explorer and Réglages are, not an action on the open note: the bars keep it apart from their actions. Its sign is a picture in its frame over the sheet behind it (`FilesEntrySign`; the icon pack's stacked sheets read as « copy »).
+
+- **`Prominent`, built as the default and advised (`entry-a-*`).** On a computer: a card of its own, first in the left bar, under the menu sign and over the cards of the note's actions. On a phone: a row of its own in the drawer, « Fichiers » with its sign and an arrow, under the grid of the actions and over the explorer: the notes' tree and the notes' files one over the other.
+- **`Discreet` (`entry-b-*`).** On a computer: the same card last, at the foot of the left bar, away from the actions. On a phone: an icon in the drawer's header, beside the gear and in its colour; the drawer keeps its height.
+- **Why the first:** he looked for a way in and saw none; the first place is seen at once, on both screens, and says its name on a phone. The second costs no room but asks to be known.
+- **Keys:** `⇧⌘F` on the Mac, `Ctrl+Shift+F` on Windows (`KeyShortcut.FILES`), taken at the window wherever the keys are, and listed in Réglages › Raccourcis. It was free: Find (`⌘F`) no longer answers with Shift held, which it did by accident. Locked, it does nothing.
+- The phone's pictures are drawn from the drawer's own pieces (the real panel of the actions with the real list, the row, the icon) under a header set as the Android one is, at 360 dp: the Android and iOS layouts themselves are not drawn by a desktop test.
+
+### What it lists
+
+**Every file a live note names, on this device:** the plain files the live plain notes name, and for each encrypted container **open now** its sealed files its live notes name, together, the most recently added first. **Nothing of a locked container**, not a count. Each file with the notes that name it (`GalleryFile.notes`: id and title; a sealed note's title is opened in memory with its container's key and forgotten with the dialog). The note open in the editor counts with its text as the editor holds it; a draft does not count. A sealed file wears a small padlock on its tile.
+
+**The library closes** at the app's lock (the dialog host's) and **when any container that was open as it showed locks**: nothing of a locked container stays listed. Nothing is read, and nothing of it composed, until it is opened; what it listed goes with it.
+
+### What one does there
+
+- **A click chooses** a file or lets it go, as in the picker; several may be chosen. A double click adds nothing.
+- **A press held on a picture or a gif opens it large**, in the pane's own Stage (`NoteeLargeView`), with the pane's own gesture (`noteeLongPress`): the same cue, 350 ms with a mouse and open at its end, a finger's long press. ← and → (the arrows, a finger's swipe) walk **the pictures and gifs shown**, in the mosaic's order, so through what the search and the tags left; its legend is the words written for the file. Esc closes the large view and the library stays; the held press chooses nothing.
+- **Keys:** the arrows move as in the picker; **Enter and Space open the picture the keys are on large**; on a file that has no large view (a sound, a document, a video) they choose it, so that they always do something. Esc closes the library.
+- **The files chosen, under the hairline:** what it is (its words, « PDF · 1,1 Mo »; « 3 fichiers choisis » and « Tout désélectionner » for several), and **« Utilisé dans »** with one quiet chip per note that uses it (those of all the files chosen, each once; they scroll sideways when many). **A click on a note goes to it**: the library closes and the note opens. With nothing chosen, one quiet line says what a click and a held press do.
+- **« Ajouter à la note ouverte »** when a note is open in the editor (a note this app writes, not a draft): it writes exactly what the picker writes for these files (`joinOldFiles`: the same lines, no copy, one Annuler step, at the cursor), each with its own words as its legend (the library has no description field). It counts what it adds (« Ajouter 3 fichiers à la note ouverte »). **The border holds:** a plain note takes plain files, a note of an encrypted container its container's own; a file of the other side chosen with others is left out of the count, and alone gives no button. **With no note open there is no button**, never a greyed one.
+- **Empty:** the picker's three sheets and « Les fichiers de vos notes se retrouvent ici », with words for a library; « Ajouter de nouveaux fichiers » (the picker's first step) only when a note is open to take them; no bottom.
+
+### The tags the app gives, in one row (the first part of row W)
+
+Under the search, in place of the kinds' control: **a row of tags the app gives a file by itself**, read without opening it, each with how many files have it on a computer; a tag no file has is not drawn. They are not stored.
+
+| Tag | A file has it when |
+|---|---|
+| Images, Vidéos, Sons, Autres | its kind, by its extension (a gif is an image) |
+| GIF | it is a gif |
+| PDF | its extension is `pdf` |
+| Sans légende | no words were written for it: no legend that says more than its name, no description (`GalleryFile.hasWords`) |
+| Chiffré | it is a sealed file of an encrypted container |
+
+- **The rule (`Set<GalleryTag>.toggled`):** a click on a tag chooses it, a second lets it go. **Two tags chosen: both must hold** (Images and Sans légende: the pictures with no legend). **But a file has one kind only: a tag of another kind replaces the ones chosen of the first** (Vidéos replaces Images, and GIF with it, GIF being a picture; PDF replaces Sons; Images and GIF, Autres and PDF go together). The search goes with the tags. Tags that no file has together say so (« Aucun fichier ne porte ces étiquettes ensemble », « Retirer les étiquettes »).
+- **How one sees they are the app's:** each wears its own small sign before its word (a picture, a camera, a note of music, a sheet, the three letters, a padlock…) and has no cross: it reads as a fixed kind of thing, not as a word someone typed. Chosen, a wash and an outline of the accent, its sign in the accent. The owner's own tags, later, follow in the same row as plain words with a cross under the pointer.
+- **« Plus utilisé » is not there, on purpose.** The gallery could list the plain files no note names, but on the plain side such a file cannot be told from one that waits to be sealed into a **locked** container (it lies in the same folder, in clear, until its container opens): listing it would show across the border. And the launch's clean-up removes the files no note names. It needs the file's side stored with it: with row W's table.
+- **Not built, as agreed:** his own tags, the reading of EXIF and other metadata, a sort by date taken. The picker keeps its kinds' control; `GalleryTags` in its place is one line when wanted.
+
+### Its pictures (`docs/design/files-gallery/library/`, `FilesGalleryLibraryPicturesTest`, light and dark)
+
+- **The entry:** `entry-a-desktop-*`, `entry-b-desktop-*` (the real App at 880 × 600, a note open, the left bar closed as it launches, the pointer over « Fichiers » for its name), `entry-a-phone-*`, `entry-b-phone-*` (the drawer at 360 dp).
+- **The library:** `library-desktop-*` and `library-phone-*` (at rest, 22 files, two of them of an open encrypted container), `tags-desktop-*` and `tags-phone-*` (Images and Sans légende chosen, the pointer over PDF), `chosen-desktop-*` (one file chosen, its notes, the pointer over one, the button), `chosen-phone-*`, `chosen-no-note-desktop-*` (three chosen, no note open: their notes, no button), `empty-desktop-*` (a note open: the picker's button) and `empty-phone-*` (none), `no-match-desktop-*` (tags no file has together).
+- Looked at in two rounds. Changed after the first: the entry's sign (the icon pack's stacked sheets read as « copy »), a padlock on the sealed files' tiles, the sign of « Sans légende » (a frame over three dots read as a screen), the line at rest as tall as the files chosen so that the mosaic does not move at the first click, the notes' row fading where more wait, no line of help under a search or tags that show nothing, a shorter line for a finger, the drawer's own colour in the phone's pictures.
+
+### Its proofs
+
+- `ui/screens/editor/FilesGalleryLibraryTest` (7, the real App but the tags' rule): the bars' item sends `OpenFilesLibrary` and the action shows the library, nothing of it composed before; with no note open, the files, their notes, no button, and a click on a note opens it and closes the library; with a note open the file chosen is written as the picker writes it, with no copy, and two in the order chosen under « Ajouter 2 fichiers à la note ouverte »; a press held on a picture opens the Stage on it (« 2 / 3 »), → and ← walk the pictures shown past a PDF, Esc closes the large view alone, the held press chose nothing, Enter opens the picture the keys are on and Space chooses a PDF; the tags' rule alone (`toggled`, `tagsThere`, `shown` with tags and a search) and in the real row (Images, then Sans légende, then Sons in Images' place, then PDF: nothing, « Retirer les étiquettes »); an open container's file is listed with the plain one and tagged, a locked container's is not, a sealed file gives a plain note no button, the container's lock closes the library; the picker's way as it was (its arrow, « Tout », no tag, « Choisissez des fichiers », its line).
+- `ActionPanelTest.filesHasItsOwnRowUnderTheGrid` (the row under the eight cells, its action, absent in the other look), `ActionBarActionTest` (39 actions), `FilesGalleryLibraryPicturesTest` (3).
+- **The runs** (15 November): `*Gallery*`, `*ActionBar*`, `*LargeView*`, `StringResourcesTest`, `ContentDescriptionsTest`, `AppWorkMeasureTest`, `*SelfTest*`, `KeyShortcutTest`, `ActionPanelTest`: 143 tests, 5 red, all of them the old counts of the bars' tests (38 actions, the panel's clickable nodes), brought to the new ones; then the gallery's, the library's and the bars' classes again: 39 of 39. `AppWorkMeasureTest`'s report names no file of the gallery, of the library or of the entry among what is composed in any step. `:androidApp:assembleDebug` and `:composeApp:compileKotlinIosSimulatorArm64` build.
+
+### Not in this lot
+
+- **A video is not opened large from the library** (a held press and Enter do nothing more than choose it): the Stage plays a video through the player of its note's pane, which the library has not; and a sealed video's playing needs a copy in clear, which the gallery never writes.
+- The entry on the Android and iOS layouts is built and compiles; it was not seen on the emulator.
+
 ## What it lists
 
 - **A plain note** (in a plain container, in no container, or a draft there) is offered **the plain files that live notes of the plain side name** and that are on this device. Not a file only the Corbeille names; not a file no note names (the launch's clean-up's); not a file a note names that is not here (Drive has not brought it down yet); never a file of an encrypted container, nor a row Drive keeps aside in one (in clear, but on the other side). One listing of the storage folder (`storedFileSizes`), one query of the live plain notes (`SealedDao.livePlainNotes`, new, a query and no column), the `documentFile` rows, the lines of the notes read with the pane's own reader (`readNoteeEmbeds`): only lines the pane shows as files.

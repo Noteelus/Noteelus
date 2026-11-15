@@ -279,7 +279,10 @@ fun DesktopActionBar(
                         }
                         if (group.isNotEmpty()) add(group)
                     }
-                    groups.forEach { group ->
+                    // « Fichiers » is a place, not an action on the open note: its card stands apart
+                        // from the actions', first under the menu sign or last at the bar's foot (FilesEntry.kt)
+                    val places = groups.filter { group -> group.any { it.isAPlace } }
+                    val cardOf: @Composable (List<ActionStateItem>) -> Unit = { group ->
                         Column(
                             modifier = Modifier.padding(vertical = 4.dp)
                                 .background(Notee.colors.cardBg, card)
@@ -304,6 +307,12 @@ fun DesktopActionBar(
                                 }
                             }
                         }
+                    }
+                    if (filesEntryPlace == FilesEntryPlace.Prominent) places.forEach { cardOf(it) }
+                    (groups - places.toSet()).forEach { cardOf(it) }
+                    if (filesEntryPlace == FilesEntryPlace.Discreet && places.isNotEmpty()) {
+                        Spacer(Modifier.weight(1f))
+                        places.forEach { cardOf(it) }
                     }
                 }
             }
