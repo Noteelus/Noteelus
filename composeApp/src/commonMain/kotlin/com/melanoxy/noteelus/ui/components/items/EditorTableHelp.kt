@@ -356,10 +356,13 @@ internal class EditorTableHelp {
         suppressLongPressWordSelection = false
     }
 
+    // The caret goes to the line pressed when the field had no focus: the long press focuses it,
+    // and the field then shows its caret, which stayed where it was (the note's start, the view
+    // sent to the top under the menu)
     internal fun ensureTouchSelectionCollapsed(fallbackOffset: Int) {
         suppressLongPressWordSelection = true
         val current = newestValue()
-        if (!current.selection.collapsed) {
+        if (!current.selection.collapsed || !isFocused) {
             onMove(current.copy(selection = TextRange(fallbackOffset.coerceIn(0, current.text.length)), composition = null))
         }
     }
