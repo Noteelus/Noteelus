@@ -3,9 +3,13 @@ package com.melanoxy.noteelus.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -551,6 +555,19 @@ class ExplorerContainerTest {
             assertRows("the note is back in its folder and container", "Work", "Plans", "Note 2", "Inbox", "Note 1")
             assertEquals(ContainerColor.Violet, liveContainers().single().color, "the container is the same one, its colour kept")
             assertEquals(emptyList(), repository.getTrashFlow().first())
+        }
+    }
+
+    @Test
+    fun nouveauConteneurAutoFocusesTheNameFieldAndEnterConfirms() = runBlocking {
+        TestScene { NoteeTheme { App(AppConfiguration(800.dp, 600.dp)) } }.use { screen ->
+            app.waitUntil("App listens to events") { app.noteeManager.isListenedTo }
+            app.ui { viewModel.onActionClick(ActionBarAction.CreateNewContainer) }
+            app.waitUntil("the container name field has focus without clicking") { screen.focusedFieldText != null }
+            screen.typeText("Voyages")
+            app.waitUntil("typed text reached the field") { screen.focusedFieldText == "Voyages" }
+            screen.pressKey(Key.Enter)
+            app.waitUntil("Enter creates the container") { liveContainers().any { it.name == "Voyages" } }
         }
     }
 }
