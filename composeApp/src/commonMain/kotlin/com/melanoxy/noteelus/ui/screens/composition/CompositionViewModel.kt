@@ -227,11 +227,13 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVaria
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlAction
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.ExpandTraffic
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.MinimizeTraffic
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -292,6 +294,7 @@ import noteelus.composeapp.generated.resources.composition_hint_unknown_componen
 import noteelus.composeapp.generated.resources.composition_warning_setting_first
 import noteelus.composeapp.generated.resources.composition_warning_table_without_name
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
+import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import noteelus.composeapp.generated.resources.composition_value_yes
@@ -449,6 +452,12 @@ class CompositionViewModel(
 
     private val windowControlButtonListInitial = listOf(
 
+        WindowControlButtonStateItem(color = ForestGreenColor.copy(alpha = 0.7f),
+            colorHover = ForestGreenColor,
+            iconImageVector = NoteeIconPack.CaretLeft,
+            contentDescriptionResourceId = Res.string.tab_bar_collapse_editor,
+            onClick = { onWindowControlActionClick(WindowControlAction.OnFoldEditorClick) }),
+
         WindowControlButtonStateItem(color = CoralOrangeColor.copy(alpha = 0.7f),
             colorHover = CoralOrangeColor,
             iconImageVector = NoteeIconPack.CaretRight,
@@ -466,6 +475,10 @@ class CompositionViewModel(
     private fun onWindowControlActionClick(windowCtrlActionClick: WindowControlAction) {
 
         when (windowCtrlActionClick) {
+            WindowControlAction.OnFoldEditorClick -> {
+                noteeManager.toggleIsFirstScreenToFold()
+            }
+
             WindowControlAction.OnToggleCompositionScreenExpansionClick -> {
                 noteeManager.toggleIsCompositionScreenMaximized()
             }
@@ -716,17 +729,28 @@ class CompositionViewModel(
             .onCompletion { isPaneBuilt.value = false }
             //.distinctUntilChanged() // Only emit if the result actually changed
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList()),
-        windowControlButtonsStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow.map { isMaximized ->
+        windowControlButtonsStateFlow = combine(
+            noteeManager.isCompositionScreenMaximizedStateFlow,
+            noteeManager.isFirstScreenToFoldStateFlow,
+        ) { isMaximized, isEditorFolded ->
 
             windowControlButtonListInitial.let { windowControlButtonStateItems ->
 
-                if (isMaximized) windowControlButtonStateItems.subList(1, 2).map {
-                    it.copy( // only one remaining
-                        iconImageVector = NoteeIconPack.MinimizeTraffic,
-                        color = TitaniumGrayColor,
-                        colorHover = Color(0xFFFF5F57)
-                    )
-                } else windowControlButtonStateItems
+                when {
+                    isMaximized -> windowControlButtonStateItems.filter {
+                        it.contentDescriptionResourceId == Res.string.window_control_button_maximize_minimize_composition_screen
+                    }.map {
+                        it.copy( // only one remaining
+                            iconImageVector = NoteeIconPack.MinimizeTraffic,
+                            color = TitaniumGrayColor,
+                            colorHover = Color(0xFFFF5F57)
+                        )
+                    }
+                    isEditorFolded -> windowControlButtonStateItems.filterNot {
+                        it.contentDescriptionResourceId == Res.string.tab_bar_collapse_editor
+                    }
+                    else -> windowControlButtonStateItems
+                }
 
             }
 

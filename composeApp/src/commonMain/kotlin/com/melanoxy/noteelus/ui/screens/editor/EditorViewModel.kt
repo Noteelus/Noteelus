@@ -1067,7 +1067,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (additionalTabAction) {
             is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> noteeManager.toggleIsOnMinimalistVersion()
-            is AdditionalTabAction.OnFoldEditorClicked -> noteeManager.toggleIsFirstScreenToFold()
             is AdditionalTabAction.OnNextNoteClicked -> moveCurrentIndexNoteBy(1)
             is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexNoteBy(-1)
             is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()
