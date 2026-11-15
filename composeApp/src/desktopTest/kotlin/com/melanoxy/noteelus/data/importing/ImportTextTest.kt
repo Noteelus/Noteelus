@@ -82,11 +82,12 @@ class ImportTextTest {
     }
 
     @Test
-    fun emptyAndWhitespaceFilesAreRefusedAsEmpty() {
-        assertEquals(ImportRefusal.Empty, assertIs<ImportRefused>(readImportedFile(ByteArray(0), "empty.txt")).why)
-        assertEquals(ImportRefusal.Empty, assertIs<ImportRefused>(readImportedFile("   \r\n\t  ".encodeToByteArray(), "blank.txt")).why)
+    fun emptyAndWhitespaceTextAndMarkdownFilesReturnVerbatim() {
+        assertEquals("", assertIs<ImportVerbatim>(readImportedFile(ByteArray(0), "empty.txt")).text)
+        assertEquals("", assertIs<ImportVerbatim>(readImportedFile(ByteArray(0), "empty.md")).text)
+        assertEquals("   \n\t  ", assertIs<ImportVerbatim>(readImportedFile("   \r\n\t  ".encodeToByteArray(), "blank.txt")).text)
         val bomOnly = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
-        assertEquals(ImportRefusal.Empty, assertIs<ImportRefused>(readImportedFile(bomOnly, "bom.txt")).why)
+        assertEquals("", assertIs<ImportVerbatim>(readImportedFile(bomOnly, "bom.txt")).text)
     }
 
     @Test
