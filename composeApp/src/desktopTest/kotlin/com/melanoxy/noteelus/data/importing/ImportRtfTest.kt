@@ -53,7 +53,7 @@ class ImportRtfTest {
             "---",
             "Fin de page",
             "Début de la page suivante",
-            "Un faux format :  et la suite.",
+            "Un faux format : et la suite.",
         ).joinToString("\n\n")
         assertEquals(expectedText, rendered.text)
     }

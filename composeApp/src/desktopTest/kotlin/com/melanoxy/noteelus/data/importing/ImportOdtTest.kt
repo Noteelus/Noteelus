@@ -38,7 +38,7 @@ class ImportOdtTest {
         val expectedText = listOf(
             "# Compte rendu de réunion",
             "# Ordre du jour",
-            "Bonjour **à tous** et *bienvenue*, :u[souligné], ~~barré~~, :hl[surligné], :blue[bleu] puis violet.  Deux espaces, une tabulation\net un saut de ligne.",
+            "Bonjour **à tous** et *bienvenue*, :u[souligné], ~~barré~~, :hl[surligné], :blue[bleu] puis violet. Deux espaces, une tabulation\net un saut de ligne.",
             "Voir [le site](https://example.com/site), l’ordre du jour ou info@example.org.",
             "- Point un\n  - Détail du point un\n- Point deux",
             "1. Première étape\n2. Deuxième étape",
@@ -150,5 +150,45 @@ class ImportOdtTest {
             )
         )
         assertEquals(ImportRefusal.Unreadable, assertIs<ImportRefused>(readImportedFile(odsZip, "calc.odt")).why)
+    }
+
+    @Test
+    fun indentedParagraphsInInchesCentimetresOrPointsBecomeQuotesOnlyWhenSymmetricAndAtLeast400Twips() {
+        val content = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+              xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+              xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+              xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+              <office:automatic-styles>
+                <style:style style:name="QuoteCm" style:family="paragraph">
+                  <style:paragraph-properties fo:margin-left="1.2cm" fo:margin-right="34pt"/>
+                </style:style>
+                <style:style style:name="ChildPlain" style:family="paragraph" style:parent-style-name="QuoteCm">
+                  <style:paragraph-properties fo:margin-right="0in"/>
+                </style:style>
+                <style:style style:name="Asymmetric" style:family="paragraph">
+                  <style:paragraph-properties fo:margin-left="1in" fo:margin-right="0.5in"/>
+                </style:style>
+              </office:automatic-styles>
+              <office:body><office:text>
+                <text:p text:style-name="QuoteCm">En retrait des deux côtés.</text:p>
+                <text:p text:style-name="ChildPlain">Revenu à zéro à droite.</text:p>
+                <text:p text:style-name="Asymmetric">Marge gauche trop différente.</text:p>
+              </office:text></office:body>
+            </office:document-content>
+        """.trimIndent().encodeToByteArray()
+
+        val odt = zipFromEntries(
+            listOf(
+                TestZipEntry("mimetype", "application/vnd.oasis.opendocument.text".encodeToByteArray(), stored = true),
+                TestZipEntry("content.xml", content),
+            )
+        )
+        val doc = assertIs<ImportedNote>(readImportedFile(odt, "indents.odt")).document
+        assertEquals(
+            "> En retrait des deux côtés.\n\nRevenu à zéro à droite.\n\nMarge gauche trop différente.",
+            doc.text { "p$it.png" },
+        )
     }
 }
