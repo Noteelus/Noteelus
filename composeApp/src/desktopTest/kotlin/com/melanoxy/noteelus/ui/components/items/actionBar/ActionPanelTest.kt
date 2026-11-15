@@ -354,39 +354,7 @@ class ActionPanelTest {
     private fun cellNodes(): List<SemanticsNode> = onUi {
         scene.semanticsOwners.flatMap { allNodes(it.rootSemanticsNode) }
             .filter { SemanticsActions.OnClick in it.config }
-            // The cells of the grid: « Fichiers », a place of the app, has its own row under them
-            .filter { !isTheFilesRow(it) }
             .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
-    }
-
-    private fun isTheFilesRow(node: SemanticsNode) =
-        node.config.getOrNull(SemanticsProperties.ContentDescription)?.singleOrNull() in setOf("Fichiers", "Files")
-
-    private fun filesRow(): SemanticsNode? = onUi {
-        scene.semanticsOwners.flatMap { allNodes(it.rootSemanticsNode) }.firstOrNull { SemanticsActions.OnClick in it.config && isTheFilesRow(it) }
-    }
-
-    // « Fichiers » is not a ninth cell: a row of its own under the grid, the panel's width, that
-    // sends its action; in the other look of the entry the panel does not draw it
-    @Test
-    fun filesHasItsOwnRowUnderTheGrid() {
-        val row = checkNotNull(filesRow()) { "the row of « Fichiers »" }
-        val cells = cellNodes().map { it.boundsInRoot }
-        assertTrue(row.boundsInRoot.top >= cells.maxOf { it.bottom }, "under the grid")
-        assertTrue(row.boundsInRoot.width >= cells.maxOf { it.right } - cells.minOf { it.left }, "the grid's width")
-        clickAt(row.boundsInRoot.center)
-        assertEquals(listOf<ActionBarAction>(ActionBarAction.OpenFilesLibrary), sent.toList())
-
-        val place = filesEntryPlace
-        try {
-            filesEntryPlace = FilesEntryPlace.Discreet
-            closeThePanel()
-            composeThePanel(Locale.FRANCE)
-            assertEquals(null, filesRow())
-            assertEquals(8, cellNodes().size)
-        } finally {
-            filesEntryPlace = place
-        }
     }
 
     // The text of the label, under its cell

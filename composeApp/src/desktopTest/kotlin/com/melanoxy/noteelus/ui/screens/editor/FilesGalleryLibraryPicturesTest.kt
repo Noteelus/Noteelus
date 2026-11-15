@@ -40,8 +40,6 @@ import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.ui.components.actionStateItems
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
-import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryPlace
-import com.melanoxy.noteelus.ui.components.items.actionBar.filesEntryPlace
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryTag
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
@@ -51,6 +49,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -73,8 +72,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 // « Fichiers » drawn by the app (docs/design/files-gallery.md, « The library »), in both themes, at
-// a desktop window's width and a phone's, at a Retina density, in French: the entry in its two
-// places (the real App's left bar on a computer; the drawer's own pieces at a phone's width), the
+// a desktop window's width and a phone's, at a Retina density, in French: the entry in its place
+// (the foot of the real App's left bar on a computer; the drawer's header, from the drawer's own pieces, at a phone's width), the
 // library at rest, its row of tags with two chosen, a file chosen with its notes, with and without
 // a note open, the empty library, and tags no file has together. Written to
 // docs/design/files-gallery/library; asserts only that the pictures are drawn.
@@ -84,7 +83,6 @@ class FilesGalleryLibraryPicturesTest {
     private val out = File("../docs/design/files-gallery/library").apply { mkdirs() }
     private val drawn = FilesGalleryPicturesTest()
     private val locale = Locale.getDefault()
-    private val place = filesEntryPlace
     private val themes = listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)
     private val desktop = 1040 to 720
     private val phone = 360 to 780
@@ -96,7 +94,6 @@ class FilesGalleryLibraryPicturesTest {
     @AfterTest
     fun asItWas() {
         Locale.setDefault(locale)
-        filesEntryPlace = place
         drawn.asItWas()
     }
 
@@ -231,10 +228,9 @@ class FilesGalleryLibraryPicturesTest {
             val (_, notes) = app.folder("Voyages", "Lisbonne, le programme" to note, "Budget du voyage" to "# Budget")
             app.noteRepository.noteEditorSession.openNote(notes.first().id)
             app.settle()
-            for ((look, where) in listOf("a" to FilesEntryPlace.Prominent, "b" to FilesEntryPlace.Discreet)) for ((theme, mode) in themes) {
-                val name = "entry-$look-desktop-$theme"
+            for ((theme, mode) in themes) {
+                val name = "entry-desktop-$theme"
                 if (!wanted(name)) continue
-                filesEntryPlace = where
                 app.userPreferencesRepository.setThemeMode(mode)
                 app.userPreferencesRepository.setDarkBackground(DarkBackground.Graphite)
                 app.settle()
@@ -254,14 +250,13 @@ class FilesGalleryLibraryPicturesTest {
         }
     }
 
-    // The phone's drawer at 360 dp, from its own pieces: its header (the cross, the app's name, the
-    // gear), the real panel of the actions with the real list, and the top of the explorer
+    // The phone's drawer at 360 dp, from its own pieces: its header as Android's is (the cross, the
+    // app's name, « Fichiers », the padlock, the gear), the real panel of the actions with the real list, and the top of the explorer
     @Test
     fun theEntryInThePhonesDrawer() {
-        for ((look, where) in listOf("a" to FilesEntryPlace.Prominent, "b" to FilesEntryPlace.Discreet)) for ((theme, mode) in themes) {
-            val name = "entry-$look-phone-$theme"
+        for ((theme, mode) in themes) {
+            val name = "entry-phone-$theme"
             if (!wanted(name)) continue
-            filesEntryPlace = where
             TestScene((phone.first * density).toInt(), (520 * density).toInt(), density) {
                 Themed(mode, phone.first to 520) {
                     Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))) {
@@ -279,6 +274,7 @@ class FilesGalleryLibraryPicturesTest {
                                 Text("Noteelus", style = NoteeStyle().copy(fontSize = MediumTextSize), fontWeight = FontWeight.Bold)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
                                     FilesEntryIcon(items)
+                                    Icon(ActionbarIconPack.Lock, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(IconSize))
                                     Icon(ActionbarIconPack.Settings, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(IconSize))
                                 }
                             }
@@ -305,6 +301,6 @@ class FilesGalleryLibraryPicturesTest {
                 }
             }.use { scene -> scene.save(name) }
         }
-        assertTrue(!wanted("entry-a-phone-light") || File(out, "entry-a-phone-light.png").length() > 0)
+        assertTrue(!wanted("entry-phone-light") || File(out, "entry-phone-light.png").length() > 0)
     }
 }

@@ -154,7 +154,14 @@ class FilesGalleryLibraryTest {
             assertFalse(screen.isLibraryShown())
             assertTrue(screen.tiles().isEmpty())
 
-            screen.openTheLibrary()
+            // The left bar's own button: last, at the bar's foot, under every action on the note
+            val entry = checkNotNull(screen.boundsOf(described("Fichiers"))) { "the bar's « Fichiers »" }
+            val share = checkNotNull(screen.boundsOf(described("Partager")))
+            assertTrue(entry.top > share.bottom + 100, "at the foot of the bar, apart from the actions: $entry under $share")
+            assertTrue(entry.bottom > 640 - 60, "at the foot of the window")
+            screen.clickAt(entry.center.x, entry.center.y)
+            app.waitUntil("the library is shown") { screen.isLibraryShown() }
+            screen.showTheAnimationsToTheEnd()
             app.waitUntil("the files are listed") { screen.tiles().size == 2 }
             val tiles = screen.tiles()
             assertTrue(tiles.any { it.startsWith("Plage de Biarritz, plage.png, image, utilisé dans 2 notes") }, tiles.toString())
@@ -174,6 +181,29 @@ class FilesGalleryLibraryTest {
             app.waitForEditorText("Texte des vacances\n\n![Plage de Biarritz]($plage)")
             app.waitUntil("the library closed") { !screen.isLibraryShown() }
             assertEquals(notes.single { it.title == "Vacances" }.id, app.editorViewModel.editorUiState.editorStateFlow.value.noteId)
+        }
+    }
+
+    // The phone drawer's icon, beside the gear: it says « Fichiers » to a screen reader and sends the
+    // action; and the drawer's grid of actions keeps its eight cells
+    @Test
+    fun theDrawersIconSaysItsNameAndSendsTheAction() {
+        val sent = mutableListOf<ActionBarAction>()
+        TestScene(320, 300) {
+            com.melanoxy.noteelus.ui.theme.NoteeTheme {
+                androidx.compose.foundation.layout.Column {
+                    val items = androidx.compose.runtime.remember { actionStateItems { sent += it } }
+                    com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon(items)
+                    com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel(actionStateItems = items)
+                }
+            }
+        }.use { screen ->
+            screen.renderFrame()
+            val icon = checkNotNull(screen.boundsOf(described("Fichiers"))) { "the icon says « Fichiers »" }
+            assertEquals(1, screen.allBoundsOf(described("Fichiers")).size, "no cell of the grid for it")
+            assertNotNull(screen.boundsOf(described("Partager")))
+            screen.clickAt(icon.center.x, icon.center.y)
+            assertEquals(listOf<ActionBarAction>(ActionBarAction.OpenFilesLibrary), sent.toList())
         }
     }
 

@@ -60,13 +60,8 @@ fun ActionPanel(
     actionStateItems: List<ActionStateItem>,
 ) {
 
-    // « Fichiers », a place of the app: not one of the grid's eight actions on the open note
-    val place = actionStateItems.firstOrNull { it.isAPlace }
-
-    Column(modifier = modifier) {
-
     Card(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = DefaultPadding)
             .fillMaxWidth(),
         shape = CardDefaults.shape,
@@ -86,6 +81,8 @@ fun ActionPanel(
         ) {
             actionStateItems.forEach { actionItem ->
 
+                // « Fichiers », a place of the app, is no ninth cell: it is an icon of the
+                // drawer's header (FilesEntry.kt)
                 if (actionItem.imageVector != ActionbarIconPack.Dots && !actionItem.isAPlace) {
                     ActionCell(actionItem)
                 }
@@ -93,12 +90,6 @@ fun ActionPanel(
             }
 
         }
-
-    }
-
-    // Its own row under the actions, over the explorer (FilesEntry.kt); in the other look it is
-    // an icon of the drawer's header
-    if (place != null && filesEntryPlace == FilesEntryPlace.Prominent) FilesEntryRow(place)
 
     }
 
