@@ -342,4 +342,53 @@ class EncryptedContainerScreensTest {
             app.waitUntil("closed", WAIT) { app.containerDialogs?.dialog?.value == null && screen.texts.none { it.first == title } }
         }
     }
+
+    // A sealed video or file stays out of open/ while shown in the pane, passes the device check,
+    // opens into open/ only when played or opened, and is stopped and wiped when locking
+    @Test
+    fun aSealedVideoAndFileStaySealedUntilPlayedOrOpenedAndStopOnLock() = runBlocking<Unit> {
+        val containerId = app.noteRepository.createContainer("Coffre")
+        val noteId = app.noteRepository.createNote(NotePlace.Container(containerId), "Média", "texte", Uuid.random().toString())
+        vault.encrypt(containerId, password.toCharArray())
+        val uuid = checkNotNull(app.noteRepository.getContainerById(containerId).first()).uuid
+        val videoStored = checkNotNull(vault.sealNewFile(noteId, "clip.mp4", byteArrayOf(1, 2, 3)))
+        val pdfStored = checkNotNull(vault.sealNewFile(noteId, "ticket.pdf", byteArrayOf(4, 5, 6)))
+        app.noteRepository.noteEditorSession.openNote(noteId)
+        app.waitForEditorText("texte")
+        val updated = "![Vidéo]($videoStored)\n\n![Ticket]($pdfStored)"
+        app.noteRepository.noteEditorSession.edit(app.bufferId) { it.copy(text = updated) }
+        app.waitUntil("the sealed attachments show in the pane", WAIT) {
+            val items = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().map { it.uiState }
+            items.any { state -> state.files.any { it.name == videoStored } } &&
+                items.any { state -> state.files.any { it.name == pdfStored } }
+        }
+        val items = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().map { it.uiState }
+        val videoUi = items.first { state -> state.files.any { it.name == videoStored } }
+        val pdfUi = items.first { state -> state.files.any { it.name == pdfStored } }
+        val videoFile = videoUi.files.single()
+        val pdfFile = pdfUi.files.single()
+
+        assertNull(videoUi.posterOf(videoFile, 640), "no poster decodes a sealed video before Play")
+        assertTrue(checkNotNull(vault.sealedFiles).openContainers().isEmpty(), "open/ stays empty until Play or Open")
+        assertTrue(app.noteeManager.snackbars.isEmpty())
+
+        app.ui { videoUi.onPlayOrPause(videoFile) }
+        val expectedVideoOpen = checkNotNull(vault.sealedFiles).openFolder(uuid) / videoStored
+        app.waitUntil("the sealed video opens on demand and plays", WAIT) {
+            app.videoPlayer.playing == listOf(expectedVideoOpen.toString())
+        }
+        assertTrue(app.noteeManager.snackbars.isEmpty(), "playing a sealed video never says it is missing")
+
+        app.ui { pdfUi.onOpen(pdfFile) }
+        val expectedPdfOpen = checkNotNull(vault.sealedFiles).openFolder(uuid) / pdfStored
+        app.waitUntil("the sealed file opens on demand", WAIT) {
+            app.fileOpener.opened.contains(expectedPdfOpen.toString())
+        }
+        assertTrue(app.noteeManager.snackbars.isEmpty(), "opening a sealed file never says it is missing")
+
+        assertTrue(vault.lock(containerId))
+        app.waitUntil("playback stops on lock", WAIT) { app.videoPlayer.loaded.single().isReleased }
+        assertTrue(app.videoPlayer.playing.isEmpty())
+        assertTrue(checkNotNull(vault.sealedFiles).openContainers().isEmpty(), "open/ is wiped on lock")
+    }
 }

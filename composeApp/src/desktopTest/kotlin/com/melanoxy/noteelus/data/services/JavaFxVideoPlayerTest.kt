@@ -168,6 +168,15 @@ class JavaFxVideoPlayerTest {
         assertFalse(first.isPlaying && first.positionMillis > 0, "a video let go plays no more")
         assertTrue(video.delete())
 
+        // A folder path releases every player held inside that folder
+        val nested = File(folder, "open/container").apply { mkdirs() }
+        val nestedVideo = File(nested, "clip.mp4").apply { writeBytes(other.readBytes()) }
+        player.load(nestedVideo.path)
+        assertEquals(before + 2, heldVideoCount)
+        letGoOfVideos(nested.parentFile.path)
+        assertEquals(before + 1, heldVideoCount, "the folder path disposed of the nested player")
+        assertTrue(nestedVideo.delete())
+
         // release() alone does not wait; whoever deletes next does
         second.release()
         letGoOfVideos()

@@ -19,7 +19,11 @@ import kotlin.uuid.Uuid
 //
 // A note's text keeps naming its file <uuid>.<ext>; the pane is given the path the file would have
 // under sealed/ with that name, which no file has, and the readers open it from the .nfile beside
-class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileSystem.SYSTEM) {
+class SealedFiles(
+    dataFolder: String,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val beforeDelete: (Path) -> Unit = {},
+) {
 
     private val root = dataFolder.toPath()
     private val sealedRoot = root / "sealed"
@@ -49,9 +53,15 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     fun exists(path: Path): Boolean = fileSystem.exists(path)
 
-    fun delete(path: Path) = fileSystem.delete(path, mustExist = false)
+    fun delete(path: Path) {
+        runCatching { beforeDelete(path) }
+        fileSystem.delete(path, mustExist = false)
+    }
 
-    fun deleteFolder(path: Path) = fileSystem.deleteRecursively(path, mustExist = false)
+    fun deleteFolder(path: Path) {
+        runCatching { beforeDelete(path) }
+        fileSystem.deleteRecursively(path, mustExist = false)
+    }
 
     // Only when nothing is left in it
     fun deleteFolderIfEmpty(path: Path) {
@@ -125,7 +135,10 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
         if (fileSystem.exists(openRoot)) fileSystem.list(openRoot).map { it.name } else emptyList()
 
     // The opened copies of every container, at launch and at the app's end
-    fun emptyOpenFolders() = fileSystem.deleteRecursively(openRoot, mustExist = false)
+    fun emptyOpenFolders() {
+        runCatching { beforeDelete(openRoot) }
+        fileSystem.deleteRecursively(openRoot, mustExist = false)
+    }
 
     // What a removal of the encryption killed in the middle of a file left in the data folder: the
     // start of that file in clear, <stored name>.part, which no note names and nothing else would

@@ -375,6 +375,7 @@ class CompositionViewModel(
         player = { soundPlayer },
         videos = { videoPlayer },
         say = { text -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(text)) },
+        vault = { vault },
     )
 
     // An attachment with what its chip or its player does
@@ -497,8 +498,9 @@ class CompositionViewModel(
     private val vault: ContainerVault? = getKoin().getOrNull()
     private val apiAnswerCache = ApiAnswerCache(fileStorageManager) { noteId -> vault?.containerOfNote(noteId) == null }
 
-    // What the lock of a container takes from the pane: the answers of its notes, kept in memory only
+    // What the lock of a container takes from the pane: active media stops and the answers of its notes go
     private val stopListeningToLocks = vault?.onLock { locked ->
+        withContext(Dispatchers.Main) { attachments.stop() }
         apiAnswers.update { answers -> answers.filterKeys { key -> key.substringBefore(':').toLongOrNull() !in locked.noteIds } }
     }
 

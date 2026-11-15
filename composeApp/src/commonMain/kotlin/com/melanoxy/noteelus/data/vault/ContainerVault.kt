@@ -1202,8 +1202,8 @@ class ContainerVault(
             return@withLock false
         }
         left?.let { leftAtLock[uuid] = it }
-        files?.let { runCatching { it.deleteFolder(it.openFolder(uuid)) } }
         afterLock.forEach { runCatching { it(locked) } }
+        files?.let { runCatching { it.deleteFolder(it.openFolder(uuid)) } }
         true
     }
 
@@ -1779,6 +1779,14 @@ class ContainerVault(
     }
 
     fun isSealedPath(path: String): Boolean = files?.sealedFileShownAt(path) != null
+
+    suspend fun isSealedFilePresent(shownPath: String): Boolean {
+        val files = files ?: return false
+        val (containerUuid, storedName) = files.sealedFileShownAt(shownPath) ?: return false
+        keyOf(containerUuid) ?: return false
+        val sealedFile = files.sealedFile(containerUuid, storedName) ?: return false
+        return files.exists(sealedFile)
+    }
 
     // ---- THE GALLERY OF « UTILISER D'ANCIENS FICHIERS » (docs/design/files-gallery.md) ----
 

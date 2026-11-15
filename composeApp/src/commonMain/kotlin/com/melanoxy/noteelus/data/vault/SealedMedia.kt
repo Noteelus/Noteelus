@@ -50,8 +50,10 @@ class SealedFileOpener(internal val opener: FileOpener, private val vault: () ->
 class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () -> ContainerVault?) : VideoPlayer {
     override fun playsItself(name: String) = player.playsItself(name)
 
-    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? =
-        vault()?.openedCopyOf(path)?.let { player.posterOf(it, maxWidth) } ?: if (vault() == null) player.posterOf(path, maxWidth) else null
+    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
+        if (vault()?.isSealedPath(path) == true) return null
+        return player.posterOf(path, maxWidth)
+    }
 
     override suspend fun load(path: String): Video {
         val opened = vault()?.let { it.openedCopyOf(path) ?: throw IllegalStateException("the video does not open") } ?: path

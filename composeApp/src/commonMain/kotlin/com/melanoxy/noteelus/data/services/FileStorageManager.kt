@@ -59,6 +59,8 @@ interface FileStorageManager {
             if (!metadata.isRegularFile) null else path.name to (metadata.lastModifiedAtMillis ?: return@mapNotNull null)
         }.toMap()
     }
+    // Releases any open native player or file handle held inside path before deletion
+    fun releaseFilesIn(path: String) {}
     // Called while the app is crashing, see CrashNet
     fun appendToCrashLog(entry: String)
 }
