@@ -1,0 +1,210 @@
+package com.melanoxy.noteelus.ui.components
+
+import com.melanoxy.noteelus.data.importing.ImportLoss
+import com.melanoxy.noteelus.data.importing.ImportRefusal
+import com.melanoxy.noteelus.data.importing.ImportRefused
+import com.melanoxy.noteelus.data.importing.ImportVerbatim
+import com.melanoxy.noteelus.data.importing.ImportedDocument
+import com.melanoxy.noteelus.data.importing.ImportedNote
+import com.melanoxy.noteelus.data.importing.readImportedFile
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.memoryForAnImport
+import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.utils.getString
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.import_file_too_big_here
+import noteelus.composeapp.generated.resources.import_lost_active_content
+import noteelus.composeapp.generated.resources.import_lost_colours
+import noteelus.composeapp.generated.resources.import_lost_comments
+import noteelus.composeapp.generated.resources.import_lost_cut_short
+import noteelus.composeapp.generated.resources.import_lost_drawings
+import noteelus.composeapp.generated.resources.import_lost_fonts
+import noteelus.composeapp.generated.resources.import_lost_footnotes
+import noteelus.composeapp.generated.resources.import_lost_formulas
+import noteelus.composeapp.generated.resources.import_lost_headers_footers
+import noteelus.composeapp.generated.resources.import_lost_line
+import noteelus.composeapp.generated.resources.import_lost_links
+import noteelus.composeapp.generated.resources.import_lost_merged_cells
+import noteelus.composeapp.generated.resources.import_lost_nested_tables
+import noteelus.composeapp.generated.resources.import_lost_page_layout
+import noteelus.composeapp.generated.resources.import_lost_pictures
+import noteelus.composeapp.generated.resources.import_lost_remote_pictures
+import noteelus.composeapp.generated.resources.import_lost_styles
+import noteelus.composeapp.generated.resources.import_lost_text_boxes
+import noteelus.composeapp.generated.resources.import_lost_tracked_changes
+import noteelus.composeapp.generated.resources.import_old_word
+import noteelus.composeapp.generated.resources.import_pdf_later
+import org.jetbrains.compose.resources.StringResource
+
+// What Importer offers in the picker dialog (the zip reader is added beside it).
+internal val IMPORTED_EXTENSIONS = listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf")
+
+// Android's picker shows every file; .doc is tried alongside IMPORTED_EXTENSIONS so picking an old Word file tells why it is refused.
+private val TRIED_EXTENSIONS = IMPORTED_EXTENSIONS + "doc"
+private const val MAX_IMPORT_TITLE_LENGTH = 120
+
+internal sealed interface SingleFileImport {
+    data class Note(val title: String, val text: String) : SingleFileImport
+    data class RefusalLine(val message: String) : SingleFileImport
+    data object LeftOut : SingleFileImport
+}
+
+internal class ImportedDocuments(
+    place: NotePlace?,
+    noteFiles: NoteFiles?,
+) {
+    // Share one batch across all picked files so identical pictures inside one import reuse a single stored copy.
+    private val pictureBatch = if (place != null) {
+        noteFiles?.batch(noteId = null, draftPlace = place, openText = null)
+    } else {
+        null
+    }
+
+    suspend fun readOne(file: PlatformFile, name: String, untitled: String): SingleFileImport {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext !in TRIED_EXTENSIONS) return SingleFileImport.LeftOut
+        if (ext == "pdf") return SingleFileImport.RefusalLine(getString(Res.string.import_pdf_later, name))
+        return try {
+            val room = memoryForAnImport()
+            val outcome = withContext(Dispatchers.Default) {
+                val bytes = zipBytesAtMost(file, room / 3L) ?: return@withContext null
+                readImportedFile(bytes, name, room)
+            } ?: return SingleFileImport.RefusalLine(getString(Res.string.import_file_too_big_here, name))
+
+            when (outcome) {
+                is ImportVerbatim -> SingleFileImport.Note(
+                    title = noteTitleFor(name, untitled),
+                    text = outcome.text,
+                )
+                is ImportRefused -> when (outcome.why) {
+                    ImportRefusal.Pdf -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_later, name))
+                    ImportRefusal.OldWord -> SingleFileImport.RefusalLine(getString(Res.string.import_old_word, name))
+                    ImportRefusal.TooBig -> SingleFileImport.RefusalLine(getString(Res.string.import_file_too_big_here, name))
+                    ImportRefusal.Unreadable, ImportRefusal.Empty -> SingleFileImport.LeftOut
+                }
+                is ImportedNote -> renderDocument(outcome.document, name, untitled)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            SingleFileImport.LeftOut
+        }
+    }
+
+    private suspend fun renderDocument(
+        document: ImportedDocument,
+        name: String,
+        untitled: String,
+    ): SingleFileImport.Note {
+        val storedNames = if (pictureBatch == null || document.pictures.isEmpty()) {
+            List(document.pictures.size) { null }
+        } else {
+            document.pictures.map { picture ->
+                try {
+                    val extension = picture.name.substringAfterLast('.', "")
+                    pictureBatch.store(picture.name, extension, picture.bytes).storedName
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+        }
+        val rendered = withContext(Dispatchers.Default) {
+            document.render { index -> storedNames.getOrNull(index) }
+        }
+        val lostSentence = buildImportLostLine(rendered.losses)
+        val noteText = when {
+            lostSentence == null -> rendered.text
+            rendered.text.isEmpty() -> "*$lostSentence*"
+            else -> "${rendered.text}\n\n*$lostSentence*"
+        }
+        val title = document.title
+            ?.let(::normalizeImportTitle)
+            ?.takeIf { it.isNotEmpty() }
+            ?: normalizeImportTitle(noteTitleFor(name, untitled)).ifEmpty { untitled }
+        return SingleFileImport.Note(title = title, text = noteText)
+    }
+}
+
+internal fun importLostLine(
+    losses: Map<ImportLoss, Int>,
+    words: (ImportLoss) -> String,
+    line: (String) -> String,
+): String? {
+    val parts = ImportLoss.entries.mapNotNull { loss ->
+        val count = losses[loss] ?: 0
+        when {
+            count <= 0 -> null
+            count == 1 -> words(loss)
+            else -> "${words(loss)} ($count)"
+        }
+    }
+    if (parts.isEmpty()) return null
+    return line(parts.joinToString(", "))
+}
+
+internal fun normalizeImportTitle(raw: String): String {
+    val singleLine = buildString {
+        var needSpace = false
+        for (ch in raw) {
+            if (ch == '\r' || ch == '\n' || ch.isWhitespace()) {
+                if (isNotEmpty()) needSpace = true
+            } else {
+                if (needSpace) {
+                    append(' ')
+                    needSpace = false
+                }
+                append(ch)
+            }
+        }
+    }
+    if (singleLine.length <= MAX_IMPORT_TITLE_LENGTH) return singleLine
+    var cut = MAX_IMPORT_TITLE_LENGTH
+    if (cut > 0 && singleLine[cut - 1].isHighSurrogate() && singleLine[cut].isLowSurrogate()) {
+        cut--
+    }
+    return singleLine.substring(0, cut).trimEnd()
+}
+
+private suspend fun buildImportLostLine(losses: Map<ImportLoss, Int>): String? {
+    if (losses.values.none { it > 0 }) return null
+    val words = mutableMapOf<ImportLoss, String>()
+    for (loss in ImportLoss.entries) {
+        if ((losses[loss] ?: 0) > 0) {
+            words[loss] = getString(lossWordResource(loss))
+        }
+    }
+    val items = importLostLine(
+        losses = losses,
+        words = { loss -> words.getValue(loss) },
+        line = { it },
+    ) ?: return null
+    return getString(Res.string.import_lost_line, items)
+}
+
+private fun lossWordResource(loss: ImportLoss): StringResource = when (loss) {
+    ImportLoss.Footnotes -> Res.string.import_lost_footnotes
+    ImportLoss.Comments -> Res.string.import_lost_comments
+    ImportLoss.TextBoxes -> Res.string.import_lost_text_boxes
+    ImportLoss.TrackedChanges -> Res.string.import_lost_tracked_changes
+    ImportLoss.HeadersAndFooters -> Res.string.import_lost_headers_footers
+    ImportLoss.Formulas -> Res.string.import_lost_formulas
+    ImportLoss.RemotePictures -> Res.string.import_lost_remote_pictures
+    ImportLoss.PicturesNotKept -> Res.string.import_lost_pictures
+    ImportLoss.FontsAndSizes -> Res.string.import_lost_fonts
+    ImportLoss.PageLayout -> Res.string.import_lost_page_layout
+    ImportLoss.MergedCells -> Res.string.import_lost_merged_cells
+    ImportLoss.StylesNotKept -> Res.string.import_lost_styles
+    ImportLoss.Colours -> Res.string.import_lost_colours
+    ImportLoss.ActiveContent -> Res.string.import_lost_active_content
+    ImportLoss.Drawings -> Res.string.import_lost_drawings
+    ImportLoss.LinksNotKept -> Res.string.import_lost_links
+    ImportLoss.NestedTables -> Res.string.import_lost_nested_tables
+    ImportLoss.CutShort -> Res.string.import_lost_cut_short
+}

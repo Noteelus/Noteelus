@@ -807,6 +807,14 @@ internal fun assembleOfficeBlocks(
                         if (activeListKey != null && activeListKey != info.listKey) {
                             flushList()
                         }
+                        // Literal markers have no list of their own: a first-level item that changes from
+                        // a bullet to a number (or back) starts another list, as Word's two lists would
+                        if (info.listKey == "literal" && info.level == 0) {
+                            val before = pendingListItems.lastOrNull { it.level == 0 }
+                            if (before != null && (before.kind == ItemKind.Numbered) != (info.kind == ItemKind.Numbered)) {
+                                flushList()
+                            }
+                        }
                         activeListKey = info.listKey
                         val number = when (info.kind) {
                             ItemKind.Numbered -> info.literalNumber ?: listTracker.nextStartNumber(info.level, info.startNumber)
