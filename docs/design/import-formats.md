@@ -2,7 +2,9 @@
 
 The owner, 14 November: « une possibilité pour l'app d'importer des fichiers dans un autre format (créer une note à partir d'un docx, pdf, txt etc...) ». His answers the same day: every format of the list (txt, md, docx, rtf, odt, html, pdf), and the original file is NOT kept attached to the note: the note holds what was read from it, its pictures included.
 
-Built in the night of 14 to 15 November, branch `worktree-agent-a2574a6cf632760bb` (not merged): **txt, md, html, docx, odt, rtf**. **PDF is not in this lot**: a `.pdf` picked in « Importer » says that it comes later and makes no note.
+Built in the night of 14 to 15 November, branch `worktree-agent-a2574a6cf632760bb` (not merged): **txt, md, html, docx, odt, rtf**. **PDF is not in this lot**: a `.pdf` picked in « Importer » will say that it comes later and make no note.
+
+**State at the end of the night.** The readers and the writer are built and tested (`data/importing/`, 62 tests, fuzzed). **The wiring into « Importer » is NOT done**: Gemini's quota ran out at 02:14 (resets about 04:37) in the middle of the third round, so for now « Importer » still takes `.md` and `.txt` and zips, exactly as before, and nothing of this lot is visible in the app. What is left, all briefed in `tools/gemini/briefs/import-formats-3.md` (the dialog's extensions, the messages, the pictures through `NoteFiles`, the line of what was not kept, the strings in English and French, `ImportTest`'s pins and its Latin-1 test, `ImportDocumentsTest`, the self-test check `import of a .docx file`): run `ANDROID_HOME=… tools/gemini/run.sh tools/gemini/briefs/import-formats-3.md gemini-4-hydrogen-xhigh <out-dir> free` from the worktree root once the quota is back (the first two small fixes the brief opens with are already done and committed: it can skip them).
 
 Everything marked **to confirm with the owner** is a decision taken for him while he slept, on the rules of the night (nothing existing must survive, keep it simple, nothing leaves the device, no new dependency).
 
@@ -54,4 +56,4 @@ Real documents of the Mac (TextEdit writes them) are poor: its docx has no style
 
 ## Tests
 
-`data/importing/*` (writer, property tests of plain text, styled runs and every block, text, xml, html, docx, odt, rtf, real files with the `textutil` oracle, fuzz and size), `ui/components/ImportDocumentsTest` (the whole path from the dialog to the note, the picture, the line of what was not kept, the refusals, a container), the self-test `import of a .docx file`, `ImportTest`. Fixtures: `composeApp/src/desktopTest/resources/import/` (`textutil` conversions of four HTML originals, their `oracle/*.txt`, and `made/` hand-written docx, odt and rtf).
+Done: `data/importing/*` (writer, property tests of plain text, styled runs and every block, text, xml, html, docx, odt, rtf, real files with the `textutil` oracle, fuzz and size). To do with the wiring: `ui/components/ImportDocumentsTest` (the whole path from the dialog to the note, the picture, the line of what was not kept, the refusals, a container), the self-test `import of a .docx file`, `ImportTest`. Fixtures: `composeApp/src/desktopTest/resources/import/` (`textutil` conversions of four HTML originals, their `oracle/*.txt`, and `made/` hand-written docx, odt and rtf).
