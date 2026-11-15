@@ -108,8 +108,12 @@ internal fun assemblePdfDocument(
     for (pIdx in pages.indices) {
         val slices = orderPageColumns(cleanLinesByPage[pIdx], effBodySize)
         pageSlicesList.add(slices)
+        val bandCounts = HashMap<Int, Int>(slices.size)
         for (s in slices) {
-            if (slices.count { it.bandId == s.bandId } == 1) {
+            bandCounts[s.bandId] = (bandCounts[s.bandId] ?: 0) + 1
+        }
+        for (s in slices) {
+            if (bandCounts[s.bandId] == 1) {
                 docSingleColWidth = maxOf(docSingleColWidth, s.maxX - s.minX)
             }
         }
@@ -175,7 +179,7 @@ internal fun assemblePdfDocument(
     val pictures = PictureCollector()
     val emittedLinksByPage: MutableMap<Int, MutableSet<Int>> = HashMap()
     var tablesFlattened = 0
-    val headingSizes = collectDistinctHeadingSizes(mergedStream)
+    val headingRanks = collectHeadingRankMap(mergedStream)
 
     val styleCtx = InlineConversionContext(
         stripGlobalBold = globalFlags.stripBold,
@@ -202,8 +206,7 @@ internal fun assemblePdfDocument(
                 if (pieces.isNotEmpty()) blocks.add(ImportBlock.Paragraph(pieces))
             }
             is DraftBlock.Heading -> {
-                val rounded = roundToHalf(elem.fontSize)
-                val rankIdx = headingSizes.indexOfFirst { abs(it - rounded) < 0.01 }.let { if (it < 0) 2 else it }
+                val rankIdx = headingRanks[(elem.fontSize * 2.0).roundToInt()] ?: 2
                 val level = (rankIdx + 1).coerceIn(1, 3)
                 val inlines = linesGroupToInlines(elem.lines, styleCtx, isMonoBody)
                 if (inlines.isNotEmpty()) blocks.add(ImportBlock.Heading(level, inlines))
@@ -233,7 +236,7 @@ internal fun assemblePdfDocument(
 
     for (p in pages) {
         val emitted = emittedLinksByPage[p.pageIndex].orEmpty()
-        val droppedSupported = (p.supportedLinkIds - emitted).size
+        val droppedSupported = p.supportedLinkIds.count { it !in emitted }
         losses.add(
             ImportLoss.LinksNotKept,
             p.linksNotKeptRaw + p.unsupportedOrInitiallyUnmatchedLinks + droppedSupported,
@@ -352,14 +355,14 @@ private sealed interface DraftBlock {
     }
 
     data class Quote(
-        val paragraphs: List<List<PageLineRef>>,
+        val paragraphs: MutableList<List<PageLineRef>>,
     ) : DraftBlock {
         override val highestBaseline: Double get() = paragraphs.first().first().line.baseline
         override val lowestBaseline: Double get() = paragraphs.last().last().line.baseline
     }
 
     data class Paragraph(
-        val lines: List<PageLineRef>,
+        val lines: MutableList<PageLineRef>,
         val colMinX: Double,
         val colRefWidth: Double,
     ) : DraftBlock {
@@ -382,7 +385,7 @@ private sealed interface DraftBlock {
     }
 
     data class ListGroup(
-        val items: List<DraftListEntry>,
+        val items: MutableList<DraftListEntry>,
     ) : DraftBlock {
         override val highestBaseline: Double get() = items.first().lines.first().line.baseline
         override val lowestBaseline: Double get() = items.last().lines.last().line.baseline
@@ -412,9 +415,13 @@ private fun buildPlacedPageElements(
         return images.map { DraftBlock.Picture(it) }
     }
 
+    val bandCounts = HashMap<Int, Int>(slices.size)
+    for (slice in slices) {
+        bandCounts[slice.bandId] = (bandCounts[slice.bandId] ?: 0) + 1
+    }
     val sliceBlockLists = ArrayList<MutableList<DraftBlock>>(slices.size)
     for (slice in slices) {
-        val isSingleNarrowCol = slices.size == 1 || slices.count { it.bandId == slice.bandId } == 1
+        val isSingleNarrowCol = slices.size == 1 || bandCounts[slice.bandId] == 1
         val built = buildSliceDraftBlocks(
             pageIndex = pageIndex,
             slice = slice,
@@ -433,21 +440,26 @@ private fun buildPlacedPageElements(
     }
 
     // Group placed images per slice without changing reading order of slices.
+    val (bandMetas, bandsDisjointDecreasing) = if (slices.size > 1) {
+        buildPlacedBandMetas(slices)
+    } else {
+        emptyList<PlacedBandMeta>() to true
+    }
+    val prefixMinBySlice = arrayOfNulls<DoubleArray>(slices.size)
     val beforeSlice = Array<MutableList<PdfImagePiece>>(slices.size) { ArrayList() }
     val afterBlockInSlice = Array<MutableMap<Int, MutableList<PdfImagePiece>>>(slices.size) { HashMap() }
 
     for (img in images) {
         val imageTop = img.y + img.height
-        val targetSliceIdx = pickTargetSliceForImage(img, slices, sliceBlockLists)
+        val targetSliceIdx = pickTargetSliceForImage(
+            img = img,
+            slices = slices,
+            sliceBlockLists = sliceBlockLists,
+            bandMetas = bandMetas,
+            bandsDisjointDecreasing = bandsDisjointDecreasing,
+        )
         val blocks = sliceBlockLists[targetSliceIdx]
-        var afterIdx = -1
-        for (bIdx in blocks.indices) {
-            if (blocks[bIdx].lowestBaseline >= imageTop) {
-                afterIdx = bIdx
-            } else {
-                break
-            }
-        }
+        val afterIdx = findAfterBlockIndex(blocks, prefixMinBySlice, targetSliceIdx, imageTop)
         if (afterIdx < 0) {
             beforeSlice[targetSliceIdx].add(img)
         } else {
@@ -470,39 +482,144 @@ private fun buildPlacedPageElements(
     return out
 }
 
+private class PlacedBandMeta(
+    val minY: Double,
+    val maxY: Double,
+    val candidateIndices: IntArray,
+)
+
+private fun buildPlacedBandMetas(slices: List<PdfColumnSlice>): Pair<List<PlacedBandMeta>, Boolean> {
+    val indicesByBand = HashMap<Int, ArrayList<Int>>()
+    val orderedBandIds = ArrayList<Int>()
+    for (sIdx in slices.indices) {
+        val bId = slices[sIdx].bandId
+        var list = indicesByBand[bId]
+        if (list == null) {
+            list = ArrayList(3)
+            indicesByBand[bId] = list
+            orderedBandIds.add(bId)
+        }
+        list.add(sIdx)
+    }
+    val metas = ArrayList<PlacedBandMeta>(orderedBandIds.size)
+    var disjointDecreasing = true
+    var prevMinY = Double.POSITIVE_INFINITY
+    for (bIdx in orderedBandIds.indices) {
+        val indicesList = indicesByBand[orderedBandIds[bIdx]]!!
+        var maxY = Double.NEGATIVE_INFINITY
+        var minY = Double.POSITIVE_INFINITY
+        for (sIdx in indicesList) {
+            val s = slices[sIdx]
+            if (s.lines.isEmpty()) continue
+            val firstBase = s.lines.first().baseline
+            val lastBase = s.lines.last().baseline
+            if (firstBase > maxY) maxY = firstBase
+            if (lastBase < minY) minY = lastBase
+        }
+        if (maxY < minY || (bIdx > 0 && !(prevMinY > maxY))) {
+            disjointDecreasing = false
+        }
+        prevMinY = minY
+        metas.add(
+            PlacedBandMeta(
+                minY = minY,
+                maxY = maxY,
+                candidateIndices = indicesList.toIntArray(),
+            )
+        )
+    }
+    return metas to disjointDecreasing
+}
+
+private fun bandDistance(meta: PlacedBandMeta, imageTop: Double): Double = when {
+    imageTop > meta.maxY -> imageTop - meta.maxY
+    imageTop < meta.minY -> meta.minY - imageTop
+    else -> 0.0
+}
+
+private fun findAfterBlockIndex(
+    blocks: List<DraftBlock>,
+    prefixMinBySlice: Array<DoubleArray?>,
+    sliceIdx: Int,
+    imageTop: Double,
+): Int {
+    if (blocks.isEmpty()) return -1
+    val prefixMin = prefixMinBySlice[sliceIdx] ?: run {
+        DoubleArray(blocks.size).also { arr ->
+            var curMin = Double.POSITIVE_INFINITY
+            for (bIdx in blocks.indices) {
+                val v = blocks[bIdx].lowestBaseline
+                curMin = when {
+                    bIdx == 0 -> v
+                    curMin.isNaN() || v.isNaN() -> Double.NaN
+                    v < curMin -> v
+                    else -> curMin
+                }
+                arr[bIdx] = curMin
+            }
+            prefixMinBySlice[sliceIdx] = arr
+        }
+    }
+    // prefixMin is monotonically non-increasing, matching the first block below imageTop.
+    var lo = 0
+    var hi = prefixMin.size - 1
+    var afterIdx = -1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        if (prefixMin[mid] >= imageTop) {
+            afterIdx = mid
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    return afterIdx
+}
+
 private fun pickTargetSliceForImage(
     img: PdfImagePiece,
     slices: List<PdfColumnSlice>,
     sliceBlockLists: List<List<DraftBlock>>,
+    bandMetas: List<PlacedBandMeta>,
+    bandsDisjointDecreasing: Boolean,
 ): Int {
-    if (slices.size == 1) return 0
+    if (slices.size == 1 || bandMetas.isEmpty()) return 0
     val imageTop = img.y + img.height
     val imgCenterX = img.x + img.width / 2.0
 
-    val bandIds = slices.map { it.bandId }.distinct()
-    val chosenBand = if (bandIds.size == 1) {
-        bandIds[0]
-    } else {
-        var bestBand = bandIds.first()
-        var bestScore = Double.MAX_VALUE
-        for (bId in bandIds) {
-            val bandSlices = slices.filter { it.bandId == bId }
-            val maxY = bandSlices.maxOf { it.lines.first().baseline }
-            val minY = bandSlices.minOf { it.lines.last().baseline }
-            val dist = when {
-                imageTop > maxY -> imageTop - maxY
-                imageTop < minY -> minY - imageTop
-                else -> 0.0
+    val chosenBandMeta = if (bandMetas.size == 1) {
+        bandMetas[0]
+    } else if (bandsDisjointDecreasing) {
+        var lo = 0
+        var hi = bandMetas.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (bandMetas[mid].minY <= imageTop) {
+                hi = mid
+            } else {
+                lo = mid + 1
             }
+        }
+        when {
+            lo == 0 -> bandMetas[0]
+            lo >= bandMetas.size -> bandMetas.last()
+            bandDistance(bandMetas[lo], imageTop) < bandDistance(bandMetas[lo - 1], imageTop) -> bandMetas[lo]
+            else -> bandMetas[lo - 1]
+        }
+    } else {
+        var bestBand = bandMetas[0]
+        var bestScore = Double.MAX_VALUE
+        for (meta in bandMetas) {
+            val dist = bandDistance(meta, imageTop)
             if (dist < bestScore) {
                 bestScore = dist
-                bestBand = bId
+                bestBand = meta
             }
         }
         bestBand
     }
 
-    val candidateIndices = slices.indices.filter { slices[it].bandId == chosenBand }
+    val candidateIndices = chosenBandMeta.candidateIndices
     if (candidateIndices.size == 1) return candidateIndices[0]
 
     // Prefer a slice containing blocks whose horizontal interval covers the image center.
@@ -557,7 +674,7 @@ private fun buildSliceDraftBlocks(
     fun addDraft(block: DraftBlock) {
         val last = draftBlocks.lastOrNull()
         if (last is DraftBlock.Quote && block is DraftBlock.Quote) {
-            draftBlocks[draftBlocks.lastIndex] = DraftBlock.Quote(last.paragraphs + block.paragraphs)
+            last.paragraphs.addAll(block.paragraphs)
         } else {
             draftBlocks.add(block)
         }
@@ -646,7 +763,7 @@ private fun buildSliceDraftBlocks(
         val isHeadingSize = rawLines.all { it.fontSize >= 1.15 * bodySize }
 
         when {
-            allIndentedQuote -> addDraft(DraftBlock.Quote(listOf(run)))
+            allIndentedQuote -> addDraft(DraftBlock.Quote(mutableListOf(run)))
             isHeadingSize && run.size <= 2 -> addDraft(DraftBlock.Heading(rawLines[0].fontSize, run))
             else -> addDraft(DraftBlock.Paragraph(run, colMinX, refWidth))
         }
@@ -691,13 +808,27 @@ private fun detectTableRuns(
 private fun isTableRowCandidate(line: PdfLine, marker: ParsedListMarker?, bodySize: Double): Boolean =
     marker == null && line.wideGapCount >= 1 && line.fontSize < 1.5 * bodySize
 
+private fun isNonDecreasing(values: List<Double>): Boolean {
+    for (i in 1 until values.size) {
+        if (values[i] < values[i - 1]) return false
+    }
+    return true
+}
+
 private fun rowsShareCellStart(a: PdfLine, b: PdfLine, bodySize: Double): Boolean {
-    if (a.interiorCellStarts.isEmpty() || b.interiorCellStarts.isEmpty()) return false
+    val aStarts = a.interiorCellStarts
+    val bStarts = b.interiorCellStarts
+    if (aStarts.isEmpty() || bStarts.isEmpty()) return false
+    val aSorted = if (isNonDecreasing(aStarts)) aStarts else aStarts.sorted()
+    val bSorted = if (isNonDecreasing(bStarts)) bStarts else bStarts.sorted()
     val tol = 1.0 * bodySize
-    for (ax in a.interiorCellStarts) {
-        for (bx in b.interiorCellStarts) {
-            if (abs(ax - bx) <= tol) return true
-        }
+    var i = 0
+    var j = 0
+    while (i < aSorted.size && j < bSorted.size) {
+        val ax = aSorted[i]
+        val bx = bSorted[j]
+        if (abs(ax - bx) <= tol) return true
+        if (ax < bx) i++ else j++
     }
     return false
 }
@@ -852,13 +983,25 @@ private fun endsWithHyphenContinuation(text: String): Boolean {
 }
 
 private fun isPureCodeLine(line: PdfLine): Boolean {
-    val nonGap = line.spans.filter { !it.isGapSpace && it.text.isNotBlank() }
-    return nonGap.isNotEmpty() && nonGap.all { it.monospace }
+    var hasContent = false
+    for (s in line.spans) {
+        if (!s.isGapSpace && s.text.isNotBlank()) {
+            if (!s.monospace) return false
+            hasContent = true
+        }
+    }
+    return hasContent
 }
 
 private fun lineHasOnlyItalicContent(line: PdfLine): Boolean {
-    val nonGap = line.spans.filter { !it.isGapSpace && it.text.isNotBlank() }
-    return nonGap.isNotEmpty() && nonGap.all { it.italic }
+    var hasContent = false
+    for (s in line.spans) {
+        if (!s.isGapSpace && s.text.isNotBlank()) {
+            if (!s.italic) return false
+            hasContent = true
+        }
+    }
+    return hasContent
 }
 
 private fun mergeAcrossPageBreaks(
@@ -874,8 +1017,8 @@ private fun mergeAcrossPageBreaks(
             val nextBlock = pageElems[0]
             if (prevBlock is DraftBlock.Paragraph && nextBlock is DraftBlock.Paragraph) {
                 if (canMergeParagraphsAcrossPage(prevBlock, nextBlock, bodySize)) {
+                    prevBlock.lines.addAll(nextBlock.lines)
                     out[out.lastIndex] = prevBlock.copy(
-                        lines = prevBlock.lines + nextBlock.lines,
                         colMinX = nextBlock.colMinX,
                         colRefWidth = nextBlock.colRefWidth,
                     )
@@ -883,11 +1026,11 @@ private fun mergeAcrossPageBreaks(
                 }
             } else if (prevBlock is DraftBlock.ListGroup && nextBlock is DraftBlock.ListGroup) {
                 if (canMergeListsAcrossPage(prevBlock, nextBlock, bodySize)) {
-                    out[out.lastIndex] = DraftBlock.ListGroup(prevBlock.items + nextBlock.items)
+                    prevBlock.items.addAll(nextBlock.items)
                     startIdx = 1
                 }
             } else if (prevBlock is DraftBlock.Quote && nextBlock is DraftBlock.Quote) {
-                out[out.lastIndex] = DraftBlock.Quote(prevBlock.paragraphs + nextBlock.paragraphs)
+                prevBlock.paragraphs.addAll(nextBlock.paragraphs)
                 startIdx = 1
             }
         }
@@ -930,21 +1073,21 @@ private fun canMergeListsAcrossPage(
     return !nextStartsAtMin || lastLevel0Kind == firstNextKind
 }
 
-private fun collectDistinctHeadingSizes(blocks: List<DraftBlock>): List<Double> {
-    val sizes = ArrayList<Double>()
+private fun collectHeadingRankMap(blocks: List<DraftBlock>): Map<Int, Int> {
+    val halfPointSizes = HashSet<Int>()
     for (b in blocks) {
         if (b is DraftBlock.Heading) {
-            val rounded = roundToHalf(b.fontSize)
-            if (sizes.none { abs(it - rounded) < 0.01 }) {
-                sizes.add(rounded)
-            }
+            halfPointSizes.add((b.fontSize * 2.0).roundToInt())
         }
     }
-    sizes.sortDescending()
-    return sizes
+    if (halfPointSizes.isEmpty()) return emptyMap()
+    val sorted = halfPointSizes.sortedDescending()
+    val rankMap = HashMap<Int, Int>(sorted.size * 2)
+    for (idx in sorted.indices) {
+        rankMap[sorted[idx]] = idx
+    }
+    return rankMap
 }
-
-private fun roundToHalf(v: Double): Double = (v * 2.0).roundToInt() / 2.0
 
 private fun buildNormalizedListItems(
     entries: List<DraftListEntry>,
@@ -958,9 +1101,11 @@ private fun buildNormalizedListItems(
             sortedDistinctXs.add(x)
         }
     }
+    // Levels cap at 3, so checking past index 2 cannot change the normalized level.
+    val maxCheck = minOf(3, sortedDistinctXs.size)
     fun levelForX(x: Double): Int {
-        for (idx in sortedDistinctXs.indices) {
-            if (x - sortedDistinctXs[idx] <= 0.8 * bodySize) return idx.coerceAtMost(3)
+        for (idx in 0 until maxCheck) {
+            if (x - sortedDistinctXs[idx] <= 0.8 * bodySize) return idx
         }
         return (sortedDistinctXs.lastIndex).coerceIn(0, 3)
     }
@@ -1013,8 +1158,14 @@ private fun decideLineJoin(prev: PdfLine, cur: PdfLine, isMonoPair: Boolean): Li
 }
 
 private fun isLineAllMono(line: PdfLine): Boolean {
-    val nonGap = line.spans.filter { !it.isGapSpace && it.text.isNotBlank() }
-    return nonGap.isNotEmpty() && nonGap.all { it.monospace }
+    var hasContent = false
+    for (s in line.spans) {
+        if (!s.isGapSpace && s.text.isNotBlank()) {
+            if (!s.monospace) return false
+            hasContent = true
+        }
+    }
+    return hasContent
 }
 
 private fun linesGroupToInlines(
@@ -1149,14 +1300,19 @@ private fun renderCodeLines(refs: List<PageLineRef>): String {
     if (charCount > 0 && spanWidthSum > 0.0) {
         approxCharW = spanWidthSum / charCount.toDouble()
     }
-    return refs.joinToString("\n") { ref ->
+    val sb = StringBuilder()
+    for (idx in refs.indices) {
+        if (idx > 0) sb.append('\n')
+        val ref = refs[idx]
         val indentSpaces = if (approxCharW > 1.0 && ref.line.x - minX > 0.5 * approxCharW) {
             ((ref.line.x - minX) / approxCharW).roundToInt().coerceIn(0, 40)
         } else {
             0
         }
-        " ".repeat(indentSpaces) + ref.line.text
+        repeat(indentSpaces) { sb.append(' ') }
+        sb.append(ref.line.text)
     }
+    return sb.toString()
 }
 
 private fun resolvePdfTitle(raw: String?, blocks: List<ImportBlock>): String? {

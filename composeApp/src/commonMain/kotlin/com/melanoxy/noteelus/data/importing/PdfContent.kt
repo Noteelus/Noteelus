@@ -253,7 +253,7 @@ private class PdfPageInterpreter(
         activeForms: MutableSet<Int>,
     ) {
         val tok = PdfTokenizer(streamBytes, work = pageWork)
-        val operands = ArrayList<PdfObj>(16)
+        val operands = ArrayDeque<PdfObj>(16)
 
         // Keep reading after skipped forms or capped images/annotations; stop only on work or text hard caps.
         while (!pageWork.exhausted && !hardTextLimitHit) {
@@ -263,8 +263,8 @@ private class PdfPageInterpreter(
             val savedPos = tok.pos
             val obj = tok.parseObject(allowRefs = false, stopOnContentOperator = true)
             if (obj != null) {
-                if (operands.size >= MAX_OPERANDS) operands.removeAt(0)
-                operands.add(obj)
+                if (operands.size >= MAX_OPERANDS) operands.removeFirst()
+                operands.addLast(obj)
                 continue
             }
 
@@ -771,13 +771,14 @@ private class PdfPageInterpreter(
         } else {
             val candidate = extractKeepableJpegBytes(stream)
             val jpegCap = (structure.room / 4L).coerceAtLeast(0L)
-            val keptCount = structure.keptJpegs.values.count { it != null }
+            val keptCount = structure.keptJpegCount
             val keep = candidate != null &&
                 keptCount < MAX_IMPORTED_PICTURES &&
                 structure.keptJpegTotalBytes + candidate.size.toLong() <= jpegCap
             if (keep) {
                 structure.keptJpegs[key] = candidate
                 structure.keptJpegTotalBytes += candidate.size.toLong()
+                structure.keptJpegCount++
                 candidate
             } else {
                 structure.keptJpegs[key] = null
