@@ -748,18 +748,22 @@ class PictureLargeViewTest {
     // Both mouse and finger: the large view opens on lift (not while held past 500 ms), and no
     // picture menu, item menu, or section menu opens with it, including inside :::details
     @Test
-    fun aMouseAndFingerLongPressOpensOnlyWhenItLiftsAndOpensNoMenuEvenInsideDetails() = runBlocking {
+    fun aMousesHoldOpensAtItsEndAndAFingersWhenItLiftsWithNoMenuEvenInsideDetails() = runBlocking {
         for (note in listOf("![a](q.png)", "![a](q.png) ![b](r.png)", ":::details Plus\n![a](q.png)\n:::")) {
             val desktop = scene()
             openNote(note)
             val target = assertNotNull(desktop.boxOf(RED)).center
+            // A mouse's hold opens it at its end, the button still down, and the release does nothing more
             desktop.press(target)
-            Thread.sleep(800)
-            assertFalse(desktop.isLarge(), "mouse held 800 ms must not open large before lift: $note")
+            Thread.sleep(120)
+            assertFalse(desktop.isLarge(), "a mouse's press opens nothing before the end of its hold: $note")
             assertEquals(0, desktop.popupCount, "no menu while mouse held on $note: ${desktop.popupTexts}")
-            desktop.release(target)
-            desktop.waitLarge("mouse lift opens large: $note")
+            desktop.waitLarge("a mouse's hold opens large at its end, the button still down: $note")
             assertEquals(1, desktop.popupCount, "only the large view popup, no menu after mouse long press on $note: ${desktop.popupTexts}")
+            desktop.release(target)
+            desktop.pastTheDoubleClick()
+            assertTrue(desktop.isLarge(), "the release that follows the hold closes nothing: $note")
+            assertEquals(1, desktop.popupCount, "and opens no menu: $note: ${desktop.popupTexts}")
             assertNull(desktop.boundsOf(text(EDIT_IN_EDITOR)), "no block menu on $note")
             desktop.pressKey(Key.Escape)
             desktop.waitClosed()
@@ -797,10 +801,9 @@ class PictureLargeViewTest {
                 s.touchUp(target)
             } else {
                 s.press(target)
-                Thread.sleep(800)
-                assertFalse(s.isLarge(), "video mouse held opens nothing before lift")
-                assertEquals(0, s.popupCount, "video mouse held opens no menu: ${s.popupTexts}")
+                s.waitLarge("a mouse's hold on a video's picture opens large at its end, the button still down")
                 s.release(target)
+                s.pastTheDoubleClick()
             }
             s.waitLarge("video long press opens large (isTouch=$isTouch)")
             assertEquals(1, s.popupCount, "only the large view popup, no menu on video after long press (isTouch=$isTouch): ${s.popupTexts}")

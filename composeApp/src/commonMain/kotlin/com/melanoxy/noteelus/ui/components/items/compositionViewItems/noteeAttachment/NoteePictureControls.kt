@@ -413,6 +413,7 @@ internal fun NoteePictureTile(
     val longPress = if (onOpen == null || isVideo) Modifier else Modifier.noteeLongPress(
         key = Pair(controls, index),
         onLongPress = { _ -> if (!controls.isBusy) onOpen() },
+        shows = { !controls.isBusy },
     )
     PaneMenuArea(
         key = "${controls.itemKey} picture $index",

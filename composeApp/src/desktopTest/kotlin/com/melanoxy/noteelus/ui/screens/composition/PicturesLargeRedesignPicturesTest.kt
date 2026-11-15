@@ -15,8 +15,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.IntSize
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeLook
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeLook
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeHoldCueLook
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueFixed
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueLook
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -40,8 +41,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-// The two looks of the large view drawn by the app for the owner to choose between
-// (docs/design/pictures-large.md, « The two looks of 15 November »): a is the Stage, b the Strip.
+// The large view in the look the owner chose on 15 November, drawn by the app in every state
+// (docs/design/pictures-large.md, « The look of 15 November »).
 // Both themes, a desktop's and a phone's width (360 dp), at a Retina density and in French, with the
 // demo notes' pictures, gif and video, and a tall, a wide and a tiny one drawn here. Written to
 // docs/design/pictures-large/redesign; asserts nothing
@@ -51,11 +52,9 @@ class PicturesLargeRedesignPicturesTest {
     private val demo = File("src/commonMain/composeResources/files/demo")
     private val folder = Files.createTempDirectory("pictures-large-redesign").toFile()
     private val locale = Locale.getDefault()
-    private val look = noteeLargeLook
     private val app = EditorTestApp()
     private val handler = object : UriHandler { override fun openUri(uri: String) {} }
     private val themes = listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)
-    private val looks = listOf("a" to NoteeLargeLook.Stage, "b" to NoteeLargeLook.Strip)
 
     @BeforeTest
     fun french() {
@@ -74,7 +73,6 @@ class PicturesLargeRedesignPicturesTest {
 
     @AfterTest
     fun close() {
-        noteeLargeLook = look
         Locale.setDefault(locale)
         app.close()
         folder.deleteRecursively()
@@ -217,16 +215,15 @@ class PicturesLargeRedesignPicturesTest {
         app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(large)) != null }
     }
 
-    // The pointer moved, away from the picture: the controls of the Stage look are there
+    // The pointer moved, away from the picture: the round controls are there
     private fun TestScene.stir(width: Int, height: Int) {
         hoverAt(width * 2f - 60f, height * 2f - 24f)
         hoverAt(width * 2f - 56f, height * 2f - 24f)
     }
 
     @Test
-    fun theTwoLooks() = runBlocking {
-        for ((letter, which) in looks) for ((theme, mode) in themes) {
-            noteeLargeLook = which
+    fun theLargeViewInEveryState() = runBlocking {
+        for ((theme, mode) in themes) {
             for ((place, size, isTouch) in listOf(Triple("desktop", 900 to 600, false), Triple("phone", 360 to 740, true))) {
                 val (width, height) = size
                 shoot(tour, mode, width, height, isTouch) {
@@ -234,38 +231,82 @@ class PicturesLargeRedesignPicturesTest {
                     for (name in listOf("nolegend", "picture", "tall", "wide", "gif", "video", "last")) {
                         if (name != "nolegend") pressKey(Key.DirectionRight)
                         stir(width, height)
-                        save("$letter-$name-$place-$theme")
+                        save("$name-$place-$theme")
                     }
                 }
                 shoot(alone("![Lisbonne au coucher du soleil, depuis le belvédère](lisbonne.png)"), mode, width, height, isTouch) {
                     openTheFirst(isTouch)
                     stir(width, height)
-                    save("$letter-single-$place-$theme")
+                    save("single-$place-$theme")
                 }
             }
             // A tiny picture is not blown up
             shoot(alone("![Le pictogramme du tram](picto.png)"), mode, 900, 600) {
                 openTheFirst(false)
                 stir(900, 600)
-                save("$letter-tiny-desktop-$theme")
+                save("tiny-desktop-$theme")
             }
-            // The arrow under the pointer; and, in the Stage look, the pointer at rest: the controls gone
+            // The arrow under the pointer; then the pointer at rest: the controls gone
             shoot(tour, mode, 900, 600) {
                 openTheFirst(false)
                 pressKey(Key.DirectionRight)
                 val next = checkNotNull(boundsOf(described(getString(Res.string.composition_large_next))))
                 hoverAt(next.center.x - 2f, next.center.y)
                 hoverAt(next.center.x, next.center.y)
-                save("$letter-hover-desktop-$theme")
-                if (which == NoteeLargeLook.Stage) {
-                    stir(900, 600)
-                    Thread.sleep(2_900)
-                    save("$letter-rest-desktop-$theme")
-                }
+                save("hover-desktop-$theme")
+                stir(900, 600)
+                Thread.sleep(2_900)
+                save("rest-desktop-$theme")
                 // Zoomed by the wheel: the picture goes under the controls, its line is gone
                 wheelAt(1100f, 700f, deltaY = -6f)
-                save("$letter-zoomed-desktop-$theme")
+                save("zoomed-desktop-$theme")
             }
+        }
+    }
+
+    // ---- THE HELD PRESS ----
+
+    // The cue of a press held on a picture, in its two looks (a the Frame, b the Ring), near the
+    // start of the hold, at its half and at its end: a mouse on the left tile of two, a finger on a
+    // picture alone. Written to docs/design/pictures-large/long-press
+    @Test
+    fun theCueOfAHeldPressInItsTwoLooks() = runBlocking {
+        val hold = File("../docs/design/pictures-large/long-press").apply { mkdirs() }
+        val look = noteeHoldCueLook
+        val two = "Lisbonne : le programme.\n\n![Lisbonne au coucher du soleil](lisbonne.png) ![Le tram 28](tram.png)\n\nDeux photos du premier soir."
+        val large = getString(Res.string.composition_large_view)
+        try {
+            for ((letter, which) in listOf("a" to NoteeHoldCueLook.Frame, "b" to NoteeHoldCueLook.Ring)) for ((theme, mode) in themes) {
+                noteeHoldCueLook = which
+                for ((place, size, isTouch) in listOf(Triple("desktop", 900 to 600, false), Triple("phone", 360 to 740, true))) {
+                    val note = if (isTouch) alone("![Lisbonne au coucher du soleil](lisbonne.png)") + "\n\nLe premier soir, depuis le belvédère." else two
+                    shoot(note, mode, size.first, size.second, isTouch) {
+                        val line = texts.first { it.first.startsWith("Lisbonne") }.second
+                        val at = Offset(line.left + (if (isTouch) 380f else 460f), line.bottom + (if (isTouch) 240f else 300f))
+                        for ((name, part) in listOf("0" to 0.06f, "50" to 0.5f, "100" to 1f)) {
+                            noteeHoldCueFixed = part
+                            if (isTouch) touchDown(at, isLongPress = false) else press(at)
+                            // Past the moment the cue waits before it shows
+                            Thread.sleep(160)
+                            renderFrame()
+                            settled()
+                            File(hold, "$letter-$name-$place-$theme.png").writeBytes(pngAtTheClock())
+                            if (isTouch) touchUp(at) else release(at)
+                            // A finger held past its time and lifted opened it large: closed again for the
+                            // next one. A mouse's hold, kept where the picture wants it, opens nothing
+                            if (isTouch) {
+                                app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(large)) != null }
+                                pressKey(Key.Escape)
+                                app.waitUntil("the large view closes") { renderFrame(); boundsOf(described(large)) == null }
+                            }
+                            settled()
+                        }
+                    }
+                }
+            }
+        } finally {
+            noteeHoldCueFixed = null
+            noteeHoldCueLook = look
         }
     }
 }

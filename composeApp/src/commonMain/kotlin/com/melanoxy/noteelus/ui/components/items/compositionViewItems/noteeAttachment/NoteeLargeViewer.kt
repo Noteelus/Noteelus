@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // The large view of the pane's pictures, gifs and videos (docs/design/pictures-large.md): a long
-// press on one (or « Agrandir » on a finger's pane) shows it over the whole window, whole, at its
+// press on one (NoteeHoldCue.kt) (or « Agrandir » on a finger's pane) shows it over the whole window, whole, at its
 // own proportions, and ← and → go through the others of the note in their order. Its state lives in
 // the pane, under the lock: the app lock takes it out with the screens, and the pane closes it at
 // the lock of a container and when another note opens. It writes nothing into the note
@@ -102,31 +102,6 @@ fun noteeLargeEntriesOf(attachments: List<Pair<String, NoteeAttachmentUiState>>)
 internal fun Modifier.noteeOpensLargeForAccessibility(onOpen: (() -> Unit)?): Modifier =
     if (onOpen == null) this else semantics { onClick { onOpen(); true } }
 
-// A long press on a picture, gif or video's poster, opening when it lifts without moving past the
-// slop after at least longPressTimeoutMillis, and only if nothing inside (grip, pill, « ··· », gif's
-// button, video's mark, « Agrandir ») consumed it. Optional onTap fires on release before that time.
-// Read in the final pass and consuming nothing, starting no timer
-internal fun Modifier.noteeLongPress(
-    key: Any?,
-    onLongPress: ((Offset) -> Unit)?,
-    onTap: ((Offset) -> Unit)? = null,
-): Modifier = if (onLongPress == null && onTap == null) this else pointerInput(key) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Final)
-            if (event.type != PointerEventType.Press) continue
-            val down = event.changes.firstOrNull { it.pressed } ?: continue
-            if (down.type != PointerType.Touch && !event.buttons.isPrimaryPressed) continue
-            val release = awaitStationaryRelease(down) ?: continue
-            if (release.durationMillis >= viewConfiguration.longPressTimeoutMillis) {
-                onLongPress?.invoke(release.up.position)
-            } else {
-                onTap?.invoke(release.up.position)
-            }
-        }
-    }
-}
-
 // A click and a double click of a picture, told apart. A click is a press of the main button or a
 // finger that lifts where it went down, before a long press, that nothing inside took (the « ··· »,
 // a gif's button, a video's mark take theirs). Where a double click means something now
@@ -184,19 +159,23 @@ internal fun Modifier.noteeClicks(
     }
 }
 
-private class StationaryRelease(val up: PointerInputChange, val durationMillis: Long)
+internal class StationaryRelease(val up: PointerInputChange, val durationMillis: Long)
 
 // The release of a primary press that stayed still, unconsumed and alone until it lifted, with its
-// duration; null if anything moved, joined, or consumed it along the way
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitStationaryRelease(
+// duration; null if anything moved, joined, or consumed it along the way. onMoved hears the moment
+// it moves past the slop or is joined, while it is still down
+internal suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitStationaryRelease(
     down: PointerInputChange,
+    onMoved: (() -> Unit)? = null,
 ): StationaryRelease? {
     var isStill = !down.isConsumed
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Final)
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
+        val wasStill = isStill
         if (event.changes.count { it.pressed } > 1) isStill = false
         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) isStill = false
+        if (wasStill && !isStill) onMoved?.invoke()
         if (!change.pressed) {
             return if (isStill && !change.isConsumed) StationaryRelease(change, change.uptimeMillis - down.uptimeMillis) else null
         }
