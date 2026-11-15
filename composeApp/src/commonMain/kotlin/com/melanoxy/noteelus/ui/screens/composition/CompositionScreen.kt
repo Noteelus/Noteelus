@@ -361,7 +361,8 @@ fun CompositionScreen(
             }
             SyncedPane(scrollSync, scrollState, sources)
         }
-        val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
+        val listTopPadding = if (platformIsDesktop() && isFullScreen) 0.dp else BigPadding
+        val topPadding = with(LocalDensity.current) { listTopPadding.toPx() }
         // Read by the tap above the first block, whose gesture keeps running across builds
         val firstItemKey by rememberUpdatedState(shownItems.firstOrNull()?.key)
         // The last block of the note's own list, which the menu under it writes after: null when the
@@ -461,7 +462,7 @@ fun CompositionScreen(
                     }
                 },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
-                contentPadding = PaddingValues(BigPadding)
+                contentPadding = PaddingValues(start = BigPadding, top = listTopPadding, end = BigPadding, bottom = BigPadding)
             ) {
 
                 itemsIndexed(items = shownItems, key = { _, item -> item.key }) { _, item ->
