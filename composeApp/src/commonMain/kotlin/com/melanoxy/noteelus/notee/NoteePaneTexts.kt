@@ -385,17 +385,32 @@ fun noteeItemRemoved(block: String, index: Int): NoteeEdit? {
 // The item at index joined to the end of the one above it, as Backspace at its start does in a text
 // editor: its mark and the line end before it go, and its text goes on where the other's ends. Null
 // for the first item, and when the list would not then read as one item less whose joined item shows
-// the two texts one after the other (two marks that meet, `*a*` and `*b*`, would read otherwise)
+// the two texts one after the other (two marks that meet, `*a*` and `*b*`, cannot be merged)
 fun noteeItemJoinedToTheOneAbove(block: String, index: Int): NoteeEdit? {
     val list = noteeListOf(block) ?: return null
     if (index < 1 || index > list.items.lastIndex) return null
-    val above = NoteePaneText.ListItem(index - 1).linesOf(block) ?: return null
+    val aboveKind = NoteePaneText.ListItem(index - 1)
+    val above = aboveKind.linesOf(block) ?: return null
     val lines = NoteePaneText.ListItem(index).linesOf(block) ?: return null
+    val aboveInline = parseNoteeInline(above.textOf(block))
+    val underInline = parseNoteeInline(lines.textOf(block))
+    val shows = aboveInline.text + underInline.text
+
     val edit = NoteeEdit(above.ranges.last().end, lines.ranges.first().start, "")
     val joined = block.withEdit(edit)
-    val text = NoteePaneText.ListItem(index - 1).linesOf(joined)?.textOf(joined) ?: return null
-    val shows = parseNoteeInline(above.textOf(block)).text + parseNoteeInline(lines.textOf(block)).text
-    return edit.takeIf { isAListOf(joined, list.items.size - 1) && parseNoteeInline(text).text == shows }
+    val directText = aboveKind.linesOf(joined)?.textOf(joined)
+    if (directText != null && isAListOf(joined, list.items.size - 1) && parseNoteeInline(directText).text == shows) return edit
+
+    // Where a mark cannot open or close beside a letter, separate the two texts with one space and
+    // delete it as a key in the pane does so that the neighbouring word joins the style
+    val spaced = block.withEdit(NoteeEdit(edit.start, edit.end, " "))
+    if (!isAListOf(spaced, list.items.size - 1)) return null
+    val spacedText = aboveKind.linesOf(spaced)?.textOf(spaced) ?: return null
+    if (!keepsSeparatedTextAndStyles(aboveInline, underInline, parseNoteeInline(spacedText))) return null
+    val (rewritten, text) = noteePaneTextEditOf(spaced, 0, spaced, aboveKind, aboveInline.text.length, aboveInline.text.length + 1, "") ?: return null
+    if (!isAListOf(rewritten, list.items.size - 1) || parseNoteeInline(text).text != shows) return null
+    val change = noteeChangeOf(block, rewritten)
+    return NoteeEdit(change.start, change.end, change.text)
 }
 
 // The paragraph that starts at start in the note joined to the end of the paragraph above it: the
@@ -419,9 +434,63 @@ fun noteeParagraphJoinedToTheOneAbove(note: String, start: Int): Pair<NoteeEdit,
     val above = note.substring(aboveStart, aboveEnd)
     val under = note.substring(start, end).trimEnd('\n', '\r')
     fun isOneParagraph(text: String) = parseNoteeBlocks(text).let { blocks -> blocks.size == 1 && blocks[0] is NoteeBlock.Paragraph }
-    if (!isOneParagraph(above) || !isOneParagraph(under) || !isOneParagraph(above + under)) return null
-    if (parseNoteeInline(above + under).text != parseNoteeInline(above).text + parseNoteeInline(under).text) return null
-    return NoteeEdit(aboveEnd, start, "") to aboveStart
+    if (!isOneParagraph(above) || !isOneParagraph(under)) return null
+    val aboveInline = parseNoteeInline(above)
+    val underInline = parseNoteeInline(under)
+    val shows = aboveInline.text + underInline.text
+    if (isOneParagraph(above + under) && parseNoteeInline(above + under).text == shows) {
+        return NoteeEdit(aboveEnd, start, "") to aboveStart
+    }
+
+    // Where a mark cannot open or close beside a letter, separate the two texts with one space and
+    // delete it as a key in the pane does so that the neighbouring word joins the style
+    val spaced = "$above $under"
+    if (!isOneParagraph(spaced) || !keepsSeparatedTextAndStyles(aboveInline, underInline, parseNoteeInline(spaced))) return null
+    val sourceEdit = noteeSourceEditOf(spaced, aboveInline.text.length, aboveInline.text.length + 1, "", keepsKind = ::readsAsNoteeParagraphs) ?: return null
+    val joined = spaced.replaceRange(sourceEdit.start, sourceEdit.end, sourceEdit.text)
+    if (!isOneParagraph(joined) || parseNoteeInline(joined).text != shows) return null
+    val underEnd = start + under.length
+    val change = noteeChangeOf(note.substring(aboveStart, underEnd), joined)
+    val edit = NoteeEdit(aboveStart + change.start, aboveStart + change.end, change.text)
+    if (!keepsJoinedParagraphNote(note, note.withEdit(edit), aboveStart, start, underEnd, aboveStart + joined.length)) return null
+    return edit to aboveStart
+}
+
+// Whether placing a space between above and under keeps both shown texts and every style intact
+private fun keepsSeparatedTextAndStyles(above: NoteeInline, under: NoteeInline, spaced: NoteeInline): Boolean =
+    spaced.text == "${above.text} ${under.text}" &&
+        noteeShownStylesOf(spaced) == noteeShownStylesOf(above) + listOf(emptySet()) + noteeShownStylesOf(under)
+
+// Whether joining the two paragraphs leaves the note with one block less and every other block unchanged
+private fun keepsJoinedParagraphNote(
+    note: String,
+    newNote: String,
+    aboveStart: Int,
+    underStart: Int,
+    underEnd: Int,
+    newEnd: Int,
+): Boolean {
+    val before = parseNoteeBlocks(note)
+    val after = parseNoteeBlocks(newNote)
+    val shift = newEnd - underEnd
+    val expected = ArrayList<String>()
+    var sawAbove = false
+    var sawUnder = false
+    noteeBlocksFlattened(before) { block ->
+        when {
+            block.start == underStart && block is NoteeBlock.Paragraph -> sawUnder = true
+            block.start == aboveStart && block is NoteeBlock.Paragraph -> {
+                sawAbove = true
+                expected += kindAt(block, aboveStart, newEnd)
+            }
+            block.end <= aboveStart && block.start < aboveStart -> expected += kindAt(block, block.start, block.end)
+            block.start >= underEnd && block.start > aboveStart -> expected += kindAt(block, block.start + shift, block.end + shift)
+            else -> expected += kindAt(block, block.start, block.end + shift)
+        }
+    }
+    val found = ArrayList<String>()
+    noteeBlocksFlattened(after) { block -> found += kindAt(block, block.start, block.end) }
+    return sawAbove && sawUnder && expected == found
 }
 
 // The item at index two spaces deeper, or up to two spaces less deep. Null when that would not keep

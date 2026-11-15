@@ -149,6 +149,30 @@ class PaneBordersTest {
         caretIs("deux gras làtrois", "deux gras là".length)
     }
 
+    @Test
+    fun backspaceAtTheStartOfAnItemUnderABoldItemJoinsThemIntoBold() = runBlocking {
+        val text = "- **un**\n- deux\n\nFin"
+        launch(text, last = "Fin")
+        clickIn("deux", atTheEnd = false)
+        scene!!.pressKey(Key.Backspace)
+        app.waitForEditorText("- **undeux**\n\nFin")
+        caretIs("undeux", 2)
+        app.ui { session.undo(app.bufferId) }
+        assertEquals(text, app.editorText)
+    }
+
+    @Test
+    fun deleteAtTheEndOfABoldParagraphJoinsTheParagraphUnderItIntoBold() = runBlocking {
+        val text = "**Gras**\n\ntrois\n\nFin"
+        launch(text, last = "Fin")
+        clickIn("Gras", atTheEnd = true)
+        scene!!.pressKey(Key.Delete)
+        app.waitForEditorText("**Grastrois**\n\nFin")
+        caretIs("Grastrois", 4)
+        app.ui { session.undo(app.bufferId) }
+        assertEquals(text, app.editorText)
+    }
+
     // Where no join can be written the key is not lost: the caret goes to the neighbour, and the note
     // is as it was
     @Test
@@ -179,11 +203,17 @@ class PaneBordersTest {
         assertEquals("- [ ] ab", joined("- [ ] a\n- [x] b", 1))
         assertEquals("- ab\n  - c", joined("- a\n  - b\n  - c", 1))
         assertEquals("- a\n  - bc", joined("- a\n  - b\n- c", 2))
-        // The first item has none above; two marks that would meet and read otherwise are not joined
+        // The first item has none above; two styles that meet cannot be merged by the engine (known limit)
         assertNull(joined("- a\n- b", 0))
         assertNull(joined("- *a*\n- *b*", 1))
-        // A letter right after a closing mark is not written yet (the bench's holes « next to a styled word »)
-        assertNull(joined("- **a**\n- b", 1))
+        // Where a mark cannot close or open beside a letter, the neighbouring word joins the style
+        assertEquals("- **ab**", joined("- **a**\n- b", 1))
+        assertEquals("- **grastrois**", joined("- **gras**\n- trois", 1))
+        assertEquals("- **ab**", joined("- a\n- **b**", 1))
+        assertEquals("- :red[a]b", joined("- :red[a]\n- b", 1))
+        // An unclosed mark on one item would pair across the space with the other, or the joined lines would become a divider
+        assertNull(joined("- *a\n- b*", 1))
+        assertNull(joined("- -\n- -", 1))
         assertNull(joined("Un paragraphe", 0))
     }
 
@@ -194,12 +224,20 @@ class PaneBordersTest {
         assertEquals("ab" to 0, joined("a\r\n\r\nb", 5))
         assertEquals("ab" to 0, joined("a  \n\n\nb", 6))
         assertEquals("# T\n\nun\ndeuxtrois\n\nfin" to 5, joined("# T\n\nun\ndeux\n\ntrois\n\nfin", 14))
+        // Where a mark cannot close or open beside a letter, the neighbouring word joins the style
+        assertEquals("**grastrois**" to 0, joined("**gras**\n\ntrois", 10))
+        assertEquals("**ab**" to 0, joined("a\n\n**b**", 3))
+        assertEquals(":red[a]b" to 0, joined(":red[a]\n\nb", 9))
+        assertEquals("# T\n\nun\n**deuxtrois**\n\nfin" to 5, joined("# T\n\nun\n**deux**\n\ntrois\n\nfin", 18))
         // Above a title, a list, a divider, a table or nothing: no join
         assertNull(joined("# T\n\nb", 5))
         assertNull(joined("- a\n\nb", 5))
         assertNull(joined("---\n\nb", 5))
         assertNull(joined("b", 0))
-        // Two marks that would meet and read otherwise
+        // Two styles that meet cannot be merged by the engine (known limit)
         assertNull(joined("*a*\n\n*b*", 5))
+        // A mark that would cross the space or lines that would read as a divider cannot join
+        assertNull(joined("*a\n\nb*", 4))
+        assertNull(joined("--\n\n-", 4))
     }
 }
