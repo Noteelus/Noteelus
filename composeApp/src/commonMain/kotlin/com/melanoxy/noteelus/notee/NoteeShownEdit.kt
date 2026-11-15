@@ -21,11 +21,16 @@ class NoteeShownMap internal constructor() {
     // opening mark starts and ends, then its closing one
     internal val styles = ArrayList<IntArray>()
 
+    // Source end offset (past `](url){...}`) for each bracketed link indexed by its end in shown text
+    private val linkEnds = HashMap<Int, Int>()
+
     fun sourceStart(index: Int): Int = starts[index]
 
     fun sourceEnd(index: Int): Int = ends[index]
 
     fun isAtomic(index: Int): Boolean = atomics[index]
+
+    fun linkEndAt(shownOffset: Int): Int? = linkEnds[shownOffset]
 
     // Whether a caret at this offset of the shown text would sit inside an atomic group, which the
     // caret steps over as one character
@@ -41,6 +46,10 @@ class NoteeShownMap internal constructor() {
 
     internal fun style(openFrom: Int, openTo: Int, closeFrom: Int, closeTo: Int) {
         styles += intArrayOf(lineStart + openFrom, lineStart + openTo, lineStart + closeFrom, lineStart + closeTo)
+    }
+
+    internal fun linkEnd(shownEnd: Int, closeTo: Int) {
+        linkEnds[shownEnd] = lineStart + closeTo
     }
 
     private fun set(index: Int, from: Int, to: Int, isAtomic: Boolean) {
@@ -121,6 +130,8 @@ private fun noteeSourceEditFor(
     }
 
     val insertAt = when {
+        from == to && typed.isNotEmpty() && map.linkEndAt(from) != null ->
+            maxOf(if (from > 0) map.sourceEnd(from - 1) else 0, map.linkEndAt(from)!!)
         from > 0 -> map.sourceEnd(from - 1)
         to < shown.length -> map.sourceStart(to)
         else -> 0

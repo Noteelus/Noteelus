@@ -48,8 +48,8 @@ private fun NoteeManager.keptLayoutFlow(): Flow<KeptLayout> = combine(
     layoutModeStateFlow,
     isExplorerOpenStateFlow,
     splitPositionStateFlow,
-    isSecondScreenToFoldStateFlow,
+    combine(isSecondScreenToFoldStateFlow, isFirstScreenToFoldStateFlow, ::Pair),
     windowBoundsStateFlow,
-) { mode, explorer, split, folded, window ->
-    KeptLayout(mode, DesktopLayout(split, explorer, folded, window))
+) { mode, explorer, split, (folded, editorFolded), window ->
+    KeptLayout(mode, DesktopLayout(split, explorer, folded, window, isEditorFolded = editorFolded))
 }

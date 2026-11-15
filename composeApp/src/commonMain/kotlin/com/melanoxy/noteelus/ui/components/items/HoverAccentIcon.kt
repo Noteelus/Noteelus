@@ -20,14 +20,15 @@ fun HoverAccentIcon(
     imageVector: ImageVector,
     tint: Color,
     accentColor: Color,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
+    contentDescription: String? = null,
 ) {
 
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
     Icon(
-        imageVector = imageVector, contentDescription = null, modifier = modifier.let {
+        imageVector = imageVector, contentDescription = contentDescription, modifier = modifier.let {
             if (onClick != null) {
                 it
                     .pointerHoverIcon(PointerIcon.Hand)

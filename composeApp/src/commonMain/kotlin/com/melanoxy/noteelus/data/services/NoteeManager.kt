@@ -35,10 +35,13 @@ interface NoteeManager {
     fun requestSettingsAtDrive()
     fun driveSectionShown()
     fun toggleIsCompositionScreenMaximized()
+    fun toggleIsFirstScreenToFold()
+    fun setFirstScreenToFold(folded: Boolean)
     fun toggleIsSecondScreenToFold()
     // The two flags below follow the mode: Minimal, and Rendu (the pane alone, « full screen »)
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>
     val isCompositionScreenMaximizedStateFlow: StateFlow<Boolean>
+    val isFirstScreenToFoldStateFlow: StateFlow<Boolean>
     val isSecondScreenToFoldStateFlow: StateFlow<Boolean>
 
     // ---- THE DESKTOP LAYOUT, KEPT FROM ONE LAUNCH TO THE NEXT ----
@@ -62,6 +65,7 @@ interface NoteeManager {
             isExplorerOpen = isExplorerOpenStateFlow.value,
             isPaneFolded = isSecondScreenToFoldStateFlow.value,
             window = windowBoundsStateFlow.value,
+            isEditorFolded = isFirstScreenToFoldStateFlow.value,
         )
     fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
     fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity)
@@ -110,6 +114,7 @@ class NoteeManagerImpl : NoteeManager {
 
     private val isOnMinimalistVersionMutableStateFlow = MutableStateFlow(false)
     private val isCompositionScreenMaximizedMutableStateFlow = MutableStateFlow(false)
+    private val isFirstScreenToFoldMutableStateFlow = MutableStateFlow(false)
     private val isSecondScreenToFoldMutableStateFlow = MutableStateFlow(false)
 
 
@@ -168,12 +173,24 @@ class NoteeManagerImpl : NoteeManager {
         setLayoutMode(if (layoutModeStateFlow.value == LayoutMode.Rendered) LayoutMode.Advanced else LayoutMode.Rendered)
     }
 
+    override fun toggleIsFirstScreenToFold() {
+        setFirstScreenToFold(!isFirstScreenToFoldStateFlow.value)
+    }
+
+    override fun setFirstScreenToFold(folded: Boolean) {
+        if (folded) isSecondScreenToFoldMutableStateFlow.value = false
+        isFirstScreenToFoldMutableStateFlow.value = folded
+    }
+
     override fun toggleIsSecondScreenToFold() {
-        isSecondScreenToFoldMutableStateFlow.value = !isSecondScreenToFoldStateFlow.value
+        val next = !isSecondScreenToFoldStateFlow.value
+        if (next) isFirstScreenToFoldMutableStateFlow.value = false
+        isSecondScreenToFoldMutableStateFlow.value = next
     }
 
     override val isOnMinimalistVersionStateFlow = isOnMinimalistVersionMutableStateFlow.asStateFlow()
     override val isCompositionScreenMaximizedStateFlow = isCompositionScreenMaximizedMutableStateFlow.asStateFlow()
+    override val isFirstScreenToFoldStateFlow = isFirstScreenToFoldMutableStateFlow.asStateFlow()
     override val isSecondScreenToFoldStateFlow = isSecondScreenToFoldMutableStateFlow.asStateFlow()
 
     // Avancé until the kept layout is restored, which only the desktop does: a phone shows one view
@@ -214,6 +231,7 @@ class NoteeManagerImpl : NoteeManager {
         setLayoutMode(mode)
         isExplorerOpenMutableStateFlow.value = layout.isExplorerOpen
         isSecondScreenToFoldMutableStateFlow.value = layout.isPaneFolded
+        isFirstScreenToFoldMutableStateFlow.value = layout.isEditorFolded && !layout.isPaneFolded
         setSplitPosition(layout.splitPosition)
         windowBoundsMutableStateFlow.value = layout.window
     }

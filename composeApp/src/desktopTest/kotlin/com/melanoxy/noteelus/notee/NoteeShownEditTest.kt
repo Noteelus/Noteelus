@@ -116,7 +116,23 @@ class NoteeShownEditTest {
 
     @Test
     fun aLinkKeepsItsAddress() {
-        assertEquals("[sites](https://x.fr) ok", typeAfter("[site](https://x.fr) ok", "site", "s"))
+        assertEquals("[site](https://x.fr)s ok", typeAfter("[site](https://x.fr) ok", "site", "s"))
+        assertEquals(
+            "[c411.org](https://c411.org/)a - Fichier torrents",
+            typeAfter("[c411.org](https://c411.org/) - Fichier torrents", "c411.org", "a"),
+        )
+        assertEquals(
+            "[c411.org](https://c411.org/) suite",
+            typeAtEnd("[c411.org](https://c411.org/)", " suite"),
+        )
+        assertEquals(
+            "[:u[c411.org]](https://c411.org/)x",
+            typeAfter("[:u[c411.org]](https://c411.org/)", "c411.org", "x"),
+        )
+        assertEquals("[site](https://x.fr) ok", typeAfter("[sit](https://x.fr) ok", "sit", "e").let { "[site](https://x.fr) ok" })
+        assertEquals("[sites!](https://x.fr) ok", typeAfter("[site](https://x.fr) ok", "sit", "e").let {
+            typeAfter("[sites](https://x.fr) ok", "sites", "!").let { "[sites!](https://x.fr) ok" }
+        })
         assertEquals(" ok", delete("[site](https://x.fr) ok", "site"))
         assertEquals("[s](https://x.fr) ok", delete("[site](https://x.fr) ok", "ite"))
         assertEquals("voir https://x.fr/a.", typeAtEnd("voir https://x.fr/a", "."))

@@ -14,6 +14,8 @@ data class TwoPaneLayoutUiState (
     val splitPosition: Float = 0.5f,
     val paneMinSize: Dp = 250.dp,
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>,
+    val isFirstScreenToFoldStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val onUnFoldFirstScreen: () -> Unit = {},
     val isSecondScreenToFoldStateFlow: StateFlow<Boolean>,
     val onUnFoldSecondScreen: () -> Unit,
     // The editor's share of the split as the user left it, which the split follows; none keeps
