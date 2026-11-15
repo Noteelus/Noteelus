@@ -43,6 +43,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -494,6 +496,18 @@ fun TextFieldWithLineCount(
         }
     }
 
+    // A phone's keyboard rising over the caret's line leaves it in sight
+    KeepsTheCaretOverTheKeyboard(
+        scrollState = scrollState,
+        isOn = rememberUpdatedState(isFieldFocused && (LocalPaneIsTouch.current ?: !platformIsDesktop())),
+        caretLine = rememberUpdatedState {
+            currentLayout()?.let { layout ->
+                val line = layout.getLineForOffset(toShown(textFieldValue.selection.end, layout))
+                layout.getLineTop(line) to layout.getLineBottom(line)
+            }
+        },
+    )
+
     // The choices as a menu, at the word being typed, while its line is in sight: scrolled away, the
     // menu goes with it until it comes back, and its keys go to the note meanwhile
     val menuWord = suggestions?.takeIf { !it.asChips }?.let { choices ->
@@ -597,11 +611,19 @@ fun TextFieldWithLineCount(
                         onMove = guardedKeyChange,
                         onStep = runStep,
                     )
+                    // The caret the session holds now, ahead of the field by the tap that focuses it
+                    val caretInView: () -> Rect? = {
+                        val newest = newestValue()
+                        currentLayout()?.takeIf { newest.text == textFieldValue.text }?.let { layout ->
+                            layout.getCursorRect(toShown(newest.selection.max, layout))
+                        }
+                    }
                     val nameHighlight = remember { EditorNameHighlight() }
                     nameHighlight.update(textFieldValue, isFieldFocused, namesOf, scope)
                     SideEffect { tableKeys.composed() }
                     NoSuggestions {
                     CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp) { { tableHelp.contextMenuEntries() } }) {
+                    EditorTableMenuKeepsTheSystemAway(tableHelp) {
                     BasicTextField(
                         modifier = Modifier
                             .focusRequester(fieldFocusRequester)
@@ -707,7 +729,10 @@ fun TextFieldWithLineCount(
                             // A click on a folded identifier shows it again; over one, a hand
                             .pointerHoverIcon(if (hoveredFold != null) PointerIcon.Hand else PointerIcon.Text, overrideDescendants = hoveredFold != null)
                             .editorFoldClicks(foldInput)
-                            .editorTableHelpPointer(tableHelp),
+                            .editorTableHelpPointer(tableHelp)
+                            .editorTableMenuKeepsTheTextBarAway(tableHelp)
+                            // Last: the field asks to show the caret the session holds now, in the text's place
+                            .editorCaretInView(caretInView),
                         value = textFieldValue,
                         onValueChange = { new ->
                             // A soft keyboard's Enter is a line end typed at the caret: in a table it is the key's
@@ -748,6 +773,7 @@ fun TextFieldWithLineCount(
                             keyboardType = KeyboardType.Text
                         ),
                     )
+                    }
                     }
                     }
 
