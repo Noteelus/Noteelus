@@ -57,15 +57,9 @@ import kotlin.time.TimeSource
 // taken by a control; held to its end it is whole (under a finger, until it lifts), then goes under
 // the large view that fades in over it
 
-// The two cues drawn for the owner to choose between:
-// Frame: the picture eases down a little inside its place and a thin line in the accent grows round
-//   it; whole, the line says « let go »
-// Ring: a small ring by the pointer fills in the accent; whole, it turns to the accent with the
-//   sign of « Agrandir »
-internal enum class NoteeHoldCueLook { Frame, Ring }
-
-// The cue shown: the one switch between the two
-internal var noteeHoldCueLook = NoteeHoldCueLook.Frame
+// The cue is the Frame, which the owner chose on 15 November over a ring by the pointer: the picture
+// eases down a little inside its place and a thin line in the accent grows round it; whole, the line
+// says « let go »
 
 // A mouse's press opens it large once held this long. A finger's keeps the system's long press: the
 // drag that moves a picture starts on it, and the two must be one and the same moment
@@ -236,13 +230,7 @@ private class NoteeHoldNode(
             return
         }
         val colors = currentValueOf(LocalNoteeColors)
-        when (noteeHoldCueLook) {
-            NoteeHoldCueLook.Frame -> frameCue(held, colors)
-            NoteeHoldCueLook.Ring -> {
-                drawContent()
-                ringCue(held, colors, at, byFinger)
-            }
-        }
+        frameCue(held, colors)
     }
 }
 
@@ -288,45 +276,4 @@ private fun ContentDrawScope.frameCue(held: Float, colors: NoteeColors) {
     val line = Path()
     measure.getSegment(0f, measure.length * held, line, startWithMoveTo = true)
     drawPath(line, colors.accent, style = Stroke(thick, cap = StrokeCap.Round, join = StrokeJoin.Round))
-}
-
-// The Ring: a small disc in the card's colour over the pointer (higher over a finger, which hides
-// what is under it), kept inside the picture; round it a ring that fills in the accent from its
-// top; whole, the disc is the accent and carries the two arrows of « Agrandir »
-private fun DrawScope.ringCue(held: Float, colors: NoteeColors, at: Offset, byFinger: Boolean) {
-    val radius = 15.dp.toPx()
-    val edge = radius + 4.dp.toPx()
-    val wanted = at - Offset(0f, (if (byFinger) 60.dp else 32.dp).toPx())
-    val centre = Offset(
-        if (size.width > edge * 2) wanted.x.coerceIn(edge, size.width - edge) else size.width / 2,
-        if (size.height > edge * 2) wanted.y.coerceIn(edge, size.height - edge) else size.height / 2,
-    )
-    // It comes in the first tenth of the hold, growing a little
-    val coming = (held / 0.1f).coerceIn(0f, 1f)
-    val grown = radius * (0.8f + 0.2f * coming)
-    val isWhole = held >= 1f
-    drawCircle(Color.Black.copy(alpha = 0.10f * coming), grown + 1.5.dp.toPx(), centre + Offset(0f, 1.dp.toPx()))
-    drawCircle((if (isWhole) colors.accent else colors.cardBg).copy(alpha = coming), grown, centre)
-    val thick = 2.5.dp.toPx()
-    val ring = grown - thick / 2 - 1.5.dp.toPx()
-    if (!isWhole) {
-        drawCircle(colors.menuBorder.copy(alpha = colors.menuBorder.alpha * coming), ring, centre, style = Stroke(thick))
-        drawArc(
-            colors.accent, startAngle = -90f, sweepAngle = 360f * held, useCenter = false,
-            topLeft = centre - Offset(ring, ring), size = Size(ring * 2, ring * 2), style = Stroke(thick, cap = StrokeCap.Round),
-        )
-    } else {
-        // The two arrows of « Agrandir », from one corner to the other
-        val reach = 4.5.dp.toPx()
-        val head = 4.dp.toPx()
-        val stroke = 1.6.dp.toPx()
-        val sign = colors.onAccent
-        val top = centre + Offset(reach, -reach)
-        val bottom = centre + Offset(-reach, reach)
-        drawLine(sign, bottom, top, stroke, StrokeCap.Round)
-        drawLine(sign, top, top - Offset(head, 0f), stroke, StrokeCap.Round)
-        drawLine(sign, top, top + Offset(0f, head), stroke, StrokeCap.Round)
-        drawLine(sign, bottom, bottom + Offset(head, 0f), stroke, StrokeCap.Round)
-        drawLine(sign, bottom, bottom - Offset(0f, head), stroke, StrokeCap.Round)
-    }
 }
