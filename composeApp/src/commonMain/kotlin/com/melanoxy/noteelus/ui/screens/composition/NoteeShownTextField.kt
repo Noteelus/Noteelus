@@ -305,9 +305,21 @@ internal fun NoteeShownTextField(
                 val arrowOut = current.onArrowOut?.takeIf { isOnTheEdgeLine(layout, caret, down = isDown) }
                 if (arrowOut != null && (event.type != KeyEventType.KeyDown || arrowOut(isDown))) true else {
                     val isAtTheEdge = caret == if (isDown) editor.value.text.length else 0
-                    val take = if (isAtTheEdge) carets?.next(editor, isDown) else null
-                    if (take != null && event.type == KeyEventType.KeyDown) take(if (isDown) 0 else Int.MAX_VALUE)
-                    take != null
+                    val isOnEdge = isOnTheEdgeLine(layout, caret, down = isDown)
+                    val target = when {
+                        isAtTheEdge -> carets?.nextText(editor, isDown, includeArrowsOnly = true, blocks = around.blocks)
+                        isOnEdge -> carets?.nextText(editor, isDown, includeArrowsOnly = true, blocks = around.blocks)?.takeIf { it.arrowsOnly }
+                        else -> null
+                    }
+                    if (target != null && event.type == KeyEventType.KeyDown) {
+                        val takeFrom = target.takeFrom
+                        if (takeFrom != null) {
+                            takeFrom(isDown, caretXOf(layout, linkMenu.coordinates, editor.value.text.length, caret))
+                        } else {
+                            target.take(if (isDown) 0 else Int.MAX_VALUE)
+                        }
+                    }
+                    target != null
                 }
             }
             // ← at the start and → at the end go on in the text above or under, as in one text
@@ -426,6 +438,13 @@ private fun isOnTheEdgeLine(layout: TextLayoutResult?, offset: Int, down: Boolea
     return if (down) line == layout.lineCount - 1 else line == 0
 }
 
+private fun caretXOf(layout: TextLayoutResult?, coordinates: LayoutCoordinates?, textLength: Int, caret: Int): Float? {
+    val result = layout?.takeIf { it.layoutInput.text.length == textLength } ?: return null
+    val box = coordinates?.takeIf { it.isAttached } ?: return null
+    val localX = if (textLength == 0) 0f else result.getCursorRect(caret.coerceIn(0, textLength)).left
+    return box.localToRoot(Offset(localX, 0f)).x
+}
+
 // The link field open on a text of the pane, under the start of the selection it was opened on.
 // Once it closes, the text takes the focus back: the caret after the link it wrote, or the
 // selection as it was
@@ -530,12 +549,28 @@ private object NoteeShownTransformation : VisualTransformation {
 // pane is no longer placed, and is forgotten
 internal class PaneCarets {
     // joinAbove: the text joins the one above it, as Backspace at its start does; false when its kind has no such rule
-    class Text(val coordinates: LayoutCoordinates, val take: (caret: Int) -> Unit, val key: String?, val joinAbove: (() -> Boolean)?)
+    // arrowsOnly: reached by ↑ and ↓ only (such as a table), skipped by ←, →, Backspace and Delete
+    class Text(
+        val coordinates: LayoutCoordinates,
+        val take: (caret: Int) -> Unit,
+        val key: String?,
+        val joinAbove: (() -> Boolean)?,
+        val takeFrom: ((fromTop: Boolean, x: Float?) -> Unit)? = null,
+        val arrowsOnly: Boolean = false,
+    )
 
     private val texts = HashMap<Any, Text>()
 
-    fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit, key: String? = null, joinAbove: (() -> Boolean)? = null) {
-        texts[id] = Text(coordinates, take, key, joinAbove)
+    fun place(
+        id: Any,
+        coordinates: LayoutCoordinates,
+        take: (caret: Int) -> Unit,
+        key: String? = null,
+        joinAbove: (() -> Boolean)? = null,
+        takeFrom: ((fromTop: Boolean, x: Float?) -> Unit)? = null,
+        arrowsOnly: Boolean = false,
+    ) {
+        texts[id] = Text(coordinates, take, key, joinAbove, takeFrom, arrowsOnly)
     }
 
     // The text a tap gave the caret to, until a text takes the focus: it draws its field at the next
@@ -558,7 +593,7 @@ internal class PaneCarets {
 
     // The text placed with this key takes the caret: false when none is placed in the pane now
     fun take(key: String, caret: Int): Boolean {
-        val text = texts.values.firstOrNull { it.key == key && it.coordinates.isAttached } ?: return false
+        val text = texts.values.firstOrNull { !it.arrowsOnly && it.key == key && it.coordinates.isAttached } ?: return false
         text.take(caret)
         return true
     }
@@ -572,19 +607,45 @@ internal class PaneCarets {
         val top = place.positionInRoot().y
         val from = if (isDown) top + place.size.height - 1 else top
         return texts.values.asSequence()
+            .filter { !it.arrowsOnly }
             .map { text -> text.coordinates.positionInRoot().y to text.take }
             .filter { (y, _) -> if (isDown) y > from else y < from }
             .minByOrNull { (y, _) -> abs(y - from) }?.second
     }
 
-    fun nextText(id: Any, isDown: Boolean): Text? {
+    fun nextText(
+        id: Any,
+        isDown: Boolean,
+        includeArrowsOnly: Boolean = false,
+        blocks: PaneBlocks? = null,
+    ): Text? {
         texts.values.removeAll { !it.coordinates.isAttached }
-        val from = texts[id]?.coordinates?.positionInRoot()?.y ?: return null
-        return texts.entries.asSequence()
+        val origin = texts[id]?.coordinates ?: return null
+        val from = origin.positionInRoot().y
+        val candidates = texts.entries.asSequence()
             .filter { it.key != id }
             .map { (_, text) -> text.coordinates.positionInRoot().y to text }
-            .filter { (top, _) -> if (isDown) top > from else top < from }
-            .minByOrNull { (top, _) -> abs(top - from) }?.second
+            .filter { (top, text) -> (includeArrowsOnly || !text.arrowsOnly) && if (isDown) top > from else top < from }
+        val nearest = candidates.minByOrNull { (top, _) -> abs(top - from) }?.second ?: return null
+        if (!nearest.arrowsOnly || !hasBlockBetween(origin, nearest.coordinates, isDown, blocks)) return nearest
+        return candidates.filter { (_, text) -> !text.arrowsOnly }.minByOrNull { (top, _) -> abs(top - from) }?.second
+    }
+
+    private fun hasBlockBetween(
+        from: LayoutCoordinates,
+        to: LayoutCoordinates,
+        isDown: Boolean,
+        blocks: PaneBlocks?,
+    ): Boolean {
+        val list = blocks?.listCoordinates?.takeIf { it.isAttached && from.isAttached && to.isAttached } ?: return false
+        val fromBox = list.localBoundingBoxOf(from, clipBounds = false)
+        val toBox = list.localBoundingBoxOf(to, clipBounds = false)
+        val gapTop = if (isDown) fromBox.bottom else toBox.bottom
+        val gapBottom = if (isDown) toBox.top else fromBox.top
+        if (gapBottom <= gapTop) return false
+        return blocks.bounds.values.any { rect ->
+            rect.top >= gapTop - 1f && rect.bottom <= gapBottom + 1f
+        }
     }
 }
 

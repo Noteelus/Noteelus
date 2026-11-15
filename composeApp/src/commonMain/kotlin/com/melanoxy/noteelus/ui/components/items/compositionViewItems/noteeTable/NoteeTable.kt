@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -231,6 +232,7 @@ fun NoteeTable(
     // Where the table is in the pane, and the pane's texts: an arrow at its edge leaves it for one
     val paneCarets = LocalPaneCarets.current
     val tablePlace = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val latestUiState = rememberUpdatedState(uiState)
     val menus = LocalPaneMenuScope.current?.menus
     val clipboard = LocalClipboardManager.current
     // The system may refuse to open its clipboard: nothing is pasted then
@@ -455,7 +457,27 @@ fun NoteeTable(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { tablePlace[0] = it }
+                .onGloballyPositioned { coordinates ->
+                    tablePlace[0] = coordinates
+                    val state = latestUiState.value
+                    if (paneCarets != null && state.onCellChange != null && state.columns.isNotEmpty()) {
+                        val enter: (Boolean, Float?) -> Unit = { fromTop, x ->
+                            val current = latestUiState.value
+                            if (current.onCellChange != null && current.columns.isNotEmpty()) {
+                                val row = if (fromTop) NOTEE_HEADER_ROW else current.rows.lastIndex.coerceAtLeast(NOTEE_HEADER_ROW)
+                                val column = columnForTableX(x, coordinates, lines, scroll.value, current.columns.size)
+                                onSelectCell(row to column)
+                            }
+                        }
+                        paneCarets.place(
+                            id = tablePlace,
+                            coordinates = coordinates,
+                            take = { caret -> enter(caret == 0, null) },
+                            takeFrom = enter,
+                            arrowsOnly = true,
+                        )
+                    }
+                }
                 .focusProperties { canFocus = isTouchSelection }
                 .focusRequester(gridFocus)
                 .onFocusChanged { state ->
@@ -846,3 +868,21 @@ internal fun Modifier.fadedAtTheCutEdges(scroll: ScrollState, length: Dp = 28.dp
                 )
             }
         }
+
+// Picks the column covering the root x coordinate (or the first/last column when outside).
+private fun columnForTableX(
+    x: Float?,
+    place: LayoutCoordinates,
+    lines: GridLines,
+    scrollValue: Int,
+    columnCount: Int,
+): Int {
+    if (columnCount <= 1 || x == null || !place.isAttached) return 0
+    val edges = lines.columns
+    if (edges.size < columnCount + 1) return 0
+    val localX = x - place.positionInRoot().x + scrollValue
+    for (column in 0 until columnCount) {
+        if (localX < edges[column + 1]) return column
+    }
+    return columnCount - 1
+}
