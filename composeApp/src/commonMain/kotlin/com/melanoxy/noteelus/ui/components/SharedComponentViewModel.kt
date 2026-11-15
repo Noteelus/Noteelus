@@ -231,7 +231,6 @@ import org.koin.core.component.inject
 
 // What Importer turns into notes, and the zip it opens: the plain notes in it become notes, the
 // encrypted containers in it come back locked (lot K6)
-private val IMPORTED_EXTENSIONS = listOf("md", "txt")
 private const val ZIP_EXTENSION = "zip"
 // A zip from this size on says that it is being read, as the import can take a few seconds
 private const val ZIP_SAID_WORKING_FROM = 8L shl 20
@@ -984,6 +983,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
             // Read here, not in the session's order: a file from the cloud can take a while
             val untitled = getString(Res.string.file_name_untitled)
+            val documents = ImportedDocuments(place, getKoin().getOrNull())
             val notes = mutableListOf<Pair<String, String>>()
             val leftOutNames = mutableListOf<String>()
             val containerLines = mutableListOf<String>()
@@ -1006,8 +1006,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     // A zip with nothing to take is said, as a file with nothing in it is
                     if (zip.refusal == null && zip.notes.isEmpty() && zip.leftOut.isEmpty() && zip.folders.isEmpty()) leftOutNames += name
                 } else {
-                    val note = importedNote(file, name, untitled)
-                    if (note != null) notes += note else leftOutNames += name
+                    when (val imported = importedNote(file, name, untitled, documents)) {
+                        is SingleFileImport.Note -> notes += imported.title to imported.text
+                        is SingleFileImport.RefusalLine -> containerLines += imported.message
+                        SingleFileImport.LeftOut -> leftOutNames += name
+                    }
                 }
             }
 
@@ -1106,18 +1109,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
-    // Its title to its text, or null for a file that is not a .md or a .txt, or cannot be read.
-    // The extension is checked here because Android's picker shows every file
-    private suspend fun importedNote(file: PlatformFile, name: String, untitled: String): Pair<String, String>? {
-        if (name.substringAfterLast('.', "").lowercase() !in IMPORTED_EXTENSIONS) return null
-        return try {
-            noteTitleFor(name, untitled) to noteTextOf(file.readBytes())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) { // gone since it was picked, not UTF-8, too big for memory
-            null
-        }
-    }
+    // Reads one non-zip document (plain text, markdown, html, docx, odt, rtf or pdf refusal).
+    private suspend fun importedNote(
+        file: PlatformFile,
+        name: String,
+        untitled: String,
+        documents: ImportedDocuments,
+    ): SingleFileImport = documents.readOne(file, name, untitled)
 
     // The rows the explorer's actions act on, in the order of the tree: the selection when there is
     // one, else the highlighted row

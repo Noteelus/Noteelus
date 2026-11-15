@@ -1,6 +1,11 @@
 package com.melanoxy.noteelus.selftest
 
+import com.melanoxy.noteelus.data.vault.isAStoredName
+import java.awt.image.BufferedImage
 import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.imageio.ImageIO
 import com.melanoxy.noteelus.data.services.MacFileNoteeKeyStore
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.TextRange
@@ -52,6 +57,8 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_icon_menu
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_keys_title
+import noteelus.composeapp.generated.resources.import_lost_footnotes
+import noteelus.composeapp.generated.resources.import_lost_line
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_title
 import noteelus.composeapp.generated.resources.toolbar_bold
@@ -97,6 +104,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("download of a note") { app().downloadNote() },
     Check("zip of everything") { app().zipOfEverything() },
     Check("import of a .md file") { app().importMarkdown() },
+    Check("import of a .docx file") { app().importDocx() },
     Check("api box against a local server") { app().apiBox() },
     Check("HTTPS without a network") { httpsWithoutNetwork() },
     Check("HTTPS trust") { httpsTrust() },
@@ -431,8 +439,96 @@ private suspend fun SelfTestApp.importMarkdown(): String {
     waitUntil("the file is a note of the folder") {
         noteRepository.getNotesAssociatedWithAFolderFlow(folderId()).first().any { it.title == "Importée" && it.content == text }
     }
-    check(filePicker.requests.lastOrNull() == listOf("md", "txt", "zip")) { "the open dialog was asked for ${filePicker.requests}" }
+    check(filePicker.requests.lastOrNull() == listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")) {
+        "the open dialog was asked for ${filePicker.requests}"
+    }
     return "Importée.md"
+}
+
+private suspend fun SelfTestApp.importDocx(): String {
+    val png = ByteArrayOutputStream().apply {
+        val image = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB).apply {
+            setRGB(0, 0, 0xFF0000FF.toInt())
+        }
+        ImageIO.write(image, "png", this)
+    }.toByteArray()
+    val docxFile = File(folder, "import/Document.docx").apply {
+        parentFile.mkdirs()
+        ZipOutputStream(outputStream()).use { zip ->
+            fun entry(path: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            entry(
+                "[Content_Types].xml",
+                """<?xml version="1.0" encoding="UTF-8"?>
+                |<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                |  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                |  <Default Extension="xml" ContentType="application/xml"/>
+                |  <Default Extension="png" ContentType="image/png"/>
+                |  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+                |  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+                |</Types>""".trimMargin().encodeToByteArray(),
+            )
+            entry(
+                "_rels/.rels",
+                """<?xml version="1.0" encoding="UTF-8"?>
+                |<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                |  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+                |</Relationships>""".trimMargin().encodeToByteArray(),
+            )
+            entry(
+                "word/_rels/document.xml.rels",
+                """<?xml version="1.0" encoding="UTF-8"?>
+                |<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                |  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/pixel.png"/>
+                |</Relationships>""".trimMargin().encodeToByteArray(),
+            )
+            entry(
+                "word/styles.xml",
+                """<?xml version="1.0" encoding="UTF-8"?>
+                |<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                |  <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>
+                |</w:styles>""".trimMargin().encodeToByteArray(),
+            )
+            entry(
+                "word/document.xml",
+                """<?xml version="1.0" encoding="UTF-8"?>
+                |<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                |  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                |  xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                |  xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                |  xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                |  <w:body>
+                |    <w:p><w:pPr><w:pStyle w:val="Title"/><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>Document du self-test</w:t></w:r></w:p>
+                |    <w:p><w:r><w:t xml:space="preserve">Un mot </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>gras</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+                |    <w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="Image" descr="Petit plan"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+                |  </w:body>
+                |</w:document>""".trimMargin().encodeToByteArray(),
+            )
+            entry("word/media/pixel.png", png)
+        }
+    }
+    filePicker.files = listOf(docxFile)
+    open(referenceNote())
+    val actions = newSharedComponentViewModel()
+    ui { actions.onActionClick(ActionBarAction.ImportNote) }
+    val lostSentence = getString(Res.string.import_lost_line, getString(Res.string.import_lost_footnotes))
+    val expectedLostSuffix = ")\n\n*$lostSentence*"
+    val expectedPrefix = "# Document du self-test\n\nUn mot **gras**\n\n![Petit plan]("
+    waitUntil("the docx became a note of the folder") {
+        noteRepository.getNotesAssociatedWithAFolderFlow(folderId()).first().any { note ->
+            note.title == "Document du self-test" &&
+                note.content.startsWith(expectedPrefix) &&
+                note.content.endsWith(expectedLostSuffix)
+        }
+    }
+    val imported = noteRepository.getNotesAssociatedWithAFolderFlow(folderId()).first().first { it.title == "Document du self-test" }
+    val storedName = imported.content.removePrefix(expectedPrefix).removeSuffix(expectedLostSuffix)
+    check(isAStoredName(storedName)) { "unexpected stored name: $storedName" }
+    check(File(dataFolder, storedName).exists()) { "stored picture $storedName missing in ${dataFolder.path}" }
+    return "Document.docx"
 }
 
 // ---- THE NETWORK ----

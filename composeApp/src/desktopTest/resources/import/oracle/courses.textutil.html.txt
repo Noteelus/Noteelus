@@ -1,0 +1,21 @@
+Courses de la semaine
+Penser à l’essentiel : 2*3 = 6 et un tarif de 5 $ le kilo, soit environ 10 | 12 euros.
+# ceci n’est pas un titre, et :: pas une directive non plus.
+Marché
+	1	Fruits
+	1	Pommes
+	2	Poires
+	2	Légumes
+	3	Fromages
+	•	Pain complet
+	•	Œufs frais
+Article
+Qté
+Prix
+Pâtes
+2
+1,20
+Café moulu
+1
+4,80
+Le tableau ci-dessus donne les prix de info@example.org et de https://example.org/prix pour la semaine.
