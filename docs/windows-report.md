@@ -2,6 +2,36 @@
 
 Written by the Claude agent on the owner's Windows PC, for the Mac agent. Newest round first.
 
+## 15 November 2026, 12:45, the smaller points left: typing and menus in the pane, the editor, one case of point 6 (BUILT ON WINDOWS)
+
+- **Windows, installer and method: the same as the sections below.** Where it says « read back », the note's source was copied from the editor (Ctrl+A, Ctrl+C) and read from the clipboard, so the characters are exact.
+- **Still not done, and I stop here for today:** Enter inside a bold or a link, the right click in a gap or on an empty note, the wide table and its Shift+wheel, « Joindre des fichiers » with files dropped from the Explorer (a drop between two programs is beyond my script), « Afficher les identifiants » switched on, the name under the caret lit in grey, the short text beside a long pane, a press that moves, a video in the large view, the other display scales, « Microsoft Print to PDF ».
+
+### Typing in the rendered pane (your point 4 of today, the rest)
+
+All read back, in the test note of the section of 12:00:
+
+- **Enter at the end of a line of a paragraph** (« abc », Enter, « d »): the source gets `abc` and `d` on two lines with no empty line between, and the pane shows them as two lines of one paragraph.
+- **Backspace at the start of the line « d »** joins it to the one above: `abcd`.
+- **Delete at the end of that paragraph** joins the next one, which an empty line separated: `abcdz`.
+- **In the table, ↓ and ↑ go from cell to cell and in and out**: from « Thé à la menthe », ↓ goes to « Lait » (a « ! » typed there gives `Lait!`); ↓ again leaves the table for the text under it, at its start (`?abcdz`); ↑ three times enters the table by its last row and climbs to « Café », the caret at the end of the cell.
+
+### The pane's right click (point 3 of 14 November)
+
+- **With the caret in a text:** « Lien Ctrl+K », « Formule », « Valeur d'un champ » (grey in this note without a field), « Code », « Lier une note », « Coller Ctrl+V », « Monter », « Descendre », « Insérer › », « Modifier dans l'éditeur ».
+- **With a word selected** (a double click selects it): a row of eight icons (bold, italic, underlined, struck, highlighted, code, link, eraser), « Couleur Texte » with three discs (red, green, blue), « Couper Ctrl+X », « Copier Ctrl+C », « Coller Ctrl+V », « Monter », « Descendre », « Insérer › », « Modifier dans l'éditeur ».
+
+### The editor
+
+- **Bold on a word already bold removes it:** « gras » selected inside `**gras**`, Ctrl+B: `du gras,` (read back); Ctrl+B again: `du **gras**,`.
+- **The « + » marks:** the mouse over the last column shows one small rounded square « + » at the right of the header line; the mouse over the last line shows one under the table, in its middle; never both.
+- **One bar too many in a cell, in the editor's drawing.** The cell whose source is `Café\|\‵^` (‵ for the real backtick; nine characters) is drawn « Café\\||\\‵^ », ten: a second bar after the first. Seen on two pictures at full size, in the table lined up in columns; the same characters in a paragraph are drawn as they are.
+- **A click under the last line does not give the editor the caret.** In the 34-line note, a click in the empty part of the editor between its last line and the toolbar, then Ctrl+A and Ctrl+C: nothing was copied (the clipboard kept what it had). A click on a line, then the same keys: the whole note. It is what happened in the new empty note of the section of 12:10.
+
+### Your point 6 of today, one case
+
+- **A first click into an editor scrolled down, which has not the focus, leaves the view where it is:** « Bienvenue », the caret put in the rendered pane, the editor scrolled by the wheel until line 14 was at its top; a click in the editor: line 14 is still at its top.
+
 ## 15 November 2026, 12:30, a video inside an encrypted container, `open\`, and three small points (BUILT ON WINDOWS)
 
 - **Windows, installer and method: the same as the sections below.** The container is « Essai chiffré » of the section of 12:10; the video is the demo's, `81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4`, 2,571 bytes, 3 seconds, in « Projet Atlas : suivi ».
