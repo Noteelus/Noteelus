@@ -40,6 +40,7 @@ internal class PdfDocumentStructure(
     // Tracks kept JPEGs across pages by (pageIndex, imageOrdinalOnPage) so repeated readPage() is idempotent.
     internal val keptJpegs = LinkedHashMap<Pair<Int, Int>, ByteArray?>()
     internal var keptJpegTotalBytes: Long = 0L
+    internal var keptJpegCount: Int = 0
 
     private val fontCacheByObjNum = LinkedHashMap<Int, PdfFont>()
     private val fontCacheByDict = LinkedHashMap<PdfObj.Dict, PdfFont>()

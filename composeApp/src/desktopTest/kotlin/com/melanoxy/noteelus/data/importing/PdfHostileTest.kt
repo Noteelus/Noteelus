@@ -18,6 +18,8 @@ class PdfHostileTest {
             is PdfOpening.Refused -> Unit
             is PdfOpening.Opened -> for (i in 0 until minOf(opening.document.pageCount, 50)) opening.document.readPage(i)
         }
+        // The whole way to the note: lines, columns, paragraphs, running heads, pictures, the writer
+        (readPdf(bytes, room) as? ImportedNote)?.document?.render { "p$it" }
         val millis = (System.nanoTime() - started) / 1_000_000
         assertTrue(millis < limitMillis, "$label took $millis ms")
     }
@@ -162,6 +164,19 @@ class PdfHostileTest {
         readEverything(pdf, "page tree loop")
         val opened = assertIs<PdfOpening.Opened>(openPdf(pdf, room)).document
         assertEquals(1, opened.pageCount)
+    }
+
+    @Test
+    fun aHundredThousandOneLetterPiecesOnOneLineAndFiftyThousandOneWordLinesAreReadUnderTwoAndAHalfSeconds() {
+        val oneLine = StringBuilder("BT /F1 12 Tf 10 700 Td\n")
+        repeat(100_000) { oneLine.append("(a) Tj 6 0 Td\n") }
+        oneLine.append("ET")
+        readEverything(buildSinglePagePdf(contentStream = oneLine.toString(), compressContent = true), "100000 pieces on one baseline", limitMillis = 2_500)
+
+        val manyLines = StringBuilder("BT /F1 12 Tf 72 780 Td 12 TL\n")
+        repeat(50_000) { manyLines.append("(word$it) Tj T*\n") }
+        manyLines.append("ET")
+        readEverything(buildSinglePagePdf(contentStream = manyLines.toString(), compressContent = true), "50000 one-word lines", limitMillis = 2_500)
     }
 
     @Test

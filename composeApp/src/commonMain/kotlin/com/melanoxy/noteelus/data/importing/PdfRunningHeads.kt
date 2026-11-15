@@ -114,22 +114,50 @@ private fun selectRunningHeadCluster(
     candidates: List<EdgeCandidate>,
     minPages: Int,
 ): List<EdgeCandidate> {
-    if (candidates.distinctBy { it.pageIndex }.size < minPages) return emptyList()
-    val sorted = candidates.sortedBy { it.baseline }
-    val dropped = HashSet<Int>()
-    var left = 0
-    while (left < sorted.size) {
-        var right = left
-        while (right + 1 < sorted.size && sorted[right + 1].baseline - sorted[left].baseline <= 3.0) {
-            right++
-        }
-        val window = sorted.subList(left, right + 1)
-        val distinctPages = window.map { it.pageIndex }.toSet()
-        if (distinctPages.size >= minPages) {
-            for (k in left..right) dropped.add(k)
-        }
-        left++
+    if (candidates.size < minPages) return emptyList()
+    val allPages = HashSet<Int>()
+    for (c in candidates) {
+        allPages.add(c.pageIndex)
     }
-    if (dropped.isEmpty()) return emptyList()
-    return sorted.filterIndexed { index, _ -> index in dropped }
+    if (allPages.size < minPages) return emptyList()
+
+    val sorted = candidates.sortedBy { it.baseline }
+    val dropped = BooleanArray(sorted.size)
+    var hasDropped = false
+    val windowPageCounts = HashMap<Int, Int>()
+    var right = -1
+    var markedUntil = -1
+
+    // Two-pointer sweep over baselines sorted ascending keeps each window update O(1) amortized.
+    for (left in sorted.indices) {
+        while (
+            right + 1 < sorted.size &&
+            (right < left || sorted[right + 1].baseline - sorted[left].baseline <= 3.0)
+        ) {
+            right++
+            val pIdx = sorted[right].pageIndex
+            windowPageCounts[pIdx] = (windowPageCounts[pIdx] ?: 0) + 1
+        }
+        if (windowPageCounts.size >= minPages) {
+            val markStart = maxOf(left, markedUntil + 1)
+            for (k in markStart..right) {
+                dropped[k] = true
+            }
+            if (right > markedUntil) markedUntil = right
+            hasDropped = true
+        }
+        val leftPage = sorted[left].pageIndex
+        val count = windowPageCounts[leftPage] ?: 0
+        if (count <= 1) {
+            windowPageCounts.remove(leftPage)
+        } else {
+            windowPageCounts[leftPage] = count - 1
+        }
+    }
+    if (!hasDropped) return emptyList()
+    val result = ArrayList<EdgeCandidate>()
+    for (i in sorted.indices) {
+        if (dropped[i]) result.add(sorted[i])
+    }
+    return result
 }
