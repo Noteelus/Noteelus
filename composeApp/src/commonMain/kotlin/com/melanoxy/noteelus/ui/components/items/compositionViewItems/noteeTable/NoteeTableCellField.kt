@@ -230,6 +230,13 @@ internal val ARROWS = mapOf(
 // Where the caret goes in what the cell wrote, from where it was in what was typed: the written text
 // is the typed one with a \ before some | and a space for each line end
 internal fun caretIn(written: String, typed: String, caret: Int): Int {
+    // When the writer took a whole \| out for a key that cut it in half, what follows the caret in
+    // what was typed ends what was written, and the caret keeps that tail: after Backspace on a | of
+    // `P \| U` the text is `P  U` and the caret sits between the two spaces
+    val tail = typed.substring(caret.coerceIn(0, typed.length))
+    if (tail.isNotEmpty() && written.length >= tail.length && written.endsWith(tail) && written.length < typed.length) {
+        return written.length - tail.length
+    }
     var inTyped = 0
     var inWritten = 0
     while (inTyped < caret && inWritten < written.length) {
