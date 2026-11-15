@@ -41,6 +41,10 @@ fun galleryKindOf(storedName: String): GalleryKind {
     }
 }
 
+// A note that names a file, for the library: what « Fichiers » lists under a file chosen, and where
+// a click on it goes
+data class GalleryNote(val id: Long, val title: String)
+
 // One file of the gallery
 data class GalleryFile(
     // What a new line names: <uuid>.<ext> as a line names it already
@@ -63,12 +67,25 @@ data class GalleryFile(
     // When it came to this device: its row's instant, else its file's time on the disk
     val addedAtMillis: Long,
     val isSealed: Boolean,
+    // For the library alone: the live notes that name it, in the order they were read, and the
+    // encrypted container a sealed file is of
+    val notes: List<GalleryNote> = emptyList(),
+    val containerUuid: String? = null,
 ) {
     val extension: String get() = storedName.substringAfterLast('.', "")
 
     // The legend of a line written for it when the description field is empty: the name it was
     // added with, as the picker writes it, else the legend a line gives it already
     val label: String get() = name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: legends.firstOrNull { it.isNotBlank() } ?: ""
+
+    // Whether words were written for it: a legend that says more than its name, or a description.
+    // The library's tag « Sans légende » is for the files that have none
+    val hasWords: Boolean
+        get() {
+            val stem = name?.substringBeforeLast('.')
+            return !description.isNullOrBlank() ||
+                legends.any { it.isNotBlank() && !it.equals(stem, ignoreCase = true) && !it.equals(name, ignoreCase = true) }
+        }
 
     // What the gallery calls it, when words were written for it: the legend a line of a note gives
     // it (one that says more than its name: the picker writes the name itself as the legend), else
@@ -91,6 +108,11 @@ sealed interface GallerySide {
     data class Plain(override val files: List<GalleryFile>) : GallerySide
 
     data class Sealed(val container: ContainerEntity, override val files: List<GalleryFile>) : GallerySide
+
+    // The library (« Fichiers »): the plain side and every encrypted container open now, together,
+    // each file with the notes that name it. What goes into the open note is still only what is on
+    // its side of the border (take)
+    data class Library(override val files: List<GalleryFile>) : GallerySide
 }
 
 class NoteFilesGallery internal constructor(
@@ -118,6 +140,24 @@ class NoteFilesGallery internal constructor(
         else sealedFiles(container, noteId, openText)?.let { GallerySide.Sealed(container, it) }
     }
 
+    // What « Fichiers » lists: every plain file a live plain note names and, for each encrypted
+    // container open now, its sealed files its live notes name; nothing of a locked one. Each with
+    // its notes. The note open in the editor counts with its text as the editor holds it; a draft
+    // does not count. Never a file no note names: on the plain side such a file cannot be told from
+    // one that waits to be sealed into a locked container, and the launch's clean-up takes it anyway
+    suspend fun library(noteId: Long?, place: NotePlace?, openText: String): GallerySide.Library = withContext(Dispatchers.Default) {
+        val own = containerOf(noteId, place)
+        val text = openText.takeIf { noteId != null }
+        val plain = plainFiles(noteId.takeIf { own == null }, text.takeIf { own == null }, withNotes = true)
+        val sealed = vault?.let { vault ->
+            vault.encryptedContainers().filter { vault.isOpen(it.uuid) }.flatMap { container ->
+                val isOwn = container.uuid == own?.uuid
+                sealedFiles(container, noteId.takeIf { isOwn }, text.takeIf { isOwn }, withNotes = true).orEmpty()
+            }
+        }.orEmpty()
+        GallerySide.Library((plain + sealed).sortedWith(NEWEST_FIRST))
+    }
+
     // At « Ajouter »: the files chosen that may be written now. The note must still be on the side
     // they were listed for (a note moved across the border meanwhile, or a container that locked,
     // gets nothing: null), and each file still here; a plain one is kept from the launch's clean-up
@@ -136,17 +176,34 @@ class NoteFilesGallery internal constructor(
                 val here = vault.sealedFilesHere(container.uuid)
                 chosen.filter { uuidPartOf(it.storedName) in here }
             }
+            // From the library: only what is on the note's side of the border, the plain files for
+            // a plain note, its container's own for a note of an open encrypted container
+            is GallerySide.Library -> if (container == null) {
+                val plain = chosen.filter { !it.isSealed }
+                val kept = takePlain(plain.map { it.storedName })
+                plain.filter { it.storedName in kept }
+            } else {
+                val vault = vault ?: return null
+                if (!vault.isOpen(container.uuid)) return null
+                val here = vault.sealedFilesHere(container.uuid)
+                chosen.filter { it.containerUuid == container.uuid && uuidPartOf(it.storedName) in here }
+            }
         }
     }
 
     // ---- THE PLAIN SIDE ----
 
-    private suspend fun plainFiles(noteId: Long?, openText: String): List<GalleryFile> {
+    private suspend fun plainFiles(noteId: Long?, openText: String?, withNotes: Boolean = false): List<GalleryFile> {
         val sizes = storage.storedFileSizes().filterKeys(::isAStoredName)
         if (sizes.isEmpty()) return emptyList()
         // A line may name a file in another case than the disk's (the Mac's and Windows' disks ignore it)
         val byLowerName = sizes.keys.associateBy { it.lowercase() }
-        val texts = dao.livePlainNotes().filter { it.id != noteId }.map { it.content } + openText
+        val live = dao.livePlainNotes()
+        val others = live.filter { it.id != noteId }
+        val texts = others.map { it.content } + listOfNotNull(openText)
+        // Who each text is, for the library: the open note last, as its text is
+        val named = if (!withNotes) emptyList() else others.map { GalleryNote(it.id, it.title) } +
+            listOfNotNull(openText).map { live.firstOrNull { it.id == noteId }?.let { note -> GalleryNote(note.id, note.title) } }
         val uses = usesIn(texts) { dest -> byLowerName[dest.lowercase()] }
         if (uses.isEmpty()) return emptyList()
         val rows = documentFiles?.getAllDocumentFilesFlow()?.first().orEmpty()
@@ -166,6 +223,7 @@ class NoteFilesGallery internal constructor(
                 noteCount = use.notes.size,
                 addedAtMillis = row?.uploadedInstant?.toEpochMilliseconds() ?: times[stored] ?: 0L,
                 isSealed = false,
+                notes = use.notes.mapNotNull { named.getOrNull(it) },
             )
         }.sortedWith(NEWEST_FIRST)
     }
@@ -174,12 +232,15 @@ class NoteFilesGallery internal constructor(
 
     // One sealed file per uuid: two lines may name it under two extensions (.jpg, .jpeg), the first
     // seen is the one the new line takes
-    private suspend fun sealedFiles(container: ContainerEntity, noteId: Long?, openText: String): List<GalleryFile>? {
+    private suspend fun sealedFiles(container: ContainerEntity, noteId: Long?, openText: String?, withNotes: Boolean = false): List<GalleryFile>? {
         val vault = vault ?: return null
-        val notes = vault.liveTextsOf(container) ?: return null
+        val notes = vault.liveNotesOf(container) ?: return null
         val here = vault.sealedFilesHere(container.uuid)
         if (here.isEmpty()) return emptyList()
-        val texts = notes.filter { it.first != noteId }.map { it.second } + openText
+        val others = notes.filter { it.first != noteId }
+        val texts = others.map { it.third } + listOfNotNull(openText)
+        val named = if (!withNotes) emptyList() else others.map { GalleryNote(it.first, it.second) } +
+            listOfNotNull(openText).map { notes.firstOrNull { it.first == noteId }?.let { note -> GalleryNote(note.first, note.second) } }
         val names = mutableMapOf<String, String>()
         val uses = usesIn(texts) { dest ->
             uuidPartOf(dest)?.takeIf { it in here && isAStoredName(dest.lowercase()) }?.also { uuid ->
@@ -201,6 +262,8 @@ class NoteFilesGallery internal constructor(
                 noteCount = use.notes.size,
                 addedAtMillis = time,
                 isSealed = true,
+                notes = use.notes.mapNotNull { named.getOrNull(it) },
+                containerUuid = container.uuid,
             )
         }.sortedWith(NEWEST_FIRST)
         // A lock that came meanwhile: nothing of it is listed
@@ -213,7 +276,7 @@ private val NEWEST_FIRST = compareByDescending<GalleryFile> { it.addedAtMillis }
 // The notes that name each file and the legends their lines give it. fileOf gives the file a line's
 // target is, null for any other target. Only the lines the pane shows as files: made of embeds alone
 private class Use {
-    val notes = mutableSetOf<Int>()
+    val notes = LinkedHashSet<Int>()
     val legends = LinkedHashSet<String>()
 }
 

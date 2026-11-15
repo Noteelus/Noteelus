@@ -186,7 +186,10 @@ fun main(args: Array<String>) {
             icon = windowIcon,
             state = windowState,
             alwaysOnTop = alwaysOnTop,
-            onPreviewKeyEvent = { event -> takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) },
+            onPreviewKeyEvent = { event ->
+                takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) ||
+                    com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.data.services.NoteeManager>())
+            },
         ) {
             // The window cannot be dragged smaller than what the compact layout needs: under it the
             // bars and the explorer were crushed into a strip (the owner, 12 November)

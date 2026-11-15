@@ -38,3 +38,17 @@ private fun goThroughHistoryUnlessLocked(move: KeyShortcut?, lock: AppLock?, ses
     scope.launch { if (move == KeyShortcut.NAVIGATE_BACK) session.navigateBack() else session.navigateForward() }
     return true
 }
+
+// « Fichiers », taken at the window too: Shift+Cmd+F (Ctrl+Shift+F on Windows) opens the library of
+// the notes' files wherever the keys are. Locked, it does nothing
+fun takeFilesKeyUnlessLocked(
+    event: KeyEvent,
+    lock: AppLock?,
+    manager: com.melanoxy.noteelus.data.services.NoteeManager?,
+    os: PlatformOs = getPlatform().platformOs,
+): Boolean {
+    if (manager == null || event.toShortcut(os) != KeyShortcut.FILES) return false
+    if (lock?.state?.value?.isLocked == true) return false
+    manager.requestFilesLibrary()
+    return true
+}

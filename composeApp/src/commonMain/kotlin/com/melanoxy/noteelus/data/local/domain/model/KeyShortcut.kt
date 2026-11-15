@@ -21,7 +21,17 @@ enum class KeyShortcut(
         event.type == KeyEventType.KeyDown &&
                 event.key == Key.F &&
                 !event.isAltPressed &&
+                !event.isShiftPressed &&
                 (event.isCtrlPressed || event.isMetaPressed)
+    }),
+
+    // « Fichiers », the library of the notes' files: Shift+Cmd+F on the Mac, Ctrl+Shift+F elsewhere
+    FILES({ event, os ->
+        event.type == KeyEventType.KeyDown &&
+                event.key == Key.F &&
+                event.isShiftPressed &&
+                !event.isAltPressed &&
+                (if (os == PlatformOs.MAC) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed || event.isMetaPressed)
     }),
 
     // Cmd+Option+F on the Mac, where Cmd+H hides the app and Ctrl+H deletes the letter before the
@@ -106,6 +116,7 @@ fun KeyShortcut.keysName(os: PlatformOs = platformOs): String {
     val isMac = os == PlatformOs.MAC
     return when (this) {
         KeyShortcut.FIND -> if (isMac) "⌘F" else "Ctrl+F"
+        KeyShortcut.FILES -> if (isMac) "⇧⌘F" else "Ctrl+Shift+F"
         KeyShortcut.REPLACE -> if (isMac) "⌥⌘F" else "Ctrl+H"
         KeyShortcut.UNDO -> if (isMac) "⌘Z" else "Ctrl+Z"
         KeyShortcut.REDO -> if (isMac) "⇧⌘Z" else "Ctrl+Y"

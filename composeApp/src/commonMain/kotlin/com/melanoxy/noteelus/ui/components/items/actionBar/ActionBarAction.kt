@@ -12,6 +12,8 @@ sealed class ActionBarAction {
     object CloseDrawer : ActionBarAction()
     object OnToggleSwitchViewButtonClicked : ActionBarAction()
     object OpenNoteeSettings : ActionBarAction()
+    // « Fichiers »: the files of the notes as a library (docs/design/files-gallery.md)
+    object OpenFilesLibrary : ActionBarAction()
     object CreateNewNote : ActionBarAction()
     object BookmarkCurrentNote : ActionBarAction()
     object DownloadCurrentFolder : ActionBarAction()
