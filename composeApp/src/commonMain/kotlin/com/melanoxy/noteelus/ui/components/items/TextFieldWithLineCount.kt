@@ -703,7 +703,9 @@ fun TextFieldWithLineCount(
                             .editorTableHelpPointer(tableHelp),
                         value = textFieldValue,
                         onValueChange = { new ->
-                            if (!tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
+                            // A soft keyboard's Enter is a line end typed at the caret: in a table it is the key's
+                            val isTypedEnter = tableHelp.onTypedLineEnd(textFieldValue, new, menu != null && !menu.asChips && menu.shown.isNotEmpty(), runStep)
+                            if (!isTypedEnter && !tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
                         },
                         textStyle = editorStyle,
                         onTextLayout = { result ->
