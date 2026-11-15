@@ -53,6 +53,8 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -151,6 +153,7 @@ fun CompositionScreen(
     // that is still being built is not taken for an empty one, and the pane composes again only when
     // this changes, not for each key
     var isNoteEmpty by remember { mutableStateOf(false) }
+    var builtBufferId by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(compositionUiState.builtTextStateFlow) {
         var previous: Long? = null
         launch { compositionUiState.builtTextStateFlow.collect { isNoteEmpty = it != null && it.text.isEmpty() } }
@@ -187,6 +190,7 @@ fun CompositionScreen(
         launch { compositionUiState.compositionItemListStateFlow.collect { items -> restoreIfItsItemsAreThere(items) } }
 
         compositionUiState.builtTextStateFlow.filterNotNull().distinctUntilChangedBy { it.bufferId }.collect { built ->
+            builtBufferId = built.bufferId
             if (previous != null && previous != built.bufferId) {
                 largeViewer.close()
                 val target = built.noteId?.takeIf { built.byHistory }?.let(keptScroll::noteScroll)
@@ -225,6 +229,8 @@ fun CompositionScreen(
     val fieldDialogs = remember { PaneFieldDialogs() }
     PaneFieldDialogHost(fieldDialogs)
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
+    val isEditorFolded by compositionUiState.isEditorFoldedStateFlow.collectAsStateWithLifecycle()
+    val isStandalonePane = isTouch || isFullScreen || isEditorFolded
     val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
 
 
@@ -335,16 +341,30 @@ fun CompositionScreen(
         // The empty paragraph a click below the last block opened, until it loses the focus or the
         // note has the paragraph it wrote, on the same key: the item, its focus and its caret stay
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
+        var isAutoEndParagraph by remember { mutableStateOf(false) }
+        val activeBufferId = compositionItems.firstOrNull()?.key?.substringBefore(':')?.toLongOrNull() ?: builtBufferId
         // The one opened next to a picture, the same way, beside it
         val placed by compositionUiState.placedParagraphStateFlow.collectAsStateWithLifecycle()
         val withPlaced = withPlacedParagraph(compositionItems, placed)
-        val shownItems = endParagraph?.takeIf { end -> withPlaced.none { it.key == end.key } }
-            ?.let { withPlaced + it } ?: withPlaced
+        val shownItems = endParagraph?.takeIf { end ->
+            (activeBufferId == null || end.key.startsWith("$activeBufferId:")) &&
+                !(isAutoEndParagraph && !isNoteEmpty && compositionItems.isNotEmpty()) &&
+                withPlaced.none { it.key == end.key }
+        }?.let { withPlaced + it } ?: withPlaced
         // The text a key sent the caret to, as the paragraph Enter opens under a box at the bottom of
         // the pane, or the line under it: an item out of view is not composed, and could not take the
         // focus. The list brings it in, under the last line shown, as an editor does at its bottom
-        LaunchedEffect(compositionItems) {
-            if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
+        LaunchedEffect(compositionItems, activeBufferId) {
+            val end = endParagraph
+            if (end != null && (
+                    compositionItems.any { it.key == end.key } ||
+                        (activeBufferId != null && !end.key.startsWith("$activeBufferId:")) ||
+                        (isAutoEndParagraph && !isNoteEmpty && compositionItems.isNotEmpty())
+                    )
+            ) {
+                endParagraph = null
+                isAutoEndParagraph = false
+            }
             bringInTheTextSentTheCaret(shownItems, scrollState)
         }
         // The empty paragraph is framed as the blocks of the note are: when the note takes it, on the
@@ -371,7 +391,33 @@ fun CompositionScreen(
         // A click below the last block, or Texte from the menu there: an empty paragraph to type in.
         // The same function while the pane's state is, so that the menu there is not composed again
         val openTheEndParagraph = remember(compositionUiState) {
-            { if (endParagraph == null) endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null } }
+            {
+                if (endParagraph == null) {
+                    isAutoEndParagraph = false
+                    endParagraph = compositionUiState.newParagraphAtTheEnd {
+                        endParagraph = null
+                        isAutoEndParagraph = false
+                    }
+                }
+            }
+        }
+        // When a blank note opens in the standalone pane (or Pretty view takes over from the editor),
+        // focus its first paragraph right away instead of drawing a fake cursor.
+        var autoOpenedBlank by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
+        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty()) {
+            val bufferId = builtBufferId?.takeIf { it >= 0 }
+            if (!isStandalonePane || !isNoteEmpty || !canMoveBlocks || compositionItems.isNotEmpty() || bufferId == null) {
+                if (!isStandalonePane || !isNoteEmpty) autoOpenedBlank = null
+                return@LaunchedEffect
+            }
+            val target = bufferId to true
+            if (autoOpenedBlank != target && endParagraph == null) {
+                openTheEndParagraph()
+                if (endParagraph != null) {
+                    isAutoEndParagraph = true
+                    autoOpenedBlank = target
+                }
+            }
         }
 
         val carets = remember { PaneCarets() }
@@ -457,7 +503,8 @@ fun CompositionScreen(
                         val isAbove = !isBelow && first != null && first.index == 0 && down.position.y < topPadding + first.offset
                         if (isAbove && !up.isConsumed) paneBlocks.onGapClicked(null, firstItemKey)
                     }
-                },
+                }
+                .let { if (isNoteEmpty && shownItems.isEmpty() && canMoveBlocks) it.pointerHoverIcon(PointerIcon.Text) else it },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
                 contentPadding = PaddingValues(start = BigPadding, top = listTopPadding, end = BigPadding, bottom = BigPadding)
             ) {
@@ -465,7 +512,7 @@ fun CompositionScreen(
                 itemsIndexed(items = shownItems, key = { _, item -> item.key }) { _, item ->
                     PaneBlockFrame(
                         key = item.key, groupId = "", group = itemKeys, index = itemKeys.indexOf(item.key),
-                        isMovable = !item.isAnEmptyLine, isTall = item.isTallBlock,
+                        isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
                     ) {
                         NoteeCompositionItem(
                             item = item,
@@ -475,11 +522,6 @@ fun CompositionScreen(
                             depth = 0
                         )
                     }
-                }
-                // A note with no block, in the pane that is alone (a phone's, or a desktop's rendered view):
-                // a faint line where its first block will be, which a tap turns into that block
-                if (isNoteEmpty && shownItems.isEmpty() && canMoveBlocks && (isTouch || isFullScreen)) {
-                    item(key = EMPTY_NOTE_HINT_KEY) { PaneEmptyNoteHint(openTheEndParagraph) }
                 }
             }
             // Nothing is written into a note of a newer Notee
@@ -491,10 +533,6 @@ fun CompositionScreen(
 
 
 }
-
-
-// The key of the hint of a note with no block: no block of a note has it
-private const val EMPTY_NOTE_HINT_KEY = "\u0000empty-note"
 
 // Whether a point of the pane's list, at y, is under its last block, or the list is empty
 private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Float): Boolean {
@@ -618,7 +656,11 @@ private fun NoteeCompositionItemContent(
                 onEmptyBodyClick = emptyBodyClick,
             ) {
                 if (emptyBodyClick != null) {
-                    PaneEmptyNoteHint(emptyBodyClick)
+                    Text(
+                        text = "",
+                        style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     NoteeCompositionItems(
                         items = item.items,
@@ -713,7 +755,7 @@ private fun NoteeCompositionItems(
             key(item.key) {
                 PaneBlockFrame(
                     key = item.key, groupId = groupId, group = keys, index = keys.indexOf(item.key),
-                    isMovable = !item.isAnEmptyLine, isTall = item.isTallBlock,
+                    isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
                 ) {
                     NoteeCompositionItem(
                         item = item,
@@ -802,7 +844,10 @@ internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : Uri
 }*/
 
 // Whether an item is an empty line of the note, which no handle moves
+internal const val PANE_DETAILS_EMPTY_BODY_TAG = "pane_details_empty_body"
+
 internal val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
+private val CompositionItem.isNewParagraph get() = this is CompositionItem.Text && isNew
 
 // An empty line of the note: one line of the body text high, the gap the list puts under it taken
 // from its own height, so that each one adds exactly a line (4.2). What it holds, a field a line

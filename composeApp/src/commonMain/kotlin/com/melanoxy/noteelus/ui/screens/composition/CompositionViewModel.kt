@@ -765,6 +765,7 @@ class CompositionViewModel(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
+        isEditorFoldedStateFlow = noteeManager.isFirstScreenToFoldStateFlow,
         noteTitleStateFlow = noteHeaderController.noteTitleStateFlow,
         canNavigateNotesStateFlow = noteHeaderController.canNavigateNotesStateFlow,
         onPreviousNoteClick = { noteHeaderController.moveCurrentNoteBy(-1) },

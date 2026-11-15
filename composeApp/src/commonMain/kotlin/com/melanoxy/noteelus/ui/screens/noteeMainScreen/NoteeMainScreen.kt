@@ -204,10 +204,15 @@ fun NoteeMainScreen(
     EditorFilePicker(editorViewModel.editorUiState)
 
     // On the Mac a click on a note of the explorer takes the user into it, as in an editor of
-    // files. The explorer of a phone never does: the keyboard would open over a note only read
+    // files. When the editor is folded or Pretty view is maximized, the pane holds focus instead.
+    // The explorer of a phone never focuses: the keyboard would open over a note only read
     val editorFocusRequester = remember { FocusRequester() }
     val focusTheEditor: (() -> Unit)? = if (platformIsDesktop()) {
-        { editorFocusRequester.requestFocus() }
+        {
+            if (!paneUiState.isFullScreenStateFlow.value && !paneUiState.isEditorFoldedStateFlow.value) {
+                runCatching { editorFocusRequester.requestFocus() }
+            }
+        }
     } else {
         null
     }
@@ -227,7 +232,7 @@ fun NoteeMainScreen(
         }, onInsertBlock = { itemKey, kind ->
             insertFromThePane(
                 itemKey, kind,
-                isThePaneAlone = !platformIsDesktop() || paneUiState.isFullScreenStateFlow.value,
+                isThePaneAlone = !platformIsDesktop() || paneUiState.isFullScreenStateFlow.value || paneUiState.isEditorFoldedStateFlow.value,
                 pane = compositionViewModel,
                 editor = editorViewModel,
                 showTheEditor = {
