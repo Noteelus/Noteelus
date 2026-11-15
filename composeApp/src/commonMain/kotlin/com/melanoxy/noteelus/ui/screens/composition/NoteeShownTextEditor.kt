@@ -531,7 +531,9 @@ internal class NoteeShownTextEditor(
         }
         when (val result = editing.write(expected, next.base?.text ?: "", next.baseShown, next.from, next.to, next.typed, next.token)) {
             is NoteeShownWritten.Written -> {
-                val shownTyped = result.shown.length - (next.baseShown.length - (next.to - next.from))
+                // A writer may give back less than was typed (the space an item cannot start with goes
+                // with the key that would leave it there): never a negative count
+                val shownTyped = (result.shown.length - (next.baseShown.length - (next.to - next.from))).coerceAtLeast(0)
                 // The caret just after what was typed: what follows it is as it was. A line end
                 // typed in a note of \r\n is two characters there
                 val caret = result.shown.length - (old.length - b)
