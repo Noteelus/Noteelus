@@ -83,10 +83,12 @@ internal fun parseClassicXrefSection(
             val idLong = firstInt + i.toLong()
             if (idLong in 0L..Int.MAX_VALUE.toLong()) {
                 val id = idLong.toInt()
-                if (kind == 'n'.code) {
-                    entries.putIfAbsent(id, PdfXrefEntry.Uncompressed(offVal.value + baseShift, genVal.value.toInt()))
-                } else if (kind == 'f'.code) {
-                    entries.putIfAbsent(id, PdfXrefEntry.Free)
+                if (id !in entries) {
+                    if (kind == 'n'.code) {
+                        entries[id] = PdfXrefEntry.Uncompressed(offVal.value + baseShift, genVal.value.toInt())
+                    } else if (kind == 'f'.code) {
+                        entries[id] = PdfXrefEntry.Free
+                    }
                 }
             }
         }
@@ -181,12 +183,12 @@ internal fun parseXRefStreamAt(
             val idLong = firstId + k.toLong()
             if (idLong in 0L..Int.MAX_VALUE.toLong()) {
                 val id = idLong.toInt()
-                when (type) {
-                    0L -> xrefEntries.putIfAbsent(id, PdfXrefEntry.Free)
-                    1L -> xrefEntries.putIfAbsent(id, PdfXrefEntry.Uncompressed(f2 + baseShift, f3.toInt()))
-                    2L -> {
-                        if (f2 in 1L..Int.MAX_VALUE.toLong()) {
-                            xrefEntries.putIfAbsent(id, PdfXrefEntry.Compressed(f2.toInt(), f3.toInt()))
+                if (id !in xrefEntries) {
+                    when (type) {
+                        0L -> xrefEntries[id] = PdfXrefEntry.Free
+                        1L -> xrefEntries[id] = PdfXrefEntry.Uncompressed(f2 + baseShift, f3.toInt())
+                        2L -> if (f2 in 1L..Int.MAX_VALUE.toLong()) {
+                            xrefEntries[id] = PdfXrefEntry.Compressed(f2.toInt(), f3.toInt())
                         }
                     }
                 }

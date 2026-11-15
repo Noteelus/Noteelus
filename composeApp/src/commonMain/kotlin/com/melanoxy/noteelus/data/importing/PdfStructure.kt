@@ -326,7 +326,7 @@ internal fun parsePdfStructure(bytes: ByteArray, room: Long): PdfDocumentStructu
                     nextSec = null
                 }
                 for ((id, entry) in classicResult.entries) {
-                    xrefEntries.putIfAbsent(id, entry)
+                    if (id !in xrefEntries) xrefEntries[id] = entry
                 }
             } else {
                 val stmRes = parseXRefStreamAt(

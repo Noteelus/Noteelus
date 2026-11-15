@@ -77,7 +77,7 @@ private fun readImportedFileImpl(
 }
 
 private fun sniffBinaryFormat(bytes: ByteArray, room: Long): ImportOutcome? {
-    if (startsWithPdfSignature(bytes)) return ImportRefused(ImportRefusal.Pdf)
+    if (startsWithPdfSignature(bytes)) return readPdf(bytes, room)
     if (bytes.size >= OLD_WORD_MAGIC.size && OLD_WORD_MAGIC.indices.all { bytes[it] == OLD_WORD_MAGIC[it] }) {
         return ImportRefused(ImportRefusal.OldWord)
     }

@@ -42,7 +42,8 @@ import noteelus.composeapp.generated.resources.import_lost_text_boxes
 import noteelus.composeapp.generated.resources.import_lost_text_not_read
 import noteelus.composeapp.generated.resources.import_lost_tracked_changes
 import noteelus.composeapp.generated.resources.import_old_word
-import noteelus.composeapp.generated.resources.import_pdf_later
+import noteelus.composeapp.generated.resources.import_pdf_encrypted
+import noteelus.composeapp.generated.resources.import_pdf_nothing
 import org.jetbrains.compose.resources.StringResource
 
 // What Importer offers in the picker dialog (the zip reader is added beside it).
@@ -72,7 +73,6 @@ internal class ImportedDocuments(
     suspend fun readOne(file: PlatformFile, name: String, untitled: String): SingleFileImport {
         val ext = name.substringAfterLast('.', "").lowercase()
         if (ext !in TRIED_EXTENSIONS) return SingleFileImport.LeftOut
-        if (ext == "pdf") return SingleFileImport.RefusalLine(getString(Res.string.import_pdf_later, name))
         return try {
             val room = memoryForAnImport()
             val outcome = withContext(Dispatchers.Default) {
@@ -86,13 +86,12 @@ internal class ImportedDocuments(
                     text = outcome.text,
                 )
                 is ImportRefused -> when (outcome.why) {
-                    ImportRefusal.Pdf -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_later, name))
                     ImportRefusal.OldWord -> SingleFileImport.RefusalLine(getString(Res.string.import_old_word, name))
                     ImportRefusal.TooBig -> SingleFileImport.RefusalLine(getString(Res.string.import_file_too_big_here, name))
+                    ImportRefusal.Encrypted -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_encrypted, name))
+                    ImportRefusal.NothingReadable -> SingleFileImport.RefusalLine(getString(Res.string.import_pdf_nothing, name))
                     ImportRefusal.Unreadable,
-                    ImportRefusal.Empty,
-                    ImportRefusal.Encrypted,
-                    ImportRefusal.NothingReadable -> SingleFileImport.LeftOut
+                    ImportRefusal.Empty -> SingleFileImport.LeftOut
                 }
                 is ImportedNote -> renderDocument(outcome.document, name, untitled)
             }
