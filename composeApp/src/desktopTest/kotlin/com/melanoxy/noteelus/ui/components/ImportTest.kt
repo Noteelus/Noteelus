@@ -124,7 +124,10 @@ class ImportTest {
         app.waitUntil("its tab is the selected one, it is ${app.selectedTab}") {
             app.selectedTab?.noteId == imported.id && app.selectedTab?.title == "Plan d'été"
         }
-        assertEquals(listOf(listOf("md", "txt", "zip")), app.filePicker.requests.toList())
+        assertEquals(
+            listOf(listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")),
+            app.filePicker.requests.toList()
+        )
     }
 
     @Test
@@ -145,13 +148,14 @@ class ImportTest {
         }
     }
 
-    // A BOM further in is text, and so is everything but the line ends
+    // A BOM further in is text, and so is everything but the line ends. A .md is Markdown, which the
+    // app reads: it comes in as it is (a .txt is plain text, shown as typed: the next test)
     @Test
     fun onlyTheBomAndTheLineEndsOfOtherSystemsChange() = runBlocking {
         val folder = openEmptyFolder()
         val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
         val text = "# Titre\r\n**gras**\tet  espaces  \r\rfin\r\r\nsuite\r\n\uFEFFmilieu\n\n"
-        pick(file("Windows.txt", bom + text.encodeToByteArray()))
+        pick(file("Windows.md", bom + text.encodeToByteArray()))
 
         clickImport()
 
@@ -160,6 +164,19 @@ class ImportTest {
         assertEquals(listOf("Windows" to imported), notesOf(folder))
         // The database drops a leading BOM by itself: the editor shows what the import kept
         app.waitForEditorText(imported)
+    }
+
+    // A .txt is plain text: what it says is shown as typed, so the marks of the app's syntax in it are
+    // escaped (a decision to confirm with the owner: docs/design/import-formats.md)
+    @Test
+    fun aTxtIsPlainTextShownAsTyped() = runBlocking {
+        val folder = openEmptyFolder()
+        pick(file("Notes.txt", "# Titre\r\n**gras** et 2*3 | 5 \$\r\n\r\nfin\r\n"))
+
+        clickImport()
+
+        waitForSnackbar("Notes importées : 1")
+        assertEquals(listOf("Notes" to "\\# Titre\n\\*\\*gras\\*\\* et 2\\*3 \\| 5 \\$\n\nfin"), notesOf(folder))
     }
 
     @Test
@@ -185,14 +202,14 @@ class ImportTest {
     fun aFileThatCannotBeReadIsLeftOutAndNamed() = runBlocking {
         val folder = openEmptyFolder()
         val gone = file("Effacé.md", "texte").also { it.file.delete() } // gone since it was picked
-        // « déjà » in Latin-1: read as UTF-8 its letters would be replaced
+        // « déjà » in Latin-1: read as Windows-1252 rather than UTF-8
         val latin1 = byteArrayOf('d'.code.toByte(), 0xE9.toByte(), 'j'.code.toByte(), 0xE0.toByte())
         pick(gone, file("Latin-1.txt", latin1), file("Photo.jpg", "pas une note"), file("Bonne.md", "lue"))
 
         clickImport()
 
-        waitForSnackbar("Notes importées : 1. Fichiers non importés : Effacé.md, Latin-1.txt, Photo.jpg")
-        assertEquals(listOf("Bonne" to "lue"), notesOf(folder))
+        waitForSnackbar("Notes importées : 2. Fichiers non importés : Effacé.md, Photo.jpg")
+        assertEquals(listOf("Latin-1" to "déjà", "Bonne" to "lue"), notesOf(folder))
         assertEquals(noteTitled("Bonne").id, app.openNoteId)
         assertEquals(emptyList(), uncaught.toList())
     }
@@ -232,7 +249,10 @@ class ImportTest {
 
         waitForSnackbar("Veuillez sélectionner un dossier")
         app.settle()
-        assertEquals(listOf(listOf("md", "txt", "zip")), app.filePicker.requests.toList())
+        assertEquals(
+            listOf(listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")),
+            app.filePicker.requests.toList()
+        )
         assertEquals(emptyList(), app.liveNotes())
     }
 
