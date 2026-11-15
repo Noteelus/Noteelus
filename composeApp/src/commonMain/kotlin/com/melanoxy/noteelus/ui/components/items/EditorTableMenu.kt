@@ -1,6 +1,24 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.platform.TextToolbar
+import androidx.compose.ui.platform.TextToolbarStatus
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -274,4 +292,77 @@ internal fun EditorTableTouchMenuOverlay(
         at = Offset(linePaddingPx + shown.at.x, shown.at.y),
         isFocusable = false,
     )
+}
+
+// While the table's own menu shows, from a long press on a table line, the system's text bar
+// (« Tout sélectionner », « Saisie automatique ») and the caret's drop handle stay away: the field's
+// own long press, at the same moment as the table's, put that bar over the menu's first entry and
+// the handle beside it (the emulator's night pass of 15 November, finding 2). Android builds that
+// bar from the text menu's entries, which are none while the menu shows (Android then opens no
+// bar, and closes one already open as it reads them again); the other platforms show it through
+// the text toolbar or the toolbar provider, both held back, a bar already up closed
+internal fun Modifier.editorTableMenuKeepsTheTextBarAway(help: EditorTableHelp): Modifier =
+    filterTextContextMenuComponents { help.touchMenu == null }
+
+@Composable
+internal fun EditorTableMenuKeepsTheSystemAway(help: EditorTableHelp, content: @Composable () -> Unit) {
+    val platformToolbar = LocalTextToolbar.current
+    val platformProvider = LocalTextContextMenuToolbarProvider.current
+    val toolbar = remember(help, platformToolbar) { EditorTableTextToolbar(platformToolbar) { help.touchMenu != null } }
+    val provider = remember(help, platformProvider) { platformProvider?.let { EditorTableToolbarProvider(it) { help.touchMenu != null } } }
+    val isMenuShown = help.touchMenu != null
+    LaunchedEffect(isMenuShown, platformToolbar) { if (isMenuShown) platformToolbar.hide() }
+    val colors = LocalTextSelectionColors.current
+    CompositionLocalProvider(
+        LocalTextToolbar provides toolbar,
+        LocalTextContextMenuToolbarProvider provides (provider ?: platformProvider),
+        LocalTextSelectionColors provides if (isMenuShown) TextSelectionColors(handleColor = Color.Transparent, backgroundColor = colors.backgroundColor) else colors,
+        content = content,
+    )
+}
+
+// The platform's text toolbar, shown only while the table's menu is not
+internal class EditorTableTextToolbar(private val platform: TextToolbar, private val isHeldBack: () -> Boolean) : TextToolbar {
+    override val status: TextToolbarStatus get() = platform.status
+
+    override fun hide() = platform.hide()
+
+    override fun showMenu(
+        rect: Rect,
+        onCopyRequested: (() -> Unit)?,
+        onPasteRequested: (() -> Unit)?,
+        onCutRequested: (() -> Unit)?,
+        onSelectAllRequested: (() -> Unit)?,
+    ) {
+        if (isHeldBack()) platform.hide() else platform.showMenu(rect, onCopyRequested, onPasteRequested, onCutRequested, onSelectAllRequested)
+    }
+
+    override fun showMenu(
+        rect: Rect,
+        onCopyRequested: (() -> Unit)?,
+        onPasteRequested: (() -> Unit)?,
+        onCutRequested: (() -> Unit)?,
+        onSelectAllRequested: (() -> Unit)?,
+        onAutofillRequested: (() -> Unit)?,
+    ) {
+        if (isHeldBack()) platform.hide()
+        else platform.showMenu(rect, onCopyRequested, onPasteRequested, onCutRequested, onSelectAllRequested, onAutofillRequested)
+    }
+}
+
+// The platform's text menu bar, Android's: none while the table's menu shows, and one already up
+// closed as that menu opens
+internal class EditorTableToolbarProvider(private val platform: TextContextMenuProvider, private val isHeldBack: () -> Boolean) : TextContextMenuProvider {
+    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+        if (isHeldBack()) return
+        coroutineScope {
+            val shown = launch { platform.showTextContextMenu(dataProvider) }
+            val watch = launch {
+                snapshotFlow { isHeldBack() }.first { it }
+                shown.cancel()
+            }
+            shown.join()
+            watch.cancel()
+        }
+    }
 }
