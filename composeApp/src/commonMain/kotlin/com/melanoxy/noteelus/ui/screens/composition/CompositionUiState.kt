@@ -11,6 +11,7 @@ data class CompositionUiState(
     val windowControlButtonsStateFlow: StateFlow<List<WindowControlButtonStateItem>>,
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
     val isFullScreenStateFlow: StateFlow<Boolean>,
+    val noteTitleStateFlow: StateFlow<String?> = MutableStateFlow(null),
     val onLeaveFullScreen: () -> Unit,
     // The pane left the screen (a phone going back to the explorer): a sound or a video stops
     val onPaneGone: () -> Unit = {},

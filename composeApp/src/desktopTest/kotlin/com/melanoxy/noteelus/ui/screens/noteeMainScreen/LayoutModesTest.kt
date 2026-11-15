@@ -206,6 +206,14 @@ class LayoutModesTest {
         val collapsePane = getString(Res.string.window_control_button_collapse_composition_screen)
 
         // Clicking `<` in Pretty view folds the Editor so Pretty view takes its space, keeping the Explorer
+        val collapseEditorBounds = checkNotNull(scene.boundsOf(withDescription(collapseEditor)))
+        assertTrue(
+            scene.has { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "One" } == true &&
+                    node.boundsInRoot.top < collapseEditorBounds.bottom
+            },
+            "Pretty view top bar should show the note's title",
+        )
         scene.clickOn(withDescription(collapseEditor))
         app.waitUntil("editor is folded and kept", 2_000) {
             keptLayout().isEditorFolded && !keptLayout().isPaneFolded && !scene.showsTheEditor()
@@ -214,6 +222,13 @@ class LayoutModesTest {
         assertFalse(scene.showsTheEditor())
         assertTrue(scene.showsThePane())
         assertTrue(scene.showsTheExplorer())
+        assertTrue(
+            scene.has { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "One" } == true &&
+                    node.boundsInRoot.top < collapseEditorBounds.bottom
+            },
+            "Pretty view top bar should still show the note's title when Editor is folded",
+        )
 
         // Mutual exclusion: while Editor is folded, clicking `>` in Pretty view folds the pane and brings Editor back
         scene.clickOn(withDescription(collapsePane))

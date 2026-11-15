@@ -65,7 +65,10 @@ import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApi
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysDialog
@@ -256,6 +259,8 @@ fun CompositionScreen(
 
             ) {
 
+            val noteTitle by compositionUiState.noteTitleStateFlow.collectAsStateWithLifecycle()
+
             Row(
                 modifier = Modifier.fillMaxSize().weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
@@ -263,8 +268,27 @@ fun CompositionScreen(
 
             ) {
 
-                // The way back to the note a link was followed from, when the owner chose it here
-                PaneBackInTheBand(compositionUiState)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // The way back to the note a link was followed from, when the owner chose it here
+                    PaneBackInTheBand(compositionUiState)
+
+                    noteTitle?.let { title ->
+                        Text(
+                            text = title,
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Notee.colors.textMuted,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = MediumPadding),
+                        )
+                    }
+                }
 
                 TrafficLightControls(
                     modifier = Modifier,
