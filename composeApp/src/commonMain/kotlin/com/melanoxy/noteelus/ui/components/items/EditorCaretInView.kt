@@ -41,6 +41,7 @@ private class EditorCaretInViewElement(val caretRect: () -> Rect?) : ModifierNod
 private class EditorCaretInViewNode(var caretRect: () -> Rect?) : Modifier.Node(), BringIntoViewModifierNode {
     override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
         bringIntoView {
+            if (!isAttached) return@bringIntoView null
             val asked = boundsProvider() ?: return@bringIntoView null
             val own = requireLayoutCoordinates()
             val inOwn = if (childCoordinates.isAttached && own.isAttached) {
