@@ -217,6 +217,16 @@ internal fun benchNonAtomicCarets(shown: AnnotatedString): List<Int> {
     return result
 }
 
+internal fun BenchKind.isListItem() = this == BenchKind.ListBullet || this == BenchKind.ListNumbered || this == BenchKind.ListCheckbox
+
+// The text of an item cannot start with a space (the parser skips the spaces after its mark), so the
+// key that would leave one there takes it too: the text without it, the caret moved back by as many
+internal fun BenchExpectation.withoutLeadingSpaces(): BenchExpectation {
+    val spaces = text.length - text.trimStart { it == ' ' || it == '\t' }.length
+    if (spaces == 0 || composition != null) return this
+    return copy(text = text.substring(spaces), caret = maxOf(0, caret - spaces))
+}
+
 internal fun benchExpectedEdit(
     shown: AnnotatedString,
     caret: Int,
@@ -1155,7 +1165,8 @@ internal fun benchRunNotePure(
                     }
 
                     for ((key, punct) in keysToRun) {
-                        val expected = benchExpectedEdit(target.shown, caret, key, punct) ?: continue
+                        val expected = benchExpectedEdit(target.shown, caret, key, punct)
+                            ?.let { if (target.kind.isListItem()) it.withoutLeadingSpaces() else it } ?: continue
                         var writeCalls = 0
                         var wasStale = false
                         var wasRefused = false

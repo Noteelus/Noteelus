@@ -103,6 +103,7 @@ private fun noteeSourceEditFor(
     allowArrowRewrite: Boolean,
     allowValueRewrite: Boolean,
     forcedBracedSite: NoteeValueSite? = null,
+    allowTrailingPunctEscape: Boolean = true,
 ): NoteeSourceEdit? {
     val (inline, map) = parseNoteeInlineWithMap(source, valueOf)
     val shown = inline.text
@@ -167,7 +168,7 @@ private fun noteeSourceEditFor(
             return if (bracedSite == null && directEdit != null) directEdit() else noteeChangeOf(source, candidate)
         }
 
-        fun editWith(text: String, place: Int = insertAt): NoteeSourceEdit? {
+        fun rawEdit(text: String, place: Int = insertAt): Triple<Int, Int, String> {
             val editStart = minOf(start, place)
             val editEnd = maxOf(end, place)
             val replacement = buildString {
@@ -177,6 +178,11 @@ private fun noteeSourceEditFor(
                 }
                 if (place == editEnd) append(text)
             }
+            return Triple(editStart, editEnd, replacement)
+        }
+
+        fun editWith(text: String, place: Int = insertAt): NoteeSourceEdit? {
+            val (editStart, editEnd, replacement) = rawEdit(text, place)
             val changed = source.substring(0, editStart) + replacement + source.substring(editEnd)
             return accept(changed, spacesMayChange = false) { NoteeSourceEdit(editStart, editEnd, replacement) }
         }
@@ -246,9 +252,27 @@ private fun noteeSourceEditFor(
                         allowArrowRewrite = false,
                         allowValueRewrite = false,
                         forcedBracedSite = bracedSite,
+                        allowTrailingPunctEscape = false,
                     )?.let { edit ->
                         return noteeChangeOf(source, literalSource.replaceRange(edit.start, edit.end, edit.text))
                     }
+                }
+            }
+        }
+        if (allowTrailingPunctEscape) {
+            // Escape up to three punctuation characters right after the edit so they stay literal.
+            // The typed text as it is, then, for a typed \, escaped itself: a \ before an escaped mark needs its own \
+            for (text in listOfNotNull(typed, escaped.takeIf { typed.endsWith('\\') })) {
+                val (editStart, editEnd, replacement) = rawEdit(text)
+                val prefix = source.substring(0, editStart) + replacement
+                val escapedTail = StringBuilder()
+                var tailAt = editEnd
+                var steps = 0
+                while (steps < 3 && tailAt < source.length && source[tailAt] in ASCII_PUNCTUATION) {
+                    escapedTail.append('\\').append(source[tailAt])
+                    tailAt++
+                    steps++
+                    accept(prefix + escapedTail + source.substring(tailAt), spacesMayChange = false)?.let { return it }
                 }
             }
         }
