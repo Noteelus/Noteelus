@@ -566,8 +566,37 @@ private fun normalizeLineRuns(
         }
     }
 
-    val merged = mergeAdjacentEqualRuns(expanded)
+    val collapsed = collapseLineWhitespace(mergeAdjacentEqualRuns(expanded))
+    val merged = mergeAdjacentEqualRuns(collapsed)
     return if (trimOuter) trimOuterRuns(merged) else merged
+}
+
+private fun collapseLineWhitespace(runs: List<InlinePiece.Text>): List<InlinePiece.Text> {
+    val out = mutableListOf<InlinePiece.Text>()
+    var prevEndedWithSpace = false
+    for (run in runs) {
+        if (run.style.code) {
+            out += run
+            prevEndedWithSpace = false
+            continue
+        }
+        val sb = StringBuilder(run.text.length)
+        for (ch in run.text) {
+            if (ch == ' ' || ch == '\t') {
+                if (!prevEndedWithSpace) {
+                    sb.append(' ')
+                    prevEndedWithSpace = true
+                }
+            } else {
+                sb.append(ch)
+                prevEndedWithSpace = false
+            }
+        }
+        if (sb.isNotEmpty()) {
+            out += run.copy(text = sb.toString())
+        }
+    }
+    return out
 }
 
 private fun mergeAdjacentEqualRuns(runs: List<InlinePiece.Text>): List<InlinePiece.Text> {

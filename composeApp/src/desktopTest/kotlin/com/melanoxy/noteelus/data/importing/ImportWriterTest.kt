@@ -438,4 +438,27 @@ class ImportWriterTest {
         assertEquals("", assertIs<ImportVerbatim>(readImportedFile(ByteArray(0), "Vide.txt")).text)
         assertEquals("   \n\t", assertIs<ImportVerbatim>(readImportedFile("   \n\t".encodeToByteArray(), "Blank.txt")).text)
     }
+
+    @Test
+    fun collapsesSpacesAndTabsAcrossRunsAndMarksWhilePreservingNbspAndCode() {
+        val doc = docOf(
+            ImportBlock.Paragraph(
+                listOf(
+                    plain("a "),
+                    InlinePiece.Text(" b\t\tc", TextStyle(bold = true)),
+                    plain("\t "),
+                    InlinePiece.Text(" d", TextStyle(italic = true)),
+                    plain("  e\u00A0\u00A0f \u00A0\t g  "),
+                    InlinePiece.Text("x  \t y", TextStyle(code = true)),
+                )
+            ),
+            ImportBlock.Code("fun  f()\t=\t42"),
+        )
+        val out = doc.text { "p$it.png" }
+        val expected = listOf(
+            "a **b c** *d* e\u00A0\u00A0f \u00A0 g `x  \t y`",
+            "```\nfun  f()\t=\t42\n```",
+        ).joinToString("\n\n")
+        assertEquals(expected, out)
+    }
 }

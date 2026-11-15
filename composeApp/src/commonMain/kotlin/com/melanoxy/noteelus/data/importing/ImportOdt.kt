@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.importing
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.ZipProblem
 import com.melanoxy.noteelus.data.services.ZipProblemKind
+import kotlin.math.roundToInt
 
 private const val MAX_ODT_STYLE_DEPTH = 16
 private const val ODT_MAX_COLUMN_WIDTH = 1_000
@@ -138,11 +139,15 @@ private data class OdtParaProps(
     val alignment: TableAlignment? = null,
     val borderTopOrBottom: Boolean? = null,
     val pageBreak: Boolean = false,
+    val leftIndentTwips: Int? = null,
+    val rightIndentTwips: Int? = null,
 ) {
     fun mergeOver(base: OdtParaProps): OdtParaProps = OdtParaProps(
         alignment = alignment ?: base.alignment,
         borderTopOrBottom = borderTopOrBottom ?: base.borderTopOrBottom,
         pageBreak = pageBreak || base.pageBreak,
+        leftIndentTwips = leftIndentTwips ?: base.leftIndentTwips,
+        rightIndentTwips = rightIndentTwips ?: base.rightIndentTwips,
     )
 }
 
@@ -394,11 +399,29 @@ private fun parseOdtParaProps(el: XmlElement): OdtParaProps {
     val pageBreak = breakBefore == "page" || breakBefore == "column" ||
         breakAfter == "page" || breakAfter == "column"
 
+    val leftIndentTwips = parseOdtLengthToTwips(attrByLocal(el, "margin-left"))
+    val rightIndentTwips = parseOdtLengthToTwips(attrByLocal(el, "margin-right"))
+
     return OdtParaProps(
         alignment = alignment,
         borderTopOrBottom = border,
         pageBreak = pageBreak,
+        leftIndentTwips = leftIndentTwips,
+        rightIndentTwips = rightIndentTwips,
     )
+}
+
+private fun parseOdtLengthToTwips(raw: String?): Int? {
+    val s = raw?.trim()?.lowercase() ?: return null
+    val pt = when {
+        s.endsWith("pt") -> s.removeSuffix("pt").trim().toFloatOrNull()
+        s.endsWith("in") -> s.removeSuffix("in").trim().toFloatOrNull()?.times(72f)
+        s.endsWith("cm") -> s.removeSuffix("cm").trim().toFloatOrNull()?.times(72f / 2.54f)
+        s.endsWith("mm") -> s.removeSuffix("mm").trim().toFloatOrNull()?.times(72f / 25.4f)
+        else -> s.toFloatOrNull()
+    } ?: return null
+    if (!pt.isFinite()) return null
+    return (pt * 20f).roundToInt()
 }
 
 private fun isOdtBorderActive(raw: String): Boolean {
@@ -688,13 +711,16 @@ private class OdtBodyParser(
             walkInlineChildren(el, textBase, activeLink = null)?.let { return null to it }
         }
 
+        val isAppleQuote = !isHeadingEl && !inTable &&
+            isAppleBlockquoteIndents(paraProps.leftIndentTwips, paraProps.rightIndentTwips)
+
         val rawPara = OfficeRawPara(
             explicitHeadingLevel = explicitHeadingLevel,
             isCodeStyle = isCodeStyle,
             isQuoteStyle = isQuoteStyle,
-            isAppleQuote = false,
+            isAppleQuote = isAppleQuote,
             explicitList = explicitList,
-            leftIndentTwips = null,
+            leftIndentTwips = paraProps.leftIndentTwips,
             inTable = inTable,
             hasBorderOrHr = paraProps.borderTopOrBottom == true,
             checkboxCheckedHint = null,

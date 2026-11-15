@@ -57,7 +57,8 @@ class ImportWriterPropertyTest {
             assertEquals(1, blocks.size, "Iteration $iteration should stay one paragraph:\n$written")
             val para = assertIs<NoteeBlock.Paragraph>(blocks.single())
             val parsed = parseNoteeInline(written.substring(para.start, para.end))
-            assertEquals(lines.joinToString("\n"), parsed.text, "Iteration $iteration shown mismatch:\n$written")
+            val expectedCollapsed = lines.joinToString("\n") { it.replace(Regex("[ \t]+"), " ") }
+            assertEquals(expectedCollapsed, parsed.text, "Iteration $iteration shown mismatch:\n$written")
             assertTrue(parsed.spans.isEmpty(), "Iteration $iteration unexpected spans ${parsed.spans} in:\n$written")
             assertTrue(rendered.losses.isEmpty(), "Iteration $iteration unexpected losses ${rendered.losses}")
         }
@@ -117,9 +118,8 @@ class ImportWriterPropertyTest {
                 }.let { if (it.isBlank()) "x" else it }
                 InlinePiece.Text(text, style)
             }
-            val expectedShown = runs.joinToString("") { it.text }.trim().ifEmpty { "x" }
             val trimmedRuns = listOf(InlinePiece.Text("A", TextStyle())) + runs + listOf(InlinePiece.Text("Z", TextStyle()))
-            val expectedFull = "A" + runs.joinToString("") { it.text } + "Z"
+            val expectedFull = expectedShownWithCollapsedSpaces(trimmedRuns)
 
             val doc = ImportedDocument(
                 title = null,
@@ -252,6 +252,43 @@ class ImportWriterPropertyTest {
                 assertTrue(allExtractedText.contains(expected), "Iteration $iteration missing '$expected' in:\n$written")
             }
         }
+    }
+
+    private fun expectedShownWithCollapsedSpaces(runs: List<InlinePiece.Text>): String {
+        val sb = StringBuilder()
+        var lastWasPlainSpace = false
+        fun appendPlain(chunk: String) {
+            for (ch in chunk) {
+                if (ch == ' ' || ch == '\t') {
+                    if (!lastWasPlainSpace) {
+                        sb.append(' ')
+                        lastWasPlainSpace = true
+                    }
+                } else {
+                    sb.append(ch)
+                    lastWasPlainSpace = false
+                }
+            }
+        }
+        for (run in runs) {
+            if (run.style.code) {
+                val t = run.text
+                val lead = t.takeWhile { it == ' ' || it == '\t' }
+                val core = t.drop(lead.length).dropLastWhile { it == ' ' || it == '\t' }
+                val trail = t.takeLastWhile { it == ' ' || it == '\t' }
+                if (core.isEmpty()) {
+                    appendPlain(t)
+                } else {
+                    appendPlain(lead)
+                    sb.append(core)
+                    lastWasPlainSpace = false
+                    appendPlain(trail)
+                }
+            } else {
+                appendPlain(run.text)
+            }
+        }
+        return sb.toString()
     }
 
     private fun escapeHtml(text: String): String = buildString {

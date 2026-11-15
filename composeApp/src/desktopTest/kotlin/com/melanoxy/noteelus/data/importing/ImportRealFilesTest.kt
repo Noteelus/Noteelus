@@ -130,6 +130,9 @@ class ImportRealFilesTest {
             assertTrue(text.contains(":hl[Un passage surligné]"))
             assertTrue(text.contains(":red[du texte rouge]"))
             assertTrue(text.contains(":blue[du texte bleu]"))
+            if (ext == "odt") {
+                assertTrue(text.contains("> « On ne visite pas Lisbonne, on y flâne. »"), "rapport.odt missing quote:\n$text")
+            }
         }
 
         val rapportDocx = assertIs<ImportedNote>(readImportedFile(readFixtureResource("/import/rapport.docx"), "rapport.docx")).document
