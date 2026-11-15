@@ -260,18 +260,42 @@ internal class EditorTableHelp {
             true
         } else {
             noteeEditorTableEnter(value.text, value.selection.start) ?: return false
-            onStep { current ->
-                if (!current.selection.collapsed || current.composition != null) current
-                else {
-                    val stepChange = noteeEditorTableEnter(current.text, current.selection.start)
-                    if (stepChange == null) current
-                    else current.copy(text = stepChange.text, selection = TextRange(stepChange.caret), composition = null)
-                }
-            }
+            enterStep(onStep)
             takenKeys += key
             pendingTypedCode = '\n'.code
             true
         }
+    }
+
+    // Enter in a table, as one step of Annuler: a row under the caret's, or the table left from an
+    // empty last row. Read against the newest value, as the Tab's step is
+    private fun enterStep(onStep: ((TextFieldValue) -> TextFieldValue) -> Unit) = onStep { current ->
+        if (!current.selection.collapsed || current.composition != null) current
+        else {
+            val stepChange = noteeEditorTableEnter(current.text, current.selection.start)
+            if (stepChange == null) current
+            else current.copy(text = stepChange.text, selection = TextRange(stepChange.caret), composition = null)
+        }
+    }
+
+    // A soft keyboard sends Enter as a line end typed at the caret, no key event: in a table it does
+    // what the key does, and the line end is never written. True when the typed change is taken
+    // (the caller drops it). A key outside a table costs a test of the lengths and of the one
+    // character, and a typed line end outside one costs the test of its line
+    fun onTypedLineEnd(
+        old: TextFieldValue,
+        new: TextFieldValue,
+        isSuggestionOpen: Boolean,
+        onStep: ((TextFieldValue) -> TextFieldValue) -> Unit,
+    ): Boolean {
+        if (new.text.length != old.text.length + 1 || !old.selection.collapsed) return false
+        val at = old.selection.start
+        if (new.selection != TextRange(at + 1) || new.text[at] != '\n') return false
+        if (isSuggestionOpen || old.composition != null || new.composition != null) return false
+        noteeEditorTableEnter(old.text, at) ?: return false
+        if (new.text != old.text.substring(0, at) + "\n" + old.text.substring(at)) return false
+        enterStep(onStep)
+        return true
     }
 
     fun recordSecondaryPress(position: Offset) {

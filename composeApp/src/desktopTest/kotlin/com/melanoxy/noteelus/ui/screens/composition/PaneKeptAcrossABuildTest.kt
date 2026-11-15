@@ -95,6 +95,27 @@ class PaneKeptAcrossABuildTest {
         paneIsBuilt()
     }
 
+    // Waits until a single matching item is emitted; when firstBlock is set, requires the item list of the new build
+    private suspend inline fun <reified T : CompositionItem> singleItem(
+        what: String,
+        firstBlock: String? = null,
+        crossinline matches: (T) -> Boolean = { true },
+    ): T {
+        var found: T? = null
+        app.waitUntil(what) {
+            val items = app.renderedItems
+            val built = firstBlock == null || items.filterIsInstance<CompositionItem.Text>().any { it.text.text == firstBlock }
+            val matching = items.filterIsInstance<T>().filter { matches(it) }
+            if (built && matching.size == 1) {
+                found = matching.single()
+                true
+            } else {
+                false
+            }
+        }
+        return found!!
+    }
+
     private val note = listOf(
         "Avant",
         "",
@@ -119,13 +140,13 @@ class PaneKeptAcrossABuildTest {
         openNote(note)
 
         // The title's level
-        val title = app.renderedItems.filterIsInstance<CompositionItem.Title>().single()
+        val title = singleItem<CompositionItem.Title>("the pane renders the title")
         rightClickOn("Titre")
         app.waitUntil("the title's menu is open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(label(Res.string.composition_menu_title_level)) }
         scene.clickOn(isText(label(Res.string.composition_menu_title_level)))
         app.waitUntil("the levels are open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(label(Res.string.toolbar_heading_2)) }
         var expected = typeInTheEditorBefore("Avant", "Bien ")
-        assertSame(title, app.renderedItems.filterIsInstance<CompositionItem.Title>().single(), "the pane keeps the title, which has moved")
+        assertSame(title, singleItem<CompositionItem.Title>("the pane keeps the title after the edit", firstBlock = "Bien Avant"), "the pane keeps the title, which has moved")
         app.waitUntil("the levels are still open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(label(Res.string.toolbar_heading_2)) }
         scene.clickOn(isText(label(Res.string.toolbar_heading_2)))
         expected = expected.replace("# Titre", "## Titre")
@@ -145,13 +166,13 @@ class PaneKeptAcrossABuildTest {
         waitForTheMenuToGo()
 
         // A row of the table: a row inserted under the one the menu was opened on
-        val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single()
+        val table = singleItem<CompositionItem.Table>("the pane renders the table", firstBlock = "Très Bien Avant")
         rightClickOn("3")
         app.waitUntil("the cell's menu is open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(label(Res.string.composition_table_row)) }
         scene.clickOn(isText(label(Res.string.composition_table_row)))
         app.waitUntil("the row's entries are open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(label(Res.string.composition_table_row_insert_below)) }
         expected = typeInTheEditorBefore("Très", "Vraiment ")
-        assertSame(table, app.renderedItems.filterIsInstance<CompositionItem.Table>().single(), "the pane keeps the table, which has moved")
+        assertSame(table, singleItem<CompositionItem.Table>("the pane keeps the table after the edit", firstBlock = "Vraiment Très Bien Avant"), "the pane keeps the table, which has moved")
         app.waitUntil("the row's entries are still open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(label(Res.string.composition_table_row_insert_below)) }
         scene.clickOn(isText(label(Res.string.composition_table_row_insert_below)))
         expected = expected.replace("| 3 | 4 |\n", "| 3 | 4 |\n|  |  |\n")
@@ -185,9 +206,9 @@ class PaneKeptAcrossABuildTest {
 
         openTheDialogAndType()
         val typed = scene.focusedFieldText!!
-        val field = app.renderedItems.filterIsInstance<CompositionItem.Variable>().single()
+        val field = singleItem<CompositionItem.Variable>("the pane renders the variable")
         var expected = typeInTheEditorBefore("Avant", "Bien ")
-        assertSame(field, app.renderedItems.filterIsInstance<CompositionItem.Variable>().single(), "the pane keeps the field, which has moved")
+        assertSame(field, singleItem<CompositionItem.Variable>("the pane keeps the variable after the edit", firstBlock = "Bien Avant"), "the pane keeps the field, which has moved")
         scene.clickOn(isText(apply))
         repeat(3) { scene.clockMillis += 1_000; scene.renderFrame(); Thread.sleep(30) }
         expected = expected.replace("[Budget]", "[$typed]")
@@ -237,9 +258,9 @@ class PaneKeptAcrossABuildTest {
         }
 
         focus("Un paragraphe")
-        val paragraph = app.renderedItems.filterIsInstance<CompositionItem.Text>().single { it.text.text == "Un paragraphe" }
+        val paragraph = singleItem<CompositionItem.Text>("the pane renders the paragraph") { it.text.text == "Un paragraphe" }
         var expected = typeInTheEditorBefore("Avant", "Bien ")
-        assertSame(paragraph, app.renderedItems.filterIsInstance<CompositionItem.Text>().single { it.text.text == "Un paragraphe" })
+        assertSame(paragraph, singleItem<CompositionItem.Text>("the pane keeps the paragraph after the edit", firstBlock = "Bien Avant") { it.text.text == "Un paragraphe" })
         scene.typeText("!")
         expected = expected.replace("Un paragraphe", "Un paragraphe!")
         app.waitForEditorText(expected)
@@ -250,9 +271,9 @@ class PaneKeptAcrossABuildTest {
         app.waitForEditorText(expected)
 
         focus("lait")
-        val list = app.renderedItems.filterIsInstance<CompositionItem.ItemList>().single()
+        val list = singleItem<CompositionItem.ItemList>("the pane renders the list", firstBlock = "Très Bien Avant")
         expected = typeInTheEditorBefore("Très", "Vraiment ")
-        assertSame(list, app.renderedItems.filterIsInstance<CompositionItem.ItemList>().single())
+        assertSame(list, singleItem<CompositionItem.ItemList>("the pane keeps the list after the edit", firstBlock = "Vraiment Très Bien Avant"))
         scene.typeText("s")
         expected = expected.replace("- lait", "- laits")
         app.waitForEditorText(expected)

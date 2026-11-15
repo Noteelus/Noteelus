@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -109,6 +110,17 @@ class ExplorerSortTest {
         app.waitUntil("the rows are ${names.toList()}, they are $rows") { rows == names.toList() }
     }
 
+    // A click opens a folder only when its row is a branch, and it is one once the tree holds a note of
+    // it. The tree is made of several database flows: it can show the folder before its notes, and a
+    // click on that row opens nothing, then or when the notes arrive
+    private suspend fun waitForTheFolderToHoldItsNotes(name: String) {
+        app.waitUntil("'$name' is a branch holding its notes, the tree has ${rows}") {
+            var isBranch = false
+            app.ui { isBranch = tree.nodes.firstOrNull { it.name == name } is BranchNode<*> }
+            isBranch
+        }
+    }
+
     private suspend fun waitForHighlight(vararg names: String) {
         app.waitUntil("the highlight is ${names.toList()}, it is $highlight") {
             highlight == names.toList()
@@ -148,6 +160,7 @@ class ExplorerSortTest {
         createNote(folder.id, "À", created = 3000)
 
         waitForRows("Folder")
+        waitForTheFolderToHoldItsNotes("Folder")
         clickRow("Folder")
         waitForRows("Folder", "b", "a", "À")
 
@@ -166,6 +179,7 @@ class ExplorerSortTest {
         createNote(folder.id, "mid", created = 2000)
 
         waitForRows("Folder")
+        waitForTheFolderToHoldItsNotes("Folder")
         clickRow("Folder")
         waitForRows("Folder", "old", "new", "mid")
 
@@ -218,6 +232,7 @@ class ExplorerSortTest {
         createNote(folder.id, "N3")
 
         waitForRows("Folder")
+        waitForTheFolderToHoldItsNotes("Folder")
         clickRow("Folder")
         waitForRows("Folder", "N1", "N2", "N3")
 
@@ -252,6 +267,7 @@ class ExplorerSortTest {
         createNote(folder.id, "b")
 
         waitForRows("Folder")
+        waitForTheFolderToHoldItsNotes("Folder")
         clickRow("Folder")
         waitForRows("Folder", "c", "a", "b")
 
@@ -285,6 +301,7 @@ class ExplorerSortTest {
         createNote(folder.id, "Bottom")
 
         waitForRows("Folder")
+        waitForTheFolderToHoldItsNotes("Folder")
         clickRow("Folder")
         waitForRows("Folder", "Top", "Bottom")
 
@@ -399,6 +416,7 @@ class ExplorerSortTest {
         createNote(second.id, "b", created = 1000)
         val a = createNote(second.id, "a", created = 2000)
         waitForRows("F1", "F2")
+        waitForTheFolderToHoldItsNotes("F1")
         clickRow("F1")
         app.waitUntil("x is open") { app.openNoteId == x.id }
         // The editor opens x before the tree shows it under F1: a click aimed at F2 before then
@@ -420,6 +438,7 @@ class ExplorerSortTest {
         createNote(folder.id, "a")
         val b = createNote(folder.id, "b")
         waitForRows("F")
+        waitForTheFolderToHoldItsNotes("F")
         clickRow("F")
         waitForRows("F", "a", "b")
         clickRow("b")
