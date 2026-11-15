@@ -223,37 +223,25 @@ fun main(args: Array<String>) {
                             darkBackground = appearance.darkBackground,
                             accent = appearance.accentColor,
                         ) {
-                            // AppKit draws the title in the light appearance only: on a dark band the
-                            // app hides it and writes it itself, in the theme's muted text colour
-                            val isDark = Notee.colors.isDark
-                            LaunchedEffect(isDark) {
-                                window.rootPane.putClientProperty("apple.awt.windowTitleVisible", !isDark)
+                            LaunchedEffect(Unit) {
+                                window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
                             }
                             // The band is outside App's gate: it follows the lock itself
                             val lockState by remember { koin.getOrNull<AppLock>()?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
-                            Box(Modifier.fillMaxWidth().height(MacTitleBarHeight)) {
-                                MacTitleBar(
-                                    isLocked = lockState.isLocked,
-                                    isAlwaysOnTop = alwaysOnTop,
-                                    onTogglePin = {
-                                        scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
-                                    },
-                                    beforePin = {
-                                        // The band is outside the app's screen: it asks the same queue of conflicts
-                                        ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
-                                            DriveWarning(modifier = Modifier.padding(end = 2.dp))
-                                        }
-                                    },
-                                    onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
-                                )
-                                if (isDark) {
-                                    Text(
-                                        text = "Noteelus",
-                                        modifier = Modifier.align(Alignment.Center),
-                                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
-                                    )
-                                }
-                            }
+                            MacTitleBar(
+                                isLocked = lockState.isLocked,
+                                isAlwaysOnTop = alwaysOnTop,
+                                onTogglePin = {
+                                    scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
+                                },
+                                beforePin = {
+                                    // The band is outside the app's screen: it asks the same queue of conflicts
+                                    ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
+                                        DriveWarning(modifier = Modifier.padding(end = 2.dp))
+                                    }
+                                },
+                                onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
+                            )
                         }
                     }
                 }

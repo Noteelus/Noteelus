@@ -4,15 +4,28 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Constraints
@@ -35,6 +48,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,16 +73,30 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.tab_bar_next_note
+import noteelus.composeapp.generated.resources.tab_bar_previous_note
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApi
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysDialog
@@ -229,6 +257,8 @@ fun CompositionScreen(
     val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
 
 
+    var isEditingTopBarTitle by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier.fillMaxSize().leadsTheScroll(scrollSync, SyncSide.Pane)
             // Before any paragraph or cell of the pane: files or a picture copied go in as blocks,
@@ -237,7 +267,7 @@ fun CompositionScreen(
                 if (event.key == Key.Escape && paneBlocks.drag?.takesEsc == true) {
                     if (event.type == KeyEventType.KeyDown) paneBlocks.cancelByKey()
                     true
-                } else event.isPasteKey() && compositionUiState.onPasteFiles()
+                } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
             .onFocusChanged { paneBlocks.hasFocus = it.hasFocus }
             .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
@@ -260,35 +290,25 @@ fun CompositionScreen(
             ) {
 
             val noteTitle by compositionUiState.noteTitleStateFlow.collectAsStateWithLifecycle()
+            val canNavigateNotes by compositionUiState.canNavigateNotesStateFlow.collectAsStateWithLifecycle()
+            val bandHover = remember { MutableInteractionSource() }
+            val isBandHovered by bandHover.collectIsHoveredAsState()
 
             Row(
-                modifier = Modifier.fillMaxSize().weight(1f),
+                modifier = Modifier.fillMaxSize().weight(1f).hoverable(bandHover),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
 
             ) {
 
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The way back to the note a link was followed from, when the owner chose it here
-                    PaneBackInTheBand(compositionUiState)
-
-                    noteTitle?.let { title ->
-                        Text(
-                            text = title,
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Notee.colors.textMuted,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = MediumPadding),
-                        )
-                    }
-                }
+                PaneTopBarTitleAndNav(
+                    compositionUiState = compositionUiState,
+                    noteTitle = noteTitle,
+                    canNavigateNotes = canNavigateNotes,
+                    isBandHovered = isBandHovered,
+                    isEditingTitle = isEditingTopBarTitle,
+                    onEditingTitleChange = { isEditingTopBarTitle = it },
+                )
 
                 TrafficLightControls(
                     modifier = Modifier,
@@ -800,6 +820,131 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
         }
     }
     return into
+}
+
+@Composable
+private fun RowScope.PaneTopBarTitleAndNav(
+    compositionUiState: CompositionUiState,
+    noteTitle: String?,
+    canNavigateNotes: Boolean,
+    isBandHovered: Boolean,
+    isEditingTitle: Boolean,
+    onEditingTitleChange: (Boolean) -> Unit,
+) {
+    var draft by remember { mutableStateOf(TextFieldValue("")) }
+    LaunchedEffect(noteTitle) {
+        onEditingTitleChange(false)
+    }
+
+    Row(
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The way back to the note a link was followed from, when the owner chose it here
+        PaneBackInTheBand(compositionUiState)
+
+        noteTitle?.let { title ->
+            if (isEditingTitle) {
+                val focusRequester = remember { FocusRequester() }
+                var hadFocus by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.text,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = 100.dp, max = 320.dp)
+                        .padding(horizontal = DefaultPadding)
+                        .background(Notee.colors.cardBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .focusRequester(focusRequester)
+                        .semantics { testTag = "pretty_top_bar_note_title_field" }
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                hadFocus = true
+                            } else if (hadFocus && isEditingTitle) {
+                                if (draft.text.isNotBlank()) compositionUiState.onRenameNote(draft.text)
+                                onEditingTitleChange(false)
+                            }
+                        }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.Enter, Key.NumPadEnter -> {
+                                    compositionUiState.onRenameNote(draft.text)
+                                    onEditingTitleChange(false)
+                                    true
+                                }
+                                Key.Escape -> {
+                                    onEditingTitleChange(false)
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
+                )
+            } else {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.textMuted,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics { testTag = "pretty_top_bar_note_title" }
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onDoubleClick = {
+                                draft = TextFieldValue(title, TextRange(0, title.length))
+                                onEditingTitleChange(true)
+                            },
+                            onClick = {},
+                        )
+                        .padding(horizontal = MediumPadding),
+                )
+
+                AnimatedVisibility(
+                    visible = isBandHovered && canNavigateNotes,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut() + shrinkHorizontally(),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.ChevronLeft,
+                            onClick = compositionUiState.onPreviousNoteClick,
+                            tooltip = Res.string.tab_bar_previous_note,
+                            size = SmallIconSize,
+                            iconSize = 14.dp,
+                            canFocus = false,
+                        )
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.ChevronRight,
+                            onClick = compositionUiState.onNextNoteClick,
+                            tooltip = Res.string.tab_bar_next_note,
+                            size = SmallIconSize,
+                            iconSize = 14.dp,
+                            canFocus = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Scrolls the list to the text of items a key sent the caret to while it is out of view: one under

@@ -37,10 +37,11 @@ fun requestSettingsUnlessLocked(lock: AppLock?, manager: NoteeManager) {
 fun isMac(): Boolean = System.getProperty("os.name").lowercase().contains("mac")
 
 // The Mac's title bar made transparent, so the app draws under it: the system keeps its three
-// buttons and the title, and the app puts the pin at the right end, where the owner wants it
+// buttons with no centered window title text, and the app puts the pin at the right end
 fun ComposeWindow.drawUnderTheMacTitleBar() {
     rootPane.putClientProperty("apple.awt.fullWindowContent", true)
     rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+    rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
 }
 
 // The band the title bar covers. macOS itself drags the window from it and zooms it on a double
