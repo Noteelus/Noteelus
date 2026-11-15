@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.notee.ASCII_PUNCTUATION
 import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
@@ -214,6 +215,16 @@ internal fun benchNonAtomicCarets(shown: AnnotatedString): List<Int> {
         result += pos
     }
     return result
+}
+
+internal fun BenchKind.isListItem() = this == BenchKind.ListBullet || this == BenchKind.ListNumbered || this == BenchKind.ListCheckbox
+
+// The text of an item cannot start with a space (the parser skips the spaces after its mark), so the
+// key that would leave one there takes it too: the text without it, the caret moved back by as many
+internal fun BenchExpectation.withoutLeadingSpaces(): BenchExpectation {
+    val spaces = text.length - text.trimStart { it == ' ' || it == '\t' }.length
+    if (spaces == 0 || composition != null) return this
+    return copy(text = text.substring(spaces), caret = maxOf(0, caret - spaces))
 }
 
 internal fun benchExpectedEdit(
@@ -868,41 +879,93 @@ private fun String.withEdits(edits: List<NoteeEdit>): String =
 
 private fun String.trimNoteeSpaces(): String = trim { it == ' ' || it == '\t' }
 
+internal class BenchCellShown(
+    val text: String,
+    private val rawOffsets: IntArray,
+) {
+    fun rawOffset(shownOffset: Int): Int = rawOffsets[shownOffset]
+}
+
+// Decodes only \| pairs as shown | while keeping every other escape pair (such as \=) visible,
+// recording raw offsets at each shown boundary so shown splices map back to raw edits
+internal fun benchCellShown(raw: String): BenchCellShown {
+    val shown = StringBuilder(raw.length)
+    val offsets = IntArray(raw.length + 1)
+    var rawIndex = 0
+    while (rawIndex < raw.length) {
+        if (raw[rawIndex] == '\\' && rawIndex + 1 < raw.length && raw[rawIndex + 1] in ASCII_PUNCTUATION) {
+            if (raw[rawIndex + 1] == '|') {
+                offsets[shown.length] = rawIndex
+                shown.append('|')
+                rawIndex += 2
+                continue
+            }
+            offsets[shown.length] = rawIndex
+            shown.append('\\')
+            offsets[shown.length] = rawIndex + 1
+            shown.append(raw[rawIndex + 1])
+            rawIndex += 2
+            continue
+        }
+        offsets[shown.length] = rawIndex
+        shown.append(raw[rawIndex])
+        rawIndex++
+    }
+    offsets[shown.length] = raw.length
+    return BenchCellShown(shown.toString(), offsets.copyOf(shown.length + 1))
+}
+
 private fun runTablePlay(
     target: BenchTarget.TableTarget,
-    caret: Int,
+    cellShown: BenchCellShown?,
+    shownBefore: String,
     key: BenchKey,
     punct: String,
     expected: BenchExpectation,
 ): Pair<HoleClass, String> {
     return try {
-        val write = if (target.row == NOTEE_CAPTION_ROW) {
-            noteeCaptionWrite(target.tableBlock.text, expected.text)
-        } else {
-            noteeCellWrite(target.tableBlock.text, target.read, target.row, target.column, expected.text)
-        } ?: return HoleClass.Refused to target.sourceText
-
-        val escapedPipeText = if (key == BenchKey.Punct && punct == "|" && target.kind != BenchKind.TableCaption) {
-            target.sourceText.substring(0, caret) + "\\|" + target.sourceText.substring(caret)
-        } else {
+        var splicePrefix = 0
+        val typedToWrite = if (cellShown == null) {
             expected.text
+        } else {
+            val minLen = minOf(shownBefore.length, expected.text.length)
+            while (splicePrefix < minLen && shownBefore[splicePrefix] == expected.text[splicePrefix]) splicePrefix++
+            var suffix = 0
+            while (suffix < minLen - splicePrefix &&
+                shownBefore[shownBefore.length - 1 - suffix] == expected.text[expected.text.length - 1 - suffix]
+            ) {
+                suffix++
+            }
+            val inserted = expected.text.substring(splicePrefix, expected.text.length - suffix)
+            target.sourceText.replaceRange(
+                cellShown.rawOffset(splicePrefix),
+                cellShown.rawOffset(shownBefore.length - suffix),
+                inserted,
+            )
         }
-        val updatedTable = target.tableBlock.text.withEdits(write.edits)
-        val after = tableOf(updatedTable) ?: return HoleClass.Wrong to write.text
+        val write = if (target.row == NOTEE_CAPTION_ROW) {
+            noteeCaptionWrite(target.tableBlock.text, typedToWrite)
+        } else {
+            noteeCellWrite(target.tableBlock.text, target.read, target.row, target.column, typedToWrite)
+        } ?: return HoleClass.Refused to shownBefore
 
-        if ((target.read.caption == null) != (after.caption == null)) return HoleClass.Wrong to write.text
+        val actualShown = if (cellShown == null) write.text else benchCellShown(write.text).text
+        val updatedTable = target.tableBlock.text.withEdits(write.edits)
+        val after = tableOf(updatedTable) ?: return HoleClass.Wrong to actualShown
+
+        if ((target.read.caption == null) != (after.caption == null)) return HoleClass.Wrong to actualShown
         if (after.columns.size != target.read.columns.size || after.rows.size != target.read.rows.size) {
-            return HoleClass.Wrong to write.text
+            return HoleClass.Wrong to actualShown
         }
         if (target.row != NOTEE_CAPTION_ROW) {
             if (noteeCaptionText(updatedTable, after) != noteeCaptionText(target.tableBlock.text, target.read)) {
-                return HoleClass.Wrong to write.text
+                return HoleClass.Wrong to actualShown
             }
         }
         for (c in target.read.columns.indices) {
             if (target.row != NOTEE_HEADER_ROW || c != target.column) {
                 if (noteeCellText(after, NOTEE_HEADER_ROW, c) != noteeCellText(target.read, NOTEE_HEADER_ROW, c)) {
-                    return HoleClass.Wrong to write.text
+                    return HoleClass.Wrong to actualShown
                 }
             }
         }
@@ -910,19 +973,22 @@ private fun runTablePlay(
             for (c in target.read.columns.indices) {
                 if (r != target.row || c != target.column) {
                     if (noteeCellText(after, r, c) != noteeCellText(target.read, r, c)) {
-                        return HoleClass.Wrong to write.text
+                        return HoleClass.Wrong to actualShown
                     }
                 }
             }
         }
-        if (write.text != expected.text && write.text != escapedPipeText) return HoleClass.Wrong to write.text
+        val matchesShown = actualShown == expected.text ||
+            (cellShown != null && key == BenchKey.Punct && punct == "`" &&
+                actualShown == expected.text.replaceRange(splicePrefix, splicePrefix + 1, "\\`"))
+        if (!matchesShown) return HoleClass.Wrong to actualShown
         val reRead = if (target.row == NOTEE_CAPTION_ROW) {
             noteeCaptionText(updatedTable, after)
         } else {
             noteeCellText(after, target.row, target.column)
         }
-        if (reRead != write.text.trimNoteeSpaces()) return HoleClass.Wrong to write.text
-        HoleClass.Ok to write.text
+        if (reRead != write.text.trimNoteeSpaces()) return HoleClass.Wrong to actualShown
+        HoleClass.Ok to actualShown
     } catch (_: Throwable) {
         HoleClass.Exception to "<exception>"
     }
@@ -1099,7 +1165,8 @@ internal fun benchRunNotePure(
                     }
 
                     for ((key, punct) in keysToRun) {
-                        val expected = benchExpectedEdit(target.shown, caret, key, punct) ?: continue
+                        val expected = benchExpectedEdit(target.shown, caret, key, punct)
+                            ?.let { if (target.kind.isListItem()) it.withoutLeadingSpaces() else it } ?: continue
                         var writeCalls = 0
                         var wasStale = false
                         var wasRefused = false
@@ -1188,7 +1255,9 @@ internal fun benchRunNotePure(
                 }
             }
             is BenchTarget.TableTarget -> {
-                val shown = AnnotatedString(target.sourceText)
+                val cellShown = if (target.kind == BenchKind.TableCaption) null else benchCellShown(target.sourceText)
+                val shownBefore = cellShown?.text ?: target.sourceText
+                val shown = AnnotatedString(shownBefore)
                 val allCarets = benchNonAtomicCarets(shown)
                 totalCarets += allCarets.size
                 val playCarets = sampleEvenCarets(allCarets, maxCaretsPerTarget)
@@ -1206,7 +1275,7 @@ internal fun benchRunNotePure(
                     val mark = markAtCaretOf(target.kind, null, caret)
                     for ((key, punct) in keysToRun) {
                         val expected = benchExpectedEdit(shown, caret, key, punct) ?: continue
-                        val (holeClass, actualText) = runTablePlay(target, caret, key, punct, expected)
+                        val (holeClass, actualText) = runTablePlay(target, cellShown, shownBefore, key, punct, expected)
                         record(
                             kind = target.kind,
                             key = key,
@@ -1215,7 +1284,7 @@ internal fun benchRunNotePure(
                             markAtCaret = mark,
                             holeClass = holeClass,
                             target = target,
-                            shownBefore = target.sourceText,
+                            shownBefore = shownBefore,
                             expected = expected,
                             actualText = actualText,
                             actualCaret = if (holeClass == HoleClass.Ok) expected.caret else caret,

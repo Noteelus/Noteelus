@@ -237,7 +237,19 @@ fun noteePaneTextEditOf(
     val lines = kind.linesOf(block) ?: return null
     val text = lines.textOf(block)
     val lineEnd = noteeLineEndOf(note)
-    val typedHere = typed.withNoteeLineEnds(lineEnd)
+    var typedHere = typed.withNoteeLineEnds(lineEnd)
+    // The parser skips every space after an item's mark, so its text cannot start with one: when a key
+    // at the start of the text would leave a space there, the space goes with the key (typed text
+    // loses its leading spaces, a deletion takes the spaces that follow it)
+    var to = to
+    if (kind is NoteePaneText.ListItem && from == 0) {
+        val shownText = parseNoteeInline(text, valueOf).text
+        if (typedHere.isEmpty()) {
+            while (to < shownText.length && shownText[to].isNoteeSpace()) to++
+        } else if (typedHere.any { !it.isNoteeSpace() }) {
+            typedHere = typedHere.trimStart { it.isNoteeSpace() }
+        }
+    }
     val before = blocksOf(note)
     var written: Pair<String, String>? = null
 
