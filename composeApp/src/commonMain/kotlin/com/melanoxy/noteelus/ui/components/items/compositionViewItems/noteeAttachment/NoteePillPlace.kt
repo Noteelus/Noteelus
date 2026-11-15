@@ -14,16 +14,15 @@ private fun Rect.union(other: Rect) = Rect(minOf(left, other.left), minOf(top, o
 //     (three quarters with a finger) and 40 % of its height. With a finger the picture is the tile of
 //     the mosaic that holds the grip: the pill never covers a neighbouring tile, a tap meant for it
 //     would land on the pill;
-//  2. beside the picture, just past the grip's corner on the same row, when the pane has room there;
-//  3. under the picture (under a video's bar), its end under the grip's;
-//  4. above the picture, the same way;
-//  5. on the row over the grip, its end over the grip's, for a picture as tall as the window and
-//     narrower than the pill;
-//  6. else inside, kept in the window (5 and 6 are for a picture as tall as the window: they may
+//  2. under the picture (under a video's bar), centred horizontally on the picture when it is
+//     narrower than the pill, else its end under the grip's;
+//  3. above the picture, the same way;
+//  4. on the row over the grip, the same way, for a picture as tall as the window;
+//  5. else inside, kept in the window (4 and 5 are for a picture as tall as the window: they may
 //     cover a neighbouring tile there, since nothing else fits).
-// Never over another control of the pictures (a tile's « ··· », a gif's button, a finger's « Agrandir »,
-// a video's mark), never
-// past the pane's sides nor the window's top and bottom. All in the frame's pixels
+// Never beside the picture, never over another control of the pictures (a tile's « ··· », a gif's
+// button, a finger's « Agrandir », a video's mark), never past the pane's sides nor the window's
+// top and bottom. All in the frame's pixels
 
 internal class NoteePillPlaceInput(
     // The picture the grip sizes: a gallery's whole mosaic, a video's picture without its bar
@@ -69,15 +68,17 @@ internal fun noteePillPlace(input: NoteePillPlaceInput): Offset = with(input) {
     if (isInsideThePicture && fits(inside)) return inside
     // Out of the picture, clear of all it shows: on a tiny picture the grip and the controls stand past it
     val outer = avoid.fold(card.union(grip)) { all, rect -> all.union(rect) }
-    val beside = Offset(if (isGripLeft) outer.left - gap - width else outer.right + gap, rowTop)
-    if (fits(beside)) return beside
-    val endUnderTheGrip = (if (isGripLeft) grip.left else grip.right - width).coerceIn(0f, (frameWidth - width).coerceAtLeast(0f))
-    val under = Offset(endUnderTheGrip, outer.bottom + gap)
+    val outsideX = if (picture.width < width) {
+        ((picture.left + picture.right - width) / 2f).coerceIn(0f, (frameWidth - width).coerceAtLeast(0f))
+    } else {
+        (if (isGripLeft) grip.left else grip.right - width).coerceIn(0f, (frameWidth - width).coerceAtLeast(0f))
+    }
+    val under = Offset(outsideX, outer.bottom + gap)
     if (fits(under)) return under
-    val above = Offset(endUnderTheGrip, outer.top - gap - height)
+    val above = Offset(outsideX, outer.top - gap - height)
     if (fits(above)) return above
     // A picture as large as the window and narrower than the pill: on the row over the grip
-    val overTheGrip = Offset(endUnderTheGrip, grip.top - gap - height)
+    val overTheGrip = Offset(outsideX, grip.top - gap - height)
     if (fits(overTheGrip)) return overTheGrip
     return Offset(
         inside.x.coerceIn(0f, (frameWidth - width).coerceAtLeast(0f)),

@@ -64,8 +64,8 @@ class NoteeTableEditsTest {
 
     @Test
     fun aTextThatWouldBreakTheRowIsNotWritten() {
-        // A ` that opens code over the next | of the row
-        assertNull(written("| a | b |\n|---|---|\n| x | `y |", 0, 0, "`x"))
+        // A ` that would open code over the next | of the row is escaped so the row stays whole
+        assertEquals("| a | b |\n|---|---|\n| \\`x | `y |", written("| a | b |\n|---|---|\n| x | `y |", 0, 0, "`x"))
         // A first cell that starts a list item: the row would leave the table
         assertNull(written("a | b\n--- | ---\nc | d", 0, 0, "- c"))
         // A trailing \ before the | of an unpadded cell gets a space so it never escapes the closing |

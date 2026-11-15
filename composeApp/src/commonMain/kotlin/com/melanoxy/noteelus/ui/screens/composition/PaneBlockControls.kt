@@ -723,6 +723,7 @@ internal fun PaneBlockFrame(
                             // The long press that opens the item's menu selects the block too. The
                             // innermost block reads it last, so it is the one selected
                             if (!staysDownAndStill(down)) continue
+                            if (blocks.menus?.suppressedDown == down.uptimeMillis) continue
                             blocks.selected = key
                             if (held != null) followHeldRow(blocks, key, rows, dragger, down, held)
                         } else when (event.type) {

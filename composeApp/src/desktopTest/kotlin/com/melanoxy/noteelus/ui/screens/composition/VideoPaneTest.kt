@@ -427,12 +427,11 @@ class VideoPaneTest {
             assertFalse(isMarkShown(screen, centre), "no pointer, no mark")
             val finger = Offset(poster.left + 20f, centre.y)
             screen.touch(listOf(finger, finger))
-            // A finger on a pointer's pane is a click: it opened it large (docs/design/pictures-large.md).
-            // Back, and the card is as the finger left it
+            // A finger's tap on a pointer's pane opens nothing; only a long press opens it large
             val large = getString(Res.string.composition_large_view)
-            withTimeoutOrNull(3_000) { while (screen.boundsOf(withDescription(large)) == null) { screen.renderFrame(); delay(20) } }
-            screen.back()
-            withTimeoutOrNull(3_000) { while (screen.boundsOf(withDescription(large)) != null) { screen.renderFrame(); delay(20) } }
+            Thread.sleep(700)
+            screen.renderFrame()
+            assertEquals(null, screen.boundsOf(withDescription(large)), "a tap opens nothing")
             assertTrue(isMarkShown(screen, centre), "a finger touched it")
             screen.hoverAt(centre.x, centre.y)
             assertTrue(isMarkShown(screen, centre), "the mouse comes over it")

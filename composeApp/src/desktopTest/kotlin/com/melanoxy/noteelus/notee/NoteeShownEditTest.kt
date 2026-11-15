@@ -244,8 +244,8 @@ class NoteeShownEditTest {
     @Test
     fun aTitleIsEscaped() {
         assertEquals("\\# Courses", typeAt("Courses", 0, "# "))
-        // A delete has no typed text to escape, so it writes nothing
-        assertNull(delete("x# a", "x"))
+        // A delete before a title mark escapes the mark that now starts the line
+        assertEquals("\\# a", delete("x# a", "x"))
     }
 
     @Test

@@ -840,6 +840,9 @@ class GifPaneTest {
             // The pointer on the pill, by the grip: the « ··· » stays, and the button with it
             val small = getString(Res.string.composition_picture_small)
             val pill = assertNotNull(scene.texts.firstOrNull { it.first == small }?.second, "no pill")
+            // The pill is raised over the block under it one frame after it shows: a pointer takes
+            // more than a frame to go from the picture to it
+            repeat(3) { scene.clockMillis += 100; scene.renderFrame() }
             scene.hoverAt(pill.center.x, pill.center.y)
             repeat(10) { scene.clockMillis += 100; scene.renderFrame() }
             assertNotNull(scene.boundsOf(described(options)), "the « ··· » went")

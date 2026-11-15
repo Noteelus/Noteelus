@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeMosaicOf
@@ -10,9 +11,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // The pill of the sizes (noteePillPlace): over generated panes, pictures, mosaics, sides and windows,
-// it stays in the window and the pane, covers no control of the pictures (a finger's « Agrandir » among them) nor the grip, and is tied
-// to the grip: on its row, inside or just past the picture's corner, or right under or over the
-// picture with its end under the grip's. Sizes in pixels at density 1, as a desktop and a phone
+// it stays in the window and the pane, covers no control of the pictures (a finger's « Agrandir » among them) nor the grip, and is never
+// beside the picture: inside on the grip's row, or under, above, or over the grip, with its end under
+// the grip's (or centred on the picture's axis when narrower than the pill). Sizes in pixels at density 1, as a desktop and a phone
 class NoteePillPlaceTest {
 
     // The tiles of the mosaic (the picture itself when alone), in the frame's pixels
@@ -74,21 +75,24 @@ class NoteePillPlaceTest {
             if (!isGripSeen) return@repeat
             assertTrue(input.avoid.none { it.overlaps(pill) }, "over a control of the pictures, $why")
             assertTrue(!input.grip.overlaps(pill), "over the grip, $why")
-            // Tied to the grip: on its row, or right under or over the card with its end under the grip's
+            // Tied to the grip and never beside the picture: inside on its row, or under, above, or over the grip
             val isOnTheRow = pill.top < input.grip.bottom && pill.bottom > input.grip.top
             val isInsideByIt = if (input.isGripLeft) abs(pill.left - (input.grip.right + input.gap)) < 1f else abs(pill.right - (input.grip.left - input.gap)) < 1f
-            // Past the picture, its grip and its controls, which on a tiny picture stand out of it
             val outer = input.avoid.fold(Rect(minOf(input.card.left, input.grip.left), minOf(input.card.top, input.grip.top), maxOf(input.card.right, input.grip.right), maxOf(input.card.bottom, input.grip.bottom))) { all, it ->
                 Rect(minOf(all.left, it.left), minOf(all.top, it.top), maxOf(all.right, it.right), maxOf(all.bottom, it.bottom))
             }
-            val isPastTheCorner = if (input.isGripLeft) abs(pill.right - (outer.left - input.gap)) < 1f else abs(pill.left - (outer.right + input.gap)) < 1f
-            val isByTheGrip = isOnTheRow && (isInsideByIt || isPastTheCorner)
+            val isOutsideSides = pill.right <= input.picture.left + 0.5f || pill.left >= input.picture.right - 0.5f
+            assertTrue(!(isOnTheRow && isOutsideSides), "the pill is beside the picture, $why")
+            val isByTheGrip = isOnTheRow && isInsideByIt
             val end = if (input.isGripLeft) pill.left else pill.right
             val gripEnd = if (input.isGripLeft) input.grip.left else input.grip.right
-            val isEndUnderTheGrip = abs(end - gripEnd) < 1f || pill.left < 0.5f || pill.right > input.frameWidth - 0.5f
-            val isUnderOrOver = isEndUnderTheGrip && (abs(pill.top - (outer.bottom + input.gap)) < 1f || abs(pill.bottom - (outer.top - input.gap)) < 1f)
-            val isOverTheGrip = isEndUnderTheGrip && abs(pill.bottom - (input.grip.top - input.gap)) < 1f
-            assertTrue(isByTheGrip || isUnderOrOver || isOverTheGrip, "not tied to the grip, $why")
+            val centredLeft = ((input.picture.left + input.picture.right - input.pill.width) / 2f)
+                .coerceIn(0f, (input.frameWidth - input.pill.width).coerceAtLeast(0f))
+            val isHorizontalMatch = if (input.picture.width < input.pill.width) abs(pill.left - centredLeft) < 1f
+            else abs(end - gripEnd) < 1f || pill.left < 0.5f || pill.right > input.frameWidth - 0.5f
+            val isUnderOrOver = isHorizontalMatch && (abs(pill.top - (outer.bottom + input.gap)) < 1f || abs(pill.bottom - (outer.top - input.gap)) < 1f)
+            val isOverTheGrip = isHorizontalMatch && abs(pill.bottom - (input.grip.top - input.gap)) < 1f
+            assertTrue(isByTheGrip || isUnderOrOver || isOverTheGrip, "not placed as asked, $why")
             // With a finger the pill never covers the picture beside the one it sizes, unless the window
             // has room neither under the mosaic nor over it
             val hasRoomUnderOrOver = outer.bottom + input.gap + input.pill.height <= input.windowBottom + 0.5f || outer.top - input.gap - input.pill.height >= input.windowTop - 0.5f
@@ -98,7 +102,14 @@ class NoteePillPlaceTest {
             }
             val isInside = input.picture.contains(pill.topLeft) && input.picture.contains(pill.bottomRight)
             if (isInside) inside++ else outside++
-            if (isInside && isInsideByIt) assertTrue(pill.width <= input.picture.width * input.maxShare + 0.5f, "inside a picture too small for it, $why")
+            // Inside a picture too small for it only as the last place: the window has room neither under
+            // the picture nor over it, and the row over the grip is taken (a control of a tile) or out
+            val overX = if (input.picture.width < input.pill.width) centredLeft
+            else (if (input.isGripLeft) input.grip.left else input.grip.right - input.pill.width).coerceIn(0f, (input.frameWidth - input.pill.width).coerceAtLeast(0f))
+            val overTheGrip = Rect(Offset(overX, input.grip.top - input.gap - input.pill.height), input.pill)
+            val isOverTheGripFree = overTheGrip.left >= -0.5f && overTheGrip.right <= input.frameWidth + 0.5f && overTheGrip.top >= input.windowTop - 0.5f &&
+                overTheGrip.bottom <= input.windowBottom + 0.5f && input.avoid.none { it.overlaps(overTheGrip) } && !input.grip.overlaps(overTheGrip)
+            if (isInside && isInsideByIt && (hasRoomUnderOrOver || isOverTheGripFree)) assertTrue(pill.width <= input.picture.width * input.maxShare + 0.5f, "inside a picture too small for it, $why")
         }
         assertTrue(inside > 1_000 && outside > 300, "the cases reach both sides of the rule: $inside inside, $outside outside")
     }
@@ -116,16 +127,54 @@ class NoteePillPlaceTest {
         assertEquals(grip.left - 4f, pill.right, 0.5f)
     }
 
-    // A small picture, two fifths of a phone's pane: no room inside, none beside; under it, its end
-    // under the grip
+    // A small picture: never beside; under it, centred on the picture's axis when narrower than the
+    // pill, or its end under the grip when wider
     @Test
     fun aSmallPictureOnAPhoneHasItsPillUnderItsEndUnderTheGrip() {
-        val picture = Rect(0f, 100f, 120f, 190f)
-        val grip = Rect(picture.right - 44f, picture.bottom - 44f, picture.right, picture.bottom)
-        val input = NoteePillPlaceInput(picture, picture, grip, false, Size(220f, 52f), 300f, 0f, 700f, emptyList(), 4f)
-        val pill = Rect(noteePillPlace(input), input.pill)
-        assertEquals(picture.bottom + 4f, pill.top, 0.5f)
-        assertEquals(0f, pill.left, 0.5f)
+        val narrowAtEdge = Rect(0f, 100f, 120f, 190f)
+        val gripAtEdge = Rect(narrowAtEdge.right - 44f, narrowAtEdge.bottom - 44f, narrowAtEdge.right, narrowAtEdge.bottom)
+        val inputAtEdge = NoteePillPlaceInput(narrowAtEdge, narrowAtEdge, gripAtEdge, false, Size(220f, 52f), 300f, 0f, 700f, emptyList(), 4f)
+        val pillAtEdge = Rect(noteePillPlace(inputAtEdge), inputAtEdge.pill)
+        assertEquals(narrowAtEdge.bottom + 4f, pillAtEdge.top, 0.5f)
+        assertEquals(0f, pillAtEdge.left, 0.5f)
+
+        val narrowCentred = Rect(90f, 100f, 210f, 190f)
+        val gripCentred = Rect(narrowCentred.right - 44f, narrowCentred.bottom - 44f, narrowCentred.right, narrowCentred.bottom)
+        val inputCentred = NoteePillPlaceInput(narrowCentred, narrowCentred, gripCentred, false, Size(220f, 52f), 300f, 0f, 700f, emptyList(), 4f)
+        val pillCentred = Rect(noteePillPlace(inputCentred), inputCentred.pill)
+        assertEquals(narrowCentred.bottom + 4f, pillCentred.top, 0.5f)
+        assertEquals(narrowCentred.center.x, pillCentred.center.x, 0.5f)
+
+        val wider = Rect(20f, 100f, 270f, 190f)
+        val gripWider = Rect(wider.right - 44f, wider.bottom - 44f, wider.right, wider.bottom)
+        val inputWider = NoteePillPlaceInput(wider, wider, gripWider, false, Size(220f, 52f), 300f, 0f, 700f, emptyList(), 4f)
+        val pillWider = Rect(noteePillPlace(inputWider), inputWider.pill)
+        assertEquals(wider.bottom + 4f, pillWider.top, 0.5f)
+        assertEquals(gripWider.right, pillWider.right, 0.5f)
+    }
+
+    // The owner's tall narrow gif (120x400) in a wide pane (900 dp): never beside; under it,
+    // clamped at the left or centred when away from the sides, and over the grip when taller than the window
+    @Test
+    fun aTallNarrowGifAtTheLeftOfAWidePaneGoesUnderCentredAndNeverBeside() {
+        val left = Rect(0f, 100f, 120f, 500f)
+        val leftGrip = Rect(88f, 468f, 116f, 496f)
+        val leftPill = Rect(noteePillPlace(NoteePillPlaceInput(left, left, leftGrip, false, Size(190f, 38f), 900f, 0f, 800f, emptyList(), 4f)), Size(190f, 38f))
+        assertEquals(left.bottom + 4f, leftPill.top, 0.5f)
+        assertEquals(0f, leftPill.left, 0.5f)
+
+        val mid = Rect(390f, 100f, 510f, 500f)
+        val midGrip = Rect(478f, 468f, 506f, 496f)
+        val midPill = Rect(noteePillPlace(NoteePillPlaceInput(mid, mid, midGrip, false, Size(190f, 38f), 900f, 0f, 800f, emptyList(), 4f)), Size(190f, 38f))
+        assertEquals(mid.bottom + 4f, midPill.top, 0.5f)
+        assertEquals(mid.center.x, midPill.center.x, 0.5f)
+
+        // Taller than the window: under and above are out of the window, so on the row over the grip
+        val tall = Rect(390f, -100f, 510f, 580f)
+        val tallGrip = Rect(478f, 548f, 506f, 576f)
+        val tallPill = Rect(noteePillPlace(NoteePillPlaceInput(tall, tall, tallGrip, false, Size(190f, 38f), 900f, 0f, 600f, emptyList(), 4f)), Size(190f, 38f))
+        assertEquals(tallGrip.top - 4f, tallPill.bottom, 0.5f)
+        assertEquals(tall.center.x, tallPill.center.x, 0.5f)
     }
 
     // « Agrandir » sits on the top row, left of the « ··· » (a disc of 32 at 8 from the edges, the « ··· »'s
