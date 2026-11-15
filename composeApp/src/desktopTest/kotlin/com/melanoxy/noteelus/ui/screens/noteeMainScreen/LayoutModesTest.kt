@@ -3,8 +3,10 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
 import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
+import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -77,7 +79,14 @@ class LayoutModesTest {
     private suspend fun keptMode() = app.userPreferencesRepository.userPreferencesFlow.first().keptLayoutMode
     private suspend fun keptLayout() = app.userPreferencesRepository.userPreferencesFlow.first().keptDesktopLayout
 
-    private fun launch(width: Int): TestScene = TestScene(width, 700) { App(AppConfiguration(800.dp, 600.dp)) }.also { screen = it }
+    private fun launch(
+        width: Int,
+        windowTitleBarHostsMaximizedNoteHeader: Boolean = false,
+    ): TestScene = TestScene(width, 700) {
+        CompositionLocalProvider(LocalWindowTitleBarHostsMaximizedNoteHeader provides windowTitleBarHostsMaximizedNoteHeader) {
+            App(AppConfiguration(800.dp, 600.dp))
+        }
+    }.also { screen = it }
 
     // A note open, so that the editor and the pane both show it. Wide enough for the explorer's
     // panel beside a split that can still move
@@ -330,6 +339,43 @@ class LayoutModesTest {
             app.noteRepository.getNoteById(notes[0].id).first()?.title == "Renommée" &&
                 scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Renommée" } == true && titleMatcher(it) }
         }
+    }
+
+    @Test
+    fun maximizedPrettyHidesNoteTitleInWhitePaneWhenWindowTitleBarHostsIt() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Première" to note, "Deuxième" to "contenu deux")
+        val scene = launch(width = wideScene, windowTitleBarHostsMaximizedNoteHeader = true)
+        app.waitUntil("the layout is read") { app.noteeManager.isLayoutRestored }
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("first note open") { app.editorText == note }
+        showTheAnimationsToTheEnd()
+
+        val titleMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
+        }
+        val previousDesc = getString(Res.string.tab_bar_previous_note)
+        val nextDesc = getString(Res.string.tab_bar_next_note)
+        val maximizeLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
+
+        // In two-pane mode, the note title still lives in the composition pane's header
+        app.waitUntil("title is in composition header in two-pane mode") { scene.has(titleMatcher) }
+
+        // Maximizing Pretty view moves responsibility for the title/nav to the window top bar: nothing inside the white pane
+        scene.clickOn(maximizeLight)
+        scene.waitForTheScreenOf(LayoutMode.Rendered)
+        showTheAnimationsToTheEnd()
+        assertFalse(scene.has(titleMatcher), "white composition header must not duplicate title when maximized")
+        val paneLightBounds = checkNotNull(scene.boundsOf(maximizeLight))
+        scene.hoverAt(paneLightBounds.center.x + 20f, paneLightBounds.center.y)
+        showTheAnimationsToTheEnd()
+        assertFalse(scene.has(withDescription(previousDesc)))
+        assertFalse(scene.has(withDescription(nextDesc)))
+
+        // Exiting maximized Pretty view brings the note title back to the composition header
+        scene.clickOn(maximizeLight)
+        scene.waitForTheScreenOf(LayoutMode.Advanced)
+        showTheAnimationsToTheEnd()
+        app.waitUntil("title returns to composition header when unmaximized") { scene.has(titleMatcher) }
     }
 
     private val wideScene = 1400

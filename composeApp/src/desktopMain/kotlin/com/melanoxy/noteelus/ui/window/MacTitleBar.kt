@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.ui.window
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -57,14 +59,23 @@ fun MacTitleBar(
     // Locked, the band is outside the lock screen and must offer nothing: no Drive warning, which
     // opens Réglages, no padlock, no pin. It stays an empty band, so the window does not move
     isLocked: Boolean = false,
+    leftContent: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         modifier = modifier.fillMaxWidth().height(MacTitleBarHeight)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.weight(1f))
-        if (isLocked) return@Row
+        if (isLocked) {
+            Spacer(Modifier.weight(1f))
+            return@Row
+        }
+        Row(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leftContent()
+        }
         beforePin()
         // The buttons are 24 dp around their 16 dp icons: the icons stay where they were
         if (onLock != null) {

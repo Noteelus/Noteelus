@@ -1,29 +1,45 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.App
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
+import com.melanoxy.noteelus.ui.screens.composition.HoverablePaneNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.tab_bar_next_note
+import noteelus.composeapp.generated.resources.tab_bar_previous_note
+import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.TitleBarPin
 import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
 
@@ -147,6 +163,95 @@ class DesktopWindowTest {
             app.waitUntil("Réglages again") { app.sharedComponentViewModel.isSettingsOpenStateFlow.value }
             screen.clickOn(icon("Ouvrir ou fermer l'explorateur"))
             app.waitUntil("the menu closes Réglages") { !app.sharedComponentViewModel.isSettingsOpenStateFlow.value }
+        }
+    }
+
+    @Test
+    fun theMacTitleBarHostsMaximizedNoteTitleNavAndRename() = runBlocking {
+        val (_, notes) = app.folder("Dossier", "Alpha" to "un", "Bravo" to "deux")
+        app.noteRepository.noteEditorSession.openNote(notes[0].id)
+        app.settle()
+
+        var locked by mutableStateOf(false)
+        val previousDesc = getString(Res.string.tab_bar_previous_note)
+        val nextDesc = getString(Res.string.tab_bar_next_note)
+        val titleMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
+        }
+        val titleFieldMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title_field"
+        }
+        val descMatcher: (String) -> (SemanticsNode) -> Boolean = { desc ->
+            { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true }
+        }
+
+        TestScene(900, 120) {
+            NoteeTheme {
+                val scope = rememberCoroutineScope()
+                val controller = remember {
+                    PaneNoteHeaderController(app.noteRepository, app.userPreferencesRepository, app.noteeManager, scope)
+                }
+                val noteTitle by controller.noteTitleStateFlow.collectAsState()
+                val canNavigate by controller.canNavigateNotesStateFlow.collectAsState()
+                MacTitleBar(
+                    isAlwaysOnTop = false,
+                    onTogglePin = {},
+                    isLocked = locked,
+                    leftContent = {
+                        Spacer(Modifier.width(76.dp))
+                        HoverablePaneNoteHeader(
+                            noteTitle = noteTitle,
+                            canNavigateNotes = canNavigate,
+                            onPreviousNoteClick = { controller.moveCurrentNoteBy(-1) },
+                            onNextNoteClick = { controller.moveCurrentNoteBy(1) },
+                            onRenameNote = controller::renameCurrentNote,
+                        )
+                    },
+                )
+            }
+        }.use { screen ->
+            app.waitUntil("title shows in MacTitleBar") { screen.boundsOf(titleMatcher) != null }
+            val titleBounds = checkNotNull(screen.boundsOf(titleMatcher))
+            // Placed to the right of the 76.dp traffic-light spacer
+            assertTrue(titleBounds.left >= 76f, "expected title past traffic lights spacer, left=${titleBounds.left}")
+            assertNull(screen.boundsOf(descMatcher(previousDesc)))
+            assertNull(screen.boundsOf(descMatcher(nextDesc)))
+
+            // Hover reveals sibling nav arrows and switches notes
+            screen.hoverAt(titleBounds.center.x, titleBounds.center.y)
+            app.waitUntil("nav arrows appear on hover") {
+                screen.boundsOf(descMatcher(previousDesc)) != null && screen.boundsOf(descMatcher(nextDesc)) != null
+            }
+            app.settle()
+            screen.clockMillis += 5_000
+            app.settle()
+
+            screen.clickOn(descMatcher(nextDesc))
+            app.waitUntil("switched to second note via MacTitleBar") {
+                app.noteRepository.noteEditorSession.editorStateFlow.value.noteId == notes[1].id &&
+                    screen.boundsOf {
+                        titleMatcher(it) && it.config.getOrNull(SemanticsProperties.Text) == listOf(AnnotatedString("Bravo"))
+                    } != null
+            }
+
+            // Double-click inline rename in MacTitleBar
+            val bravoBounds = checkNotNull(screen.boundsOf(titleMatcher))
+            screen.clickAt(bravoBounds.center.x, bravoBounds.center.y)
+            Thread.sleep(80)
+            screen.clickAt(bravoBounds.center.x, bravoBounds.center.y)
+            app.waitUntil("inline rename field opens in MacTitleBar") { screen.boundsOf(titleFieldMatcher) != null }
+            screen.typeText("Modifiée")
+            screen.pressKey(Key.Enter)
+            app.waitUntil("renamed note persists from MacTitleBar") {
+                app.noteRepository.getNoteById(notes[1].id).first()?.title == "Modifiée" &&
+                    screen.boundsOf {
+                        titleMatcher(it) && it.config.getOrNull(SemanticsProperties.Text) == listOf(AnnotatedString("Modifiée"))
+                    } != null
+            }
+
+            // Locked state hides leftContent completely
+            app.ui { locked = true }
+            app.waitUntil("MacTitleBar hides note header when locked") { screen.boundsOf(titleMatcher) == null }
         }
     }
 }

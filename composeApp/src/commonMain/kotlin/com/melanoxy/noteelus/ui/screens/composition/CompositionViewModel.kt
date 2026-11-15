@@ -37,10 +37,6 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
-import com.melanoxy.noteelus.data.local.domain.model.place
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -265,7 +261,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_container_never_closed
@@ -505,43 +500,8 @@ class CompositionViewModel(
         }
     }
 
-    private val notesInCurrentPlaceStateFlow: StateFlow<List<NoteEntity>> =
-        combine(
-            noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
-            userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode }?.distinctUntilChanged() ?: flowOf(SortMode.Manual),
-        ) { place, sortMode -> place to sortMode }
-            .flatMapLatest { (place, sortMode) ->
-                val notes = when (place) {
-                    is NotePlace.Folder -> noteRepository.getNotesAssociatedWithAFolderFlow(place.folderId)
-                    is NotePlace.Container -> noteRepository.getNotesDirectlyInContainerFlow(place.containerId)
-                    null -> null
-                }
-                notes?.map { it.inExplorerOrder(sortMode) } ?: flowOf(emptyList())
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
-
-    private fun moveCurrentNoteBy(delta: Int) {
-        val notes = notesInCurrentPlaceStateFlow.value
-        if (notes.size <= 1) return
-        val currentId = noteEditorSession.openNoteId ?: return
-        val index = notes.indexOfFirst { it.id == currentId }
-        if (index == -1) return
-        val nextId = notes[(index + delta + notes.size) % notes.size].id
-        viewModelScope.launch {
-            noteEditorSession.openNote(nextId)
-        }
-    }
-
-    private fun renameCurrentNote(newTitle: String) {
-        val noteId = noteEditorSession.openNoteId ?: return
-        val trimmed = newTitle.trim()
-        if (trimmed.isEmpty()) {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
-            return
-        }
-        viewModelScope.launch {
-            noteRepository.renameNote(noteId, trimmed)
-        }
+    private val noteHeaderController by lazy {
+        PaneNoteHeaderController(noteRepository, userPreferencesRepository, noteeManager, viewModelScope)
     }
 
     // The :::details sections opened or closed in the pane, each by the note it is in and its rank
@@ -804,21 +764,11 @@ class CompositionViewModel(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
-        noteTitleStateFlow = noteEditorSession.editorStateFlow
-            .map { it.noteId }
-            .distinctUntilChanged()
-            .flatMapLatest { noteId ->
-                if (noteId == null) flowOf(null)
-                else noteRepository.getNoteById(noteId).map { it?.title?.takeIf(String::isNotBlank) }
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
-        canNavigateNotesStateFlow = notesInCurrentPlaceStateFlow
-            .map { it.size > 1 }
-            .distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false),
-        onPreviousNoteClick = { moveCurrentNoteBy(-1) },
-        onNextNoteClick = { moveCurrentNoteBy(1) },
-        onRenameNote = ::renameCurrentNote,
+        noteTitleStateFlow = noteHeaderController.noteTitleStateFlow,
+        canNavigateNotesStateFlow = noteHeaderController.canNavigateNotesStateFlow,
+        onPreviousNoteClick = { noteHeaderController.moveCurrentNoteBy(-1) },
+        onNextNoteClick = { noteHeaderController.moveCurrentNoteBy(1) },
+        onRenameNote = noteHeaderController::renameCurrentNote,
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
         onEditInEditor = ::moveEditorCursorToItem,
