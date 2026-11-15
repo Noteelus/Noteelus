@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
@@ -722,6 +723,7 @@ fun TextFieldWithLineCount(
                                 }
                             )
                             .fillMaxSize()
+                            .heightIn(min = with(LocalDensity.current) { scrollState.viewportSize.toDp() })
                             .padding(start = linePadding)
                             .onSizeChanged { textWidth = it.width }
                             // A table cut to the width scrolls sideways under the wheel or a finger

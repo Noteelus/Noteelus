@@ -111,4 +111,38 @@ class EditorTapScrollTest {
 
     @Test
     fun aClickLeavesTheViewWhereItIs() = runBlocking { tapsALineAndStays(isTouch = false) }
+
+    @Test
+    fun aClickBelowTheLastLineFocusesTheEditorAtTheEnd() = runBlocking {
+        val text = "Ligne 1\nLigne 2"
+        val (folder, notes) = app.folder("Dossier", "Courte" to text)
+        val scene = TestScene(width = 400) {
+            CompositionLocalProvider(
+                LocalAppConfiguration provides AppConfiguration(400.dp, 600.dp),
+                LocalPaneIsTouch provides false,
+            ) {
+                EditorScreen(
+                    editorUiState = app.editorViewModel.editorUiState,
+                    onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
+                    onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed,
+                )
+            }
+        }.also { screen = it }
+        app.ui { app.clickNote(folder, notes.first()) }
+        app.waitForEditorText(text)
+        app.ui { app.editorViewModel.onEditorTextFieldValueChange(app.bufferId, TextFieldValue(text, TextRange(0))) }
+        app.settle()
+        app.waitUntil("the short editor fills the viewport height") {
+            scene.renderFrame()
+            (scene.fullBoundsOf(isField)?.height ?: 0f) >= 400f
+        }
+        val bounds = scene.fullBoundsOf(isField)!!
+        val layout = scene.layout()
+        val belowY = bounds.top + layout.getLineBottom(layout.lineCount - 1) + 120f
+        assertTrue(belowY < bounds.bottom, "expected click point $belowY inside field $bounds")
+        scene.clickAt(bounds.left + 80f, belowY)
+        app.waitUntil("the editor takes focus with the caret at the end") {
+            scene.focusedFieldText == text && app.selection == TextRange(text.length)
+        }
+    }
 }

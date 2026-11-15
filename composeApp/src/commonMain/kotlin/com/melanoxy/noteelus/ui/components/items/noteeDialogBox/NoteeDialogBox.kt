@@ -31,7 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +72,8 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+internal val LocalDialogConfirm = compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun NoteeDialogBox(
@@ -232,7 +236,10 @@ fun NoteeDialogBox(
                                 .fillMaxWidth()
                                 .bringIntoViewRequester(contentInSight)
                         ) {
-                            content()
+                            val confirmAction = if (confirmTextResourceId != null && isConfirmEnabled) onConfirmation else null
+                            CompositionLocalProvider(LocalDialogConfirm provides confirmAction) {
+                                content()
+                            }
                         }
                     }
                 }
