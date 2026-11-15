@@ -668,13 +668,20 @@ fun TextFieldWithLineCount(
                             // The words and the lines, while tables are padded: the field's own
                             // way gets them wrong on the text shown
                             .onPreviewKeyEvent { event ->
-                                tableHelp.onKey(
+                                val before = newestValue()
+                                val helped = tableHelp.onKey(
                                     event = event,
-                                    value = newestValue(),
+                                    value = before,
                                     isSuggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty(),
                                     onMove = guardedKeyChange,
                                     onStep = runStep,
-                                ) || (shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, guardedKeyChange) { text, offset ->
+                                )
+                                // What the help of tables wrote is the editor's own change: the letters
+                                // typed before the field holds it go after it
+                                if (helped) newestValue().let { after ->
+                                    if (after.text != before.text || after.selection != before.selection) tableKeys.changedByTheEditor(after)
+                                }
+                                helped || tableKeys.onLetterBeforeTheField(event, newestValue(), guardedKeyChange) || (shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, guardedKeyChange) { text, offset ->
                                     tablesShown.viewOf(text).wideTables.any { offset >= it.start && offset <= it.end }
                                 })
                             }
@@ -703,7 +710,9 @@ fun TextFieldWithLineCount(
                             .editorTableHelpPointer(tableHelp),
                         value = textFieldValue,
                         onValueChange = { new ->
-                            if (!tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
+                            // A soft keyboard's Enter is a line end typed at the caret: in a table it is the key's
+                            val isTypedEnter = tableHelp.onTypedLineEnd(textFieldValue, new, menu != null && !menu.asChips && menu.shown.isNotEmpty(), runStep)
+                            if (!isTypedEnter && !tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
                         },
                         textStyle = editorStyle,
                         onTextLayout = { result ->

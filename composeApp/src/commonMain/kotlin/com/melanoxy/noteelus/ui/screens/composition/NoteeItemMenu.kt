@@ -73,6 +73,9 @@ internal class ItemMenuState {
     // the line or the item follows it. The picture opens its own menu if the finger lifts without
     // moving; a line or an item opens the one its long press asked for, held until then
     var heldDown: Long? = null
+    // A primary press in a picture or video stops any enclosing block or section menu from opening
+    // on a long press (right clicks and the « ··· » button keep their menus)
+    var suppressedDown: Long? = null
     private var held: OpenItemMenu? = null
     private var released: Long? = null
 
@@ -86,6 +89,7 @@ internal class ItemMenuState {
         keepsTheFocus: Boolean = false,
         isRightClick: Boolean = false,
     ) {
+        if (!isRightClick && downUptimeMillis == suppressedDown) return
         val request = OpenItemMenu(key, depth, downUptimeMillis, offset, textEntries, keepsTheFocus, isRightClick)
         if (downUptimeMillis == heldDown && released != downUptimeMillis) {
             // The innermost area's, as when it opens at once
@@ -183,12 +187,17 @@ internal fun NoteeItemMenu(
 ) {
     val insert = paneItemInsert(item)
     val entries = paneItemMenuEntries(item, onEditInEditor, insert)
+    // A long press on a picture, a gif or a video opens the large view (also while it is cropped,
+    // and in a note that cannot change, where the tile has no menu area of its own): no item menu
+    val opensOnLongPress = item !is CompositionItem.Attachment ||
+        (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video)
     PaneMenuBox(
         menus = menus,
         key = item.key,
         depth = depth,
         entries = entries,
         modifier = Modifier.fillMaxWidth(),
+        opensOnLongPress = opensOnLongPress,
     ) {
         CompositionLocalProvider(LocalPaneItemMenuEntries provides entries, LocalPaneItemInsert provides insert) { content() }
     }
@@ -234,7 +243,7 @@ internal fun PaneItemPartMenuArea(
     content: @Composable () -> Unit,
 ) {
     val itemEntries = LocalPaneItemMenuEntries.current
-    PaneMenuArea(key, if (itemEntries.isEmpty()) entries else entries + NoteeMenuEntry.Divider + itemEntries, modifier, content)
+    PaneMenuArea(key, if (itemEntries.isEmpty()) entries else entries + NoteeMenuEntry.Divider + itemEntries, modifier, content = content)
 }
 
 // The entries of an item's menu. A lot that gives an item more to do adds them here, by the item's
@@ -361,13 +370,14 @@ internal fun PaneMenuArea(
     key: String,
     entries: List<NoteeMenuEntry>,
     modifier: Modifier = Modifier,
+    opensOnLongPress: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val scope = LocalPaneMenuScope.current
     if (scope == null) {
         Box(modifier) { content() }
     } else {
-        PaneMenuBox(scope.menus, key, scope.depth + 1, entries, modifier, content)
+        PaneMenuBox(scope.menus, key, scope.depth + 1, entries, modifier, opensOnLongPress, content)
     }
 }
 
@@ -381,6 +391,7 @@ private fun PaneMenuBox(
     depth: Int,
     entries: List<NoteeMenuEntry>,
     modifier: Modifier,
+    opensOnLongPress: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val textMenus = remember { PaneTextMenus() }
@@ -397,7 +408,7 @@ private fun PaneMenuBox(
     Box(
         modifier = modifier
             .onGloballyPositioned { placed[0] = it }
-            .pointerInput(key) {
+            .pointerInput(key, opensOnLongPress) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -409,6 +420,8 @@ private fun PaneMenuBox(
                             // The text inside opens no menu of its own: this one holds its entries,
                             // and a text typed in keeps its caret and its selection
                             event.changes.forEach { it.consume() }
+                        } else if (!opensOnLongPress) {
+                            menus.suppressedDown = down.uptimeMillis
                         } else if (staysDownAndStill(down)) {
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)
                         }

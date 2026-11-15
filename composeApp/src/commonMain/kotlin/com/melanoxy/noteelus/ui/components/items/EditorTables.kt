@@ -391,6 +391,24 @@ internal class EditorTableKeys {
         return true
     }
 
+    // A change of the editor's own made elsewhere, by the help of tables (Tab, Enter): the field does
+    // not hold it until the next frame either
+    fun changedByTheEditor(value: TextFieldValue) {
+        own = value
+    }
+
+    // A letter typed while the field does not hold the editor's last change yet goes after that change,
+    // by the editor: the field would write it into its older text and lose the change (two Enters at
+    // the end of a table then a letter lost both Enters, the suite of 15 November)
+    fun onLetterBeforeTheField(event: KeyEvent, newest: TextFieldValue, onValueChange: (TextFieldValue) -> Unit): Boolean {
+        if (newest.composition != null || event.type != KeyEventType.Unknown) return false
+        if (own?.takeIf { it.text == newest.text && it.selection == newest.selection } == null) return false
+        val letter = event.typedLetter() ?: return false
+        val selection = newest.selection
+        apply(TextFieldValue(newest.text.replaceRange(selection.min, selection.max, letter), TextRange(selection.min + letter.length)), newest, onValueChange)
+        return true
+    }
+
     private fun apply(changed: TextFieldValue, newest: TextFieldValue, onValueChange: (TextFieldValue) -> Unit) {
         if (changed.text == newest.text && changed.selection == newest.selection) return
         own = changed

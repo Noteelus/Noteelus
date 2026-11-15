@@ -371,54 +371,55 @@ internal fun Modifier.noteePicturePointed(controls: NoteePictureControls?, index
         }
     }
 
-// One picture of a gallery, or a video's card: its menu on a right click or a long press, the same
-// one its « ··· » opens. index is its rank among the attachment's files
+// One picture of a gallery, or a video's card: its menu on a right click or its « ··· », framing on
+// a mosaic's double click, and the large view on a long press (or « Agrandir » on a finger's pane)
 @Composable
 internal fun NoteePictureTile(
     controls: NoteePictureControls?,
     file: NoteeAttachedFile,
     index: Int,
     modifier: Modifier,
-    // What a click on it does: open it in the large view. A video's card takes it on its picture only
+    // What opens it in the large view. A video's card takes it on its picture only
     onOpen: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isVideo = controls?.uiState?.kind == NoteeAttachmentKind.Video
     if (controls == null) {
         // Nothing selects here (a note that cannot change, or an export): on a finger's pane a tap
-        // shows the « Agrandir » button for a moment, as it shows a gif's, and the button opens
+        // shows the « Agrandir » button for a moment, as it shows a gif's, and a long press opens
         val tap = if (onOpen != null && noteePaneIsTouch()) rememberNoteeTapShown() else null
-        val onClick: ((Offset) -> Unit)? = when {
-            onOpen == null -> null
-            tap != null -> { _ -> tap.taps++ }
-            else -> { _ -> onOpen() }
-        }
-        Box(modifier.noteeClicks(key = tap ?: (onOpen != null), onClick = onClick).noteeOpensLargeForAccessibility(onOpen)) {
+        val longPress = Modifier.noteeLongPress(
+            key = tap ?: (onOpen != null),
+            onLongPress = onOpen?.let { open -> { _ -> open() } },
+            onTap = tap?.let { shown -> { _ -> shown.taps++ } },
+        )
+        Box(modifier.then(longPress).noteeOpensLargeForAccessibility(onOpen)) {
             content()
             if (tap != null && onOpen != null) NoteePictureOpenButton(null, index, tap, isNoteeGifName(file.path), onOpen)
         }
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    // In a mosaic a double click frames the picture in its tile; a click then waits the double
-    // click's time before it opens the large view
+    // In a mosaic a double click frames the picture in its tile at once; a single click opens nothing
     val isMosaic = controls.uiState?.kind == NoteeAttachmentKind.Gallery && (controls.uiState?.files?.size ?: 0) > 1
     val focus = rememberFramingFocus(controls, index)
     val label = framingLabel()
     val framing = when {
         !isMosaic -> Modifier
         controls.framing == index -> Modifier.noteeFraming(controls, index, file, focus, label)
-        else -> Modifier.noteeFramingDims(controls, index)
+        else -> Modifier.noteeDoubleClickFrames(controls, index).noteeFramingDims(controls, index)
     }
-    // A finger's tap selects the block and shows its controls, « Agrandir » among them; a click opens
-    val opensByClick = onOpen != null && !isVideo && !controls.isTouch
-    val clicks = Modifier.noteeClicks(
-        key = Triple(controls, index, opensByClick),
-        onClick = onOpen?.takeIf { opensByClick }?.let { open -> { _ -> if (!controls.isBusy) open() } },
-        onDoubleClick = if (isMosaic) { _ -> controls.startFrame(index) } else null,
-        isDoubleClickOn = { isMosaic && !controls.isBusy },
+    // A long press opens the large view on release when not framing, cropping or moving
+    val longPress = if (onOpen == null || isVideo) Modifier else Modifier.noteeLongPress(
+        key = Pair(controls, index),
+        onLongPress = { _ -> if (!controls.isBusy) onOpen() },
     )
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(clicks).noteeOpensLargeForAccessibility(onOpen?.takeIf { !isVideo })) {
+    PaneMenuArea(
+        key = "${controls.itemKey} picture $index",
+        entries = entries,
+        modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(longPress).noteeOpensLargeForAccessibility(onOpen?.takeIf { !isVideo }),
+        opensOnLongPress = false,
+    ) {
         Box {
             content()
             if (controls.isTouch && onOpen != null && !isVideo) NoteePictureOpenButton(controls, index, null, isNoteeGifName(file.path), onOpen)
@@ -555,7 +556,7 @@ internal fun BoxScope.NoteePictureGripControl(controls: NoteePictureControls?, m
 }
 
 // The pill of the three sizes, by the grip it works with: inside the picture on the grip's row when it
-// holds it, else just past the grip's corner, else under or above the picture (noteePillPlace)
+// holds it, else under, above, or over the grip, never beside the picture (noteePillPlace)
 @Composable
 internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     if (controls == null) return

@@ -126,8 +126,8 @@ class PictureCropTouchTest {
         assertTrue(box.right <= 400f - reach + 0.5f, "the right handles are a finger's reach in, the picture is at $box")
     }
 
-    // A long press selects the block and shows its handle; in crop mode the handle gives way to the
-    // crop's corner handles, and comes back when the mode closes
+    // A tap selects the block and shows its handle; in crop mode the handle gives way to the crop's
+    // corner handles, and comes back when the mode closes
     // The picture's « ··· » is a target of 44 dp on a phone, drawn as small as before
     @Test
     fun thePicturesButtonIsA44DpTarget() = runBlocking {
@@ -144,9 +144,9 @@ class PictureCropTouchTest {
     fun theBlocksHandleGivesWayToTheCropMode() = runBlocking {
         openNote("![a](q.png)")
         val grips = { scene.allBoundsOf(described(MOVE)).size }
-        scene.longPressAt(200f, 100f)
+        scene.touch(listOf(Offset(200f, 100f), Offset(200f, 100f)))
         repeat(3) { scene.clockMillis += 1_000; app.settle(); scene.renderFrame() }
-        assertTrue(grips() > 0, "a long press selects the block and shows its handle")
+        assertTrue(grips() > 0, "a tap selects the block and shows its handle")
         openCrop()
         assertEquals(0, grips(), "no handle of the block in crop mode")
         scene.back()

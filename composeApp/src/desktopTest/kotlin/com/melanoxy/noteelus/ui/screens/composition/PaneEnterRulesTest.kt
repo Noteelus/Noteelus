@@ -250,6 +250,9 @@ class PaneEnterRulesTest {
         enter("Enter 3", "$note\n\n\n\n" + "\n".repeat(12), "", goesDown = true)
         leaveTo(livre)
         app.waitForEditorText(thirteen)
+        // The pane reads the note again before the click: one that comes while the pane still shows
+        // the lines the keys wrote ends on a field the rebuild replaces, and gives the caret to none
+        until({ "the pane reads the note again" }) { built() == thirteen }
         clickAtTheEndOf(billet)
         enter("Enter 1", "$note\n> \n" + "\n".repeat(12), "$billet\n")
         enter("Enter 2", "$note\n\n\n" + "\n".repeat(12), "")

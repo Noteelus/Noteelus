@@ -211,7 +211,7 @@ class PicturesLargePicturesTest {
     ).joinToString("\n")
 
     private suspend fun TestScene.openTheFirst(at: Offset) {
-        clickAt(at.x, at.y)
+        longPressAt(at.x, at.y)
         val large = getString(Res.string.composition_large_view)
         app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(large)) != null }
     }
@@ -357,7 +357,7 @@ class PicturesLargePicturesTest {
                 }
             }
             // The owner's phone (411 dp wide, 14 November): two, then three pictures in a row, the left one
-            // long pressed, Back: the pill is under the row, never over the picture beside
+            // tapped to show the controls: the pill is under the row, never over the picture beside
             for ((name, embed) in listOf(
                 "pill-phone-two-in-a-row" to "![Le soir](paysage.jpg) ![La tour](tour.jpg)",
                 "pill-phone-three-in-a-row" to "![Le soir](paysage.jpg) ![La tour](tour.jpg) ![Le carré](carre.jpg)",
@@ -365,12 +365,9 @@ class PicturesLargePicturesTest {
                 shoot(around(embed), mode, 411, 760, isTouch = true) {
                     val line = texts.first { it.first.startsWith("Lisbonne") }.second
                     val at = Offset(line.left + 60f, line.bottom + 220f)
-                    touch(listOf(at, at), isLongPress = true)
-                    val rotate = getString(Res.string.composition_menu_rotate)
+                    touch(listOf(at, at))
                     val small = getString(Res.string.composition_picture_small)
-                    app.waitUntil("the menu opens") { renderFrame(); texts.any { it.first == rotate } }
-                    back()
-                    app.waitUntil("the pill shows") { clockMillis += 100; renderFrame(); texts.none { it.first == rotate } && texts.any { it.first == small } }
+                    app.waitUntil("the pill shows") { clockMillis += 100; renderFrame(); texts.any { it.first == small } }
                     save("$name-$theme")
                 }
             }

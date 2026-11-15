@@ -157,8 +157,13 @@ private fun EditorTablePlusButton(
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) isHovered = true
-                                else if (event.type == PointerEventType.Exit) isHovered = false
+                                // Told at once, not a frame later: the pointer that comes from the table
+                                // onto the mark has left the table's lines, and for that frame nothing held
+                                // the mark, which a click then missed
+                                if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
+                                    if (!isHovered) onLitChange(true)
+                                    isHovered = true
+                                } else if (event.type == PointerEventType.Exit) isHovered = false
                             }
                         }
                     }
