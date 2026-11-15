@@ -143,8 +143,9 @@ internal val heldVideoCount: Int get() = heldVideos.size
 // player when no file is named, is let go, and its disposal waited for. On Windows a file a player
 // still holds cannot be deleted. With no video open it does nothing, and never starts JavaFX
 suspend fun letGoOfVideos(path: String? = null) {
-    val file = path?.let { File(it).absoluteFile }
-    heldVideos.filter { file == null || it.file == file }.forEach { it.letGo() }
+    if (heldVideos.isEmpty()) return
+    val root = path?.let { File(it).absoluteFile.toPath().normalize() }
+    heldVideos.filter { root == null || it.file.toPath().normalize().startsWith(root) }.forEach { it.letGo() }
 }
 
 // The JavaFX thread, which alone touches a player or a view
@@ -272,6 +273,8 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
         Platform.runLater {
             try {
                 pulses.stop()
+                runCatching { player.stop() }
+                view.mediaPlayer = null
                 player.dispose()
             } finally {
                 heldVideos -= this

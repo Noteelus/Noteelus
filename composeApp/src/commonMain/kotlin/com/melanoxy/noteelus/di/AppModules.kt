@@ -131,7 +131,10 @@ val repositoryModule = module {
             cipher = (ContainerCipher.onThisSystem() as? CipherAvailability.Available)?.cipher,
             database = get(),
             scope = get(),
-            files = SealedFiles(get<FileStorageManager>().getStoragePath()),
+            files = SealedFiles(
+                get<FileStorageManager>().getStoragePath(),
+                beforeDelete = { get<FileStorageManager>().releaseFilesIn(it.toString()) },
+            ),
             settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
             clipboard = getOrNull<SystemClipboard>(),
         ).also { vault ->

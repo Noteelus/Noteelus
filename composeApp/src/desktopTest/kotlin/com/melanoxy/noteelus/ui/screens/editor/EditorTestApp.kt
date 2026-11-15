@@ -343,9 +343,13 @@ class EditorTestApp(
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }
-                single<FileOpener> { fileOpener }
+                single<FileOpener> {
+                    if (vault != null) com.melanoxy.noteelus.data.vault.SealedFileOpener(fileOpener) { vault } else fileOpener
+                }
                 single<SoundPlayer> { soundPlayer }
-                single<VideoPlayer> { videoPlayer }
+                single<VideoPlayer> {
+                    if (vault != null) com.melanoxy.noteelus.data.vault.SealedVideoPlayer(videoPlayer) { vault } else videoPlayer
+                }
                 single { noteSnapshotter }
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }

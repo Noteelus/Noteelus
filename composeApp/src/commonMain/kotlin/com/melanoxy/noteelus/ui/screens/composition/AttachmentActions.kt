@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
 import kotlinx.coroutines.CancellationException
@@ -44,6 +45,7 @@ internal class AttachmentActions(
     private val player: () -> SoundPlayer,
     private val videos: () -> VideoPlayer,
     private val say: (StringResource) -> Unit,
+    private val vault: () -> ContainerVault? = { null },
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -164,7 +166,12 @@ internal class AttachmentActions(
 
     private suspend fun isOnTheDevice(path: String): Boolean {
         val exists = try {
-            storage().fileExists(path)
+            val currentVault = vault()
+            if (currentVault != null && currentVault.isSealedPath(path)) {
+                currentVault.isSealedFilePresent(path)
+            } else {
+                storage().fileExists(path)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

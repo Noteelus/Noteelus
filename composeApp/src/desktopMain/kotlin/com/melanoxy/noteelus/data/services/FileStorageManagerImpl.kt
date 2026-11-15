@@ -79,6 +79,10 @@ class FileStorageManagerImpl : FileStorageManager {
         file.exists() && isFileInAppDirectory(file)
     }
 
+    override fun releaseFilesIn(path: String) {
+        kotlinx.coroutines.runBlocking { letGoOfVideos(path) }
+    }
+
     override fun appendToCrashLog(entry: String) {
         val crashLog = File(fileDir, CRASH_LOG_FILE_NAME)
         val log = if (crashLog.exists()) crashLog.readBytes() else ByteArray(0)
