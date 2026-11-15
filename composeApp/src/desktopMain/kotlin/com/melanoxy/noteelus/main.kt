@@ -22,12 +22,18 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import com.melanoxy.noteelus.ui.screens.composition.HoverablePaneNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -215,8 +221,23 @@ fun main(args: Array<String>) {
                 // sits at its right end. In full screen macOS hides the bar, and the band goes too
                 remember { window.drawUnderTheMacTitleBar() }
                 val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
+                val headerController = remember {
+                    PaneNoteHeaderController(
+                        noteRepository = koin.get<NoteRepository>(),
+                        userPreferencesRepository = koin.get<UserPreferencesRepository>(),
+                        noteeManager = noteeManager,
+                        scope = scope,
+                    )
+                }
+                val isPaneMaximized by noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()
+                val macNoteTitle by headerController.noteTitleStateFlow.collectAsState()
+                val macCanNavigateNotes by headerController.canNavigateNotesStateFlow.collectAsState()
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else MacTitleBarHeight)) { app() }
+                    Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else MacTitleBarHeight)) {
+                        CompositionLocalProvider(LocalWindowTitleBarHostsMaximizedNoteHeader provides !isFullScreen) {
+                            app()
+                        }
+                    }
                     if (!isFullScreen) {
                         NoteeTheme(
                             themeMode = appearance.themeMode,
@@ -233,6 +254,18 @@ fun main(args: Array<String>) {
                                 isAlwaysOnTop = alwaysOnTop,
                                 onTogglePin = {
                                     scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
+                                },
+                                leftContent = {
+                                    if (isPaneMaximized) {
+                                        Spacer(Modifier.width(76.dp))
+                                        HoverablePaneNoteHeader(
+                                            noteTitle = macNoteTitle,
+                                            canNavigateNotes = macCanNavigateNotes,
+                                            onPreviousNoteClick = { headerController.moveCurrentNoteBy(-1) },
+                                            onNextNoteClick = { headerController.moveCurrentNoteBy(1) },
+                                            onRenameNote = headerController::renameCurrentNote,
+                                        )
+                                    }
                                 },
                                 beforePin = {
                                     // The band is outside the app's screen: it asks the same queue of conflicts
