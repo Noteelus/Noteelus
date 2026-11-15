@@ -880,6 +880,10 @@
     <string name="import_lost_drawings">dessins et objets</string>
     <string name="import_lost_links">liens</string>
     <string name="import_lost_nested_tables">tableaux dans des tableaux</string>
+    <string name="import_lost_pages_no_text">pages sans texte lisible</string>
+    <string name="import_lost_text_not_read">pages dont le texte n'a pas pu être lu</string>
+    <string name="import_lost_annotations">annotations et champs de formulaire</string>
+    <string name="import_lost_tables_flattened">tableaux, lus ligne par ligne</string>
     <string name="import_lost_cut_short">la fin du document, trop long</string>
     <string name="sealed_export_readme">Ce dossier est le conteneur chiffré « %1$s » de Noteelus, tel qu'il est gardé : ses notes, ses dossiers et ses fichiers y restent chiffrés. Seul Noteelus les rouvre, avec son mot de passe ou sa clé de secours.</string>
     <!-- What a screen reader says of an icon that has no words beside it -->

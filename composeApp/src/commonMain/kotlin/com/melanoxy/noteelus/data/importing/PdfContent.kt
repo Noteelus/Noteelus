@@ -181,6 +181,7 @@ private class PdfPageInterpreter(
     var linksNotKept = 0
     var contentUnreadable = 0
     var cutShort = false
+    private var hardTextLimitHit = false
 
     fun extractAnnotations() {
         val annotsArr = structure.resolve(node.pageDict.entries["Annots"]) as? PdfObj.Array ?: return
@@ -254,7 +255,8 @@ private class PdfPageInterpreter(
         val tok = PdfTokenizer(streamBytes, work = pageWork)
         val operands = ArrayList<PdfObj>(16)
 
-        while (!pageWork.exhausted && !cutShort) {
+        // Keep reading after skipped forms or capped images/annotations; stop only on work or text hard caps.
+        while (!pageWork.exhausted && !hardTextLimitHit) {
             tok.skipWhitespaceAndComments()
             if (tok.pos >= tok.end) break
 
@@ -488,6 +490,7 @@ private class PdfPageInterpreter(
     private fun showSingleString(strBytes: ByteArray) {
         if (pieces.size >= MAX_PAGE_PIECES || emittedTextBytes >= maxTextBytes) {
             cutShort = true
+            hardTextLimitHit = true
             return
         }
         val font = gs.font
@@ -565,6 +568,7 @@ private class PdfPageInterpreter(
         for (item in arr.items) {
             if (pieces.size >= MAX_PAGE_PIECES || emittedTextBytes >= maxTextBytes) {
                 cutShort = true
+                hardTextLimitHit = true
                 break
             }
             when (item) {
@@ -626,6 +630,7 @@ private class PdfPageInterpreter(
     ) {
         if (pieces.size >= MAX_PAGE_PIECES || emittedTextBytes + text.length > maxTextBytes) {
             cutShort = true
+            hardTextLimitHit = true
             return
         }
         emittedTextBytes += text.length.toLong()

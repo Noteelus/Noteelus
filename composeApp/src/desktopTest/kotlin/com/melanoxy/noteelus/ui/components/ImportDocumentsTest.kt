@@ -110,6 +110,10 @@ class ImportDocumentsTest {
         ImportLoss.Drawings -> "dessins et objets"
         ImportLoss.LinksNotKept -> "liens"
         ImportLoss.NestedTables -> "tableaux dans des tableaux"
+        ImportLoss.PagesWithoutText -> "pages sans texte lisible"
+        ImportLoss.TextNotRead -> "pages dont le texte n'a pas pu être lu"
+        ImportLoss.Annotations -> "annotations et champs de formulaire"
+        ImportLoss.TablesFlattened -> "tableaux, lus ligne par ligne"
         ImportLoss.CutShort -> "la fin du document, trop long"
     }
 
