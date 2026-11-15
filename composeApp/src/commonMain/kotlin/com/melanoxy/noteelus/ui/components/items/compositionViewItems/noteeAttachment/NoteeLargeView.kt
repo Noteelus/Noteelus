@@ -19,10 +19,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,12 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,7 +45,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -71,10 +62,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -124,6 +112,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
@@ -141,23 +130,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// The two looks of the large view, drawn for the owner to choose between
-// (docs/design/pictures-large.md, « The two looks of 15 November »):
-// Stage: the picture alone on the theme's backdrop, its legend and « 2 / 7 » in one calm line under
-//   it; with a mouse, the close button and the arrows go once the pointer rests and come back as it moves
-// Strip: the same stage over a strip of the note's pictures, gifs and videos, to jump between them;
-//   the strip holds « 2 / 7 » and its controls stay
-internal enum class NoteeLargeLook { Stage, Strip }
-
-// The look shown: the one switch between the two
-internal var noteeLargeLook = NoteeLargeLook.Stage
-
 // How far a picture zooms past the larger of its fit and its 100 %
 private const val MAX_ZOOM_PAST = 4f
 
 // A small picture grows to fill the stage only so far: a pixel of the file is never wider than this
 // many dp, past which it is a blur
-private const val MAX_FIT_DP_PER_PIXEL = 2f
+private const val MAX_FIT_DP_PER_PIXEL = 1.5f
 
 // A finger's swipe that goes to the next one, or down that closes, past this
 private val SwipeReach = 72.dp
@@ -165,6 +143,13 @@ private val SwipeReach = 72.dp
 // The picture's corners, the pane's own; its shadow
 private val FrameRadius = CornerShapeInSize
 private val FrameElevation = 14.dp
+
+// The line under the picture: how far under it, between the legend and « 2 / 7 » at its end, and
+// between the legend and « 2 / 7 » under it. A stage narrower than this is a phone's
+private val LineTop = 14.dp
+private val LineGap = 14.dp
+private val LinesGap = 4.dp
+private val NarrowStage = 480.dp
 
 // A video's bar under its picture, and the gap between them
 private val VideoBarHeight = 40.dp
@@ -175,25 +160,22 @@ private val ArrowSize = 40.dp
 private val CloseSize = 36.dp
 private val ControlInset = 18.dp
 
-// The strip of the Strip look
-private val StripThumb = 48.dp
-private val StripPadding = 8.dp
-private val StripGap = 6.dp
-private val StripBottom = 16.dp
-private val StripRadius = 14.dp
-private val StripFade = 28.dp
-
 // It comes and goes in a short fade, the picture growing a little; one picture follows another in a
-// shorter one. The pointer at rest this long, the Stage look's controls go
+// shorter one. The pointer at rest this long, the round controls go
 private const val COME_MILLIS = 180
 private const val GO_MILLIS = 130
 private const val NEXT_MILLIS = 150
 private const val REST_MILLIS = 2600L
 
+// A video played the moment before the view goes to the next one is paused if its playing shows within this
+private const val LEFT_PLAYING_MILLIS = 600L
+
 // The large view of the one the viewer shows, over the whole window: nothing is composed while it is
-// closed. Its backdrop is the theme's own (light in the light theme, dark in the dark one). Esc, Back,
-// a click beside the picture or the close button close it; ← and →, the arrows, the strip or a
-// finger's swipe go through the note's pictures, gifs and videos. A video it leaves is paused
+// closed. The look is the owner's choice of 15 November (docs/design/pictures-large.md, « The look of
+// 15 November »): the picture alone on the theme's backdrop, its legend and « 2 / 7 » in one calm
+// line under it; with a mouse the close button and the arrows go once the pointer rests and come
+// back as it moves. Esc, Back, a click beside the picture or the close button close it; ← and →, the
+// arrows or a finger's swipe go through the note's pictures, gifs and videos. A video it leaves is paused
 @Composable
 internal fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
     val entry = viewer.shownEntry ?: return
@@ -273,7 +255,6 @@ private class NoteeLargePlace {
 @Composable
 private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, at: Int, isTouch: Boolean) {
     val colors = Notee.colors
-    val look = noteeLargeLook
     val focus = remember { FocusRequester() }
     val count = viewer.entries.size
     val label = stringResource(Res.string.composition_large_view)
@@ -307,12 +288,12 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     }
     val go: (Int) -> Unit = { by -> if (!isLeaving) viewer.go(by) }
 
-    // The Stage look's controls go once the pointer rests, unless it rests on one of them, and come
+    // The round controls go once the pointer rests, unless it rests on one of them, and come
     // back as it moves or as a key goes to the next one. A finger has no pointer: its close button stays
     var awake by remember { mutableIntStateOf(0) }
     var overControls by remember { mutableIntStateOf(0) }
     var isAtRest by remember { mutableStateOf(false) }
-    val rests = look == NoteeLargeLook.Stage && !isTouch
+    val rests = !isTouch
     // Read as a flow, not in the composition: a pointer that moves composes nothing here
     LaunchedEffect(rests) {
         snapshotFlow { awake to (overControls > 0) }.collectLatest { (_, isOver) ->
@@ -336,20 +317,23 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         val left = entry
         onDispose {
             if (left.kind == NoteeLargeKind.Video) {
-                val playing = left.uiState.playback.value?.takeIf { it.path == left.file.path && it.isPlaying }
-                if (playing != null) left.uiState.onPlayOrPause(left.file)
+                val isPlaying = left.uiState.playback.value?.let { it.path == left.file.path && it.isPlaying } == true
+                if (isPlaying) left.uiState.onPlayOrPause(left.file) else scope.launch {
+                    // Started the moment before it was left for the next one, its playing may not be
+                    // known yet: it is paused as soon as it is. Closed, the view has no such moment
+                    val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) { left.uiState.playback.first { it?.path == left.file.path && it.isPlaying } }
+                    if (late != null) left.uiState.onPlayOrPause(left.file)
+                }
             }
         }
     }
 
-    val hasStrip = look == NoteeLargeLook.Strip && count > 1
-    val stripHeight = StripThumb + StripPadding * 2
-    val margins = remember(isTouch, hasStrip) {
+    val margins = remember(isTouch) {
         StageMargins(
             side = if (isTouch) 12.dp else ArrowSize + ControlInset * 2,
             // A finger's close button has a band of its own at the top; a mouse's stands in the side margin
             top = if (isTouch) 56.dp else 28.dp,
-            bottom = if (hasStrip) StripBottom + stripHeight + 12.dp else if (isTouch) 20.dp else 24.dp,
+            bottom = if (isTouch) 20.dp else 24.dp,
         )
     }
 
@@ -401,7 +385,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             key(entry.itemKey, entry.index) {
                 NoteeLargeStage(
                     entry, zoom, place, margins,
-                    counter = if (count > 1 && !hasStrip) "${at + 1} / $count" else null,
+                    counter = if (count > 1) "${at + 1} / $count" else null,
                     from = from,
                     coming = { coming.value },
                     onSwipe = go,
@@ -430,20 +414,15 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
                     .graphicsLayer { alpha = controlsAlpha },
                 onClick = leave,
             )
-            if (hasStrip) LargeStrip(
-                viewer, at, isTouch,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = StripBottom),
-            )
         }
     }
 }
 
 // The picture, gif or video as large as fits the stage, under it a video's bar and one line: its
-// legend, and « 2 / 7 » where no strip holds it; the whole in the middle of the window. A click
+// legend, then « 2 / 7 »; the whole in the middle of the window. A click
 // beside the picture closes; a double click on a picture or a gif goes from the fit to its 100 % and
 // back; the wheel and a pinch zoom, a drag moves it once zoomed; at the fit a finger's swipe goes to
 // the next one, or down closes
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoteeLargeStage(
     entry: NoteeLargeEntry,
@@ -617,14 +596,8 @@ private fun NoteeLargeStage(
             Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
                 if (isVideo) LargeVideoBar(entry, own, poster)
             }
-            // The one line under it: the legend, then where it is among the note's. A legend too
-            // long for the line takes two or three, and « 2 / 7 » goes under it
-            FlowRow(
-                modifier = Modifier.padding(top = 14.dp).graphicsLayer { alpha = underAlpha * arriving.value },
-                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
+            // Under it: the legend, and where it is among the note's. The stage lays them out
+            Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
                 if (file.alt.isNotBlank()) Text(
                     text = file.alt,
                     color = colors.text,
@@ -633,6 +606,8 @@ private fun NoteeLargeStage(
                     overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
                 )
+            }
+            Box(Modifier.graphicsLayer { alpha = underAlpha * arriving.value }) {
                 if (counter != null) LargeCounter(counter)
             }
         },
@@ -643,9 +618,21 @@ private fun NoteeLargeStage(
         val top = margins.top.roundToPx()
         val bottom = margins.bottom.roundToPx()
         val across = (stageWidth - side * 2).coerceAtLeast(1)
-        val under = measurables[2].measure(Constraints(maxWidth = min(across, 640.dp.roundToPx())))
+        // The line under the picture: the legend, then « 2 / 7 » at its end, the two in the middle.
+        // In a narrow window (a phone), and where the legend leaves it no room, « 2 / 7 » has a line
+        // of its own under the legend: on a phone it then stays where it is from one picture to the next
+        val lineMax = min(across, 640.dp.roundToPx())
+        val legendLine = measurables[2].measure(Constraints(maxWidth = lineMax))
+        val counterLine = measurables[3].measure(Constraints(maxWidth = lineMax))
+        val hasBoth = legendLine.height > 0 && counterLine.height > 0
+        val lineGap = LineGap.roundToPx()
+        val isOneLine = hasBoth && across >= NarrowStage.roundToPx() &&
+            legendLine.height < counterLine.height * 2 && legendLine.width + lineGap + counterLine.width <= lineMax
+        val linesGap = if (hasBoth && !isOneLine) LinesGap.roundToPx() else 0
+        val lineHeight = if (isOneLine) max(legendLine.height, counterLine.height) else legendLine.height + linesGap + counterLine.height
+        val underHeight = if (lineHeight > 0) LineTop.roundToPx() + lineHeight else 0
         val barRoom = if (isVideo) VideoBarGap.roundToPx() + VideoBarHeight.roundToPx() else 0
-        val room = Size(across.toFloat(), (stageHeight - top - bottom - barRoom - under.height).coerceAtLeast(1).toFloat())
+        val room = Size(across.toFloat(), (stageHeight - top - bottom - barRoom - underHeight).coerceAtLeast(1).toFloat())
         // As large as fits, at its own proportions; a small picture no larger than reads well
         var fitWidth = min(room.width, room.height * ratio)
         if (!isVideo && zoom.sourceWidth > 0f) fitWidth = min(fitWidth, zoom.sourceWidth * MAX_FIT_DP_PER_PIXEL * density.density)
@@ -656,7 +643,7 @@ private fun NoteeLargeStage(
         val bar = measurables[1].measure(if (isVideo) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
         // The picture and what is under it, as one, in the middle of the window; between the top
         // margin and the bottom one when they are too tall for that
-        val tall = height + barRoom + under.height
+        val tall = height + barRoom + underHeight
         val y = ((stageHeight - tall) / 2).coerceAtMost(stageHeight - bottom - tall).coerceAtLeast(top)
         val x = (stageWidth - width) / 2
         zoom.box = Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
@@ -665,13 +652,21 @@ private fun NoteeLargeStage(
         layout(stageWidth, stageHeight) {
             picture.place(x, y)
             if (isVideo) bar.place((stageWidth - bar.width) / 2, y + height + VideoBarGap.roundToPx())
-            under.place((stageWidth - under.width) / 2, y + height + barRoom)
+            val lineY = y + height + barRoom + LineTop.roundToPx()
+            if (isOneLine) {
+                val lineX = (stageWidth - legendLine.width - lineGap - counterLine.width) / 2
+                legendLine.place(lineX, lineY + (lineHeight - legendLine.height) / 2)
+                counterLine.place(lineX + legendLine.width + lineGap, lineY + (lineHeight - counterLine.height) / 2)
+            } else {
+                legendLine.place((stageWidth - legendLine.width) / 2, lineY)
+                counterLine.place((stageWidth - counterLine.width) / 2, lineY + legendLine.height + linesGap)
+            }
         }
     }
 }
 
 // Between the stage's edges and the picture: at the sides, for the arrows, at the top, for a
-// finger's close button, and at the bottom, for the strip
+// finger's close button, and at the bottom
 internal class StageMargins(val side: Dp, val top: Dp, val bottom: Dp)
 
 // « 2 / 7 », in the muted colour, its digits as wide as each other so that it does not move as they change
@@ -833,94 +828,6 @@ private fun LargeButton(
                     }, sign, style = stroke)
                 }
             }
-        }
-    }
-}
-
-// The Strip look's strip, at the bottom of the window: « 2 / 7 », then the note's pictures, gifs and
-// videos in their order, each a small square; the one shown is ringed in the accent, the others
-// stand back until the pointer is over them; a click or a tap goes to it. A strip longer than the
-// window scrolls, the one shown kept in its middle
-@Composable
-private fun LargeStrip(viewer: NoteeLargeViewer, at: Int, isTouch: Boolean, modifier: Modifier = Modifier) {
-    val colors = Notee.colors
-    val entries = viewer.entries
-    val shape = RoundedCornerShape(StripRadius)
-    val list = rememberLazyListState()
-    val thumb = with(LocalDensity.current) { StripThumb.roundToPx() }
-    LaunchedEffect(at) {
-        val across = list.layoutInfo.viewportSize.width
-        if (across <= 0) return@LaunchedEffect
-        val offset = -(across - thumb) / 2
-        withTimeoutOrNull(400L) { list.animateScrollToItem(at, offset) }
-        list.scrollToItem(at, offset)
-    }
-    Row(
-        modifier.shadow(DefaultElevation * 2, shape).background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape)
-            // A press on the strip is the strip's: between two of its squares it closes nothing
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
-            .padding(StripPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.padding(start = 6.dp, end = 12.dp)) { LargeCounter("${at + 1} / ${entries.size}") }
-        Box(Modifier.padding(end = StripPadding).width(1.dp).height(StripThumb - 16.dp).background(colors.borderSoft))
-        val fade = with(LocalDensity.current) { StripFade.toPx() }
-        LazyRow(
-            state = list,
-            horizontalArrangement = Arrangement.spacedBy(StripGap),
-            modifier = Modifier.widthIn(max = 720.dp)
-                // Its squares fade into the card at the side where there are more of them
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    if (list.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), size = Size(fade, size.height), blendMode = BlendMode.DstIn)
-                    if (list.canScrollForward) drawRect(
-                        Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width),
-                        topLeft = Offset(size.width - fade, 0f), size = Size(fade, size.height), blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
-            itemsIndexed(entries, key = { _, entry -> entry.itemKey + "/" + entry.index }) { index, entry ->
-                LargeStripThumb(entry, index, entries.size, isShown = index == at, isTouch = isTouch) { viewer.open(entry.itemKey, entry.index) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LargeStripThumb(entry: NoteeLargeEntry, index: Int, count: Int, isShown: Boolean, isTouch: Boolean, onClick: () -> Unit) {
-    val colors = Notee.colors
-    val interactions = remember { MutableInteractionSource() }
-    val isHovered by interactions.collectIsHoveredAsState()
-    val isPressed by interactions.collectIsPressedAsState()
-    val alpha by animateFloatAsState(if (isShown || isHovered || isPressed) 1f else 0.55f, tween(120))
-    val inset by animateFloatAsState(if (isShown) 3.5f else if (isPressed) 1.5f else 0f, tween(120))
-    val ring by animateColorAsState(if (isShown) colors.accent else Color.Transparent, tween(120))
-    val outer = RoundedCornerShape(CornerShapeInSize)
-    val file = entry.file
-    val label = file.alt.ifBlank { "${index + 1} / $count" }
-    Box(
-        Modifier.size(StripThumb).pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
-            .border(2.dp, ring, outer)
-            .padding(inset.dp)
-            .graphicsLayer { this.alpha = alpha }
-            .clip(RoundedCornerShape((CornerShapeInSize.value - inset).coerceAtLeast(2f).dp))
-            .background(colors.insetBg),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (entry.kind == NoteeLargeKind.Video) {
-            val poster by produceState<VideoPoster?>(null, file.path) { value = entry.uiState.posterOf(file, 320) }
-            Box(Modifier.fillMaxSize().background(Color.Black))
-            poster?.picture?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            Box(Modifier.size(20.dp).background(colors.cardBg.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.icon, modifier = Modifier.size(14.dp))
-            }
-        } else {
-            val whole = remember(file.look.rotation) { NoteePictureLook(rotation = file.look.rotation) }
-            // A gif holds still in the strip: it plays above, once it is the one shown
-            NoteePicture(path = file.path, look = whole, fill = true, modifier = Modifier.fillMaxSize(), animates = false, placeholderColor = Color.Transparent)
         }
     }
 }
