@@ -230,7 +230,8 @@ class NoteeShownEditStylesTest {
         assertEquals("**axb**", change("**ab**", 1, 1, "x"))
         assertEquals("un *mots* ici", change("un *mot* ici", 6, 6, "s"))
         assertEquals(":hl[clés] b", change(":hl[clé] b", 3, 3, "s"))
-        assertEquals("[sites](https://x.fr) ok", change("[site](https://x.fr) ok", 4, 4, "s"))
+        assertEquals("[site](https://x.fr)s ok", change("[site](https://x.fr) ok", 4, 4, "s"))
+        assertEquals("[sites](https://x.fr) ok", change("[site](https://x.fr) ok", 3, 4, "es"))
         assertEquals("``a`b``", change("`ab`", 1, 1, "`"))
     }
 

@@ -4,8 +4,11 @@ import androidx.compose.runtime.collectAsState
 import noteelus.composeapp.generated.resources.footer_lines
 import noteelus.composeapp.generated.resources.footer_characters
 import noteelus.composeapp.generated.resources.footer_words
+import noteelus.composeapp.generated.resources.two_pane_unfold_composition
+import noteelus.composeapp.generated.resources.two_pane_unfold_editor
 import noteelus.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -58,6 +61,7 @@ import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -111,9 +115,11 @@ internal fun TwoPaneLayout(
 ) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
+    val isFirstScreenToFold by twoPaneLayoutUiState.isFirstScreenToFoldStateFlow.collectAsStateWithLifecycle()
     val isSecondScreenToFold by twoPaneLayoutUiState.isSecondScreenToFoldStateFlow.collectAsStateWithLifecycle()
 
-    val hideSecondScreen = isSecondScreenToFold || isOnMinimalist
+    val hideFirstScreen = isFirstScreenToFold && !isOnMinimalist
+    val hideSecondScreen = !hideFirstScreen && (isSecondScreenToFold || isOnMinimalist)
 
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -134,28 +140,33 @@ internal fun TwoPaneLayout(
     )
 
     // Where the bar goes: the place the user left it at, which App may read after the first frame.
-    // The pane slides in from the right edge when it shows, as at launch; a new kept place moves the
+    // The pane slides in from the edge it was hidden at, as at launch; a new kept place moves the
     // bar from where it is
     val keptSplit by remember(twoPaneLayoutUiState) {
         twoPaneLayoutUiState.splitPositionStateFlow ?: MutableStateFlow(twoPaneLayoutUiState.splitPosition)
     }.collectAsState()
-    val wasHidden = remember { booleanArrayOf(true) }
-    LaunchedEffect(hideSecondScreen, keptSplit) {
+    val hiddenFrom = remember { mutableStateOf<Float?>(if (hideFirstScreen) 0f else 1f) }
+    LaunchedEffect(hideFirstScreen, hideSecondScreen, keptSplit) {
 
-        if (hideSecondScreen) {
-            splitPaneState.positionPercentage = 1f
-            wasHidden[0] = true
+        when {
+            hideFirstScreen -> {
+                splitPaneState.positionPercentage = 0f
+                hiddenFrom.value = 0f
+            }
+            hideSecondScreen -> {
+                splitPaneState.positionPercentage = 1f
+                hiddenFrom.value = 1f
+            }
+            else -> {
+                val animator = Animatable(hiddenFrom.value ?: splitPaneState.positionPercentage)
+                hiddenFrom.value = null
 
-        } else {
-
-            val animator = Animatable(if (wasHidden[0]) 1f else splitPaneState.positionPercentage)
-            wasHidden[0] = false
-
-            animator.animateTo(
-                targetValue = keptSplit,
-                animationSpec = tween(300)
-            ) {
-                splitPaneState.positionPercentage = this.value
+                animator.animateTo(
+                    targetValue = keptSplit,
+                    animationSpec = tween(300)
+                ) {
+                    splitPaneState.positionPercentage = this.value
+                }
             }
         }
 
@@ -206,12 +217,12 @@ internal fun TwoPaneLayout(
                 splitPaneState = splitPaneState
             ) {
 
-                first(twoPaneLayoutUiState.paneMinSize) {
-                    firstContent()
+                first(if (hideFirstScreen) 0.dp else twoPaneLayoutUiState.paneMinSize) {
+                    if (!hideFirstScreen) firstContent()
                 }
 
-                second(if (isSecondScreenToFold || isOnMinimalist) 0.dp else twoPaneLayoutUiState.paneMinSize) {
-                    if (!isSecondScreenToFold) secondContent()
+                second(if (hideSecondScreen) 0.dp else twoPaneLayoutUiState.paneMinSize) {
+                    if (!isSecondScreenToFold || isFirstScreenToFold) secondContent()
                 }
                 if (!isOnMinimalist) splitter {
 
@@ -226,7 +237,7 @@ internal fun TwoPaneLayout(
                         alignment = SplitterHandleAlignment.ABOVE
                     ) {
 
-                        if (!isSecondScreenToFold) {
+                        if (!hideFirstScreen && !hideSecondScreen) {
 
                             BoxWithConstraints(
                                 modifier = Modifier.width(14.dp).fillMaxHeight()
@@ -300,18 +311,24 @@ internal fun TwoPaneLayout(
                             }
 
                         } else {
-
+                            val isEditorHidden = hideFirstScreen
                             Box(
                                 Modifier
                                     .padding(vertical = BigPadding * 4)
                                     .background(
                                         Color.Transparent,
-                                        RoundedCornerShape(
-                                        topStart = CornerShapeInSize,
-                                        bottomStart = CornerShapeInSize,
-                                        topEnd = 0.dp,
-                                        bottomEnd = 0.dp
-                                    ))
+                                        if (isEditorHidden) RoundedCornerShape(
+                                            topStart = 0.dp,
+                                            bottomStart = 0.dp,
+                                            topEnd = CornerShapeInSize,
+                                            bottomEnd = CornerShapeInSize,
+                                        ) else RoundedCornerShape(
+                                            topStart = CornerShapeInSize,
+                                            bottomStart = CornerShapeInSize,
+                                            topEnd = 0.dp,
+                                            bottomEnd = 0.dp,
+                                        )
+                                    )
                                     .wrapContentWidth()
                                     .fillMaxHeight()
 
@@ -321,14 +338,19 @@ internal fun TwoPaneLayout(
                                     modifier = Modifier
                                         .size(SmallIconSize)
                                         .pointerHoverIcon(PointerIcon.Hand)
-                                        //.clickable{ twoPaneLayoutUiState.onUnFoldSecondScreen() }
                                         .padding(SmallPadding)
                                         .aspectRatio(1f)
                                         .align(Alignment.Center),
-                                    imageVector = NoteeIconPack.CaretLeft,
+                                    imageVector = if (isEditorHidden) NoteeIconPack.CaretRight else NoteeIconPack.CaretLeft,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     accentColor = MaterialTheme.colorScheme.primary,
-                                    onClick = { twoPaneLayoutUiState.onUnFoldSecondScreen() }
+                                    contentDescription = stringResource(
+                                        if (isEditorHidden) Res.string.two_pane_unfold_editor else Res.string.two_pane_unfold_composition
+                                    ),
+                                    onClick = {
+                                        if (isEditorHidden) twoPaneLayoutUiState.onUnFoldFirstScreen()
+                                        else twoPaneLayoutUiState.onUnFoldSecondScreen()
+                                    }
                                 )
 
                             }

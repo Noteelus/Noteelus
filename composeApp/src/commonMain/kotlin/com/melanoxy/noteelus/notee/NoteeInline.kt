@@ -435,6 +435,7 @@ private class NoteeLineReader(
                     readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink = false)
                 }
                 map?.style(at, construct.labelFrom, construct.labelTo, construct.end)
+                map?.linkEnd(shown.length, construct.end)
             }
             is Construct.Directive -> {
                 // One Notee 1 does not know shows its label, as one of a newer version of Notee

@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
@@ -33,6 +34,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
+import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -568,6 +572,45 @@ class ExplorerContainerTest {
             app.waitUntil("typed text reached the field") { screen.focusedFieldText == "Voyages" }
             screen.pressKey(Key.Enter)
             app.waitUntil("Enter creates the container") { liveContainers().any { it.name == "Voyages" } }
+        }
+    }
+
+    @Test
+    fun tabBarPlusCreatesANoteDirectlyInTheOpenNotesContainer() = runBlocking {
+        val myNotes = container("MyNotes")
+        noteIn(NotePlace.Container(myNotes.id), "Favoris web")
+        val idea = noteIn(NotePlace.Container(myNotes.id), "Idea Noteelus")
+        val newNoteLabel = getString(Res.string.action_item_new_note)
+
+        TestScene(1000, 700) { NoteeTheme { App(AppConfiguration(1000.dp, 700.dp)) } }.use { screen ->
+            app.waitUntil("App listens to events") { app.noteeManager.isListenedTo }
+            app.ui { app.noteeManager.setLayoutMode(LayoutMode.Advanced) }
+            repository.noteEditorSession.openNote(idea.id)
+            app.settle()
+            app.waitUntil("tab shows open container note", 2_000) {
+                screen.boundsOf(text("Idea Noteelus")) != null
+            }
+
+            app.noteeManager.snackbars.clear()
+            val tabBounds = checkNotNull(screen.boundsOf(text("Idea Noteelus")))
+            screen.hoverAt(tabBounds.right + 28f, tabBounds.center.y)
+            app.waitUntil("tab bar + button appears", 2_000) {
+                screen.boundsOf(described(newNoteLabel)) != null
+            }
+            screen.clickOn(described(newNoteLabel))
+
+            app.waitUntil("new note is created inside MyNotes", 2_000) {
+                val notesInContainer = repository.getNotesTreeFlow().first()
+                    .containers.single { it.container.id == myNotes.id }
+                    .notes
+                notesInContainer.size == 3
+            }
+            val notesInContainer = repository.getNotesTreeFlow().first()
+                .containers.single { it.container.id == myNotes.id }
+                .notes
+            assertEquals(3, notesInContainer.size)
+            assertTrue(notesInContainer.all { it.containerId == myNotes.id && it.folderId == null })
+            assertTrue(snackbars().isEmpty(), "Expected no error snackbar, got ${snackbars()}")
         }
     }
 }

@@ -743,6 +743,9 @@
 <!-- TAB BAR -->
     <string name="tab_bar_to_minimal">Switch to minimal</string>
     <string name="tab_bar_to_advanced">Switch to advanced</string>
+    <string name="tab_bar_collapse_editor">Collapse editor</string>
+    <string name="two_pane_unfold_editor">Show editor</string>
+    <string name="two_pane_unfold_composition">Show rendered view</string>
 
 <!-- TAB BAR: PREVIOUS AND NEXT NOTE -->
     <string name="tab_bar_previous_note">Previous note</string>

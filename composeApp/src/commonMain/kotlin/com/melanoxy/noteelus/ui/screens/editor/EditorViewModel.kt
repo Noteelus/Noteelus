@@ -1067,6 +1067,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (additionalTabAction) {
             is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> noteeManager.toggleIsOnMinimalistVersion()
+            is AdditionalTabAction.OnFoldEditorClicked -> noteeManager.toggleIsFirstScreenToFold()
             is AdditionalTabAction.OnNextNoteClicked -> moveCurrentIndexNoteBy(1)
             is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexNoteBy(-1)
             is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()
@@ -1077,12 +1078,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun createNewNoteInCurrentFolder() {
 
-        val selectedFolderId = editorStateFlow.value.folderId
+        val place = editorStateFlow.value.place
 
-        if (selectedFolderId != null) {
+        if (place != null) {
 
             viewModelScope.launch {
-                noteRepository.createNewNote(selectedFolderId)
+                noteRepository.createNewNote(place)
             }
 
         } else {

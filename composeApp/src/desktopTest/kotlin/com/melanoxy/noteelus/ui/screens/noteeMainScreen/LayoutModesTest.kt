@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_title
+import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
+import noteelus.composeapp.generated.resources.two_pane_unfold_editor
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.getString
@@ -187,6 +189,63 @@ class LayoutModesTest {
         assertEquals(0.35f, splitShownBy(again), 0.03f, "the split did not come back where it was left")
     }
 
+    @Test
+    fun collapsingTheEditorLetsThePaneTakeItsPlaceAndUnfoldsBack() = runBlocking {
+        val scene = launchOnTheNote(width = wideScene)
+        scene.waitForTheScreenOf(LayoutMode.Advanced)
+        showTheAnimationsToTheEnd()
+
+        scene.clickOn(withDescription("Ouvrir ou fermer l'explorateur"))
+        app.waitUntil("explorer opens", 1_000) { keptLayout().isExplorerOpen }
+        showTheAnimationsToTheEnd()
+        assertTrue(scene.showsTheExplorer())
+
+        val collapseEditor = getString(Res.string.tab_bar_collapse_editor)
+        val unfoldEditor = getString(Res.string.two_pane_unfold_editor)
+        val collapsePane = getString(Res.string.window_control_button_collapse_composition_screen)
+
+        // Clicking `<` in the tab bar folds the Editor so the Pretty view takes its space, keeping the Explorer
+        scene.clickOn(withDescription(collapseEditor))
+        app.waitUntil("editor is folded and kept", 2_000) {
+            keptLayout().isEditorFolded && !keptLayout().isPaneFolded && !scene.showsTheEditor()
+        }
+        showTheAnimationsToTheEnd()
+        assertFalse(scene.showsTheEditor())
+        assertTrue(scene.showsThePane())
+        assertTrue(scene.showsTheExplorer())
+
+        // Clicking `>` on the left edge unfolds the Editor back alongside the Pretty view
+        scene.clickOn(withDescription(unfoldEditor))
+        app.waitUntil("editor unfolds", 2_000) { !keptLayout().isEditorFolded && scene.showsTheEditor() }
+        showTheAnimationsToTheEnd()
+        assertTrue(scene.showsTheEditor())
+        assertTrue(scene.showsThePane())
+
+        // Mutual exclusion: folding the Pretty view first and then pressing `<` switches the fold to Editor
+        scene.clickOn(withDescription(collapsePane))
+        app.waitUntil("pane is folded", 2_000) { keptLayout().isPaneFolded && !scene.showsThePane() }
+        showTheAnimationsToTheEnd()
+        scene.clickOn(withDescription(collapseEditor))
+        app.waitUntil("editor fold takes over from pane fold", 2_000) {
+            keptLayout().isEditorFolded && !keptLayout().isPaneFolded && !scene.showsTheEditor() && scene.showsThePane()
+        }
+
+        // Relaunching with kept isEditorFolded restores the folded Editor cleanly
+        val kept = keptLayout()
+        screen!!.close().also { screen = null }
+        app.close()
+        app = EditorTestApp()
+        keep(LayoutMode.Advanced, kept)
+        val again = launchOnTheNote(width = wideScene)
+        app.waitUntil("folded editor is restored with pane and unfold button", 2_000) {
+            again.showsThePane() && !again.showsTheEditor() && again.has(withDescription(unfoldEditor))
+        }
+        showTheAnimationsToTheEnd()
+        assertFalse(again.showsTheEditor(), "editor should remain folded across relaunch")
+        assertTrue(again.showsThePane(), "pane should remain visible across relaunch")
+        assertTrue(again.showsTheExplorer(), "explorer should remain visible across relaunch")
+    }
+
     private val wideScene = 1400
 
     private val splitterHandle = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.TestTag) == "two_pane_splitter_handle" }
@@ -254,10 +313,11 @@ class LayoutModesTest {
     @Test
     fun noControlWasAddedToTheTabBarNorToThePane() = runBlocking {
         val scene = launchOnTheNote()
+        val collapseEditor = getString(Res.string.tab_bar_collapse_editor)
         val fold = getString(Res.string.window_control_button_collapse_composition_screen)
         val alone = getString(Res.string.window_control_button_maximize_minimize_composition_screen)
         val before = mapOf(
-            LayoutMode.Advanced to listOf("Agrandir ou réduire", fold, alone),
+            LayoutMode.Advanced to listOf(collapseEditor, "Agrandir ou réduire", fold, alone),
             LayoutMode.Minimal to listOf("Agrandir ou réduire"),
             LayoutMode.Rendered to listOf(alone),
         )

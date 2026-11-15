@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // The settings of this device, in the preferences row the app already keeps
 class UserPreferencesRepositoryTest {
@@ -108,6 +109,24 @@ class UserPreferencesRepositoryTest {
             assertEquals(DesktopLayout(), DesktopLayout.decode("split=NaN;explorer=true;folded=yes;window2=1,2,3,4,5", opening))
             assertEquals(DesktopLayout(), DesktopLayout.decode("\u0000\n=;===;window1==,,,", opening))
         }
+    }
+
+    @Test
+    fun editorFoldedLayoutRoundTripsAndYieldsToPaneFold() = runTest {
+        val folded = DesktopLayout(splitPosition = 0.45f, isExplorerOpen = true, isEditorFolded = true)
+        val encoded = folded.encode()
+        assertTrue(encoded.contains("editorFolded=1"))
+        assertEquals(folded, DesktopLayout.decode(encoded, LayoutMode.Advanced))
+
+        val both = DesktopLayout(splitPosition = 0.45f, isPaneFolded = true, isEditorFolded = true)
+        assertEquals(
+            DesktopLayout(splitPosition = 0.45f, isPaneFolded = true, isEditorFolded = false),
+            DesktopLayout.decode(both.encode(), LayoutMode.Advanced),
+        )
+        assertEquals(
+            DesktopLayout(isPaneFolded = true, isEditorFolded = false),
+            DesktopLayout.decode("editorFolded=1;folded=1", LayoutMode.Advanced),
+        )
     }
 
     private suspend fun rawColumn(name: String): String? {

@@ -325,6 +325,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     val twoPaneLayoutUiState = TwoPaneLayoutUiState(
         splitPosition = DEFAULT_SPLIT_POSITION,
         isOnMinimalistVersionStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
+        isFirstScreenToFoldStateFlow = noteeManager.isFirstScreenToFoldStateFlow,
+        onUnFoldFirstScreen = { noteeManager.setFirstScreenToFold(false) },
         isSecondScreenToFoldStateFlow = noteeManager.isSecondScreenToFoldStateFlow,
         onUnFoldSecondScreen = { noteeManager.toggleIsSecondScreenToFold() },
         splitPositionStateFlow = noteeManager.splitPositionStateFlow,
@@ -1509,6 +1511,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // A phone shows one view at a time: the editor is the first
     fun showEditor() {
         indexTwoPaneViewMutableStateFlow.value = 0
+        noteeManager.setFirstScreenToFold(false)
     }
 
     private fun togglePane() {

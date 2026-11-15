@@ -34,11 +34,13 @@ data class DesktopLayout(
     val isExplorerOpen: Boolean = false,
     val isPaneFolded: Boolean = false,
     val window: WindowBounds? = null,
+    val isEditorFolded: Boolean = false,
 ) {
     fun encode(): String = buildList {
         add("split=${(splitPosition * 1000).roundToInt()}")
         add("explorer=${if (isExplorerOpen) 1 else 0}")
         add("folded=${if (isPaneFolded) 1 else 0}")
+        if (isEditorFolded && !isPaneFolded) add("editorFolded=1")
         window?.let { add("$WINDOW_KEY=${it.x},${it.y},${it.width},${it.height}") }
     }.joinToString(";")
 
@@ -67,6 +69,7 @@ data class DesktopLayout(
                 isPaneFolded = values["folded"] == "1",
                 window = listOf(openingIn, LayoutMode.Advanced, LayoutMode.Rendered, LayoutMode.Minimal)
                     .firstNotNullOfOrNull(::windowOf),
+                isEditorFolded = values["editorFolded"] == "1" && values["folded"] != "1",
             )
         }
 

@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import noteelus.composeapp.generated.resources.action_item_new_note
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
 import noteelus.composeapp.generated.resources.tab_bar_to_advanced
 import noteelus.composeapp.generated.resources.tab_bar_to_minimal
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -33,6 +34,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
@@ -100,6 +102,17 @@ fun AdditionalTabOptionContent(
         }
 
         if(platformIsDesktop()){
+
+            if (!isMinimal) {
+                NoteeIconButton(
+                    icon = NoteeIconPack.CaretLeft,
+                    onClick = { onAdditionalTabAction(AdditionalTabAction.OnFoldEditorClicked) },
+                    tooltip = Res.string.tab_bar_collapse_editor,
+                    size = DefaultBarSize,
+                    iconSize = 18.dp,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
 
             // The bars' icon button around the animation, which takes the click itself
             NoteeIconButtonBox(
