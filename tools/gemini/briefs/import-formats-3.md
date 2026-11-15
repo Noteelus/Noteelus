@@ -50,10 +50,12 @@ The two small fixes of the importing package that this brief used to open with (
   - an import whose place is not there (the folder deleted meanwhile, as `ImportTest.aFolderDeletedDuringTheImportGetsNothing`): nothing imported, and the message of today.
 - `ImportLostLineTest` (pure): the sentence for no loss (null), one kind, several kinds with counts, the order, both languages' templates through a fake `words`.
 - The readers' tests of parts 1 and 2 stay green.
-Run, one at a time, `./gradlew --offline :composeApp:desktopTest --tests "…"` for: your new tests, `--tests '*Import*'`, `--tests '*SelfTest*'` (the self-test class runs the checks in the test JVM if the repo has such a test: read how), `--tests '*StringResourcesTest'`. Never the whole suite.
+Run, one at a time, `./gradlew --offline :composeApp:desktopTest --tests "…"` for: your new tests, `--tests '*Import*'`, `--tests '*SelfTest*'` (the self-test class runs the checks in the test JVM if the repo has such a test: read how), `--tests '*StringResourcesTest'`, `--tests '*ContentDescriptionsTest'`. Never the whole suite.
 
 ## Files you may touch
 `ui/components/SharedComponentViewModel.kt`, new `ui/components/ImportedDocuments.kt`, the two `strings.xml`, `desktopMain/.../selftest/SelfTestChecks.kt` (and `SelfTestApp.kt` only if the check needs a helper), the tests named above, `data/importing/*` only to fix a bug a test of this part shows (say so). Do not touch `notee/NoteeShownEdit*.kt`, `NoteeTableEdits.kt`, `noteeAttachment/`, the gallery, the editor's table help or `EditorViewModel.kt`.
 
 ## Decisions to report
 Every choice the brief left open, the existing tests you changed and why, the ways in (drop, Android, iOS), what you could not do, the counts of your tests.
+
+Note: main moved after this brief was first written (the editor's table keys and the pane's key fixes); `SharedComponentViewModel.kt`, `SelfTestChecks.kt` and the strings are as they were for this work. Gemini's `tools/gemini/ref-import/` folder is gone: you do not need it.
