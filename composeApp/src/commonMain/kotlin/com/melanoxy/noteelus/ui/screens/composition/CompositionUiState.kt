@@ -62,6 +62,8 @@ data class CompositionUiState(
     // A click in the gap under the block aboveKey and over the block belowKey, either null at an
     // edge of the note: next to a picture, a line of its own there
     val onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> },
+    // Clicking the body of an open empty :::details section opens a focused paragraph inside it
+    val onOpenEmptyDetails: (detailsKey: String) -> Unit = {},
     // The text the pane was last built from, and where each item of the pane is in it, for the
     // editor and the pane to scroll together
     val builtTextStateFlow: StateFlow<PaneBuiltText?> = MutableStateFlow(null),
@@ -79,8 +81,8 @@ data class CompositionUiState(
     val onContainerLock: (listener: suspend () -> Unit) -> (() -> Unit) = { { } },
 )
 
-// An empty paragraph shown right after or right before the item anchorKey, not in the note yet
-class PlacedParagraph(val anchorKey: String, val after: Boolean, val item: CompositionItem.Text)
+// An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet
+class PlacedParagraph(val anchorKey: String, val after: Boolean, val item: CompositionItem.Text, val inside: Boolean = false)
 
 // A build of the pane: its note, its text, and the range of the text each item of the pane shows.
 // noteId: null for a draft. byHistory: the note was reached by Précédent or Suivant, and is shown where

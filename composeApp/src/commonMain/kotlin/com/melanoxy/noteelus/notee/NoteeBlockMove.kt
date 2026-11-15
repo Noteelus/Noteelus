@@ -88,6 +88,18 @@ fun noteeBlockInsertBeforeEdit(text: String, before: IntRange, block: String): P
     return edit to edit.start + edit.text.length - block.length - lineEndOf(text, edit.start).length * 2
 }
 
+/**
+ * Returns a zero-width insertion `(offset, insertedText, blockStart)` inside an empty [NoteeBlock.Container]
+ * immediately after its opener line, or `null` when the container is missing or non-empty.
+ */
+fun noteeBlockInsertInContainerEdit(text: String, container: IntRange, block: String): Triple<Int, String, Int>? {
+    val place = partAt(parseNoteeBlocks(text), container) as? NoteeBlock.Container ?: return null
+    if (place.blocks.any { it !is NoteeBlock.Blank }) return null
+    val at = lineEndAt(text, place.start)
+    val nl = lineEndOf(text, at)
+    return Triple(at, nl + block, at + nl.length)
+}
+
 // After the place: a blank line, then the lines. One more line end when the place had no blank line
 // under it, so that the lines never join what follows
 internal fun insertionAfter(text: String, place: NoteeBlock, lines: String): NoteeEdit {

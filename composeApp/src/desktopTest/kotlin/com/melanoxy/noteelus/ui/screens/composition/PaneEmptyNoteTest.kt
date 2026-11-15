@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -23,7 +25,6 @@ class PaneEmptyNoteTest {
 
     private val app = EditorTestApp()
     private val deviceLocale = Locale.getDefault()
-    private val hint = "Écrivez ici…"
 
     @BeforeTest
     fun french() = Locale.setDefault(Locale.FRANCE)
@@ -34,7 +35,8 @@ class PaneEmptyNoteTest {
         Locale.setDefault(deviceLocale)
     }
 
-    private fun TestScene.showsTheHint() = texts.any { it.first == hint }
+    private fun TestScene.hintBounds() = boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == PANE_EMPTY_HINT_TAG }
+    private fun TestScene.showsTheHint() = hintBounds() != null
 
     private fun pane(isTouch: Boolean, isAlone: Boolean) = TestScene {
         NoteeTheme {
@@ -54,7 +56,7 @@ class PaneEmptyNoteTest {
             app.waitUntil("the hint is shown", WAIT) { scene.showsTheHint() }
             assertTrue(scene.textFields.isEmpty(), "a field is open before the tap")
 
-            val at = scene.texts.first { it.first == hint }.second.center
+            val at = scene.hintBounds()!!.center
             scene.clickAt(at.x, at.y)
             app.waitUntil("the first paragraph is open", WAIT) { scene.textFields.isNotEmpty() }
             assertFalse(scene.showsTheHint(), "the hint stays over the paragraph that took its place")
