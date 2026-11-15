@@ -11,6 +11,11 @@
 #
 # The .apk is built first, whatever is asked for: the desktop app carries it to hand to a phone
 # (composeApp's phoneApkResource), so a desktop installer made before it would say it has none.
+#
+# Always bump the app version before each new build so installers and installed copies cannot be
+# confused: packageVersion in composeApp/build.gradle.kts, versionCode/versionName in
+# androidApp/build.gradle.kts, getAppVersion() in AppVersion.{desktop,android,ios}.kt, and
+# CFBundleShortVersionString/CFBundleVersion in iosApp/iosApp/Info.plist.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

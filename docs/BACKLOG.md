@@ -3,6 +3,7 @@
 Last updated: 15 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
+- **App version on every new build (owner rule, 15 November):** increment the app version before every new release or installed build (`packageVersion` in `composeApp/build.gradle.kts`, `versionCode` and `versionName` in `androidApp/build.gradle.kts`, `getAppVersion()` in `AppVersion.desktop.kt`, `AppVersion.android.kt` and `AppVersion.ios.kt`, plus `CFBundleShortVersionString` / `CFBundleVersion` in `iosApp/iosApp/Info.plist`), so installers and installed copies cannot be confused.
 - **Language spec:** `docs/notee1/notee-syntax-v1.md`. The reports of each language milestone are next to it.
 - **Audit of the app as it was:** `docs/AUDIT-2026-11.md`.
 
@@ -271,7 +272,7 @@ K6 (back from a zip) is built on `worktree-agent-a8c4485811d43c165` and checked 
 
 Waiting on the owner, none blocking: the back arrow's place, a second Mac binding for back and forward, a phone's Back on every note or only links, the copy's place after « Dupliquer »; the two ways to remove what is left of the explorer's lag; the size pill and the level 6 titles (`docs/design/choices-12-nov/sweep/`); the explorer toolbar's spacing, A or B; the explorer selection's look; the whole-block grip or a tab above the block; whether the Mac-built Windows installer may be attached to a release of the private repository; Windows Hello; a date field in the language. On his PC: the Windows agent must pull, build again, count ten self-test runs and do « my first five » of `docs/WINDOWS-AGENT.md`.
 
-How to resume after a break: FIRST `git status` in the main checkout and look for `.agents/teamwork/` (another Antigravity run); `git fetch` and read `docs/windows-report.md` for what is new; `git worktree list` for the branches above, each merged into `integration` only after its review says so; the full suite and `tools/self-test.sh` there; push with `git push origin integration:main`; then `tools/release.sh all`, the Intel installer with `NOTEELUS_JDK`, the app copied to /Applications and the APK to the Pixel if it is plugged in (lock it after).
+How to resume after a break: FIRST `git status` in the main checkout and look for `.agents/teamwork/` (another Antigravity run); `git fetch` and read `docs/windows-report.md` for what is new; `git worktree list` for the branches above, each merged into `integration` only after its review says so; the full suite and `tools/self-test.sh` there; push with `git push origin integration:main`; then increment the app version (top rule), run `tools/release.sh all`, the Intel installer with `NOTEELUS_JDK`, the app copied to /Applications and the APK to the Pixel if it is plugged in (lock it after).
 
 ## To do next
 
@@ -388,7 +389,7 @@ To do before the app is shown to the public, none of it started, in the order of
 
 **Local signature on the Mac (12 November, the owner's yes).** Every Mac build is signed by `tools/signing/sign-mac.sh` with a self-signed certificate « Noteelus Local Signing » kept in `~/.noteelus/signing/` (its own keychain file and password, made on first use, never in git; the login keychain and its search list are untouched). Why: the Keychain gives the Google sign-in back only to the program that stored it, and an unsigned app was another program at each build, so each update asked for the session's password. Signed with one certificate, every build has the same designated requirement. `tools/self-test.sh` signs the app it tests; `tools/release.sh mac` puts Gradle's installer together again around the signed app (pkgbuild and productbuild with Gradle's own scripts, pictures and Distribution), since jpackage signs ad hoc again. It is not Apple's signature: Gatekeeper still says the developer is not identified. Not yet seen: an update of the installed app that asks nothing (the first signed build asks once, or the owner signs out of Drive and in again); the rebuilt `.pkg` run through the Installer. Lose `~/.noteelus/signing` and the next build asks once more.
 
-- `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three.
+- `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three. **Always bump the app version before building a new release** (see the top rule: `packageVersion`, Android `versionCode`/`versionName`, `AppVersion.*.kt` and iOS `Info.plist`) so builds and installers are distinguishable.
 - **Sizes on 11 November, after shrinking** (the owner asked for a smaller installer and for minification): Windows 54 MB (was 122), Mac 83 MB (was 115), Android 8.7 MB (was 26).
 - **What makes them smaller:**
   - the released code is shrunk: ProGuard on the desktop (`composeApp/proguard-desktop.pro`), R8 on Android (`androidApp/proguard-rules.pro`). Names are not scrambled, so an error report still reads like the source;
