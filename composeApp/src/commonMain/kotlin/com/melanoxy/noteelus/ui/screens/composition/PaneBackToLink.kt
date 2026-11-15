@@ -126,5 +126,4 @@ internal fun RowScope.PaneBackInTheBand(state: CompositionUiState) {
         shortcut = origin.keys,
         size = SmallIconSize,
     )
-    Spacer(Modifier.weight(1f))
 }

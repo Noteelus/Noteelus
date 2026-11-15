@@ -758,6 +758,14 @@ class CompositionViewModel(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
+        noteTitleStateFlow = noteEditorSession.editorStateFlow
+            .map { it.noteId }
+            .distinctUntilChanged()
+            .flatMapLatest { noteId ->
+                if (noteId == null) flowOf(null)
+                else noteRepository.getNoteById(noteId).map { it?.title?.takeIf(String::isNotBlank) }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
         onEditInEditor = ::moveEditorCursorToItem,
