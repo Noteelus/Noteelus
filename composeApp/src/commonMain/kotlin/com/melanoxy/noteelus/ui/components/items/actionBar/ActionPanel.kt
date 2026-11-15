@@ -81,7 +81,9 @@ fun ActionPanel(
         ) {
             actionStateItems.forEach { actionItem ->
 
-                if (actionItem.imageVector != ActionbarIconPack.Dots) {
+                // « Fichiers », a place of the app, is no ninth cell: it is an icon of the
+                // drawer's header (FilesEntry.kt)
+                if (actionItem.imageVector != ActionbarIconPack.Dots && !actionItem.isAPlace) {
                     ActionCell(actionItem)
                 }
 

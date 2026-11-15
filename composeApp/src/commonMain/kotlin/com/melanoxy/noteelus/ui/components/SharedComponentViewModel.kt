@@ -112,6 +112,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -161,6 +162,8 @@ import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.action_item_new_note_short
 import noteelus.composeapp.generated.resources.action_item_share_note
 import noteelus.composeapp.generated.resources.action_item_share_note_short
+import noteelus.composeapp.generated.resources.action_item_files
+import noteelus.composeapp.generated.resources.action_item_files_short
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -527,6 +530,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
             // ---- ACTIONS ITEMS ----
             ActionBarAction.OpenNoteeSettings -> openSettings()
+            ActionBarAction.OpenFilesLibrary -> noteeManager.requestFilesLibrary()
             //---
             ActionBarAction.BookmarkCurrentNote -> {
                 val openNoteId = noteEditorSession.editorStateFlow.value.noteId
@@ -1597,6 +1601,14 @@ fun actionStateItems(
         labelResourceId = Res.string.action_item_share_note,
         shortLabelResourceId = Res.string.action_item_share_note_short,
         onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
+    ActionStateItem(
+        imageVector = ActionbarIconPack.Dots,
+    ),
+    ActionStateItem(imageVector = FilesEntrySign,
+        labelResourceId = Res.string.action_item_files,
+        shortLabelResourceId = Res.string.action_item_files_short,
+        isAPlace = true,
+        onClick = { onActionClick(ActionBarAction.OpenFilesLibrary) }),
 )
 
 // The zip whole, never more than most bytes: null beyond, before it is all read. Its size is

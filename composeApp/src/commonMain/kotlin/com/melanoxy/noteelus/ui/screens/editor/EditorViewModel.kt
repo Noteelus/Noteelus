@@ -43,7 +43,9 @@ import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryFilter
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesLibraryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
@@ -232,6 +234,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // ---- PRIVATE MEMBERS ----
 
     private val filesLegendMutableStateFlow = MutableStateFlow("")
+
+    // « Fichiers » is on screen: asked again meanwhile, nothing more opens
+    private var isFilesLibraryShown = false
+
+    init {
+        // « Fichiers » of the action bar, of the drawer, or its keys at the window
+        viewModelScope.launch { noteeManager.filesLibraryRequestedSharedFlow.collect { openFilesLibrary() } }
+    }
 
     private val editorEventMutableSharedFlow = MutableSharedFlow<EditorEvent>()
     private val editorEventSharedFlow = editorEventMutableSharedFlow.asSharedFlow()
@@ -1521,15 +1531,67 @@ class EditorViewModel : ViewModel(), KoinComponent {
         })
     }
 
+    // « Fichiers »: the gallery opened as a library, by its own entry and not through « Joindre des
+    // fichiers » (docs/design/files-gallery.md, « The library »). Every file the live notes name, the
+    // plain ones and those of the encrypted containers open now; nothing is read before it shows.
+    // With a note open that this app writes, the files chosen on its side of the border go into it
+    // as the picker's do, at the cursor; with none, the library only shows and leads to the notes
+    fun openFilesLibrary() {
+        if (isFilesLibraryShown || isLocked()) return
+        val gallery = noteFiles()?.gallery ?: return
+        val open = editorStateFlow.value
+        val text = open.textFieldValue.text
+        val takesFiles = open.noteId != null && !isNoteeOfANewerVersion(text)
+        var close: () -> Unit = {}
+        val library = GalleryLibrary(onGoToNote = { note ->
+            close()
+            viewModelScope.launch { if (!isLocked()) noteEditorSession.openNote(note.id) }
+        })
+        val state = NoteFilesGalleryState(
+            load = {
+                if (takesFiles) library.openNote = GalleryLibrary.OpenNote(gallery.containerOf(open.noteId, open.place)?.uuid)
+                gallery.library(open.noteId, open.place, text)
+            },
+            legend = MutableStateFlow(""),
+            poster = { path, width -> getKoin().getOrNull<VideoPlayer>()?.posterOf(path, width) },
+        )
+        noteeManager.triggerNoteeDialogBox(NoteeDialogBoxStateItem(wholeContent = { steps ->
+            close = { steps.show(null) }
+            NoteFilesLibraryDialog(
+                state = state,
+                library = library,
+                vaultState = getKoin().getOrNull<ContainerVault>()?.state,
+                onShown = { isFilesLibraryShown = it },
+                onClose = { steps.show(null) },
+                onAdd = { chosen ->
+                    val side = state.side
+                    if (chosen.isNotEmpty() && side != null) {
+                        steps.show(null)
+                        // At the cursor: nothing of an earlier « Ajouter une image à côté » is left to place them
+                        picturesBeside = null
+                        pictureBlockPlace = null
+                        joinOldFiles(open.bufferId, open.noteId, open.place, side, chosen, typedLegend = "")
+                    }
+                },
+                onNewFiles = {
+                    steps.show(null)
+                    triggerJoinFileDialogBox()
+                },
+            )
+        }))
+    }
+
     // The files chosen in the gallery, written as the picker writes its own, in one step, at the
     // place the dialog was opened for, with no copy: each line names the file that is there. Its
     // legend is the description typed, else the file's own (the name it was added with, or the
     // legend a line gives it already). Nothing when the note crossed the border or its container
     // locked meanwhile; a file gone meanwhile is left out and said
-    private fun joinOldFiles(bufferId: Long, noteId: Long?, place: NotePlace?, side: GallerySide, chosen: List<GalleryFile>) {
+    // typedLegend: the library's, which has no description field (each file keeps its own words);
+    // null for the picker's, whose field is read and emptied
+    private fun joinOldFiles(bufferId: Long, noteId: Long?, place: NotePlace?, side: GallerySide, chosen: List<GalleryFile>, typedLegend: String? = null) {
         val gallery = noteFiles()?.gallery ?: return
         if (isLocked()) return
-        val legend = filesLegendMutableStateFlow.value.trim()
+        val legend = typedLegend ?: filesLegendMutableStateFlow.value.trim()
         viewModelScope.launch {
             val taken = gallery.take(side, noteId, place, chosen)
             if (taken == null || taken.size < chosen.size) {
@@ -1537,7 +1599,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
             if (taken.isNullOrEmpty() || isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
             writeJoinedFiles(bufferId, taken.map { StoredAttachment(it.storedName, it.name ?: it.storedName, label = legend.ifEmpty { it.label }) })
-            filesLegendMutableStateFlow.value = ""
+            if (typedLegend == null) filesLegendMutableStateFlow.value = ""
         }
     }
 
@@ -1547,6 +1609,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
     fun onKeyShortcutPressed(keyShortcut: KeyShortcut) {
         when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
+            // A desktop's window takes it first; an iPad's keyboard reaches it here
+            KeyShortcut.FILES -> openFilesLibrary()
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
             KeyShortcut.UNDO -> noteEditorSession.undo(editorStateFlow.value.bufferId)
             KeyShortcut.REDO -> noteEditorSession.redo(editorStateFlow.value.bufferId)

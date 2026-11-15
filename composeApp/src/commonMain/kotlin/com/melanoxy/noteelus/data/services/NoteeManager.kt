@@ -27,6 +27,9 @@ interface NoteeManager {
     // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
     val settingsRequestedSharedFlow: SharedFlow<Unit>
     fun requestSettings()
+    // « Fichiers », asked from the action bar, the drawer or its keys: the editor shows the library
+    val filesLibraryRequestedSharedFlow: SharedFlow<Unit>
+    fun requestFilesLibrary()
     // Réglages opened by the Drive warning scroll to the Drive section; the screen says when it has
     val driveSectionRequestedStateFlow: StateFlow<Boolean>
     fun requestSettingsAtDrive()
@@ -85,6 +88,12 @@ class NoteeManagerImpl : NoteeManager {
     override val settingsRequestedSharedFlow = settingsRequestedMutableSharedFlow.asSharedFlow()
     override fun requestSettings() {
         settingsRequestedMutableSharedFlow.tryEmit(Unit)
+    }
+
+    private val filesLibraryRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val filesLibraryRequestedSharedFlow = filesLibraryRequestedMutableSharedFlow.asSharedFlow()
+    override fun requestFilesLibrary() {
+        filesLibraryRequestedMutableSharedFlow.tryEmit(Unit)
     }
 
     private val driveSectionRequestedMutableStateFlow = MutableStateFlow(false)

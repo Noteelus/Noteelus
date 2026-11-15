@@ -94,8 +94,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 38 actions: a list that misses some would let them through
-        assertEquals(38, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 39 actions: a list that misses some would let them through
+        assertEquals(39, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
