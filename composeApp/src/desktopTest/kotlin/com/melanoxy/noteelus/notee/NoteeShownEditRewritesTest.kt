@@ -127,7 +127,7 @@ class NoteeShownEditRewritesTest {
         assertEquals("Adjacence : a\$prix\${qte}x*fin* 👍.", typeAfter(adjacent, "a123", "x"))
         assertEquals("Adjacence : a\$prix\${qte}xy*fin* 👍.", typeAfter(adjacent, "a123", "xy"))
         assertEquals("Adjacence : a\${prix}ab*fin* 👍.", replace(adjacent, "3", "ab"))
-        assertNull(typeAfter(adjacent, "a123", "("))
+        assertEquals("Adjacence : a\$prix\$qte(\\*fin* 👍.", typeAfter(adjacent, "a123", "("))
         assertEquals("\${pas}:hl[bmot]", replace("\$pas + :hl[mot]", " + ", "b"))
 
         assertEquals("Niveau 2 *italique* et \${budget}s", typeAtEnd("Niveau 2 *italique* et \$budget", "s"))
@@ -171,6 +171,24 @@ class NoteeShownEditRewritesTest {
         assertEquals("``ab``", delete("``a`b``", "`"))
     }
 
+    // ---- CLASS 5: TRAILING PUNCTUATION ESCAPED WHEN EDIT WOULD LET IT OPEN A MARK ----
+
+    @Test
+    fun trailingPunctuationAfterEditIsEscapedWhenNeeded() {
+        val adjacent = "Adjacence : a\$prix\$qte*fin* 👍."
+        for (punct in listOf("#", "$", "(", ")", "-", ":", ">", "[", "]", "~", "`", "{", "}", "|")) {
+            assertEquals("Adjacence : a\$prix\$qte${punct}\\*fin* 👍.", typeAfter(adjacent, "a123", punct))
+        }
+        assertEquals("Adjacence : a\$prix\${qte}_\\*fin* 👍.", typeAfter(adjacent, "a123", "_"))
+        // A typed \ is written \\ and the * after it stays escaped: \\ then \*
+        assertEquals("Adjacence : a\$prix\$qte\\\\\\*fin* 👍.", typeAfter(adjacent, "a123", "\\"))
+
+        assertEquals("a#\\**fin**", typeAfter("a**fin**", "a", "#"))
+        assertEquals("a#\\*\\*\\*fin***", typeAfter("a***fin***", "a", "#"))
+        assertEquals("a \\*fin*", delete("a x*fin*", "x"))
+        assertEquals("a \\:red[b]", typeAfter("a:red[b]", "a", " "))
+    }
+
     @Test
     fun statefulKeepsKindSeesReturnedRewriteLast() {
         fun assertKeepsKindMatchesResult(source: String, from: Int, to: Int, typed: String): String {
@@ -197,5 +215,7 @@ class NoteeShownEditRewritesTest {
         val adjacent = "Adjacence : a\$prix\$qte*fin* 👍."
         val starAt = at(adjacent, "*fin*")
         assertEquals("Adjacence : a\$prix\${qte}fin* 👍.", assertKeepsKindMatchesResult(adjacent, starAt, starAt + 1, ""))
+        assertEquals("Adjacence : a\$prix\$qte#\\*fin* 👍.", assertKeepsKindMatchesResult(adjacent, starAt, starAt, "#"))
+        assertEquals("Adjacence : a\$prix\${qte}_\\*fin* 👍.", assertKeepsKindMatchesResult(adjacent, starAt, starAt, "_"))
     }
 }

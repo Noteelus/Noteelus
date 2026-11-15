@@ -20,7 +20,7 @@ Backspace|CalloutBody|0
 Backspace|CalloutTitle|0
 Backspace|Code|0
 Backspace|DetailsLabel|0
-Backspace|ListBullet|1
+Backspace|ListBullet|0
 Backspace|ListCheckbox|0
 Backspace|ListNumbered|0
 Backspace|Paragraph|0
@@ -65,7 +65,7 @@ Cut1|CalloutBody|0
 Cut1|CalloutTitle|0
 Cut1|Code|0
 Cut1|DetailsLabel|0
-Cut1|ListBullet|1
+Cut1|ListBullet|0
 Cut1|ListCheckbox|0
 Cut1|ListNumbered|0
 Cut1|Paragraph|0
@@ -78,7 +78,7 @@ Delete|CalloutBody|0
 Delete|CalloutTitle|0
 Delete|Code|0
 Delete|DetailsLabel|0
-Delete|ListBullet|1
+Delete|ListBullet|0
 Delete|ListCheckbox|0
 Delete|ListNumbered|0
 Delete|Paragraph|0
@@ -147,7 +147,7 @@ Punct|DetailsLabel|0
 Punct|ListBullet|0
 Punct|ListCheckbox|0
 Punct|ListNumbered|0
-Punct|Paragraph|16
+Punct|Paragraph|0
 Punct|Quote|0
 Punct|TableCaption|0
 Punct|TableCell|2
