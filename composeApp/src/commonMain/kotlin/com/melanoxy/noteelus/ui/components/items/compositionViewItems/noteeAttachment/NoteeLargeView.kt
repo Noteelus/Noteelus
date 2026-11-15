@@ -112,6 +112,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
@@ -165,6 +166,9 @@ private const val COME_MILLIS = 180
 private const val GO_MILLIS = 130
 private const val NEXT_MILLIS = 150
 private const val REST_MILLIS = 2600L
+
+// A video played the moment before the view goes to the next one is paused if its playing shows within this
+private const val LEFT_PLAYING_MILLIS = 600L
 
 // The large view of the one the viewer shows, over the whole window: nothing is composed while it is
 // closed. The look is the owner's choice of 15 November (docs/design/pictures-large.md, « The look of
@@ -313,8 +317,13 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         val left = entry
         onDispose {
             if (left.kind == NoteeLargeKind.Video) {
-                val playing = left.uiState.playback.value?.takeIf { it.path == left.file.path && it.isPlaying }
-                if (playing != null) left.uiState.onPlayOrPause(left.file)
+                val isPlaying = left.uiState.playback.value?.let { it.path == left.file.path && it.isPlaying } == true
+                if (isPlaying) left.uiState.onPlayOrPause(left.file) else scope.launch {
+                    // Started the moment before it was left for the next one, its playing may not be
+                    // known yet: it is paused as soon as it is. Closed, the view has no such moment
+                    val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) { left.uiState.playback.first { it?.path == left.file.path && it.isPlaying } }
+                    if (late != null) left.uiState.onPlayOrPause(left.file)
+                }
             }
         }
     }

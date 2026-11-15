@@ -1,0 +1,265 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NOTEE_MOUSE_HOLD_MILLIS
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeHoldCueLook
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueLook
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueProbe
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldMillis
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_frame_tile
+import noteelus.composeapp.generated.resources.composition_large_view
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+// The press held on a picture that opens it large (docs/design/pictures-large.md, « The held
+// press »): a mouse's is held 350 ms and opens at its end, the button still down, the release doing
+// nothing more; a finger's is the system's long press and opens when it lifts; while it is
+// held a cue shows how far along it is, in either of its two looks. The cue shows only a moment
+// after the press, so that a click and a double click never show it; it goes at once when the
+// press lifts too early or moves, and after the large view has opened
+class PictureHoldCueTest {
+
+    private val app = EditorTestApp()
+    private val session = app.noteRepository.noteEditorSession
+    private val folder = Files.createTempDirectory("picture-hold").toFile()
+    private val look = noteeHoldCueLook
+
+    // How far the cue showed, each time it changed: -1 when it went
+    private val shown = CopyOnWriteArrayList<Float>()
+
+    init {
+        app.fileStorageManager.folder = folder.path
+        listOf("q.png" to java.awt.Color(200, 40, 40), "r.png" to java.awt.Color(40, 120, 200)).forEach { (name, colour) ->
+            val image = BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB)
+            image.createGraphics().apply { color = colour; fillRect(0, 0, 400, 200); dispose() }
+            val file = File(folder, name)
+            ImageIO.write(image, "png", file)
+            app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
+        }
+        noteeHoldCueProbe = { shown += it }
+    }
+
+    private val handler = object : UriHandler {
+        override fun openUri(uri: String) {}
+    }
+
+    private var scene: TestScene? = null
+
+    private fun scene(width: Int = 800, isTouch: Boolean = false): TestScene = TestScene(width = width) {
+        CompositionLocalProvider(LocalUriHandler provides handler) {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = isTouch) }
+        }
+    }.also { scene = it }
+
+    @AfterTest
+    fun close() {
+        noteeHoldCueProbe = null
+        noteeHoldCueLook = look
+        scene?.close()
+        app.close()
+        folder.deleteRecursively()
+    }
+
+    private suspend fun openNote(text: String) {
+        val (explorerFolder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(explorerFolder, notes[0]) }
+        app.waitForEditorText(text)
+        app.waitUntil("the pictures are read") { app.renderedItems.any { it is CompositionItem.Attachment } }
+        repeat(3) { app.settle(); scene?.renderFrame(); Thread.sleep(80) }
+    }
+
+    private fun described(value: String): (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(value) == true
+    }
+
+    private fun TestScene.isLarge(): Boolean {
+        renderFrame()
+        return boundsOf(described(LARGE)) != null
+    }
+
+    // Frames drawn for so long, as a window draws them
+    private fun TestScene.frames(millis: Long) {
+        val end = System.nanoTime() + millis * 1_000_000
+        while (System.nanoTime() < end) {
+            renderFrame()
+            Thread.sleep(10)
+        }
+    }
+
+    private val isShowing get() = shown.lastOrNull()?.let { it >= 0f } == true
+    private val noteText get() = session.editorStateFlow.value.textFieldValue.text
+
+    // In the picture at the top of the pane, or the left tile of two
+    private val onThePicture = Offset(200f, 120f)
+
+    @Test
+    fun aMousesHoldIs350MsAndAFingersTheSystemsLongPress() {
+        val system = object : ViewConfiguration {
+            override val longPressTimeoutMillis get() = 500L
+            override val doubleTapTimeoutMillis get() = 300L
+            override val doubleTapMinTimeMillis get() = 40L
+            override val touchSlop get() = 8f
+        }
+        assertEquals(350L, NOTEE_MOUSE_HOLD_MILLIS)
+        assertEquals(350L, system.noteeHoldMillis(PointerType.Mouse))
+        assertEquals(500L, system.noteeHoldMillis(PointerType.Touch), "a finger's drag of a picture starts on the system's long press: the same moment")
+    }
+
+    @Test
+    fun theCueShowsWhileAMousesPressIsHeldAndAtItsEndItOpensTheButtonStillDownAndTheReleaseDoesNothing() = runBlocking {
+        for (which in NoteeHoldCueLook.entries) {
+            noteeHoldCueLook = which
+            shown.clear()
+            // A small picture over two lines of text: dragged down, its block would go under them
+            val note = "![a](q.png){w=33%}\n\nTexte\n\nFin"
+            val beside = Offset(30f, 400f)
+            val screen = scene()
+            openNote(note)
+            screen.press(onThePicture)
+            screen.frames(20)
+            assertTrue(shown.isEmpty(), "$which: no cue in the first moment of a press: $shown")
+            app.waitUntil("$which: the cue shows while the press is held") { screen.renderFrame(); isShowing }
+            app.waitUntil("$which: the cue is whole at the end of the hold") { screen.renderFrame(); shown.contains(1f) }
+            val grew = shown.takeWhile { it >= 0f }
+            assertTrue(grew.zipWithNext().all { (before, after) -> after >= before }, "$which: the cue only grows: $shown")
+            assertTrue(grew.size > 3, "$which: the cue grows frame after frame: $shown")
+            app.waitUntil("$which: it opens at the end of the hold, the button still down") { screen.isLarge() }
+            app.waitUntil("$which: the cue goes once the large view is open") { screen.renderFrame(); shown.last() == -1f }
+            // The rest of the press is no one's: moved, it drags nothing in the pane; lifted beside
+            // the large picture, it is no click there and closes nothing
+            screen.moveHeld(onThePicture, beside)
+            screen.release(beside)
+            screen.frames(500)
+            assertTrue(screen.isLarge(), "$which: the release that follows the hold does nothing in the large view")
+            // A click there, after it, closes it as ever
+            screen.clickAt(beside.x, beside.y)
+            app.waitUntil("$which: a click beside the picture closes it") { !screen.isLarge() }
+            app.settle()
+            assertEquals(note, noteText, "$which: the note is as it was")
+            screen.close()
+            scene = null
+        }
+    }
+
+    @Test
+    fun aPressThatLiftsTooEarlyOrMovesTakesTheCueAwayAndAClickOrADoubleClickNeverShowsIt() = runBlocking {
+        val note = "![a](q.png) ![b](r.png)"
+        val screen = scene()
+        openNote(note)
+        // Lifted before its time: the cue goes at once and nothing opens
+        screen.press(onThePicture)
+        app.waitUntil("the cue shows") { screen.renderFrame(); isShowing }
+        screen.release(onThePicture)
+        assertEquals(-1f, shown.last(), "a press that lifts too early takes the cue away at once")
+        screen.frames(600)
+        assertFalse(screen.isLarge(), "and opens nothing")
+        // Moved: a drag moves the picture, the cue goes at once and nothing opens
+        shown.clear()
+        screen.press(onThePicture)
+        app.waitUntil("the cue shows again") { screen.renderFrame(); isShowing }
+        val aside = onThePicture + Offset(60f, 0f)
+        screen.moveHeld(onThePicture, aside)
+        assertEquals(-1f, shown.last(), "a press that moves takes the cue away at once")
+        screen.frames(500)
+        assertEquals(-1f, shown.last(), "and it does not come back while the drag goes on")
+        screen.release(aside)
+        screen.frames(300)
+        assertFalse(screen.isLarge(), "a drag opens nothing")
+        // A click, then a double click, which frames the tile: never a cue
+        shown.clear()
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.frames(300)
+        assertTrue(shown.isEmpty(), "a click never shows the cue: $shown")
+        screen.doubleClickAt(onThePicture.x, onThePicture.y)
+        app.waitUntil("the double click frames the tile") { screen.renderFrame(); screen.boundsOf(described(FRAMED)) != null }
+        screen.frames(300)
+        assertTrue(shown.isEmpty(), "a double click never shows the cue: $shown")
+        // A tile being framed opens nothing: a press held on it shows no cue, and is still the framing's
+        screen.press(onThePicture)
+        screen.frames(450)
+        assertFalse(screen.isLarge(), "a press held on a tile being framed opens nothing")
+        screen.release(onThePicture)
+        screen.frames(200)
+        assertTrue(shown.isEmpty(), "a press held on a tile being framed shows no cue: $shown")
+        assertFalse(screen.isLarge())
+        assertEquals(note, noteText, "the note is as it was")
+    }
+
+    @Test
+    fun aFingersHoldShowsTheCueAndOpensWhenItLifts() = runBlocking {
+        val note = "![a](q.png)"
+        val screen = scene(width = 400, isTouch = true)
+        openNote(note)
+        val at = Offset(100f, 80f)
+        screen.touchDown(at, isLongPress = false)
+        screen.frames(20)
+        assertTrue(shown.isEmpty(), "no cue in the first moment of a touch: $shown")
+        app.waitUntil("the cue shows under a finger") { screen.renderFrame(); isShowing }
+        app.waitUntil("the cue is whole at the system's long press") { screen.renderFrame(); shown.last() == 1f }
+        assertFalse(screen.isLarge(), "it opens only when the finger lifts")
+        screen.touchUp(at)
+        app.waitUntil("it opens when the finger lifts") { screen.isLarge() }
+        app.waitUntil("the cue goes once the large view is open") { screen.renderFrame(); shown.last() == -1f }
+        screen.back()
+        app.waitUntil("Back closes it") { !screen.isLarge() }
+        app.settle()
+        assertEquals(note, noteText, "the note is as it was")
+    }
+
+    // A finger held then moved drags the picture: the cue goes, nothing opens. Whatever the pane makes
+    // of the next hold after that drag, the cue is whole exactly when the hold opens the large view
+    @Test
+    fun aFingerThatMovesAfterItsLongPressTakesTheCueAwayAndOpensNothing() = runBlocking {
+        val note = "![a](q.png)"
+        val screen = scene(width = 400, isTouch = true)
+        openNote(note)
+        val at = Offset(100f, 80f)
+        screen.touchDown(at, isLongPress = false)
+        app.waitUntil("the cue is whole at the system's long press") { screen.renderFrame(); shown.lastOrNull() == 1f }
+        screen.touchMove(at, at + Offset(0f, 40f))
+        assertEquals(-1f, shown.last(), "a finger that moves after its long press takes the cue away")
+        screen.frames(300)
+        assertEquals(-1f, shown.last(), "and it does not come back while the drag goes on")
+        screen.touchUp(at + Offset(0f, 40f))
+        screen.frames(300)
+        assertFalse(screen.isLarge(), "a finger's long press then a move opens nothing")
+        app.settle()
+        shown.clear()
+        screen.touchDown(at, isLongPress = false)
+        screen.frames(800)
+        val wasWhole = shown.lastOrNull() == 1f
+        screen.touchUp(at)
+        screen.frames(500)
+        assertEquals(screen.isLarge(), wasWhole, "the cue is whole exactly when the hold opens the large view: $shown")
+        assertEquals(note, noteText, "the note is as it was")
+    }
+
+    private val LARGE = words(Res.string.composition_large_view)
+    private val FRAMED = words(Res.string.composition_frame_tile)
+
+    private fun words(resource: StringResource) = runBlocking { getString(resource) }
+}
