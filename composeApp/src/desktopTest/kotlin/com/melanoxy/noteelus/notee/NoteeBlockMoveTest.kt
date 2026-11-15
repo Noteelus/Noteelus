@@ -243,4 +243,22 @@ class NoteeBlockMoveTest {
             }
         }
     }
+
+    @Test
+    fun insertingIntoAnEmptyContainerPlacesTheBlockAfterItsOpener() {
+        val empty = ":::details[Divers]{open}\n:::"
+        val range = parts(empty).single()
+        val (at, inserted, start) = noteeBlockInsertInContainerEdit(empty, range, "Bonjour")!!
+        assertEquals(":::details[Divers]{open}\nBonjour\n:::", empty.withNoteeEdits(listOf(NoteeEdit(at, at, inserted))))
+        assertEquals(":::details[Divers]{open}\n".length, start)
+
+        val crlfBlank = ":::details[Divers]\r\n\r\n:::"
+        val crlfRange = parts(crlfBlank).single()
+        val (at2, ins2, start2) = noteeBlockInsertInContainerEdit(crlfBlank, crlfRange, "Salut")!!
+        assertEquals(":::details[Divers]\r\nSalut\r\n\r\n:::", crlfBlank.withNoteeEdits(listOf(NoteeEdit(at2, at2, ins2))))
+        assertEquals(":::details[Divers]\r\n".length, start2)
+
+        val nonEmpty = ":::details[Divers]\nDéjà\n:::"
+        assertNull(noteeBlockInsertInContainerEdit(nonEmpty, parts(nonEmpty).single(), "Autre"))
+    }
 }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,10 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -60,6 +64,7 @@ fun NoteeDetails(
     // What typing in its title writes, null when it is read-only
     titleEditing: NoteeShownEditing? = null,
     menuKey: String? = null,
+    onEmptyBodyClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
 
@@ -124,12 +129,25 @@ fun NoteeDetails(
         }
 
         if (isOpen) Column(
-            modifier = Modifier.fillMaxWidth().padding(
-                start = MediumPadding + SmallIconSize + MediumPadding,
-                end = DetailsBodyEnd,
-                top = MediumPadding,
-                bottom = DetailsBodyBottom,
-            )
+            modifier = Modifier
+                .fillMaxWidth()
+                .let {
+                    if (onEmptyBodyClick != null) {
+                        it.pointerHoverIcon(PointerIcon.Text).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onEmptyBodyClick,
+                        )
+                    } else {
+                        it
+                    }
+                }
+                .padding(
+                    start = MediumPadding + SmallIconSize + MediumPadding,
+                    end = DetailsBodyEnd,
+                    top = MediumPadding,
+                    bottom = DetailsBodyBottom,
+                )
         ) {
             CompositionLocalProvider(LocalDetailsDepth provides depth + 1) { content() }
         }

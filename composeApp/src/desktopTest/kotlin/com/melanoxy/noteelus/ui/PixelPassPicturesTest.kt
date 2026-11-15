@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.PhoneWithKeyboard
@@ -265,11 +267,13 @@ class PixelPassPicturesTest {
                     Themed(mode, size.first, size.second) { CompositionScreen(compositionUiState = state, isTouch = isTouch) }
                 }
                 scene.use {
-                    app.waitUntil("the hint", 10_000) { scene.texts.any { it.first == "Écrivez ici…" } }
+                    app.waitUntil("the hint", 10_000) {
+                        scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == com.melanoxy.noteelus.ui.screens.composition.PANE_EMPTY_HINT_TAG } != null
+                    }
                     scene.hoverAt(1f, 1f)
                     settle(scene)
                     write(scene, "$name-$theme", into = emptyNoteFolder)
-                    val at = scene.texts.first { it.first == "Écrivez ici…" }.second.center
+                    val at = scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == com.melanoxy.noteelus.ui.screens.composition.PANE_EMPTY_HINT_TAG }!!.center
                     scene.clickAt(at.x, at.y)
                     app.waitUntil("the first paragraph", 10_000) { scene.textFields.isNotEmpty() }
                     settle(scene)

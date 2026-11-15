@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
 import com.melanoxy.noteelus.notee.noteeBlockInsertBeforeEdit
 import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
+import com.melanoxy.noteelus.notee.noteeBlockInsertInContainerEdit
 import com.melanoxy.noteelus.notee.noteeEditBetween
 import com.melanoxy.noteelus.notee.noteeGalleryWithAdded
 import com.melanoxy.noteelus.notee.noteeGalleryWithJoined
@@ -785,6 +786,7 @@ class CompositionViewModel(
         onContainerLock = { listener -> vault?.onLock(beforeTheKeyGoes = true) { listener() } ?: {} },
         placedParagraphStateFlow = placedParagraph.asStateFlow(),
         onGapClicked = ::openParagraphInGap,
+        onOpenEmptyDetails = ::openParagraphInSection,
         builtTextStateFlow = sourceStartsFlow.map { built ->
             // The items of the pane's own list only: those inside a container scroll with it
             PaneBuiltText(built.bufferId, built.text, built.noteId, built.byHistory) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
@@ -2042,26 +2044,43 @@ class CompositionViewModel(
     // An empty paragraph right after or right before the picture anchorKey, with the focus. Its first
     // key writes it there with a blank line on each side, one step of Annuler; left empty, nothing is
     // written. False when the note was not built as the pane shows it, or is read-only
-    private fun openParagraphAt(anchorKey: String, after: Boolean): Boolean {
+    private fun openParagraphAt(anchorKey: String, after: Boolean): Boolean =
+        openPlacedParagraph(anchorKey = anchorKey, after = after, inside = false, requireTopLevel = true)
+
+    // Clicking inside an open empty :::details section opens a focused paragraph inside it
+    private fun openParagraphInSection(detailsKey: String) {
+        openPlacedParagraph(anchorKey = detailsKey, after = true, inside = true, requireTopLevel = false)
+    }
+
+    private fun openPlacedParagraph(
+        anchorKey: String,
+        after: Boolean,
+        inside: Boolean,
+        requireTopLevel: Boolean,
+    ): Boolean {
         val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return false
         val built = sourceStarts
-        val source = built.starts[anchorKey]?.takeIf { built.bufferId == end.bufferId && it.group == "" } ?: return false
+        val source = built.starts[anchorKey]
+            ?.takeIf { built.bufferId == end.bufferId && (!requireTopLevel || it.group == "") }
+            ?: return false
         val range = source.range
         val anchor = built.text.substring(source.start, source.end)
         val place: (String, String) -> Triple<Int, String, Int>? = { note, text ->
             if (!note.startsWith(anchor, range.first)) null
+            else if (inside) noteeBlockInsertInContainerEdit(note, range, text)
             else (if (after) noteeBlockInsertEdit(note, range, text) else noteeBlockInsertBeforeEdit(note, range, text))
                 ?.let { (edit, start) -> Triple(edit.start, edit.text, start) }
         }
         val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
         val opened = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, PaneCalls(), place)
-        // A block of the toolbar, before the first key, goes next to the picture too
+        // A block of the toolbar, before the first key, goes in that same place too
         val toolbar = opened.toolbar?.let { toolbar ->
             NoteeShownToolbar(
                 bufferId = toolbar.bufferId,
                 format = toolbar.format,
                 insertAfter = { expected, function ->
                     if (expected != null) toolbar.insertAfter(expected, function)
+                    else if (inside) insertInsideSection(end.bufferId, range, anchor, function)
                     else insertNextToPicture(end.bufferId, range, anchor, after, function)
                 },
                 onFocus = toolbar.onFocus,
@@ -2072,6 +2091,7 @@ class CompositionViewModel(
         placedParagraph.value = PlacedParagraph(
             anchorKey = anchorKey,
             after = after,
+            inside = inside,
             item = CompositionItem.Text(
                 key = key,
                 text = AnnotatedString(""),
@@ -2083,6 +2103,26 @@ class CompositionViewModel(
             ),
         )
         return true
+    }
+
+    private fun insertInsideSection(
+        bufferId: Long,
+        range: IntRange,
+        anchor: String,
+        write: (TextAndSelection) -> TextAndSelection,
+    ) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || !text.startsWith(anchor, range.first)) return
+        val (block, selection) = paneBlockOf(text, range, write) ?: return
+        val (at, inserted, start) = noteeBlockInsertInContainerEdit(text, range, block) ?: return
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value
+            else TextFieldValue(
+                text.withNoteeEdits(listOf(NoteeEdit(at, at, inserted))),
+                TextRange(start + selection.start, start + selection.end),
+            )
+        }
     }
 
     // What a toolbar function writes on an empty line, as a block of its own right after or right

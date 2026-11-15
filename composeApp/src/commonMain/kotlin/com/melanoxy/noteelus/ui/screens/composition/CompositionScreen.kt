@@ -337,10 +337,7 @@ fun CompositionScreen(
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
         // The one opened next to a picture, the same way, beside it
         val placed by compositionUiState.placedParagraphStateFlow.collectAsStateWithLifecycle()
-        val withPlaced = placed?.takeIf { paragraph -> compositionItems.none { it.key == paragraph.item.key } }?.let { paragraph ->
-            val anchor = compositionItems.indexOfFirst { it.key == paragraph.anchorKey }
-            if (anchor < 0) null else compositionItems.toMutableList().apply { add(if (paragraph.after) anchor + 1 else anchor, paragraph.item) }
-        } ?: compositionItems
+        val withPlaced = withPlacedParagraph(compositionItems, placed)
         val shownItems = endParagraph?.takeIf { end -> withPlaced.none { it.key == end.key } }
             ?.let { withPlaced + it } ?: withPlaced
         // The text a key sent the caret to, as the paragraph Enter opens under a box at the bottom of
@@ -473,6 +470,7 @@ fun CompositionScreen(
                         NoteeCompositionItem(
                             item = item,
                             onEditInEditor = compositionUiState.onEditInEditor,
+                            onOpenEmptyDetails = compositionUiState.onOpenEmptyDetails,
                             menus = itemMenuState,
                             depth = 0
                         )
@@ -510,6 +508,7 @@ private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Floa
 internal fun NoteeCompositionItem(
     item: CompositionItem,
     onEditInEditor: ((String) -> Unit)? = null,
+    onOpenEmptyDetails: ((String) -> Unit)? = null,
     menus: ItemMenuState? = null,
     depth: Int = 0,
 ) {
@@ -524,6 +523,7 @@ internal fun NoteeCompositionItem(
             NoteeCompositionItemContent(
                 item = item,
                 onEditInEditor = onEditInEditor,
+                onOpenEmptyDetails = onOpenEmptyDetails,
                 menus = activeMenus,
                 depth = depth,
             )
@@ -532,6 +532,7 @@ internal fun NoteeCompositionItem(
         NoteeCompositionItemContent(
             item = item,
             onEditInEditor = onEditInEditor,
+            onOpenEmptyDetails = onOpenEmptyDetails,
             menus = menus,
             depth = depth,
         )
@@ -543,6 +544,7 @@ internal fun NoteeCompositionItem(
 private fun NoteeCompositionItemContent(
     item: CompositionItem,
     onEditInEditor: ((String) -> Unit)? = null,
+    onOpenEmptyDetails: ((String) -> Unit)? = null,
     menus: ItemMenuState? = null,
     depth: Int = 0,
 ) {
@@ -600,21 +602,34 @@ private fun NoteeCompositionItemContent(
         )
 
         // What a section or a frame holds is shown as the pane shows it
-        is CompositionItem.Details -> NoteeDetails(
-            modifier = Modifier,
-            title = item.title,
-            isOpen = item.isOpen,
-            onOpenChange = item.onOpenChange,
-            titleEditing = item.titleEditing,
-            menuKey = item.key,
-        ) {
-            NoteeCompositionItems(
-                items = item.items,
-                onEditInEditor = onEditInEditor,
-                menus = menus,
-                depth = depth + 1,
-                groupId = item.key
-            )
+        is CompositionItem.Details -> {
+            val emptyBodyClick = if (item.items.isEmpty() && onOpenEmptyDetails != null && onEditInEditor != null && LocalPaneBlocks.current != null) {
+                { onOpenEmptyDetails(item.key) }
+            } else {
+                null
+            }
+            NoteeDetails(
+                modifier = Modifier,
+                title = item.title,
+                isOpen = item.isOpen,
+                onOpenChange = item.onOpenChange,
+                titleEditing = item.titleEditing,
+                menuKey = item.key,
+                onEmptyBodyClick = emptyBodyClick,
+            ) {
+                if (emptyBodyClick != null) {
+                    PaneEmptyNoteHint(emptyBodyClick)
+                } else {
+                    NoteeCompositionItems(
+                        items = item.items,
+                        onEditInEditor = onEditInEditor,
+                        onOpenEmptyDetails = onOpenEmptyDetails,
+                        menus = menus,
+                        depth = depth + 1,
+                        groupId = item.key
+                    )
+                }
+            }
         }
 
         is CompositionItem.Api -> NoteeApi(
@@ -631,6 +646,7 @@ private fun NoteeCompositionItemContent(
             NoteeCompositionItems(
                 items = item.items,
                 onEditInEditor = onEditInEditor,
+                onOpenEmptyDetails = onOpenEmptyDetails,
                 menus = menus,
                 depth = depth + 1,
                 groupId = item.key
@@ -685,6 +701,7 @@ private fun NoteeCompositionItemContent(
 private fun NoteeCompositionItems(
     items: List<CompositionItem>,
     onEditInEditor: ((String) -> Unit)? = null,
+    onOpenEmptyDetails: ((String) -> Unit)? = null,
     menus: ItemMenuState? = null,
     depth: Int = 1,
     groupId: String = "",
@@ -701,6 +718,7 @@ private fun NoteeCompositionItems(
                     NoteeCompositionItem(
                         item = item,
                         onEditInEditor = onEditInEditor,
+                        onOpenEmptyDetails = onOpenEmptyDetails,
                         menus = menus,
                         depth = depth
                     )
@@ -708,6 +726,34 @@ private fun NoteeCompositionItems(
             }
         }
     }
+}
+
+private fun withPlacedParagraph(items: List<CompositionItem>, placed: PlacedParagraph?): List<CompositionItem> {
+    if (placed == null) return items
+    if (placed.inside) {
+        var changed = false
+        val mapped = items.map { item ->
+            if (item !is CompositionItem.Details) return@map item
+            val next = if (item.key == placed.anchorKey && item.items.none { it.key == placed.item.key }) {
+                changed = true
+                item.copy(items = item.items + placed.item)
+            } else {
+                val updated = withPlacedParagraph(item.items, placed)
+                if (updated !== item.items) {
+                    changed = true
+                    item.copy(items = updated)
+                } else {
+                    item
+                }
+            }
+            next
+        }
+        return if (changed) mapped else items
+    }
+    if (items.any { it.key == placed.item.key }) return items
+    val anchor = items.indexOfFirst { it.key == placed.anchorKey }
+    if (anchor < 0) return items
+    return items.toMutableList().apply { add(if (placed.after) anchor + 1 else anchor, placed.item) }
 }
 
 // Opens the links of the rendered pane through the platform. Compose catches only some of what the
