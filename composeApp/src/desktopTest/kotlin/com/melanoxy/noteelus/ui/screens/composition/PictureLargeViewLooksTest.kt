@@ -9,14 +9,11 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeLook
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeLook
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_large_close
 import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
@@ -35,17 +32,16 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// The two looks of the large view (docs/design/pictures-large.md, « The two looks of 15 November »):
-// what each adds to what PictureLargeViewTest holds for both. The Stage's controls go when the
-// pointer rests and come back as it moves; the Strip's strip goes to the one clicked, holds the
-// counter and closes nothing; a picture alone has no arrow, no counter and no strip; a tiny picture
-// is not blown up; the picture and what is under it are in the middle of the window
+// The look of the large view (docs/design/pictures-large.md, « The look of 15 November »): what
+// it adds to what PictureLargeViewTest holds. Its controls go when the pointer rests and come back
+// as it moves; the picture and its line are in the middle of the window, with equal sides; on a
+// phone the counter is under the legend; a picture alone has no arrow and no counter; a tiny
+// picture is not blown up
 class PictureLargeViewLooksTest {
 
     private val app = EditorTestApp()
     private val session = app.noteRepository.noteEditorSession
     private val folder = Files.createTempDirectory("picture-large-looks").toFile()
-    private val look = noteeLargeLook
 
     init {
         app.fileStorageManager.folder = folder.path
@@ -69,15 +65,14 @@ class PictureLargeViewLooksTest {
 
     private var scene: TestScene? = null
 
-    private fun scene(): TestScene = TestScene {
+    private fun scene(width: Int = 800, isTouch: Boolean = false): TestScene = TestScene(width = width) {
         CompositionLocalProvider(LocalUriHandler provides handler) {
-            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = false) }
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = isTouch) }
         }
     }.also { scene = it }
 
     @AfterTest
     fun close() {
-        noteeLargeLook = look
         scene?.close()
         app.close()
         folder.deleteRecursively()
@@ -115,10 +110,6 @@ class PictureLargeViewLooksTest {
 
     private fun isNear(rgb: Int, colour: Int, by: Int = 16) = (0..16 step 8).all { abs((rgb shr it and 0xFF) - (colour shr it and 0xFF)) < by }
 
-    // A square of the strip, by its legend: the pane's own picture under the view may say the same
-    private fun TestScene.thumb(legend: String): Rect? =
-        allBoundsOf(described(legend)).firstOrNull { abs(it.width - 48f) < 1f && abs(it.height - 48f) < 1f && it.top > 480f }
-
     // The box of the pixels near that colour in the frame, above a line
     private fun TestScene.boxOf(colour: Int, above: Float = Float.MAX_VALUE): Rect? {
         val frame = frame()
@@ -131,11 +122,8 @@ class PictureLargeViewLooksTest {
 
     private val noteText get() = session.editorStateFlow.value.textFieldValue.text
 
-    // ---- THE STAGE ----
-
     @Test
-    fun theStagesControlsGoWhenThePointerRestsAndComeBackAsItMovesOrAKeyGoes() = runBlocking {
-        noteeLargeLook = NoteeLargeLook.Stage
+    fun theControlsGoWhenThePointerRestsAndComeBackAsItMovesOrAKeyGoes() = runBlocking {
         val screen = scene()
         openNote("![un](q.png)\n\n![deux](r.png)\n\n![trois](q.png)")
         screen.openLarge()
@@ -185,99 +173,77 @@ class PictureLargeViewLooksTest {
 
     @Test
     fun thePictureAndItsLineAreInTheMiddleOfTheWindowWithEqualSides() = runBlocking {
-        for (which in NoteeLargeLook.entries) {
-            noteeLargeLook = which
-            val screen = scene()
-            openNote("![un](q.png)\n\n![deux](r.png)")
-            screen.openLarge()
-            val strip = screen.thumb("deux")
-            val picture = assertNotNull(screen.boxOf(0xC82828, above = strip?.top ?: 600f), "$which: the red picture shows")
-            assertEquals(picture.left, 800f - picture.right, 1.5f, "$which: as far from the left edge as from the right one")
-            val legend = assertNotNull(screen.boundsOf(text("un")))
-            assertEquals(400f, legend.center.x, if (which == NoteeLargeLook.Stage) 40f else 1.5f, "$which: the legend under its middle")
-            assertTrue(legend.top >= picture.bottom && legend.bottom <= 600f, "$which: the legend $legend is under the picture $picture, whole")
-            if (which == NoteeLargeLook.Stage) {
-                // The picture and its line as one, as far from the top as from the bottom
-                assertEquals(picture.top, 600f - legend.bottom, 3f, "the picture and its line are in the middle of the window")
-            } else {
-                val square = assertNotNull(strip, "the strip shows the other picture")
-                assertTrue(legend.bottom <= square.top - 8f, "the legend $legend is over the strip, whose squares are at $square")
-            }
-            screen.pressKey(Key.Escape)
-            app.waitUntil("Esc closes it") { !screen.isLarge() }
-            screen.close()
-            scene = null
-        }
-    }
-
-    @Test
-    fun aTinyPictureIsNotBlownUpAndAPictureAloneHasNoArrowNoCounterAndNoStrip() = runBlocking {
-        for (which in NoteeLargeLook.entries) {
-            noteeLargeLook = which
-            val screen = scene()
-            openNote("![seul](t.png)")
-            screen.openLarge()
-            // 40 pixels by 20: two dp to a pixel at the most
-            val picture = assertNotNull(screen.boxOf(0x28AA3C), "$which: the green picture shows")
-            assertEquals(80f, picture.width, 2f, "$which: a pixel of a tiny picture is two dp wide at the most")
-            assertEquals(40f, picture.height, 2f)
-            assertEquals(400f, picture.center.x, 1.5f)
-            assertNotNull(screen.boundsOf(text("seul")), "$which: its legend shows")
-            assertNull(screen.boundsOf(described(PREVIOUS)), "$which: no arrow")
-            assertNull(screen.boundsOf(described(NEXT)), "$which: no arrow")
-            assertNull(screen.boundsOf(text("1 / 1")), "$which: no counter")
-            assertNull(screen.thumb("seul"), "$which: no strip")
-            assertNotNull(screen.boundsOf(described(CLOSE)))
-            screen.pressKey(Key.Escape)
-            app.waitUntil("Esc closes it") { !screen.isLarge() }
-            screen.close()
-            scene = null
-        }
-    }
-
-    // ---- THE STRIP ----
-
-    @Test
-    fun theStripGoesToTheOneClickedHoldsTheCounterAndClosesNothing() = runBlocking {
-        noteeLargeLook = NoteeLargeLook.Strip
-        val note = "![un](q.png)\n\n![deux](r.png)\n\n![film](v.mp4)"
         val screen = scene()
-        openNote(note)
+        openNote("![un](q.png)\n\n![deux](r.png)")
         screen.openLarge()
-        val counter = assertNotNull(screen.boundsOf(text("1 / 3")), "the strip holds the counter")
-        val first = assertNotNull(screen.thumb("un"))
-        val last = assertNotNull(screen.thumb("film"))
-        assertTrue(counter.right <= first.left && abs(counter.center.y - first.center.y) < 2f, "the counter $counter is in the strip, before its first $first")
-        assertEquals(first.width, first.height, 0.5f, "a square of the strip")
-        // A click on the last goes to it, a video with its bar
-        screen.clickAt(last.center.x, last.center.y)
-        app.waitUntil("a click in the strip goes to that one") { screen.renderFrame(); screen.boundsOf(text("3 / 3")) != null }
-        assertNotNull(screen.boundsOf(text("film")), "its legend shows")
-        assertTrue(screen.allBoundsOf(described(PLAY)).isNotEmpty(), "a video has its bar")
-        assertNull(screen.boundsOf(described(NEXT)), "no arrow after the last")
-        // Between two of its squares, on its counter, and on a video's bar beside its buttons: nothing closes
-        screen.clickAt((first.right + assertNotNull(screen.thumb("deux")).left) / 2, first.center.y)
-        screen.clickAt(counter.center.x, counter.center.y)
-        repeat(6) { screen.renderFrame(); Thread.sleep(100) }
-        assertTrue(screen.isLarge(), "a click on the strip closes nothing")
-        assertNotNull(screen.boundsOf(text("3 / 3")))
-        // The arrows and the keys still go
-        screen.pressKey(Key.DirectionLeft)
-        app.waitUntil("← goes back") { screen.renderFrame(); screen.boundsOf(text("2 / 3")) != null }
-        screen.clickOn(described(PREVIOUS))
-        app.waitUntil("the arrow goes back") { screen.renderFrame(); screen.boundsOf(text("1 / 3")) != null }
-        // Beside the picture, over the strip's row: it closes
-        screen.clickAt(20f, 300f)
-        app.waitUntil("a click beside the picture closes it") { !screen.isLarge() }
-        app.settle()
-        assertEquals(note, noteText, "the note is as it was")
+        val picture = assertNotNull(screen.boxOf(0xC82828), "the red picture shows")
+        assertEquals(picture.left, 800f - picture.right, 1.5f, "as far from the left edge as from the right one")
+        // One line under it: the legend, then the counter, the two in the middle
+        val legend = assertNotNull(screen.boundsOf(text("un")))
+        val counter = assertNotNull(screen.boundsOf(text("1 / 2")))
+        assertTrue(counter.left > legend.right && abs(counter.center.y - legend.center.y) < 3f, "the counter $counter is at the end of the legend's line $legend")
+        assertEquals(400f, (legend.left + counter.right) / 2, 1.5f, "the line is under the picture's middle")
+        assertTrue(legend.top >= picture.bottom && legend.bottom <= 600f, "the legend $legend is under the picture $picture, whole")
+        // The picture and its line as one, as far from the top as from the bottom
+        assertEquals(picture.top, 600f - maxOf(legend.bottom, counter.bottom), 3f, "the picture and its line are in the middle of the window")
+        screen.pressKey(Key.Escape)
+        app.waitUntil("Esc closes it") { !screen.isLarge() }
+    }
+
+    // A phone's width: the counter has a line of its own under the legend, both in the middle, so
+    // that it stays where it is from a short legend to a long one
+    @Test
+    fun onAPhoneTheCounterIsUnderTheLegendInTheMiddleWhateverTheLegendsLength() = runBlocking {
+        val long = "deux, une légende bien plus longue que la première, qui prend deux lignes sur un téléphone"
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![un](q.png)\n\n![$long](r.png)")
+        screen.touch(listOf(Offset(100f, 80f), Offset(100f, 80f)), isLongPress = true)
+        app.waitUntil("a finger's long press opens it") { screen.isLarge() }
+        repeat(8) { screen.clockMillis += 100; screen.renderFrame(); Thread.sleep(40) }
+        val picture = assertNotNull(screen.boxOf(0xC82828), "the red picture shows")
+        assertEquals(picture.left, 400f - picture.right, 1.5f, "as far from the left edge as from the right one")
+        assertTrue(picture.left >= 11f, "the picture $picture does not touch the screen's edges")
+        val legend = assertNotNull(screen.boundsOf(text("un")))
+        val counter = assertNotNull(screen.boundsOf(text("1 / 2")))
+        assertTrue(counter.top >= legend.bottom, "the counter $counter is under the legend $legend")
+        assertEquals(200f, legend.center.x, 1.5f, "the legend is in the middle")
+        assertEquals(200f, counter.center.x, 1.5f, "the counter is in the middle")
+        screen.pressKey(Key.DirectionRight)
+        app.waitUntil("the next one shows") { screen.renderFrame(); screen.boundsOf(text("2 / 2")) != null }
+        repeat(4) { screen.clockMillis += 100; screen.renderFrame(); Thread.sleep(40) }
+        val longLegend = assertNotNull(screen.boundsOf(text(long)))
+        val next = assertNotNull(screen.boundsOf(text("2 / 2")))
+        assertTrue(longLegend.height > legend.height * 1.5f, "the long legend $longLegend takes more than a line, whole")
+        assertTrue(longLegend.left >= 11f && longLegend.right <= 389f, "the long legend $longLegend is inside the screen")
+        assertTrue(next.top >= longLegend.bottom && next.bottom <= 600f, "the counter $next is under the long legend $longLegend")
+        assertEquals(counter.center.x, next.center.x, 1.5f, "the counter stays in the middle")
+        screen.back()
+        app.waitUntil("Back closes it") { !screen.isLarge() }
+    }
+
+    @Test
+    fun aTinyPictureIsNotBlownUpAndAPictureAloneHasNoArrowAndNoCounter() = runBlocking {
+        val screen = scene()
+        openNote("![seul](t.png)")
+        screen.openLarge()
+        // 40 pixels by 20: 1.5 dp to a pixel at the most
+        val picture = assertNotNull(screen.boxOf(0x28AA3C), "the green picture shows")
+        assertEquals(40f * 1.5f, picture.width, 2f, "a pixel of a tiny picture is 1.5 dp wide at the most")
+        assertEquals(20f * 1.5f, picture.height, 2f)
+        assertEquals(400f, picture.center.x, 1.5f)
+        assertEquals(400f, assertNotNull(screen.boundsOf(text("seul")), "its legend shows").center.x, 1.5f, "its legend alone is under its middle")
+        assertNull(screen.boundsOf(described(PREVIOUS)), "no arrow")
+        assertNull(screen.boundsOf(described(NEXT)), "no arrow")
+        assertNull(screen.boundsOf(text("1 / 1")), "no counter")
+        assertNotNull(screen.boundsOf(described(CLOSE)))
+        screen.pressKey(Key.Escape)
+        app.waitUntil("Esc closes it") { !screen.isLarge() }
     }
 
     private val LARGE = words(Res.string.composition_large_view)
     private val CLOSE = words(Res.string.composition_large_close)
     private val NEXT = words(Res.string.composition_large_next)
     private val PREVIOUS = words(Res.string.composition_large_previous)
-    private val PLAY = words(Res.string.composition_audio_play)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
 }

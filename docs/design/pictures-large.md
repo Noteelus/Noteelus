@@ -2,7 +2,7 @@
 
 **Status: built on 13–14 November 2026 and updated on the evening of 14 November.** His two earlier choices of 14 November are applied (the theme's backdrop « 3-b », and « Agrandir » after a phone tap « 4-b »). On 14 November evening he asked to undo opening on a single click and move opening to a long press (« je peux plus modifier le cadrage comme avant aussi, je pense c'était une mauvaise idée d'ouvrir le fichier d'un simple click, remet comme avant et met l'ouverture sur un appui long ») and never to place the size pill beside the picture.
 
-**15 November: the large view is drawn again, in two looks for him to choose between** (« la vue 'gallery' est pas très belle premium au fait, ni celle quand une image est ouverte », 14 November). What opens it is unchanged; see « The two looks of 15 November » below. The Stage is the one built in until he chooses.
+**15 November: the large view is drawn again, and of the two looks drawn he chose the Stage** (« la vue 'gallery' est pas très belle premium au fait, ni celle quand une image est ouverte », 14 November; « Oui OK pour la propos UI », 15 November, on the pictures of the two). What opens it is unchanged; see « The look of 15 November » below. The Strip and the switch between the two are taken out.
 
 ## What the pointer and a finger did, and what they do now
 
@@ -32,10 +32,10 @@
 
 ## The large view
 
-![](pictures-large/redesign/a-picture-desktop-light.png)
+![](pictures-large/redesign/picture-desktop-light.png)
 
-- **Over the whole window** (on a phone the whole screen, under its bars): the theme's own backdrop (the paper of the light theme, the graphite of the dark one), the file whole at its own proportions (its turn applied, its crop not: the large view shows the file), as large as fits, its legend (the embed's text) under it. A small picture grows only so far: a pixel of the file is never wider than 2 dp (a pictogram of 96 pixels shows 192 dp wide, not across the window).
-- **The note's pictures, gifs and videos in their order**, those of a gallery one by one, those of a closed section too. « 2 / 5 » after the legend under the picture (in the strip, in the Strip look); ← and → (the keys or the round arrows at the sides; a finger swipes) go to the one before and after; no arrow before the first nor after the last.
+- **Over the whole window** (on a phone the whole screen, under its bars): the theme's own backdrop (the paper of the light theme, the graphite of the dark one), the file whole at its own proportions (its turn applied, its crop not: the large view shows the file), as large as fits, its legend (the embed's text) under it. A small picture grows only so far: a pixel of the file is never wider than 1.5 dp (a pictogram of 96 pixels shows 144 dp wide, not across the window).
+- **The note's pictures, gifs and videos in their order**, those of a gallery one by one, those of a closed section too. « 2 / 5 » after the legend under the picture (under the legend on a phone); ← and → (the keys or the round arrows at the sides; a finger swipes) go to the one before and after; no arrow before the first nor after the last.
 - **Closing**: Esc, Back, the round × at the top right, a click beside the picture (the backdrop, up to the window's edges), a finger's swipe down.
 - **It comes and goes in a short fade** (15 November): 180 ms as it opens, the picture growing from 96 % to its size, 130 ms as it closes; one picture follows another in 150 ms, from the side it comes from. What closes it from outside (a lock, another note, the note no longer holding it) still takes it out in that frame, with no fade. The picture does not grow from its place in the pane: the pane does not know where each picture is without a composable per picture, which `AppWorkMeasureTest` forbids, and a tile of a mosaic is cropped where the large view is not.
 - **A picture zooms**: the wheel and a pinch around the pointer, from its fit to four times its 100 %; a drag moves it once zoomed (a finger swipes only at the fit). A double click goes from the fit to its 100 % (one pixel of the file to a pixel of the screen, the file read at its own size, up to 4096 pixels a side) and back. A gif zooms as a picture. The line under the picture goes while it is zoomed (the picture covers its place) and the picture keeps its round corners, as round zoomed as at the fit.
@@ -46,7 +46,7 @@
 - **A read-only note** (of a newer Notee) opens it on a long press (no framing there; on a touch pane a single tap still shows « Agrandir » for 3 s).
 - **Nothing is composed while it is closed**: an `if` in the pane, no composable per picture (`AppWorkMeasureTest`).
 
-The pictures of this table are drawn by `PicturesLargePicturesTest` in the look built in (the Stage, since 15 November); the look of 14 November is kept in `pictures-large/redesign/before-*.png`.
+The pictures of this table are drawn by `PicturesLargePicturesTest` in the look of 15 November; the look of 14 November is kept in `pictures-large/redesign/before-*.png`.
 
 | | light | dark |
 |---|---|---|
@@ -58,57 +58,54 @@ The pictures of this table are drawn by `PicturesLargePicturesTest` in the look 
 | a phone, a portrait | ![](pictures-large/large-phone-portrait-light.png) | ![](pictures-large/large-phone-portrait-dark.png) |
 | a phone, a video | ![](pictures-large/large-phone-video-light.png) | ![](pictures-large/large-phone-video-dark.png) |
 
-**The look of 14 November, drawn again on the 15th** (his choice of 14 November, « 3-b », which both new looks keep: the theme's own backdrop and the pane's round controls; the theme's own backdrop, over the near-black scrim the lot of 13 November had built; the scrim, its glass controls and the `NoteeLargeLook` switch of that day are gone; the paragraph below describes that look, the section after it the two new ones): the backdrop is the theme's `windowBg`, so the large view is a page of the app in the theme it is in; **the round controls are the pane's own** (the card's colour with a soft rim and a soft shadow, the accent under the pointer): the close ×, and the two arrows on a mouse's pane; « 2 / 5 » is in the muted text colour and the legend in the text colour; a video's bar is a card with the soft rim. None of the controls is ever over the picture at its fit (they stand in the band above and in the side margins), and when it is zoomed they carry their own card and shadow, so they read over any picture's edge. **A white picture on the light backdrop** reads as a picture by a soft shadow and a hairline inside its edge (1 dp however far it is zoomed, drawn only once the picture's proportions are known): ![](pictures-large/large-white-light.png) ![](pictures-large/large-white-dark.png) On Android the system bars' icons follow the backdrop (dark on the light one).
+**The look of 14 November, drawn again on the 15th** (his choice of 14 November, « 3-b », which the look of 15 November keeps: the theme's own backdrop and the pane's round controls; the theme's own backdrop, over the near-black scrim the lot of 13 November had built; the scrim, its glass controls and the `NoteeLargeLook` switch of that day are gone; the paragraph below describes that look, the section after it the new one): the backdrop is the theme's `windowBg`, so the large view is a page of the app in the theme it is in; **the round controls are the pane's own** (the card's colour with a soft rim and a soft shadow, the accent under the pointer): the close ×, and the two arrows on a mouse's pane; « 2 / 5 » is in the muted text colour and the legend in the text colour; a video's bar is a card with the soft rim. None of the controls is ever over the picture at its fit (they stand in the band above and in the side margins), and when it is zoomed they carry their own card and shadow, so they read over any picture's edge. **A white picture on the light backdrop** reads as a picture by a soft shadow and a hairline inside its edge (1 dp however far it is zoomed, drawn only once the picture's proportions are known): ![](pictures-large/large-white-light.png) ![](pictures-large/large-white-dark.png) On Android the system bars' icons follow the backdrop (dark on the light one).
 
 **On the emulator** (Android 15, `Small_Phone_API_35`, « Lisbonne : le programme », 14 November): a tap on the first picture shows its controls and opens nothing, the « Agrandir » button left of the « ··· »; its tap opens it over the whole screen, on the theme's backdrop, under the system's bars; Back closes it and the controls are still there; a tap on the tram gif shows its pause, « Agrandir » and « ··· » and the tram still moves. ![](pictures-large/android/android-tap-shows-controls.png) ![](pictures-large/android/android-button-opens-large.png) ![](pictures-large/android/android-gif-tap-shows-controls.png)
 
-## The two looks of 15 November
+## The look of 15 November: the Stage
 
-His words, 14 November: « la vue 'gallery' est pas très belle premium au fait, ni celle quand une image est ouverte ». The gallery has since been drawn again as the mosaic he chose; this is the large view's turn. **What opens it, and all it does, is as it was** (the long press, « Agrandir », the keys, the zoom, the swipes, a video, a gif, the locks): only how it looks, and how it comes and goes, changed. Two looks are built behind one switch, `noteeLargeLook` in `NoteeLargeView.kt` (`NoteeLargeLook.Stage` or `.Strip`), the Stage built in; the one he does not choose is to be taken out with the switch.
+His words, 14 November: « la vue 'gallery' est pas très belle premium au fait, ni celle quand une image est ouverte ». The gallery was drawn again as the mosaic he chose; then the large view, in two looks behind a switch: **a, the Stage** (the picture alone, its line under it, controls that go at rest) and **b, the Strip** (the same over a strip of the note's pictures to jump between them). **He chose on 15 November: « Oui OK pour la propos UI »**, the look advised and built in, the Stage. The Strip, the switch (`noteeLargeLook`), its test and its pictures are taken out; they are in the history at `3b4a73fb`. **What opens the large view, and all it does, is as it was** (the long press, « Agrandir », the keys, the zoom, the swipes, a video, a gif, the locks): only how it looks, and how it comes and goes, changed.
 
 **What was unfinished in the look of 14 November** (`pictures-large/redesign/before-*.png`): the picture had square corners and a hard hairline, where nothing else in the app is square; « 1 / 4 » stood alone in the top left corner, the × in the top right one and the legend at the bottom, three things in three corners with nothing tying them; the band at the top pushed the picture down, so that it was not in the middle of the window; one arrow alone at a side; on a phone the picture touched both edges of the screen, its hairline against them; a video's bar was a small pill with no sense of where the video is; a small picture was blown up to the window; and it appeared and went in one frame.
 
-**What both looks share**
-- **The picture**: the pane's round corners (8 dp, as round zoomed as at the fit), a soft wide shadow as the app's dialogs have, and a hairline inside its edge in the menus' hairline colour (a white receipt still reads as a picture on the light backdrop, a night picture on the dark one). The same margin on both sides, on a phone too (12 dp: it no longer touches the screen's edges).
-- **The picture and what is under it are one thing, in the middle of the window**: as far from the top as from the bottom, whatever the picture's proportions (tested). The arrows stand at the picture's middle, not the window's.
+**The look**
+- **The picture alone on the theme's backdrop**, as large as fits: the pane's round corners (8 dp, as round zoomed as at the fit), a soft wide shadow as the app's dialogs have, and a hairline inside its edge in the menus' hairline colour (a white receipt still reads as a picture on the light backdrop, a night picture on the dark one). The same margin on both sides, on a phone too (12 dp: it no longer touches the screen's edges).
+- **One calm line under it**: the legend, then « 2 / 7 » in the muted colour at its end, the two in the middle. **On a phone** (a stage narrower than 480 dp), and where a long legend leaves it no room, « 2 / 7 » has a line of its own under the legend, both in the middle: on a phone a legend is often as wide as the screen, and the counter then stays in the same place from one picture to the next instead of going from the end of a short legend to under a long one (tested). A legend takes three lines at the most. A missing legend leaves the line to « 2 / 7 »; a picture alone with no legend has no line.
+- **The picture and its line are one thing, in the middle of the window**: as far from the top as from the bottom, whatever the picture's proportions (tested). The arrows stand at the picture's middle, not the window's.
 - **The round controls are the pane's family**, drawn for the large view: the card's colour with a soft rim and a soft shadow at rest; **under the pointer** the accent, with a white sign; **held**, the accent a shade darker and the disc a little smaller; **under the keys**, the arrow a held ← or → goes by is lit and held as under the pointer. Their signs are one stroke: a chevron, a cross. With a mouse they stand in the side margins, never over the picture at its fit; a finger has only the × (a target of 44 dp), in a band of its own at the top.
+- **With a mouse, the × and the arrows go once the pointer has rested 2.6 s** (not while it rests on one of them) and come back the moment it moves, or a key goes to the next one: at rest there is the picture and its line, nothing else. A finger has no pointer: its × stays.
 - **A video** has the pane's round play mark in its middle and, under it, a bar as wide as the picture: ▶, where it is, a line that fills in the accent, its length, the system's player.
-- **A picture alone** in its note has no arrow, no counter and no strip. **A missing legend** leaves the line to « 2 / 7 » alone, or leaves no line.
-- **A tiny picture** is not blown up (2 dp to a pixel at the most).
+- **A picture alone** in its note has no arrow and no counter.
+- **A small picture is not blown up**: 1.5 dp to a pixel at the most. Both 2 dp and 1.5 dp were drawn with the demo's gif (320 pixels wide): at 2 dp it was 640 dp wide and soft, at 1.5 dp it is 480 dp wide, visibly sharper, and still reads as opened large; a pictogram of 96 pixels is 144 dp. A phone is not changed by it (the gif is as wide as the screen at either).
 - **It comes in a short fade**, the picture growing a little, and goes in a shorter one; one picture follows another from its side.
 
-**a. The Stage** (« la scène », built in). The picture alone on the theme's backdrop, as large as fits. Under it **one calm line**: the legend, then « 2 / 7 » in the muted colour; a legend too long for the line takes two or three and « 2 / 7 » goes under it. **With a mouse, the × and the arrows go once the pointer has rested 2.6 s** (not while it rests on one of them) and come back the moment it moves, or a key goes to the next one: at rest there is the picture and its line, nothing else. A finger has no pointer: its × stays.
+| | light | dark |
+|---|---|---|
+| a picture | ![](pictures-large/redesign/picture-desktop-light.png) | ![](pictures-large/redesign/picture-desktop-dark.png) |
+| the pointer at rest: the controls gone | ![](pictures-large/redesign/rest-desktop-light.png) | ![](pictures-large/redesign/rest-desktop-dark.png) |
+| an arrow under the pointer | ![](pictures-large/redesign/hover-desktop-light.png) | ![](pictures-large/redesign/hover-desktop-dark.png) |
+| zoomed by the wheel: its line gone, the controls over it | ![](pictures-large/redesign/zoomed-desktop-light.png) | ![](pictures-large/redesign/zoomed-desktop-dark.png) |
+| very wide | ![](pictures-large/redesign/wide-desktop-light.png) | ![](pictures-large/redesign/wide-desktop-dark.png) |
+| very tall | ![](pictures-large/redesign/tall-desktop-light.png) | ![](pictures-large/redesign/tall-desktop-dark.png) |
+| a gif (320 pixels wide: 1.5 dp to a pixel) | ![](pictures-large/redesign/gif-desktop-light.png) | ![](pictures-large/redesign/gif-desktop-dark.png) |
+| a video | ![](pictures-large/redesign/video-desktop-light.png) | ![](pictures-large/redesign/video-desktop-dark.png) |
+| no legend, the first: no ← | ![](pictures-large/redesign/nolegend-desktop-light.png) | ![](pictures-large/redesign/nolegend-desktop-dark.png) |
+| the last: no → | ![](pictures-large/redesign/last-desktop-light.png) | ![](pictures-large/redesign/last-desktop-dark.png) |
+| a picture alone | ![](pictures-large/redesign/single-desktop-light.png) | ![](pictures-large/redesign/single-desktop-dark.png) |
+| a tiny one (96 pixels) | ![](pictures-large/redesign/tiny-desktop-light.png) | ![](pictures-large/redesign/tiny-desktop-dark.png) |
+| a phone (360 dp), a legend as wide as the screen | ![](pictures-large/redesign/picture-phone-light.png) | ![](pictures-large/redesign/picture-phone-dark.png) |
+| a phone, very tall, a short legend: « 3 / 7 » in the same place | ![](pictures-large/redesign/tall-phone-light.png) | ![](pictures-large/redesign/tall-phone-dark.png) |
+| a phone, very wide | ![](pictures-large/redesign/wide-phone-light.png) | ![](pictures-large/redesign/wide-phone-dark.png) |
+| a phone, a gif | ![](pictures-large/redesign/gif-phone-light.png) | ![](pictures-large/redesign/gif-phone-dark.png) |
+| a phone, a video | ![](pictures-large/redesign/video-phone-light.png) | ![](pictures-large/redesign/video-phone-dark.png) |
+| a phone, no legend | ![](pictures-large/redesign/nolegend-phone-light.png) | ![](pictures-large/redesign/nolegend-phone-dark.png) |
+| a phone, a picture alone | ![](pictures-large/redesign/single-phone-light.png) | ![](pictures-large/redesign/single-phone-dark.png) |
+| before, 14 November | ![](pictures-large/redesign/before-landscape-light.png) | ![](pictures-large/redesign/before-video-dark.png) |
+| before, a phone | ![](pictures-large/redesign/before-phone-portrait-light.png) | ![](pictures-large/redesign/before-phone-video-dark.png) |
 
-**b. The Strip** (« la bande »). The same stage, over **a strip of the note's pictures, gifs and videos** at the bottom of the window: a card that holds « 2 / 7 », then each of them as a small square (48 dp) in the note's order; the one shown is ringed in the accent, the others stand back until the pointer is over them; a click or a tap goes to it; a strip longer than the window scrolls, the one shown kept in its middle. A video's square has a small play mark; a gif holds still there. The legend is alone on its line, between the picture and the strip. The controls stay. The picture is about 60 dp less tall than in the Stage.
+**Tested** by `PictureLargeViewLooksTest` (the controls go at rest, stay while the pointer rests on one of them, and come back; the picture and its line are in the middle with equal sides; on a phone the counter is under the legend, in the middle, for a short legend and a long one; a tiny picture is not blown up and a picture alone has no arrow and no counter) over `PictureLargeViewTest`, unchanged. Pictures by `PicturesLargeRedesignPicturesTest`.
 
-| | a. the Stage, light | dark | b. the Strip, light | dark |
-|---|---|---|---|---|
-| a picture | ![](pictures-large/redesign/a-picture-desktop-light.png) | ![](pictures-large/redesign/a-picture-desktop-dark.png) | ![](pictures-large/redesign/b-picture-desktop-light.png) | ![](pictures-large/redesign/b-picture-desktop-dark.png) |
-| the pointer at rest (a) | ![](pictures-large/redesign/a-rest-desktop-light.png) | ![](pictures-large/redesign/a-rest-desktop-dark.png) |  |  |
-| an arrow under the pointer | ![](pictures-large/redesign/a-hover-desktop-light.png) | ![](pictures-large/redesign/a-hover-desktop-dark.png) | ![](pictures-large/redesign/b-hover-desktop-light.png) | ![](pictures-large/redesign/b-hover-desktop-dark.png) |
-| zoomed by the wheel: its line gone, the controls over it | ![](pictures-large/redesign/a-zoomed-desktop-light.png) | ![](pictures-large/redesign/a-zoomed-desktop-dark.png) | ![](pictures-large/redesign/b-zoomed-desktop-light.png) | ![](pictures-large/redesign/b-zoomed-desktop-dark.png) |
-| very wide | ![](pictures-large/redesign/a-wide-desktop-light.png) | ![](pictures-large/redesign/a-wide-desktop-dark.png) | ![](pictures-large/redesign/b-wide-desktop-light.png) | ![](pictures-large/redesign/b-wide-desktop-dark.png) |
-| very tall | ![](pictures-large/redesign/a-tall-desktop-light.png) | ![](pictures-large/redesign/a-tall-desktop-dark.png) | ![](pictures-large/redesign/b-tall-desktop-light.png) | ![](pictures-large/redesign/b-tall-desktop-dark.png) |
-| a gif | ![](pictures-large/redesign/a-gif-desktop-light.png) | ![](pictures-large/redesign/a-gif-desktop-dark.png) | ![](pictures-large/redesign/b-gif-desktop-light.png) | ![](pictures-large/redesign/b-gif-desktop-dark.png) |
-| a video | ![](pictures-large/redesign/a-video-desktop-light.png) | ![](pictures-large/redesign/a-video-desktop-dark.png) | ![](pictures-large/redesign/b-video-desktop-light.png) | ![](pictures-large/redesign/b-video-desktop-dark.png) |
-| no legend, the first: no ← | ![](pictures-large/redesign/a-nolegend-desktop-light.png) | ![](pictures-large/redesign/a-nolegend-desktop-dark.png) | ![](pictures-large/redesign/b-nolegend-desktop-light.png) | ![](pictures-large/redesign/b-nolegend-desktop-dark.png) |
-| the last: no → | ![](pictures-large/redesign/a-last-desktop-light.png) | ![](pictures-large/redesign/a-last-desktop-dark.png) | ![](pictures-large/redesign/b-last-desktop-light.png) | ![](pictures-large/redesign/b-last-desktop-dark.png) |
-| a picture alone | ![](pictures-large/redesign/a-single-desktop-light.png) | ![](pictures-large/redesign/a-single-desktop-dark.png) | ![](pictures-large/redesign/b-single-desktop-light.png) | ![](pictures-large/redesign/b-single-desktop-dark.png) |
-| a tiny one (96 pixels) | ![](pictures-large/redesign/a-tiny-desktop-light.png) | ![](pictures-large/redesign/a-tiny-desktop-dark.png) | ![](pictures-large/redesign/b-tiny-desktop-light.png) | ![](pictures-large/redesign/b-tiny-desktop-dark.png) |
-| a phone (360 dp), a picture | ![](pictures-large/redesign/a-picture-phone-light.png) | ![](pictures-large/redesign/a-picture-phone-dark.png) | ![](pictures-large/redesign/b-picture-phone-light.png) | ![](pictures-large/redesign/b-picture-phone-dark.png) |
-| a phone, very tall | ![](pictures-large/redesign/a-tall-phone-light.png) | ![](pictures-large/redesign/a-tall-phone-dark.png) | ![](pictures-large/redesign/b-tall-phone-light.png) | ![](pictures-large/redesign/b-tall-phone-dark.png) |
-| a phone, very wide | ![](pictures-large/redesign/a-wide-phone-light.png) | ![](pictures-large/redesign/a-wide-phone-dark.png) | ![](pictures-large/redesign/b-wide-phone-light.png) | ![](pictures-large/redesign/b-wide-phone-dark.png) |
-| a phone, a gif | ![](pictures-large/redesign/a-gif-phone-light.png) | ![](pictures-large/redesign/a-gif-phone-dark.png) | ![](pictures-large/redesign/b-gif-phone-light.png) | ![](pictures-large/redesign/b-gif-phone-dark.png) |
-| a phone, a video | ![](pictures-large/redesign/a-video-phone-light.png) | ![](pictures-large/redesign/a-video-phone-dark.png) | ![](pictures-large/redesign/b-video-phone-light.png) | ![](pictures-large/redesign/b-video-phone-dark.png) |
-| a phone, no legend | ![](pictures-large/redesign/a-nolegend-phone-light.png) | ![](pictures-large/redesign/a-nolegend-phone-dark.png) | ![](pictures-large/redesign/b-nolegend-phone-light.png) | ![](pictures-large/redesign/b-nolegend-phone-dark.png) |
-| a phone, a picture alone | ![](pictures-large/redesign/a-single-phone-light.png) | ![](pictures-large/redesign/a-single-phone-dark.png) | ![](pictures-large/redesign/b-single-phone-light.png) | ![](pictures-large/redesign/b-single-phone-dark.png) |
-| before, 14 November | ![](pictures-large/redesign/before-landscape-light.png) | ![](pictures-large/redesign/before-video-dark.png) | ![](pictures-large/redesign/before-phone-portrait-light.png) | ![](pictures-large/redesign/before-phone-video-dark.png) |
-
-**Which I would keep: a, the Stage.** A note's picture is opened large to be looked at, and the Stage gives it everything: the most room, nothing beside it once the pointer rests, one line under it. The Strip earns its 60 dp in a note of many pictures (a trip's album), where jumping from the second to the ninth matters; in a note of two or three it is a second row of the same pictures under the first. If he wants both, the strip could come only from so many pictures on (say six); that is not built.
-
-**Tested** by `PictureLargeViewLooksTest` (the Stage's controls go at rest and come back; the picture and its line are in the middle with equal sides, in both looks; a tiny picture is not blown up and a picture alone has no arrow, counter or strip, in both; the strip goes to the one clicked, holds the counter and closes nothing) over `PictureLargeViewTest`, unchanged, which runs in the look built in. Pictures by `PicturesLargeRedesignPicturesTest`.
-
-**Not at the level yet**: the picture does not grow from its place in the pane (a fade and a slight growth instead, see « It comes and goes »); a video's line shows where it is and cannot be dragged (the pane's players have no seek yet); on Android the video's surface under round corners, the fade of the window and the strip over the system's bars are not checked on the emulator; the looks are a build-time switch, not a setting.
+**Not at the level yet**: the picture does not grow from its place in the pane (a fade and a slight growth instead, see « It comes and goes »); a video's line shows where it is and cannot be dragged (the pane's players have no seek yet).
 
 ## On a phone: the controls, and « Agrandir »
 
@@ -194,7 +191,9 @@ Tested by `NoteePillPlaceTest` (over 6 000 generated panes, checking the pill ne
 1. **The look**: « 3-b », the theme's own backdrop with the pane's round controls. Built; the near-black variant is removed.
 2. **A phone's tap / evening change**: « 4-b » keeps a finger's single tap selecting the block with « Agrandir »; opening the large view now happens on a long press (on release, no menu) on both mouse and touch, single clicks open nothing, and the size pill never sits beside the picture.
 
+**Answered on 15 November**
+0. **The large view's look**: the Stage (« Oui OK pour la propos UI », on the pictures of the two looks). The Strip and the switch are taken out. See « The look of 15 November ».
+
 **Still his**
-0. **The large view's look** (15 November): a, the Stage (built in), or b, the Strip. See « The two looks of 15 November ».
 3. **A video opened large** does not start by itself, and is paused when the view leaves it. Keep, or play at once?
 4. **A picture alone with no `{…}`** is still a 16:9 tile by default. Should every picture alone show at its own proportions by default (the spec's 4.14 would change)?
