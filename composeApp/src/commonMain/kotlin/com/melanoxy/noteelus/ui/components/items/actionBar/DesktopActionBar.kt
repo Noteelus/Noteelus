@@ -60,6 +60,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -120,21 +121,18 @@ fun DesktopActionBar(
 
 
 // ACTION BAR SHAPE
+    // Match the macOS window's bottom-left 16.dp corner inside TwoPaneLayout's 4.dp outer padding
+    // so the bottom-left corner stays concentric and never pokes past the rounded window
+    val barShape = RoundedCornerShape(
+        topStart = CornerShapeMinSize,
+        topEnd = CornerShapeMinSize,
+        bottomEnd = CornerShapeMinSize,
+        bottomStart = if (isMac) CornerShapeMaxSize - DefaultPadding else CornerShapeMinSize,
+    )
     Column(
         modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
-            .shadow(
-                elevation = DefaultElevation, shape = RoundedCornerShape(
-                    topStart = CornerShapeMinSize,
-                    topEnd = CornerShapeMinSize,
-                    bottomEnd = CornerShapeMinSize
-                )
-            ).background(
-                MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(
-                    topStart = CornerShapeMinSize,
-                    topEnd = CornerShapeMinSize,
-                    bottomEnd = CornerShapeMinSize
-                )
-            ),
+            .shadow(elevation = DefaultElevation, shape = barShape)
+            .background(MaterialTheme.colorScheme.tertiaryContainer, barShape),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
