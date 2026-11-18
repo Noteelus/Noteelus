@@ -12,13 +12,13 @@ const val CRASH_LOG_MAX_BYTES = 64 * 1024
 private const val SAVE_ON_EXIT_TIMEOUT_MILLIS = 2_000L
 
 // The last keys may still be waiting for the autosave. Bounded: closing must not hang on a stuck disk
-fun saveOpenNote(noteEditorSession: NoteEditorSession) {
+fun saveOpenNote(noteEditorSession: NoteEditorSession): Boolean =
     runBlocking {
         withTimeoutOrNull(SAVE_ON_EXIT_TIMEOUT_MILLIS) {
             noteEditorSession.flush()
-        }
+            true
+        } != null
     }
-}
 
 // The newest crashes are at the end
 internal fun keepCrashLogEnd(log: ByteArray): ByteArray {

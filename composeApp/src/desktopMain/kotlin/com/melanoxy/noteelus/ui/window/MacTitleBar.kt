@@ -10,10 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowState
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
@@ -23,10 +27,14 @@ import noteelus.composeapp.generated.resources.lock_padlock
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
-import kotlinx.coroutines.flow.first
-import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.services.NoteeManager
+import java.awt.Desktop
+import java.awt.Frame
+import java.awt.desktop.AppReopenedListener
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import javax.swing.SwingUtilities
 
 // The height of the Mac's title bar, which the window's content now draws under
 val MacTitleBarHeight = 28.dp
@@ -99,10 +107,6 @@ fun TitleBarPadlock(onLock: () -> Unit) {
     )
 }
 
-// The pin's click: it reads the stored value when it acts, not the one on screen
-suspend fun UserPreferencesRepository.toggleAlwaysOnTop() =
-    setAlwaysOnTop(!userPreferencesFlow.first().noteeIsAlwaysOnTop)
-
 // Filled while the window stays above the others, an outline otherwise, in the same grey
 @Composable
 fun TitleBarPin(isAlwaysOnTop: Boolean, onToggle: () -> Unit) {
@@ -113,4 +117,76 @@ fun TitleBarPin(isAlwaysOnTop: Boolean, onToggle: () -> Unit) {
         tint = Notee.colors.icon.copy(alpha = 0.45f),
         isSelected = isAlwaysOnTop,
     )
+}
+
+/**
+ * Unminimizes the window from the Mac Dock, restores always-on-top if enabled, and brings it to
+ * the front.
+ */
+fun reopenWindowFromDock(window: Frame, state: WindowState, isAlwaysOnTop: Boolean) {
+    if (state.isMinimized) state.isMinimized = false
+    if ((window.extendedState and Frame.ICONIFIED) != 0) {
+        window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
+    }
+    restoreAlwaysOnTopAndBringToFront(window, isAlwaysOnTop, requestForeground = true)
+}
+
+/** Drops always-on-top while minimized so macOS does not keep the miniaturized window floating. */
+fun onWindowIconified(window: Frame) {
+    if (window.isAlwaysOnTop) {
+        window.isAlwaysOnTop = false
+    }
+}
+
+/** Clears minimized state, restores always-on-top if enabled, and brings the window to the front. */
+fun onWindowDeiconified(window: Frame, state: WindowState, isAlwaysOnTop: Boolean) {
+    if (state.isMinimized) state.isMinimized = false
+    restoreAlwaysOnTopAndBringToFront(window, isAlwaysOnTop, requestForeground = false)
+}
+
+private fun restoreAlwaysOnTopAndBringToFront(
+    window: Frame,
+    isAlwaysOnTop: Boolean,
+    requestForeground: Boolean,
+) {
+    if (isAlwaysOnTop && !window.isAlwaysOnTop) {
+        window.isAlwaysOnTop = true
+    }
+    if (requestForeground && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
+        runCatching { Desktop.getDesktop().requestForeground(false) }
+    }
+    window.toFront()
+    window.requestFocus()
+}
+
+/**
+ * Keeps minimize/deminimize and Mac Dock reopen clicks working properly when always-on-top is on.
+ */
+@Composable
+fun ReopenFromTheMacDock(window: Frame, windowState: WindowState, isAlwaysOnTop: Boolean) {
+    val currentAlwaysOnTop by rememberUpdatedState(isAlwaysOnTop)
+    DisposableEffect(window, windowState) {
+        val windowListener = object : WindowAdapter() {
+            override fun windowIconified(e: WindowEvent?) {
+                onWindowIconified(window)
+            }
+
+            override fun windowDeiconified(e: WindowEvent?) {
+                onWindowDeiconified(window, windowState, currentAlwaysOnTop)
+            }
+        }
+        window.addWindowListener(windowListener)
+
+        val reopenListener = AppReopenedListener {
+            val action = Runnable { reopenWindowFromDock(window, windowState, currentAlwaysOnTop) }
+            if (SwingUtilities.isEventDispatchThread()) action.run() else SwingUtilities.invokeLater(action)
+        }
+        val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
+        runCatching { desktop?.addAppEventListener(reopenListener) }
+
+        onDispose {
+            window.removeWindowListener(windowListener)
+            runCatching { desktop?.removeAppEventListener(reopenListener) }
+        }
+    }
 }

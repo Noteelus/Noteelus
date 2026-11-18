@@ -38,10 +38,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.window.WindowState
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopActionBar
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.TitleBarPin
-import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
+import com.melanoxy.noteelus.ui.window.onWindowDeiconified
+import com.melanoxy.noteelus.ui.window.onWindowIconified
+import com.melanoxy.noteelus.ui.window.reopenWindowFromDock
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import noteelus.composeapp.generated.resources.window_always_on_top
+import java.awt.Frame
+import java.awt.GraphicsEnvironment
 
 // The Mac's window: the title bar's pin that keeps it on top, the « + » past the last tab, Réglages asked for by the app menu, and the counts
 // of the open note in the footer
@@ -98,6 +110,64 @@ class DesktopWindowTest {
             app.waitUntil("the window is kept on top") { alwaysOnTop() }
 
             clickPin()
+            app.waitUntil("the window is no longer kept on top") { !alwaysOnTop() }
+        }
+    }
+
+    @Test
+    fun theExplorerBarPinOnWindowsKeepsTheWindowOnTopAndBack() = runBlocking {
+        val preferences = app.userPreferencesRepository
+        val pinLabel = getString(Res.string.window_always_on_top)
+        fun isPin(node: SemanticsNode) =
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(pinLabel) == true
+
+        fun barState() = ActionBarUiState(
+            actionStateItems = emptyList(),
+            explorerToolItem = emptyList(),
+            onActionClick = {},
+            explorerEventSharedFlow = MutableSharedFlow(),
+            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
+            isExplorerOpenStateFlow = MutableStateFlow(true),
+        )
+
+        // On Mac, the pin lives in MacTitleBar, not in the explorer bar
+        TestScene(width = 480, height = 600) {
+            NoteeTheme {
+                DesktopActionBar(
+                    modifier = Modifier.fillMaxHeight(),
+                    actionBarUiState = barState(),
+                    isMac = true,
+                )
+            }
+        }.use { screen ->
+            screen.renderFrame()
+            assertNull(screen.boundsOf(::isPin), "Mac explorer bar should not duplicate the title bar pin")
+        }
+
+        // On Windows/Linux, the pin sits in the explorer bar beside the padlock and gear
+        TestScene(width = 480, height = 600) {
+            NoteeTheme {
+                DesktopActionBar(
+                    modifier = Modifier.fillMaxHeight(),
+                    actionBarUiState = barState(),
+                    isMac = false,
+                )
+            }
+        }.use { screen ->
+            suspend fun alwaysOnTop() = preferences.userPreferencesFlow.first().noteeIsAlwaysOnTop
+
+            app.waitUntil("the pin is shown in the explorer bar") { screen.boundsOf(::isPin) != null }
+            assertEquals(false, alwaysOnTop())
+
+            screen.clickOn(::isPin)
+            app.waitUntil("the window is kept on top") { alwaysOnTop() }
+            app.waitUntil("the pin reflects selected state") {
+                var selected = false
+                screen.boundsOf { node -> isPin(node).also { if (it) selected = node.config.getOrNull(SemanticsProperties.Selected) == true } }
+                selected
+            }
+
+            screen.clickOn(::isPin)
             app.waitUntil("the window is no longer kept on top") { !alwaysOnTop() }
         }
     }
@@ -252,6 +322,45 @@ class DesktopWindowTest {
             // Locked state hides leftContent completely
             app.ui { locked = true }
             app.waitUntil("MacTitleBar hides note header when locked") { screen.boundsOf(titleMatcher) == null }
+        }
+    }
+
+    @Test
+    fun minimizedAlwaysOnTopWindowDropsPinInDockAndReopensToTheFront() {
+        if (GraphicsEnvironment.isHeadless()) return
+        var toFrontCalls = 0
+        val frame = object : Frame() {
+            override fun toFront() {
+                toFrontCalls++
+                super.toFront()
+            }
+        }
+        try {
+            val state = WindowState(isMinimized = false)
+            frame.isAlwaysOnTop = true
+
+            // Minimizing drops always-on-top while in the Dock
+            onWindowIconified(frame)
+            assertFalse(frame.isAlwaysOnTop)
+
+            // Clicking the Dock icon while minimized unminimizes, restores always-on-top, and brings to front
+            frame.extendedState = Frame.ICONIFIED
+            state.isMinimized = true
+            reopenWindowFromDock(frame, state, isAlwaysOnTop = true)
+            assertFalse(state.isMinimized)
+            assertEquals(0, frame.extendedState and Frame.ICONIFIED)
+            assertTrue(frame.isAlwaysOnTop)
+            assertEquals(1, toFrontCalls)
+
+            // Unminimizing directly from the Dock also restores always-on-top and brings to front
+            frame.isAlwaysOnTop = false
+            state.isMinimized = true
+            onWindowDeiconified(frame, state, isAlwaysOnTop = true)
+            assertFalse(state.isMinimized)
+            assertTrue(frame.isAlwaysOnTop)
+            assertEquals(2, toFrontCalls)
+        } finally {
+            frame.dispose()
         }
     }
 }
