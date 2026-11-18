@@ -1,0 +1,29 @@
+# Noteelus — Project Rules for Agents
+
+## 1. Git Workflow: Commit & Push When Finished
+- **One branch (`main`):** Everything lives on `main`. Use an isolated temporary git worktree if other agents may be working concurrently, then merge into `main` and remove the temporary worktree/branch when done.
+- **Always commit and push when finished:** As soon as a task's tests and checks pass, commit your changes cleanly on `main` (updating `docs/BACKLOG.md` when completing a batch) and run `git push origin main`. Never leave finished changes uncommitted in the working tree.
+- **Protect concurrent edits:** Before staging or reverting, inspect `git status` and `git diff` so you never overwrite or discard another agent's uncommitted work.
+
+## 2. Builds, Versioning & macOS Installation
+- **Increment version on every new build or install:** Bump the version in all 6 places so builds cannot be confused:
+  1. `packageVersion` in `composeApp/build.gradle.kts`
+  2. `versionCode` and `versionName` in `androidApp/build.gradle.kts`
+  3. `getAppVersion()` in `composeApp/src/desktopMain/.../AppVersion.desktop.kt`
+  4. `getAppVersion()` in `composeApp/src/androidMain/.../AppVersion.android.kt`
+  5. `getAppVersion()` in `composeApp/src/iosMain/.../AppVersion.ios.kt`
+  6. `CFBundleShortVersionString` and `CFBundleVersion` in `iosApp/iosApp/Info.plist`
+- **Single `.app` on macOS (no Spotlight duplicates):**
+  - Never run `./gradlew :composeApp:run` for the user's app.
+  - Install the signed release bundle ONLY into `/Applications/Noteelus.app`.
+  - Remove temporary `.app` bundles (`composeApp/build/compose/binaries/main-release/app/Noteelus.app` and `dist/app/Noteelus.app`) after copying to `/Applications/Noteelus.app` so macOS Spotlight never indexes multiple `Noteelus.app` icons.
+
+## 3. Data Safety & Codebase Invariants
+- **Never wipe user notes (schema v10+):** Preserve existing notes, containers, and files across updates via explicit forward Room `Migration`s in `buildNoteeDatabase` — never add v10+ to `fallbackToDestructiveMigrationFrom`. Use `DeviceSettings` for device-local UI preferences that do not need a DB schema change.
+- **Strings & accessibility (`StringResourcesTest` / `ContentDescriptionsTest`):**
+  - Every key in `composeApp/src/commonMain/composeResources/values/strings.xml` must exist identically in `values-fr-rFR/strings.xml` (and vice versa).
+  - Outside `@Composable` functions, always query strings via `com.melanoxy.noteelus.utils.getString` (`AppStrings.kt`), never `org.jetbrains.compose.resources.getString` directly (which can deadlock the UI thread).
+  - Never pass string literals to `contentDescription` in `commonMain`; use `stringResource(...)` or `null`.
+- **UI & Icons:**
+  - Before reusing an icon from `ActionbarIconPack` / `ToolbarIconPack` / `NoteeIconPack`, grep the codebase to verify it is not already assigned to another feature.
+  - For new visual designs or custom icons, render a Light/Dark preview image first for user validation before packaging a release.
