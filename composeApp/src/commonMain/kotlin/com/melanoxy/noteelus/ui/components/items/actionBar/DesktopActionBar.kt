@@ -95,8 +95,8 @@ fun DesktopActionBar(
     isMac: Boolean = getPlatform().platformOs == PlatformOs.MAC,
 ) {
 
-    // Outside the bar, which Minimal and the pane alone take out: the panel comes back as it was,
-    // and the next launch opens it as it was left
+    // Outside the bar, which Minimal and the pane alone take out: the panel comes back as it was
+    // within the session, and always starts collapsed when the app opens
     val isToggled by actionBarUiState.isExplorerOpenStateFlow.collectAsState()
 
     // Réglages open the panel on themselves, from the gear or from Cmd+,

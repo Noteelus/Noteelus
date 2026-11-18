@@ -59,7 +59,7 @@ interface NoteeManager {
     val desktopLayout: DesktopLayout
         get() = DesktopLayout(
             splitPosition = splitPositionStateFlow.value,
-            isExplorerOpen = isExplorerOpenStateFlow.value,
+            isExplorerOpen = false,
             isPaneFolded = isSecondScreenToFoldStateFlow.value,
             window = windowBoundsStateFlow.value,
             isEditorFolded = isFirstScreenToFoldStateFlow.value,
@@ -195,7 +195,7 @@ class NoteeManagerImpl : NoteeManager {
         if (isLayoutRestored) return
         isLayoutRestored = true
         setLayoutMode(mode)
-        isExplorerOpenMutableStateFlow.value = layout.isExplorerOpen
+        isExplorerOpenMutableStateFlow.value = false
         isSecondScreenToFoldMutableStateFlow.value = layout.isPaneFolded
         isFirstScreenToFoldMutableStateFlow.value = layout.isEditorFolded && !layout.isPaneFolded
         setSplitPosition(layout.splitPosition)

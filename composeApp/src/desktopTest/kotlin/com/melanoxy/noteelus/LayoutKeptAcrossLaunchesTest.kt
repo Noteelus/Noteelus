@@ -51,7 +51,7 @@ class LayoutKeptAcrossLaunchesTest {
 
         val second = launch(null, "exit")
         assertEquals("Advanced", second.value("mode"))
-        assertEquals("true", second.value("explorer"))
+        assertEquals("false", second.value("explorer"))
         assertEquals(ReopeningApp.ADVANCED_SPLIT, second.value("split").toFloat(), 0.001f)
         assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), second.value("window"))
     }
