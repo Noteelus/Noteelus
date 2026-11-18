@@ -24,6 +24,7 @@ import noteelus.composeapp.generated.resources.drive_warning_conflict
 import noteelus.composeapp.generated.resources.drive_warning_encrypted_twice
 import noteelus.composeapp.generated.resources.drive_warning_taken_out
 import noteelus.composeapp.generated.resources.drive_warning_failed
+import noteelus.composeapp.generated.resources.drive_warning_offline
 import noteelus.composeapp.generated.resources.drive_warning_reconnect
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
@@ -77,12 +78,15 @@ class DriveWarningTest {
     fun theProblemIsChosenFromTheStateAndTheConflicts() {
         val synced = DriveSyncState.Synced(at)
         // Nothing to tell
-        for (state in listOf(DriveSyncState.Off, DriveSyncState.Syncing, synced, DriveSyncState.Offline)) {
+        for (state in listOf(DriveSyncState.Off, DriveSyncState.Syncing, synced)) {
             assertNull(driveProblemOf(state, emptyList()), "nothing for $state")
         }
+        assertEquals(DriveProblem.Offline, driveProblemOf(DriveSyncState.Offline, emptyList()))
         // A note merged by hand is in the owner's hands already
         assertNull(driveProblemOf(synced, listOf(conflict(mergingByHand = true))))
+        assertEquals(DriveProblem.Offline, driveProblemOf(DriveSyncState.Offline, listOf(conflict(mergingByHand = true))))
         assertEquals(DriveProblem.Conflict, driveProblemOf(synced, listOf(conflict())))
+        assertEquals(DriveProblem.Conflict, driveProblemOf(DriveSyncState.Offline, listOf(conflict())))
         // A conflict comes before a failure: its dialog is the first thing to settle
         assertEquals(DriveProblem.Conflict, driveProblemOf(DriveSyncState.Error(DriveSyncError.Drive), listOf(conflict())))
         assertEquals(DriveProblem.SignIn, driveProblemOf(DriveSyncState.Error(DriveSyncError.MustReconnect), emptyList()))
@@ -97,6 +101,7 @@ class DriveWarningTest {
         assertEquals(DriveProblem.SyncFailed, driveProblemOf(DriveSyncState.Error(DriveSyncError.Drive), emptyList(), listOf("Coffre")))
         // Notes taken out on another device, waiting for the password here: after all the others
         assertEquals(DriveProblem.TakenOutElsewhere, driveProblemOf(synced, emptyList(), emptyList(), takenOut = 1))
+        assertEquals(DriveProblem.TakenOutElsewhere, driveProblemOf(DriveSyncState.Offline, emptyList(), emptyList(), takenOut = 1))
         assertEquals(DriveProblem.EncryptedTwice, driveProblemOf(synced, emptyList(), listOf("Coffre"), takenOut = 1))
     }
 
@@ -109,11 +114,12 @@ class DriveWarningTest {
             DriveProblem.Conflict to getString(Res.string.drive_warning_conflict),
             DriveProblem.SignIn to getString(Res.string.drive_warning_reconnect),
             DriveProblem.SyncFailed to getString(Res.string.drive_warning_failed),
+            DriveProblem.Offline to getString(Res.string.drive_warning_offline),
             DriveProblem.EncryptedTwice to getString(Res.string.drive_warning_encrypted_twice),
             DriveProblem.TakenOutElsewhere to getString(Res.string.drive_warning_taken_out),
         )
         assertEquals(DriveProblem.entries.toSet(), said.keys)
-        assertEquals(5, said.values.toSet().size, "five problems, five different sentences")
+        assertEquals(6, said.values.toSet().size, "six problems, six different sentences")
         for ((problem, sentence) in said) {
             TestScene { NoteeTheme { DriveWarningIcon(problem = problem, onClick = {}) } }.use { scene ->
                 assertNotNull(scene.warning(), "the icon for $problem")
@@ -142,35 +148,37 @@ class DriveWarningTest {
     }
 
     @Test
-    fun theWiredIconStaysAwayWhileSyncingSyncedOrOffline() = runBlocking {
+    fun theWiredIconStaysAwayWhileSyncingOrSyncedAndShowsWhenOfflineOrFailed() = runBlocking {
         val sync = FakeSync(DriveSyncState.Syncing, emptyList())
         loadKoinModules(module { single<DriveSync> { sync } })
         scene(DriveConflictQueue()).use { scene ->
             app.settle()
-            for (state in listOf(DriveSyncState.Syncing, DriveSyncState.Synced(at), DriveSyncState.Offline, DriveSyncState.Off)) {
+            for (state in listOf(DriveSyncState.Syncing, DriveSyncState.Synced(at), DriveSyncState.Off)) {
                 sync.state.value = state
                 app.settle()
                 assertNull(scene.warning(), "nothing for $state")
             }
-            // And it comes and goes with a failure
-            sync.state.value = DriveSyncState.Error(DriveSyncError.Drive)
-            app.waitUntil("the icon for a failed sync") { scene.warning() != null }
-            sync.state.value = DriveSyncState.Synced(at)
-            app.waitUntil("the icon gone once synced") { scene.warning() == null }
+            // Offline and failed syncs both light the warning, and it goes once synced
+            for (problemState in listOf(DriveSyncState.Offline, DriveSyncState.Error(DriveSyncError.Drive))) {
+                sync.state.value = problemState
+                app.waitUntil("the icon for $problemState") { scene.warning() != null }
+                sync.state.value = DriveSyncState.Synced(at)
+                app.waitUntil("the icon gone once synced") { scene.warning() == null }
+            }
         }
     }
 
     @Test
-    fun aFailedSyncOrASignInToMakeAgainOpensReglagesAtTheDriveSection() = runBlocking {
-        for (error in listOf(DriveSyncError.Drive, DriveSyncError.MustReconnect)) {
-            val sync = FakeSync(DriveSyncState.Error(error), emptyList())
+    fun aFailedSyncOfflineOrASignInToMakeAgainOpensReglagesAtTheDriveSection() = runBlocking {
+        for (state in listOf(DriveSyncState.Offline, DriveSyncState.Error(DriveSyncError.Drive), DriveSyncState.Error(DriveSyncError.MustReconnect))) {
+            val sync = FakeSync(state, emptyList())
             loadKoinModules(module { single<DriveSync> { sync } })
             scene(DriveConflictQueue()).use { scene ->
-                app.waitUntil("the icon for $error") { scene.warning() != null }
+                app.waitUntil("the icon for $state") { scene.warning() != null }
                 assertFalse(app.noteeManager.driveSectionRequestedStateFlow.value)
                 val bounds = checkNotNull(scene.warning())
                 scene.clickAt(bounds.center.x, bounds.center.y)
-                app.waitUntil("Réglages asked at Drive for $error") { app.noteeManager.driveSectionRequestedStateFlow.value }
+                app.waitUntil("Réglages asked at Drive for $state") { app.noteeManager.driveSectionRequestedStateFlow.value }
                 app.noteeManager.driveSectionShown()
             }
         }
