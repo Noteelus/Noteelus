@@ -964,7 +964,7 @@
     <string name="a11y_space_switch">Switch to space %1$s</string>
     <string name="a11y_space_new">Create new space</string>
     <string name="a11y_space_switcher">Switch space</string>
-    <string name="drive_secondary_accounts_title">Secondary Google accounts</string>
+    <string name="drive_account_primary_badge">Primary</string>
     <string name="drive_secondary_add">Add a Google Drive account</string>
     <string name="drive_secondary_disconnect">Disconnect</string>
     <string name="drive_secondary_disconnect_title">Disconnect %1$s?</string>
@@ -973,5 +973,5 @@
     <string name="drive_secondary_keep_on_drive_detail">Your spaces and notes remain intact on Google Drive (%1$s). Sign in again anytime to restore them.</string>
     <string name="drive_secondary_delete_on_drive">Also delete Noteelus data on Drive</string>
     <string name="drive_secondary_delete_on_drive_detail">Permanently deletes the Noteelus folder on %1$s before disconnecting.</string>
-    <string name="drive_secondary_spaces_count">%1$d space(s)</string>
+    <plurals name="drive_spaces_count"><item quantity="one">%1$d space</item><item quantity="other">%1$d spaces</item></plurals>
 </resources>

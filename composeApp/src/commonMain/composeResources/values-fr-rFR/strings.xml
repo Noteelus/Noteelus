@@ -959,7 +959,7 @@
     <string name="a11y_space_switch">Aller vers l’espace %1$s</string>
     <string name="a11y_space_new">Créer un nouvel espace</string>
     <string name="a11y_space_switcher">Changer d’espace</string>
-    <string name="drive_secondary_accounts_title">Comptes Google secondaires</string>
+    <string name="drive_account_primary_badge">Principal</string>
     <string name="drive_secondary_add">Ajouter un compte Google Drive</string>
     <string name="drive_secondary_disconnect">Déconnecter</string>
     <string name="drive_secondary_disconnect_title">Déconnecter %1$s ?</string>
@@ -968,5 +968,5 @@
     <string name="drive_secondary_keep_on_drive_detail">Vos espaces et notes restent intacts sur Google Drive (%1$s). Reconnectez ce compte pour les retrouver.</string>
     <string name="drive_secondary_delete_on_drive">Supprimer aussi les données Noteelus sur Drive</string>
     <string name="drive_secondary_delete_on_drive_detail">Supprime définitivement le dossier Noteelus sur %1$s avant de déconnecter le compte.</string>
-    <string name="drive_secondary_spaces_count">%1$d espace(s)</string>
+    <plurals name="drive_spaces_count"><item quantity="one">%1$d espace</item><item quantity="other">%1$d espaces</item></plurals>
 </resources>

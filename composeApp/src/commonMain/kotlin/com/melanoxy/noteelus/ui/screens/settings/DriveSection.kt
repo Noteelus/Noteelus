@@ -34,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.DriveAccount
@@ -44,6 +47,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import noteelus.composeapp.generated.resources.drive_account_primary_badge
 import noteelus.composeapp.generated.resources.drive_secondary_add
 import noteelus.composeapp.generated.resources.drive_secondary_delete_on_drive
 import noteelus.composeapp.generated.resources.drive_secondary_delete_on_drive_detail
@@ -52,7 +56,7 @@ import noteelus.composeapp.generated.resources.drive_secondary_disconnect_messag
 import noteelus.composeapp.generated.resources.drive_secondary_disconnect_title
 import noteelus.composeapp.generated.resources.drive_secondary_keep_on_drive
 import noteelus.composeapp.generated.resources.drive_secondary_keep_on_drive_detail
-import noteelus.composeapp.generated.resources.drive_secondary_spaces_count
+import noteelus.composeapp.generated.resources.drive_spaces_count
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.drive_merge_button
 import noteelus.composeapp.generated.resources.drive_quota_noteelus
@@ -247,46 +251,224 @@ internal fun driveStateText(state: DriveSyncState): String = when (state) {
     }
 }
 
-// Sign out row with confirmation dialog.
+// Primary account sign-out confirmation dialog.
 @Composable
-private fun SignOutRow(onSignOut: () -> Unit) {
-    var showConfirmDialog by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SettingsAction(
-            text = stringResource(Res.string.drive_sign_out),
-            color = MaterialTheme.colorScheme.error,
-            onClick = { showConfirmDialog = true },
-        )
+private fun PrimarySignOutConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.drive_sign_out_confirm_title)) },
+        text = { Text(stringResource(Res.string.drive_sign_out_confirm_message), color = Notee.colors.text) },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(Res.string.drive_sign_out))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.dialog_box_dismiss_button))
+            }
+        },
+    )
+}
+
+// Adaptive action footer for a connected Google Drive account (primary or secondary).
+// Uses a synchronous Layout (never SubcomposeLayout/BoxWithConstraints) so every action is present on frame 1:
+// - Wide rows place Drive actions on the left and « Se déconnecter » flush right on one line.
+// - Narrow panels (e.g. Mac left panel) stack actions cleanly flush-left without awkward mid-line wraps.
+@Composable
+private fun DriveAccountActions(
+    onSyncNow: (() -> Unit)?,
+    onOpenFolder: (() -> Unit)?,
+    onDisconnect: () -> Unit,
+) {
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        content = {
+            if (onSyncNow != null) {
+                SettingsAction(
+                    text = stringResource(Res.string.drive_sync_now),
+                    onClick = onSyncNow,
+                )
+            }
+            if (onOpenFolder != null) {
+                SettingsAction(
+                    text = stringResource(Res.string.drive_open_folder),
+                    onClick = onOpenFolder,
+                )
+            }
+            SettingsAction(
+                text = stringResource(Res.string.drive_sign_out),
+                color = MaterialTheme.colorScheme.error,
+                onClick = onDisconnect,
+            )
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(loose) }
+        val leftCount = (placeables.size - 1).coerceAtLeast(0)
+        val leftPlaceables = placeables.take(leftCount)
+        val disconnectPlaceable = placeables.last()
+        val hGap = 4.dp.roundToPx()
+        val minSpacer = 12.dp.roundToPx()
+        val leftTotal = leftPlaceables.sumOf { it.width } + (leftCount - 1).coerceAtLeast(0) * hGap
+        val fitsSingleLine = leftCount == 0 ||
+            (constraints.maxWidth != Constraints.Infinity && leftTotal + minSpacer + disconnectPlaceable.width <= constraints.maxWidth)
+
+        if (fitsSingleLine) {
+            val rowHeight = placeables.maxOf { it.height }
+            val layoutWidth = if (constraints.maxWidth != Constraints.Infinity) {
+                constraints.maxWidth
+            } else {
+                leftTotal + (if (leftCount > 0) minSpacer else 0) + disconnectPlaceable.width
+            }
+            layout(layoutWidth, rowHeight) {
+                if (leftCount == 0) {
+                    disconnectPlaceable.placeRelative(0, (rowHeight - disconnectPlaceable.height) / 2)
+                } else {
+                    var x = 0
+                    for (p in leftPlaceables) {
+                        p.placeRelative(x, (rowHeight - p.height) / 2)
+                        x += p.width + hGap
+                    }
+                    disconnectPlaceable.placeRelative(
+                        layoutWidth - disconnectPlaceable.width,
+                        (rowHeight - disconnectPlaceable.height) / 2,
+                    )
+                }
+            }
+        } else {
+            val totalHeight = placeables.sumOf { it.height }
+            val layoutWidth = if (constraints.maxWidth != Constraints.Infinity) {
+                constraints.maxWidth
+            } else {
+                placeables.maxOf { it.width }
+            }
+            layout(layoutWidth, totalHeight) {
+                var y = 0
+                for (p in placeables) {
+                    p.placeRelative(0, y)
+                    y += p.height
+                }
+            }
+        }
     }
-    if (showConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showConfirmDialog = false },
-            title = { Text(stringResource(Res.string.drive_sign_out_confirm_title)) },
-            text = { Text(stringResource(Res.string.drive_sign_out_confirm_message), color = Notee.colors.text) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showConfirmDialog = false
-                        onSignOut()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(stringResource(Res.string.drive_sign_out))
+}
+
+// Unified visual block for a connected Google Drive account (primary or secondary).
+@Composable
+private fun DriveAccountBlock(
+    email: String,
+    statusText: String,
+    spaceCount: Int? = null,
+    showPrimaryBadge: Boolean = false,
+    mustReconnect: Boolean = false,
+    onReconnect: () -> Unit = {},
+    quota: DriveQuota? = null,
+    onSyncNow: (() -> Unit)? = null,
+    onOpenFolder: (() -> Unit)? = null,
+    onDisconnect: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Layout(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            content = {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = email,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                        )
+                        if (showPrimaryBadge) {
+                            Text(
+                                text = stringResource(Res.string.drive_account_primary_badge),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                                modifier = Modifier
+                                    .background(Notee.colors.insetBg, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    val subtitle = if (spaceCount != null) {
+                        "${pluralStringResource(Res.plurals.drive_spaces_count, spaceCount, spaceCount)} · $statusText"
+                    } else {
+                        statusText
+                    }
+                    Text(
+                        text = subtitle,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (mustReconnect) {
+                    SettingsAction(
+                        text = stringResource(Res.string.drive_reconnect),
+                        onClick = onReconnect,
+                    )
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
-                    Text(stringResource(Res.string.dialog_box_dismiss_button))
+        ) { measurables, constraints ->
+            val maxW = constraints.maxWidth
+            if (measurables.size == 1) {
+                val info = measurables[0].measure(constraints.copy(minHeight = 0))
+                layout(info.width, info.height) {
+                    info.placeRelative(0, 0)
                 }
-            },
+            } else {
+                val trailing = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val narrow = maxW != Constraints.Infinity && maxW < 340.dp.roundToPx()
+                if (narrow) {
+                    val info = measurables[0].measure(constraints.copy(minHeight = 0))
+                    val gap = 6.dp.roundToPx()
+                    val h = info.height + gap + trailing.height
+                    layout(maxW, h) {
+                        info.placeRelative(0, 0)
+                        trailing.placeRelative(maxW - trailing.width, info.height + gap)
+                    }
+                } else {
+                    val gap = 10.dp.roundToPx()
+                    val infoMaxW = if (maxW != Constraints.Infinity) (maxW - trailing.width - gap).coerceAtLeast(0) else Constraints.Infinity
+                    val info = measurables[0].measure(Constraints(minWidth = 0, maxWidth = infoMaxW, minHeight = 0, maxHeight = constraints.maxHeight))
+                    val h = maxOf(info.height, trailing.height)
+                    val w = if (maxW != Constraints.Infinity) maxW else info.width + gap + trailing.width
+                    layout(w, h) {
+                        info.placeRelative(0, (h - info.height) / 2)
+                        trailing.placeRelative(w - trailing.width, (h - trailing.height) / 2)
+                    }
+                }
+            }
+        }
+
+        if (quota != null) {
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.padding(horizontal = 12.dp)) {
+                DriveQuotaBox(quota)
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+        DriveAccountActions(
+            onSyncNow = onSyncNow,
+            onOpenFolder = onOpenFolder,
+            onDisconnect = onDisconnect,
         )
     }
 }
 
-// Builds the rows of the Google Drive settings section.
+// Builds the unified rows of the Google Drive settings card (primary + secondary accounts + conflicts + add account).
 fun driveSettingsRows(
     account: DriveAccount,
     state: DriveSyncState,
@@ -308,6 +490,12 @@ fun driveSettingsRows(
     onFollowOut: (TakenOutElsewhere) -> Unit = {},
     onOpenAllConflicts: ((List<DriveConflict>) -> Unit)? = null,
     quota: DriveQuota? = null,
+    primarySpaceCount: Int? = null,
+    secondaryAccounts: List<SecondaryDriveStatus> = emptyList(),
+    onSyncSecondaryNow: (String) -> Unit = {},
+    onReconnectSecondary: (String) -> Unit = {},
+    onRequestDisconnectSecondary: (SecondaryDriveStatus) -> Unit = {},
+    onAddSecondaryAccount: (() -> Unit)? = null,
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -337,16 +525,28 @@ fun driveSettingsRows(
             val mustReconnect = state == DriveSyncState.Error(DriveSyncError.MustReconnect)
             val showQuota = state is DriveSyncState.Synced && quota != null
             rows.add {
-                SettingsRow(
-                    label = account.email,
-                    description = driveStateText(state),
-                    trailing = if (!mustReconnect) null else {
-                        { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = onSignIn) }
-                    },
-                    below = if (!showQuota) null else {
-                        { DriveQuotaBox(quota) }
-                    },
+                var showConfirmDialog by remember { mutableStateOf(false) }
+                DriveAccountBlock(
+                    email = account.email,
+                    statusText = driveStateText(state),
+                    spaceCount = primarySpaceCount,
+                    showPrimaryBadge = secondaryAccounts.isNotEmpty(),
+                    mustReconnect = mustReconnect,
+                    onReconnect = onSignIn,
+                    quota = if (showQuota) quota else null,
+                    onSyncNow = if (state !is DriveSyncState.Syncing) onSyncNow else null,
+                    onOpenFolder = folderId?.let { id -> { onOpenFolder(id) } },
+                    onDisconnect = { showConfirmDialog = true },
                 )
+                if (showConfirmDialog) {
+                    PrimarySignOutConfirmDialog(
+                        onDismiss = { showConfirmDialog = false },
+                        onConfirm = {
+                            showConfirmDialog = false
+                            onSignOut()
+                        },
+                    )
+                }
             }
             // Two encryptions of one container: said here, by its name, until the owner settles it
             keptOutOfDrive.forEach { name ->
@@ -379,52 +579,31 @@ fun driveSettingsRows(
                     )
                 }
             }
-            if (state !is DriveSyncState.Syncing) {
-                rows.add {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SettingsAction(
-                            text = stringResource(Res.string.drive_sync_now),
-                            onClick = onSyncNow,
-                        )
-                    }
-                }
-            }
-            if (folderId != null) {
-                rows.add {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SettingsAction(
-                            text = stringResource(Res.string.drive_open_folder),
-                            onClick = { onOpenFolder(folderId) },
-                        )
-                    }
-                }
-            }
-            rows.add {
-                SignOutRow(onSignOut)
-            }
         }
         is DriveAccount.MustReconnect -> {
             rows.add {
-                SettingsRow(
-                    label = account.email,
-                    description = stringResource(Res.string.drive_error_must_reconnect),
-                    trailingGoesUnderWhenNarrow = true,
-                    trailing = {
-                        SettingsAction(
-                            text = stringResource(Res.string.drive_reconnect),
-                            onClick = onSignIn,
-                        )
-                    },
+                var showConfirmDialog by remember { mutableStateOf(false) }
+                DriveAccountBlock(
+                    email = account.email,
+                    statusText = stringResource(Res.string.drive_error_must_reconnect),
+                    spaceCount = primarySpaceCount,
+                    showPrimaryBadge = secondaryAccounts.isNotEmpty(),
+                    mustReconnect = true,
+                    onReconnect = onSignIn,
+                    quota = null,
+                    onSyncNow = null,
+                    onOpenFolder = null,
+                    onDisconnect = { showConfirmDialog = true },
                 )
-            }
-            rows.add {
-                SignOutRow(onSignOut)
+                if (showConfirmDialog) {
+                    PrimarySignOutConfirmDialog(
+                        onDismiss = { showConfirmDialog = false },
+                        onConfirm = {
+                            showConfirmDialog = false
+                            onSignOut()
+                        },
+                    )
+                }
             }
         }
     }
@@ -468,80 +647,52 @@ fun driveSettingsRows(
                 )
             }
         }
-    }
 
-    return rows.toTypedArray()
-}
-
-// Rows for Réglages > Comptes Google secondaires (status, space count, quota, sync, disconnect, add).
-fun secondaryDriveAccountRows(
-    accounts: List<SecondaryDriveStatus>,
-    onSyncNow: (String) -> Unit,
-    onReconnect: (String) -> Unit,
-    onOpenFolder: (String) -> Unit,
-    onRequestDisconnect: (SecondaryDriveStatus) -> Unit,
-    onAddAccount: () -> Unit,
-): Array<(@Composable () -> Unit)?> {
-    val rows = mutableListOf<(@Composable () -> Unit)?>()
-    for (status in accounts) {
-        rows.add {
-            val mustReconnect = status.account is DriveAccount.MustReconnect ||
-                status.state == DriveSyncState.Error(DriveSyncError.MustReconnect)
-            val statusText = when {
-                status.account is DriveAccount.MustReconnect -> stringResource(Res.string.drive_error_must_reconnect)
-                else -> driveStateText(status.state)
-            }
-            val spacesCountLabel = stringResource(Res.string.drive_secondary_spaces_count, status.spaceCount)
-            val quota = status.quota
-            SettingsRow(
-                label = status.email,
-                description = "$spacesCountLabel · $statusText",
-                trailing = if (!mustReconnect) null else {
-                    { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = { onReconnect(status.email) }) }
-                },
-                below = if (status.state is DriveSyncState.Synced && quota != null) {
-                    { DriveQuotaBox(quota) }
-                } else null,
-            )
-        }
-        rows.add {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (status.state !is DriveSyncState.Syncing && status.account is DriveAccount.SignedIn) {
-                    SettingsAction(
-                        text = stringResource(Res.string.drive_sync_now),
-                        onClick = { onSyncNow(status.email) },
-                    )
+        for (status in secondaryAccounts) {
+            rows.add {
+                val mustReconnect = status.account is DriveAccount.MustReconnect ||
+                    status.state == DriveSyncState.Error(DriveSyncError.MustReconnect)
+                val statusText = when {
+                    status.account is DriveAccount.MustReconnect -> stringResource(Res.string.drive_error_must_reconnect)
+                    else -> driveStateText(status.state)
                 }
-                val folderId = status.folderId?.takeIf { it.isNotBlank() }
-                if (folderId != null && status.account is DriveAccount.SignedIn) {
-                    SettingsAction(
-                        text = stringResource(Res.string.drive_open_folder),
-                        onClick = { onOpenFolder(folderId) },
-                    )
-                }
-                SettingsAction(
-                    text = stringResource(Res.string.drive_secondary_disconnect),
-                    color = MaterialTheme.colorScheme.error,
-                    onClick = { onRequestDisconnect(status) },
+                val secQuota = status.quota
+                val showSecQuota = status.state is DriveSyncState.Synced && secQuota != null
+                val secFolderId = status.folderId?.takeIf { it.isNotBlank() }
+                DriveAccountBlock(
+                    email = status.email,
+                    statusText = statusText,
+                    spaceCount = status.spaceCount,
+                    showPrimaryBadge = false,
+                    mustReconnect = mustReconnect,
+                    onReconnect = { onReconnectSecondary(status.email) },
+                    quota = if (showSecQuota) secQuota else null,
+                    onSyncNow = if (status.state !is DriveSyncState.Syncing && status.account is DriveAccount.SignedIn) {
+                        { onSyncSecondaryNow(status.email) }
+                    } else null,
+                    onOpenFolder = if (secFolderId != null && status.account is DriveAccount.SignedIn) {
+                        { onOpenFolder(secFolderId) }
+                    } else null,
+                    onDisconnect = { onRequestDisconnectSecondary(status) },
                 )
             }
         }
-    }
-    rows.add {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SettingsAction(
-                text = stringResource(Res.string.drive_secondary_add),
-                onClick = onAddAccount,
-            )
+
+        if (onAddSecondaryAccount != null && (account is DriveAccount.SignedIn || account is DriveAccount.MustReconnect || secondaryAccounts.isNotEmpty())) {
+            rows.add {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SettingsAction(
+                        text = stringResource(Res.string.drive_secondary_add),
+                        onClick = onAddSecondaryAccount,
+                    )
+                }
+            }
         }
     }
+
     return rows.toTypedArray()
 }
 

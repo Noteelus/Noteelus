@@ -8,20 +8,26 @@ import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.drive_account_primary_badge
 import noteelus.composeapp.generated.resources.drive_conflict_choose
 import noteelus.composeapp.generated.resources.drive_conflict_choose_for_all
 import noteelus.composeapp.generated.resources.drive_not_set_up
+import noteelus.composeapp.generated.resources.drive_open_folder
 import noteelus.composeapp.generated.resources.drive_reconnect
+import noteelus.composeapp.generated.resources.drive_secondary_add
 import noteelus.composeapp.generated.resources.drive_sign_in
 import noteelus.composeapp.generated.resources.drive_sign_out
 import noteelus.composeapp.generated.resources.drive_sign_out_confirm_title
+import noteelus.composeapp.generated.resources.drive_spaces_count
 import noteelus.composeapp.generated.resources.drive_state_syncing
 import noteelus.composeapp.generated.resources.drive_sync_now
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -486,6 +492,87 @@ class DriveSectionTest {
             }
         }.use { scene ->
             assertFalse(scene.texts.any { it.first.contains("Noteelus") })
+        }
+    }
+
+    @Test
+    fun unifiedCardRendersPrimaryAndSecondaryAccountsWithSymmetricActionsAndAddAccount() = runBlocking {
+        val instant = Instant.parse("2026-03-05T10:20:00Z")
+        val primarySyncs = AtomicInteger(0)
+        val secondarySyncs = AtomicReference<String?>(null)
+        val openedFolders = mutableListOf<String>()
+        val disconnectedSecondary = AtomicReference<SecondaryDriveStatus?>(null)
+        val addCalls = AtomicInteger(0)
+
+        val secondary = SecondaryDriveStatus(
+            email = "sec@example.com",
+            account = DriveAccount.SignedIn("sec@example.com"),
+            state = DriveSyncState.Synced(instant),
+            quota = DriveQuota(usageBytes = 2L * 1024L * 1024L, limitBytes = 15L * 1024L * 1024L * 1024L, noteelusBytes = 0L),
+            folderId = "sec-folder",
+            spaceCount = 2,
+        )
+
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("pri@example.com"),
+                        state = DriveSyncState.Synced(instant),
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = { primarySyncs.incrementAndGet() },
+                        onSignOut = {},
+                        onOpenConflict = {},
+                        folderId = "pri-folder",
+                        onOpenFolder = { openedFolders += it },
+                        quota = DriveQuota(usageBytes = 12L * 1024L * 1024L * 1024L, limitBytes = 20L * 1024L * 1024L * 1024L * 1024L, noteelusBytes = 1024L * 1024L * 1024L),
+                        primarySpaceCount = 1,
+                        secondaryAccounts = listOf(secondary),
+                        onSyncSecondaryNow = { secondarySyncs.set(it) },
+                        onRequestDisconnectSecondary = { disconnectedSecondary.set(it) },
+                        onAddSecondaryAccount = { addCalls.incrementAndGet() },
+                    )
+                )
+            }
+        }.use { scene ->
+            val primaryBadge = getString(Res.string.drive_account_primary_badge)
+            val oneSpace = getPluralString(Res.plurals.drive_spaces_count, 1, 1)
+            val twoSpaces = getPluralString(Res.plurals.drive_spaces_count, 2, 2)
+            val syncNow = getString(Res.string.drive_sync_now)
+            val openFolder = getString(Res.string.drive_open_folder)
+            val signOut = getString(Res.string.drive_sign_out)
+            val addAccount = getString(Res.string.drive_secondary_add)
+
+            val allTexts = scene.texts.map { it.first }
+            assertTrue("pri@example.com" in allTexts)
+            assertTrue("sec@example.com" in allTexts)
+            assertEquals(1, allTexts.count { it == primaryBadge }, "Primary badge shown once on primary account")
+            assertTrue(allTexts.any { it.startsWith("$oneSpace · ") }, "Primary shows 1 space plural: $allTexts")
+            assertTrue(allTexts.any { it.startsWith("$twoSpaces · ") }, "Secondary shows 2 spaces plural: $allTexts")
+            assertEquals(2, allTexts.count { it == syncNow }, "Both accounts show Sync now")
+            assertEquals(2, allTexts.count { it == openFolder }, "Both accounts show Open folder")
+            assertEquals(2, allTexts.count { it == signOut }, "Both accounts show Sign out")
+            assertEquals(1, allTexts.count { it == addAccount }, "Single Add account action at foot of card")
+
+            // Click secondary Sync now (second occurrence)
+            val syncBounds = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == syncNow } == true }
+            scene.clickAt(syncBounds[1].center.x, syncBounds[1].center.y)
+            waitUntil("secondary sync called") { secondarySyncs.get() == "sec@example.com" }
+
+            // Click secondary Open folder (second occurrence)
+            val folderBounds = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == openFolder } == true }
+            scene.clickAt(folderBounds[1].center.x, folderBounds[1].center.y)
+            waitUntil("secondary folder opened") { openedFolders == listOf("sec-folder") }
+
+            // Click secondary Sign out (second occurrence)
+            val signOutBounds = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == signOut } == true }
+            scene.clickAt(signOutBounds[1].center.x, signOutBounds[1].center.y)
+            waitUntil("secondary disconnect requested") { disconnectedSecondary.get() == secondary }
+
+            // Click Add account
+            scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == addAccount } == true }
+            waitUntil("add account called") { addCalls.get() == 1 }
         }
     }
 }
