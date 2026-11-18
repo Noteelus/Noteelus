@@ -1,0 +1,460 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.forgetFilesGone
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.vault.MergeAnswer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+// Live status of one connected secondary Google account for Réglages > Google Drive.
+data class SecondaryDriveStatus(
+    val email: String,
+    val account: DriveAccount,
+    val state: DriveSyncState,
+    val quota: DriveQuota?,
+    val folderId: String?,
+    val spaceCount: Int,
+)
+
+// Coordinates Google Drive sync across the primary Google account (`accountKey = ""`) and any
+// number of secondary Google accounts (`accountKey = email.lowercase()`), presenting one unified
+// DriveSync facade to the app shell while keeping every account's sync rows isolated.
+@OptIn(ExperimentalCoroutinesApi::class)
+class MultiAccountDriveSync(
+    private val auth: DriveAuth,
+    private val drive: DriveClient,
+    private val database: NoteeDatabase,
+    private val noteRepository: NoteRepository,
+    private val scope: CoroutineScope,
+    private val context: CoroutineContext = Dispatchers.Default,
+    private val clock: Clock = Clock.System,
+    private val afterAnEdit: Duration = 5.seconds,
+    private val every: Duration = 5.minutes,
+    private val isHeld: () -> Boolean = { false },
+    private val storage: FileStorageManager? = null,
+    private val vault: ContainerVault? = null,
+    private val filesAfterNotes: Boolean = true,
+    private val lookAgainFirst: Duration = 15.seconds,
+    private val settlesAtUnlock: Boolean = true,
+    private val readsQuota: Boolean = filesAfterNotes,
+) : DriveSync {
+
+    private val driveDao = database.driveDao()
+    private val spaceDao = database.spaceDao()
+    private val session = noteRepository.noteEditorSession
+
+    private class Worker(
+        val email: String,
+        val emailKey: String,
+        val childAuth: DriveAuth,
+        val workerScope: CoroutineScope,
+        val service: DriveSyncService,
+    )
+
+    private val workerMutex = Mutex()
+    private val workersMap = linkedMapOf<String, Worker>()
+    private val workersFlow = MutableStateFlow<List<Worker>>(emptyList())
+    private var started = false
+
+    // Coordinates forgetting locally-removed attachment names until every signed-in account has
+    // inspected them during its own clean-up pass.
+    private val forgetMutex = Mutex()
+    private val pendingForgetByBatch = linkedMapOf<Set<String>, MutableSet<String>>()
+
+    private suspend fun forgetGoneForAccount(accountKey: String, names: Set<String>) {
+        val manager = storage ?: return
+        val signedInKeys = buildSet {
+            if (auth.account.value is DriveAccount.SignedIn) add("")
+            workersFlow.value.forEach { if (it.childAuth.account.value is DriveAccount.SignedIn) add(it.emailKey) }
+        }
+        val shouldForget = forgetMutex.withLock {
+            if (signedInKeys.size <= 1) {
+                pendingForgetByBatch.clear()
+                true
+            } else {
+                val seenBy = pendingForgetByBatch.getOrPut(names) { mutableSetOf() }
+                seenBy += accountKey
+                if (signedInKeys.all { it in seenBy }) {
+                    pendingForgetByBatch.remove(names)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        if (shouldForget) manager.forgetFilesGone(names)
+    }
+
+    val primary: DriveSyncService = DriveSyncService(
+        auth = auth,
+        drive = drive,
+        dao = driveDao,
+        session = session,
+        scope = scope,
+        context = context,
+        clock = clock,
+        afterAnEdit = afterAnEdit,
+        every = every,
+        isHeld = isHeld,
+        storage = storage,
+        filesAfterNotes = filesAfterNotes,
+        lookAgainFirst = lookAgainFirst,
+        vault = vault,
+        database = database,
+        settlesAtUnlock = settlesAtUnlock,
+        readsQuota = readsQuota,
+        accountKey = "",
+        onForgetGone = { names -> forgetGoneForAccount("", names) },
+    )
+
+    val primaryState: StateFlow<DriveSyncState> = primary.state
+
+    override val quota: StateFlow<DriveQuota?> = primary.quota
+    override val folderId: Flow<String?> = primary.folderId
+
+    private val stateMutable = MutableStateFlow<DriveSyncState>(primary.state.value)
+    override val state: StateFlow<DriveSyncState> = stateMutable.asStateFlow()
+
+    private fun currentAggregateState(workers: List<Worker> = workersFlow.value): DriveSyncState =
+        if (workers.isEmpty()) primary.state.value
+        else aggregateSyncState(listOf(primary.state.value) + workers.map { it.service.state.value })
+
+    init {
+        scope.launch {
+            workersFlow
+                .flatMapLatest { workers ->
+                    if (workers.isEmpty()) primary.state
+                    else combine(listOf(primary.state) + workers.map { it.service.state }) { states ->
+                        aggregateSyncState(states.toList())
+                    }
+                }
+                .collect {
+                    stateMutable.value = currentAggregateState()
+                }
+        }
+    }
+
+    override val conflicts: Flow<List<DriveConflict>> = workersFlow.flatMapLatest { workers ->
+        if (workers.isEmpty()) primary.conflicts
+        else combine(listOf(primary.conflicts) + workers.map { it.service.conflicts }) { lists ->
+            lists.flatMap { it }
+        }
+    }
+
+    override val keptOutOfDrive: StateFlow<List<String>> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.keptOutOfDrive
+            else combine(listOf(primary.keptOutOfDrive) + workers.map { it.service.keptOutOfDrive }) { lists ->
+                lists.flatMap { it }.distinct()
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override val takenOutElsewhere: StateFlow<List<TakenOutElsewhere>> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.takenOutElsewhere
+            else combine(listOf(primary.takenOutElsewhere) + workers.map { it.service.takenOutElsewhere }) { lists ->
+                lists.flatMap { it }
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override val attachments: StateFlow<Map<String, AttachmentTransfer>> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.attachments
+            else combine(listOf(primary.attachments) + workers.map { it.service.attachments }) { maps ->
+                mergeAttachmentMaps(maps.toList())
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    val secondaryStatuses: StateFlow<List<SecondaryDriveStatus>> = combine(
+        auth.secondaryAccounts,
+        workersFlow,
+        noteRepository.spacesFlow,
+    ) { accounts, workers, spaces ->
+        Triple(accounts, workers, spaces)
+    }.flatMapLatest { (accounts, workers, spaces) ->
+        if (accounts.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            val workerByKey = workers.associateBy { it.emailKey }
+            val perAccountFlows: List<Flow<SecondaryDriveStatus>> = accounts.map { sec ->
+                val key = sec.email.lowercase()
+                val spaceCount = spaces.count { normalizeAccountKey(it.driveAccountEmail) == key }
+                val worker = workerByKey[key]
+                if (worker == null) {
+                    flowOf(SecondaryDriveStatus(sec.email, sec.account, DriveSyncState.Off, null, null, spaceCount))
+                } else {
+                    combine(worker.service.state, worker.service.quota, worker.service.folderId) { st, q, fId ->
+                        SecondaryDriveStatus(sec.email, sec.account, st, q, fId, spaceCount)
+                    }
+                }
+            }
+            combine(perAccountFlows) { statuses: Array<SecondaryDriveStatus> -> statuses.toList() }
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override fun start() {
+        if (started) return
+        started = true
+        primary.start()
+        scope.launch(context) {
+            auth.secondaryAccounts.collect { accounts ->
+                reconcileWorkers(accounts, startNew = true)
+            }
+        }
+    }
+
+    private suspend fun reconcileWorkers(accounts: List<SecondaryDriveAccount>, startNew: Boolean): List<Worker> {
+        val currentMap = accounts.associateBy { it.email.lowercase() }
+        val added = mutableListOf<Worker>()
+        val removed = mutableListOf<Worker>()
+        workerMutex.withLock {
+            workersMap.keys.filter { it !in currentMap }.forEach { goneKey ->
+                workersMap.remove(goneKey)?.let { removed += it }
+            }
+            currentMap.forEach { (key, sec) ->
+                if (key !in workersMap) {
+                    val childAuth = auth.authForSecondary(sec.email) ?: return@forEach
+                    val parentJob = scope.coroutineContext[Job]
+                    val workerScope = CoroutineScope(scope.coroutineContext + SupervisorJob(parentJob))
+                    val service = DriveSyncService(
+                        auth = childAuth,
+                        drive = drive.withAuth(childAuth),
+                        dao = driveDao,
+                        session = session,
+                        scope = workerScope,
+                        context = context,
+                        clock = clock,
+                        afterAnEdit = afterAnEdit,
+                        every = every,
+                        isHeld = isHeld,
+                        storage = storage,
+                        filesAfterNotes = filesAfterNotes,
+                        lookAgainFirst = lookAgainFirst,
+                        vault = vault,
+                        database = database,
+                        settlesAtUnlock = settlesAtUnlock,
+                        readsQuota = readsQuota,
+                        accountKey = key,
+                        onForgetGone = { names -> forgetGoneForAccount(key, names) },
+                    )
+                    val worker = Worker(sec.email, key, childAuth, workerScope, service)
+                    workersMap[key] = worker
+                    added += worker
+                }
+            }
+            workersFlow.value = workersMap.values.toList()
+        }
+        removed.forEach { it.workerScope.cancel() }
+        if (startNew) {
+            added.forEach { it.service.start() }
+        }
+        return workersFlow.value
+    }
+
+    override suspend fun syncNow() {
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        coroutineScope {
+            launch { primary.syncNow() }
+            workers.forEach { worker -> launch { worker.service.syncNow() } }
+        }
+        stateMutable.value = currentAggregateState(workers)
+    }
+
+    suspend fun syncSecondaryNow(email: String) {
+        val key = email.trim().lowercase()
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        workers.firstOrNull { it.emailKey == key }?.service?.syncNow()
+    }
+
+    suspend fun syncFilesNow() {
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        coroutineScope {
+            launch { primary.syncFilesNow() }
+            workers.forEach { worker -> launch { worker.service.syncFilesNow() } }
+        }
+    }
+
+    override suspend fun flush() {
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        coroutineScope {
+            launch { primary.flush() }
+            workers.forEach { worker -> launch { worker.service.flush() } }
+        }
+    }
+
+    override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
+        serviceForConflict(conflict.noteUuid).resolve(conflict, choice)
+    }
+
+    override suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
+        if (conflicts.isEmpty()) return
+        val grouped = conflicts.groupBy { serviceForConflict(it.noteUuid) }
+        grouped.forEach { (service, group) -> service.resolveAll(group, choice) }
+    }
+
+    private suspend fun serviceForConflict(noteUuid: String): DriveSyncService {
+        val workers = workersFlow.value
+        for (worker in workers) {
+            if (driveDao.conflict(noteUuid, worker.emailKey) != null ||
+                database.sealedDao().sealedConflict(noteUuid, worker.emailKey) != null
+            ) {
+                return worker.service
+            }
+        }
+        return primary
+    }
+
+    override suspend fun followOut(taken: TakenOutElsewhere, pass: ExitPass): Boolean =
+        serviceForSpace(taken.container.spaceId).followOut(taken, pass)
+
+    override suspend fun merge(
+        containerUuid: String,
+        thisPassword: CharArray?,
+        otherPassword: CharArray?,
+        otherRecovery: RecoveryKey?,
+    ): MergeAnswer {
+        val spaceId = driveDao.allContainers().firstOrNull { it.uuid == containerUuid }?.spaceId
+        return serviceForSpace(spaceId).merge(containerUuid, thisPassword, otherPassword, otherRecovery)
+    }
+
+    private suspend fun serviceForSpace(spaceId: Long?): DriveSyncService {
+        if (spaceId == null) return primary
+        val space = driveDao.allSpaces().firstOrNull { it.id == spaceId } ?: return primary
+        val key = normalizeAccountKey(space.driveAccountEmail)
+        if (key.isEmpty()) return primary
+        return workersFlow.value.firstOrNull { it.emailKey == key }?.service ?: primary
+    }
+
+    override fun fetchAttachments(names: Set<String>) {
+        primary.fetchAttachments(names)
+        workersFlow.value.forEach { it.service.fetchAttachments(names) }
+    }
+
+    override fun retryAttachments(names: Set<String>) {
+        primary.retryAttachments(names)
+        workersFlow.value.forEach { it.service.retryAttachments(names) }
+    }
+
+    // Disconnects one secondary Google account.
+    // Default (`deleteOnDrive = false`): removes the account's Spaces/containers/folders/notes/sync
+    // rows from this device cleanly while leaving everything intact on that Google Drive.
+    // Explicit opt-in (`deleteOnDrive = true`): trashes the « Noteelus » folder on that Drive first
+    // before removing local data and signing out.
+    suspend fun disconnectSecondaryAccount(email: String, deleteOnDrive: Boolean) {
+        val emailKey = normalizeAccountKey(email)
+        if (emailKey.isEmpty()) return
+        withContext(context) {
+            val worker = workerMutex.withLock {
+                workersMap.remove(emailKey).also { workersFlow.value = workersMap.values.toList() }
+            }
+            worker?.workerScope?.cancel()
+
+            val secondaryAuth = worker?.childAuth ?: auth.authForSecondary(email)
+            val containersToLock = driveDao.allContainersForAccount(emailKey).filter { it.isEncrypted }
+            val usedAttachments = driveDao.allNotesForAccount(emailKey).flatMapTo(HashSet()) { attachmentNamesOf(it.content) }
+
+            session.flush()
+            if (deleteOnDrive && secondaryAuth != null && secondaryAuth.account.value is DriveAccount.SignedIn) {
+                try {
+                    val secClient = drive.withAuth(secondaryAuth)
+                    secClient.findRoot()?.let { root -> secClient.trash(root.id) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Best-effort Drive trash when explicitly requested; still remove cleanly locally if offline.
+                }
+            }
+
+            containersToLock.forEach { container ->
+                vault?.lock(container.id)
+                vault?.forgetSealedFiles(container.uuid)
+            }
+
+            auth.signOutSecondary(email)
+
+            val allSpaces = driveDao.allSpaces().filter { it.deletedAt == null }
+            val removingIds = allSpaces.filter { normalizeAccountKey(it.driveAccountEmail) == emailKey }.mapTo(HashSet()) { it.id }
+            val fallbackSpace = allSpaces.firstOrNull { it.id !in removingIds }
+            val targetSpaceId = fallbackSpace?.id ?: noteRepository.ensureDefaultSpace("Personal").id
+            if (noteRepository.activeSpaceIdFlow.value in removingIds || noteRepository.activeSpaceIdFlow.value == null) {
+                noteRepository.selectSpace(targetSpaceId, reopenLastNote = false)
+            }
+
+            spaceDao.hardDeleteAccountData(emailKey)
+
+            storage?.let { mgr ->
+                val sealedDao = database.sealedDao()
+                val dir = mgr.getStoragePath()
+                usedAttachments.forEach { name ->
+                    if (!sealedDao.aPlainNoteNames(name)) {
+                        runCatching { mgr.deleteFile("$dir/$name") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun aggregateSyncState(states: List<DriveSyncState>): DriveSyncState {
+    states.firstOrNull { it is DriveSyncState.Error && it.error == DriveSyncError.MustReconnect }?.let { return it }
+    states.firstOrNull { it is DriveSyncState.Error }?.let { return it }
+    if (states.any { it is DriveSyncState.Syncing }) return DriveSyncState.Syncing
+    if (states.any { it is DriveSyncState.Offline }) return DriveSyncState.Offline
+    val syncedTimes = states.filterIsInstance<DriveSyncState.Synced>().map { it.at }
+    if (syncedTimes.isNotEmpty()) return DriveSyncState.Synced(syncedTimes.max())
+    return DriveSyncState.Off
+}
+
+private fun mergeAttachmentMaps(maps: List<Map<String, AttachmentTransfer>>): Map<String, AttachmentTransfer> {
+    if (maps.isEmpty()) return emptyMap()
+    val merged = linkedMapOf<String, AttachmentTransfer>()
+    for (map in maps) {
+        for ((name, status) in map) {
+            val prev = merged[name]
+            if (prev == null || status.priority() > prev.priority()) {
+                merged[name] = status
+            }
+        }
+    }
+    return merged
+}
+
+private fun AttachmentTransfer.priority(): Int = when (this) {
+    AttachmentTransfer.NotOnDrive -> 0
+    AttachmentTransfer.Coming -> 1
+    AttachmentTransfer.Failed -> 2
+}

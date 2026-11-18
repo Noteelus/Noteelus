@@ -86,6 +86,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_padlock
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
+import com.melanoxy.noteelus.ui.components.space.CollapsedRailSpaceCard
 
 @Composable
 fun DesktopActionBar(
@@ -330,9 +331,20 @@ fun DesktopActionBar(
                             }
                         }
                     }
+                    val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
+                    val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
                     (groups - places.toSet()).forEach { cardOf(it) }
                     if (places.isNotEmpty()) {
                         Spacer(Modifier.weight(1f))
+                        if (!isToggled) {
+                            CollapsedRailSpaceCard(
+                                spaces = spacesTree.spaces.map { it.space },
+                                activeSpaceId = spacesTree.activeSpaceId,
+                                defaultAccent = defaultAccent,
+                                onSelectSpace = { actionBarUiState.onActionClick(ActionBarAction.SelectSpace(it)) },
+                                onCreateSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateNewSpace) },
+                            )
+                        }
                         places.forEach { cardOf(it) }
                     }
                 }

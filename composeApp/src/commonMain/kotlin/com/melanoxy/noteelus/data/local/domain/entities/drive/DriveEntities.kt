@@ -1,16 +1,17 @@
 package com.melanoxy.noteelus.data.local.domain.entities.drive
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 
-// What Google Drive sync remembers, in tables of their own keyed by uuid with no foreign key: a
-// note deleted for good here loses its row, and the sync row left behind is what tells sync to
-// delete it on Drive too. Times are epoch milliseconds
+// What Google Drive sync remembers, in tables of their own keyed by accountKey + uuid with no foreign key:
+// a note deleted for good here loses its row, and the sync row left behind is what tells sync to
+// delete it on Drive too. Times are epoch milliseconds.
+// accountKey is "" for the main Google account and the account's lowercase email for secondary accounts.
 
 // A note as it was at its last sync, on both sides at once. A side that differs from it changed
-@Entity(tableName = "noteSync")
+@Entity(tableName = "noteSync", primaryKeys = ["accountKey", "uuid"])
 data class NoteSyncEntity(
-    @PrimaryKey
     val uuid: String,
     val fileId: String, // the note's file on Drive
     val revision: String, // its content revision on Drive: another one means the text changed there
@@ -19,6 +20,8 @@ data class NoteSyncEntity(
     val folderUuid: String, // the Drive folder it is in: its folder's uuid, or its container's
     val deleted: Boolean, // in the Corbeille
     val version: String = "", // its file's Drive `version` then, empty when not known: any change there, its title too
+    @ColumnInfo(defaultValue = "")
+    val accountKey: String = "",
 )
 
 // The revision of a note's row that keeps only its file on Drive, not what it held: a note moved
@@ -33,32 +36,49 @@ const val NOTE_SYNC_UNKNOWN_BASE = "?"
 const val FOLDER_SYNC_UNKNOWN_BASE = "\u0000"
 
 // A folder as it was at its last sync, the same way
-@Entity(tableName = "folderSync")
+@Entity(tableName = "folderSync", primaryKeys = ["accountKey", "uuid"])
 data class FolderSyncEntity(
-    @PrimaryKey
     val uuid: String,
     val fileId: String,
     val name: String,
     val deleted: Boolean,
-    val containerUuid: String? = null, // null at the root
+    val containerUuid: String? = null, // null at the Space root
+    val spaceUuid: String? = null, // owning Space when containerUuid is null
+    @ColumnInfo(defaultValue = "")
+    val accountKey: String = "",
 )
 
 // A container as it was at its last sync, the same way
-@Entity(tableName = "containerSync")
+@Entity(tableName = "containerSync", primaryKeys = ["accountKey", "uuid"])
 data class ContainerSyncEntity(
-    @PrimaryKey
     val uuid: String,
     val fileId: String,
     val name: String,
     val color: String,
     val deleted: Boolean,
+    val spaceUuid: String? = null,
+    @ColumnInfo(defaultValue = "")
+    val accountKey: String = "",
+)
+
+// A Space as it was at its last sync
+@Entity(tableName = "spaceSync", primaryKeys = ["accountKey", "uuid"])
+data class SpaceSyncEntity(
+    val uuid: String,
+    val fileId: String,
+    val name: String,
+    val color: String, // AccentColor.name or "Default"
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0,
+    val deleted: Boolean,
+    @ColumnInfo(defaultValue = "")
+    val accountKey: String = "",
 )
 
 // A note changed on both sides since its last sync. Both texts are kept here, and sync leaves the
 // note alone until the owner chooses. The Drive side has no file when Drive deleted the note for good
-@Entity(tableName = "driveConflict")
+@Entity(tableName = "driveConflict", primaryKeys = ["accountKey", "noteUuid"])
 data class DriveConflictEntity(
-    @PrimaryKey
     val noteUuid: String,
     val localTitle: String,
     val localText: String,
@@ -72,12 +92,15 @@ data class DriveConflictEntity(
     val driveDeleted: Boolean,
     val driveMillis: Long?, // null when the file is gone, its time with it
     val mergingByHand: Boolean = false, // the merged text is in the note, its markers not all gone yet
+    @ColumnInfo(defaultValue = "")
+    val accountKey: String = "",
 )
 
-// One row: the « Noteelus » folder the sync rows belong to. Another one means every sync row is stale
-@Entity(tableName = "driveState")
-data class DriveStateEntity(
+// The « Noteelus » root folder on Google Drive per accountKey. Another one means every sync row for
+// that account is stale
+@Entity(tableName = "driveAccountRoot")
+data class DriveAccountRootEntity(
     @PrimaryKey
-    val id: Int = 1,
+    val accountKey: String,
     val rootFolderId: String,
 )

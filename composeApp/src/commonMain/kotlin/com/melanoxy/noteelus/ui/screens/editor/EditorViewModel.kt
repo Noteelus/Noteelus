@@ -1185,8 +1185,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // the Corbeille and a locked container's left out), in the explorer's order, made again off the
     // main thread each time the notes or the open note change. Cold: read only while it is collected
     private fun noteLinkChoicesFlow(): Flow<List<NoteLinkChoice>> =
-        combine(noteRepository.getNotesTreeFlow(), editorStateFlow.map { it.noteId }.distinctUntilChanged()) { tree, openNoteId ->
-            noteLinkChoicesOf(tree, openNoteId)
+        combine(
+            noteRepository.getSpacesTreeFlow(),
+            noteRepository.getNotesTreeFlow(),
+            editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+        ) { spacesTree, notesTree, openNoteId ->
+            if (spacesTree.spaces.isEmpty()) noteLinkChoicesOf(notesTree, openNoteId)
+            else noteLinkChoicesOf(spacesTree, openNoteId)
         }.flowOn(Dispatchers.Default)
 
     // A choice of the list writes as a step of its own: Annuler takes it back to what was typed
@@ -1426,13 +1431,22 @@ class EditorViewModel : ViewModel(), KoinComponent {
             return
         }
         viewModelScope.launch {
-            val tree = noteRepository.getNotesTreeFlow().first()
-            val choices = noteLinkChoicesOf(tree, open.noteId)
+            val spacesTree = noteRepository.getSpacesTreeFlow().first()
+            val choices = if (spacesTree.spaces.isEmpty()) {
+                noteLinkChoicesOf(noteRepository.getNotesTreeFlow().first(), open.noteId)
+            } else {
+                noteLinkChoicesOf(spacesTree, open.noteId)
+            }
+            val allContainers = if (spacesTree.spaces.isEmpty()) {
+                noteRepository.getNotesTreeFlow().first().containers
+            } else {
+                spacesTree.spaces.flatMap { it.tree.containers }
+            }
             // A locked container is its row, which asks for its password, then the picker again
             val dialogs = getKoin().getOrNull<ContainerDialogs>()
             val picker = NoteLinkPickerState(
                 choices,
-                lockedContainers = if (dialogs == null) emptyList() else tree.containers.filter { it.isLocked }.map { it.container },
+                lockedContainers = if (dialogs == null) emptyList() else allContainers.filter { it.isLocked }.map { it.container },
                 onUnlock = { container -> dialogs?.unlock(container) { openNoteLinkPicker(place) } },
             )
             noteeManager.triggerNoteeDialogBox(
@@ -1546,7 +1560,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         var close: () -> Unit = {}
         val library = GalleryLibrary(onGoToNote = { note ->
             close()
-            viewModelScope.launch { if (!isLocked()) noteEditorSession.openNote(note.id) }
+            viewModelScope.launch { if (!isLocked()) noteRepository.openNoteAcrossSpaces(note.id) }
         })
         val state = NoteFilesGalleryState(
             load = {

@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.notePlace
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import kotlinx.coroutines.flow.first
@@ -77,6 +78,19 @@ class ActionBarActionTest {
                     ActionBarAction.SetExplorerPicking::class.java -> ActionBarAction.SetExplorerPicking(element != null)
                     ActionBarAction.SetFavouriteExplorerSelection::class.java -> ActionBarAction.SetFavouriteExplorerSelection(true)
                     ActionBarAction.MoveExplorerSelectionInto::class.java -> ActionBarAction.MoveExplorerSelectionInto(element)
+                    // Spaces
+                    ActionBarAction.SelectSpace::class.java -> ActionBarAction.SelectSpace(1)
+                    ActionBarAction.SelectSpaceAndOpenNote::class.java -> ActionBarAction.SelectSpaceAndOpenNote(1, (element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.RenameSpace::class.java -> ActionBarAction.RenameSpace(1)
+                    ActionBarAction.SetSpaceAccentColor::class.java -> ActionBarAction.SetSpaceAccentColor(1, AccentColor.Blue)
+                    ActionBarAction.SetSpaceDriveAccount::class.java -> ActionBarAction.SetSpaceDriveAccount(1, null)
+                    ActionBarAction.AddSecondaryDriveAccountForSpace::class.java -> ActionBarAction.AddSecondaryDriveAccountForSpace(1)
+                    ActionBarAction.ReorderSpaces::class.java -> ActionBarAction.ReorderSpaces(listOf(1L))
+                    ActionBarAction.DownloadSpaceZip::class.java -> ActionBarAction.DownloadSpaceZip(1)
+                    ActionBarAction.DeleteSpace::class.java -> ActionBarAction.DeleteSpace(1)
+                    ActionBarAction.MoveElementToSpace::class.java -> element?.let { ActionBarAction.MoveElementToSpace(it, 1) }
+                    ActionBarAction.CopyElementToSpace::class.java -> element?.let { ActionBarAction.CopyElementToSpace(it, 1) }
+                    ActionBarAction.DropExplorerItemsOnSpace::class.java -> element?.let { ActionBarAction.DropExplorerItemsOnSpace(listOf(it), 1) }
                     else -> actionClass.fields.firstOrNull { it.name == "INSTANCE" }?.get(null) as? ActionBarAction
                         ?: fail("Give a sample of ${actionClass.simpleName}")
                 }
@@ -94,8 +108,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 39 actions: a list that misses some would let them through
-        assertEquals(39, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 52 actions: a list that misses some would let them through
+        assertEquals(52, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them

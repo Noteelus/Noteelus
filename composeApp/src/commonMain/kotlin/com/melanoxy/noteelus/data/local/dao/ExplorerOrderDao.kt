@@ -26,14 +26,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-// Monter and Descendre: a row swaps with its neighbour in the order shown, among the rows of its
-// level (the containers, the folders of the root or of one container, the notes of one folder or
-// those directly in one container). Each move reads and writes in one transaction, so a second
-// click waits for the first one's order
 @Dao
 interface ExplorerOrderDao {
 
-    // No row yet is a fresh install, which starts in manual order
     @Query("SELECT sortMode FROM $USER_PREFERENCES_TABLE_NAME ORDER BY id LIMIT 1")
     suspend fun sortMode(): SortMode?
 
@@ -46,9 +41,18 @@ interface ExplorerOrderDao {
     @Query("SELECT * FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NULL")
     suspend fun containers(): List<ContainerEntity>
 
-    // The folders of one level: the root for null
+    @Query("SELECT * FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NULL AND spaceId IS :spaceId")
+    suspend fun containersInSpace(spaceId: Long?): List<ContainerEntity>
+
+    // The folders of one level: the root of a Space for containerId == null, or inside a container
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL AND containerId IS :containerId")
     suspend fun foldersIn(containerId: Long?): List<FolderEntity>
+
+    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL AND containerId IS NULL AND spaceId IS :spaceId")
+    suspend fun rootFoldersInSpace(spaceId: Long?): List<FolderEntity>
+
+    suspend fun foldersAt(containerId: Long?, spaceId: Long?): List<FolderEntity> =
+        if (containerId != null) foldersIn(containerId) else rootFoldersInSpace(spaceId)
 
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL")
     suspend fun notesOf(folderId: Long): List<NoteEntity>
@@ -61,8 +65,6 @@ interface ExplorerOrderDao {
         is NotePlace.Container -> notesDirectlyIn(place.containerId)
     }
 
-    // The position alone. Order stays on this device, so updatedInstant, which sync reads as an
-    // edit, does not change
     @Query("UPDATE $CONTAINER_TABLE_NAME SET position = :position WHERE id = :containerId")
     suspend fun writeContainerPosition(containerId: Long, position: Int)
 
@@ -74,11 +76,12 @@ interface ExplorerOrderDao {
 
     @Transaction
     suspend fun moveContainer(containerId: Long, direction: MoveDirection): Boolean {
+        val container = liveContainer(containerId) ?: return false
         val sortMode = sortMode() ?: SortMode.Manual
-        val shown = containers().inExplorerOrder(sortMode)
+        val shown = containersInSpace(container.spaceId).inExplorerOrder(sortMode)
         val moved = shown.withNeighbourSwapped(shown.indexOfFirst { it.id == containerId }, direction) ?: return false
         freezeTheOrderShown(sortMode)
-        moved.forEachIndexed { position, container -> writeContainerPosition(container.id, position) }
+        moved.forEachIndexed { position, item -> writeContainerPosition(item.id, position) }
         return true
     }
 
@@ -86,7 +89,7 @@ interface ExplorerOrderDao {
     suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean {
         val folder = liveFolder(folderId) ?: return false
         val sortMode = sortMode() ?: SortMode.Manual
-        val shown = foldersIn(folder.containerId).inExplorerOrder(sortMode)
+        val shown = foldersAt(folder.containerId, folder.spaceId).inExplorerOrder(sortMode)
         val moved = shown.withNeighbourSwapped(shown.indexOfFirst { it.id == folderId }, direction) ?: return false
         freezeTheOrderShown(sortMode)
         moved.forEachIndexed { position, sibling -> writeFolderPosition(sibling.id, position) }
@@ -95,7 +98,6 @@ interface ExplorerOrderDao {
 
     @Transaction
     suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean {
-        // A deleted note is not among the notes shown, so it does not move
         val note = liveNote(noteId) ?: return false
         val sortMode = sortMode() ?: SortMode.Manual
         val shown = notesAt(note.place).inExplorerOrder(sortMode)
@@ -107,8 +109,6 @@ interface ExplorerOrderDao {
 
     // ---- COLLER ----
 
-    // Insert, not Upsert: a row that met another one's id or uuid would overwrite it, and a copy
-    // must never share a row with its source
     @Insert
     suspend fun insertNote(note: NoteEntity): Long
 
@@ -127,7 +127,6 @@ interface ExplorerOrderDao {
     @Query("SELECT * FROM $CONTAINER_TABLE_NAME WHERE id = :containerId AND deletedAt IS NULL")
     suspend fun liveContainer(containerId: Long): ContainerEntity?
 
-    // See NoteDao.nextPosition
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $NOTE_TABLE_NAME WHERE folderId = :folderId")
     suspend fun nextNotePosition(folderId: Long): Int
 
@@ -139,30 +138,40 @@ interface ExplorerOrderDao {
         is NotePlace.Container -> nextNotePositionInContainer(place.containerId)
     }
 
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId IS :containerId")
-    suspend fun nextFolderPosition(containerId: Long?): Int
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId = :containerId")
+    suspend fun nextFolderPositionInContainer(containerId: Long): Int
 
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $CONTAINER_TABLE_NAME")
-    suspend fun nextContainerPosition(): Int
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId IS NULL AND spaceId IS :spaceId")
+    suspend fun nextRootFolderPosition(spaceId: Long?): Int
+
+    suspend fun nextFolderPosition(containerId: Long?, spaceId: Long? = null): Int =
+        if (containerId != null) nextFolderPositionInContainer(containerId) else nextRootFolderPosition(spaceId)
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $CONTAINER_TABLE_NAME WHERE spaceId IS :spaceId")
+    suspend fun nextContainerPosition(spaceId: Long?): Int
+
+    suspend fun nextContainerPosition(): Int = nextContainerPosition(null)
 
     suspend fun isLive(place: NotePlace): Boolean = when (place) {
         is NotePlace.Folder -> liveFolder(place.folderId) != null
         is NotePlace.Container -> liveContainer(place.containerId) != null
     }
 
-    // Unlike the position, the place goes to Drive, so updatedInstant tells sync the note changed.
-    // A sealed row's dates are in its head and stay 0 here
     @Query(
         "UPDATE $NOTE_TABLE_NAME SET folderId = :folderId, containerId = :containerId, position = :position, " +
             "updatedInstant = CASE WHEN sealedHead IS NULL THEN :movedInstant ELSE 0 END WHERE id = :noteId"
     )
     suspend fun writeNotePlace(noteId: Long, folderId: Long?, containerId: Long?, position: Int, movedInstant: Long)
 
-    // A folder's notes follow it without a write of their own: they name the folder, not its level
-    @Query("UPDATE $FOLDER_TABLE_NAME SET containerId = :containerId, position = :position, updatedInstant = CASE WHEN sealedHead IS NULL THEN :movedInstant ELSE 0 END WHERE id = :folderId")
-    suspend fun writeFolderContainer(folderId: Long, containerId: Long?, position: Int, movedInstant: Long)
+    @Query(
+        "UPDATE $FOLDER_TABLE_NAME SET containerId = :containerId, spaceId = :spaceId, position = :position, " +
+            "updatedInstant = CASE WHEN sealedHead IS NULL THEN :movedInstant ELSE 0 END WHERE id = :folderId"
+    )
+    suspend fun writeFolderContainer(folderId: Long, containerId: Long?, spaceId: Long?, position: Int, movedInstant: Long)
 
-    // A new note, last at the place, named « <titre> <copySuffix> ». It is not a favourite
+    @Query("UPDATE $CONTAINER_TABLE_NAME SET spaceId = :spaceId, position = :position, updatedInstant = :movedInstant WHERE id = :containerId")
+    suspend fun writeContainerSpace(containerId: Long, spaceId: Long?, position: Int, movedInstant: Long)
+
     @Transaction
     suspend fun copyNote(noteId: Long, target: NotePlace, copySuffix: String, now: Instant): PasteOutcome {
         val source = liveNote(noteId) ?: return PasteOutcome.SourceGone
@@ -171,8 +180,6 @@ interface ExplorerOrderDao {
         return PasteOutcome.Pasted
     }
 
-    // Dupliquer: the copy Coller would make of the note in its own folder or container, last there.
-    // Its id, null when the note or its place is gone
     @Transaction
     suspend fun duplicateNote(noteId: Long, copySuffix: String, now: Instant): Long? {
         val source = liveNote(noteId) ?: return null
@@ -180,10 +187,6 @@ interface ExplorerOrderDao {
         return insertNote(copyOf(source, source.place, copyTitleOf(source.title, copySuffix), nextNotePosition(source.place), now))
     }
 
-    // The same row, last at the place: its id, uuid and favourite flag stay
-    // With a neighbour, a drag of the explorer, it goes beside it instead, in the order shown;
-    // under Nom or Date that order is frozen and the sort turns to manual, as Monter does. Only a
-    // new place goes to Drive: the order stays on this device
     @Transaction
     suspend fun moveNoteTo(noteId: Long, target: NotePlace, now: Instant, beside: ExplorerNeighbour? = null): PasteOutcome {
         val note = liveNote(noteId) ?: return PasteOutcome.SourceGone
@@ -204,34 +207,43 @@ interface ExplorerOrderDao {
         return PasteOutcome.Pasted
     }
 
-    // Into a container, or to the root for null. The folder goes last there, its notes with it, or
-    // beside a neighbour as a note does
     @Transaction
-    suspend fun moveFolderTo(folderId: Long, containerId: Long?, now: Instant, beside: ExplorerNeighbour? = null): PasteOutcome {
+    suspend fun moveFolderTo(
+        folderId: Long,
+        containerId: Long?,
+        now: Instant,
+        beside: ExplorerNeighbour? = null,
+        spaceId: Long? = null,
+    ): PasteOutcome {
         val folder = liveFolder(folderId) ?: return PasteOutcome.SourceGone
-        if (containerId != null && liveContainer(containerId) == null) return PasteOutcome.TargetGone
-        val isNewPlace = folder.containerId != containerId
+        val targetContainer = containerId?.let { liveContainer(it) ?: return PasteOutcome.TargetGone }
+        val resolvedSpaceId = if (containerId != null) targetContainer?.spaceId else (spaceId ?: folder.spaceId)
+        val isNewPlace = folder.containerId != containerId || (containerId == null && folder.spaceId != resolvedSpaceId)
         if (beside == null) {
             if (!isNewPlace) return PasteOutcome.AlreadyThere
-            writeFolderContainer(folderId, containerId, nextFolderPosition(containerId), now.toEpochMilliseconds())
+            writeFolderContainer(
+                folderId, containerId, resolvedSpaceId,
+                nextFolderPosition(containerId, resolvedSpaceId), now.toEpochMilliseconds(),
+            )
             return PasteOutcome.Pasted
         }
         val sortMode = sortMode() ?: SortMode.Manual
-        val shown = foldersIn(containerId).inExplorerOrder(sortMode).map { it.id }
+        val shown = foldersAt(containerId, resolvedSpaceId).inExplorerOrder(sortMode).map { it.id }
         val order = shown.withPlacedBeside(folderId, beside) ?: return PasteOutcome.TargetGone
         if (!isNewPlace && order == shown) return PasteOutcome.AlreadyThere
         freezeTheOrderShown(sortMode)
-        if (isNewPlace) writeFolderContainer(folderId, containerId, order.indexOf(folderId), now.toEpochMilliseconds())
+        if (isNewPlace) {
+            writeFolderContainer(folderId, containerId, resolvedSpaceId, order.indexOf(folderId), now.toEpochMilliseconds())
+        }
         order.forEachIndexed { position, id -> writeFolderPosition(id, position) }
         return PasteOutcome.Pasted
     }
 
-    // A container goes beside another one: containers have one level, so only their order changes
     @Transaction
     suspend fun moveContainerBeside(containerId: Long, beside: ExplorerNeighbour): PasteOutcome {
-        if (liveContainer(containerId) == null) return PasteOutcome.SourceGone
+        val container = liveContainer(containerId) ?: return PasteOutcome.SourceGone
         val sortMode = sortMode() ?: SortMode.Manual
-        val shown = containers().inExplorerOrder(sortMode).map { it.id }
+        val shown = containersInSpace(container.spaceId).inExplorerOrder(sortMode).map { it.id }
         val order = shown.withPlacedBeside(containerId, beside) ?: return PasteOutcome.TargetGone
         if (order == shown) return PasteOutcome.AlreadyThere
         freezeTheOrderShown(sortMode)
@@ -239,33 +251,42 @@ interface ExplorerOrderDao {
         return PasteOutcome.Pasted
     }
 
-    // A new folder, last in the container or at the root for null, named « <nom> <copySuffix> »,
-    // with a copy of each of its notes not in the Corbeille, in their manual order and with their
-    // own titles
     @Transaction
-    suspend fun copyFolder(folderId: Long, containerId: Long?, copySuffix: String, now: Instant): PasteOutcome {
-        val source = liveFolder(folderId) ?: return PasteOutcome.SourceGone
-        if (containerId != null && liveContainer(containerId) == null) return PasteOutcome.TargetGone
-        copyFolderInto(source, containerId, "${source.name} $copySuffix", nextFolderPosition(containerId), now)
+    suspend fun moveContainerToSpace(containerId: Long, targetSpaceId: Long, now: Instant): PasteOutcome {
+        val container = liveContainer(containerId) ?: return PasteOutcome.SourceGone
+        if (container.spaceId == targetSpaceId) return PasteOutcome.AlreadyThere
+        writeContainerSpace(containerId, targetSpaceId, nextContainerPosition(targetSpaceId), now.toEpochMilliseconds())
         return PasteOutcome.Pasted
     }
 
-    // A new container, last, named « <nom> <copySuffix> » in the same colour, with a copy of each
-    // of its folders and of its own notes, in their manual order and with their own names
     @Transaction
-    suspend fun copyContainer(containerId: Long, copySuffix: String, now: Instant): PasteOutcome {
+    suspend fun copyFolder(folderId: Long, containerId: Long?, copySuffix: String, now: Instant, spaceId: Long? = null): PasteOutcome {
+        val source = liveFolder(folderId) ?: return PasteOutcome.SourceGone
+        val targetContainer = containerId?.let { liveContainer(it) ?: return PasteOutcome.TargetGone }
+        val resolvedSpaceId = if (containerId != null) targetContainer?.spaceId else (spaceId ?: source.spaceId)
+        val sourceSpaceId = if (source.containerId != null) liveContainer(source.containerId)?.spaceId else source.spaceId
+        val targetName = if (resolvedSpaceId != null && resolvedSpaceId != sourceSpaceId) source.name else "${source.name} $copySuffix"
+        copyFolderInto(source, containerId, resolvedSpaceId, targetName, nextFolderPosition(containerId, resolvedSpaceId), now)
+        return PasteOutcome.Pasted
+    }
+
+    @Transaction
+    suspend fun copyContainer(containerId: Long, copySuffix: String, now: Instant, targetSpaceId: Long? = null): PasteOutcome {
         val source = liveContainer(containerId) ?: return PasteOutcome.SourceGone
+        val resolvedSpaceId = targetSpaceId ?: source.spaceId
+        val name = if (targetSpaceId != null && targetSpaceId != source.spaceId) source.name else "${source.name} $copySuffix"
         val copyId = insertContainer(
             ContainerEntity(
-                name = "${source.name} $copySuffix",
+                name = name,
                 color = source.color,
                 updatedInstant = now,
                 creationInstant = now,
-                position = nextContainerPosition(),
+                position = nextContainerPosition(resolvedSpaceId),
+                spaceId = resolvedSpaceId,
             )
         )
         foldersIn(containerId).inExplorerOrder(SortMode.Manual).forEachIndexed { position, folder ->
-            copyFolderInto(folder, copyId, folder.name, position, now)
+            copyFolderInto(folder, copyId, resolvedSpaceId, folder.name, position, now)
         }
         val target = NotePlace.Container(copyId)
         notesDirectlyIn(containerId).inExplorerOrder(SortMode.Manual).forEachIndexed { position, note ->
@@ -274,7 +295,7 @@ interface ExplorerOrderDao {
         return PasteOutcome.Pasted
     }
 
-    suspend fun copyFolderInto(source: FolderEntity, containerId: Long?, name: String, position: Int, now: Instant) {
+    suspend fun copyFolderInto(source: FolderEntity, containerId: Long?, spaceId: Long?, name: String, position: Int, now: Instant) {
         val copyId = insertFolder(
             FolderEntity(
                 name = name,
@@ -282,6 +303,7 @@ interface ExplorerOrderDao {
                 creationInstant = now,
                 position = position,
                 containerId = containerId,
+                spaceId = spaceId,
             )
         )
         val target = NotePlace.Folder(copyId)
@@ -290,20 +312,27 @@ interface ExplorerOrderDao {
         }
     }
 
-    // Decision 5A: a move under Nom or Date first writes the whole tree as it is shown, then
-    // turns to manual. Otherwise the rows the move did not touch would jump back to the positions
-    // they had before the sort
     suspend fun freezeTheOrderShown(sortMode: SortMode) {
         if (sortMode == SortMode.Manual) return
-        val containers = containers().inExplorerOrder(sortMode)
-        containers.forEachIndexed { position, container ->
-            writeContainerPosition(container.id, position)
-            notesDirectlyIn(container.id).inExplorerOrder(sortMode).forEachIndexed { notePosition, note ->
-                writeNotePosition(note.id, notePosition)
+        val allContainers = containers()
+        allContainers.groupBy { it.spaceId }.forEach { (_, spaceContainers) ->
+            spaceContainers.inExplorerOrder(sortMode).forEachIndexed { position, container ->
+                writeContainerPosition(container.id, position)
+                notesDirectlyIn(container.id).inExplorerOrder(sortMode).forEachIndexed { notePosition, note ->
+                    writeNotePosition(note.id, notePosition)
+                }
             }
         }
-        (listOf(null) + containers.map { it.id }).forEach { containerId ->
+        allContainers.map { it.id }.forEach { containerId ->
             foldersIn(containerId).inExplorerOrder(sortMode).forEachIndexed { position, folder ->
+                writeFolderPosition(folder.id, position)
+                notesOf(folder.id).inExplorerOrder(sortMode).forEachIndexed { notePosition, note ->
+                    writeNotePosition(note.id, notePosition)
+                }
+            }
+        }
+        foldersIn(null).groupBy { it.spaceId }.forEach { (_, rootFolders) ->
+            rootFolders.inExplorerOrder(sortMode).forEachIndexed { position, folder ->
                 writeFolderPosition(folder.id, position)
                 notesOf(folder.id).inExplorerOrder(sortMode).forEachIndexed { notePosition, note ->
                     writeNotePosition(note.id, notePosition)
@@ -314,11 +343,8 @@ interface ExplorerOrderDao {
     }
 }
 
-// « Courses (copie) »; the copy of a note with no title is « (copie) », with no space before it
 internal fun copyTitleOf(title: String, copySuffix: String): String = if (title.isBlank()) copySuffix else "$title $copySuffix"
 
-// A row of its own: a new id and uuid, so that sync sees a new note, and none of the source's
-// favourite flag or Corbeille date
 private fun copyOf(note: NoteEntity, place: NotePlace, title: String, position: Int, now: Instant) = NoteEntity(
     folderId = place.folderId,
     containerId = place.containerId,

@@ -46,8 +46,13 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.utils.getString
+import kotlinx.coroutines.flow.filterNotNull
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.space_default_name
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -113,8 +118,19 @@ fun App(
 
         LaunchedEffect(Unit) {
             initUserPreferences(userPreferencesRepository)
+            val chosenSpace = noteRepository.ensureDefaultSpace(
+                defaultName = getString(Res.string.space_default_name),
+                preferredSpaceId = userPreferencesRepository.activeSpaceIdFlow.value,
+                reopenLastNote = false,
+            )
+            launch {
+                noteRepository.activeSpaceIdFlow
+                    .filterNotNull()
+                    .distinctUntilChanged()
+                    .collect { userPreferencesRepository.setActiveSpaceId(it) }
+            }
             // After the row above is there, so that its id is the one a setting writes to
-            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository.noteEditorSession)
+            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository.noteEditorSession, chosenSpace)
         }
 
         snackbarHostState = remember { SnackbarHostState() }
@@ -183,9 +199,12 @@ fun App(
             observeEvent(noteeEvent, coroutineScope)
         }
 
-        // The theme follows Réglages; until the settings are read, the app as it was
+        // The theme follows Réglages (or the active Space's accent override when set); until
+        // settings are read, the app stays as it launched
         val appearance by remember(userPreferencesRepository) { userPreferencesRepository.userPreferencesFlow }
             .collectAsState(initial = UserPreferencesEntity())
+        val activeSpace by remember(noteRepository) { noteRepository.activeSpaceFlow }
+            .collectAsState(initial = null)
         // Above the lock and the language: made again under either, the screens would come back
         // with new ViewModels (a new empty note, Réglages closed) while the old ones, never
         // cleared, kept working on the note
@@ -194,7 +213,7 @@ fun App(
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
-            accent = appearance.accentColor,
+            accent = activeSpace?.accentColor ?: appearance.accentColor,
         ) {
 
             // What colours text outside composition (the editor, the pane) follows the theme resolved here
@@ -326,12 +345,13 @@ private suspend fun initUserPreferences(
 // draft the app starts on would take its place
 private suspend fun reopenTheLastNoteThenKeepTrackOfIt(
     userPreferencesRepository: UserPreferencesRepository,
-    noteEditorSession: NoteEditorSession
+    noteEditorSession: NoteEditorSession,
+    initialSpace: SpaceEntity,
 ) {
     val userPreferences = userPreferencesRepository.userPreferencesFlow.first()
-    val lastOpenNoteId = userPreferences.lastOpenNoteId
+    val lastOpenNoteId = initialSpace.lastOpenNoteId ?: userPreferences.lastOpenNoteId
     if (userPreferences.reopenLastNoteAtLaunch && lastOpenNoteId != null) {
-        noteEditorSession.reopenAtLaunch(lastOpenNoteId)
+        noteEditorSession.reopenAtLaunch(lastOpenNoteId, initialSpace.id)
     }
 
     noteEditorSession.editorStateFlow

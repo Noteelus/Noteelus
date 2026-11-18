@@ -30,6 +30,9 @@ private const val PREFERENCES = "drive_account"
 private const val EMAIL = "email"
 private const val MUST_RECONNECT = "mustReconnect"
 private const val SIGNED_OUT_HERE = "signedOutHere" // the owner signed out on this phone: no quiet return
+private const val SECONDARY_PREFERENCES = "drive_secondary_accounts"
+private const val SECONDARY_EMAILS = "emails"
+private const val SECONDARY_RECONNECT_PREFIX = "mustReconnect:"
 
 // Google Play services keeps the token fresh itself; the app asks it again after this long rather
 // than at every call of a sync
@@ -43,6 +46,7 @@ private const val TOKEN_REUSE_MILLIS = 10 * 60_000L
 class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAuth {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val secondaryPreferences = appContext.getSharedPreferences(SECONDARY_PREFERENCES, Context.MODE_PRIVATE)
     private val client = Identity.getAuthorizationClient(appContext)
     private val scopes = listOf(Scope(DRIVE_FILE_SCOPE))
 
@@ -54,24 +58,67 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     private val accountState = MutableStateFlow(firstAccount())
     override val account: StateFlow<DriveAccount> = accountState.asStateFlow()
 
+    private val secondarySlots = linkedMapOf<String, SecondaryAndroidDriveAuth>()
+    private val secondaryAccountsState = MutableStateFlow(loadSecondaryAccounts())
+    override val secondaryAccounts: StateFlow<List<SecondaryDriveAccount>> = secondaryAccountsState.asStateFlow()
+
     private fun firstAccount(): DriveAccount {
         val email = preferences.getString(EMAIL, null) ?: return DriveAccount.SignedOut
         return if (preferences.getBoolean(MUST_RECONNECT, false)) DriveAccount.MustReconnect(email) else DriveAccount.SignedIn(email)
     }
 
+    private fun loadSecondaryAccounts(): List<SecondaryDriveAccount> {
+        val saved = secondaryPreferences.getStringSet(SECONDARY_EMAILS, emptySet()).orEmpty()
+        saved.sortedBy { it.lowercase() }.forEach { email ->
+            secondarySlots.getOrPut(email.lowercase()) { SecondaryAndroidDriveAuth(email) }
+        }
+        return snapshotSecondaryAccounts()
+    }
+
+    private fun snapshotSecondaryAccounts(): List<SecondaryDriveAccount> =
+        secondarySlots.values.map { slot -> SecondaryDriveAccount(slot.email, slot.account.value) }
+
+    private fun refreshSecondaryState() {
+        secondaryAccountsState.value = snapshotSecondaryAccounts()
+    }
+
     override suspend fun accessToken(forceRefresh: Boolean): String? = tokens.withLock {
         val signedIn = accountState.value as? DriveAccount.SignedIn ?: return@withLock null
-        val current = token
-        if (forceRefresh && current != null) {
+        val fetched = fetchTokenForAccount(
+            email = signedIn.email,
+            cachedToken = token,
+            cachedAt = tokenAt,
+            forceRefresh = forceRefresh,
+            onClear = { token = null },
+            onMustReconnect = {
+                token = null
+                preferences.edit().putBoolean(MUST_RECONNECT, true).apply()
+                accountState.value = DriveAccount.MustReconnect(signedIn.email)
+            },
+        ) ?: return@withLock null
+        token = fetched
+        tokenAt = SystemClock.elapsedRealtime()
+        fetched
+    }
+
+    private suspend fun fetchTokenForAccount(
+        email: String,
+        cachedToken: String?,
+        cachedAt: Long,
+        forceRefresh: Boolean,
+        onClear: () -> Unit,
+        onMustReconnect: () -> Unit,
+    ): String? {
+        if (forceRefresh && cachedToken != null) {
             // Drive refused it: Play services must not give the same one again
-            clearToken(current)
-            token = null
-        } else if (current != null && SystemClock.elapsedRealtime() - tokenAt < TOKEN_REUSE_MILLIS) {
-            return@withLock current
+            clearToken(cachedToken)
+            onClear()
+        } else if (cachedToken != null && SystemClock.elapsedRealtime() - cachedAt < TOKEN_REUSE_MILLIS) {
+            return cachedToken
         }
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(scopes)
-            .setAccount(Account(signedIn.email, "com.google"))
+            .setAccount(Account(email, "com.google"))
             .build()
         val result = try {
             client.authorize(request).await()
@@ -79,18 +126,14 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
             throw cancelled
         } catch (refused: ApiException) {
             if (refused.statusCode in OFFLINE_CODES) throw DriveException.Offline()
-            return@withLock null
+            return null
         }
         // Silent no more: the owner took the access back, or the account left the phone
         if (result.hasResolution() || result.accessToken == null) {
-            token = null
-            preferences.edit().putBoolean(MUST_RECONNECT, true).apply()
-            accountState.value = DriveAccount.MustReconnect(signedIn.email)
-            return@withLock null
+            onMustReconnect()
+            return null
         }
-        token = result.accessToken
-        tokenAt = SystemClock.elapsedRealtime()
-        result.accessToken
+        return result.accessToken
     }
 
     // One at a time: a second tap while Google's screen shows does nothing. A tap during the quiet
@@ -196,6 +239,131 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         return answer.await()
+    }
+
+    override suspend fun signInSecondary(): String? = try {
+        var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build()).await()
+        if (result.hasResolution()) {
+            val answer = consent(result.pendingIntent ?: return null) ?: return null
+            result = client.getAuthorizationResultFromIntent(answer)
+        }
+        val accessToken = result.accessToken ?: return null
+        if (DRIVE_FILE_SCOPE !in result.grantedScopes) return null
+        val email = driveAccountEmail(http, accessToken) ?: return null
+        val primaryEmail = when (val acc = accountState.value) {
+            is DriveAccount.SignedIn -> acc.email
+            is DriveAccount.MustReconnect -> acc.email
+            else -> null
+        }
+        if (primaryEmail != null && primaryEmail.equals(email, ignoreCase = true)) {
+            signedIn(email, accessToken)
+            return null
+        }
+        val key = email.lowercase()
+        val slot = synchronized(secondarySlots) {
+            secondarySlots.getOrPut(key) { SecondaryAndroidDriveAuth(email) }
+        }
+        slot.markSignedIn(accessToken)
+        persistSecondaryEmails()
+        refreshSecondaryState()
+        email
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    override fun authForSecondary(email: String): DriveAuth? = synchronized(secondarySlots) {
+        secondarySlots[email.lowercase()]
+    }
+
+    override suspend fun signOutSecondary(email: String) {
+        val key = email.lowercase()
+        val slot = synchronized(secondarySlots) { secondarySlots.remove(key) }
+        slot?.signOut()
+        secondaryPreferences.edit().remove("$SECONDARY_RECONNECT_PREFIX$key").apply()
+        persistSecondaryEmails()
+        refreshSecondaryState()
+    }
+
+    private fun persistSecondaryEmails() {
+        val emails = synchronized(secondarySlots) { secondarySlots.values.mapTo(HashSet()) { it.email } }
+        secondaryPreferences.edit().putStringSet(SECONDARY_EMAILS, emails).apply()
+    }
+
+    private inner class SecondaryAndroidDriveAuth(val email: String) : DriveAuth {
+        private val slotTokens = Mutex()
+        private var slotToken: String? = null
+        private var slotTokenAt = 0L
+        private val reconnectKey = "$SECONDARY_RECONNECT_PREFIX${email.lowercase()}"
+        private val slotAccountState = MutableStateFlow<DriveAccount>(
+            if (secondaryPreferences.getBoolean(reconnectKey, false)) DriveAccount.MustReconnect(email)
+            else DriveAccount.SignedIn(email)
+        )
+        override val account: StateFlow<DriveAccount> = slotAccountState.asStateFlow()
+
+        override suspend fun accessToken(forceRefresh: Boolean): String? = slotTokens.withLock {
+            if (slotAccountState.value !is DriveAccount.SignedIn) return@withLock null
+            val fetched = fetchTokenForAccount(
+                email = email,
+                cachedToken = slotToken,
+                cachedAt = slotTokenAt,
+                forceRefresh = forceRefresh,
+                onClear = { slotToken = null },
+                onMustReconnect = {
+                    slotToken = null
+                    secondaryPreferences.edit().putBoolean(reconnectKey, true).apply()
+                    slotAccountState.value = DriveAccount.MustReconnect(email)
+                    refreshSecondaryState()
+                },
+            ) ?: return@withLock null
+            slotToken = fetched
+            slotTokenAt = SystemClock.elapsedRealtime()
+            fetched
+        }
+
+        override suspend fun signIn() {
+            try {
+                var result = client.authorize(
+                    AuthorizationRequest.builder().setRequestedScopes(scopes).setAccount(Account(email, "com.google")).build()
+                ).await()
+                if (result.hasResolution()) {
+                    val answer = consent(result.pendingIntent ?: return) ?: return
+                    result = client.getAuthorizationResultFromIntent(answer)
+                }
+                val accessToken = result.accessToken ?: return
+                if (DRIVE_FILE_SCOPE !in result.grantedScopes) return
+                markSignedIn(accessToken)
+                refreshSecondaryState()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
+        }
+
+        suspend fun markSignedIn(accessToken: String) {
+            slotTokens.withLock {
+                secondaryPreferences.edit().putBoolean(reconnectKey, false).apply()
+                slotToken = accessToken
+                slotTokenAt = SystemClock.elapsedRealtime()
+                slotAccountState.value = DriveAccount.SignedIn(email)
+            }
+        }
+
+        override suspend fun signOut() {
+            try {
+                client.revokeAccess(RevokeAccessRequest.builder().setAccount(Account(email, "com.google")).setScopes(scopes).build()).await()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
+            slotTokens.withLock {
+                slotToken?.let { clearToken(it) }
+                slotToken = null
+                secondaryPreferences.edit().remove(reconnectKey).apply()
+                slotAccountState.value = DriveAccount.SignedOut
+            }
+        }
     }
 
     private companion object {

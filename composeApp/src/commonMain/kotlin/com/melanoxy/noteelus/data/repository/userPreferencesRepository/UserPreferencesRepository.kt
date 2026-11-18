@@ -52,4 +52,7 @@ interface UserPreferencesRepository {
     // the files as the note holds them. Kept in DeviceSettings too
     val showIdentifiersFlow: StateFlow<Boolean>
     suspend fun setShowIdentifiers(enabled: Boolean)
+    // Last active Space on this device, stored in DeviceSettings so Room schema stays untouched
+    val activeSpaceIdFlow: StateFlow<Long?>
+    suspend fun setActiveSpaceId(spaceId: Long?)
 }

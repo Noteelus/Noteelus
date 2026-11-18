@@ -815,6 +815,7 @@ class ContainerVault(
                 mergeStep("file")
             }
             // 3. Every row, its sealed conflicts and the key file, in one transaction
+            val accountKey = dao.accountKeyOfContainer(container.id).orEmpty()
             val damaged = database.withWriteTransaction<Boolean> {
                 this.requireSecureDelete()
                 for (folder in dao.foldersOfContainer(container.id)) {
@@ -828,7 +829,7 @@ class ContainerVault(
                     val sealed = sealedRow(firstKey, opened)
                     dao.putSealedTwin(note.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody), note.deletedAt?.toEpochMilliseconds())
                 }
-                for (conflict in dao.sealedConflicts().filter { it.containerUuid == uuid }) {
+                for (conflict in dao.sealedConflicts(accountKey).filter { it.containerUuid == uuid }) {
                     val head = open(here, PieceKind.NoteHead, conflict.noteUuid, conflict.theirHead) ?: return@withWriteTransaction true
                     val body = open(here, PieceKind.NoteBody, conflict.noteUuid, conflict.theirBody) ?: return@withWriteTransaction true
                     dao.upsertSealedConflict(
@@ -839,7 +840,7 @@ class ContainerVault(
                     )
                 }
                 dao.upsertKey(ContainerKeyEntity(uuid, first.text))
-                dao.upsertSealedSync(SealedSyncEntity(uuid, SEALED_KEY, uuid, fileId = first.fileId, revision = first.revision, bytesSha256 = sha256Hex(first.text)))
+                dao.upsertSealedSync(SealedSyncEntity(uuid, SEALED_KEY, uuid, fileId = first.fileId, revision = first.revision, bytesSha256 = sha256Hex(first.text), accountKey = accountKey))
                 false
             }
             if (damaged) {
@@ -1359,11 +1360,12 @@ class ContainerVault(
             val notes = dao.notesOfContainer(now.id)
             val noteUuids = notes.map { it.uuid }
             if (dao.conflictCount(noteUuids) > 0) return@withWriteTransaction VaultAnswer.ConflictsFirst
+            val accountKey = dao.accountKeyOfContainer(now.id).orEmpty()
             // The container first: the database refuses a sealed row in a plain one
             dao.setEncrypted(now.id, true)
             dao.upsertKey(ContainerKeyEntity(now.uuid, keyFile))
             for (folder in folders) dao.sealFolder(folder.id, checkNotNull(sealedFolderRow(key, folder).sealedHead))
-            val noteSyncRows = dao.noteSyncRowsOf(noteUuids).associateBy { it.uuid }
+            val noteSyncRows = dao.noteSyncRowsOf(noteUuids, accountKey).associateBy { it.uuid }
             for (note in notes) {
                 val sealed = sealedRow(key, note)
                 val head = checkNotNull(sealed.sealedHead)
@@ -1381,26 +1383,27 @@ class ContainerVault(
                             note.uuid, SEALED_NOTE, now.uuid, fileId = row.fileId, revision = row.revision,
                             bytesSha256 = if (isItsText) sha256Hex(sealedNoteFile(head, body)) else null, isOldPlainFile = true,
                             plainVersion = row.version.ifEmpty { null },
+                            accountKey = accountKey,
                         )
                     )
                 }
             }
             val folderUuids = folders.map { it.uuid }
-            dao.folderSyncRowsOf(folderUuids).forEach { row ->
-                dao.upsertSealedSync(SealedSyncEntity(row.uuid, SEALED_FOLDER, now.uuid, fileId = row.fileId, isOldPlainFile = true))
+            dao.folderSyncRowsOf(folderUuids, accountKey).forEach { row ->
+                dao.upsertSealedSync(SealedSyncEntity(row.uuid, SEALED_FOLDER, now.uuid, fileId = row.fileId, isOldPlainFile = true, accountKey = accountKey))
             }
             // Its folder on Drive is not deleted but turned sealed, once all of it is up (§6)
-            dao.containerSyncRow(now.uuid)?.let { row ->
+            dao.containerSyncRow(now.uuid, accountKey)?.let { row ->
                 dao.upsertSealedSync(
                     SealedSyncEntity(
                         now.uuid, SEALED_CONTAINER, now.uuid, fileId = row.fileId, deleted = row.deleted, isOldPlainFile = true,
-                        name = row.name, color = row.color,
+                        name = row.name, color = row.color, accountKey = accountKey,
                     )
                 )
             }
-            dao.deleteNoteSyncRows(noteUuids)
-            dao.deleteFolderSyncRows(folderUuids)
-            dao.deleteContainerSyncRow(now.uuid)
+            dao.deleteNoteSyncRows(noteUuids, accountKey)
+            dao.deleteFolderSyncRows(folderUuids, accountKey)
+            dao.deleteContainerSyncRow(now.uuid, accountKey)
             dao.deleteConflicts(noteUuids)
             VaultAnswer.Done
         }
@@ -1554,15 +1557,16 @@ class ContainerVault(
             // again; the container's row stays until then, as what tells this device that its folder
             // is still sealed there. The old plain files of an encryption never finished on Drive
             // are matched again by their uuids, as on a first sync, and its folder never turned
-            val rows = if (isPlainOnDrive) emptyList() else dao.sealedSyncRows(now.uuid)
+            val accountKey = dao.accountKeyOfContainer(now.id).orEmpty()
+            val rows = if (isPlainOnDrive) emptyList() else dao.sealedSyncRows(now.uuid, accountKey)
             val turned = rows.any { it.kind == SEALED_CONTAINER && !it.isOldPlainFile && it.fileId != null }
             rows.filter { it.kind != SEALED_CONTAINER && !it.isOldPlainFile }.forEach { row ->
-                row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, now.uuid, row.uuid, DELETE_SEALED, row.revision)) }
+                row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, now.uuid, row.uuid, DELETE_SEALED, row.revision, accountKey = accountKey)) }
             }
-            dao.deleteSealedItemRows(now.uuid)
-            if (!turned) dao.deleteSealedSyncRows(now.uuid)
+            dao.deleteSealedItemRows(now.uuid, accountKey)
+            if (!turned) dao.deleteSealedSyncRows(now.uuid, accountKey)
             // Old plain files still on Drive are its notes again: matched by uuid, never deleted
-            dao.deleteOldPlainDeletions(now.uuid)
+            dao.deleteOldPlainDeletions(now.uuid, accountKey)
             dao.deleteSealedConflicts(notes.map { it.first.uuid })
             dao.deleteKey(now.uuid)
             VaultAnswer.Done

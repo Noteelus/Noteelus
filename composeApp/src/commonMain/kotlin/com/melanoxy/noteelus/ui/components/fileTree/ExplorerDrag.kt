@@ -53,6 +53,7 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -211,7 +212,10 @@ class ExplorerDrag {
     var listCoordinates: LayoutCoordinates? = null
     var overlayCoordinates: LayoutCoordinates? = null
     val rows = HashMap<String, LayoutCoordinates>()
+    val spacePills = HashMap<Long, LayoutCoordinates>()
+    var activeSpaceId: Long? = null
     var onDrop: (List<ExplorerElement>, ExplorerDrop) -> Unit = { _, _ -> }
+    var onDropToSpace: (List<ExplorerElement>, Long) -> Unit = { _, _ -> }
     // The rows a drag started on this one carries: the selection when the row is in it
     var carriedFrom: (Node<ExplorerElement>) -> List<ExplorerElement> = { listOf(it.content) }
 
@@ -221,6 +225,8 @@ class ExplorerDrag {
     var carried by mutableStateOf<List<ExplorerElement>>(emptyList())
         private set
     var drop by mutableStateOf<ExplorerDrop?>(null)
+        private set
+    var targetSpaceId by mutableStateOf<Long?>(null)
         private set
     var pointer by mutableStateOf(Offset.Zero)
         private set
@@ -257,9 +263,22 @@ class ExplorerDrag {
     // The rows moved under a still pointer, as when the list scrolls or a folder opens
     fun refresh() {
         val node = dragged ?: return
+        val listCoords = listCoordinates?.takeIf { it.isAttached } ?: return
+        if (spacePills.isNotEmpty()) {
+            val rootPointer = listCoords.localToRoot(pointer)
+            val hoveredSpace = spacePills.entries.firstOrNull { (spaceId, coords) ->
+                spaceId != activeSpaceId && coords.isAttached && coords.boundsInRoot().contains(rootPointer)
+            }?.key
+            if (hoveredSpace != null) {
+                targetSpaceId = hoveredSpace
+                drop = null
+                return
+            }
+        }
+        targetSpaceId = null
         val nodes = tree?.nodes ?: return
-        val height = listCoordinates?.takeIf { it.isAttached }?.size?.height?.toFloat() ?: return
-        val width = listCoordinates?.size?.width?.toFloat() ?: 0f
+        val height = listCoords.size.height.toFloat()
+        val width = listCoords.size.width.toFloat()
         drop = if (pointer.x < 0f || pointer.x > width) null
         else explorerDropAt(pointer.y, carried.ifEmpty { listOf(node.content) }, nodes, ::boundsOf, height)
     }
@@ -268,9 +287,14 @@ class ExplorerDrag {
     fun finish() {
         val rows = carried
         val landing = drop
+        val dropSpace = targetSpaceId
         val isDragging = dragged != null
         end()
-        if (isDragging && rows.isNotEmpty() && landing != null) onDrop(rows, landing)
+        if (isDragging && rows.isNotEmpty() && dropSpace != null) {
+            onDropToSpace(rows, dropSpace)
+        } else if (isDragging && rows.isNotEmpty() && landing != null) {
+            onDrop(rows, landing)
+        }
     }
 
     // Nothing moves: Esc, or the gesture taken away
@@ -278,6 +302,7 @@ class ExplorerDrag {
         dragged = null
         carried = emptyList()
         drop = null
+        targetSpaceId = null
         pin?.release()
         pin = null
     }

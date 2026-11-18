@@ -51,7 +51,7 @@ class SyncDevice(
         if (encrypts) ContainerVault(ContainerCipher(checkNotNull(platformCipherSuite()), 1_000), database, scope, sealedFiles) else null
     val repository = NoteRepositoryImp(
         database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), scope,
-        autosaveDebounceMillis = 60_000, vault = vault,
+        autosaveDebounceMillis = 60_000, vault = vault, spaceDao = database.spaceDao(),
     )
     val session get() = repository.noteEditorSession
     val dao = database.driveDao()

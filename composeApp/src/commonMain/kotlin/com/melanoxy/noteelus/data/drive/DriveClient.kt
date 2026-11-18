@@ -49,6 +49,10 @@ private const val DRIVE_TIMEOUT_MILLIS = 60_000L
 // What sync writes in appProperties, its only marks on Drive. They are private to the app
 const val DRIVE_KIND = "noteelus"
 const val DRIVE_KIND_ROOT = "root"
+const val DRIVE_KIND_SPACE = "space"
+const val SPACE_COLOR = "color"
+const val SPACE_POSITION = "position"
+const val SPACE_DEFAULT_COLOR = "Default"
 const val DRIVE_KIND_FOLDER = "folder"
 const val DRIVE_KIND_CONTAINER = "container" // a folder of « Noteelus » that holds folders and notes
 const val DRIVE_KIND_NOTE = "note"
@@ -135,6 +139,9 @@ class DriveClient(
         require(pieceBytes > 0 && pieceBytes % UPLOAD_PIECE_UNIT == 0) { "a piece is a multiple of 256 KiB" }
     }
 
+    // Builds another client sharing this HTTP engine & settings for a secondary DriveAuth account.
+    fun withAuth(otherAuth: DriveAuth): DriveClient = DriveClient(http, otherAuth, pieceBytes, pause)
+
     // The visible « Noteelus » folder. The oldest one if two devices made one at the same time,
     // so that both pick the same
     suspend fun findRoot(): DriveFile? {
@@ -161,6 +168,7 @@ class DriveClient(
     // lists what changed since: a deletion does not show there
     suspend fun listItems(modifiedAfter: Instant? = null): List<DriveFile> {
         val kinds = listOf(
+            DRIVE_KIND_SPACE,
             DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
             DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
         ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
