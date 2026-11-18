@@ -928,6 +928,10 @@
     <string name="a11y_icon_maximize_minimize">Maximize or minimize</string>
     <string name="a11y_photo_save">Save</string>
     <string name="pane_empty_hint">Write here…</string>
-    <string name="drive_quota_with_limit">%1$s of %2$s · Noteelus: %3$s</string>
-    <string name="drive_quota_without_limit">%1$s used · Noteelus: %2$s</string>
+    <string name="drive_size_tb">%1$s TB</string>
+    <string name="drive_quota_title">Storage</string>
+    <string name="drive_quota_used_of_limit">%1$s of %2$s</string>
+    <string name="drive_quota_used_no_limit">%1$s used</string>
+    <string name="drive_quota_noteelus">Noteelus · %1$s</string>
+    <string name="drive_quota_other">Other · %1$s</string>
 </resources>
