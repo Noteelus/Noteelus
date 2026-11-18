@@ -36,8 +36,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -730,6 +734,7 @@ fun ExplorerContent(
                             spacesTree = filteredSpacesTree,
                             activeSpaceId = activeSpaceEntity.id,
                             defaultAccent = defaultAccent,
+                            searchQuery = searchQuery,
                             isTouch = isTouch,
                             onSelectNote = { spaceId, noteId ->
                                 actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
@@ -836,6 +841,7 @@ private fun UnifiedCrossSpaceMatchesList(
     spacesTree: com.melanoxy.noteelus.data.local.domain.model.SpacesTree,
     activeSpaceId: Long,
     defaultAccent: AccentColor,
+    searchQuery: String,
     isTouch: Boolean,
     onSelectNote: (spaceId: Long, noteId: Long) -> Unit,
 ) {
@@ -843,20 +849,26 @@ private fun UnifiedCrossSpaceMatchesList(
     val others = spacesTree.spaces.filter { it.space.id != activeSpaceId && !it.tree.isEmpty() }
     val ordered = listOfNotNull(active) + others
     val spaceIndexMap = spacesTree.spaces.withIndex().associate { (i, b) -> b.space.id to i }
+    val highlightColor = Notee.colors.accent
     LazyColumn(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         ordered.forEach { branch ->
             val idx = spaceIndexMap[branch.space.id] ?: 0
             val dotColor = accentColorOf(branch.space.accentColor ?: defaultAccent)
             item(key = "space-hdr-${branch.space.id}") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(dotColor.copy(alpha = if (Notee.colors.isDark) 0.12f else 0.08f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SpaceDotAndNumber(number = idx + 1, color = dotColor, isActive = branch.space.id == activeSpaceId)
+                    SpaceDotAndNumber(number = idx + 1, color = dotColor, isActive = true)
                     Spacer(Modifier.width(7.dp))
                     Text(
                         text = branch.space.name,
-                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -880,6 +892,10 @@ private fun UnifiedCrossSpaceMatchesList(
                         .firstOrNull { f -> f.notes.any { it.id == note.id } }?.folder?.name
                     listOfNotNull(containerName, folderName).joinToString(" / ").let { append(it) }
                 }
+                val rawTitle = note.title.ifBlank { stringResource(Res.string.file_name_untitled) }
+                val highlightedTitle = remember(rawTitle, searchQuery, highlightColor) {
+                    buildHighlightedSearchText(rawTitle, searchQuery, highlightColor)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -895,7 +911,7 @@ private fun UnifiedCrossSpaceMatchesList(
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        text = note.title.ifBlank { stringResource(Res.string.file_name_untitled) },
+                        text = highlightedTitle,
                         style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -913,6 +929,33 @@ private fun UnifiedCrossSpaceMatchesList(
                 }
             }
         }
+    }
+}
+
+private fun buildHighlightedSearchText(
+    text: String,
+    query: String,
+    highlightColor: Color,
+): AnnotatedString = buildAnnotatedString {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) {
+        append(text)
+        return@buildAnnotatedString
+    }
+    var cursor = 0
+    while (cursor < text.length) {
+        val hit = text.indexOf(trimmed, startIndex = cursor, ignoreCase = true)
+        if (hit < 0) {
+            append(text.substring(cursor))
+            break
+        }
+        if (hit > cursor) {
+            append(text.substring(cursor, hit))
+        }
+        withStyle(SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold)) {
+            append(text.substring(hit, hit + trimmed.length))
+        }
+        cursor = hit + trimmed.length
     }
 }
 
