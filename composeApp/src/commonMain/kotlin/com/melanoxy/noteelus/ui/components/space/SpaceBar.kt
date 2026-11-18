@@ -546,22 +546,24 @@ fun CollapsedRailSpaceCard(
                 label = label,
                 tooltip = Res.string.a11y_space_switcher,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(activeDotColor),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = (activeIndex + 1).toString(),
                         style = NoteeStyle().copy(
                             fontFamily = NoteeFontFamily(),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Notee.colors.icon,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Notee.colors.onAccent,
                         ),
                         maxLines = 1,
                         softWrap = false,
                     )
-                    Box(Modifier.size(4.5.dp).clip(CircleShape).background(activeDotColor))
                 }
             }
             NoteeMenu(
