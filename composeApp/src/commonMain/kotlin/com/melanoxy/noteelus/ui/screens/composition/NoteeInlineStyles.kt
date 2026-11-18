@@ -14,7 +14,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,6 +68,8 @@ internal const val NOTEE_UNKNOWN_DIRECTIVE_TAG = "notee-unknown-directive"
 
 // The tag over a chip in place of a value, as #NOM? budjet ?
 internal const val NOTEE_CHIP_TAG = "notee-chip"
+
+internal val LocalPaneSearch = staticCompositionLocalOf<SearchBarEditorUiState?> { null }
 
 // A part of the note as the rendered pane shows it: its marks read into styles. A tap on a link
 // opens it through the LocalUriHandler of the pane
@@ -148,6 +153,17 @@ internal fun NoteeInlineText(
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
+    val activeSearch = LocalPaneSearch.current?.activeSearch
+    val displayed = if (activeSearch == null || activeSearch.searchText.isBlank()) shown else remember(shown, activeSearch) {
+        highlightSearchText(
+            baseAnnotatedString = shown,
+            searchOptions = activeSearch.searchOptions,
+            searchText = activeSearch.searchText,
+            theme = activeSearch.theme,
+            selectedMatchIndex = -1,
+        ).annotatedString
+    }
+
     val dotsColor = Notee.colors.textFaded
 
     val latestOnTapAt by rememberUpdatedState(onTapAt)
@@ -169,7 +185,7 @@ internal fun NoteeInlineText(
     Column(modifier = modifier.then(taps)) {
         Text(
             modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown, dotsColor) } },
-            text = shown,
+            text = displayed,
             style = style,
             onTextLayout = { layout = it; onTextLayout(it) },
         )

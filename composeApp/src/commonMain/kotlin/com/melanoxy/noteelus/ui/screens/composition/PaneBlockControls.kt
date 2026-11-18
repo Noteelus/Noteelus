@@ -175,7 +175,9 @@ internal class PaneBlocks(val isTouch: Boolean) {
     }
 
     // Whether the keys go to the pane now, where Esc cancels a drag
-    var hasFocus = false
+    var cardHasFocus = false
+    var isFallbackFocus = false
+    val hasFocus: Boolean get() = cardHasFocus && !isFallbackFocus
 
     // A block whose controls reach over the next one, as a picture's pill of sizes under it
     var raised by mutableStateOf<String?>(null)

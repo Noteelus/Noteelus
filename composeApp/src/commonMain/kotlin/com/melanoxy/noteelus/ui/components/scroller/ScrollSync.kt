@@ -428,6 +428,43 @@ private suspend fun ScrollSync.caretIntoPane() {
     if (!isShown) list.animateScrollToItem(block.first)
 }
 
+internal suspend fun LazyListState.bringMatchIntoPane(sources: PaneSources, offset: Int) {
+    val block = sources.blockAt(offset) ?: return
+    val info = layoutInfo
+    val viewportBottom = (info.viewportEndOffset - info.afterContentPadding).coerceAtLeast(1)
+    val isBlockVisible = info.visibleItemsInfo.any { item ->
+        item.index in block.first..block.last && item.offset >= 0 && item.offset + item.size <= viewportBottom
+    }
+    if (isBlockVisible) return
+
+    val clamped = offset.coerceIn(block.start, block.end)
+    val lineBefore = (block.start until clamped).count { sources.text[it] == '\n' }
+    val blockEndTrimmed = if (block.end > block.start && sources.text[block.end - 1] == '\n') block.end - 1 else block.end
+    val totalLines = (block.start until blockEndTrimmed).count { sources.text[it] == '\n' } + 1
+    val shareTop = if (totalLines <= 1) 0f else lineBefore.toFloat() / totalLines
+    val shareBottom = if (totalLines <= 1) 1f else (lineBefore + 1).toFloat() / totalLines
+    val (index, itemShare) = SyncPoint(block, shareTop).itemAndShare()
+    val (_, itemShareBottom) = SyncPoint(block, shareBottom).itemAndShare()
+
+    var shown = info.visibleItemsInfo.firstOrNull { it.index == index }
+    if (shown == null) {
+        animateScrollToItem(index)
+        shown = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    }
+    val nowViewportBottom = (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding).coerceAtLeast(1)
+    if (shown.size <= nowViewportBottom) {
+        if (shown.offset < 0 || shown.offset + shown.size > nowViewportBottom) {
+            animateScrollToItem(index)
+        }
+        return
+    }
+    val matchTop = shown.offset + itemShare * shown.size
+    val matchBottom = shown.offset + maxOf(itemShareBottom, itemShare + 1f / totalLines) * shown.size
+    if (matchTop < 0f || matchBottom > nowViewportBottom) {
+        moveBy(matchTop, animate = true)
+    }
+}
+
 // The block at the top of the editor, and how far the editor is through it
 internal fun editorPoint(layout: EditorLayout, y: Float, sources: PaneSources): SyncPoint {
     val line = layout.layout.getLineForVerticalPosition(y)

@@ -8,10 +8,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSearch
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -49,6 +52,17 @@ fun NoteeCode(
         return
     }
 
+    val activeSearch = LocalPaneSearch.current?.activeSearch
+    val displayed = if (activeSearch == null || activeSearch.searchText.isBlank()) code else remember(code, activeSearch) {
+        highlightSearchText(
+            baseAnnotatedString = code,
+            searchOptions = activeSearch.searchOptions,
+            searchText = activeSearch.searchText,
+            theme = activeSearch.theme,
+            selectedMatchIndex = -1,
+        ).annotatedString
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
 
         SelectionContainer {
@@ -57,7 +71,7 @@ fun NoteeCode(
                     modifier = Modifier.fillMaxWidth()
                         .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                         .padding(MediumPadding),
-                    text = code,
+                    text = displayed,
                     style = EditorStyle().copy(
                         color = Notee.colors.text,
                         fontWeight = FontWeight.Normal

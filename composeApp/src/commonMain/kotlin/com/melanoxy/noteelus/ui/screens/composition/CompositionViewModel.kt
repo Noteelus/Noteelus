@@ -91,6 +91,7 @@ import com.melanoxy.noteelus.notee.NoteePieceLanding
 import com.melanoxy.noteelus.notee.noteeLineCountOf
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.notee.NoteePaneText
+import com.melanoxy.noteelus.notee.noteeSourceOffsetOf
 import com.melanoxy.noteelus.notee.isNoteeItemEmpty
 import com.melanoxy.noteelus.notee.noteeCalloutTypeEdit
 import com.melanoxy.noteelus.notee.noteeEmbedAltEdit
@@ -765,7 +766,11 @@ class CompositionViewModel(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
-        isEditorFoldedStateFlow = noteeManager.isFirstScreenToFoldStateFlow,
+        isEditorFoldedStateFlow = combine(
+            noteeManager.isFirstScreenToFoldStateFlow,
+            noteeManager.isOnMinimalistVersionStateFlow,
+        ) { isEditorFolded, isMinimal -> isEditorFolded && !isMinimal }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false),
         noteTitleStateFlow = noteHeaderController.noteTitleStateFlow,
         canNavigateNotesStateFlow = noteHeaderController.canNavigateNotesStateFlow,
         onPreviousNoteClick = { noteHeaderController.moveCurrentNoteBy(-1) },
@@ -790,8 +795,16 @@ class CompositionViewModel(
         onOpenEmptyDetails = ::openParagraphInSection,
         builtTextStateFlow = sourceStartsFlow.map { built ->
             // The items of the pane's own list only: those inside a container scroll with it
-            PaneBuiltText(built.bufferId, built.text, built.noteId, built.byHistory) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
+            PaneBuiltText(
+                bufferId = built.bufferId,
+                text = built.text,
+                noteId = built.noteId,
+                byHistory = built.byHistory,
+                rangeOf = { key -> built.starts[key]?.takeIf { it.group == "" }?.range },
+                itemRangeOf = { key -> built.starts[key]?.range },
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
+        searchBarEditorUiState = { noteEditorSession.searchBarEditorUiState },
     )
 
 
@@ -1314,6 +1327,7 @@ class CompositionViewModel(
                                         },
                                         insertAfter = calls.of1(key, "insert after") { function -> insertAfterPart(bufferId, block.start, function) },
                                         onFocus = ::onToolbarFocus,
+                                        startOffset = calls.of0(key, "start") { block.start },
                                     ),
                                     menuKey = key,
                                     headerSources = block.columns.map { it.header.text },
@@ -1970,6 +1984,9 @@ class CompositionViewModel(
                 insertAfterLine = calls.of3(key, "insert after line") { expected, line, asBlock -> insertAfterLine(bufferId, expected, line, asBlock) },
                 onFocus = ::onToolbarFocus,
                 fieldNames = calls.of0(key, "field names") { shown.fieldNames() },
+                sourceOffsetOf = calls.of2(key, "source offset") { expected, shownOffset ->
+                    noteeSourceOffsetOf(expected.start, expected.text, null, shownOffset, shown::of)
+                },
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
@@ -2192,6 +2209,9 @@ class CompositionViewModel(
             // Code is typed as it is: a mark there would be text
             takesMarks = !kind.isPlain,
             fieldNames = calls.of0(owner, "$key/field names") { shown.fieldNames() },
+            sourceOffsetOf = calls.of2(owner, "$key/source offset") { expected, shownOffset ->
+                noteeSourceOffsetOf(expected.start, expected.text, kind, shownOffset, shown::of)
+            },
         ),
         blockNow = calls.of0(owner, "$key/block") { block },
     )

@@ -19,7 +19,9 @@ import androidx.compose.ui.input.key.type
 // take them, since a key then reaches nothing
 internal class DragKeys {
     // Whether anything of the screen has the keys
-    var hasKeys = false
+    var hasFocus = false
+    var isFallbackFocus = false
+    val hasKeys: Boolean get() = hasFocus && !isFallbackFocus
 
     private class Drag(val isGoing: () -> Boolean, val cancel: () -> Unit)
 
@@ -44,7 +46,7 @@ internal val LocalDragKeys = staticCompositionLocalOf<DragKeys?> { null }
 
 // Around everything a drag may start from and every place the keys may be
 internal fun Modifier.dragKeysHome(keys: DragKeys): Modifier = this
-    .onFocusChanged { keys.hasKeys = it.hasFocus }
+    .onFocusChanged { keys.hasFocus = it.hasFocus }
     .onPreviewKeyEvent { event -> keys.onPreviewKey(event.key == Key.Escape, event.type == KeyEventType.KeyDown) }
 
 // A drag that Esc cancels while it goes on, wherever the keys are

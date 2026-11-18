@@ -132,3 +132,8 @@ fun KeyShortcut.keysName(os: PlatformOs = platformOs): String {
 // Paste, with the keys of Bold and the others: no shortcut of the app, as a field pastes text itself.
 // The note takes it first only when files or a picture are copied
 fun KeyEvent.isPasteKey(os: PlatformOs = platformOs): Boolean = isFormatKey(Key.V, os)
+
+fun KeyEvent.isFindOrReplaceShortcut(os: PlatformOs = platformOs): Boolean {
+    val shortcut = toShortcut(os)
+    return shortcut == KeyShortcut.FIND || shortcut == KeyShortcut.REPLACE
+}
