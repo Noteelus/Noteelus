@@ -216,9 +216,8 @@ class PaneEnterRulesTest {
         undoTo(valise, times = 6)
     }
 
-    // Enter after Enter at the end of the note, the caret left without a letter: the lines it wrote,
-    // which show nothing there, go, and the note ends as it did. Annuler then gives back the box's
-    // empty line, then the note as it was: no step that shows nothing
+    // Enter after Enter at the end of the note, the caret left without a letter: the lines it wrote
+    // stay in the note and show in the pane, and Annuler takes them back step by step
     @Test
     fun theLinesTypedUnderTheLastBlockGoOnceTheCaretLeavesThem() = runBlocking {
         launch(valise, drawn = billet)
@@ -228,9 +227,13 @@ class PaneEnterRulesTest {
         enter("Enter 3", "$valise\n\n\n", "", goesDown = true)
         enter("Enter 4", "$valise\n\n\n\n", "", goesDown = true)
         leaveTo(livre)
-        app.waitForEditorText(valise)
-        until({ "the pane reads the note again" }) { built() == valise }
-        assertEquals(2, undoSteps, "the steps that only wrote the lines are still there")
+        app.waitForEditorText("$valise\n\n\n\n")
+        until({ "the pane reads the note again" }) { built() == "$valise\n\n\n\n" }
+        assertEquals(4, undoSteps, "one step of Annuler per Enter")
+        app.ui { session.undo(app.bufferId) }
+        app.waitForEditorText("$valise\n\n\n")
+        app.ui { session.undo(app.bufferId) }
+        app.waitForEditorText("$valise\n\n")
         app.ui { session.undo(app.bufferId) }
         app.waitForEditorText("$valise> \n")
         app.ui { session.undo(app.bufferId) }
@@ -238,7 +241,7 @@ class PaneEnterRulesTest {
     }
 
     // The blank lines the editor left at the end of the note stay: thirteen empty lines under the
-    // call-out, as in his window. The keys write theirs above them, and take only theirs away
+    // call-out, as in his window. The keys write theirs above them, and keep them when leaving
     @Test
     fun theBlankLinesTheEditorLeftStay() = runBlocking {
         val thirteen = valise + "\n".repeat(12)
@@ -249,10 +252,8 @@ class PaneEnterRulesTest {
         enter("Enter 2", "$note\n\n\n" + "\n".repeat(12), "")
         enter("Enter 3", "$note\n\n\n\n" + "\n".repeat(12), "", goesDown = true)
         leaveTo(livre)
-        app.waitForEditorText(thirteen)
-        // The pane reads the note again before the click: one that comes while the pane still shows
-        // the lines the keys wrote ends on a field the rebuild replaces, and gives the caret to none
-        until({ "the pane reads the note again" }) { built() == thirteen }
+        app.waitForEditorText("$note\n\n\n\n" + "\n".repeat(12))
+        undoTo(thirteen, times = 3)
         clickAtTheEndOf(billet)
         enter("Enter 1", "$note\n> \n" + "\n".repeat(12), "$billet\n")
         enter("Enter 2", "$note\n\n\n" + "\n".repeat(12), "")
@@ -400,7 +401,7 @@ class PaneEnterRulesTest {
     ))
 
     // A paragraph ending the note holds its own lines while it has the caret; left without a letter,
-    // they go
+    // they stay and show as empty lines
     @Test
     fun aParagraphThatEndsTheNoteLeftWithoutALetter() = runBlocking {
         launch("Avant\n\nDernier.\n", mode = LayoutMode.Rendered, width = 900, height = 1000, drawn = "Dernier.")
@@ -408,9 +409,9 @@ class PaneEnterRulesTest {
         enter("Enter 1", "Avant\n\nDernier.\n\n", "Dernier.\n")
         enter("Enter 2", "Avant\n\nDernier.\n\n\n", "Dernier.\n\n")
         leaveTo("Avant")
-        app.waitForEditorText("Avant\n\nDernier.\n")
-        until({ "the pane reads the note again" }) { built() == "Avant\n\nDernier.\n" }
-        assertEquals(0, undoSteps, "a step that shows nothing is left")
+        app.waitForEditorText("Avant\n\nDernier.\n\n\n")
+        until({ "the pane shows the empty lines at the end" }) { built() == "Avant\n\nDernier.\n\n\n" && app.renderedItems.count { it.isAnEmptyLine } == 2 }
+        undoTo("Avant\n\nDernier.\n", times = 2)
     }
 
     // ---- EVERY CARET OF « LA VALISE » ----

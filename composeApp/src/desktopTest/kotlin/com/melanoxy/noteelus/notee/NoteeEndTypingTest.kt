@@ -48,13 +48,14 @@ class NoteeEndTypingTest {
         assertFalse(noteeShowsTheSame("> a\n\nZ\n", "> a\n\n\nZ\n"))
     }
 
-    // Under the last block nothing shows, but for the lines the keys are typing, down to the caret's:
-    // the first is the usual gap, as between two blocks
+    // Under the last block each line after the first shows, as between two blocks
     @Test
     fun theLinesTypedUnderTheLastBlockShowDownToTheCaret() {
-        assertEquals(emptyList(), noteeShownEmptyLines(listOf(10, 11, 12, 13), isFirst = false, isLast = true, isInTheNote = true))
-        assertEquals(listOf(11, 12), noteeShownEmptyLines(listOf(10, 11, 12, 13), isFirst = false, isLast = true, isInTheNote = true, typedUntil = 12))
-        assertEquals(emptyList(), noteeShownEmptyLines(listOf(10, 11), isFirst = false, isLast = true, isInTheNote = true, typedUntil = -1))
+        assertEquals(listOf(11, 12, 13), noteeShownEmptyLines(listOf(10, 11, 12, 13), isFirst = false, isLast = true, isInTheNote = true))
+        assertEquals(listOf(11, 12, 13), noteeShownEmptyLines(listOf(10, 11, 12, 13), isFirst = false, isLast = true, isInTheNote = true, typedUntil = 12))
+        assertEquals(listOf(11), noteeShownEmptyLines(listOf(10, 11), isFirst = false, isLast = true, isInTheNote = true, typedUntil = -1))
+        assertEquals(emptyList(), noteeShownEmptyLines(listOf(0), isFirst = true, isLast = true, isInTheNote = true))
+        assertEquals(listOf(0, 1), noteeShownEmptyLines(listOf(0, 1, 2), isFirst = true, isLast = true, isInTheNote = true))
         // Between two blocks, and in a section, as before
         assertEquals(listOf(11, 12), noteeShownEmptyLines(listOf(10, 11, 12), isFirst = false, isLast = false, isInTheNote = true, typedUntil = 11))
     }
