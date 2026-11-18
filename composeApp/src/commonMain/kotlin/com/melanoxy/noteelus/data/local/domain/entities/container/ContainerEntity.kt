@@ -3,9 +3,12 @@ package com.melanoxy.noteelus.data.local.domain.entities.container
 import androidx.room3.ColumnInfo
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Entity
+import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
+import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_ID_ALIAS_FK
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -17,7 +20,15 @@ const val CONTAINER_ID_ALIAS_FK = "containerId"
 // The level above folders: it holds folders, and notes directly. It never holds another container
 @Entity(
     tableName = CONTAINER_TABLE_NAME,
-    indices = [Index(value = ["uuid"], unique = true)],
+    foreignKeys = [
+        ForeignKey(
+            entity = SpaceEntity::class,
+            parentColumns = ["id"],
+            childColumns = [SPACE_ID_ALIAS_FK],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["uuid"], unique = true), Index(value = [SPACE_ID_ALIAS_FK])],
 )
 @ColumnTypeConverters(InstantConverter::class)
 data class ContainerEntity(
@@ -34,4 +45,6 @@ data class ContainerEntity(
     // in clear: only its name and its padlock show while it is locked
     @ColumnInfo(defaultValue = "0")
     val isEncrypted: Boolean = false,
+    // Owning Space (null attaches to the default Space when created in isolated unit tests).
+    val spaceId: Long? = null,
 )

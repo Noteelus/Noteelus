@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncService
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.melanoxy.noteelus.data.local.database.MIGRATION_10_11
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -81,6 +82,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
+        .addMigrations(MIGRATION_10_11)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -90,6 +92,7 @@ val databaseModule = module {
         get<RoomDatabase.Builder<NoteeDatabase>>().buildNoteeDatabase() // todo
     }
     single { get<NoteeDatabase>().userPreferencesDao() }
+    single { get<NoteeDatabase>().spaceDao() }
     single { get<NoteeDatabase>().folderDao() }
     single { get<NoteeDatabase>().noteDao() }
     single { get<NoteeDatabase>().explorerOrderDao() }
@@ -160,7 +163,7 @@ val repositoryModule = module {
             fileSaver = { koinScope.getOrNull<FileSaver>() },
         )
     }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get()) }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get(), spaceDao = get()) }
     // The files of the notes: kept once, and as long as a note names them (docs/design/note-files.md)
     single {
         val koinScope = this
@@ -171,10 +174,15 @@ val repositoryModule = module {
     single<DriveSync> {
         // The lock comes from the platform's module, and is read only when a sync starts
         val koinScope = this
-        DriveSyncService(
-            get(), get(), get(), get<NoteRepository>().noteEditorSession, get(),
-            isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true }, storage = get(),
-            vault = get(), database = get(),
+        com.melanoxy.noteelus.data.drive.MultiAccountDriveSync(
+            auth = get(),
+            drive = get(),
+            database = get(),
+            noteRepository = get(),
+            scope = get(),
+            isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true },
+            storage = get(),
+            vault = get(),
         )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }

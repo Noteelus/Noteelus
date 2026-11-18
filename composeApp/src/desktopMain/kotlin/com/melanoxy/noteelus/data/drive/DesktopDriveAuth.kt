@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -43,6 +44,7 @@ private const val REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 // The one item of the Drive service: its host is the account's address, its secret the refresh
 // token, empty once Google refused it, so that the app knows at launch the account must reconnect
 private const val ACCOUNT_KEY = "google"
+private const val SECONDARY_KEY_PREFIX = "secondary:"
 
 // A token is taken again this long before Google says it ends, so that no call starts with one
 // about to expire
@@ -63,127 +65,234 @@ class DesktopDriveAuth(
     private val now: () -> Long = System::currentTimeMillis,
 ) : DriveAuth {
 
-    private val tokens = Mutex()
-    private var refreshToken: String? = null
-    private var accessToken: String? = null
-    private var expiresAt = 0L
-    private val pendingSignIn = AtomicReference<LoopbackReceiver?>(null)
+    private class BrowserSignInResult(
+        val email: String,
+        val grant: TokenGrant,
+        val refreshToken: String,
+    )
 
-    private val accountState = MutableStateFlow(firstAccount())
-    override val account: StateFlow<DriveAccount> = accountState.asStateFlow()
+    private inner class AccountSlot(
+        private val storeKey: String,
+        private val fixedEmail: String? = null,
+        private val onChanged: () -> Unit = {},
+    ) : DriveAuth {
+        private val tokens = Mutex()
+        private var refreshToken: String? = null
+        private var accessToken: String? = null
+        private var expiresAt = 0L
 
-    private fun firstAccount(): DriveAccount {
-        if (clientSecret.isEmpty()) return DriveAccount.NotSetUp
-        val kept = store.keyOf(ACCOUNT_KEY) ?: return DriveAccount.SignedOut
-        // Kept in memory at once: a later keychain read that fails must not look like a lost token
-        refreshToken = kept.secret.takeIf { it.isNotEmpty() }
-        return if (kept.secret.isEmpty()) DriveAccount.MustReconnect(kept.host) else DriveAccount.SignedIn(kept.host)
-    }
+        val accountState = MutableStateFlow(firstAccount())
+        override val account: StateFlow<DriveAccount> = accountState.asStateFlow()
 
-    override suspend fun accessToken(forceRefresh: Boolean): String? = tokens.withLock {
-        val signedIn = accountState.value as? DriveAccount.SignedIn ?: return@withLock null
-        val current = accessToken
-        if (!forceRefresh && current != null && now() < expiresAt - EARLY_MILLIS) return@withLock current
-        val refresh = refreshToken ?: withContext(Dispatchers.IO) { store.keyOf(ACCOUNT_KEY) }?.secret?.takeIf { it.isNotEmpty() }
-        if (refresh == null) {
-            mustReconnect(signedIn.email)
-            return@withLock null
+        private fun firstAccount(): DriveAccount {
+            if (clientSecret.isEmpty()) return DriveAccount.NotSetUp
+            val kept = store.keyOf(storeKey) ?: return DriveAccount.SignedOut
+            // Kept in memory at once: a later keychain read that fails must not look like a lost token
+            refreshToken = kept.secret.takeIf { it.isNotEmpty() }
+            val email = kept.host.ifEmpty { fixedEmail.orEmpty() }
+            return if (kept.secret.isEmpty()) DriveAccount.MustReconnect(email) else DriveAccount.SignedIn(email)
         }
-        when (val answer = tokenCall("refresh_token" to refresh, "grant_type" to "refresh_token")) {
-            is TokenAnswer.Granted -> {
-                refreshToken = refresh
-                keep(answer.grant)
-                answer.grant.accessToken
+
+        val currentEmail: String
+            get() = when (val acc = accountState.value) {
+                is DriveAccount.SignedIn -> acc.email
+                is DriveAccount.MustReconnect -> acc.email
+                else -> fixedEmail.orEmpty()
             }
-            TokenAnswer.InvalidGrant -> {
+
+        override suspend fun accessToken(forceRefresh: Boolean): String? = tokens.withLock {
+            val signedIn = accountState.value as? DriveAccount.SignedIn ?: return@withLock null
+            val current = accessToken
+            if (!forceRefresh && current != null && now() < expiresAt - EARLY_MILLIS) return@withLock current
+            val refresh = refreshToken ?: withContext(Dispatchers.IO) { store.keyOf(storeKey) }?.secret?.takeIf { it.isNotEmpty() }
+            if (refresh == null) {
                 mustReconnect(signedIn.email)
-                null
+                return@withLock null
+            }
+            when (val answer = tokenCall("refresh_token" to refresh, "grant_type" to "refresh_token")) {
+                is TokenAnswer.Granted -> {
+                    refreshToken = refresh
+                    keep(answer.grant)
+                    answer.grant.accessToken
+                }
+                TokenAnswer.InvalidGrant -> {
+                    mustReconnect(signedIn.email)
+                    null
+                }
             }
         }
+
+        override suspend fun signIn() {
+            if (clientSecret.isEmpty()) return
+            val hint = (accountState.value as? DriveAccount.MustReconnect)?.email ?: fixedEmail
+            val signedIn = runBrowserSignIn(loginHint = hint, selectAccount = false) ?: return
+            if (fixedEmail != null && !signedIn.email.equals(fixedEmail, ignoreCase = true)) return
+            applyGrant(signedIn.email, signedIn.grant, signedIn.refreshToken)
+        }
+
+        suspend fun applyGrant(email: String, grant: TokenGrant, refresh: String) {
+            tokens.withLock {
+                refreshToken = refresh
+                keep(grant)
+                withContext(Dispatchers.IO) { store.save(storeKey, NoteeKey(email, refresh)) }
+                accountState.value = DriveAccount.SignedIn(email)
+            }
+            onChanged()
+        }
+
+        // Google is told to forget the token, when it can be reached, and the device forgets it anyway
+        override suspend fun signOut() {
+            if (clientSecret.isEmpty()) return
+            val refresh = tokens.withLock { refreshToken ?: withContext(Dispatchers.IO) { store.keyOf(storeKey) }?.secret }
+            if (!refresh.isNullOrEmpty()) revoke(refresh)
+            tokens.withLock {
+                forgetTokens()
+                withContext(Dispatchers.IO) { store.delete(storeKey) }
+                accountState.value = DriveAccount.SignedOut
+            }
+            onChanged()
+        }
+
+        // Called with tokens held
+        private fun mustReconnect(email: String) {
+            forgetTokens()
+            store.save(storeKey, NoteeKey(email, ""))
+            accountState.value = DriveAccount.MustReconnect(email)
+            onChanged()
+        }
+
+        private fun forgetTokens() {
+            refreshToken = null
+            accessToken = null
+            expiresAt = 0L
+        }
+
+        private fun keep(grant: TokenGrant) {
+            accessToken = grant.accessToken
+            expiresAt = now() + grant.expiresInSeconds * 1000
+        }
     }
+
+    private val pendingSignIn = AtomicReference<LoopbackReceiver?>(null)
+    private val primarySlot = AccountSlot(ACCOUNT_KEY)
+    private val secondarySlots = ConcurrentHashMap<String, AccountSlot>()
+    private val secondaryAccountsState = MutableStateFlow<List<SecondaryDriveAccount>>(emptyList())
+
+    override val account: StateFlow<DriveAccount> = primarySlot.account
+    override val secondaryAccounts: StateFlow<List<SecondaryDriveAccount>> = secondaryAccountsState.asStateFlow()
+
+    init {
+        if (clientSecret.isNotEmpty()) {
+            store.keys()
+                .filter { it.name.lowercase().startsWith(SECONDARY_KEY_PREFIX) }
+                .forEach { info ->
+                    val key = info.name.lowercase()
+                    val fallbackEmail = key.removePrefix(SECONDARY_KEY_PREFIX)
+                    secondarySlots.computeIfAbsent(key) {
+                        AccountSlot(key, info.host.ifEmpty { fallbackEmail }, ::refreshSecondaryAccounts)
+                    }
+                }
+            refreshSecondaryAccounts()
+        }
+    }
+
+    private fun secondaryStoreKey(email: String): String = "$SECONDARY_KEY_PREFIX${email.lowercase()}"
+
+    private fun refreshSecondaryAccounts() {
+        secondaryAccountsState.value = secondarySlots.values
+            .filter { it.accountState.value !is DriveAccount.SignedOut }
+            .sortedBy { it.currentEmail.lowercase() }
+            .map { SecondaryDriveAccount(it.currentEmail, it.accountState.value) }
+    }
+
+    override suspend fun accessToken(forceRefresh: Boolean): String? = primarySlot.accessToken(forceRefresh)
 
     // A second sign-in replaces the one still waiting, so that an owner who closed the tab is not
     // kept waiting for the timeout
-    override suspend fun signIn() {
+    override suspend fun signIn() = primarySlot.signIn()
+
+    override suspend fun signInSecondary(): String? {
+        if (clientSecret.isEmpty()) return null
+        val signedIn = runBrowserSignIn(loginHint = null, selectAccount = true) ?: return null
+        val primaryEmail = when (val acc = primarySlot.accountState.value) {
+            is DriveAccount.SignedIn -> acc.email
+            is DriveAccount.MustReconnect -> acc.email
+            else -> null
+        }
+        if (primaryEmail != null && primaryEmail.equals(signedIn.email, ignoreCase = true)) {
+            primarySlot.applyGrant(signedIn.email, signedIn.grant, signedIn.refreshToken)
+            return null
+        }
+        val key = secondaryStoreKey(signedIn.email)
+        val slot = secondarySlots.computeIfAbsent(key) { AccountSlot(key, signedIn.email, ::refreshSecondaryAccounts) }
+        slot.applyGrant(signedIn.email, signedIn.grant, signedIn.refreshToken)
+        refreshSecondaryAccounts()
+        return signedIn.email
+    }
+
+    override fun authForSecondary(email: String): DriveAuth? = secondarySlots[secondaryStoreKey(email)]
+
+    override suspend fun signOut() = primarySlot.signOut()
+
+    override suspend fun signOutSecondary(email: String) {
         if (clientSecret.isEmpty()) return
+        val key = secondaryStoreKey(email)
+        val slot = secondarySlots.remove(key)
+        if (slot != null) {
+            slot.signOut()
+        } else {
+            val refresh = withContext(Dispatchers.IO) { store.keyOf(key) }?.secret
+            if (!refresh.isNullOrEmpty()) revoke(refresh)
+            withContext(Dispatchers.IO) { store.delete(key) }
+        }
+        refreshSecondaryAccounts()
+    }
+
+    private suspend fun runBrowserSignIn(loginHint: String?, selectAccount: Boolean): BrowserSignInResult? =
         withContext(Dispatchers.IO) {
             val verifier = randomUrlSafe(32)
             val state = randomUrlSafe(16)
             val receiver = try {
                 LoopbackReceiver(state)
             } catch (_: java.io.IOException) {
-                return@withContext
+                return@withContext null
             }
             pendingSignIn.getAndSet(receiver)?.replace()
             try {
-                val hint = (accountState.value as? DriveAccount.MustReconnect)?.email
-                if (!openBrowser(authorizationUrl(clientId, receiver.redirectUri, pkceChallenge(verifier), state, hint))) return@withContext
+                if (!openBrowser(authorizationUrl(clientId, receiver.redirectUri, pkceChallenge(verifier), state, loginHint, selectAccount))) {
+                    return@withContext null
+                }
                 val redirect = withTimeoutOrNull(timeout) { receiver.await() }
-                val code = (redirect as? LoopbackRedirect.Code)?.code ?: return@withContext
+                val code = (redirect as? LoopbackRedirect.Code)?.code ?: return@withContext null
                 receiver.close()
-                finishSignIn(code, verifier, receiver.redirectUri)
+                exchangeCodeForGrant(code, verifier, receiver.redirectUri)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // No network, or Google refused the code: the account stays as it was
+                null
             } finally {
                 receiver.close()
                 pendingSignIn.compareAndSet(receiver, null)
             }
         }
-    }
 
-    private suspend fun finishSignIn(code: String, verifier: String, redirectUri: String) {
+    private suspend fun exchangeCodeForGrant(code: String, verifier: String, redirectUri: String): BrowserSignInResult? {
         val answer = tokenCall(
             "code" to code,
             "code_verifier" to verifier,
             "redirect_uri" to redirectUri,
             "grant_type" to "authorization_code",
         )
-        val grant = (answer as? TokenAnswer.Granted)?.grant ?: return
+        val grant = (answer as? TokenAnswer.Granted)?.grant ?: return null
         val refresh = grant.refreshToken
         // The owner can untick Drive on Google's page: without it the app can do nothing
         val email = if (refresh != null && DRIVE_FILE_SCOPE in grant.scopes) driveAccountEmail(http, grant.accessToken) else null
         if (refresh == null || email == null) {
             revoke(refresh ?: grant.accessToken)
-            return
+            return null
         }
-        tokens.withLock {
-            refreshToken = refresh
-            keep(grant)
-            store.save(ACCOUNT_KEY, NoteeKey(email, refresh))
-            accountState.value = DriveAccount.SignedIn(email)
-        }
-    }
-
-    // Google is told to forget the token, when it can be reached, and the device forgets it anyway
-    override suspend fun signOut() {
-        if (clientSecret.isEmpty()) return
-        val refresh = tokens.withLock { refreshToken ?: withContext(Dispatchers.IO) { store.keyOf(ACCOUNT_KEY) }?.secret }
-        if (!refresh.isNullOrEmpty()) revoke(refresh)
-        tokens.withLock {
-            forgetTokens()
-            withContext(Dispatchers.IO) { store.delete(ACCOUNT_KEY) }
-            accountState.value = DriveAccount.SignedOut
-        }
-    }
-
-    // Called with tokens held
-    private fun mustReconnect(email: String) {
-        forgetTokens()
-        store.save(ACCOUNT_KEY, NoteeKey(email, ""))
-        accountState.value = DriveAccount.MustReconnect(email)
-    }
-
-    private fun forgetTokens() {
-        refreshToken = null
-        accessToken = null
-        expiresAt = 0L
-    }
-
-    private fun keep(grant: TokenGrant) {
-        accessToken = grant.accessToken
-        expiresAt = now() + grant.expiresInSeconds * 1000
+        return BrowserSignInResult(email, grant, refresh)
     }
 
     // A call to Google's token endpoint, its values in the form's body, never in the URL. Google

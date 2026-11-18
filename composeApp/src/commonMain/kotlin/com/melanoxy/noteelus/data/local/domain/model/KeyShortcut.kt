@@ -137,3 +137,43 @@ fun KeyEvent.isFindOrReplaceShortcut(os: PlatformOs = platformOs): Boolean {
     val shortcut = toShortcut(os)
     return shortcut == KeyShortcut.FIND || shortcut == KeyShortcut.REPLACE
 }
+
+// Arc-style Space shortcuts: Ctrl+1..9 on macOS (Alt+1..9 elsewhere) jumps to Space N,
+// and Ctrl+Alt+Left/Right cycles across Spaces when two or more exist.
+fun spaceShortcutTarget(
+    event: KeyEvent,
+    os: PlatformOs = platformOs,
+    currentIndex: Int,
+    spaceCount: Int,
+): Int? {
+    if (spaceCount < 1) return null
+    val digitIndex = when (event.key) {
+        Key.One, Key.NumPad1 -> 0
+        Key.Two, Key.NumPad2 -> 1
+        Key.Three, Key.NumPad3 -> 2
+        Key.Four, Key.NumPad4 -> 3
+        Key.Five, Key.NumPad5 -> 4
+        Key.Six, Key.NumPad6 -> 5
+        Key.Seven, Key.NumPad7 -> 6
+        Key.Eight, Key.NumPad8 -> 7
+        Key.Nine, Key.NumPad9 -> 8
+        else -> null
+    }
+    if (digitIndex != null && !event.isMetaPressed && !event.isShiftPressed) {
+        val modMatches = if (os == PlatformOs.MAC) {
+            event.isCtrlPressed && !event.isAltPressed
+        } else {
+            event.isAltPressed && !event.isCtrlPressed
+        }
+        if (modMatches && digitIndex < spaceCount) return digitIndex
+    }
+    if (spaceCount >= 2 && event.isCtrlPressed && event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed) {
+        val safeCurrent = currentIndex.coerceIn(0, spaceCount - 1)
+        return when (event.key) {
+            Key.DirectionLeft -> (safeCurrent - 1 + spaceCount) % spaceCount
+            Key.DirectionRight -> (safeCurrent + 1) % spaceCount
+            else -> null
+        }
+    }
+    return null
+}

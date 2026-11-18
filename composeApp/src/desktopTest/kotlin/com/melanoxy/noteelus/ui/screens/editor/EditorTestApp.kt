@@ -291,6 +291,7 @@ class EditorTestApp(
         autosaveDebounceMillis,
         appearanceState,
         vault = vault,
+        spaceDao = database.spaceDao(),
     )
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()

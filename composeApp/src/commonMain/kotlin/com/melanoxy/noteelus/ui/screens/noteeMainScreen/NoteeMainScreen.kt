@@ -98,6 +98,34 @@ import com.melanoxy.noteelus.ui.components.fileTree.toggledSelection
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.data.local.domain.model.isEmpty
+import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
+import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceHeader
+import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceStrip
+import com.melanoxy.noteelus.ui.components.space.SpaceDotAndNumber
+import com.melanoxy.noteelus.ui.theme.accentColorOf
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
@@ -155,8 +183,10 @@ import noteelus.composeapp.generated.resources.explorer_no_favourite
 import noteelus.composeapp.generated.resources.explorer_favourites_only
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
+import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import org.jetbrains.compose.resources.stringResource
 
@@ -265,7 +295,25 @@ fun NoteeMainScreen(
 
     val dragKeys = remember { DragKeys() }
     CompositionLocalProvider(LocalDragKeys provides dragKeys) {
-    Box(modifier = Modifier.fillMaxSize().dragKeysHome(dragKeys)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .dragKeysHome(dragKeys)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    val spacesTree = actionBarUiState.spacesTreeStateFlow.value
+                    val spaces = spacesTree.spaces
+                    val currentIndex = spaces.indexOfFirst { it.space.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
+                    val targetIdx = spaceShortcutTarget(event, currentIndex = currentIndex, spaceCount = spaces.size)
+                    val targetSpaceId = targetIdx?.let { spaces.getOrNull(it)?.space?.id }
+                    if (targetSpaceId != null) {
+                        actionBarUiState.onActionClick(ActionBarAction.SelectSpace(targetSpaceId))
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                false
+            }
+    ) {
         // Before the drawer, the toolbar's menus and the pane alone, which take Back first
         BackGoesToThePreviousNote(isAPhone = !platformIsDesktop(), editorViewModel.noteHistoryStateFlow) {
             editorViewModel.onKeyShortcutPressed(KeyShortcut.NAVIGATE_BACK)
@@ -362,6 +410,15 @@ fun ExplorerContent(
     val coroutineScope = rememberCoroutineScope()
 
     val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+    val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
+    val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
+    val primaryDriveEmail by actionBarUiState.primaryDriveEmailStateFlow.collectAsState()
+    val secondaryDriveEmails by actionBarUiState.secondaryDriveEmailsStateFlow.collectAsState()
+    val spaces = remember(spacesTree) { spacesTree.spaces.map { it.space } }
+    val activeSpaceIndex = remember(spaces, spacesTree.activeSpaceId) {
+        spaces.indexOfFirst { it.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
+    }
+    val activeSpace = spaces.getOrNull(activeSpaceIndex)
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
@@ -372,6 +429,13 @@ fun ExplorerContent(
         explorerElementsOf(
             (if (favouritesOnly) notesTree.favouritesOnly() else notesTree).matching(searchQuery, ::matchesExplorerQuery)
         )
+    }
+    val filteredSpacesTree = remember(spacesTree, searchQuery, favouritesOnly) {
+        val favFiltered = if (favouritesOnly) spacesTree.favouritesOnly() else spacesTree
+        if (searchQuery.isEmpty()) favFiltered else favFiltered.matching(searchQuery, ::matchesExplorerQuery)
+    }
+    val matchingSpaceIds = remember(filteredSpacesTree) {
+        filteredSpacesTree.nonEmptyBranches().mapTo(HashSet()) { it.space.id }
     }
     val isFiltered = searchQuery.isNotEmpty() || favouritesOnly
     val isPicking by actionBarUiState.explorerPickingStateFlow.collectAsState()
@@ -574,22 +638,188 @@ fun ExplorerContent(
         thickness = 2.dp
     )
 
+    val isTouch = com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch.current ?: !platformIsDesktop()
+    val sharedDrag = remember { ExplorerDrag() }
+
     Box(
         modifier = Modifier.padding(bottom = MediumPadding)
     ) {
+        val cardModifier = Modifier.padding(top = DefaultPadding, bottom = if (isPicking) ExplorerSelectionBarRoom else 0.dp).let {
+            if (platformIsDesktop()) it.border(
+                1.dp, Notee.colors.border, RoundedCornerShape(CornerShapeMinSize)
+            ).background(Notee.colors.cardBg, RoundedCornerShape(CornerShapeMinSize)) else it
+        }
 
-        BonsaiContent(
-            // The selection bar keeps the last rows clear of it
-            modifier = Modifier.padding(top = DefaultPadding, bottom = if (isPicking) ExplorerSelectionBarRoom else 0.dp).let {
-                    if (platformIsDesktop()) it.border(
-                        1.dp, Notee.colors.border, RoundedCornerShape(
-                            CornerShapeMinSize
+        if (spaces.isEmpty()) {
+            BonsaiContent(
+                modifier = cardModifier,
+                tree = explorerTree,
+                actionBarUiState = actionBarUiState,
+                listState = listState,
+                focusTheEditor = focusTheEditor,
+                showDates = sortMode == SortMode.Date,
+                drag = sharedDrag,
+            )
+            if (isFiltered && displayedElements.isEmpty()) {
+                Text(
+                    text = stringResource(
+                        if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
+                    ),
+                    modifier = Modifier.padding(top = DefaultPadding).padding(MediumPadding),
+                    style = NoteeStyle(),
+                    color = Notee.colors.icon,
+                    maxLines = 1,
+                )
+            }
+        } else {
+            val activeSpaceEntity = activeSpace!!
+            sharedDrag.activeSpaceId = activeSpaceEntity.id
+            sharedDrag.onDropToSpace = { rows, targetId ->
+                actionBarUiState.onActionClick(ActionBarAction.DropExplorerItemsOnSpace(rows, targetId))
+            }
+            val pagerState = rememberPagerState(initialPage = activeSpaceIndex) { spaces.size }
+            val latestSpaces by rememberUpdatedState(spaces)
+            val latestActiveSpaceId by rememberUpdatedState(activeSpaceEntity.id)
+            var userDragged by remember { mutableStateOf(false) }
+            LaunchedEffect(pagerState) {
+                pagerState.interactionSource.interactions.collect { interaction ->
+                    if (interaction is DragInteraction.Start) userDragged = true
+                }
+            }
+            LaunchedEffect(activeSpaceIndex, spaces.size) {
+                if (activeSpaceIndex in spaces.indices && pagerState.currentPage != activeSpaceIndex) {
+                    userDragged = false
+                    pagerState.animateScrollToPage(activeSpaceIndex)
+                }
+            }
+            LaunchedEffect(pagerState) {
+                snapshotFlow { Triple(pagerState.settledPage, pagerState.isScrollInProgress, userDragged) }
+                    .collect { (settled, scrolling, dragged) ->
+                        if (!scrolling && dragged) {
+                            userDragged = false
+                            val target = latestSpaces.getOrNull(settled) ?: return@collect
+                            if (target.id != latestActiveSpaceId) {
+                                actionBarUiState.onActionClick(ActionBarAction.SelectSpace(target.id))
+                            }
+                        }
+                    }
+            }
+
+            Column(modifier = cardModifier) {
+                ExplorerSpaceHeader(
+                    space = activeSpaceEntity,
+                    spaceIndex = activeSpaceIndex,
+                    defaultAccent = defaultAccent,
+                    canDelete = spaces.size > 1,
+                    primaryDriveEmail = primaryDriveEmail,
+                    secondaryDriveEmails = secondaryDriveEmails,
+                    onRename = { actionBarUiState.onActionClick(ActionBarAction.RenameSpace(activeSpaceEntity.id)) },
+                    onSetAccentColor = { actionBarUiState.onActionClick(ActionBarAction.SetSpaceAccentColor(activeSpaceEntity.id, it)) },
+                    onSetDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.SetSpaceDriveAccount(activeSpaceEntity.id, it)) },
+                    onAddSecondaryDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.AddSecondaryDriveAccountForSpace(activeSpaceEntity.id)) },
+                    onDownloadZip = { actionBarUiState.onActionClick(ActionBarAction.DownloadSpaceZip(activeSpaceEntity.id)) },
+                    onDelete = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(activeSpaceEntity.id)) },
+                )
+
+                Box(Modifier.weight(1f, fill = false)) {
+                    val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
+                        it.space.id != activeSpaceEntity.id && !it.tree.isEmpty()
+                    }
+                    if (isFiltered && hasOtherSpaceMatches) {
+                        UnifiedCrossSpaceMatchesList(
+                            spacesTree = filteredSpacesTree,
+                            activeSpaceId = activeSpaceEntity.id,
+                            defaultAccent = defaultAccent,
+                            isTouch = isTouch,
+                            onSelectNote = { spaceId, noteId ->
+                                actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(spaceId, noteId))
+                                if (isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
+                            },
                         )
-                    ).background(Notee.colors.cardBg, RoundedCornerShape(CornerShapeMinSize)) else it
-                }, tree = explorerTree, actionBarUiState = actionBarUiState, listState = listState,
-            focusTheEditor = focusTheEditor,
-            showDates = sortMode == SortMode.Date,
-        )
+                    } else if (isFiltered) {
+                        if (displayedElements.isEmpty()) {
+                            Text(
+                                text = stringResource(
+                                    if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
+                                ),
+                                modifier = Modifier.padding(MediumPadding),
+                                style = NoteeStyle(),
+                                color = Notee.colors.icon,
+                                maxLines = 1,
+                            )
+                        } else {
+                            BonsaiContent(
+                                modifier = Modifier,
+                                tree = explorerTree,
+                                actionBarUiState = actionBarUiState,
+                                listState = listState,
+                                focusTheEditor = focusTheEditor,
+                                showDates = sortMode == SortMode.Date,
+                                spaces = spaces,
+                                activeSpaceId = activeSpaceEntity.id,
+                                drag = sharedDrag,
+                            )
+                        }
+                    } else {
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = sharedDrag.dragged == null,
+                            key = { spaces.getOrNull(it)?.id ?: it },
+                        ) { pageIndex ->
+                            val pageBranch = spacesTree.spaces.getOrNull(pageIndex) ?: return@HorizontalPager
+                            if (pageBranch.space.id == activeSpaceEntity.id) {
+                                BonsaiContent(
+                                    modifier = Modifier,
+                                    tree = explorerTree,
+                                    actionBarUiState = actionBarUiState,
+                                    listState = listState,
+                                    focusTheEditor = focusTheEditor,
+                                    showDates = sortMode == SortMode.Date,
+                                    spaces = spaces,
+                                    activeSpaceId = activeSpaceEntity.id,
+                                    drag = sharedDrag,
+                                )
+                            } else {
+                                val pageElements = remember(pageBranch.tree) { explorerElementsOf(pageBranch.tree) }
+                                val pageTree = ExplorerTree(pageElements, showDates = sortMode == SortMode.Date)
+                                BonsaiContent(
+                                    modifier = Modifier,
+                                    tree = pageTree,
+                                    actionBarUiState = actionBarUiState,
+                                    listState = rememberLazyListState(),
+                                    focusTheEditor = focusTheEditor,
+                                    showDates = sortMode == SortMode.Date,
+                                    spaces = spaces,
+                                    activeSpaceId = pageBranch.space.id,
+                                    drag = remember { ExplorerDrag() },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                ExplorerSpaceStrip(
+                    spaces = spaces,
+                    activeSpaceId = activeSpaceEntity.id,
+                    defaultAccent = defaultAccent,
+                    matchingSpaceIds = matchingSpaceIds,
+                    isFiltered = isFiltered,
+                    isTouch = isTouch,
+                    explorerDrag = sharedDrag,
+                    primaryDriveEmail = primaryDriveEmail,
+                    secondaryDriveEmails = secondaryDriveEmails,
+                    onSelectSpace = { actionBarUiState.onActionClick(ActionBarAction.SelectSpace(it)) },
+                    onCreateSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateNewSpace) },
+                    onReorderSpaces = { actionBarUiState.onActionClick(ActionBarAction.ReorderSpaces(it)) },
+                    onRenameSpace = { actionBarUiState.onActionClick(ActionBarAction.RenameSpace(it)) },
+                    onSetAccentColor = { id, c -> actionBarUiState.onActionClick(ActionBarAction.SetSpaceAccentColor(id, c)) },
+                    onSetDriveAccount = { id, email -> actionBarUiState.onActionClick(ActionBarAction.SetSpaceDriveAccount(id, email)) },
+                    onAddSecondaryDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.AddSecondaryDriveAccountForSpace(it)) },
+                    onDownloadSpaceZip = { actionBarUiState.onActionClick(ActionBarAction.DownloadSpaceZip(it)) },
+                    onDeleteSpace = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(it)) },
+                )
+            }
+        }
 
         if (isPicking) {
             ExplorerSelectionBar(
@@ -597,21 +827,93 @@ fun ExplorerContent(
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = ExplorerSelectionBarGap).padding(bottom = ExplorerSelectionBarGap),
             )
         }
-
-        if (isFiltered && displayedElements.isEmpty()) {
-            Text(
-                text = stringResource(
-                    if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
-                ),
-                modifier = Modifier.padding(top = DefaultPadding).padding(MediumPadding),
-                style = NoteeStyle(),
-                color = Notee.colors.icon,
-                maxLines = 1,
-            )
-        }
-
     }
 
+}
+
+@Composable
+private fun UnifiedCrossSpaceMatchesList(
+    spacesTree: com.melanoxy.noteelus.data.local.domain.model.SpacesTree,
+    activeSpaceId: Long,
+    defaultAccent: AccentColor,
+    isTouch: Boolean,
+    onSelectNote: (spaceId: Long, noteId: Long) -> Unit,
+) {
+    val active = spacesTree.spaces.firstOrNull { it.space.id == activeSpaceId && !it.tree.isEmpty() }
+    val others = spacesTree.spaces.filter { it.space.id != activeSpaceId && !it.tree.isEmpty() }
+    val ordered = listOfNotNull(active) + others
+    val spaceIndexMap = spacesTree.spaces.withIndex().associate { (i, b) -> b.space.id to i }
+    LazyColumn(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        ordered.forEach { branch ->
+            val idx = spaceIndexMap[branch.space.id] ?: 0
+            val dotColor = accentColorOf(branch.space.accentColor ?: defaultAccent)
+            item(key = "space-hdr-${branch.space.id}") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SpaceDotAndNumber(number = idx + 1, color = dotColor, isActive = branch.space.id == activeSpaceId)
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = branch.space.name,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.textMuted),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    branch.space.driveAccountEmail?.let { email ->
+                        Text(
+                            text = " · $email",
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            val matchedNotes = branch.tree.allNotes()
+            items(matchedNotes, key = { "match-${branch.space.id}-${it.id}" }) { note ->
+                val placeLabel = buildString {
+                    val containerName = branch.tree.containers.firstOrNull { c ->
+                        c.notes.any { it.id == note.id } || c.folders.any { f -> f.notes.any { it.id == note.id } }
+                    }?.container?.name
+                    val folderName = (branch.tree.containers.flatMap { it.folders } + branch.tree.folders)
+                        .firstOrNull { f -> f.notes.any { it.id == note.id } }?.folder?.name
+                    listOfNotNull(containerName, folderName).joinToString(" / ").let { append(it) }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectNote(branch.space.id, note.id) }
+                        .padding(horizontal = 14.dp, vertical = if (isTouch) 10.dp else 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.FileDescription,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = Notee.colors.textMuted,
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = note.title.ifBlank { stringResource(Res.string.file_name_untitled) },
+                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (placeLabel.isNotEmpty()) {
+                        Text(
+                            text = " · $placeLabel",
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -622,6 +924,9 @@ fun BonsaiContent(
     listState: LazyListState = rememberLazyListState(),
     focusTheEditor: (() -> Unit)? = null,
     showDates: Boolean = false,
+    spaces: List<SpaceEntity> = emptyList(),
+    activeSpaceId: Long? = null,
+    drag: ExplorerDrag = remember { ExplorerDrag() },
 ) {
 
     val clipboard by actionBarUiState.explorerClipboardStateFlow.collectAsState()
@@ -664,7 +969,6 @@ fun BonsaiContent(
 
     // A row dragged onto another or between two: a move as Couper and Coller make. A row of the
     // selection carries the whole selection
-    val drag = remember { ExplorerDrag() }
     drag.tree = tree
     drag.onDrop = { rows, drop -> actionBarUiState.onActionClick(ActionBarAction.DropExplorerItems(rows, drop)) }
     drag.carriedFrom = { node ->
@@ -686,7 +990,7 @@ fun BonsaiContent(
             }
         }
         anchor.value = node.content.key
-        showMenu(ExplorerRowMenu(node.key, offset, isSeveral, byFinger))
+        showMenu(ExplorerRowMenu(node.content.key, offset, isSeveral, byFinger))
     }
 
     // On a phone a long press starts a drag; one that lifts without moving opens the row's menu
@@ -796,9 +1100,9 @@ fun BonsaiContent(
         onContextMenu = { node, offset -> openMenuOf(node, offset, false) },
         nodeMenu = { node ->
             val shown = shownMenu
-            if (shown != null && shown.nodeKey == node.key) {
+            if (shown != null && shown.nodeKey == node.content.key) {
                 NoteeMenu(
-                    expanded = openMenu?.nodeKey == node.key,
+                    expanded = openMenu?.nodeKey == node.content.key,
                     onDismissRequest = { openMenu = null },
                     entries = if (shown.isSeveral) {
                         explorerSelectionMenuEntries(selectedRowsOf(shownElements(), selection), onAction)
@@ -815,6 +1119,8 @@ fun BonsaiContent(
                                 }
                             } else null,
                             encryption = vault?.let { ExplorerEncryption(it.isAvailable, it.state.value.filesPaused) },
+                            spaces = spaces,
+                            activeSpaceId = activeSpaceId,
                         )
                     },
                     at = shown.offset,

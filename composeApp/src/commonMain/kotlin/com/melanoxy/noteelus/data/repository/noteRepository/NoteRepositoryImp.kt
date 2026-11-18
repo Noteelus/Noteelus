@@ -12,11 +12,16 @@ import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -24,6 +29,9 @@ import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.notesTreeOf
+import com.melanoxy.noteelus.data.local.domain.model.SpaceBranch
+import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.data.local.domain.model.spacesTreeOf
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
@@ -34,10 +42,17 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlin.uuid.Uuid
+import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFolderSource
@@ -46,7 +61,15 @@ import com.melanoxy.noteelus.data.vault.SealedImportRefusal
 import com.melanoxy.noteelus.data.vault.importSealedContainer
 import com.melanoxy.noteelus.data.vault.ContainerBorder
 import com.melanoxy.noteelus.data.vault.sealedExportEntries
+import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
+import com.melanoxy.noteelus.data.services.SpaceContainerZipMeta
+import com.melanoxy.noteelus.data.services.SpaceZipEntryMeta
+import com.melanoxy.noteelus.data.services.SpacesZipManifest
+import com.melanoxy.noteelus.data.services.UniqueFileNames
 import com.melanoxy.noteelus.data.services.fileNameFor
+import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
+import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
+import kotlinx.serialization.json.Json
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.sealed_export_folder
 import noteelus.composeapp.generated.resources.sealed_export_readme
@@ -66,7 +89,7 @@ class NoteRepositoryImp(
     private val explorerOrderDao: ExplorerOrderDao,
     private val trashDao: TrashDao,
     private val containerDao: ContainerDao,
-    applicationScope: CoroutineScope,
+    private val applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
     private val appearanceState: AppearanceState = AppearanceState(), // the theme the editor colours with
     // Where a note's own files are kept, as its api answers, which go when it goes for good
@@ -74,16 +97,146 @@ class NoteRepositoryImp(
     // The encrypted containers' keys and seals (docs/design/encrypted-containers.md). None: every
     // container is plain, as in the tests that do not need one
     private val vault: ContainerVault? = null,
+    // Nullable so isolated tests without a Space table continue compiling without extra wiring.
+    private val spaceDao: SpaceDao? = null,
 ) : NoteRepository {
 
     // Every view of the rows is read again when a container opens or locks
     private val vaultState: Flow<VaultState> = vault?.state ?: flowOf(VaultState())
 
+    private val activeSpaceIdMutableStateFlow = MutableStateFlow<Long?>(null)
+    override val activeSpaceIdFlow: StateFlow<Long?> = activeSpaceIdMutableStateFlow.asStateFlow()
+
+    override val spacesFlow: Flow<List<SpaceEntity>> =
+        spaceDao?.getAllSpacesFlow() ?: flowOf(emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val activeSpaceFlow: Flow<SpaceEntity?> = combine(
+        spacesFlow,
+        activeSpaceIdFlow,
+    ) { spaces, activeId ->
+        spaces.firstOrNull { it.id == activeId } ?: spaces.firstOrNull()
+    }.distinctUntilChanged()
+
+    private suspend fun resolvedLiveSpaceId(): Long? {
+        val dao = spaceDao ?: return null
+        val live = dao.liveSpaces()
+        if (live.isEmpty()) return null
+        val current = activeSpaceIdMutableStateFlow.value
+        val valid = current?.takeIf { id -> live.any { it.id == id } } ?: live.first().id
+        if (activeSpaceIdMutableStateFlow.value != valid) activeSpaceIdMutableStateFlow.value = valid
+        return valid
+    }
+
+    override fun getSpaceNoteCountFlow(spaceId: Long): Flow<Int> =
+        spaceDao?.liveNoteCountFlow(spaceId) ?: flowOf(0)
+
+    override suspend fun ensureDefaultSpace(defaultName: String, preferredSpaceId: Long?, reopenLastNote: Boolean): SpaceEntity {
+        val dao = spaceDao ?: return SpaceEntity(id = 1, name = defaultName, uuid = DEFAULT_SPACE_UUID)
+        dao.ensureDefaultSpace(defaultName, Clock.System.now().toEpochMilliseconds())
+        val live = dao.liveSpaces()
+        val chosen = preferredSpaceId?.let { id -> live.firstOrNull { it.id == id } } ?: live.first()
+        activeSpaceIdMutableStateFlow.value = chosen.id
+        noteEditorSession.initializeSpaceId(chosen.id)
+        if (reopenLastNote) {
+            chosen.lastOpenNoteId?.let { noteEditorSession.reopenAtLaunch(it, chosen.id) }
+        }
+        return chosen
+    }
+
+    override suspend fun selectSpace(spaceId: Long, reopenLastNote: Boolean) {
+        val dao = spaceDao ?: return
+        val target = dao.spaceById(spaceId) ?: return
+        noteEditorSession.switchSpace(
+            targetSpaceId = spaceId,
+            incomingNoteId = target.lastOpenNoteId,
+            reopenIncoming = reopenLastNote,
+        ) { outgoingSpaceId, outgoingNoteId ->
+            if (outgoingSpaceId != null) dao.setLastOpenNoteId(outgoingSpaceId, outgoingNoteId)
+            activeSpaceIdMutableStateFlow.value = spaceId
+        }
+        activeSpaceIdMutableStateFlow.value = spaceId
+    }
+
+    override suspend fun createSpace(
+        name: String,
+        accentColor: AccentColor?,
+        driveAccountEmail: String?,
+        uuid: String,
+    ): Long {
+        val dao = spaceDao ?: return 1L
+        val now = Clock.System.now()
+        val id = dao.insertLast(
+            SpaceEntity(
+                name = name,
+                accentColor = accentColor,
+                driveAccountEmail = driveAccountEmail,
+                uuid = uuid,
+                creationInstant = now,
+                updatedInstant = now,
+            )
+        )
+        return id
+    }
+
+    override suspend fun renameSpace(spaceId: Long, name: String) {
+        spaceDao?.rename(spaceId, name, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun setSpaceAccentColor(spaceId: Long, accentColor: AccentColor?) {
+        spaceDao?.setAccentColor(spaceId, accentColor, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun setSpaceDriveAccount(spaceId: Long, email: String?) {
+        spaceDao?.setDriveAccountEmail(spaceId, email, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun reorderSpaces(orderedIds: List<Long>) {
+        spaceDao?.reorderSpaces(orderedIds)
+    }
+
+    override suspend fun deleteSpace(spaceId: Long): Boolean {
+        val dao = spaceDao ?: return false
+        val live = dao.liveSpaces()
+        val index = live.indexOfFirst { it.id == spaceId }
+        if (index < 0 || live.size <= 1) return false
+        val neighbor = live.getOrNull(index - 1) ?: live[index + 1]
+        val containers = containerDao.getAllContainersFlow().first()
+        val folders = folderDao.getAllFoldersFlow().first()
+        val notes = containerDao.liveNotesFlow().first()
+        val spaceContainerIds = containers.filter { it.spaceId == spaceId }.mapTo(HashSet()) { it.id }
+        val spaceFolderIds = folders.filter {
+            (it.containerId == null && it.spaceId == spaceId) || (it.containerId != null && it.containerId in spaceContainerIds)
+        }.mapTo(HashSet()) { it.id }
+        val spaceNoteIds = notes.filter {
+            it.containerId in spaceContainerIds || it.folderId in spaceFolderIds
+        }.mapTo(HashSet()) { it.id }
+
+        dao.softDeleteSpace(spaceId, Clock.System.now().toEpochMilliseconds())
+        activeSpaceIdMutableStateFlow.value = neighbor.id
+        noteEditorSession.spaceDeleted(
+            deletedSpaceId = spaceId,
+            fallbackSpaceId = neighbor.id,
+            fallbackNoteId = neighbor.lastOpenNoteId,
+        ) { noteId -> noteId in spaceNoteIds }
+        return true
+    }
+
+    override suspend fun openNoteAcrossSpaces(noteId: Long, withItsCaret: Boolean, byLink: Boolean) {
+        val targetSpaceId = spaceOfNote(noteId)
+        val currentSpaceId = activeSpaceIdMutableStateFlow.value
+        if (targetSpaceId != null && targetSpaceId != currentSpaceId) {
+            selectSpace(targetSpaceId, reopenLastNote = false)
+        }
+        noteEditorSession.openNote(noteId, withItsCaret = withItsCaret, byLink = byLink)
+    }
+
 
     // ---- CONTAINER ----
 
     override suspend fun createContainer(name: String, color: ContainerColor, uuid: String): Long {
-        return containerDao.insertLast(ContainerEntity(name = name, color = color, uuid = uuid))
+        val spaceId = resolvedLiveSpaceId()
+        return containerDao.insertLast(ContainerEntity(name = name, color = color, uuid = uuid, spaceId = spaceId))
     }
 
     override suspend fun renameContainer(containerId: Long, name: String) {
@@ -119,16 +272,83 @@ class NoteRepositoryImp(
     // Four queries for the whole tree, each sent again by Room when its table changes. An open
     // encrypted container shows its rows with their heads opened, a locked one nothing under it:
     // the search and the favourites filter, which read this tree, find nothing in it but its name
-    override fun getNotesTreeFlow(): Flow<NotesTree> = combine(
-        containerDao.getAllContainersFlow(),
-        folderDao.getAllFoldersFlow(),
-        containerDao.liveNotesFlow(),
-        explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
-        vaultState,
-    ) { containers, folders, notes, sortMode, state ->
-        val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
-        notesTreeOf(containers, openFolders, openNotes, sortMode, state.open)
+    override fun getSpacesTreeFlow(): Flow<SpacesTree> {
+        val spacesSource = spaceDao?.getAllSpacesFlow() ?: flowOf(emptyList())
+        return combine(
+            combine(
+                spacesSource,
+                activeSpaceIdFlow,
+                containerDao.getAllContainersFlow(),
+                folderDao.getAllFoldersFlow(),
+                containerDao.liveNotesFlow(),
+            ) { spaces, activeId, containers, folders, notes ->
+                arrayOf<Any?>(spaces, activeId, containers, folders, notes)
+            },
+            explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
+            vaultState,
+        ) { raw, sortMode, state ->
+            @Suppress("UNCHECKED_CAST")
+            val spaces = raw[0] as List<SpaceEntity>
+            val activeId = raw[1] as Long?
+            @Suppress("UNCHECKED_CAST")
+            val containers = raw[2] as List<ContainerEntity>
+            @Suppress("UNCHECKED_CAST")
+            val folders = raw[3] as List<FolderEntity>
+            @Suppress("UNCHECKED_CAST")
+            val notes = raw[4] as List<NoteEntity>
+            val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
+            if (spaces.isEmpty()) {
+                SpacesTree(emptyList(), activeSpaceId = null)
+            } else {
+                spacesTreeOf(spaces, containers, openFolders, openNotes, sortMode, state.open, activeId)
+            }
+        }
     }
+
+    override fun getNotesTreeFlow(): Flow<NotesTree> =
+        if (spaceDao == null) {
+            combine(
+                containerDao.getAllContainersFlow(),
+                folderDao.getAllFoldersFlow(),
+                containerDao.liveNotesFlow(),
+                explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
+                vaultState,
+            ) { containers, folders, notes, sortMode, state ->
+                val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
+                notesTreeOf(containers, openFolders, openNotes, sortMode, state.open)
+            }
+        } else {
+            combine(
+                combine(
+                    spacesFlow,
+                    activeSpaceIdFlow,
+                    containerDao.getAllContainersFlow(),
+                    folderDao.getAllFoldersFlow(),
+                    containerDao.liveNotesFlow(),
+                ) { spaces, activeId, containers, folders, notes ->
+                    arrayOf<Any?>(spaces, activeId, containers, folders, notes)
+                },
+                explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
+                vaultState,
+            ) { raw, sortMode, state ->
+                @Suppress("UNCHECKED_CAST")
+                val spaces = raw[0] as List<SpaceEntity>
+                val activeId = raw[1] as Long?
+                @Suppress("UNCHECKED_CAST")
+                val containers = raw[2] as List<ContainerEntity>
+                @Suppress("UNCHECKED_CAST")
+                val folders = raw[3] as List<FolderEntity>
+                @Suppress("UNCHECKED_CAST")
+                val notes = raw[4] as List<NoteEntity>
+                val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
+                if (spaces.isNotEmpty()) {
+                    spacesTreeOf(spaces, containers, openFolders, openNotes, sortMode, state.open, activeId)
+                        .activeBranch()?.tree ?: NotesTree()
+                } else {
+                    notesTreeOf(containers, openFolders, openNotes, sortMode, state.open)
+                }
+            }
+        }
 
 
     // ---- FOLDER ----
@@ -144,7 +364,12 @@ class NoteRepositoryImp(
         if (vault != null && containerId != null && vault.containerOf(NotePlace.Container(containerId)) != null) {
             return noteEditorSession.afterSavingTheOpenNote { checkNotNull(vault.insertFolder(folder)) }
         }
-        return folderDao.insertLast(folder)
+        val effectiveFolder = if (containerId == null && folder.spaceId == null) {
+            folder.copy(spaceId = resolvedLiveSpaceId())
+        } else {
+            folder
+        }
+        return folderDao.insertLast(effectiveFolder)
     }
 
     override suspend fun renameFolder(folderId: Long, name: String) {
@@ -299,6 +524,108 @@ class NoteRepositoryImp(
         }
     }
 
+    // ---- CROSS-SPACE MOVE / COPY ----
+
+    private suspend fun spaceOfNote(noteId: Long): Long? {
+        val note = explorerOrderDao.liveNote(noteId) ?: return null
+        val cId = note.containerId ?: note.folderId?.let { explorerOrderDao.liveFolder(it)?.containerId }
+        return if (cId != null) {
+            explorerOrderDao.liveContainer(cId)?.spaceId
+        } else {
+            note.folderId?.let { explorerOrderDao.liveFolder(it)?.spaceId }
+        }
+    }
+
+    private suspend fun spaceOfFolder(folderId: Long): Long? {
+        val folder = explorerOrderDao.liveFolder(folderId) ?: return null
+        return folder.containerId?.let { explorerOrderDao.liveContainer(it)?.spaceId } ?: folder.spaceId
+    }
+
+    private suspend fun firstPlainFolderInSpace(spaceId: Long, createIfMissing: Boolean): Long? {
+        val containers = containerDao.getAllContainersFlow().first()
+        val folders = folderDao.getAllFoldersFlow().first()
+        val encryptedIds = containers.filter { it.isEncrypted }.mapTo(HashSet()) { it.id }
+        val spaceContainerIds = containers.filter { it.spaceId == spaceId && !it.isEncrypted }.mapTo(HashSet()) { it.id }
+        val existing = folders.firstOrNull { f ->
+            f.sealedHead == null && (
+                (f.containerId == null && f.spaceId == spaceId) ||
+                    (f.containerId != null && f.containerId in spaceContainerIds && f.containerId !in encryptedIds)
+                )
+        }
+        if (existing != null) return existing.id
+        if (!createIfMissing) return null
+        return folderDao.insertLast(FolderEntity(name = "Notes", spaceId = spaceId))
+    }
+
+    override suspend fun moveNoteToSpace(noteId: Long, targetSpaceId: Long, copySuffix: String, exits: List<ExitPass>): PasteOutcome {
+        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        if (spaceOfNote(noteId) == targetSpaceId) return PasteOutcome.AlreadyThere
+        val targetFolderId = firstPlainFolderInSpace(targetSpaceId, createIfMissing = true) ?: return PasteOutcome.TargetGone
+        return pasteNote(noteId, NotePlace.Folder(targetFolderId), isCut = true, copySuffix = copySuffix, exits = exits)
+    }
+
+    override suspend fun copyNoteToSpace(noteId: Long, targetSpaceId: Long, copySuffix: String, exits: List<ExitPass>): PasteOutcome {
+        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        val targetFolderId = firstPlainFolderInSpace(targetSpaceId, createIfMissing = true) ?: return PasteOutcome.TargetGone
+        val sourceTitle = explorerOrderDao.liveNote(noteId)?.title
+        val outcome = pasteNote(noteId, NotePlace.Folder(targetFolderId), isCut = false, copySuffix = copySuffix, exits = exits)
+        // If copying into a different Space from a plain folder, restore original title without copySuffix.
+        if (outcome == PasteOutcome.Pasted && sourceTitle != null) {
+            val expectedCopyTitle = if (sourceTitle.isBlank()) copySuffix else "$sourceTitle $copySuffix"
+            val copied = explorerOrderDao.notesOf(targetFolderId).maxByOrNull { it.id }
+            if (copied != null && copied.title == expectedCopyTitle) {
+                noteDao.rename(copied.id, sourceTitle, Clock.System.now().toEpochMilliseconds())
+            }
+        }
+        return outcome
+    }
+
+    override suspend fun moveFolderToSpace(folderId: Long, targetSpaceId: Long, copySuffix: String, exits: List<ExitPass>): PasteOutcome {
+        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        if (spaceOfFolder(folderId) == targetSpaceId) return PasteOutcome.AlreadyThere
+        val now = Clock.System.now()
+        val paste = RowsPaste(listOf(PastedRow.Folder(folderId)), isCut = true, notePlace = null, folderLevel = null)
+        if (crossingOf(paste) != BorderCrossing.None) {
+            val crossed = pasteAcross(paste, copySuffix, exits)
+            if (crossed != PasteOutcome.Pasted) return crossed
+        }
+        return noteEditorSession.afterSavingTheOpenNote {
+            explorerOrderDao.moveFolderTo(folderId, containerId = null, now = now, spaceId = targetSpaceId)
+        }
+    }
+
+    override suspend fun copyFolderToSpace(folderId: Long, targetSpaceId: Long, copySuffix: String, exits: List<ExitPass>): PasteOutcome {
+        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        val now = Clock.System.now()
+        val paste = RowsPaste(listOf(PastedRow.Folder(folderId)), isCut = false, notePlace = null, folderLevel = null)
+        if (crossingOf(paste) != BorderCrossing.None) {
+            val crossed = pasteAcross(paste, copySuffix, exits)
+            if (crossed != PasteOutcome.Pasted) return crossed
+            // Move the newly created root copy into targetSpaceId
+            val copied = folderDao.getAllFoldersFlow().first().lastOrNull { it.containerId == null }
+                ?: return PasteOutcome.TargetGone
+            return explorerOrderDao.moveFolderTo(copied.id, containerId = null, now = now, spaceId = targetSpaceId)
+        }
+        return noteEditorSession.afterSavingTheOpenNote {
+            explorerOrderDao.copyFolder(folderId, containerId = null, copySuffix = copySuffix, now = now, spaceId = targetSpaceId)
+        }
+    }
+
+    override suspend fun moveContainerToSpace(containerId: Long, targetSpaceId: Long): PasteOutcome {
+        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        return noteEditorSession.afterSavingTheOpenNote {
+            explorerOrderDao.moveContainerToSpace(containerId, targetSpaceId, Clock.System.now())
+        }
+    }
+
+    override suspend fun copyContainerToSpace(containerId: Long, targetSpaceId: Long, copySuffix: String): PasteOutcome {
+        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        return noteEditorSession.afterSavingTheOpenNote {
+            if (vault?.containerOf(NotePlace.Container(containerId)) != null) return@afterSavingTheOpenNote PasteOutcome.Encrypted
+            explorerOrderDao.copyContainer(containerId, copySuffix, Clock.System.now(), targetSpaceId)
+        }
+    }
+
 
     // ---- NOTE ----
 
@@ -308,12 +635,27 @@ class NoteRepositoryImp(
         scope = applicationScope,
         debounceMillis = autosaveDebounceMillis,
         sortMode = { explorerOrderDao.sortMode() ?: SortMode.Manual },
+        defaultFolderInActiveSpace = { spaceId ->
+            val targetSpaceId = spaceId ?: resolvedLiveSpaceId()
+            if (targetSpaceId == null) null else firstPlainFolderInSpace(targetSpaceId, createIfMissing = false)
+        },
         highlight = { noteContent ->
             val colors = appearanceState.colorsStateFlow.value
             highlightNotee(noteContent, colors, codeThemeOf(colors))
         },
         sealed = vault ?: PlainNotesOnly,
     ).also { vault?.session = it }
+
+    init {
+        if (spaceDao != null) {
+            applicationScope.launch {
+                noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged().drop(1).collect { noteId ->
+                    val currentSpaceId = activeSpaceIdMutableStateFlow.value ?: resolvedLiveSpaceId() ?: return@collect
+                    spaceDao.setLastOpenNoteId(currentSpaceId, noteId)
+                }
+            }
+        }
+    }
 
     // The opened copies of a sealed note's files go when another note opens
     init {
@@ -358,7 +700,8 @@ class NoteRepositoryImp(
     // other, in the vault's turn; none opens, so the session and the open note are not concerned
     override suspend fun importSealedFolders(folders: List<SealedFolderSource>): List<SealedImportOutcome> {
         val vault = vault ?: return folders.map { SealedImportOutcome.Refused(it.displayName, SealedImportRefusal.Unavailable) }
-        return folders.map { vault.importSealedContainer(it) }
+        val spaceId = resolvedLiveSpaceId()
+        return folders.map { vault.importSealedContainer(it, spaceId) }
     }
 
     // Straight to the table: it opens nothing, so the open note and its save are not concerned.
@@ -503,28 +846,255 @@ class NoteRepositoryImp(
 
     // The notes are read once the open one is saved, so its last keys are in the zip. An encrypted
     // container goes in as it is stored, sealed, open or locked (lot K4): its text never reaches the
-    // backup folder in clear. Its folder is « <nom> (chiffré) », never the name of a plain one's
+    // backup folder in clear. Its folder is « <nom> (chiffré) », never the name of a plain one's.
+    // When 2+ Spaces exist, writes `.noteelus-spaces.json` + one folder per Space (`<Space>/...`).
     override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
         noteEditorSession.flush()
-        val tree = getNotesTreeFlow().first()
-        val plain = zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
-        val vault = vault ?: return plain
-        val taken = plain.map { it.path.substringBefore('/').lowercase() }.toMutableSet()
-        val encrypted = vault.encryptedContainers()
-        val folderNames = encrypted.associate { it.name to getString(Res.string.sealed_export_folder, it.name) }
-        val readmes = encrypted.associate { it.name to getString(Res.string.sealed_export_readme, it.name) }
-        val sealed = vault.sealedExportEntries(
-            folderName = { name ->
-                val base = fileNameFor(folderNames[name] ?: name, untitled, "zip")
-                var unique = base
-                var number = 2
-                while (!taken.add(unique.lowercase())) unique = "$base (${number++})"
-                unique
-            },
+        val spacesTree = getSpacesTreeFlow().first()
+        if (spacesTree.spaces.size <= 1) {
+            val tree = getNotesTreeFlow().first()
+            val plain = zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
+            val vault = vault ?: return plain
+            val taken = plain.map { it.path.substringBefore('/').lowercase() }.toMutableSet()
+            val encrypted = vault.encryptedContainers()
+            val folderNames = encrypted.associate { it.name to getString(Res.string.sealed_export_folder, it.name) }
+            val readmes = encrypted.associate { it.name to getString(Res.string.sealed_export_readme, it.name) }
+            val sealed = vault.sealedExportEntries(
+                folderName = { name ->
+                    val base = fileNameFor(folderNames[name] ?: name, untitled, "zip")
+                    var unique = base
+                    var number = 2
+                    while (!taken.add(unique.lowercase())) unique = "$base (${number++})"
+                    unique
+                },
+                readmeName = getString(Res.string.sealed_export_readme_name),
+                readme = { name -> readmes[name].orEmpty() },
+                at = Clock.System.now(),
+            )
+            return plain + sealed
+        }
+
+        val at = Clock.System.now()
+        val spaceNames = UniqueFileNames(untitled, "zip")
+        val knownSpaceIds = spacesTree.spaces.mapTo(HashSet()) { it.space.id }
+        val fallbackSpaceId = spacesTree.spaces.first().space.id
+        val allEncrypted = vault?.encryptedContainers()?.filter { it.deletedAt == null }?.sortedBy { it.id }.orEmpty()
+        val readmes = allEncrypted.associate { it.name to getString(Res.string.sealed_export_readme, it.name) }
+        val rawSealedFolderNames = allEncrypted.associate { it.id to getString(Res.string.sealed_export_folder, it.name) }
+
+        val plainEntries = mutableListOf<ZipEntry>()
+        val spaceMetas = mutableListOf<SpaceZipEntryMeta>()
+        val sealedPathByContainerId = mutableMapOf<Long, String>()
+
+        for ((index, branch) in spacesTree.spaces.withIndex()) {
+            val space = branch.space
+            val spaceDir = spaceNames.next(space.name)
+            val itemNames = UniqueFileNames(untitled, "zip")
+            val containerMetas = mutableListOf<SpaceContainerZipMeta>()
+            var spaceHasEntries = false
+
+            for (cBranch in branch.tree.containers.filter { !it.container.isEncrypted }.sortedBy { it.container.id }) {
+                val cDir = itemNames.next(cBranch.container.name)
+                plainEntries += zipEntriesOfContainer("$spaceDir/$cDir", cBranch, untitled)
+                containerMetas += SpaceContainerZipMeta(
+                    folder = cDir,
+                    name = cBranch.container.name,
+                    color = cBranch.container.color.name,
+                )
+                spaceHasEntries = true
+            }
+            for (fBranch in branch.tree.folders.sortedBy { it.folder.id }) {
+                val fDir = itemNames.next(fBranch.folder.name)
+                val entries = zipEntriesOfFolder("$spaceDir/$fDir", fBranch.notes, untitled)
+                    .ifEmpty { listOf(ZipEntry("$spaceDir/$fDir/", ByteArray(0), fBranch.folder.updatedInstant)) }
+                plainEntries += entries
+                spaceHasEntries = true
+            }
+            for (enc in allEncrypted.filter { (it.spaceId?.takeIf { id -> id in knownSpaceIds } ?: fallbackSpaceId) == space.id }) {
+                val encDir = itemNames.next(rawSealedFolderNames[enc.id] ?: enc.name)
+                sealedPathByContainerId[enc.id] = "$spaceDir/$encDir"
+                spaceHasEntries = true
+            }
+            if (!spaceHasEntries) {
+                plainEntries += ZipEntry("$spaceDir/", ByteArray(0), space.updatedInstant)
+            }
+            spaceMetas += SpaceZipEntryMeta(
+                folder = spaceDir,
+                uuid = space.uuid,
+                name = space.name,
+                accentColor = space.accentColor?.name,
+                position = index,
+                containers = containerMetas,
+            )
+        }
+
+        val fallbackByName = allEncrypted.associate { it.name to (rawSealedFolderNames[it.id] ?: it.name) }
+        val sealedEntries = vault?.sealedExportEntries(
+            folderName = { name -> fileNameFor(fallbackByName[name] ?: name, untitled, "zip") },
             readmeName = getString(Res.string.sealed_export_readme_name),
             readme = { name -> readmes[name].orEmpty() },
-            at = Clock.System.now(),
+            at = at,
+            folderPath = { container ->
+                sealedPathByContainerId[container.id]
+                    ?: "${spaceMetas.first().folder}/${fileNameFor(rawSealedFolderNames[container.id] ?: container.name, untitled, "zip")}"
+            },
+        ).orEmpty()
+
+        val manifestBytes = Json.encodeToString(SpacesZipManifest.serializer(), SpacesZipManifest(spaces = spaceMetas)).encodeToByteArray()
+        return listOf(ZipEntry(SPACES_MANIFEST_FILE, manifestBytes, at)) + plainEntries + sealedEntries
+    }
+
+    override suspend fun importMultiSpaceZip(
+        manifest: SpacesZipManifest,
+        notesWithPaths: List<Triple<String, String, String>>,
+        sealedFolders: List<SealedFolderSource>,
+    ): MultiSpaceImportResult {
+        val sDao = spaceDao ?: return MultiSpaceImportResult(0, 0, emptyList())
+        val now = Clock.System.now()
+        val spaceIdByFolder = linkedMapOf<String, Long>()
+        val containerIdBySpaceAndFolder = linkedMapOf<String, MutableMap<String, Long>>()
+
+        val notesCount = noteEditorSession.afterSavingTheOpenNote {
+            val liveContainersBySpace = mutableMapOf<Long, MutableList<ContainerEntity>>()
+            suspend fun containersIn(spaceId: Long): MutableList<ContainerEntity> =
+                liveContainersBySpace.getOrPut(spaceId) {
+                    containerDao.getAllContainersFlow().first()
+                        .filter { it.spaceId == spaceId && !it.isEncrypted }
+                        .toMutableList()
+                }
+
+            val liveRootFoldersBySpace = mutableMapOf<Long, MutableList<FolderEntity>>()
+            suspend fun rootFoldersIn(spaceId: Long): MutableList<FolderEntity> =
+                liveRootFoldersBySpace.getOrPut(spaceId) {
+                    folderDao.getAllFoldersFlow().first()
+                        .filter { it.containerId == null && it.spaceId == spaceId }
+                        .toMutableList()
+                }
+
+            val liveContainerFoldersById = mutableMapOf<Long, MutableList<FolderEntity>>()
+            suspend fun foldersIn(containerId: Long): MutableList<FolderEntity> =
+                liveContainerFoldersById.getOrPut(containerId) {
+                    folderDao.getAllFoldersFlow().first()
+                        .filter { it.containerId == containerId }
+                        .toMutableList()
+                }
+
+            for (meta in manifest.spaces.sortedBy { it.position }) {
+                val existing = sDao.spaceByUuid(meta.uuid)
+                val spaceId = if (existing != null) {
+                    if (existing.deletedAt != null) sDao.restoreSpaceRow(existing.id, now.toEpochMilliseconds())
+                    existing.id
+                } else {
+                    val accent = AccentColor.entries.firstOrNull { it.name.equals(meta.accentColor, ignoreCase = true) }
+                    createSpace(name = meta.name, accentColor = accent, driveAccountEmail = null, uuid = meta.uuid)
+                }
+                spaceIdByFolder[meta.folder] = spaceId
+                val containers = containersIn(spaceId)
+                val mapForSpace = containerIdBySpaceAndFolder.getOrPut(meta.folder) { mutableMapOf() }
+                for (cMeta in meta.containers) {
+                    val matched = containers.firstOrNull { it.name == cMeta.name }
+                    val containerId = matched?.id ?: run {
+                        val color = containerColorOf(cMeta.color)
+                        val entity = ContainerEntity(
+                            name = cMeta.name,
+                            color = color,
+                            spaceId = spaceId,
+                            creationInstant = now,
+                            updatedInstant = now,
+                        )
+                        val insertedId = containerDao.insertLast(entity)
+                        containers += entity.copy(id = insertedId)
+                        insertedId
+                    }
+                    mapForSpace[cMeta.folder] = containerId
+                }
+            }
+
+            val fallbackSpaceId = resolvedLiveSpaceId()
+                ?: spaceIdByFolder.values.firstOrNull()
+                ?: ensureDefaultSpace("Personal").id
+
+            suspend fun getOrCreateRootFolder(spaceId: Long, name: String): Long {
+                val list = rootFoldersIn(spaceId)
+                list.firstOrNull { it.name == name }?.let { return it.id }
+                val entity = FolderEntity(name = name, spaceId = spaceId, creationInstant = now, updatedInstant = now)
+                val id = folderDao.insertLast(entity)
+                list += entity.copy(id = id)
+                return id
+            }
+
+            suspend fun getOrCreateContainer(spaceId: Long, spaceFolder: String, folderKey: String): Long {
+                val cached = containerIdBySpaceAndFolder[spaceFolder]?.get(folderKey)
+                if (cached != null) return cached
+                val list = containersIn(spaceId)
+                list.firstOrNull { it.name == folderKey }?.let {
+                    containerIdBySpaceAndFolder.getOrPut(spaceFolder) { mutableMapOf() }[folderKey] = it.id
+                    return it.id
+                }
+                val entity = ContainerEntity(name = folderKey, spaceId = spaceId, creationInstant = now, updatedInstant = now)
+                val id = containerDao.insertLast(entity)
+                list += entity.copy(id = id)
+                containerIdBySpaceAndFolder.getOrPut(spaceFolder) { mutableMapOf() }[folderKey] = id
+                return id
+            }
+
+            suspend fun getOrCreateContainerFolder(containerId: Long, name: String): Long {
+                val list = foldersIn(containerId)
+                list.firstOrNull { it.name == name }?.let { return it.id }
+                val entity = FolderEntity(name = name, containerId = containerId, creationInstant = now, updatedInstant = now)
+                val id = folderDao.insertLast(entity)
+                list += entity.copy(id = id)
+                return id
+            }
+
+            var count = 0
+            for ((rawPath, title, text) in notesWithPaths) {
+                val segments = rawPath.split('/').filter { it.isNotEmpty() }
+                val first = segments.firstOrNull()
+                val hasSpacePrefix = first != null && first in spaceIdByFolder
+                val spaceFolder = if (hasSpacePrefix) first!! else ""
+                val spaceId = if (hasSpacePrefix) spaceIdByFolder.getValue(spaceFolder) else fallbackSpaceId
+                val rel = if (hasSpacePrefix) segments.drop(1) else segments
+
+                val place: NotePlace = when {
+                    rel.size <= 1 -> NotePlace.Folder(getOrCreateRootFolder(spaceId, "Notes"))
+                    rel.size == 2 -> {
+                        val cId = containerIdBySpaceAndFolder[spaceFolder]?.get(rel[0])
+                        if (cId != null) NotePlace.Container(cId)
+                        else NotePlace.Folder(getOrCreateRootFolder(spaceId, rel[0]))
+                    }
+                    else -> {
+                        val cId = getOrCreateContainer(spaceId, spaceFolder, rel[0])
+                        NotePlace.Folder(getOrCreateContainerFolder(cId, rel[1]))
+                    }
+                }
+
+                noteDao.insertLast(
+                    NoteEntity(
+                        folderId = place.folderId,
+                        containerId = place.containerId,
+                        title = title,
+                        content = text,
+                        creationInstant = now,
+                        updatedInstant = now,
+                    )
+                )
+                count++
+            }
+            count
+        }
+
+        val sealedOutcomes = sealedFolders.map { folder ->
+            val topDir = folder.zipDirPath.substringBefore('/', "")
+            val targetSpaceId = spaceIdByFolder[topDir] ?: resolvedLiveSpaceId()
+            vault?.importSealedContainer(folder, targetSpaceId)
+                ?: SealedImportOutcome.Refused(folder.displayName, SealedImportRefusal.Unavailable)
+        }
+
+        return MultiSpaceImportResult(
+            spacesCount = spaceIdByFolder.size,
+            notesCount = notesCount,
+            sealedOutcomes = sealedOutcomes,
         )
-        return plain + sealed
     }
 }

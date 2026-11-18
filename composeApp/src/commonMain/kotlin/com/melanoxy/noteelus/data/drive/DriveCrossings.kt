@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import androidx.room3.withWriteTransaction
+import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
@@ -64,11 +65,26 @@ internal class DriveCrossings(
     private val database: NoteeDatabase,
     private val session: NoteEditorSession,
     private val vault: ContainerVault,
+    accountDriveDao: DriveDao = database.driveDao(),
+    accountKey: String = "",
     private val now: () -> Long,
 ) {
-    private val dao = database.sealedDao()
-    private val driveDao = database.driveDao()
-    private val border = database.borderDao()
+    private val rawSealedDao = database.sealedDao()
+    private val driveDao = accountDriveDao
+    private val dao = if (accountKey.isEmpty() && accountDriveDao !is AccountDriveDao) {
+        rawSealedDao
+    } else {
+        AccountSealedDao(
+            rawSealedDao,
+            accountDriveDao as? AccountDriveDao ?: AccountDriveDao(database.driveDao(), accountKey),
+            accountKey,
+        )
+    }
+    private val border = if (accountKey.isEmpty() && accountDriveDao !is AccountDriveDao) {
+        database.borderDao()
+    } else {
+        AccountBorderDao(database.borderDao(), accountKey)
+    }
 
     // Where Drive holds an item now: in a plain place (containerUuid null) or in an encrypted
     // container's folder. lost: this device's own side's files, when two devices moved it each to
@@ -96,6 +112,8 @@ internal class DriveCrossings(
     private var sealedFiles: Map<Pair<String, String>, DriveFile> = emptyMap()
 
     private var rootId = ""
+    private var validRoots: Set<String> = emptySet()
+    private var spaceContext: DriveSpaceContext = DriveSpaceContext.Legacy
 
     // What waits (a key, a place not here yet): left out of both passes this sync
     val waitingNotes = mutableSetOf<String>()
@@ -163,18 +181,27 @@ internal class DriveCrossings(
 
     // unsealing: the folders of containers whose encryption this device removed, still sealed on
     // Drive: their plain items are the plain side, their sealed ones are on their way out
-    suspend fun find(rootId: String, files: List<DriveFile>, tree: SealedTree, unsealing: Collection<DriveFile>) {
+    suspend fun find(
+        rootId: String,
+        files: List<DriveFile>,
+        tree: SealedTree,
+        unsealing: Collection<DriveFile>,
+        validRoots: Set<String> = setOf(rootId),
+        spaceContext: DriveSpaceContext = DriveSpaceContext.Legacy,
+    ) {
         this.rootId = rootId
+        this.validRoots = validRoots
+        this.spaceContext = spaceContext
         val containers = driveDao.allContainers()
         val encrypted = containers.filter { it.isEncrypted }.associateBy { it.uuid }
         val plainHere = containers.filter { !it.isEncrypted }.map { it.uuid }.toSet()
         // The plain side: the plain containers (never one encrypted here: its plain files are what
         // the encryption still has to delete), their folders and the root's, their notes
         val plainContainers = files.filter {
-            it.kind == DRIVE_KIND_CONTAINER && rootId in it.parents && it.appProperties[FOLDER_GONE] != "1" && it.itemUuid !in encrypted
+            it.kind == DRIVE_KIND_CONTAINER && it.parents.any { p -> p in validRoots } && it.appProperties[FOLDER_GONE] != "1" && it.itemUuid !in encrypted
         }.map { it.id }.toSet() + unsealing.map { it.id }
         val plainFolderFiles = files.filter { file ->
-            file.kind == DRIVE_KIND_FOLDER && file.appProperties[FOLDER_GONE] != "1" && file.parents.any { it in plainContainers || it == rootId }
+            file.kind == DRIVE_KIND_FOLDER && file.appProperties[FOLDER_GONE] != "1" && file.parents.any { it in plainContainers || it in validRoots }
         }
         val plainParents = plainContainers + plainFolderFiles.map { it.id }
         val plainNoteFiles = files.filter { file -> file.kind == DRIVE_KIND_NOTE && file.parents.any { it in plainParents } }
@@ -677,11 +704,14 @@ internal class DriveCrossings(
 
     private suspend fun folderOut(local: FolderEntity, from: ContainerEntity, notes: List<NoteEntity>, seen: Seen, tree: SealedTree): Boolean {
         val file = seen.file
-        // Its container on Drive: a plain one here, or the root
+        // Its container on Drive: a plain one here, or a Space/Drive root
         val parentId = file.parents.firstOrNull() ?: return false
-        val container = if (parentId == rootId) null else tree.byId[parentId]?.itemUuid?.let { dao.containerByUuid(it) }?.takeIf { !it.isEncrypted } ?: return false
+        val isRootParent = parentId in validRoots
+        val container = if (isRootParent) null else tree.byId[parentId]?.itemUuid?.let { dao.containerByUuid(it) }?.takeIf { !it.isEncrypted } ?: return false
         val containerId = container?.id
         val containerUuid = container?.uuid
+        val spaceUuid = if (isRootParent) spaceContext.remoteSpaceUuidOf(file) else null
+        val spaceId = if (isRootParent) spaceContext.localSpaceIdForRemoteUuid(spaceUuid) else null
         // Each note: Drive's clear text when unchanged here, opened otherwise
         val open = vault.openContainer(from.uuid)
         val goes = mutableMapOf<Long, Triple<Pair<NotePlace?, String?>, Pair<DriveFile, String>?, OpenedNote?>>()
@@ -709,8 +739,8 @@ internal class DriveCrossings(
                 val current = dao.folder(local.id)
                 if (current == null || !current.isAsRead(local) || !notesAsRead(local, notes)) false else {
                     val deletedAt = if (unchanged) (if (driveDeleted) current.deletedAt?.toEpochMilliseconds() ?: now() else null) else current.deletedAt?.toEpochMilliseconds()
-                    border.placeOpenedFolderAt(current.id, containerId, driveDao.nextFolderPosition(containerId), head.name, head.created, head.edited, deletedAt)
-                    driveDao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, file.name, driveDeleted, containerUuid))
+                    border.placeOpenedFolderAt(current.id, containerId, driveDao.nextFolderPosition(containerId, spaceId), head.name, head.created, head.edited, deletedAt, spaceId)
+                    driveDao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, file.name, driveDeleted, containerUuid, spaceUuid))
                     dao.deleteSealedSyncRow(SEALED_FOLDER, local.uuid)
                     queueLost(seen, null)
                     for (note in notes) {

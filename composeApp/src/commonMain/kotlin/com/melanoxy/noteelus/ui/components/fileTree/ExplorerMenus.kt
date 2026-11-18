@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -17,6 +18,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
@@ -62,7 +64,48 @@ import noteelus.composeapp.generated.resources.settings_accent_coral
 import noteelus.composeapp.generated.resources.settings_accent_gold
 import noteelus.composeapp.generated.resources.settings_accent_green
 import noteelus.composeapp.generated.resources.settings_accent_violet
+import noteelus.composeapp.generated.resources.space_copy_to
+import noteelus.composeapp.generated.resources.space_move_to
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun crossSpaceMenuEntries(
+    element: ExplorerElement,
+    spaces: List<SpaceEntity>,
+    activeSpaceId: Long?,
+    allowCopy: Boolean,
+    onAction: (ActionBarAction) -> Unit,
+): List<NoteeMenuEntry> {
+    val others = spaces.withIndex().filter { (_, s) -> s.id != activeSpaceId }
+    if (others.isEmpty()) return emptyList()
+    return buildList {
+        add(NoteeMenuEntry.Divider)
+        add(
+            NoteeMenuEntry.SubMenu(
+                label = stringResource(Res.string.space_move_to),
+                icon = ActionbarIconPack.FolderDown,
+                entries = others.map { (idx, space) ->
+                    NoteeMenuEntry.Action("${idx + 1}  ${space.name}") {
+                        onAction(ActionBarAction.MoveElementToSpace(element, space.id))
+                    }
+                },
+            )
+        )
+        if (allowCopy) {
+            add(
+                NoteeMenuEntry.SubMenu(
+                    label = stringResource(Res.string.space_copy_to),
+                    icon = ActionbarIconPack.Files,
+                    entries = others.map { (idx, space) ->
+                        NoteeMenuEntry.Action("${idx + 1}  ${space.name}") {
+                            onAction(ActionBarAction.CopyElementToSpace(element, space.id))
+                        }
+                    },
+                )
+            )
+        }
+    }
+}
 
 // The colours a container can take, in ContainerColor's order, each with its name
 @Composable
@@ -108,12 +151,14 @@ fun explorerMenuEntries(
     onSelect: (() -> Unit)? = null,
     // null where the app has no vault: no entry of the encryption
     encryption: ExplorerEncryption? = null,
+    spaces: List<SpaceEntity> = emptyList(),
+    activeSpaceId: Long? = null,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
         onAction(action)
     }
-    if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption)
+    if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption, spaces, activeSpaceId)
     val rename = NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil, onClick = on(ActionBarAction.EditExplorerSelectedItem))
     val newNote = NoteeMenuEntry.Action(
         stringResource(Res.string.explorer_menu_new_note), NoteeIconPack.FilePlus2,
@@ -165,7 +210,8 @@ fun explorerMenuEntries(
             onClick = on(ActionBarAction.ContainerEncryption(element.containerEntity, EncryptionAction.Encrypt)),
         ),
     ) else emptyList()
-    return own + NoteeMenuEntry.Divider + clipboard + select + encrypt + NoteeMenuEntry.Divider + delete
+    val crossSpace = crossSpaceMenuEntries(element, spaces, activeSpaceId, allowCopy = true, onAction = onAction)
+    return own + NoteeMenuEntry.Divider + clipboard + crossSpace + select + encrypt + NoteeMenuEntry.Divider + delete
 }
 
 // An encrypted container's menu (§7). Open: as a container's, without Copier (a copy would need a
@@ -178,6 +224,8 @@ private fun encryptedContainerMenuEntries(
     onAction: (ActionBarAction) -> Unit,
     onSelect: (() -> Unit)?,
     encryption: ExplorerEncryption?,
+    spaces: List<SpaceEntity> = emptyList(),
+    activeSpaceId: Long? = null,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -197,12 +245,14 @@ private fun encryptedContainerMenuEntries(
         stringResource(Res.string.explorer_tool_delete), ActionbarIconPack.Trash,
         isDestructive = true, onClick = on(ActionBarAction.DeleteExplorerSelectedItem),
     )
+    val moveContainer = crossSpaceMenuEntries(element, spaces, activeSpaceId, allowCopy = false, onAction = onAction)
     if (element.isLocked) return listOf(
         NoteeMenuEntry.Action(stringResource(Res.string.container_unlock), ActionbarIconPack.LockOpen, onClick = encryption(EncryptionAction.Unlock)),
         NoteeMenuEntry.Divider,
         rename, color,
         NoteeMenuEntry.Divider,
         changePassword,
+    ) + moveContainer + listOf(
         NoteeMenuEntry.Divider,
         delete,
     )
@@ -222,7 +272,7 @@ private fun encryptedContainerMenuEntries(
             stringResource(Res.string.explorer_tool_paste), ActionbarIconPack.ClipboardPaste,
             isEnabled = hasSomethingToPaste, onClick = on(ActionBarAction.PasteExplorerSelectedItem),
         ),
-    ) + select + listOfNotNull(
+    ) + moveContainer + select + listOfNotNull(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.container_lock), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.Lock)),
         changePassword,

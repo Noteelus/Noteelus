@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABL
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import kotlinx.coroutines.flow.Flow
 
@@ -27,9 +28,11 @@ interface TrashDao {
     // id parts them. A note directly in a container has no folder name
     @Query(
         "SELECT $NOTE_TABLE_NAME.id AS noteId, $NOTE_TABLE_NAME.title AS title, $FOLDER_TABLE_NAME.name AS folderName, " +
-            "$CONTAINER_TABLE_NAME.name AS containerName, $NOTE_TABLE_NAME.deletedAt AS deletedAt " +
+            "$CONTAINER_TABLE_NAME.name AS containerName, $NOTE_TABLE_NAME.deletedAt AS deletedAt, " +
+            "$SPACE_TABLE_NAME.id AS spaceId, $SPACE_TABLE_NAME.name AS spaceName " +
             "FROM $NOTE_TABLE_NAME LEFT JOIN $FOLDER_TABLE_NAME ON $FOLDER_TABLE_NAME.id = $NOTE_TABLE_NAME.folderId " +
             "LEFT JOIN $CONTAINER_TABLE_NAME ON $CONTAINER_TABLE_NAME.id = COALESCE($FOLDER_TABLE_NAME.containerId, $NOTE_TABLE_NAME.containerId) " +
+            "LEFT JOIN $SPACE_TABLE_NAME ON $SPACE_TABLE_NAME.id = COALESCE($CONTAINER_TABLE_NAME.spaceId, $FOLDER_TABLE_NAME.spaceId) " +
             "WHERE $NOTE_TABLE_NAME.deletedAt IS NOT NULL " +
             "ORDER BY $NOTE_TABLE_NAME.deletedAt DESC, $NOTE_TABLE_NAME.id DESC"
     )
@@ -45,6 +48,9 @@ interface TrashDao {
     @Query("SELECT containerId FROM $FOLDER_TABLE_NAME WHERE id = :folderId")
     suspend fun containerIdOfFolder(folderId: Long): Long?
 
+    @Query("SELECT spaceId FROM $CONTAINER_TABLE_NAME WHERE id = :containerId")
+    suspend fun spaceIdOfContainer(containerId: Long): Long?
+
     // A sealed row's dates are in its head and stay 0 here
     @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = NULL, updatedInstant = CASE WHEN sealedHead IS NULL THEN :restoredInstant ELSE 0 END WHERE id = :folderId AND deletedAt IS NOT NULL")
     suspend fun restoreFolder(folderId: Long, restoredInstant: Long)
@@ -52,16 +58,22 @@ interface TrashDao {
     @Query("UPDATE $CONTAINER_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :containerId AND deletedAt IS NOT NULL")
     suspend fun restoreContainer(containerId: Long, restoredInstant: Long)
 
+    @Query("UPDATE $SPACE_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :spaceId AND deletedAt IS NOT NULL")
+    suspend fun restoreSpace(spaceId: Long, restoredInstant: Long)
+
     @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = NULL, updatedInstant = CASE WHEN sealedHead IS NULL THEN :restoredInstant ELSE 0 END WHERE id = :noteId AND deletedAt IS NOT NULL")
     suspend fun restoreNote(noteId: Long, restoredInstant: Long)
 
-    // A note of a folder or a container deleted brings them back, holding that note alone: their
+    // A note of a folder, container, or space deleted brings them back, holding that note alone: their
     // other notes stay in the Corbeille. false for a note no longer in it
     @Transaction
     suspend fun restore(noteId: Long, restoredInstant: Long): Boolean {
         val note = trashedNote(noteId) ?: return false
         val folderId = note.folderId
-        val containerId = if (folderId != null) containerIdOfFolder(folderId) else note.containerId
+        val folder = folderId?.let { folderRow(it) }
+        val containerId = if (folderId != null) folder?.containerId else note.containerId
+        val spaceId = containerId?.let { spaceIdOfContainer(it) } ?: folder?.spaceId
+        spaceId?.let { restoreSpace(it, restoredInstant) }
         containerId?.let { restoreContainer(it, restoredInstant) }
         folderId?.let { restoreFolder(it, restoredInstant) }
         restoreNote(noteId, restoredInstant)

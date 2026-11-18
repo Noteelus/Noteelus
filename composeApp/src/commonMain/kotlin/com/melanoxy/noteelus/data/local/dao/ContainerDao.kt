@@ -20,13 +20,15 @@ interface ContainerDao {
     @Insert
     suspend fun insert(container: ContainerEntity): Long
 
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $CONTAINER_TABLE_NAME")
-    suspend fun nextPosition(): Int
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $CONTAINER_TABLE_NAME WHERE spaceId IS :spaceId")
+    suspend fun nextPosition(spaceId: Long?): Int
 
-    // A new container goes last among the containers
+    suspend fun nextPosition(): Int = nextPosition(null)
+
+    // A new container goes last among the containers of its Space
     @Transaction
     suspend fun insertLast(container: ContainerEntity): Long {
-        return insert(container.copy(position = nextPosition()))
+        return insert(container.copy(position = nextPosition(container.spaceId)))
     }
 
     // In their manual order, see NoteDao.getNotesAssociatedWithAFolderFlow

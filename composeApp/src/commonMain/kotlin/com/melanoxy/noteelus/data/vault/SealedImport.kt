@@ -68,7 +68,11 @@ class SealedPieceSource(val size: Long, val bytes: () -> ByteArray, val copyTo: 
 
 // The files directly in one folder of a zip, by name, and its own name for the lines that say
 // something of it before its index is read
-class SealedFolderSource(val displayName: String, val pieces: Map<String, SealedPieceSource>)
+class SealedFolderSource(
+    val displayName: String,
+    val pieces: Map<String, SealedPieceSource>,
+    val zipDirPath: String = "",
+)
 
 private const val SEALED_FORMAT = 1
 private const val INDEX_FILE = "index.json"
@@ -87,7 +91,7 @@ private class Folders(val uuids: List<String>, val notes: List<Pair<String, Stri
 
 // A refusal is a value, nothing thrown to a caller: the explorer's snackbar says it. Never throws
 // for a zip that is wrong, never opens a piece
-suspend fun ContainerVault.importSealedContainer(folder: SealedFolderSource): SealedImportOutcome {
+suspend fun ContainerVault.importSealedContainer(folder: SealedFolderSource, spaceId: Long? = null): SealedImportOutcome {
     var name = folder.displayName
     if (cipher == null || files == null) return SealedImportOutcome.Refused(name, SealedImportRefusal.Unavailable)
     try {
@@ -98,7 +102,7 @@ suspend fun ContainerVault.importSealedContainer(folder: SealedFolderSource): Se
         val checked = withContext(Dispatchers.Default) { checkFolder(folder, index) }
         if (isHereElsewhere(checked.folders)) return SealedImportOutcome.Refused(name, SealedImportRefusal.Clash)
         // Off the main thread: the files are inflated and written there, up to gigabytes (the check of K6)
-        return withContext(NonCancellable + Dispatchers.Default) { turns.withLock { write(folder, checked, name) } }
+        return withContext(NonCancellable + Dispatchers.Default) { turns.withLock { write(folder, checked, name, spaceId) } }
     } catch (refusal: Refuse) {
         return SealedImportOutcome.Refused(name, refusal.reason)
     } catch (e: CancellationException) {
@@ -240,7 +244,7 @@ private suspend fun ContainerVault.isHereElsewhere(folders: Folders): Boolean {
 // first, their mark on the disk before them (the container waits for them as after any sealed note
 // that comes: a note may name a plain file this device holds, and its only copy would be that one),
 // then one transaction; what was made is taken back when anything fails
-private suspend fun ContainerVault.write(folder: SealedFolderSource, checked: Checked, name: String): SealedImportOutcome {
+private suspend fun ContainerVault.write(folder: SealedFolderSource, checked: Checked, name: String, spaceId: Long? = null): SealedImportOutcome {
     val files = checkNotNull(files)
     val index = checked.index
     val uuid = index.uuid
@@ -268,7 +272,7 @@ private suspend fun ContainerVault.write(folder: SealedFolderSource, checked: Ch
             made += path
             copyFile(files, folder.pieces.getValue("$fileUuid$FILE_EXTENSION"), path)
         }
-        if (!insertRows(folder, checked, name)) {
+        if (!insertRows(folder, checked, name, spaceId)) {
             takeBack()
             return SealedImportOutcome.AlreadyHere(name)
         }
@@ -299,7 +303,7 @@ private fun copyFile(files: SealedFiles, piece: SealedPieceSource, path: Path) {
 }
 
 // false when a container of this uuid came meanwhile (Drive's pass): nothing was written
-private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checked: Checked, name: String): Boolean {
+private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checked: Checked, name: String, spaceId: Long? = null): Boolean {
     val index = checked.index
     val uuid = index.uuid
     val driveDao = database.driveDao()
@@ -311,7 +315,7 @@ private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checke
         val containerId = driveDao.insertContainer(
             ContainerEntity(
                 name = name, color = containerColorOf(index.color), uuid = uuid, isEncrypted = true,
-                position = driveDao.nextContainerPosition(), updatedInstant = now, creationInstant = now,
+                position = driveDao.nextContainerPosition(spaceId), spaceId = spaceId, updatedInstant = now, creationInstant = now,
             )
         )
         dao.upsertKey(ContainerKeyEntity(uuid, checked.keyFile))

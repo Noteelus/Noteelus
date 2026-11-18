@@ -17,13 +17,19 @@ interface FolderDao {
     @Upsert // update or insert
     suspend fun upsert(folderEntity : FolderEntity) : Long
 
-    // See NoteDao.insertLast. Among the folders of its level: the root, or one container
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId IS :containerId")
-    suspend fun nextPosition(containerId: Long?): Int
+    // See NoteDao.insertLast. Among the folders of its level: the Space root, or one container
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId = :containerId")
+    suspend fun nextPositionInContainer(containerId: Long): Int
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId IS NULL AND spaceId IS :spaceId")
+    suspend fun nextPositionAtSpaceRoot(spaceId: Long?): Int
+
+    suspend fun nextPosition(containerId: Long?, spaceId: Long? = null): Int =
+        if (containerId != null) nextPositionInContainer(containerId) else nextPositionAtSpaceRoot(spaceId)
 
     @Transaction
     suspend fun insertLast(folderEntity: FolderEntity): Long {
-        return upsert(folderEntity.copy(position = nextPosition(folderEntity.containerId)))
+        return upsert(folderEntity.copy(position = nextPosition(folderEntity.containerId, folderEntity.spaceId)))
     }
 
     // Those of every level, each level in its manual order, see NoteDao.getNotesAssociatedWithAFolderFlow
