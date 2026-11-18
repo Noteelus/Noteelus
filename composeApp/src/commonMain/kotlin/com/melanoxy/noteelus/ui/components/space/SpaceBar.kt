@@ -233,25 +233,29 @@ fun ExplorerSpaceHeader(
             modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpaceDotAndNumber(number = spaceIndex + 1, color = resolvedColor, isActive = true)
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = space.name,
-                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            space.driveAccountEmail?.let { email ->
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SpaceDotAndNumber(number = spaceIndex + 1, color = resolvedColor, isActive = true)
+                Spacer(Modifier.width(7.dp))
                 Text(
-                    text = " · $email",
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                    text = space.name,
+                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
                 )
+                space.driveAccountEmail?.let { email ->
+                    Text(
+                        text = " · $email",
+                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
             Box {
                 NoteeIconButton(
                     icon = ActionbarIconPack.Dots,

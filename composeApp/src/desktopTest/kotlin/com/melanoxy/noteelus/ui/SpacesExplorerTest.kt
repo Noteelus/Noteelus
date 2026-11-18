@@ -33,6 +33,7 @@ import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_space_menu
 import noteelus.composeapp.generated.resources.a11y_space_switcher
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
@@ -118,6 +119,7 @@ class SpacesExplorerTest {
 
         var observedAccent = accentColorOf(AccentColor.Coral)
         val switcherLabel = getString(Res.string.a11y_space_switcher)
+        val spaceMenuLabel = getString(Res.string.a11y_space_menu)
         val scene = TestScene(width = 420, height = 760, density = 1f) {
             val spacesTree by viewModel.actionBarUiState.spacesTreeStateFlow.collectAsState()
             val accent = spacesTree.activeBranch()?.space?.accentColor ?: AccentColor.Coral
@@ -135,6 +137,8 @@ class SpacesExplorerTest {
                 scene.texts.any { it.first == "Personal" } && scene.texts.any { it.first == "Inbox" }
             }
             assertEquals(accentColorOf(AccentColor.Coral), observedAccent)
+            val space1Dots = checkNotNull(scene.boundsOf(described(spaceMenuLabel)))
+            assertTrue(space1Dots.right >= 348f, "Expected header menu dots at right edge of 360dp explorer, got $space1Dots")
 
             // Switch to Space 2 ("Work") -> header updates with email and theme accent turns Blue
             app.ui { viewModel.onActionClick(ActionBarAction.SelectSpace(s2)) }
@@ -145,6 +149,8 @@ class SpacesExplorerTest {
                     scene.texts.any { it.first == "Roadmap" } &&
                     observedAccent == accentColorOf(AccentColor.Blue)
             }
+            val space2Dots = checkNotNull(scene.boundsOf(described(spaceMenuLabel)))
+            assertTrue(space2Dots.right >= 348f, "Expected header menu dots with email at right edge of 360dp explorer, got $space2Dots")
 
             // SelectSpaceAndOpenNote jumps across Spaces directly to n1 ("Tax Receipt")
             app.ui { viewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(s1, n1)) }
