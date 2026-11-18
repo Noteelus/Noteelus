@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.noteeTab
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -39,6 +40,7 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 
@@ -56,7 +58,12 @@ fun AdditionalTabOptionContent(
 
 
     var iconIsClicked by remember { mutableStateOf(isMinimal) } // todo remember saveable ?
+    var previousIsMinimal by remember { mutableStateOf(isMinimal) }
     // The setting, or the Réglages that open, change the layout without this button
+    if (isMinimal != previousIsMinimal) {
+        previousIsMinimal = isMinimal
+        iconIsClicked = isMinimal
+    }
     LaunchedEffect(isMinimal) { iconIsClicked = isMinimal }
 
     Row(
@@ -101,18 +108,22 @@ fun AdditionalTabOptionContent(
 
         if(platformIsDesktop()){
 
+            val interactionSource = remember { MutableInteractionSource() }
             // The bars' icon button around the animation, which takes the click itself
             NoteeIconButtonBox(
                 onClick = null,
                 size = DefaultBarSize,
                 tooltip = if (isMinimal) Res.string.tab_bar_to_advanced else Res.string.tab_bar_to_minimal,
+                interactionSource = interactionSource,
             ) {
                 AnimatedIcon(
                     animatedIconAnimation = AnimatedIconAnimation.MAXIMIZE_MINIMIZE,
-                    iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    iconColor = Notee.colors.textMuted,
+                    activeIconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     animationType = AnimationType.CLICK,
                     withReverseAnimation = true,
-                    active = isMinimal,
+                    active = iconIsClicked,
+                    interactionSource = interactionSource,
                     modifier = Modifier.size(IconSize),
                     onClick = {
                         iconIsClicked = !iconIsClicked

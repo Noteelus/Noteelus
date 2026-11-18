@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_icon_maximize_minimize
 import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.tab_bar_next_note
 import noteelus.composeapp.generated.resources.tab_bar_previous_note
@@ -146,4 +147,92 @@ class TabBarButtonsTest {
 
     @Test
     fun theNewNoteButtonInTheDarkTheme() = checkTheNewNoteButton(ThemeMode.Dark, darkNoteeColors(DarkBackground.Graphite))
+
+    @Test
+    fun theMaximizeIconIsGreyAtRestAndBlackOnHoverAndWhileAnimating() {
+        actions.clear()
+        val maximizeLabel = runBlocking { getString(Res.string.a11y_icon_maximize_minimize) }
+        val scene = scene(ThemeMode.Light)
+        try {
+            fun isMaximize(node: SemanticsNode) =
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(maximizeLabel) == true
+
+            waitFor("the maximize icon is there") {
+                scene.renderFrame()
+                scene.boundsOf(::isMaximize)?.isEmpty == false
+            }
+            val bounds = scene.boundsOf(::isMaximize)!!
+
+            fun darkestLuminance(): Float {
+                var minLum = 1f
+                for (y in bounds.top.toInt()..bounds.bottom.toInt()) {
+                    for (x in bounds.left.toInt()..bounds.right.toInt()) {
+                        val c = scene.colorAt(x, y)
+                        val lum = (c.red + c.green + c.blue) / 3f
+                        if (lum < minLum) minLum = lum
+                    }
+                }
+                return minLum
+            }
+
+            fun isDrawnInGrey() = darkestLuminance() in 0.35f..0.75f
+            fun isDrawnInBlack() = darkestLuminance() < 0.2f
+
+            // Wait for the Lottie composition to load and draw the icon at rest (in grey: textMuted ~ 0.49)
+            waitFor("the maximize icon is drawn in grey at rest") {
+                scene.renderFrame()
+                isDrawnInGrey()
+            }
+
+            // Hovering over the icon turns it black (EternalDark ~ 0.055)
+            scene.hoverAt(bounds.center.x, bounds.center.y)
+            waitFor("the maximize icon turns black on hover") {
+                scene.renderFrame()
+                isDrawnInBlack()
+            }
+
+            // Leaving without clicking returns it to grey
+            scene.hoverAt(10f, bounds.center.y)
+            waitFor("the maximize icon returns to grey when unhovered") {
+                scene.renderFrame()
+                isDrawnInGrey()
+            }
+
+            // Clicking the icon (even after moving the pointer away) turns it black while it animates
+            scene.clickOn(::isMaximize)
+            scene.hoverAt(10f, bounds.center.y)
+            scene.clockMillis += 10
+            scene.renderFrame()
+            assertTrue(isDrawnInBlack(), "while animating the maximize icon should be black, darkest luminance was ${darkestLuminance()}")
+
+            // Once the animation finishes and the pointer is away, it returns to grey
+            waitFor("the maximize icon returns to grey after finishing its animation") {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                isDrawnInGrey()
+            }
+
+            // Clicking again (reverse animation) also turns it black while animating and returns to grey at rest
+            scene.clickOn(::isMaximize)
+            scene.hoverAt(10f, bounds.center.y)
+            scene.clockMillis += 10
+            scene.renderFrame()
+            assertTrue(isDrawnInBlack(), "while reverse-animating the maximize icon should be black, darkest luminance was ${darkestLuminance()}")
+
+            waitFor("the maximize icon returns to grey after finishing its reverse animation") {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                isDrawnInGrey()
+            }
+            assertEquals(
+                listOf<AdditionalTabAction>(
+                    AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked,
+                    AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked,
+                ),
+                actions,
+            )
+        } finally {
+            scene.close()
+        }
+    }
 }
