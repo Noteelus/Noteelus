@@ -111,8 +111,12 @@ class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
         return id
     }
 
-    override suspend fun nextPosition(containerId: Long?): Int =
+    override suspend fun nextPositionInContainer(containerId: Long): Int =
         folders.filter { it.containerId == containerId }.maxOfOrNull { it.position + 1 } ?: 0
+
+    override suspend fun nextPositionAtSpaceRoot(spaceId: Long?): Int =
+        folders.filter { it.containerId == null && (spaceId == null || it.spaceId == spaceId || it.spaceId == null) }
+            .maxOfOrNull { it.position + 1 } ?: 0
 
     // The sessions tested here hold no container: none is ever live
     override suspend fun isContainerLive(containerId: Long): Boolean = false

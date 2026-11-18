@@ -1,0 +1,121 @@
+package com.melanoxy.noteelus.data.local.database
+
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
+import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
+
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        // 1. Create Space table and insert default Space 1 preserving all existing v10 data.
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `space` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `accentColor` TEXT, `driveAccountEmail` TEXT, `lastOpenNoteId` INTEGER, `position` INTEGER NOT NULL DEFAULT 0, `uuid` TEXT NOT NULL, `creationInstant` INTEGER NOT NULL, `updatedInstant` INTEGER NOT NULL, `deletedAt` INTEGER)"
+        )
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_space_uuid` ON `space` (`uuid`)")
+
+        val isEnglish = connection.prepare("SELECT language FROM `userPreferences` ORDER BY id LIMIT 1").use { st ->
+            if (st.step()) st.getText(0) == "English" else false
+        }
+        val defaultSpaceName = if (isEnglish) "Personal" else "Personnel"
+        connection.execSQL(
+            "INSERT INTO `space` (`id`, `name`, `accentColor`, `driveAccountEmail`, `lastOpenNoteId`, `position`, `uuid`, `creationInstant`, `updatedInstant`, `deletedAt`) " +
+                "VALUES (1, '$defaultSpaceName', NULL, NULL, NULL, 0, '$DEFAULT_SPACE_UUID', 0, 0, NULL)"
+        )
+
+        // 2. Attach existing containers and root folders to Space 1 without dropping tables (preserving sealed triggers).
+        connection.execSQL(
+            "ALTER TABLE `container` ADD COLUMN `spaceId` INTEGER REFERENCES `space`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_container_spaceId` ON `container` (`spaceId`)")
+        connection.execSQL("UPDATE `container` SET `spaceId` = 1 WHERE `spaceId` IS NULL")
+
+        connection.execSQL(
+            "ALTER TABLE `folder` ADD COLUMN `spaceId` INTEGER REFERENCES `space`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE"
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_folder_spaceId` ON `folder` (`spaceId`)")
+        connection.execSQL("UPDATE `folder` SET `spaceId` = 1 WHERE `containerId` IS NULL AND `spaceId` IS NULL")
+
+        // 3. Migrate Drive sync tables to composite (accountKey, ...) primary keys and multi-account roots.
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `spaceSync` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `position` INTEGER NOT NULL DEFAULT 0, `deleted` INTEGER NOT NULL, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))"
+        )
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `driveAccountRoot` (`accountKey` TEXT NOT NULL, `rootFolderId` TEXT NOT NULL, PRIMARY KEY(`accountKey`))"
+        )
+        connection.execSQL(
+            "INSERT OR REPLACE INTO `driveAccountRoot` (`accountKey`, `rootFolderId`) SELECT '', `rootFolderId` FROM `driveState` WHERE `id` = 1"
+        )
+        connection.execSQL("DROP TABLE IF EXISTS `driveState`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `noteSync_new` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `revision` TEXT NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `folderUuid` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `version` TEXT NOT NULL, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `noteSync_new` (`uuid`, `fileId`, `revision`, `title`, `content`, `folderUuid`, `deleted`, `version`, `accountKey`) " +
+                "SELECT `uuid`, `fileId`, `revision`, `title`, `content`, `folderUuid`, `deleted`, `version`, '' FROM `noteSync`"
+        )
+        connection.execSQL("DROP TABLE `noteSync`")
+        connection.execSQL("ALTER TABLE `noteSync_new` RENAME TO `noteSync`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `folderSync_new` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `containerUuid` TEXT, `spaceUuid` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `folderSync_new` (`uuid`, `fileId`, `name`, `deleted`, `containerUuid`, `spaceUuid`, `accountKey`) " +
+                "SELECT `uuid`, `fileId`, `name`, `deleted`, `containerUuid`, CASE WHEN `containerUuid` IS NULL THEN '$DEFAULT_SPACE_UUID' ELSE NULL END, '' FROM `folderSync`"
+        )
+        connection.execSQL("DROP TABLE `folderSync`")
+        connection.execSQL("ALTER TABLE `folderSync_new` RENAME TO `folderSync`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `containerSync_new` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `spaceUuid` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `uuid`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `containerSync_new` (`uuid`, `fileId`, `name`, `color`, `deleted`, `spaceUuid`, `accountKey`) " +
+                "SELECT `uuid`, `fileId`, `name`, `color`, `deleted`, '$DEFAULT_SPACE_UUID', '' FROM `containerSync`"
+        )
+        connection.execSQL("DROP TABLE `containerSync`")
+        connection.execSQL("ALTER TABLE `containerSync_new` RENAME TO `containerSync`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `driveConflict_new` (`noteUuid` TEXT NOT NULL, `localTitle` TEXT NOT NULL, `localText` TEXT NOT NULL, `localDeleted` INTEGER NOT NULL, `localMillis` INTEGER NOT NULL, `driveFileId` TEXT, `driveRevision` TEXT NOT NULL, `driveTitle` TEXT NOT NULL, `driveText` TEXT NOT NULL, `driveFolderUuid` TEXT NOT NULL, `driveDeleted` INTEGER NOT NULL, `driveMillis` INTEGER, `mergingByHand` INTEGER NOT NULL, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `noteUuid`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `driveConflict_new` (`noteUuid`, `localTitle`, `localText`, `localDeleted`, `localMillis`, `driveFileId`, `driveRevision`, `driveTitle`, `driveText`, `driveFolderUuid`, `driveDeleted`, `driveMillis`, `mergingByHand`, `accountKey`) " +
+                "SELECT `noteUuid`, `localTitle`, `localText`, `localDeleted`, `localMillis`, `driveFileId`, `driveRevision`, `driveTitle`, `driveText`, `driveFolderUuid`, `driveDeleted`, `driveMillis`, `mergingByHand`, '' FROM `driveConflict`"
+        )
+        connection.execSQL("DROP TABLE `driveConflict`")
+        connection.execSQL("ALTER TABLE `driveConflict_new` RENAME TO `driveConflict`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sealedSync_new` (`uuid` TEXT NOT NULL, `kind` TEXT NOT NULL, `containerUuid` TEXT NOT NULL, `parentUuid` TEXT, `fileId` TEXT, `revision` TEXT, `bytesSha256` TEXT, `deleted` INTEGER NOT NULL, `isOldPlainFile` INTEGER NOT NULL, `name` TEXT, `color` TEXT, `plainVersion` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `kind`, `uuid`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `sealedSync_new` (`uuid`, `kind`, `containerUuid`, `parentUuid`, `fileId`, `revision`, `bytesSha256`, `deleted`, `isOldPlainFile`, `name`, `color`, `plainVersion`, `accountKey`) " +
+                "SELECT `uuid`, `kind`, `containerUuid`, `parentUuid`, `fileId`, `revision`, `bytesSha256`, `deleted`, `isOldPlainFile`, `name`, `color`, `plainVersion`, '' FROM `sealedSync`"
+        )
+        connection.execSQL("DROP TABLE `sealedSync`")
+        connection.execSQL("ALTER TABLE `sealedSync_new` RENAME TO `sealedSync`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sealedConflict_new` (`noteUuid` TEXT NOT NULL, `containerUuid` TEXT NOT NULL, `driveFileId` TEXT, `driveRevision` TEXT, `driveSha256` TEXT, `driveParentUuid` TEXT, `driveDeleted` INTEGER NOT NULL, `theirHead` BLOB NOT NULL, `theirBody` BLOB NOT NULL, `theirParentUuid` TEXT, `theirDeleted` INTEGER NOT NULL, `mergingByHand` INTEGER NOT NULL DEFAULT 0, `plainBase` INTEGER NOT NULL DEFAULT 0, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `noteUuid`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `sealedConflict_new` (`noteUuid`, `containerUuid`, `driveFileId`, `driveRevision`, `driveSha256`, `driveParentUuid`, `driveDeleted`, `theirHead`, `theirBody`, `theirParentUuid`, `theirDeleted`, `mergingByHand`, `plainBase`, `accountKey`) " +
+                "SELECT `noteUuid`, `containerUuid`, `driveFileId`, `driveRevision`, `driveSha256`, `driveParentUuid`, `driveDeleted`, `theirHead`, `theirBody`, `theirParentUuid`, `theirDeleted`, `mergingByHand`, `plainBase`, '' FROM `sealedConflict`"
+        )
+        connection.execSQL("DROP TABLE `sealedConflict`")
+        connection.execSQL("ALTER TABLE `sealedConflict_new` RENAME TO `sealedConflict`")
+
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `driveDeleteForGood_new` (`fileId` TEXT NOT NULL, `containerUuid` TEXT, `uuid` TEXT, `kind` TEXT, `revision` TEXT, `bytesSha256` TEXT, `plainVersion` TEXT, `accountKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`accountKey`, `fileId`))"
+        )
+        connection.execSQL(
+            "INSERT INTO `driveDeleteForGood_new` (`fileId`, `containerUuid`, `uuid`, `kind`, `revision`, `bytesSha256`, `plainVersion`, `accountKey`) " +
+                "SELECT `fileId`, `containerUuid`, `uuid`, `kind`, `revision`, `bytesSha256`, `plainVersion`, '' FROM `driveDeleteForGood`"
+        )
+        connection.execSQL("DROP TABLE `driveDeleteForGood`")
+        connection.execSQL("ALTER TABLE `driveDeleteForGood_new` RENAME TO `driveDeleteForGood`")
+    }
+}

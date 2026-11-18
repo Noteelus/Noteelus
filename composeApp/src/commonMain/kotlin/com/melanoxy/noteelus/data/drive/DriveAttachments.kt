@@ -69,6 +69,7 @@ internal class DriveAttachments(
     // A crossing of the border made elsewhere waits here (a key, a place): a note this device still
     // holds sealed may be plain on another device, which names the plain copy
     private val crossingsWait: () -> Boolean = { false },
+    private val onForgetGone: suspend (Set<String>) -> Unit = { storage.forgetFilesGone(it) },
 ) {
 
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
@@ -268,7 +269,7 @@ internal class DriveAttachments(
                 if (stored.lowercase() in toDelete) drive.trash(copy.id)
             }
         }
-        storage.forgetFilesGone(gone)
+        onForgetGone(gone)
     }
 
     // The copies of these names in Drive's Corbeille, taken out of it: the oldest of each

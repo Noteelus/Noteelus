@@ -18,10 +18,21 @@ sealed interface DriveAccount {
     data class MustReconnect(val email: String) : DriveAccount
 }
 
+data class SecondaryDriveAccount(
+    val email: String,
+    val account: DriveAccount,
+)
+
+private val EmptySecondaryAccounts = MutableStateFlow<List<SecondaryDriveAccount>>(emptyList())
+
 // The sign-in, one per platform. Sync only asks it for a token; the screens show account and call
 // signIn and signOut
 interface DriveAuth {
     val account: StateFlow<DriveAccount>
+
+    // Secondary Google accounts linked to specific Spaces, empty when none.
+    val secondaryAccounts: StateFlow<List<SecondaryDriveAccount>>
+        get() = EmptySecondaryAccounts
 
     // A token for Drive's drive.file scope, or null when there is none to have: not signed in, or
     // must reconnect. No network to get one throws DriveException.Offline, so that sync waits instead
@@ -33,8 +44,17 @@ interface DriveAuth {
     // returns once it is over, account telling how it went
     suspend fun signIn()
 
+    // Signs in an additional Google account for secondary Spaces; returns its email or null if cancelled.
+    suspend fun signInSecondary(): String? = null
+
+    // Returns a DriveAuth view bound to an already-connected secondary email (case-insensitive).
+    fun authForSecondary(email: String): DriveAuth? = null
+
     // Forgets the account on this device. The notes stay, here and on Drive
     suspend fun signOut()
+
+    // Signs out one secondary account on this device.
+    suspend fun signOutSecondary(email: String) {}
 
     // At launch, with no account connected: one that already authorised Noteelus connects again
     // without any screen (quietlyConnectedAccount). Nothing where the sign-in keeps its own token

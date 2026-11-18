@@ -1,0 +1,637 @@
+package com.melanoxy.noteelus.ui.components.space
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
+import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.accentColorOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_space_menu
+import noteelus.composeapp.generated.resources.a11y_space_new
+import noteelus.composeapp.generated.resources.a11y_space_switch
+import noteelus.composeapp.generated.resources.a11y_space_switcher
+import noteelus.composeapp.generated.resources.settings_accent_blue
+import noteelus.composeapp.generated.resources.settings_accent_coral
+import noteelus.composeapp.generated.resources.settings_accent_gold
+import noteelus.composeapp.generated.resources.settings_accent_green
+import noteelus.composeapp.generated.resources.settings_accent_violet
+import noteelus.composeapp.generated.resources.space_accent_color
+import noteelus.composeapp.generated.resources.space_accent_default
+import noteelus.composeapp.generated.resources.space_delete
+import noteelus.composeapp.generated.resources.space_download_zip
+import noteelus.composeapp.generated.resources.space_drive_account
+import noteelus.composeapp.generated.resources.space_drive_add_account
+import noteelus.composeapp.generated.resources.space_drive_primary
+import noteelus.composeapp.generated.resources.space_drive_primary_with_email
+import noteelus.composeapp.generated.resources.space_name_hint
+import noteelus.composeapp.generated.resources.space_new
+import noteelus.composeapp.generated.resources.space_rename
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+// Visual indicator matching Noteelus's subtle DA: 5.5.dp color dot + Inter numeral, no boxy fill.
+@Composable
+fun SpaceDotAndNumber(
+    number: Int,
+    color: Color,
+    isActive: Boolean,
+    textColor: Color = if (isActive) Notee.colors.text else Notee.colors.textMuted,
+    dotSizeDp: Float = 5.5f,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(dotSizeDp.dp).clip(CircleShape).background(color))
+        Text(
+            text = number.toString(),
+            style = NoteeStyle().copy(
+                fontFamily = NoteeFontFamily(),
+                fontSize = 12.sp,
+                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                color = textColor,
+            ),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+fun accentSwatches(): List<Pair<Color, String>> = AccentColor.entries.map { color ->
+    accentColorOf(color) to stringResource(
+        when (color) {
+            AccentColor.Coral -> Res.string.settings_accent_coral
+            AccentColor.Blue -> Res.string.settings_accent_blue
+            AccentColor.Green -> Res.string.settings_accent_green
+            AccentColor.Violet -> Res.string.settings_accent_violet
+            AccentColor.Gold -> Res.string.settings_accent_gold
+        }
+    )
+}
+
+@Composable
+fun spaceMenuEntries(
+    space: SpaceEntity,
+    canDelete: Boolean,
+    primaryDriveEmail: String?,
+    secondaryDriveEmails: List<String>,
+    onRename: () -> Unit,
+    onSetAccentColor: (AccentColor?) -> Unit,
+    onSetDriveAccount: (String?) -> Unit,
+    onAddSecondaryDriveAccount: () -> Unit,
+    onDownloadZip: () -> Unit,
+    onDelete: () -> Unit,
+): List<NoteeMenuEntry> {
+    val swatches = accentSwatches()
+    val defaultAccentLabel = stringResource(Res.string.space_accent_default) + if (space.accentColor == null) "  ✓" else ""
+    val primaryLabel = (if (primaryDriveEmail != null) {
+        stringResource(Res.string.space_drive_primary_with_email, primaryDriveEmail)
+    } else {
+        stringResource(Res.string.space_drive_primary)
+    }) + if (space.driveAccountEmail == null) "  ✓" else ""
+    val driveEntries = buildList {
+        add(NoteeMenuEntry.Action(label = primaryLabel, onClick = { onSetDriveAccount(null) }))
+        secondaryDriveEmails.forEach { email ->
+            val selected = space.driveAccountEmail.equals(email, ignoreCase = true)
+            add(NoteeMenuEntry.Action(label = email + if (selected) "  ✓" else "", onClick = { onSetDriveAccount(email) }))
+        }
+        add(NoteeMenuEntry.Divider)
+        add(NoteeMenuEntry.Action(label = stringResource(Res.string.space_drive_add_account), icon = ActionbarIconPack.Plus, onClick = onAddSecondaryDriveAccount))
+    }
+    return listOf(
+        NoteeMenuEntry.Action(stringResource(Res.string.space_rename), ActionbarIconPack.Pencil, onClick = onRename),
+        NoteeMenuEntry.SubMenu(
+            label = stringResource(Res.string.space_accent_color),
+            icon = ActionbarIconPack.Palette,
+            entries = listOf(
+                NoteeMenuEntry.Action(defaultAccentLabel, onClick = { onSetAccentColor(null) }),
+                NoteeMenuEntry.Swatches(
+                    swatches = swatches,
+                    selectedIndex = space.accentColor?.let { AccentColor.entries.indexOf(it) },
+                    onSelect = { onSetAccentColor(AccentColor.entries[it]) },
+                ),
+            ),
+        ),
+        NoteeMenuEntry.SubMenu(
+            label = stringResource(Res.string.space_drive_account),
+            icon = NoteeIconPack.HardDrive,
+            entries = driveEntries,
+        ),
+        NoteeMenuEntry.Action(stringResource(Res.string.space_download_zip), ActionbarIconPack.FileDownload, onClick = onDownloadZip),
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.space_delete),
+            icon = ActionbarIconPack.Trash,
+            isDestructive = true,
+            isEnabled = canDelete,
+            onClick = onDelete,
+        ),
+    )
+}
+
+@Composable
+fun ExplorerSpaceHeader(
+    space: SpaceEntity,
+    spaceIndex: Int,
+    defaultAccent: AccentColor,
+    canDelete: Boolean,
+    primaryDriveEmail: String?,
+    secondaryDriveEmails: List<String>,
+    onRename: () -> Unit,
+    onSetAccentColor: (AccentColor?) -> Unit,
+    onSetDriveAccount: (String?) -> Unit,
+    onAddSecondaryDriveAccount: () -> Unit,
+    onDownloadZip: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpaceDotAndNumber(number = spaceIndex + 1, color = resolvedColor, isActive = true)
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = space.name,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            space.driveAccountEmail?.let { email ->
+                Text(
+                    text = " · $email",
+                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Box {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Dots,
+                    onClick = { menuOpen = true },
+                    tooltip = Res.string.a11y_space_menu,
+                    size = 24.dp,
+                    iconSize = 14.dp,
+                    tint = Notee.colors.icon,
+                )
+                NoteeMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    entries = spaceMenuEntries(
+                        space = space,
+                        canDelete = canDelete,
+                        primaryDriveEmail = primaryDriveEmail,
+                        secondaryDriveEmails = secondaryDriveEmails,
+                        onRename = onRename,
+                        onSetAccentColor = onSetAccentColor,
+                        onSetDriveAccount = onSetDriveAccount,
+                        onAddSecondaryDriveAccount = onAddSecondaryDriveAccount,
+                        onDownloadZip = onDownloadZip,
+                        onDelete = onDelete,
+                    ),
+                )
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ExplorerSpaceStrip(
+    spaces: List<SpaceEntity>,
+    activeSpaceId: Long?,
+    defaultAccent: AccentColor,
+    matchingSpaceIds: Set<Long> = emptySet(),
+    isFiltered: Boolean = false,
+    isTouch: Boolean = false,
+    explorerDrag: ExplorerDrag? = null,
+    primaryDriveEmail: String? = null,
+    secondaryDriveEmails: List<String> = emptyList(),
+    onSelectSpace: (Long) -> Unit,
+    onCreateSpace: () -> Unit,
+    onReorderSpaces: (List<Long>) -> Unit,
+    onRenameSpace: (Long) -> Unit,
+    onSetAccentColor: (Long, AccentColor?) -> Unit,
+    onSetDriveAccount: (Long, String?) -> Unit,
+    onAddSecondaryDriveAccount: (Long) -> Unit,
+    onDownloadSpaceZip: (Long) -> Unit,
+    onDeleteSpace: (Long) -> Unit,
+) {
+    val pillBounds = remember { mutableStateMapOf<Long, Rect>() }
+    val latestSpaces by rememberUpdatedState(spaces)
+    var draggingSpaceId by remember { mutableStateOf<Long?>(null) }
+    var dragDeltaX by remember { mutableFloatStateOf(0f) }
+    var menuForSpaceId by remember { mutableStateOf<Long?>(null) }
+    var menuOffset by remember { mutableStateOf<Offset?>(null) }
+
+    val pillHeight = if (isTouch) 44.dp else 26.dp
+    val pillMinWidth = if (isTouch) 44.dp else 28.dp
+
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            spaces.forEachIndexed { index, space ->
+                val isActive = space.id == activeSpaceId
+                val isDropTarget = explorerDrag?.targetSpaceId == space.id
+                val hasFilterMatch = isFiltered && space.id in matchingSpaceIds
+                val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
+                val interactionSource = remember { MutableInteractionSource() }
+                val hovered by interactionSource.collectIsHoveredAsState()
+                val bg by animateColorAsState(
+                    targetValue = when {
+                        isDropTarget -> Notee.colors.menuLit
+                        isActive -> Notee.colors.menuLit
+                        hovered -> Notee.colors.menuLit.copy(alpha = 0.5f)
+                        else -> Color.Transparent
+                    },
+                    animationSpec = tween(110),
+                )
+                val switchLabel = stringResource(Res.string.a11y_space_switch, space.name)
+
+                DisposableEffect(space.id, explorerDrag) {
+                    onDispose {
+                        pillBounds.remove(space.id)
+                        explorerDrag?.spacePills?.remove(space.id)
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            if (draggingSpaceId == space.id) IntOffset(dragDeltaX.roundToInt(), 0) else IntOffset.Zero
+                        }
+                        .onGloballyPositioned { coords ->
+                            pillBounds[space.id] = coords.boundsInRoot()
+                            explorerDrag?.spacePills?.set(space.id, coords)
+                        }
+                        .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
+                        .height(pillHeight)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(bg)
+                        .then(
+                            if (isDropTarget) Modifier.border(0.75.dp, resolvedColor, RoundedCornerShape(6.dp))
+                            else Modifier
+                        )
+                        .hoverable(interactionSource)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics {
+                            contentDescription = switchLabel
+                            selected = isActive
+                            role = Role.Tab
+                        }
+                        .pointerInput(space.id) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        val change = event.changes.firstOrNull()
+                                        menuOffset = change?.position
+                                        menuForSpaceId = space.id
+                                    }
+                                }
+                            }
+                        }
+                        .then(
+                            if (spaces.size >= 2) {
+                                Modifier.pointerInput(space.id) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = {
+                                            draggingSpaceId = space.id
+                                            dragDeltaX = 0f
+                                        },
+                                        onDragEnd = {
+                                            val current = latestSpaces
+                                            val fromIdx = current.indexOfFirst { it.id == space.id }
+                                            val draggedBounds = pillBounds[space.id]
+                                            if (fromIdx >= 0 && draggedBounds != null) {
+                                                val center = draggedBounds.center.x + dragDeltaX
+                                                val targetIdx = current.indexOfFirst { candidate ->
+                                                    val b = pillBounds[candidate.id]
+                                                    b != null && center in b.left..b.right
+                                                }
+                                                if (targetIdx >= 0 && targetIdx != fromIdx) {
+                                                    val reordered = current.toMutableList()
+                                                    val item = reordered.removeAt(fromIdx)
+                                                    reordered.add(targetIdx, item)
+                                                    onReorderSpaces(reordered.map { it.id })
+                                                }
+                                            }
+                                            draggingSpaceId = null
+                                            dragDeltaX = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggingSpaceId = null
+                                            dragDeltaX = 0f
+                                        },
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragDeltaX += dragAmount
+                                        },
+                                    )
+                                }
+                            } else Modifier
+                        )
+                        .combinedClickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onSelectSpace(space.id) },
+                            onLongClick = {
+                                menuOffset = null
+                                menuForSpaceId = space.id
+                            },
+                        )
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        SpaceDotAndNumber(
+                            number = index + 1,
+                            color = resolvedColor,
+                            isActive = isActive,
+                            dotSizeDp = 5f,
+                        )
+                        if (hasFilterMatch) {
+                            Spacer(Modifier.height(1.5.dp))
+                            Box(Modifier.size(3.5.dp).clip(CircleShape).background(Notee.colors.accent))
+                        }
+                    }
+
+                    NoteeMenu(
+                        expanded = menuForSpaceId == space.id,
+                        onDismissRequest = { menuForSpaceId = null },
+                        entries = spaceMenuEntries(
+                            space = space,
+                            canDelete = spaces.size > 1,
+                            primaryDriveEmail = primaryDriveEmail,
+                            secondaryDriveEmails = secondaryDriveEmails,
+                            onRename = { onRenameSpace(space.id) },
+                            onSetAccentColor = { onSetAccentColor(space.id, it) },
+                            onSetDriveAccount = { onSetDriveAccount(space.id, it) },
+                            onAddSecondaryDriveAccount = { onAddSecondaryDriveAccount(space.id) },
+                            onDownloadZip = { onDownloadSpaceZip(space.id) },
+                            onDelete = { onDeleteSpace(space.id) },
+                        ),
+                        at = menuOffset,
+                    )
+                }
+            }
+
+            // New Space button (+), matching icon button subtlety with transparent rest background
+            val addInteraction = remember { MutableInteractionSource() }
+            val addHovered by addInteraction.collectIsHoveredAsState()
+            val addBg by animateColorAsState(
+                targetValue = if (addHovered) Notee.colors.menuLit.copy(alpha = 0.5f) else Color.Transparent,
+                animationSpec = tween(110),
+            )
+            val addLabel = stringResource(Res.string.a11y_space_new)
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = pillHeight, minHeight = pillHeight)
+                    .height(pillHeight)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(addBg)
+                    .hoverable(addInteraction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = addInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onCreateSpace,
+                    )
+                    .semantics { contentDescription = addLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Plus,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = Notee.colors.textMuted,
+                )
+            }
+        }
+    }
+}
+
+// Shown on Desktop collapsed ActionBar rail right above Fichiers ONLY when >= 2 Spaces exist.
+@Composable
+fun CollapsedRailSpaceCard(
+    spaces: List<SpaceEntity>,
+    activeSpaceId: Long?,
+    defaultAccent: AccentColor,
+    onSelectSpace: (Long) -> Unit,
+    onCreateSpace: () -> Unit,
+) {
+    if (spaces.size < 2) return
+    val activeIndex = spaces.indexOfFirst { it.id == activeSpaceId }.takeIf { it >= 0 } ?: 0
+    val activeSpace = spaces[activeIndex]
+    val activeDotColor = accentColorOf(activeSpace.accentColor ?: defaultAccent)
+    var switcherOpen by remember { mutableStateOf(false) }
+    val card = RoundedCornerShape(9.dp)
+    val label = stringResource(Res.string.a11y_space_switcher)
+
+    Column(
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .background(Notee.colors.cardBg, card)
+            .border(0.5.dp, Notee.colors.border, card)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            NoteeIconButtonBox(
+                onClick = { switcherOpen = true },
+                size = 30.dp,
+                label = label,
+                tooltip = Res.string.a11y_space_switcher,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = (activeIndex + 1).toString(),
+                        style = NoteeStyle().copy(
+                            fontFamily = NoteeFontFamily(),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.icon,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Box(Modifier.size(4.5.dp).clip(CircleShape).background(activeDotColor))
+                }
+            }
+            NoteeMenu(
+                expanded = switcherOpen,
+                onDismissRequest = { switcherOpen = false },
+                entries = buildList {
+                    spaces.forEachIndexed { idx, space ->
+                        val isCurrent = space.id == activeSpace.id
+                        val suffix = buildString {
+                            space.driveAccountEmail?.let { append(" · ").append(it) }
+                            if (isCurrent) append("  ✓")
+                        }
+                        add(
+                            NoteeMenuEntry.Action(
+                                label = "${idx + 1}  ${space.name}$suffix",
+                                onClick = { onSelectSpace(space.id) },
+                            )
+                        )
+                    }
+                    add(NoteeMenuEntry.Divider)
+                    add(
+                        NoteeMenuEntry.Action(
+                            label = stringResource(Res.string.space_new),
+                            icon = ActionbarIconPack.Plus,
+                            onClick = onCreateSpace,
+                        )
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun SpaceNameAndColorFields(
+    name: MutableStateFlow<String>,
+    color: MutableStateFlow<AccentColor?>,
+) {
+    val chosen by color.collectAsState()
+    val swatches = accentSwatches()
+    val selectedIndex = chosen?.let { AccentColor.entries.indexOf(it) } ?: -1
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        NoteeOutlinedTextField(
+            textFieldValueMutableStateFlow = name,
+            labelResourceId = Res.string.space_name_hint,
+        )
+        Spacer(Modifier.height(MediumPadding))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val isDefault = chosen == null
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isDefault) Notee.colors.menuLit else Color.Transparent)
+                    .border(0.5.dp, if (isDefault) Notee.colors.accent else Notee.colors.border, RoundedCornerShape(6.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { color.value = null }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.space_accent_default),
+                    style = NoteeStyle().copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isDefault) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isDefault) Notee.colors.text else Notee.colors.textMuted,
+                    ),
+                )
+            }
+            SettingsAccentDots(swatches, selectedIndex) { idx ->
+                val clicked = AccentColor.entries[idx]
+                color.value = if (chosen == clicked) null else clicked
+            }
+        }
+    }
+}

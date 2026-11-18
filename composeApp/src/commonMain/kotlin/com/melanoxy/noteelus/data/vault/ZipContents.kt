@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.vault
 
+import com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE
+import com.melanoxy.noteelus.data.services.SpacesZipManifest
 import com.melanoxy.noteelus.data.services.ZipArchive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -14,6 +16,7 @@ class ZipContents internal constructor(
     val folders: List<SealedFolderSource>,
     // The .md and .txt entries that are not part of a sealed container's folder, in the zip's order
     val notes: List<ZipArchive.Entry>,
+    val spacesManifest: SpacesZipManifest? = null,
 )
 
 private val NOTE_EXTENSIONS = listOf(".md", ".txt")
@@ -24,6 +27,7 @@ private val NAME_SUFFIX = Regex(" \\((chiffré|encrypted)\\)$")
 
 fun ZipArchive.contents(): ZipContents {
     val files = entries.filter { !it.isDirectory && !isLeftover(it.path) }
+    val manifest = files.firstOrNull { it.path == SPACES_MANIFEST_FILE }?.let(::readSpacesManifest)
     // Only a folder whose index.json says « sealed-container » (the check of K6): a plain folder that
     // holds a file named « x.nnote » or « y.nkey » is a plain folder, its notes imported as notes
     val folderPaths = files.filter { entry -> entry.path.substringAfterLast('/') == INDEX_FILE && isSealedIndex(entry) }
@@ -33,13 +37,26 @@ fun ZipArchive.contents(): ZipContents {
             entry.path.substringAfterLast('/') to SealedPieceSource(entry.size, { entry.bytes() }, { sink -> entry.copyTo(sink) })
         }
         val own = path.substringAfterLast('/').replace(NAME_SUFFIX, "")
-        SealedFolderSource(own.ifEmpty { "Noteelus" }, pieces)
+        SealedFolderSource(own.ifEmpty { "Noteelus" }, pieces, zipDirPath = path)
     }
     val notes = files.filter { entry ->
         val name = entry.path.substringAfterLast('/').lowercase()
-        NOTE_EXTENSIONS.any { name.endsWith(it) } && !isInside(entry.path, folderPaths)
+        entry.path != SPACES_MANIFEST_FILE && NOTE_EXTENSIONS.any { name.endsWith(it) } && !isInside(entry.path, folderPaths)
     }
-    return ZipContents(folders, notes)
+    return ZipContents(folders, notes, manifest)
+}
+
+private val manifestJson = Json { ignoreUnknownKeys = true }
+
+private fun readSpacesManifest(entry: ZipArchive.Entry): SpacesZipManifest? {
+    if (entry.size > LARGEST_INDEX_TO_LOOK_AT) return null
+    return try {
+        val text = entry.bytes().decodeToString(throwOnInvalidSequence = true)
+        manifestJson.decodeFromString(SpacesZipManifest.serializer(), text)
+            .takeIf { it.kind == "noteelus-spaces" }
+    } catch (_: Exception) {
+        null
+    }
 }
 
 // What the systems add to a zip beside what was in it: the resource forks of the Mac and the

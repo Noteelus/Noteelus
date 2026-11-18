@@ -5,6 +5,9 @@ import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
@@ -12,14 +15,20 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.SpaceBranch
+import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.services.SpacesZipManifest
 import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -27,6 +36,57 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 interface NoteRepository {
+
+    // ---- SPACES (top level above containers, docs/design/spaces.md) ----
+    val spacesFlow: Flow<List<SpaceEntity>> get() = flowOf(emptyList())
+    val activeSpaceIdFlow: StateFlow<Long?> get() = MutableStateFlow(null)
+    val activeSpaceFlow: Flow<SpaceEntity?> get() = flowOf(null)
+    fun getSpacesTreeFlow(): Flow<SpacesTree> =
+        getNotesTreeFlow().map { SpacesTree(listOf(SpaceBranch(SpaceEntity(id = 1, name = "Personnel", uuid = DEFAULT_SPACE_UUID), it)), 1L) }
+    fun getSpaceNoteCountFlow(spaceId: Long): Flow<Int> = flowOf(0)
+    suspend fun ensureDefaultSpace(defaultName: String, preferredSpaceId: Long? = null, reopenLastNote: Boolean = false): SpaceEntity =
+        SpaceEntity(id = 1, name = defaultName, uuid = DEFAULT_SPACE_UUID)
+    suspend fun selectSpace(spaceId: Long, reopenLastNote: Boolean = true) = Unit
+    suspend fun createSpace(
+        name: String,
+        accentColor: AccentColor? = null,
+        driveAccountEmail: String? = null,
+        uuid: String = Uuid.random().toString(),
+    ): Long = 1L
+    suspend fun renameSpace(spaceId: Long, name: String) = Unit
+    suspend fun setSpaceAccentColor(spaceId: Long, accentColor: AccentColor?) = Unit
+    suspend fun setSpaceDriveAccount(spaceId: Long, email: String?) = Unit
+    suspend fun reorderSpaces(orderedIds: List<Long>) = Unit
+    suspend fun deleteSpace(spaceId: Long): Boolean = false
+    suspend fun openNoteAcrossSpaces(noteId: Long, withItsCaret: Boolean = false, byLink: Boolean = false) {
+        noteEditorSession.openNote(noteId, withItsCaret, byLink)
+    }
+    suspend fun moveNoteToSpace(
+        noteId: Long,
+        targetSpaceId: Long,
+        copySuffix: String = "(copie)",
+        exits: List<ExitPass> = emptyList(),
+    ): PasteOutcome = PasteOutcome.SourceGone
+    suspend fun copyNoteToSpace(
+        noteId: Long,
+        targetSpaceId: Long,
+        copySuffix: String = "(copie)",
+        exits: List<ExitPass> = emptyList(),
+    ): PasteOutcome = PasteOutcome.SourceGone
+    suspend fun moveFolderToSpace(
+        folderId: Long,
+        targetSpaceId: Long,
+        copySuffix: String = "(copie)",
+        exits: List<ExitPass> = emptyList(),
+    ): PasteOutcome = PasteOutcome.SourceGone
+    suspend fun copyFolderToSpace(
+        folderId: Long,
+        targetSpaceId: Long,
+        copySuffix: String = "(copie)",
+        exits: List<ExitPass> = emptyList(),
+    ): PasteOutcome = PasteOutcome.SourceGone
+    suspend fun moveContainerToSpace(containerId: Long, targetSpaceId: Long): PasteOutcome = PasteOutcome.SourceGone
+    suspend fun copyContainerToSpace(containerId: Long, targetSpaceId: Long, copySuffix: String = "(copie)"): PasteOutcome = PasteOutcome.SourceGone
 
     // ---- CONTAINER ----
     // A container holds folders, and notes directly; it never holds another container
@@ -99,6 +159,13 @@ interface NoteRepository {
     suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean
     // The encrypted containers a zip holds, each back as a locked container (lot K6); one outcome each
     suspend fun importSealedFolders(folders: List<SealedFolderSource>): List<SealedImportOutcome>
+    // Imports a global multi-Space ZIP archive carrying .noteelus-spaces.json, restoring Spaces,
+    // plain containers, folders, notes, and locked encrypted containers into their Spaces.
+    suspend fun importMultiSpaceZip(
+        manifest: SpacesZipManifest,
+        notesWithPaths: List<Triple<String, String, String>>,
+        sealedFolders: List<SealedFolderSource>,
+    ): MultiSpaceImportResult = MultiSpaceImportResult(0, 0, emptyList())
     // A note written whole, last at its place, and not opened: the demonstration notes, whose uuids
     // are fixed so that their ::note lines find each other
     suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean = false): Long
@@ -133,6 +200,12 @@ interface NoteRepository {
     suspend fun exportAllEntries(untitled: String): List<ZipEntry>
 
 }
+
+data class MultiSpaceImportResult(
+    val spacesCount: Int,
+    val notesCount: Int,
+    val sealedOutcomes: List<SealedImportOutcome>,
+)
 
 /**
  * Live notes in the open note's folder or directly in its container, sorted by [sortModeFlow].

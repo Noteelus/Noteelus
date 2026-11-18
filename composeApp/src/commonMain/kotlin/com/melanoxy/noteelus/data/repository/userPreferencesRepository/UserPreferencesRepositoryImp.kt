@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 // The settings in DeviceSettings' store
 private const val ANIMATE_GIFS_KEY = "animateGifs"
 private const val SHOW_IDENTIFIERS_KEY = "showIdentifiers"
+private const val ACTIVE_SPACE_ID_KEY = "activeSpaceId"
 
 class UserPreferencesRepositoryImp(
     private val userPreferencesDao: UserPreferencesDao,
@@ -55,6 +56,14 @@ class UserPreferencesRepositoryImp(
     override suspend fun setShowIdentifiers(enabled: Boolean) {
         showIdentifiers.value = enabled
         withContext(Dispatchers.Default) { deviceSettings.setBoolean(SHOW_IDENTIFIERS_KEY, enabled) }
+    }
+
+    private val activeSpaceId = MutableStateFlow(deviceSettings.int(ACTIVE_SPACE_ID_KEY)?.takeIf { it > 0 }?.toLong())
+    override val activeSpaceIdFlow: StateFlow<Long?> = activeSpaceId.asStateFlow()
+
+    override suspend fun setActiveSpaceId(spaceId: Long?) {
+        activeSpaceId.value = spaceId
+        withContext(Dispatchers.Default) { deviceSettings.setInt(ACTIVE_SPACE_ID_KEY, spaceId?.toInt() ?: 0) }
     }
 
     override suspend fun setSortMode(sortMode: SortMode) {

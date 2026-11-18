@@ -9,8 +9,12 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOW
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
+import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
@@ -39,11 +43,14 @@ internal const val NOTE_EDITED_AT = "editedAt"
 // A note on one side, what sync compares with its sync row
 internal data class NoteState(val title: String, val content: String, val folderUuid: String, val deleted: Boolean)
 
-// containerUuid: the container it is in, null at the root
-internal data class FolderState(val name: String, val deleted: Boolean, val containerUuid: String? = null)
+// containerUuid: the container it is in, null at the Space/Drive root
+internal data class FolderState(val name: String, val deleted: Boolean, val containerUuid: String? = null, val spaceUuid: String? = null)
 
 // color: a ContainerColor's name
-internal data class ContainerState(val name: String, val color: String, val deleted: Boolean)
+internal data class ContainerState(val name: String, val color: String, val deleted: Boolean, val spaceUuid: String? = null)
+
+// color: AccentColor.name or SPACE_DEFAULT_COLOR
+internal data class SpaceState(val name: String, val color: String, val deleted: Boolean)
 
 fun noteFileName(title: String) = title + NOTE_FILE_EXTENSION
 
@@ -65,36 +72,58 @@ private fun <T> keptPart(base: T, local: T, drive: T): T {
     return if (merged === Clash) local else merged as T
 }
 
-// Folders hold no text: their changes always go together. A name or a container changed on both
+// Folders hold no text: their changes always go together. A name, container, or Space changed on both
 // sides keeps this device's, and a folder renamed or moved on one side stays out of the Corbeille
 internal fun mergeFolderStates(base: FolderState, local: FolderState, drive: FolderState): FolderState {
     val trashedHere = !base.deleted && local.deleted && !drive.deleted
     val trashedThere = !base.deleted && drive.deleted && !local.deleted
-    fun FolderState.changed() = name != base.name || containerUuid != base.containerUuid
+    fun FolderState.changed() = name != base.name || containerUuid != base.containerUuid || spaceUuid != base.spaceUuid
     val changedAgainst = (trashedHere && drive.changed()) || (trashedThere && local.changed())
+    val mergedContainer = keptPart(base.containerUuid, local.containerUuid, drive.containerUuid)
     return FolderState(
         name = keptPart(base.name, local.name, drive.name),
         deleted = keptPart(base.deleted, local.deleted, drive.deleted) && !changedAgainst,
-        containerUuid = keptPart(base.containerUuid, local.containerUuid, drive.containerUuid),
+        containerUuid = mergedContainer,
+        spaceUuid = if (mergedContainer == null) keptPart(base.spaceUuid, local.spaceUuid, drive.spaceUuid) else null,
     )
 }
 
-// The same for a container, its colour as its name
+// The same for a container, its colour and Space as its name
 internal fun mergeContainerStates(base: ContainerState, local: ContainerState, drive: ContainerState): ContainerState {
     val trashedHere = !base.deleted && local.deleted && !drive.deleted
     val trashedThere = !base.deleted && drive.deleted && !local.deleted
-    fun ContainerState.changed() = name != base.name || color != base.color
+    fun ContainerState.changed() = name != base.name || color != base.color || spaceUuid != base.spaceUuid
     val changedAgainst = (trashedHere && drive.changed()) || (trashedThere && local.changed())
     return ContainerState(
+        name = keptPart(base.name, local.name, drive.name),
+        color = keptPart(base.color, local.color, drive.color),
+        deleted = keptPart(base.deleted, local.deleted, drive.deleted) && !changedAgainst,
+        spaceUuid = keptPart(base.spaceUuid, local.spaceUuid, drive.spaceUuid),
+    )
+}
+
+internal fun mergeSpaceStates(base: SpaceState, local: SpaceState, drive: SpaceState): SpaceState {
+    val trashedHere = !base.deleted && local.deleted && !drive.deleted
+    val trashedThere = !base.deleted && drive.deleted && !local.deleted
+    fun SpaceState.changed() = name != base.name || color != base.color
+    val changedAgainst = (trashedHere && drive.changed()) || (trashedThere && local.changed())
+    return SpaceState(
         name = keptPart(base.name, local.name, drive.name),
         color = keptPart(base.color, local.color, drive.color),
         deleted = keptPart(base.deleted, local.deleted, drive.deleted) && !changedAgainst,
     )
 }
 
-private fun ContainerEntity.state() = ContainerState(name, color.name, deletedAt != null)
+private fun spaceColorName(color: AccentColor?): String = color?.name ?: SPACE_DEFAULT_COLOR
 
-private fun ContainerSyncEntity.state() = ContainerState(name, color, deleted)
+private fun SpaceEntity.spaceState() = SpaceState(name, spaceColorName(accentColor), deletedAt != null)
+
+private fun SpaceSyncEntity.spaceState() = SpaceState(name, color, deleted)
+
+private fun ContainerEntity.state(spaceUuid: String? = null) = ContainerState(name, color.name, deletedAt != null, spaceUuid)
+
+private fun ContainerSyncEntity.state(defaultSpaceUuid: String? = null) =
+    ContainerState(name, color, deleted, if (defaultSpaceUuid != null) spaceUuid ?: defaultSpaceUuid else spaceUuid)
 
 private fun SyncedNoteRow.state() = NoteState(title, content, folderUuid, deletedAt != null)
 
@@ -107,8 +136,11 @@ private val DriveFile.editedAt: Long
 
 private val DriveFile.isDeleted get() = trashed || appProperties[FOLDER_DELETED] == "1"
 
-private val DriveFile.containerState
-    get() = ContainerState(name, appProperties[CONTAINER_COLOR] ?: ContainerColor.Grey.name, isDeleted)
+private fun DriveFile.containerState(spaceUuid: String? = null) =
+    ContainerState(name, appProperties[CONTAINER_COLOR] ?: ContainerColor.Grey.name, isDeleted, spaceUuid)
+
+private val DriveFile.spaceState
+    get() = SpaceState(name, appProperties[SPACE_COLOR] ?: SPACE_DEFAULT_COLOR, isDeleted)
 
 // What sync can see of Drive in one listing: the containers of the « Noteelus » folder, the folders
 // in it or in a container, and the notes in a folder or directly in a container, by uuid. A note
@@ -124,6 +156,7 @@ private class DriveTree(
     // The sealed folders of containers whose encryption this device removed: still sealed on Drive,
     // they are those containers' folders all the same, which the plain pass fills (lot K5)
     unsealing: Map<String, DriveFile> = emptyMap(),
+    private val spaceContext: DriveSpaceContext = DriveSpaceContext.Legacy,
 ) {
     val containers: Map<String, DriveFile>
     val folders: Map<String, DriveFile>
@@ -131,13 +164,19 @@ private class DriveTree(
     private val parentUuidOfFile: Map<String, String> // the folders' and the containers'
     val notes: Map<String, DriveFile>
     val elsewhere: Set<String>
+    private val validSpaceRoots: Set<String> =
+        if (!spaceContext.active) setOf(rootId) else spaceContext.spaceUuidOfFolderId.keys + rootId
 
     init {
         fun DriveFile.isLive(kind: String) = appProperties[DRIVE_KIND] == kind && appProperties[FOLDER_GONE] != "1"
-        containers = files.filter { it.isLive(DRIVE_KIND_CONTAINER) && rootId in it.parents }.byUuid(containerFileIds) + unsealing
+        containers = files.filter { file ->
+            file.isLive(DRIVE_KIND_CONTAINER) && file.parents.any { it in validSpaceRoots }
+        }.byUuid(containerFileIds) + unsealing
         containerUuidOfFile = containers.entries.associate { (uuid, file) -> file.id to uuid }
         folders = files
-            .filter { file -> file.isLive(DRIVE_KIND_FOLDER) && (rootId in file.parents || file.parents.any { it in containerUuidOfFile }) }
+            .filter { file ->
+                file.isLive(DRIVE_KIND_FOLDER) && file.parents.any { it in validSpaceRoots || it in containerUuidOfFile }
+            }
             .byUuid(folderFileIds)
         parentUuidOfFile = containerUuidOfFile + folders.entries.associate { (uuid, file) -> file.id to uuid }
         val noteFiles = files.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
@@ -148,8 +187,11 @@ private class DriveTree(
     // Its folder's uuid, or its container's for a note directly in one
     fun folderUuidOf(note: DriveFile): String = note.parents.firstNotNullOf { parentUuidOfFile[it] }
 
-    fun folderState(folder: DriveFile) =
-        FolderState(folder.name, folder.isDeleted, folder.parents.firstNotNullOfOrNull { containerUuidOfFile[it] })
+    fun folderState(folder: DriveFile): FolderState {
+        val containerUuid = folder.parents.firstNotNullOfOrNull { containerUuidOfFile[it] }
+        val spaceUuid = if (containerUuid == null) spaceContext.remoteSpaceUuidOf(folder) else null
+        return FolderState(folder.name, folder.isDeleted, containerUuid, spaceUuid)
+    }
 
     // Two files with one uuid (a copy made on Drive): the one sync knows, otherwise the oldest
     private fun List<DriveFile>.byUuid(knownFileIds: Map<String, String>): Map<String, DriveFile> {
@@ -170,6 +212,8 @@ internal class DriveSyncEngine(
     // The encrypted containers' pass (lot K5); none on a device without them, as in some tests
     private val sealed: SealedDrivePass? = null,
 ) {
+    private val rawDao: DriveDao = (dao as? AccountDriveDao)?.raw ?: dao
+    private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
 
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
@@ -195,10 +239,27 @@ internal class DriveSyncEngine(
         session.flush()
         val rootId = root()
         // The whole listing before anything is written: a deletion is only ever read from all of it
-        val files = drive.listItems()
+        var files = drive.listItems()
+        val remoteSpacesBefore = files.filter {
+            it.appProperties[DRIVE_KIND] == DRIVE_KIND_SPACE && it.appProperties[FOLDER_GONE] != "1" && rootId in it.parents
+        }
+        val spacesMode = rawDao.allSpaces().isNotEmpty() || remoteSpacesBefore.isNotEmpty()
+        var createdSpaces = emptySet<String>()
+        var remoteSpaceFiles = emptyMap<String, DriveFile>()
+        val spaceContext = if (!spacesMode) {
+            DriveSpaceContext.Legacy
+        } else {
+            if (accountKey.isEmpty() && remoteSpacesBefore.isEmpty()) {
+                files = migrateV10DriveRootIfNeeded(rootId, files)
+            }
+            val spacePass = syncSpaces(rootId, files)
+            createdSpaces = spacePass.created
+            remoteSpaceFiles = spacePass.remotes
+            spacePass.context
+        }
         // A container another device encrypted turns encrypted here, and one whose encryption was
         // removed here or elsewhere plain, before the plain pass looks at anything (§6)
-        val unsealing = sealed?.beforePlainPass(rootId, files) ?: emptyMap()
+        val unsealing = sealed?.beforePlainPass(rootId, files, spaceContext) ?: emptyMap()
         // What crossed the border on another device is the sealed pass's too, until it takes it
         sealedHere = SealedHere(
             (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet(),
@@ -214,20 +275,38 @@ internal class DriveSyncEngine(
             dao.folderSyncRows().associate { it.uuid to it.fileId },
             dao.containerSyncRows().associate { it.uuid to it.fileId },
             unsealing,
+            spaceContext,
         )
         // Each level before the one it holds, the deletions for good the other way round
-        val createdContainers = syncContainers(rootId, tree)
+        val createdContainers = syncContainers(rootId, tree, spaceContext)
         val containerFileIds = tree.containers.mapValues { it.value.id } + createdContainers
-        val createdFolders = syncFolders(rootId, tree, containerFileIds)
+        val createdFolders = syncFolders(rootId, tree, containerFileIds, spaceContext)
         val deletedOnDrive = syncNotes(tree, tree.folders.mapValues { it.value.id } + createdFolders + containerFileIds)
         val goneFolders = finishFolders(tree, createdFolders.keys, deletedOnDrive)
-        finishContainers(tree, createdContainers.keys, deletedOnDrive, goneFolders)
-        sealed?.pass(rootId, files.filter { it.id !in touched }, unsealing, made)
+        val goneContainers = finishContainers(tree, createdContainers.keys, deletedOnDrive, goneFolders)
+        val sealedDeletedFolderIds = sealed?.pass(rootId, files.filter { it.id !in touched }, unsealing, made, spaceContext).orEmpty()
+        if (spaceContext.active) {
+            finishSpaces(createdSpaces, remoteSpaceFiles, tree, goneFolders, goneContainers, files, sealedDeletedFolderIds)
+        }
         dao.restoreFoldersOfLiveNotes(now())
     }
 
     // Whether a row here differs from its sync row and would be sent by the next sync
     suspend fun hasChangesToPush(): Boolean {
+        val spacesMode = rawDao.allSpaces().isNotEmpty()
+        val allSpacesForAcc = if (spacesMode) rawDao.allSpacesForAccount(accountKey) else emptyList()
+        val spaceUuidById = allSpacesForAcc.associate { it.id to it.uuid }
+        val defaultSpaceUuid = (allSpacesForAcc.firstOrNull { it.deletedAt == null } ?: allSpacesForAcc.firstOrNull())?.uuid
+        if (spacesMode) {
+            val localSpaces = allSpacesForAcc.associateBy { it.uuid }
+            val spaceBases = rawDao.spaceSyncRows(accountKey).associateBy { it.uuid }
+            if (localSpaces.keys != spaceBases.keys || localSpaces.any { (uuid, local) ->
+                    local.spaceState() != spaceBases.getValue(uuid).spaceState()
+                }) {
+                return true
+            }
+        }
+
         val sealedContainers = (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet()
         val sealedFolders = (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet() + sealed?.crossings?.crossingFolders.orEmpty()
         val sealedNotes = (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.crossingNotes.orEmpty()
@@ -235,7 +314,10 @@ internal class DriveSyncEngine(
         val allContainers = dao.allContainers()
         val containers = allContainers.filter { it.uuid !in sealedContainers }.associateBy { it.uuid }
         val containerBases = dao.containerSyncRows().filter { it.uuid !in sealedContainers }.associateBy { it.uuid }
-        if (containers.keys != containerBases.keys || containers.any { (uuid, local) -> local.state() != containerBases.getValue(uuid).state() }) {
+        if (containers.keys != containerBases.keys || containers.any { (uuid, local) ->
+                val spaceUuid = if (spacesMode) local.spaceId?.let { spaceUuidById[it] } ?: defaultSpaceUuid else null
+                local.state(spaceUuid) != containerBases.getValue(uuid).state(if (spacesMode) defaultSpaceUuid else null)
+            }) {
             return true
         }
 
@@ -244,8 +326,12 @@ internal class DriveSyncEngine(
         val folderBases = dao.folderSyncRows().filter { it.uuid !in sealedFolders }.associateBy { it.uuid }
         if (folders.keys != folderBases.keys || folders.any { (uuid, local) ->
                 val base = folderBases.getValue(uuid)
+                val containerUuid = local.containerId?.let { containerUuids[it] }
+                val localSpaceUuid = if (spacesMode && containerUuid == null) local.spaceId?.let { spaceUuidById[it] } ?: defaultSpaceUuid else null
+                val baseSpaceUuid = if (spacesMode && base.containerUuid == null) base.spaceUuid ?: defaultSpaceUuid else null
                 base.name == FOLDER_SYNC_UNKNOWN_BASE ||
-                    FolderState(local.name, local.deletedAt != null, local.containerId?.let { containerUuids[it] }) != FolderState(base.name, base.deleted, base.containerUuid)
+                    FolderState(local.name, local.deletedAt != null, containerUuid, localSpaceUuid) !=
+                    FolderState(base.name, base.deleted, base.containerUuid, baseSpaceUuid)
             }) {
             return true
         }
@@ -275,61 +361,179 @@ internal class DriveSyncEngine(
         return root.id
     }
 
-    // ---- CONTAINERS ----
+    // ---- SPACES ----
 
-    // The file ids of the containers it made. As for the folders, see syncFolders
-    private suspend fun syncContainers(rootId: String, tree: DriveTree): Map<String, String> {
-        val created = mutableMapOf<String, String>()
-        val locals = dao.allContainers().associateBy { it.uuid }
-        val bases = dao.containerSyncRows().associateBy { it.uuid }
-        for (uuid in locals.keys + bases.keys + tree.containers.keys - sealedHere.containers) {
-            val local = locals[uuid]
-            val base = bases[uuid]
-            val remote = tree.containers[uuid]
-            when {
-                local == null -> if (base == null && remote != null) importContainer(uuid, remote)
-                remote == null -> if (base == null) created[uuid] = createContainer(rootId, local)
-                else -> mergeContainer(local, base, remote)
-            }
+    private class SpacePassResult(
+        val context: DriveSpaceContext,
+        val created: Set<String>,
+        val remotes: Map<String, DriveFile>,
+    )
+
+    private fun spaceProperties(space: SpaceEntity): Map<String, String> =
+        mapOf(
+            DRIVE_KIND to DRIVE_KIND_SPACE,
+            DRIVE_UUID to space.uuid,
+            SPACE_COLOR to spaceColorName(space.accentColor),
+            SPACE_POSITION to space.position.toString(),
+        ) + (if (space.deletedAt != null) mapOf(FOLDER_DELETED to "1") else emptyMap())
+
+    // One-time in-place reparenting of legacy v10 containers/root folders directly under « Noteelus »
+    // into the primary account's default Space folder, preserving every Drive file id.
+    private suspend fun migrateV10DriveRootIfNeeded(rootId: String, files: List<DriveFile>): List<DriveFile> {
+        val legacyRootItems = files.filter {
+            rootId in it.parents &&
+                it.appProperties[FOLDER_GONE] != "1" &&
+                it.appProperties[DRIVE_KIND] in setOf(DRIVE_KIND_CONTAINER, DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_FOLDER)
         }
-        return created
+        if (legacyRootItems.isEmpty()) return files
+        val existingSpaces = rawDao.allSpacesForAccount("")
+        val defaultSpace = existingSpaces.firstOrNull { it.deletedAt == null }
+            ?: existingSpaces.firstOrNull()
+            ?: run {
+                val created = SpaceEntity(
+                    name = "Personal",
+                    uuid = DEFAULT_SPACE_UUID,
+                    position = rawDao.nextSpacePosition(),
+                    updatedInstant = clock.now(),
+                    creationInstant = clock.now(),
+                )
+                rawDao.insertSpace(created)
+                rawDao.space(DEFAULT_SPACE_UUID) ?: created
+            }
+        val spaceFolder = drive.createFolder(defaultSpace.name, rootId, spaceProperties(defaultSpace))
+        rawDao.upsertSpaceSyncRow(
+            SpaceSyncEntity(
+                uuid = defaultSpace.uuid,
+                fileId = spaceFolder.id,
+                name = defaultSpace.name,
+                color = spaceColorName(defaultSpace.accentColor),
+                position = defaultSpace.position,
+                deleted = defaultSpace.deletedAt != null,
+                accountKey = accountKey,
+            )
+        )
+        for (item in legacyRootItems) {
+            drive.update(item.id, moveFrom = rootId, moveTo = spaceFolder.id)
+        }
+        return drive.listItems()
     }
 
-    private suspend fun createContainer(rootId: String, local: ContainerEntity): String {
-        val state = local.state()
-        val properties = mapOf(DRIVE_KIND to DRIVE_KIND_CONTAINER, DRIVE_UUID to local.uuid, CONTAINER_COLOR to state.color) +
-            (if (state.deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
-        val file = drive.createFolder(local.name, rootId, properties)
-        dao.upsertContainerSyncRow(ContainerSyncEntity(local.uuid, file.id, state.name, state.color, state.deleted))
+    private suspend fun syncSpaces(rootId: String, files: List<DriveFile>): SpacePassResult {
+        val bases = rawDao.spaceSyncRows(accountKey).associateBy { it.uuid }
+        val knownIds = bases.mapValues { it.value.fileId }
+        val remotes = files.filter {
+            it.appProperties[DRIVE_KIND] == DRIVE_KIND_SPACE &&
+                it.appProperties[FOLDER_GONE] != "1" &&
+                rootId in it.parents &&
+                it.uuid != null
+        }.groupBy { it.uuid!! }.mapValues { (uuid, same) ->
+            same.firstOrNull { it.id == knownIds[uuid] } ?: same.minBy { it.createdTime }
+        }
+        val locals = rawDao.allSpacesForAccount(accountKey).associateBy { it.uuid }
+        val created = mutableSetOf<String>()
+        val spaceFolderIds = mutableMapOf<String, String>()
+
+        for (uuid in locals.keys + bases.keys + remotes.keys) {
+            val local = locals[uuid]
+            val base = bases[uuid]
+            val remote = remotes[uuid]
+            when {
+                local == null -> if (base == null && remote != null) {
+                    if (importSpace(uuid, remote)) {
+                        spaceFolderIds[uuid] = remote.id
+                    }
+                }
+                remote == null -> if (base == null) {
+                    spaceFolderIds[uuid] = createSpace(rootId, local)
+                    created += uuid
+                }
+                else -> {
+                    spaceFolderIds[uuid] = remote.id
+                    mergeSpace(local, base, remote)
+                }
+            }
+        }
+        val finalLocals = rawDao.allSpacesForAccount(accountKey)
+        val defaultSpace = finalLocals.firstOrNull { it.deletedAt == null } ?: finalLocals.firstOrNull()
+        val context = DriveSpaceContext(
+            active = true,
+            spaceFolderIds = spaceFolderIds,
+            spaceUuidOfFolderId = spaceFolderIds.entries.associate { (uuid, fileId) -> fileId to uuid },
+            spaceIdByUuid = finalLocals.associate { it.uuid to it.id },
+            spaceUuidById = finalLocals.associate { it.id to it.uuid },
+            defaultSpaceId = defaultSpace?.id,
+            defaultSpaceUuid = defaultSpace?.uuid,
+        )
+        return SpacePassResult(context, created, remotes)
+    }
+
+    private suspend fun createSpace(rootId: String, local: SpaceEntity): String {
+        val file = drive.createFolder(local.name, rootId, spaceProperties(local))
+        made += file.id
+        rawDao.upsertSpaceSyncRow(
+            SpaceSyncEntity(
+                uuid = local.uuid,
+                fileId = file.id,
+                name = local.name,
+                color = spaceColorName(local.accentColor),
+                position = local.position,
+                deleted = local.deletedAt != null,
+                accountKey = accountKey,
+            )
+        )
         return file.id
     }
 
-    private suspend fun importContainer(uuid: String, remote: DriveFile) {
-        val state = remote.containerState
-        dao.insertContainer(
-            ContainerEntity(
+    private suspend fun importSpace(uuid: String, remote: DriveFile): Boolean {
+        if (rawDao.space(uuid) != null) {
+            rawDao.deleteSpaceSyncRow(uuid, accountKey)
+            return false
+        }
+        val state = remote.spaceState
+        val color = AccentColor.entries.firstOrNull { it.name == state.color }
+        rawDao.insertSpace(
+            SpaceEntity(
                 name = state.name,
-                color = containerColorOf(state.color),
-                uuid = uuid,
+                accentColor = color,
+                driveAccountEmail = accountKey.ifEmpty { null },
+                position = rawDao.nextSpacePosition(),
                 deletedAt = if (state.deleted) remote.modifiedTime else null,
                 updatedInstant = remote.modifiedTime,
                 creationInstant = remote.createdTime,
-                position = dao.nextContainerPosition(),
+                uuid = uuid,
             )
         )
-        dao.upsertContainerSyncRow(ContainerSyncEntity(uuid, remote.id, state.name, state.color, state.deleted))
+        rawDao.upsertSpaceSyncRow(
+            SpaceSyncEntity(
+                uuid = uuid,
+                fileId = remote.id,
+                name = state.name,
+                color = state.color,
+                position = 0,
+                deleted = state.deleted,
+                accountKey = accountKey,
+            )
+        )
+        return true
     }
 
-    private suspend fun mergeContainer(local: ContainerEntity, base: ContainerSyncEntity?, remote: DriveFile) {
-        val localState = local.state()
-        val driveState = remote.containerState
-        // No sync row, from a sync cut before it was saved: this device's
-        val merged = mergeContainerStates(base?.state() ?: driveState, localState, driveState)
+    private suspend fun mergeSpace(local: SpaceEntity, base: SpaceSyncEntity?, remote: DriveFile) {
+        val localState = local.spaceState()
+        val driveState = remote.spaceState
+        val merged = mergeSpaceStates(base?.spaceState() ?: driveState, localState, driveState)
         if (merged != localState) {
-            val deletedAt = if (merged.deleted) now() else null
-            val written = dao.updateContainerIfUnchanged(
-                local.id, merged.name, containerColorOf(merged.color), deletedAt, now(),
-                local.name, local.color, local.deletedAt?.toEpochMilliseconds(),
+            val deletedAt = if (merged.deleted) local.deletedAt?.toEpochMilliseconds() ?: now() else null
+            val written = rawDao.updateSpaceIfUnchanged(
+                local.id,
+                merged.name,
+                AccentColor.entries.firstOrNull { it.name == merged.color },
+                local.position,
+                deletedAt,
+                now(),
+                local.name,
+                local.accentColor,
+                local.position,
+                local.deletedAt?.toEpochMilliseconds(),
             )
             if (written == 0) return
         }
@@ -339,16 +543,169 @@ internal class DriveSyncEngine(
                 remote.id,
                 name = merged.name,
                 trashed = if (remote.trashed && !merged.deleted) false else null,
+                appProperties = mapOf(
+                    FOLDER_DELETED to if (merged.deleted) "1" else null,
+                    SPACE_COLOR to merged.color,
+                ),
+            )
+        }
+        val row = SpaceSyncEntity(
+            uuid = local.uuid,
+            fileId = remote.id,
+            name = merged.name,
+            color = merged.color,
+            position = local.position,
+            deleted = merged.deleted,
+            accountKey = accountKey,
+        )
+        if (row != base) rawDao.upsertSpaceSyncRow(row)
+    }
+
+    private suspend fun finishSpaces(
+        created: Set<String>,
+        remoteSpaces: Map<String, DriveFile>,
+        tree: DriveTree,
+        goneFolders: Set<String>,
+        goneContainers: Set<String>,
+        files: List<DriveFile>,
+        sealedDeletedFolderIds: Set<String>,
+    ) {
+        val locals = rawDao.allSpacesForAccount(accountKey).associateBy { it.uuid }
+        for (base in rawDao.spaceSyncRows(accountKey).filter { it.uuid !in created }) {
+            val local = locals[base.uuid]
+            val remote = remoteSpaces[base.uuid]
+            when {
+                local == null && remote == null -> rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
+                local == null -> {
+                    val holdsPlain = tree.containers.any { (uuid, f) -> remote!!.id in f.parents && uuid !in goneContainers } ||
+                        tree.folders.any { (uuid, f) -> remote!!.id in f.parents && uuid !in goneFolders }
+                    val holdsSealed = files.any {
+                        it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_CONTAINER &&
+                            it.appProperties[FOLDER_GONE] != "1" &&
+                            it.id !in sealedDeletedFolderIds &&
+                            remote!!.id in it.parents
+                    }
+                    if (!holdsPlain && !holdsSealed) {
+                        drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                    }
+                    rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
+                }
+                remote == null -> {
+                    rawDao.deleteSpaceIfEmpty(local.id)
+                    rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
+                }
+            }
+        }
+    }
+
+    // ---- CONTAINERS ----
+
+    // The file ids of the containers it made. As for the folders, see syncFolders
+    private suspend fun syncContainers(rootId: String, tree: DriveTree, spaceContext: DriveSpaceContext): Map<String, String> {
+        val created = mutableMapOf<String, String>()
+        val locals = dao.allContainers().associateBy { it.uuid }
+        val bases = dao.containerSyncRows().associateBy { it.uuid }
+        for (uuid in locals.keys + bases.keys + tree.containers.keys - sealedHere.containers) {
+            val local = locals[uuid]
+            val base = bases[uuid]
+            val remote = tree.containers[uuid]
+            when {
+                local == null -> if (base == null && remote != null) importContainer(uuid, remote, spaceContext)
+                remote == null -> if (base == null) createContainer(rootId, local, spaceContext)?.let { created[uuid] = it }
+                else -> mergeContainer(local, base, remote, rootId, spaceContext)
+            }
+        }
+        return created
+    }
+
+    private suspend fun createContainer(rootId: String, local: ContainerEntity, spaceContext: DriveSpaceContext): String? {
+        val spaceUuid = spaceContext.localSpaceUuidOf(local.spaceId)
+        val parent = if (spaceContext.active) {
+            spaceUuid?.let { spaceContext.spaceFolderIds[it] } ?: return null
+        } else {
+            rootId
+        }
+        val state = local.state(spaceUuid)
+        val properties = mapOf(DRIVE_KIND to DRIVE_KIND_CONTAINER, DRIVE_UUID to local.uuid, CONTAINER_COLOR to state.color) +
+            (if (state.deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
+        val file = drive.createFolder(local.name, parent, properties)
+        made += file.id
+        dao.upsertContainerSyncRow(ContainerSyncEntity(local.uuid, file.id, state.name, state.color, state.deleted, spaceUuid = state.spaceUuid))
+        return file.id
+    }
+
+    private suspend fun importContainer(uuid: String, remote: DriveFile, spaceContext: DriveSpaceContext) {
+        if (rawDao.allContainers().any { it.uuid == uuid }) return
+        val spaceUuid = spaceContext.remoteSpaceUuidOf(remote)
+        val spaceId = spaceContext.localSpaceIdForRemoteUuid(spaceUuid)
+        val state = remote.containerState(spaceUuid)
+        dao.insertContainer(
+            ContainerEntity(
+                name = state.name,
+                color = containerColorOf(state.color),
+                uuid = uuid,
+                deletedAt = if (state.deleted) remote.modifiedTime else null,
+                updatedInstant = remote.modifiedTime,
+                creationInstant = remote.createdTime,
+                position = dao.nextContainerPosition(spaceId),
+                spaceId = spaceId,
+            )
+        )
+        dao.upsertContainerSyncRow(ContainerSyncEntity(uuid, remote.id, state.name, state.color, state.deleted, spaceUuid = state.spaceUuid))
+    }
+
+    private suspend fun mergeContainer(
+        local: ContainerEntity,
+        base: ContainerSyncEntity?,
+        remote: DriveFile,
+        rootId: String,
+        spaceContext: DriveSpaceContext,
+    ) {
+        val localSpaceUuid = spaceContext.localSpaceUuidOf(local.spaceId)
+        val driveSpaceUuid = spaceContext.remoteSpaceUuidOf(remote)
+        val localState = local.state(localSpaceUuid)
+        val driveState = remote.containerState(driveSpaceUuid)
+        // No sync row, from a sync cut before it was saved: this device's
+        val merged = mergeContainerStates(base?.state(spaceContext.defaultSpaceUuid) ?: driveState, localState, driveState)
+        if (merged != localState) {
+            val deletedAt = if (merged.deleted) now() else null
+            val written = if (spaceContext.active) {
+                val targetSpaceId = spaceContext.localSpaceIdForRemoteUuid(merged.spaceUuid)
+                dao.updateContainerIfUnchangedInSpace(
+                    local.id, merged.name, containerColorOf(merged.color), deletedAt, targetSpaceId, now(),
+                    local.name, local.color, local.deletedAt?.toEpochMilliseconds(), local.spaceId,
+                )
+            } else {
+                dao.updateContainerIfUnchanged(
+                    local.id, merged.name, containerColorOf(merged.color), deletedAt, now(),
+                    local.name, local.color, local.deletedAt?.toEpochMilliseconds(),
+                )
+            }
+            if (written == 0) return
+        }
+        if (merged != driveState) {
+            val moved = spaceContext.active && merged.spaceUuid != driveState.spaceUuid
+            val moveTo = if (moved) spaceContext.spaceFolderIds[merged.spaceUuid] else null
+            if (moved && moveTo == null) return
+            val moveFrom = if (moved) remote.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == rootId } else null
+            touched += remote.id
+            drive.update(
+                remote.id,
+                name = merged.name,
+                trashed = if (remote.trashed && !merged.deleted) false else null,
+                moveFrom = moveFrom.takeIf { moveTo != null },
+                moveTo = moveTo.takeIf { moveFrom != null },
                 appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null, CONTAINER_COLOR to merged.color),
             )
         }
-        val row = ContainerSyncEntity(local.uuid, remote.id, merged.name, merged.color, merged.deleted)
+        val row = ContainerSyncEntity(local.uuid, remote.id, merged.name, merged.color, merged.deleted, spaceUuid = merged.spaceUuid)
         if (row != base) dao.upsertContainerSyncRow(row)
     }
 
     // Containers deleted for good on one side, once their folders and notes are settled: as for
     // the folders, never one that still holds something somewhere
-    private suspend fun finishContainers(tree: DriveTree, created: Set<String>, deletedOnDrive: Set<String>, goneFolders: Set<String>) {
+    private suspend fun finishContainers(tree: DriveTree, created: Set<String>, deletedOnDrive: Set<String>, goneFolders: Set<String>): Set<String> {
+        val gone = mutableSetOf<String>()
         val locals = dao.allContainers().associateBy { it.uuid }
         for (base in dao.containerSyncRows().filter { it.uuid !in created && it.uuid !in sealedHere.containers }) {
             val local = locals[base.uuid]
@@ -361,6 +718,7 @@ internal class DriveSyncEngine(
                     if (!holds) {
                         touched += remote!!.id
                         drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        gone += base.uuid
                     }
                     dao.deleteContainerSyncRow(base.uuid)
                 }
@@ -370,14 +728,20 @@ internal class DriveSyncEngine(
                 }
             }
         }
+        return gone
     }
 
     // ---- FOLDERS ----
 
     // The file ids of the folders it made. containerFileIds: the containers on Drive now, by uuid
-    private suspend fun syncFolders(rootId: String, tree: DriveTree, containerFileIds: Map<String, String>): Map<String, String> {
+    private suspend fun syncFolders(
+        rootId: String,
+        tree: DriveTree,
+        containerFileIds: Map<String, String>,
+        spaceContext: DriveSpaceContext,
+    ): Map<String, String> {
         val created = mutableMapOf<String, String>()
-        val levels = Levels(rootId, dao.allContainers(), containerFileIds)
+        val levels = Levels(rootId, dao.allContainers(), containerFileIds, spaceContext)
         val locals = dao.allFolders().associateBy { it.uuid }
         val bases = dao.folderSyncRows().associateBy { it.uuid }
         for (uuid in locals.keys + bases.keys + tree.folders.keys - sealedHere.folders) {
@@ -388,42 +752,53 @@ internal class DriveSyncEngine(
             val remote = tree.folders[uuid]
             when {
                 // Deleted for good on one side: settled once the notes are, in finishFolders
-                local == null -> if (base == null && remote != null) importFolder(uuid, remote, tree, levels)
-                remote == null -> if (base == null) createFolder(local, levels)?.let { created[uuid] = it }
-                else -> mergeFolder(local, base, remote, tree, levels)
+                local == null -> if (base == null && remote != null) importFolder(uuid, remote, tree, levels, spaceContext)
+                remote == null -> if (base == null) createFolder(local, levels, spaceContext)?.let { created[uuid] = it }
+                else -> mergeFolder(local, base, remote, tree, levels, spaceContext)
             }
         }
         return created
     }
 
     // The containers both ways: by local id, by uuid, and the Drive folder each level is
-    private class Levels(private val rootId: String, containers: List<ContainerEntity>, private val containerFileIds: Map<String, String>) {
+    private class Levels(
+        private val rootId: String,
+        containers: List<ContainerEntity>,
+        private val containerFileIds: Map<String, String>,
+        private val spaceContext: DriveSpaceContext,
+    ) {
         private val uuids = containers.associate { it.id to it.uuid }
         private val ids = containers.associate { it.uuid to it.id }
         fun uuidOf(containerId: Long?): String? = containerId?.let { uuids[it] }
         fun idOf(containerUuid: String): Long? = ids[containerUuid]
-        // null for a container not on Drive yet
-        fun fileIdOf(containerUuid: String?): String? = if (containerUuid == null) rootId else containerFileIds[containerUuid]
+        // null for a container or Space not on Drive yet
+        fun fileIdOf(containerUuid: String?, spaceUuid: String? = spaceContext.defaultSpaceUuid): String? =
+            if (containerUuid != null) containerFileIds[containerUuid]
+            else if (!spaceContext.active) rootId
+            else spaceUuid?.let { spaceContext.spaceFolderIds[it] } ?: spaceContext.defaultSpaceUuid?.let { spaceContext.spaceFolderIds[it] }
     }
 
-    // null when its container is not on Drive yet: it goes at the next sync
-    private suspend fun createFolder(local: FolderEntity, levels: Levels): String? {
+    // null when its container or Space is not on Drive yet: it goes at the next sync
+    private suspend fun createFolder(local: FolderEntity, levels: Levels, spaceContext: DriveSpaceContext): String? {
         val deleted = local.deletedAt != null
-        val containerUuid = levels.uuidOf(local.containerId)
-        val parent = levels.fileIdOf(containerUuid) ?: return null
+        val containerUuid = if (local.containerId != null) (levels.uuidOf(local.containerId) ?: return null) else null
+        val spaceUuid = if (containerUuid == null) spaceContext.localSpaceUuidOf(local.spaceId) else null
+        val parent = levels.fileIdOf(containerUuid, spaceUuid) ?: return null
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_FOLDER, DRIVE_UUID to local.uuid) + (if (deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
         val file = drive.createFolder(local.name, parent, properties)
         made += file.id
-        dao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, local.name, deleted, containerUuid))
+        dao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, local.name, deleted, containerUuid, spaceUuid))
         return file.id
     }
 
     // One whose container is not here waits for it
-    private suspend fun importFolder(uuid: String, remote: DriveFile, tree: DriveTree, levels: Levels) {
+    private suspend fun importFolder(uuid: String, remote: DriveFile, tree: DriveTree, levels: Levels, spaceContext: DriveSpaceContext) {
+        if (rawDao.allFolders().any { it.uuid == uuid }) return
         val state = tree.folderState(remote)
         // A plain folder never lands in an encrypted container
         if (state.containerUuid in sealedHere.containers) return
         val containerId = state.containerUuid?.let { levels.idOf(it) ?: return }
+        val spaceId = if (containerId == null) spaceContext.localSpaceIdForRemoteUuid(state.spaceUuid) else null
         dao.insertFolder(
             FolderEntity(
                 name = state.name,
@@ -431,46 +806,73 @@ internal class DriveSyncEngine(
                 deletedAt = if (state.deleted) remote.modifiedTime else null,
                 updatedInstant = remote.modifiedTime,
                 creationInstant = remote.createdTime,
-                position = dao.nextFolderPosition(containerId),
+                position = dao.nextFolderPosition(containerId, spaceId),
                 containerId = containerId,
+                spaceId = spaceId,
             )
         )
-        dao.upsertFolderSyncRow(FolderSyncEntity(uuid, remote.id, state.name, state.deleted, state.containerUuid))
+        dao.upsertFolderSyncRow(FolderSyncEntity(uuid, remote.id, state.name, state.deleted, state.containerUuid, state.spaceUuid))
     }
 
     // A move into a container, out of it or to another one is the folder's own change, one update
     // on Drive: its notes stay in it and are not written
-    private suspend fun mergeFolder(local: FolderEntity, base: FolderSyncEntity?, remote: DriveFile, tree: DriveTree, levels: Levels) {
-        val localState = FolderState(local.name, local.deletedAt != null, levels.uuidOf(local.containerId))
+    private suspend fun mergeFolder(
+        local: FolderEntity,
+        base: FolderSyncEntity?,
+        remote: DriveFile,
+        tree: DriveTree,
+        levels: Levels,
+        spaceContext: DriveSpaceContext,
+    ) {
+        val localContainerUuid = levels.uuidOf(local.containerId)
+        val localSpaceUuid = if (localContainerUuid == null) spaceContext.localSpaceUuidOf(local.spaceId) else null
+        val localState = FolderState(local.name, local.deletedAt != null, localContainerUuid, localSpaceUuid)
         val driveState = tree.folderState(remote)
+        val baseState = base?.let {
+            val baseSpaceUuid = if (it.containerUuid == null && spaceContext.active) it.spaceUuid ?: spaceContext.defaultSpaceUuid else null
+            FolderState(it.name, it.deleted, it.containerUuid, baseSpaceUuid)
+        } ?: driveState
         // No sync row, from a sync cut before it was saved: this device's
-        val merged = mergeFolderStates(base?.let { FolderState(it.name, it.deleted, it.containerUuid) } ?: driveState, localState, driveState)
+        val merged = mergeFolderStates(baseState, localState, driveState)
         // Moved into an encrypted container on another device: it waits, a plain folder never goes in
         if (merged.containerUuid in sealedHere.containers) return
         if (merged != localState) {
             val containerId = merged.containerUuid?.let { levels.idOf(it) ?: return }
             val deletedAt = if (merged.deleted) now() else null
-            val written = dao.updateFolderIfUnchanged(
-                local.id, merged.name, deletedAt, containerId, now(),
-                local.name, local.deletedAt?.toEpochMilliseconds(), local.containerId,
-            )
+            val written = if (spaceContext.active) {
+                val spaceId = if (containerId == null) spaceContext.localSpaceIdForRemoteUuid(merged.spaceUuid) else null
+                dao.updateFolderIfUnchangedInSpace(
+                    local.id, merged.name, deletedAt, containerId, spaceId, now(),
+                    local.name, local.deletedAt?.toEpochMilliseconds(), local.containerId, local.spaceId,
+                )
+            } else {
+                dao.updateFolderIfUnchanged(
+                    local.id, merged.name, deletedAt, containerId, now(),
+                    local.name, local.deletedAt?.toEpochMilliseconds(), local.containerId,
+                )
+            }
             if (written == 0) return
         }
         if (merged != driveState) {
-            val moved = merged.containerUuid != driveState.containerUuid
-            val moveTo = levels.fileIdOf(merged.containerUuid)
-            if (moved && moveTo == null) return // its new container goes to Drive first
+            val moved = merged.containerUuid != driveState.containerUuid ||
+                (merged.containerUuid == null && spaceContext.active && merged.spaceUuid != driveState.spaceUuid)
+            val moveTo = levels.fileIdOf(merged.containerUuid, merged.spaceUuid)
+            if (moved && moveTo == null) return // its new container or Space goes to Drive first
+            val moveFrom = if (moved) {
+                levels.fileIdOf(driveState.containerUuid, driveState.spaceUuid)
+                    ?: remote.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == tree.containers[driveState.containerUuid]?.id }
+            } else null
             touched += remote.id
             drive.update(
                 remote.id,
                 name = merged.name,
                 trashed = if (remote.trashed && !merged.deleted) false else null,
-                moveFrom = levels.fileIdOf(driveState.containerUuid).takeIf { moved },
-                moveTo = moveTo.takeIf { moved },
+                moveFrom = moveFrom?.takeIf { moveTo != null },
+                moveTo = moveTo.takeIf { moveFrom != null },
                 appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null),
             )
         }
-        val row = FolderSyncEntity(local.uuid, remote.id, merged.name, merged.deleted, merged.containerUuid)
+        val row = FolderSyncEntity(local.uuid, remote.id, merged.name, merged.deleted, merged.containerUuid, merged.spaceUuid)
         if (row != base) dao.upsertFolderSyncRow(row)
     }
 
@@ -632,6 +1034,7 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun Pass.importNote(uuid: String, remote: DriveFile) {
+        if (rawDao.note(uuid) != null) return
         val place = places[tree.folderUuidOf(remote)] ?: return
         val state = driveState(remote, drive.download(remote.id))
         dao.insertNote(

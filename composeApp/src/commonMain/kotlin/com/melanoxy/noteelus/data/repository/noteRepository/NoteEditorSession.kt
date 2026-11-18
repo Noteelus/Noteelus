@@ -93,6 +93,7 @@ class NoteEditorSession(
     private val sortMode: suspend () -> SortMode = { SortMode.Manual },
     // The notes of encrypted containers: opened and sealed by the vault, the plain ones untouched
     private val sealed: SealedNotes = PlainNotesOnly,
+    private val defaultFolderInActiveSpace: suspend (Long?) -> Long? = { null },
     private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
 ) {
 
@@ -109,8 +110,20 @@ class NoteEditorSession(
 
     // The notes opened in this run, for Précédent and Suivant. Written under the lock, where the
     // open note changes
-    private val history = NoteNavigationHistory()
-    val historyStateFlow: StateFlow<NoteNavigationHistory.State> = history.state
+    private var activeSpaceId: Long? = null
+    private val historyBySpace = mutableMapOf<Long?, NoteNavigationHistory>(null to NoteNavigationHistory())
+    private val history: NoteNavigationHistory
+        get() = historyBySpace.getOrPut(activeSpaceId) { NoteNavigationHistory() }
+    private val historyState = MutableStateFlow(NoteNavigationHistory.State())
+    val historyStateFlow: StateFlow<NoteNavigationHistory.State> = historyState.asStateFlow()
+
+    private fun syncHistoryState() {
+        historyState.value = history.state.value
+    }
+
+    private fun forgetEverywhere(noteId: Long) {
+        historyBySpace.values.forEach { it.forget(noteId) }
+    }
 
     // The text of the pane that has the focus, null while the editor or nothing has it. Set and read
     // on the main thread, where the focus and the toolbar's clicks are
@@ -271,6 +284,7 @@ class NoteEditorSession(
                 opened(noteDao.getNoteById(noteId).first())?.let { note ->
                     val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
                     save(swapTo(note.place, note, caret, if (byLink) Arrival.ByLink else Arrival.Opened))
+                    syncHistoryState()
                 }
             }
         }
@@ -298,27 +312,115 @@ class NoteEditorSession(
                 // Deleted by Drive on another device, which the history was not told of. A note of a
                 // container locked meanwhile, or one that no longer opens, is passed over the same way
                 note = opened(noteDao.getNoteById(target).first())
-                if (note == null) history.forget(target)
+                if (note == null) {
+                    forgetEverywhere(target)
+                    syncHistoryState()
+                }
             }
             save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length), arrival))
+            syncHistoryState()
             true
+        }
+    }
+
+    // Switches active Space inside inOrder: saves outgoing note/draft into outgoing Space first,
+    // swaps active per-Space navigation history, and opens the incoming Space's last open note.
+    suspend fun switchSpace(
+        targetSpaceId: Long?,
+        incomingNoteId: Long?,
+        reopenIncoming: Boolean = true,
+        onOutgoingSaved: suspend (outgoingSpaceId: Long?, outgoingNoteId: Long?) -> Unit = { _, _ -> },
+    ) {
+        inOrder {
+            val outgoingSpaceId = activeSpaceId
+            if (outgoingSpaceId == targetSpaceId) {
+                if (incomingNoteId != null && editorStateFlow.value.noteId != incomingNoteId) {
+                    opened(noteDao.getNoteById(incomingNoteId).first())?.let { note ->
+                        save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length)))
+                        syncHistoryState()
+                    }
+                }
+                return@inOrder
+            }
+            val activeSpace = activeSpaceId
+            val currentOpen = editorStateFlow.value
+            save(currentOpen)
+            val savedOpen = editorStateFlow.value
+            onOutgoingSaved(outgoingSpaceId, savedOpen.noteId)
+
+            val incoming = if (reopenIncoming && incomingNoteId != null) {
+                opened(noteDao.getNoteById(incomingNoteId).first())
+            } else {
+                null
+            }
+            activeSpaceId = targetSpaceId
+            val caret = incoming?.let { caretOfNotes[it.id] ?: TextRange(it.content.length) } ?: TextRange.Zero
+            val replaced = swapTo(incoming?.place, incoming, caret)
+            if (replaced.noteId != null && replaced.textFieldValue.text != replaced.savedText && activeSpace != targetSpaceId) {
+                if (sealed.writeText(replaced.noteId, replaced.textFieldValue.text, now()) == Writing.Plain) {
+                    noteDao.updateContentNote(replaced.noteId, replaced.textFieldValue.text, now())
+                }
+            }
+            syncHistoryState()
+        }
+    }
+
+    suspend fun spaceDeleted(
+        deletedSpaceId: Long,
+        fallbackSpaceId: Long?,
+        fallbackNoteId: Long?,
+        reopenFallback: Boolean = true,
+        isItsNote: suspend (Long) -> Boolean,
+    ) {
+        inOrder {
+            historyBySpace.remove(deletedSpaceId)
+            historyBySpace.values.forEach { h ->
+                h.noteIds.forEach { if (isItsNote(it)) h.forget(it) }
+            }
+            val openNoteId = editorStateFlow.value.noteId
+            if (activeSpaceId == deletedSpaceId || (openNoteId != null && isItsNote(openNoteId))) {
+                activeSpaceId = fallbackSpaceId
+                val incoming = if (reopenFallback && fallbackNoteId != null) {
+                    opened(noteDao.getNoteById(fallbackNoteId).first())
+                } else {
+                    null
+                }
+                val caret = incoming?.let { caretOfNotes[it.id] ?: TextRange(it.content.length) } ?: TextRange.Zero
+                swapTo(incoming?.place, incoming, caret)
+            }
         }
     }
 
     // The notes of the history that are no longer there, after a deletion that names none of them
     private suspend fun forgetTheNotesDeleted() {
-        history.noteIds.forEach { noteId -> if (noteDao.getNoteById(noteId).first() == null) history.forget(noteId) }
+        historyBySpace.values.forEach { h ->
+            h.noteIds.forEach { noteId -> if (noteDao.getNoteById(noteId).first() == null) h.forget(noteId) }
+        }
+        syncHistoryState()
     }
 
     // The note this device had open last, at launch. Only over the empty draft the editor starts
     // on: a note or a folder the user opened, or text he typed, while the database answered stays
-    suspend fun reopenAtLaunch(noteId: Long) {
+    suspend fun reopenAtLaunch(noteId: Long, spaceId: Long? = null) {
         inOrder {
+            if (spaceId != null && activeSpaceId == null) activeSpaceId = spaceId
             val open = editorStateFlow.value
             if (open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
                 // One of an encrypted container is locked at launch: the editor stays empty, nothing asks
                 opened(noteDao.getNoteById(noteId).first())?.let { note -> save(swapTo(note.place, note)) }
             }
+        }
+    }
+
+    fun initializeSpaceId(spaceId: Long) {
+        if (activeSpaceId == spaceId) return
+        if (activeSpaceId == null) {
+            val initial = historyBySpace.remove(null)
+            if (initial != null && !historyBySpace.containsKey(spaceId)) {
+                historyBySpace[spaceId] = initial
+            }
+            activeSpaceId = spaceId
+            syncHistoryState()
         }
     }
 
@@ -420,7 +522,7 @@ class NoteEditorSession(
                 noteDao.softDelete(noteId, now())
                 save(open)
             }
-            history.forget(noteId)
+            forgetEverywhere(noteId)
         }
     }
 
@@ -519,7 +621,7 @@ class NoteEditorSession(
         val remainingNotes = notes.filter { it.id != noteId }
         val next = firstThatOpens(listOfNotNull(remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull()))
         val hasLeft = swapToIf(open.place, next) { it.noteId == noteId && it.textFieldValue.text == expected } != null
-        if (hasLeft) history.forget(noteId)
+        if (hasLeft) forgetEverywhere(noteId)
         return hasLeft
     }
 
@@ -569,7 +671,9 @@ class NoteEditorSession(
             } else {
                 null
             }
-            history.noteIds.forEach { if (isItsNote(it)) history.forget(it) }
+            historyBySpace.values.forEach { h ->
+                h.noteIds.forEach { if (isItsNote(it)) h.forget(it) }
+            }
             left to then()
         }
     }
@@ -609,7 +713,13 @@ class NoteEditorSession(
     // queued for before the caller moves on, so calls run in the order they were made
     private suspend fun <T> inOrder(block: suspend () -> T): T {
         return scope.async(start = CoroutineStart.UNDISPATCHED) {
-            databaseMutex.withLock { block() }
+            databaseMutex.withLock {
+                try {
+                    block()
+                } finally {
+                    syncHistoryState()
+                }
+            }
         }.await()
     }
 
@@ -696,15 +806,26 @@ class NoteEditorSession(
             }
         }
         // The draft is a note now, one Précédent can come back to
-        if (editorStateFlow.value.noteId == note.id) history.opened(note.id)
+        if (editorStateFlow.value.noteId == note.id) {
+            history.opened(note.id)
+            syncHistoryState()
+        }
         return note.id
     }
 
     // Never a folder of an encrypted container, open or locked: a draft there would be sealed
     // behind a password the owner may not have typed for it. Such a folder has a sealed head
     private suspend fun firstFolderId(): Long {
-        return folderDao.getAllFoldersFlow().first().firstOrNull { it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) }?.id
-            ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME))
+        val activeSpaceFolderId = defaultFolderInActiveSpace(activeSpaceId)
+        if (activeSpaceFolderId != null) return activeSpaceFolderId
+        val folders = folderDao.getAllFoldersFlow().first()
+        val matchingSpace = folders.firstOrNull {
+            it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) &&
+                (activeSpaceId == null || it.spaceId == activeSpaceId)
+        }
+        return matchingSpace?.id
+            ?: folders.firstOrNull { it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) }?.id
+            ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME, spaceId = activeSpaceId))
     }
 
     private suspend fun insertNote(place: NotePlace, content: String, title: String? = null): NoteEntity {

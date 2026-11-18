@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +42,17 @@ import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import noteelus.composeapp.generated.resources.drive_secondary_add
+import noteelus.composeapp.generated.resources.drive_secondary_delete_on_drive
+import noteelus.composeapp.generated.resources.drive_secondary_delete_on_drive_detail
+import noteelus.composeapp.generated.resources.drive_secondary_disconnect
+import noteelus.composeapp.generated.resources.drive_secondary_disconnect_message
+import noteelus.composeapp.generated.resources.drive_secondary_disconnect_title
+import noteelus.composeapp.generated.resources.drive_secondary_keep_on_drive
+import noteelus.composeapp.generated.resources.drive_secondary_keep_on_drive_detail
+import noteelus.composeapp.generated.resources.drive_secondary_spaces_count
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.drive_merge_button
 import noteelus.composeapp.generated.resources.drive_quota_noteelus
@@ -458,4 +471,175 @@ fun driveSettingsRows(
     }
 
     return rows.toTypedArray()
+}
+
+// Rows for Réglages > Comptes Google secondaires (status, space count, quota, sync, disconnect, add).
+fun secondaryDriveAccountRows(
+    accounts: List<SecondaryDriveStatus>,
+    onSyncNow: (String) -> Unit,
+    onReconnect: (String) -> Unit,
+    onOpenFolder: (String) -> Unit,
+    onRequestDisconnect: (SecondaryDriveStatus) -> Unit,
+    onAddAccount: () -> Unit,
+): Array<(@Composable () -> Unit)?> {
+    val rows = mutableListOf<(@Composable () -> Unit)?>()
+    for (status in accounts) {
+        rows.add {
+            val mustReconnect = status.account is DriveAccount.MustReconnect ||
+                status.state == DriveSyncState.Error(DriveSyncError.MustReconnect)
+            val statusText = when {
+                status.account is DriveAccount.MustReconnect -> stringResource(Res.string.drive_error_must_reconnect)
+                else -> driveStateText(status.state)
+            }
+            val spacesCountLabel = stringResource(Res.string.drive_secondary_spaces_count, status.spaceCount)
+            val quota = status.quota
+            SettingsRow(
+                label = status.email,
+                description = "$spacesCountLabel · $statusText",
+                trailing = if (!mustReconnect) null else {
+                    { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = { onReconnect(status.email) }) }
+                },
+                below = if (status.state is DriveSyncState.Synced && quota != null) {
+                    { DriveQuotaBox(quota) }
+                } else null,
+            )
+        }
+        rows.add {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (status.state !is DriveSyncState.Syncing && status.account is DriveAccount.SignedIn) {
+                    SettingsAction(
+                        text = stringResource(Res.string.drive_sync_now),
+                        onClick = { onSyncNow(status.email) },
+                    )
+                }
+                val folderId = status.folderId?.takeIf { it.isNotBlank() }
+                if (folderId != null && status.account is DriveAccount.SignedIn) {
+                    SettingsAction(
+                        text = stringResource(Res.string.drive_open_folder),
+                        onClick = { onOpenFolder(folderId) },
+                    )
+                }
+                SettingsAction(
+                    text = stringResource(Res.string.drive_secondary_disconnect),
+                    color = MaterialTheme.colorScheme.error,
+                    onClick = { onRequestDisconnect(status) },
+                )
+            }
+        }
+    }
+    rows.add {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsAction(
+                text = stringResource(Res.string.drive_secondary_add),
+                onClick = onAddAccount,
+            )
+        }
+    }
+    return rows.toTypedArray()
+}
+
+// Confirmation dialog for disconnecting a secondary Google Drive account.
+// Defaults to keeping Drive files intact (`deleteOnDrive = false`), with an explicit opt-in to delete on Drive too.
+@Composable
+fun DisconnectSecondaryAccountDialog(
+    status: SecondaryDriveStatus,
+    onDismiss: () -> Unit,
+    onConfirm: (deleteOnDrive: Boolean) -> Unit,
+) {
+    var deleteOnDrive by remember(status.email) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.drive_secondary_disconnect_title, status.email)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(Res.string.drive_secondary_disconnect_message, status.email),
+                    style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                )
+                SecondaryDisconnectOptionCard(
+                    title = stringResource(Res.string.drive_secondary_keep_on_drive),
+                    detail = stringResource(Res.string.drive_secondary_keep_on_drive_detail, status.email),
+                    selected = !deleteOnDrive,
+                    destructive = false,
+                    onClick = { deleteOnDrive = false },
+                )
+                SecondaryDisconnectOptionCard(
+                    title = stringResource(Res.string.drive_secondary_delete_on_drive),
+                    detail = stringResource(Res.string.drive_secondary_delete_on_drive_detail, status.email),
+                    selected = deleteOnDrive,
+                    destructive = true,
+                    onClick = { deleteOnDrive = true },
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(deleteOnDrive) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (deleteOnDrive) MaterialTheme.colorScheme.error else Notee.colors.accent,
+                    contentColor = if (deleteOnDrive) MaterialTheme.colorScheme.onError else Notee.colors.onAccent,
+                ),
+            ) {
+                Text(stringResource(Res.string.drive_secondary_disconnect))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.dialog_box_dismiss_button))
+            }
+        },
+    )
+}
+
+@Composable
+private fun SecondaryDisconnectOptionCard(
+    title: String,
+    detail: String,
+    selected: Boolean,
+    destructive: Boolean,
+    onClick: () -> Unit,
+) {
+    val borderColor = when {
+        selected && destructive -> MaterialTheme.colorScheme.error
+        selected -> Notee.colors.accent
+        else -> Notee.colors.border
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Notee.colors.insetBg)
+            .border(width = if (selected) 1.dp else 0.5.dp, color = borderColor, shape = RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+            modifier = Modifier.size(20.dp).padding(top = 2.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = NoteeStyle().copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (destructive && selected) MaterialTheme.colorScheme.error else Notee.colors.text,
+                ),
+            )
+            Text(
+                text = detail,
+                style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+            )
+        }
+    }
 }

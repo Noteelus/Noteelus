@@ -1422,7 +1422,7 @@ class CompositionViewModel(
     // A tap on the chip of a ::note line opens that note, in the editor and the pane, as a tab does.
     // The pane then shows the way back to the note the chip is in
     private fun openLinkedNote(noteId: Long) {
-        viewModelScope.launch { noteEditorSession.openNote(noteId, byLink = true) }
+        viewModelScope.launch { noteRepository.openNoteAcrossSpaces(noteId, byLink = true) }
     }
 
     // The chip of a note of a locked container: its container's password, then the note
@@ -1430,7 +1430,7 @@ class CompositionViewModel(
         val dialogs = getKoin().getOrNull<ContainerDialogs>() ?: return
         viewModelScope.launch {
             val (noteId, container) = dialogs.vault.lockedNoteOf(uuid) ?: return@launch
-            dialogs.unlock(container) { noteEditorSession.openNote(noteId, byLink = true) }
+            dialogs.unlock(container) { noteRepository.openNoteAcrossSpaces(noteId, byLink = true) }
         }
     }
 

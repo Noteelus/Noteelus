@@ -1,12 +1,28 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 
 sealed class ActionBarAction {
+    // Spaces (docs/design/spaces.md)
+    data class SelectSpace(val spaceId: Long) : ActionBarAction()
+    data class SelectSpaceAndOpenNote(val spaceId: Long, val noteId: Long, val withItsCaret: Boolean = false) : ActionBarAction()
+    object CreateNewSpace : ActionBarAction()
+    data class RenameSpace(val spaceId: Long) : ActionBarAction()
+    data class SetSpaceAccentColor(val spaceId: Long, val color: AccentColor?) : ActionBarAction()
+    data class SetSpaceDriveAccount(val spaceId: Long, val email: String?) : ActionBarAction()
+    data class AddSecondaryDriveAccountForSpace(val spaceId: Long) : ActionBarAction()
+    data class ReorderSpaces(val orderedIds: List<Long>) : ActionBarAction()
+    data class DownloadSpaceZip(val spaceId: Long) : ActionBarAction()
+    data class DeleteSpace(val spaceId: Long) : ActionBarAction()
+    data class MoveElementToSpace(val element: ExplorerElement, val targetSpaceId: Long) : ActionBarAction()
+    data class CopyElementToSpace(val element: ExplorerElement, val targetSpaceId: Long) : ActionBarAction()
+    data class DropExplorerItemsOnSpace(val rows: List<ExplorerElement>, val targetSpaceId: Long) : ActionBarAction()
+
     object OnToggleDrawerButtonClicked : ActionBarAction()
     // A note was chosen in the drawer: it closes over the note instead of staying on top of it
     object CloseDrawer : ActionBarAction()
