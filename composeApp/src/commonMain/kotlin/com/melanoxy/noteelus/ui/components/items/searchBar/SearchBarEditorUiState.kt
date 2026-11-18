@@ -26,4 +26,5 @@ data class SearchBarEditorUiState(
     val onToggleSearchBar: () -> Unit = {},
 ) {
     var activeSearch by mutableStateOf<ActiveNoteSearch?>(null)
+    var editorHasFocus: Boolean = false
 }

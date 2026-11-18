@@ -79,6 +79,18 @@ data class CompositionUiState(
     val onContainerLock: (listener: suspend () -> Unit) -> (() -> Unit) = { { } },
     // The find and replace bar of the open note, shared with the editor
     val searchBarEditorUiState: () -> SearchBarEditorUiState? = { null },
+    // Note-wide selection actions in the rendered pane (Cmd/Ctrl+A, Shift+click, drag across blocks)
+    val onCopyPaneSelection: (minSource: Int, maxSource: Int) -> String? = { _, _ -> null },
+    val onReplacePaneSelection: (
+        expectedText: String,
+        minSource: Int,
+        maxSource: Int,
+        replacement: String,
+        isRawNotee: Boolean,
+        focusRequest: NoteeFocusRequest?,
+    ) -> Boolean = { _, _, _, _, _, _ -> false },
+    val onUndoPane: () -> Unit = {},
+    val onRedoPane: () -> Unit = {},
 )
 
 // An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet

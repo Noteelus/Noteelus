@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -99,11 +101,19 @@ fun EditorScreen(
     val results = editorResults?.collectAsState()?.value
     val names = fileNames?.collectAsState()?.value.orEmpty()
 
+    DisposableEffect(editorUiState.searchBarEditorUiState) {
+        onDispose { editorUiState.searchBarEditorUiState.editorHasFocus = false }
+    }
+
     val textScrollState = rememberKeptScrollState("editor")
     if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
 
     Column(
-        modifier = Modifier.leadsTheScroll(scrollSync, SyncSide.Editor).padding(top = SmallPadding).fillMaxSize()
+        modifier = Modifier
+            .onFocusChanged { editorUiState.searchBarEditorUiState.editorHasFocus = it.hasFocus }
+            .leadsTheScroll(scrollSync, SyncSide.Editor)
+            .padding(top = SmallPadding)
+            .fillMaxSize()
             .background(MaterialTheme.colorScheme.primaryContainer)
     ) {
 

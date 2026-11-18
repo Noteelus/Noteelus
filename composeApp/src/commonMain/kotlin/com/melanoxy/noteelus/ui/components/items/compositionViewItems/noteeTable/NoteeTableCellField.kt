@@ -34,10 +34,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.noteeFormattedCellOf
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.formatOf
 import com.melanoxy.noteelus.ui.theme.Notee
 
@@ -119,6 +121,7 @@ internal fun NoteeTableCellField(
         }
     }
     val latestToolbar by rememberUpdatedState(toolbar)
+    val paneSelection = LocalPaneSelection.current
     // What the toolbar acts on while the cell has the focus
     val toolbarFocus = remember {
         object : NoteePaneFocus {
@@ -133,6 +136,16 @@ internal fun NoteeTableCellField(
         val isDown = event.type == KeyEventType.KeyDown
         val formatting = formatOf(event.toShortcut())
         when {
+            event.isSelectAllShortcut() -> {
+                val now = typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))
+                if (paneSelection != null && (now.text.isEmpty() || (now.selection.min == 0 && now.selection.max == now.text.length))) {
+                    paneSelection.selectAll()
+                } else {
+                    if (typed == null) base = latestSource
+                    typed = now.copy(selection = TextRange(0, now.text.length), composition = null)
+                    true
+                }
+            }
             // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
             formatting != null -> { if (isDown) formatCell(formatting); true }
             event.toShortcut() == KeyShortcut.UNDO -> { onUndo(); typed = null; base = null; isRefused = false; true }

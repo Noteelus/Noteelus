@@ -89,6 +89,10 @@ import com.melanoxy.noteelus.notee.NoteePieceLanding
 import com.melanoxy.noteelus.notee.noteeLineCountOf
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.notee.NoteePaneText
+import com.melanoxy.noteelus.notee.noteePaneSelectionCopiedText
+import com.melanoxy.noteelus.notee.noteePaneSelectionReplace
+import com.melanoxy.noteelus.notee.noteeShownCaretInBlock
+import com.melanoxy.noteelus.notee.noteeShownRangeInBlock
 import com.melanoxy.noteelus.notee.noteeSourceOffsetOf
 import com.melanoxy.noteelus.notee.isNoteeItemEmpty
 import com.melanoxy.noteelus.notee.noteeCalloutTypeEdit
@@ -799,6 +803,10 @@ class CompositionViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
         searchBarEditorUiState = { noteEditorSession.searchBarEditorUiState },
+        onCopyPaneSelection = ::copyPaneSelection,
+        onReplacePaneSelection = ::replacePaneSelection,
+        onUndoPane = { noteEditorSession.undo(noteEditorSession.editorStateFlow.value.bufferId) },
+        onRedoPane = { noteEditorSession.redo(noteEditorSession.editorStateFlow.value.bufferId) },
     )
 
 
@@ -923,6 +931,78 @@ class CompositionViewModel(
 
     @Volatile
     private var insertedToFocus: InsertedToFocus? = null
+
+    private class SelectionCaretToFocus(val text: String, val sourceOffset: Int, val request: NoteeFocusRequest?)
+
+    @Volatile
+    private var selectionCaretToFocus: SelectionCaretToFocus? = null
+
+    private fun takeSelectionCaretIn(text: String, block: NoteeBlock, key: String, shown: NoteeShownValues) {
+        val target = selectionCaretToFocus ?: return
+        if (target.text != text || target.sourceOffset !in block.start..block.end) return
+        if (block is NoteeBlock.Container) return
+        val raw = text.substring(block.start, block.end)
+        val resolved: Pair<String, Int>? = when (block) {
+            is NoteeBlock.Paragraph -> noteeShownCaretInBlock(block.start, raw, null, target.sourceOffset, shown::of)?.let { key to it }
+            is NoteeBlock.Title -> noteeShownCaretInBlock(block.start, raw, NoteePaneText.Title, target.sourceOffset, shown::of)?.let { key to it }
+            is NoteeBlock.Quote -> if (readNoteeCallout(block.text) != null) {
+                noteeShownCaretInBlock(block.start, raw, NoteePaneText.CalloutBody, target.sourceOffset, shown::of)?.let { "$key#body" to it }
+            } else {
+                noteeShownCaretInBlock(block.start, raw, NoteePaneText.Quote, target.sourceOffset, shown::of)?.let { key to it }
+            }
+            is NoteeBlock.ItemList -> {
+                val idx = block.items.indexOfLast { it.start <= target.sourceOffset }.coerceAtLeast(0)
+                noteeShownCaretInBlock(block.start, raw, NoteePaneText.ListItem(idx), target.sourceOffset, shown::of)?.let { "$key#$idx" to it }
+            }
+            is NoteeBlock.Code -> if (!block.language.startsWith("graph") && !block.language.equals("api", ignoreCase = true)) {
+                noteeShownCaretInBlock(block.start, raw, NoteePaneText.Code, target.sourceOffset, null)?.let { key to it }
+            } else null
+            else -> null
+        }
+        if (resolved != null) {
+            selectionCaretToFocus = null
+            val nextReq = target.request?.also { it.caret = resolved.second } ?: NoteeFocusRequest(resolved.second)
+            pendingFocus = PendingFocus(resolved.first, nextReq)
+        }
+    }
+
+    private fun copyPaneSelection(minSource: Int, maxSource: Int): String? {
+        val state = noteEditorSession.editorStateFlow.value
+        val shown = endParagraph?.takeIf { it.bufferId == state.bufferId }?.shown
+        return noteePaneSelectionCopiedText(state.textFieldValue.text, minSource, maxSource, shown?.let { it::of })
+    }
+
+    private fun replacePaneSelection(
+        expectedText: String,
+        minSource: Int,
+        maxSource: Int,
+        replacement: String,
+        isRawNotee: Boolean,
+        focusRequest: NoteeFocusRequest?,
+    ): Boolean {
+        val currentState = noteEditorSession.editorStateFlow.value
+        val bufferId = currentState.bufferId
+        val shown = endParagraph?.takeIf { it.bufferId == bufferId }?.shown
+        var didReplace = false
+        noteEditorSession.edit(bufferId, EditKind.Step) { value ->
+            if (value.text != expectedText) return@edit value
+            val (written, caret) = noteePaneSelectionReplace(
+                note = value.text,
+                minSource = minSource,
+                maxSource = maxSource,
+                replacement = replacement,
+                isRawNotee = isRawNotee,
+                valueOf = shown?.let { it::of },
+            ) ?: return@edit value
+            didReplace = true
+            pinnedParagraph = null
+            if (written.isNotEmpty()) {
+                selectionCaretToFocus = SelectionCaretToFocus(written, caret, focusRequest)
+            }
+            TextFieldValue(written, TextRange(caret.coerceIn(0, written.length)))
+        }
+        return didReplace
+    }
 
     // Whether the part starting at at, in the note being built, is the block the + just wrote; it is
     // then given the caret once only. A build of the note before the write never matches
@@ -1065,6 +1145,14 @@ class CompositionViewModel(
             if (end < text.length) end += if (text.startsWith("\r\n", end)) 2 else 1
             starts?.put(key, PaneItemSource(at, end, group))
             if (!isTooNew && focusInsertedAt(text, at) != null) pendingFocus = PendingFocus(key, NoteeFocusRequest(0))
+            if (!isTooNew) {
+                val target = selectionCaretToFocus
+                if (target != null && target.text == text && target.sourceOffset == at) {
+                    selectionCaretToFocus = null
+                    val nextReq = target.request?.also { it.caret = 0 } ?: NoteeFocusRequest(0)
+                    pendingFocus = PendingFocus(key, nextReq)
+                }
+            }
             val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, ""), shown, colors, calls)
                 .copy(
                     onKey = calls.of5(key, "keys", emptyLineKeys(bufferId, self = key, below = "$bufferId:empty:${rank + 1}", above = previousFocus)),
@@ -1134,6 +1222,7 @@ class CompositionViewModel(
                     // The word a title is written with is selected, as the editor selects it
                     pendingFocus = PendingFocus(textKey, NoteeFocusRequest(Int.MAX_VALUE, selectsAll = inserted.selectsWord))
                 }
+                if (!isTooNew) takeSelectionCaretIn(text, block, key, shown)
 
                 // A paragraph with lines of embeds gives the text around them and the attachments
                 if (block is NoteeBlock.Paragraph) {
@@ -1981,6 +2070,10 @@ class CompositionViewModel(
                 sourceOffsetOf = calls.of2(key, "source offset") { expected, shownOffset ->
                     noteeSourceOffsetOf(expected.start, expected.text, null, shownOffset, shown::of)
                 },
+                textKey = key,
+                shownRangeOf = calls.of3(key, "shown range") { expected, minSource, maxSource ->
+                    noteeShownRangeInBlock(expected.start, expected.text, null, minSource, maxSource, shown::of)
+                },
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
@@ -2097,6 +2190,9 @@ class CompositionViewModel(
                 },
                 onFocus = toolbar.onFocus,
                 fieldNames = toolbar.fieldNames,
+                sourceOffsetOf = toolbar.sourceOffsetOf,
+                textKey = toolbar.textKey,
+                shownRangeOf = toolbar.shownRangeOf,
             )
         }
         val editing = opened.copy(toolbar = toolbar)
@@ -2205,6 +2301,10 @@ class CompositionViewModel(
             fieldNames = calls.of0(owner, "$key/field names") { shown.fieldNames() },
             sourceOffsetOf = calls.of2(owner, "$key/source offset") { expected, shownOffset ->
                 noteeSourceOffsetOf(expected.start, expected.text, kind, shownOffset, shown::of)
+            },
+            textKey = key,
+            shownRangeOf = calls.of3(owner, "$key/shown range") { expected, minSource, maxSource ->
+                noteeShownRangeInBlock(expected.start, expected.text, kind, minSource, maxSource, shown::of)
             },
         ),
         blockNow = calls.of0(owner, "$key/block") { block },

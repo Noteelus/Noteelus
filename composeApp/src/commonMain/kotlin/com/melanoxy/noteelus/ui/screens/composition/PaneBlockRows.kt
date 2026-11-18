@@ -421,13 +421,15 @@ internal fun PaneDragFocus(
     takesFallbackKeys: Boolean = false,
     fallbackBufferId: Long? = null,
     isSearchBarVisible: Boolean = false,
+    hasMultiSelection: Boolean = false,
+    otherHasFocus: () -> Boolean = { false },
 ) {
     val keys = LocalDragKeys.current
     RegisterDragEsc(keys, isGoing = { blocks.drag?.takesEsc == true }, cancel = { blocks.cancelByKey() })
     val drag = blocks.drag
     val takesTheKeys = drag?.takesEsc == true
     val focus = remember { FocusRequester() }
-    fun hasRealKeys() = if (keys != null) keys.hasKeys else blocks.hasFocus
+    fun hasRealKeys() = if (keys != null) keys.hasKeys else blocks.hasFocus || otherHasFocus()
     Box(
         Modifier
             .size(0.dp)
@@ -439,8 +441,9 @@ internal fun PaneDragFocus(
             }
             .focusTarget()
     )
-    LaunchedEffect(drag, takesFallbackKeys, fallbackBufferId, isSearchBarVisible) {
+    LaunchedEffect(drag, takesFallbackKeys, fallbackBufferId, isSearchBarVisible, hasMultiSelection) {
         if (!takesTheKeys && !takesFallbackKeys) return@LaunchedEffect
+        if (hasMultiSelection) return@LaunchedEffect
         if (!takesTheKeys) withFrameNanos { }
         if (!isSearchBarVisible && !hasRealKeys()) runCatching { focus.requestFocus() }
     }

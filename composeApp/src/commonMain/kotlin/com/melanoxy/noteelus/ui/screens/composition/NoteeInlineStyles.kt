@@ -18,7 +18,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
@@ -31,6 +36,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -134,6 +140,8 @@ internal fun NoteeInlineText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     onTapAt: ((Int) -> Unit)? = null,
+    onMouseSelectionPress: ((pointerId: PointerId, localPos: Offset, offsetAtDown: Int, isShift: Boolean) -> Boolean)? = null,
+    selectionRange: (() -> TextRange?)? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val unknown = remember(text) { text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length) }
@@ -165,24 +173,60 @@ internal fun NoteeInlineText(
     }
 
     val dotsColor = Notee.colors.textFaded
+    val selectionColor = LocalTextSelectionColors.current.backgroundColor
+    val paneSelection = LocalPaneSelection.current
+    val menuScope = LocalPaneMenuScope.current
 
     val latestOnTapAt by rememberUpdatedState(onTapAt)
+    val latestOnMouseSelectionPress by rememberUpdatedState(onMouseSelectionPress)
     val latestShown by rememberUpdatedState(shown)
     // The whole width takes a tap, so that one after the end of a line puts the caret there
-    val taps = if (onTapAt == null) Modifier else Modifier.fillMaxWidth().pointerInput(Unit) {
+    val taps = if (onTapAt == null && onMouseSelectionPress == null) Modifier else Modifier.fillMaxWidth().pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown()
             if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) return@awaitEachGesture
+            val isMouse = down.type == PointerType.Mouse
+            val isShift = isMouse && currentEvent.keyboardModifiers.isShiftPressed
+            if (isMouse && latestOnMouseSelectionPress != null) {
+                val downAt = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(down.position) ?: 0
+                if (isShift) menuScope?.menus?.suppressedDown = down.uptimeMillis
+                val handled = latestOnMouseSelectionPress?.invoke(down.id, down.position, downAt, isShift) == true
+                if (handled && isShift) {
+                    waitForUpOrCancellation()
+                    return@awaitEachGesture
+                }
+            }
             val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+            if (paneSelection?.isDraggingSelection == true) return@awaitEachGesture
             if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-            val at = layout?.getOffsetForPosition(up.position) ?: return@awaitEachGesture
+            val at = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(up.position) ?: return@awaitEachGesture
             if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) return@awaitEachGesture
+            paneSelection?.clear()
             latestOnTapAt?.invoke(at)
         }
     }
 
     // The text is at the top left of the column: a tap there falls at the same place in the text
-    Column(modifier = modifier.then(taps)) {
+    Column(
+        modifier = modifier
+            .then(
+                if (selectionRange == null) Modifier else Modifier.drawBehind {
+                    val range = selectionRange() ?: return@drawBehind
+                    val laidOut = layout
+                    if (range.min < range.max && laidOut != null) {
+                        val maxLen = laidOut.layoutInput.text.length
+                        val start = range.min.coerceIn(0, maxLen)
+                        val end = range.max.coerceIn(start, maxLen)
+                        if (start < end) {
+                            drawPath(laidOut.getPathForRange(start, end), selectionColor)
+                        }
+                    } else if (latestShown.isEmpty()) {
+                        drawRect(selectionColor, topLeft = Offset.Zero, size = Size(6.dp.toPx(), size.height))
+                    }
+                }
+            )
+            .then(taps)
+    ) {
         Text(
             modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown, dotsColor) } },
             text = displayed,
