@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -405,6 +406,78 @@ class DriveSectionTest {
             }
             waitUntil("onOpenAllConflicts called") { openedAll.get() != null }
             assertEquals(listOf(conflict1, conflict2), openedAll.get())
+        }
+    }
+
+    @Test
+    fun syncedShowsQuotaOnASecondLineAndOtherStatesDoNot() = runBlocking {
+        val instant = Instant.parse("2026-03-05T10:20:00Z")
+        val quota = DriveQuota(usageBytes = 4_200_000_000L, limitBytes = 15_000_000_000L, noteelusBytes = 85_000_000L)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Synced(instant),
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                        quota = quota,
+                    )
+                )
+            }
+        }.use { scene ->
+            val description = scene.texts.map { it.first }.first { it.contains(formatDriveDateTime(instant)) }
+            val lines = description.split('\n')
+            assertEquals(2, lines.size, "Synced with quota shows a second line: $description")
+            assertTrue(lines[1].contains("Noteelus"), "Second line mentions Noteelus share: ${lines[1]}")
+            assertTrue(lines[1].contains("15"), "Second line mentions total limit: ${lines[1]}")
+        }
+
+        // Without a limit (unlimited account)
+        val unlimitedQuota = DriveQuota(usageBytes = 4_200_000_000L, limitBytes = null, noteelusBytes = 85_000_000L)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Synced(instant),
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                        quota = unlimitedQuota,
+                    )
+                )
+            }
+        }.use { scene ->
+            val description = scene.texts.map { it.first }.first { it.contains(formatDriveDateTime(instant)) }
+            val lines = description.split('\n')
+            assertEquals(2, lines.size)
+            assertTrue(lines[1].contains("Noteelus") && !lines[1].contains("15"), "Unlimited quota has no limit: ${lines[1]}")
+        }
+
+        // Offline and Syncing do not append the quota line
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Offline,
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                        quota = quota,
+                    )
+                )
+            }
+        }.use { scene ->
+            assertFalse(scene.texts.any { it.first.contains("Noteelus") })
         }
     }
 }

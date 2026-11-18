@@ -61,6 +61,8 @@ class FakeDrive(private val idPrefix: String = "file") {
     val files = linkedMapOf<String, File>()
     val validTokens = mutableSetOf("token-1")
     var accountEmail = "owner@example.com" // what Drive's about says of the account
+    var quotaUsageBytes: Long = 4_200_000_000L
+    var quotaLimitBytes: Long? = 15_000_000_000L
     var maxPageSize = 1000
     val requests = mutableListOf<String>() // method and path of each request answered
 
@@ -172,7 +174,10 @@ class FakeDrive(private val idPrefix: String = "file") {
     private fun answer(request: HttpRequestData): Pair<Int, String> {
         val path = request.url.encodedPath
         val parameters = request.url.parameters
-        if (path == "/drive/v3/about") return 200 to """{"user":{"emailAddress":"$accountEmail"}}"""
+        if (path == "/drive/v3/about") {
+            val limit = quotaLimitBytes?.let { ""","limit":"$it"""" }.orEmpty()
+            return 200 to """{"user":{"emailAddress":"$accountEmail"},"storageQuota":{"usage":"$quotaUsageBytes"$limit}}"""
+        }
         val upload = path.startsWith("/upload/")
         val id = path.substringAfter("/files", "").removePrefix("/").takeIf { it.isNotEmpty() }
         val file = id?.let { files[it] }

@@ -923,4 +923,6 @@
     <string name="a11y_icon_maximize_minimize">Agrandir ou réduire</string>
     <string name="a11y_photo_save">Enregistrer</string>
     <string name="pane_empty_hint">Écrivez ici…</string>
+    <string name="drive_quota_with_limit">%1$s sur %2$s · Noteelus : %3$s</string>
+    <string name="drive_quota_without_limit">%1$s utilisés · Noteelus : %2$s</string>
 </resources>

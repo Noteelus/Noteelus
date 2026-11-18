@@ -39,7 +39,7 @@ import kotlin.time.Instant
 // one at a time
 class DriveSyncService(
     private val auth: DriveAuth,
-    drive: DriveClient,
+    private val drive: DriveClient,
     private val dao: DriveDao,
     private val session: NoteEditorSession,
     private val scope: CoroutineScope, // as long as the app lives
@@ -51,7 +51,7 @@ class DriveSyncService(
     // another one that signs in there must not get the notes in the moment before it is signed out
     private val isHeld: () -> Boolean = { false },
     // Where the notes' files are on this device; without it they are not synced
-    storage: FileStorageManager? = null,
+    private val storage: FileStorageManager? = null,
     // Whether a sync of the notes starts a pass of their files by itself. Off only in tests, which
     // run each pass themselves
     private val filesAfterNotes: Boolean = true,
@@ -63,6 +63,9 @@ class DriveSyncService(
     // Whether an unlock settles what waited for the key and syncs by itself. Off only in tests,
     // which do each step themselves
     settlesAtUnlock: Boolean = true,
+    // Whether each sync reads the account's storage quota. Off in the tests that count the requests
+    // of a pass of the notes alone
+    private val readsQuota: Boolean = filesAfterNotes,
 ) : DriveSync {
 
     private data class ChangeStamp(val plain: Long, val sealed: Long)
@@ -211,6 +214,9 @@ class DriveSyncService(
     private val stateFlow = MutableStateFlow<DriveSyncState>(DriveSyncState.Off)
     override val state: StateFlow<DriveSyncState> = stateFlow.asStateFlow()
 
+    private val quotaFlow = MutableStateFlow<DriveQuota?>(null)
+    override val quota: StateFlow<DriveQuota?> = quotaFlow.asStateFlow()
+
     // Those of sealed notes only while their container is open, opened in memory: a conflict of a
     // locked container does not light Drive's warning (§4)
     override val conflicts: Flow<List<DriveConflict>> = run {
@@ -284,6 +290,7 @@ class DriveSyncService(
         val account = auth.account.value
         if (account !is DriveAccount.SignedIn) {
             syncedStamp = null
+            quotaFlow.value = null
             stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
             return
         }
@@ -299,6 +306,7 @@ class DriveSyncService(
             // The pass after this sync looks for every file: the pane may ask again
             askedSinceSync.value = emptySet()
             files?.notesSynced()
+            if (readsQuota) readQuota()
             // The notes are synced already: their files go after, out of this lock, so
             // that a large one never holds back the next sync of the notes
             if (filesAfterNotes) startFiles()
@@ -316,6 +324,52 @@ class DriveSyncService(
             lastUnexpected = unexpected
             DriveSyncState.Error(DriveSyncError.Unexpected)
         }
+    }
+
+    internal suspend fun readQuotaNow() {
+        withContext(context) { readQuota() }
+    }
+
+    private suspend fun readQuota() {
+        try {
+            val (usage, limit) = drive.storageQuota() ?: return
+            quotaFlow.value = DriveQuota(
+                usageBytes = usage,
+                limitBytes = limit,
+                noteelusBytes = noteelusBytes(),
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A quota read that fails never turns a synced state into an error
+        }
+    }
+
+    private suspend fun noteelusBytes(): Long {
+        val notes = dao.allNotes()
+        val plainNotesBytes = notes.sumOf { it.content.encodeToByteArray().size.toLong() }
+        val localSizes = storage?.storedFileSizes().orEmpty()
+        val usedPlainFiles = notes.flatMapTo(mutableSetOf()) { attachmentNamesOf(it.content) }
+        val plainFilesBytes = usedPlainFiles.sumOf { localSizes[it] ?: 0L }
+        val sealedDao = sealedDao
+        val sealedBytes = if (sealedDao == null) 0L else {
+            sealedDao.encryptedContainers().sumOf { container ->
+                val keyBytes = sealedDao.keyFile(container.uuid)?.encodeToByteArray()?.size?.toLong() ?: 0L
+                val foldersBytes = sealedDao.foldersOfContainer(container.id).sumOf { folder ->
+                    folder.sealedHead?.let { sealedFolderFile(it).encodeToByteArray().size.toLong() } ?: 0L
+                }
+                val notesBytes = sealedDao.notesOfContainer(container.id).sumOf { note ->
+                    val head = note.sealedHead
+                    val body = note.sealedBody
+                    if (head != null && body != null) sealedNoteFile(head, body).encodeToByteArray().size.toLong() else 0L
+                }
+                val filesBytes = vault?.sealedFiles?.let { sf ->
+                    sf.sealedFileUuids(container.uuid).sumOf { uuid -> sf.size(sf.sealedFileOf(container.uuid, uuid)) ?: 0L }
+                } ?: 0L
+                keyBytes + foldersBytes + notesBytes + filesBytes
+            }
+        }
+        return plainNotesBytes + plainFilesBytes + sealedBytes
     }
 
     // A pass of the files, unless one runs: that one then makes another once it is over
@@ -364,6 +418,7 @@ class DriveSyncService(
         }
         try {
             files.syncOnce()
+            if (readsQuota) readQuota()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
