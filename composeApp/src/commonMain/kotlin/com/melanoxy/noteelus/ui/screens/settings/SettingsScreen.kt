@@ -91,7 +91,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
-import noteelus.composeapp.generated.resources.drive_secondary_accounts_title
 import noteelus.composeapp.generated.resources.drive_title
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -382,6 +381,9 @@ fun SettingsScreen(
                 )
 
                 // GOOGLE DRIVE
+                val primarySpaceCount = if (spaces.size >= 2 || secondaryDriveStatuses.isNotEmpty()) {
+                    spaces.count { it.driveAccountEmail.isNullOrBlank() }
+                } else null
                 Box(Modifier.onGloballyPositioned { driveTop = it.positionInParent().y }) {
                     SettingsSectionHeader(stringResource(Res.string.drive_title))
                 }
@@ -401,30 +403,27 @@ fun SettingsScreen(
                     takenOutElsewhere = takenOutElsewhere,
                     onFollowOut = { taken -> containerDialogs?.followOutHere(taken) },
                     quota = driveQuota,
-                ))
-                if (driveAuth != null && driveAccount !is DriveAccount.NotSetUp) {
-                    SettingsSectionHeader(stringResource(Res.string.drive_secondary_accounts_title))
-                    SettingsCard(*secondaryDriveAccountRows(
-                        accounts = secondaryDriveStatuses,
-                        onSyncNow = { email -> coroutineScope.launch { multiDriveSync?.syncSecondaryNow(email) } },
-                        onReconnect = { email ->
-                            coroutineScope.launch {
-                                driveAuth.authForSecondary(email)?.signIn()
-                                multiDriveSync?.syncSecondaryNow(email)
-                            }
-                        },
-                        onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
-                        onRequestDisconnect = { status -> secondaryToDisconnect = status },
-                        onAddAccount = {
+                    primarySpaceCount = primarySpaceCount,
+                    secondaryAccounts = secondaryDriveStatuses,
+                    onSyncSecondaryNow = { email -> coroutineScope.launch { multiDriveSync?.syncSecondaryNow(email) } },
+                    onReconnectSecondary = { email ->
+                        coroutineScope.launch {
+                            driveAuth?.authForSecondary(email)?.signIn()
+                            multiDriveSync?.syncSecondaryNow(email)
+                        }
+                    },
+                    onRequestDisconnectSecondary = { status -> secondaryToDisconnect = status },
+                    onAddSecondaryAccount = if (driveAuth != null && driveAccount !is DriveAccount.NotSetUp) {
+                        {
                             coroutineScope.launch {
                                 val added = driveAuth.signInSecondary()
                                 if (!added.isNullOrBlank()) {
                                     multiDriveSync?.syncSecondaryNow(added)
                                 }
                             }
-                        },
-                    ))
-                }
+                        }
+                    } else null,
+                ))
 
                 // VERROUILLAGE
                 if (appLock != null) LockSection(appLock)
