@@ -132,7 +132,8 @@ actual fun TwoPaneLayout(
         // the drawer over the strip
         modifier = modifier
             .reachingTheBottomEdge(backdrop)
-            .clipToBounds(),
+            .clipToBounds()
+            .keepDrawerOnResize(drawerState),
         drawerState = drawerState,
         drawerBackgroundColor = Notee.colors.drawerBg,
         drawerContentColor = Notee.colors.textDefault,
@@ -334,7 +335,7 @@ private fun SwitchPaneContent(
     Box(modifier = modifier
         .fillMaxSize()
         //.weight(1f)
-        .pointerInput(Unit) {
+        .pointerInput(screenWidth) {
             detectHorizontalDragGestures(onDragEnd = {
                 // If dragged more than 1/3 of the screen width, switch content
                 if (abs(offsetX) > screenWidth / 3) {
