@@ -80,8 +80,10 @@ import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.notee.noteeCopiedCells
 import com.melanoxy.noteelus.notee.noteePastedCells
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.ui.screens.composition.LocalPageBreaks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
 import com.melanoxy.noteelus.ui.screens.composition.PaneTextMenus
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
@@ -231,6 +233,7 @@ fun NoteeTable(
     val isInPane = LocalPaneMenuScope.current != null && uiState.onAction != null
     // Where the table is in the pane, and the pane's texts: an arrow at its edge leaves it for one
     val paneCarets = LocalPaneCarets.current
+    val paneSelection = LocalPaneSelection.current
     val tablePlace = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latestUiState = rememberUpdatedState(uiState)
     val menus = LocalPaneMenuScope.current?.menus
@@ -317,6 +320,11 @@ fun NoteeTable(
         val arrow = ARROWS[event.key]
         return when {
             event.key == Key.Escape -> { selection = null; true }
+            event.isSelectAllShortcut() && paneSelection != null -> {
+                selection = null
+                editing = null
+                paneSelection.selectAll()
+            }
             // One cell is the anchor's text: its field copies, cuts and deletes what it selects
             event.isCommandKey(Key.C) && !current.isOneCell -> { copy(rect); true }
             event.isCommandKey(Key.X) && !current.isOneCell -> { copy(rect); clear(rect); true }

@@ -16,7 +16,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed as isPointerShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.toggleBold
@@ -203,11 +206,47 @@ internal fun NoteeShownTextField(
 
     // How this text takes the caret that ↑ or ↓ sends it, told to the pane each time it is placed
     val focusRequester = remember { FocusRequester() }
+    val paneSelection = LocalPaneSelection.current
+    val textKey = editing.toolbar?.textKey.orEmpty()
+    fun pointAtShown(shownOffset: Int): PaneSelectionPoint? {
+        val tb = editor.editing.toolbar ?: return null
+        val block = editor.expectedBlock ?: return null
+        val clamped = shownOffset.coerceIn(0, editor.value.text.length)
+        val source = tb.sourceOffsetOf(block, clamped) ?: return null
+        return PaneSelectionPoint(sourceOffset = source, textKey = tb.textKey.ifEmpty { null }, shownOffset = clamped)
+    }
+    val textTarget = remember(editor, textKey) {
+        PaneTextTarget(
+            textKey = textKey,
+            coordinates = { linkMenu.coordinates },
+            layout = { linkMenu.layout },
+            shownLength = { linkMenu.text.length },
+            sourceOffsetOf = { at ->
+                val tb = editor.editing.toolbar
+                val block = editor.expectedBlock
+                if (tb != null && block != null) tb.sourceOffsetOf(block, at) else null
+            },
+            selectSingle = { startShown, endShown ->
+                val wasEditing = isEditing
+                editor.selectRange(startShown, endShown)
+                isEditing = true
+                if (wasEditing) runCatching { focusRequester.requestFocus() }
+            },
+        )
+    }
+    if (paneSelection != null && textKey.isNotEmpty()) {
+        DisposableEffect(paneSelection, textKey, textTarget) {
+            paneSelection.registerTarget(textTarget)
+            onDispose { paneSelection.unregisterTarget(textKey, textTarget) }
+        }
+    }
     // A text that lost the focus a moment ago still has its field until the next frame: it is asked
     // for the focus there, since no new field comes that would take it (arrows held down, 14 November)
     val takeCaret = remember(editor) {
         { caret: Int ->
+            paneSelection?.clear()
             editor.startAt(caret)
+            pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
             isEditing = true
             runCatching { focusRequester.requestFocus() }
             Unit
@@ -230,9 +269,26 @@ internal fun NoteeShownTextField(
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
-                editor.startAt(if (showsPlaceholder) rest.length else at)
+                val targetAt = if (showsPlaceholder) rest.length else at
+                editor.startAt(targetAt)
+                pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
                 isEditing = true
                 carets?.tapped(editor)
+            },
+            onMouseSelectionPress = if (paneSelection == null) null else { pointerId, localPos, downAt, isShift ->
+                val targetAt = if (showsPlaceholder) rest.length else downAt.coerceIn(0, rest.length)
+                val tb = editor.editing.toolbar
+                val block = editor.expectedBlock
+                val source = if (tb != null && block != null) tb.sourceOffsetOf(block, targetAt) else null
+                val winPos = linkMenu.coordinates?.takeIf { it.isAttached }?.localToWindow(localPos) ?: localPos
+                if (source != null) {
+                    val pt = PaneSelectionPoint(source, tb?.textKey?.ifEmpty { null }, targetAt)
+                    paneSelection.beginMousePress(pointerId, winPos, pt, isShift)
+                    true
+                } else false
+            },
+            selectionRange = if (paneSelection == null) null else {
+                { paneSelection.shownRangeFor(textKey, rest.length, editor.expectedBlock, editor.editing.toolbar) }
             },
             onTextLayout = { linkMenu.layout = it; laysOutRows?.laidOut(it) },
         )
@@ -262,6 +318,10 @@ internal fun NoteeShownTextField(
         if (isMenuOpen && event.type == KeyEventType.KeyDown) latestCloseItemMenu()
         if (isMenuOpen && event.key == Key.Escape) return@keys true
         when {
+            // Cmd+A / Ctrl+A selects the entire note in the rendered pane
+            event.isSelectAllShortcut() && paneSelection != null && editor.linkField == null && editor.formulaField == null -> {
+                paneSelection.selectAll()
+            }
             // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
             format != null -> {
                 if (event.type == KeyEventType.KeyDown) editor.formatSelection(format)
@@ -362,13 +422,19 @@ internal fun NoteeShownTextField(
 
     BasicTextField(
         value = editor.value,
-        onValueChange = editor::onValueChange,
+        onValueChange = { changed ->
+            editor.onValueChange(changed)
+            if (hadFocus) pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+        },
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)
             .onFocusChanged { state ->
                 if (state.isFocused) {
                     hadFocus = true
+                    if (paneSelection != null && textKey.isNotEmpty()) {
+                        paneSelection.setFocusedAnchorProvider(textKey) { pointAtShown(editor.value.selection.start) }
+                    }
                     editor.editing.onFocusChange(true, editor.expectedBlock)
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, true)
                     // What was typed before the focus came here, as just after Enter or a tap
@@ -376,6 +442,9 @@ internal fun NoteeShownTextField(
                     carets?.focused(editor)?.let(editor::typeHeld)
                 } else if (hadFocus) {
                     hadFocus = false
+                    if (paneSelection != null && textKey.isNotEmpty()) {
+                        paneSelection.setFocusedAnchorProvider(textKey, null)
+                    }
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
                     editor.onFocusLost()
                     editor.editing.onFocusChange(false, null)
@@ -384,6 +453,32 @@ internal fun NoteeShownTextField(
                     if (editor.linkField == null && editor.formulaField == null) isEditing = false
                 }
             }
+            .then(
+                if (paneSelection == null) Modifier else Modifier.pointerInput(paneSelection, editor) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type != PointerEventType.Press || event.buttons.isSecondaryPressed) continue
+                            val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            if (down.type != PointerType.Mouse) continue
+                            val isShift = event.keyboardModifiers.isPointerShiftPressed
+                            val winPos = linkMenu.coordinates?.takeIf { it.isAttached }?.localToWindow(down.position) ?: down.position
+                            if (isShift && !hadFocus) {
+                                val downAt = layout?.getOffsetForPosition(down.position) ?: 0
+                                pointAtShown(downAt)?.let { paneSelection.beginMousePress(down.id, winPos, it, isShift = true) }
+                            } else if (isShift && hadFocus) {
+                                pointAtShown(editor.value.selection.start)?.let { anchorPt ->
+                                    paneSelection.beginMousePress(down.id, winPos, anchorPt, isShift = false)
+                                }
+                            } else {
+                                paneSelection.clear()
+                                val downAt = layout?.getOffsetForPosition(down.position) ?: 0
+                                pointAtShown(downAt)?.let { paneSelection.beginMousePress(down.id, winPos, it, isShift = false) }
+                            }
+                        }
+                    }
+                }
+            )
             .onPreviewKeyEvent(keys)
             .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey, joinAbove); laysOutRows?.placed(it) }
             .drawBehind {
@@ -407,10 +502,29 @@ internal fun NoteeShownTextField(
     )
     linkMenu.text = editor.value.annotatedString
 
-    LaunchedEffect(Unit) { if (editor.linkField == null && editor.formulaField == null) focusRequester.requestFocus() }
+    LaunchedEffect(Unit) {
+        if (paneSelection?.hasMultiSelection == true) {
+            isEditing = false
+        } else if (editor.linkField == null && editor.formulaField == null) {
+            focusRequester.requestFocus()
+        }
+    }
+    if (paneSelection != null) {
+        LaunchedEffect(paneSelection.hasMultiSelection) {
+            if (paneSelection.hasMultiSelection && editor.linkField == null && editor.formulaField == null) {
+                editor.onFocusLost()
+                isEditing = false
+            }
+        }
+    }
     // A text that goes from the screen with the focus tells no focus change: the toolbar goes back
     // to the editor
-    DisposableEffect(Unit) { onDispose { editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false) } }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (paneSelection != null && textKey.isNotEmpty()) paneSelection.setFocusedAnchorProvider(textKey, null)
+            editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
+        }
+    }
     // The text the focus was sent to never took it: what was held for it is typed here after all
     val holdsFor = editor.holdsFor
     LaunchedEffect(holdsFor) {

@@ -133,6 +133,22 @@ fun KeyShortcut.keysName(os: PlatformOs = platformOs): String {
 // The note takes it first only when files or a picture are copied
 fun KeyEvent.isPasteKey(os: PlatformOs = platformOs): Boolean = isFormatKey(Key.V, os)
 
+// Select all: Cmd+A or Ctrl+A (both work on macOS too, as for Find, Undo and Redo)
+fun KeyEvent.isSelectAllShortcut(): Boolean =
+    type == KeyEventType.KeyDown &&
+        key == Key.A &&
+        !isAltPressed &&
+        !isShiftPressed &&
+        (isCtrlPressed || isMetaPressed)
+
+// Copy, cut and paste shortcuts while a multi-block selection is active in the rendered pane
+fun KeyEvent.isPaneSelectionKey(letter: Key): Boolean =
+    type == KeyEventType.KeyDown &&
+        key == letter &&
+        !isAltPressed &&
+        !isShiftPressed &&
+        (isCtrlPressed || isMetaPressed)
+
 fun KeyEvent.isFindOrReplaceShortcut(os: PlatformOs = platformOs): Boolean {
     val shortcut = toShortcut(os)
     return shortcut == KeyShortcut.FIND || shortcut == KeyShortcut.REPLACE

@@ -1,0 +1,678 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.isPaneSelectionKey
+import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
+import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.MODIFIER_KEYS
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.utils.platformIsDesktop
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_delete
+import noteelus.composeapp.generated.resources.menu_text_copy
+import noteelus.composeapp.generated.resources.menu_text_cut
+import noteelus.composeapp.generated.resources.menu_text_paste
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+
+// Keeps the lossless Notee 1 source of the latest multi-block pane copy so pasting back inside
+// Noteelus preserves headings, marks, lists, tables, variables and attachments; cleared on vault lock.
+internal object NoteeCopiedPaneSelection {
+    var shownText: String? = null
+    var rawSource: String? = null
+
+    fun record(shown: String, raw: String) {
+        shownText = shown
+        rawSource = raw
+    }
+
+    fun clear() {
+        shownText = null
+        rawSource = null
+    }
+}
+
+// One endpoint (anchor or arrival) of a selection in the rendered pane.
+internal data class PaneSelectionPoint(
+    val sourceOffset: Int,
+    val textKey: String? = null,
+    val shownOffset: Int = 0,
+)
+
+// A multi-block or whole-note selection active in the rendered pane.
+internal data class PaneActiveSelection(
+    val bufferId: Long,
+    val noteText: String,
+    val anchor: PaneSelectionPoint,
+    val end: PaneSelectionPoint,
+) {
+    val isForward: Boolean
+        get() = anchor.sourceOffset < end.sourceOffset ||
+            (anchor.sourceOffset == end.sourceOffset && anchor.shownOffset <= end.shownOffset)
+
+    val firstPoint: PaneSelectionPoint get() = if (isForward) anchor else end
+    val secondPoint: PaneSelectionPoint get() = if (isForward) end else anchor
+    val minSource: Int get() = minOf(anchor.sourceOffset, end.sourceOffset)
+    val maxSource: Int get() = maxOf(anchor.sourceOffset, end.sourceOffset)
+
+    val hasSpan: Boolean
+        get() = minSource < maxSource ||
+            (anchor.textKey != null && anchor.textKey == end.textKey && anchor.shownOffset != end.shownOffset)
+}
+
+internal class PaneTextTarget(
+    val textKey: String,
+    val coordinates: () -> LayoutCoordinates?,
+    val layout: () -> TextLayoutResult?,
+    val shownLength: () -> Int,
+    val sourceOffsetOf: (shownOffset: Int) -> Int?,
+    val selectSingle: (startShown: Int, endShown: Int) -> Unit,
+)
+
+// Coordinates whole-note and cross-block selection (Cmd/Ctrl+A, Shift+click, mouse drag across blocks)
+// in CompositionScreen without adding recompositions during normal typing or scrolling.
+internal class PaneNoteSelection {
+
+    var active by mutableStateOf<PaneActiveSelection?>(null)
+        private set
+
+    val hasMultiSelection: Boolean
+        get() = active != null
+
+    // Keeps the pane's selection focus target focusable right after a selection is deleted or dismissed,
+    // until another node (a paragraph, search bar, or editor) takes focus, so Undo/Redo/Paste/Type never drop keys.
+    var keepsFocus by mutableStateOf(false)
+    var isSelectionBoxFocused: Boolean = false
+
+    val focusRequester = FocusRequester()
+
+    // Current build of the pane
+    var builtProvider: () -> PaneBuiltText? = { null }
+    var blocksProvider: () -> PaneBlocks? = { null }
+    var clipboard: ClipboardManager? = null
+    var onCopyText: (minSource: Int, maxSource: Int) -> String? = { _, _ -> null }
+    var onReplaceText: (
+        expectedText: String,
+        minSource: Int,
+        maxSource: Int,
+        replacement: String,
+        isRawNotee: Boolean,
+        focusRequest: NoteeFocusRequest?,
+    ) -> Boolean = { _, _, _, _, _, _ -> false }
+    var onPasteFiles: () -> Boolean = { false }
+    var onUndo: () -> Unit = {}
+    var onRedo: () -> Unit = {}
+
+    // Live anchor of the caret/selection start in the note, preserved even when its block scrolls out of LazyColumn
+    private var lastAnchorBufferId: Long = -1L
+    private var lastAnchorNoteText: String = ""
+    private var lastAnchor: PaneSelectionPoint? = null
+
+    // Provider of the currently focused single-block editor's anchor point, if one has focus now
+    private var focusedAnchorOwner: String? = null
+    private var focusedAnchorProvider: (() -> PaneSelectionPoint?)? = null
+
+    // Visible text targets mounted in the pane
+    private val targets = LinkedHashMap<String, PaneTextTarget>()
+
+    // Active mouse press that began on a pane text (for cross-block drag selection)
+    var pressedPointerId: PointerId? = null
+        private set
+    private var pressStartPoint: PaneSelectionPoint? = null
+    private var pressStartWindowPos: Offset = Offset.Zero
+    var isDraggingSelection: Boolean = false
+        private set
+
+    // Held keys typed immediately after replacing a multi-block selection before the new block mounts
+    private var pendingHeld: NoteeFocusRequest? = null
+
+    fun registerTarget(target: PaneTextTarget) {
+        targets[target.textKey] = target
+    }
+
+    fun unregisterTarget(textKey: String, target: PaneTextTarget) {
+        if (targets[textKey] === target) targets.remove(textKey)
+    }
+
+    fun setFocusedAnchorProvider(textKey: String, provider: (() -> PaneSelectionPoint?)?) {
+        if (provider != null) {
+            focusedAnchorOwner = textKey
+            focusedAnchorProvider = provider
+            provider()?.let { recordCaret(it) }
+        } else if (focusedAnchorOwner == textKey) {
+            focusedAnchorProvider?.invoke()?.let { recordCaret(it) }
+            focusedAnchorOwner = null
+            focusedAnchorProvider = null
+        }
+    }
+
+    fun recordCaret(point: PaneSelectionPoint) {
+        val built = builtProvider() ?: return
+        lastAnchorBufferId = built.bufferId
+        lastAnchorNoteText = built.text
+        lastAnchor = point
+    }
+
+    fun clear() {
+        if (active != null) active = null
+        pressedPointerId = null
+        pressStartPoint = null
+        isDraggingSelection = false
+    }
+
+    fun syncWithBuild(built: PaneBuiltText?) {
+        val current = active ?: return
+        if (built == null || built.bufferId != current.bufferId || built.text != current.noteText) {
+            active = null
+        }
+    }
+
+    fun currentAnchor(built: PaneBuiltText): PaneSelectionPoint {
+        active?.takeIf { it.bufferId == built.bufferId && it.noteText == built.text }?.let { return it.anchor }
+        focusedAnchorProvider?.invoke()?.let {
+            lastAnchorBufferId = built.bufferId
+            lastAnchorNoteText = built.text
+            lastAnchor = it
+            return it
+        }
+        lastAnchor?.takeIf { lastAnchorBufferId == built.bufferId && lastAnchorNoteText == built.text }?.let { return it }
+        return PaneSelectionPoint(sourceOffset = 0)
+    }
+
+    // Cmd+A / Ctrl+A: selects the entire note
+    fun selectAll(): Boolean {
+        val built = builtProvider() ?: return false
+        if (built.text.isEmpty()) return false
+        pendingHeld = null
+        active = PaneActiveSelection(
+            bufferId = built.bufferId,
+            noteText = built.text,
+            anchor = PaneSelectionPoint(0),
+            end = PaneSelectionPoint(built.text.length),
+        )
+        keepsFocus = true
+        if (isSelectionBoxFocused) runCatching { focusRequester.requestFocus() }
+        return true
+    }
+
+    // Shift+click (or Shift+drag) to arrivalPoint, preserving the original anchor (point de départ)
+    fun extendTo(arrivalPoint: PaneSelectionPoint): Boolean {
+        val built = builtProvider() ?: return false
+        if (built.text.isEmpty()) return false
+        pendingHeld = null
+        val start = currentAnchor(built)
+        return applySpan(built, start, arrivalPoint, collapseSameBlockToField = true)
+    }
+
+    private fun applySpan(
+        built: PaneBuiltText,
+        start: PaneSelectionPoint,
+        arrival: PaneSelectionPoint,
+        collapseSameBlockToField: Boolean,
+    ): Boolean {
+        lastAnchorBufferId = built.bufferId
+        lastAnchorNoteText = built.text
+        lastAnchor = start
+
+        if (collapseSameBlockToField && start.textKey != null && start.textKey == arrival.textKey) {
+            val target = targets[start.textKey]
+            if (target != null) {
+                active = null
+                target.selectSingle(start.shownOffset, arrival.shownOffset)
+                return true
+            }
+        }
+        val next = PaneActiveSelection(
+            bufferId = built.bufferId,
+            noteText = built.text,
+            anchor = start,
+            end = arrival,
+        )
+        if (!next.hasSpan && start.textKey != null) {
+            val target = targets[start.textKey]
+            if (target != null) {
+                active = null
+                target.selectSingle(start.shownOffset, start.shownOffset)
+                return true
+            }
+        }
+        active = next
+        keepsFocus = true
+        if (isSelectionBoxFocused) runCatching { focusRequester.requestFocus() }
+        return true
+    }
+
+    // Mouse press on a pane text: records the starting point for a potential drag across text/blocks
+    fun beginMousePress(pointerId: PointerId, windowPos: Offset, point: PaneSelectionPoint, isShift: Boolean) {
+        pressedPointerId = pointerId
+        pressStartWindowPos = windowPos
+        if (isShift) {
+            val built = builtProvider()
+            pressStartPoint = if (built != null) currentAnchor(built) else point
+            isDraggingSelection = true
+            extendTo(point)
+        } else {
+            pressStartPoint = point
+            isDraggingSelection = false
+        }
+    }
+
+    fun updateMouseDrag(pointerId: PointerId, windowPos: Offset, slopPx: Float): Boolean {
+        if (pressedPointerId != pointerId) return false
+        val start = pressStartPoint ?: return false
+        val built = builtProvider() ?: return false
+        if (!isDraggingSelection) {
+            if ((windowPos - pressStartWindowPos).getDistance() <= slopPx) return false
+            // If still inside the starting field while it is already mounted as a BasicTextField, let
+            // BasicTextField handle its own intra-field drag unless the pointer leaves its vertical bounds.
+            if (start.textKey != null && focusedAnchorOwner == start.textKey && isWindowInsideTarget(start.textKey, windowPos)) {
+                return false
+            }
+            isDraggingSelection = true
+        }
+        val arrival = pointAtWindow(windowPos, built, start) ?: return true
+        // During an active drag, keep active cross-block state unless releasing inside a single block
+        val sameField = start.textKey != null && start.textKey == arrival.textKey
+        if (sameField && active == null) {
+            val target = targets[start.textKey]
+            if (target != null) {
+                lastAnchorBufferId = built.bufferId
+                lastAnchorNoteText = built.text
+                lastAnchor = start
+                target.selectSingle(start.shownOffset, arrival.shownOffset)
+                return true
+            }
+        }
+        active = PaneActiveSelection(
+            bufferId = built.bufferId,
+            noteText = built.text,
+            anchor = start,
+            end = arrival,
+        )
+        runCatching { focusRequester.requestFocus() }
+        return true
+    }
+
+    fun endMousePress(pointerId: PointerId): Boolean {
+        if (pressedPointerId != pointerId) return false
+        val wasDragging = isDraggingSelection
+        pressedPointerId = null
+        pressStartPoint = null
+        isDraggingSelection = false
+        val current = active
+        if (wasDragging && current != null && current.anchor.textKey != null && current.anchor.textKey == current.end.textKey) {
+            val target = targets[current.anchor.textKey]
+            if (target != null) {
+                active = null
+                target.selectSingle(current.anchor.shownOffset, current.end.shownOffset)
+            }
+        }
+        return wasDragging
+    }
+
+    private fun isWindowInsideTarget(textKey: String, windowPos: Offset): Boolean {
+        val coords = targets[textKey]?.coordinates()?.takeIf { it.isAttached } ?: return false
+        val local = coords.windowToLocal(windowPos)
+        return local.y >= -2f && local.y <= coords.size.height + 2f
+    }
+
+    // Resolves any window coordinate to the nearest PaneSelectionPoint among visible texts and blocks
+    fun pointAtWindow(windowPos: Offset, built: PaneBuiltText? = builtProvider(), anchorHint: PaneSelectionPoint? = null): PaneSelectionPoint? {
+        val currentBuilt = built ?: return null
+        // 1. Check direct hit on a visible text target
+        var nearestTarget: PaneTextTarget? = null
+        var nearestDy = Float.MAX_VALUE
+        for (target in targets.values) {
+            val coords = target.coordinates()?.takeIf { it.isAttached } ?: continue
+            val layout = target.layout() ?: continue
+            val local = coords.windowToLocal(windowPos)
+            if (local.y >= 0f && local.y <= coords.size.height && local.x >= -48f && local.x <= coords.size.width + 48f) {
+                return pointInTarget(target, layout, coords, local)
+            }
+            val dy = when {
+                local.y < 0f -> -local.y
+                local.y > coords.size.height -> local.y - coords.size.height
+                else -> 0f
+            }
+            if (dy < nearestDy) {
+                nearestDy = dy
+                nearestTarget = target
+            }
+        }
+
+        // 2. Check if windowPos falls inside a non-text block (Attachment, Table, Divider, Graph, Variable, etc.)
+        val blocks = blocksProvider()
+        val listCoords = blocks?.listCoordinates?.takeIf { it.isAttached }
+        if (blocks != null && listCoords != null) {
+            val inList = listCoords.windowToLocal(windowPos)
+            for ((itemKey, rect) in blocks.bounds) {
+                if (inList.y in rect.top..rect.bottom) {
+                    val hasTextTargetInside = targets.keys.any { it == itemKey || it.startsWith("$itemKey#") || it.startsWith("$itemKey:") }
+                    if (!hasTextTargetInside) {
+                        val range = currentBuilt.itemRangeOf(itemKey)
+                        if (range != null) {
+                            val anchorOffset = anchorHint?.sourceOffset ?: currentAnchor(currentBuilt).sourceOffset
+                            val offset = if (range.first >= anchorOffset || inList.y > rect.center.y) {
+                                (range.last + 1).coerceAtMost(currentBuilt.text.length)
+                            } else {
+                                range.first.coerceAtLeast(0)
+                            }
+                            return PaneSelectionPoint(offset)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Fall back to the vertically nearest visible text target (e.g. pointer in a gap or margin)
+        val fallback = nearestTarget ?: return null
+        val coords = fallback.coordinates()?.takeIf { it.isAttached } ?: return null
+        val layout = fallback.layout() ?: return null
+        val local = coords.windowToLocal(windowPos)
+        val clamped = Offset(
+            local.x.coerceIn(0f, coords.size.width.toFloat().coerceAtLeast(0f)),
+            local.y.coerceIn(0f, (coords.size.height - 1).coerceAtLeast(0).toFloat()),
+        )
+        return pointInTarget(fallback, layout, coords, clamped)
+    }
+
+    private fun pointInTarget(
+        target: PaneTextTarget,
+        layout: TextLayoutResult,
+        coords: LayoutCoordinates,
+        localPos: Offset,
+    ): PaneSelectionPoint? {
+        val len = target.shownLength()
+        val shownOffset = if (len == 0) 0 else layout.getOffsetForPosition(
+            Offset(
+                localPos.x.coerceIn(0f, coords.size.width.toFloat().coerceAtLeast(0f)),
+                localPos.y.coerceIn(0f, (coords.size.height - 1).coerceAtLeast(0).toFloat()),
+            )
+        ).coerceIn(0, len)
+        val sourceOffset = target.sourceOffsetOf(shownOffset) ?: return null
+        return PaneSelectionPoint(sourceOffset = sourceOffset, textKey = target.textKey, shownOffset = shownOffset)
+    }
+
+    // Returns the selected shown TextRange for a text block during draw, or null when unselected.
+    fun shownRangeFor(
+        textKey: String,
+        shownLength: Int,
+        block: NoteePaneBlock?,
+        toolbar: NoteeShownToolbar?,
+    ): TextRange? {
+        val sel = active ?: return null
+        if (!sel.hasSpan) return null
+        val first = sel.firstPoint
+        val second = sel.secondPoint
+        if (textKey.isNotEmpty()) {
+            if (first.textKey == textKey && second.textKey == textKey) {
+                return TextRange(
+                    minOf(first.shownOffset, second.shownOffset).coerceIn(0, shownLength),
+                    maxOf(first.shownOffset, second.shownOffset).coerceIn(0, shownLength),
+                )
+            }
+            if (first.textKey == textKey) {
+                return TextRange(first.shownOffset.coerceIn(0, shownLength), shownLength)
+            }
+            if (second.textKey == textKey) {
+                return TextRange(0, second.shownOffset.coerceIn(0, shownLength))
+            }
+        }
+        val expected = block ?: return null
+        val tb = toolbar ?: return null
+        if (tb.bufferId != sel.bufferId) return null
+        if (sel.maxSource < expected.start || sel.minSource > expected.start + expected.text.length) return null
+        if (expected.text.isNotEmpty() && sel.minSource <= expected.start && sel.maxSource >= expected.start + expected.text.length) {
+            return TextRange(0, shownLength)
+        }
+        return tb.shownRangeOf(expected, sel.minSource, sel.maxSource)
+    }
+
+    // Whether a non-text block (Divider, Attachment, Table, Graph, Variable, NoteLink, Api, closed Details)
+    // lies inside the active selection.
+    fun isNonTextItemSelected(itemKey: String): Boolean {
+        val sel = active ?: return false
+        if (!sel.hasSpan || sel.minSource >= sel.maxSource) return false
+        val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return false
+        val range = built.itemRangeOf(itemKey) ?: return false
+        val itemStart = range.first
+        val itemEndExclusive = range.last + 1
+        return itemEndExclusive > sel.minSource && itemStart < sel.maxSource
+    }
+
+    fun containsSourceOffset(offset: Int): Boolean {
+        val sel = active ?: return false
+        return offset in sel.minSource..sel.maxSource
+    }
+
+    // ---- CLIPBOARD & EDIT OPERATIONS ----
+
+    fun copySelection(): Boolean {
+        val sel = active ?: return false
+        if (sel.minSource >= sel.maxSource) return false
+        val shown = onCopyText(sel.minSource, sel.maxSource) ?: return false
+        val raw = sel.noteText.substring(
+            sel.minSource.coerceIn(0, sel.noteText.length),
+            sel.maxSource.coerceIn(0, sel.noteText.length),
+        )
+        NoteeCopiedPaneSelection.record(shown, raw)
+        runCatching { clipboard?.setText(AnnotatedString(shown)) }
+        return true
+    }
+
+    fun deleteSelection(): Boolean = replaceSelectionWith(replacement = "", isRawNotee = false)
+
+    fun cutSelection(): Boolean {
+        if (!copySelection()) return false
+        return deleteSelection()
+    }
+
+    fun pasteOverSelection(): Boolean {
+        if (active == null) return false
+        if (onPasteFiles()) {
+            clear()
+            return true
+        }
+        val clipText = runCatching { clipboard?.getText()?.text }.getOrNull() ?: return false
+        if (clipText.isEmpty()) return false
+        val rawMatch = NoteeCopiedPaneSelection.rawSource?.takeIf { NoteeCopiedPaneSelection.shownText == clipText }
+        return if (rawMatch != null) {
+            replaceSelectionWith(replacement = rawMatch, isRawNotee = true)
+        } else {
+            replaceSelectionWith(replacement = clipText, isRawNotee = false)
+        }
+    }
+
+    fun replaceSelectionWith(replacement: String, isRawNotee: Boolean, holdFurtherKeys: Boolean = false): Boolean {
+        val sel = active ?: return false
+        if (sel.minSource >= sel.maxSource) return false
+        val holdReq = if (holdFurtherKeys) NoteeFocusRequest(0) else null
+        val didReplace = onReplaceText(sel.noteText, sel.minSource, sel.maxSource, replacement, isRawNotee, holdReq)
+        if (didReplace) {
+            active = null
+            pendingHeld = holdReq
+        }
+        return didReplace
+    }
+
+    private fun pasteIntoEmptyNote(): Boolean {
+        val built = builtProvider()?.takeIf { it.text.isEmpty() } ?: return false
+        if (onPasteFiles()) return true
+        val clipText = runCatching { clipboard?.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return false
+        val rawMatch = NoteeCopiedPaneSelection.rawSource?.takeIf { NoteeCopiedPaneSelection.shownText == clipText }
+        return if (rawMatch != null) {
+            onReplaceText(built.text, 0, 0, rawMatch, true, null)
+        } else {
+            onReplaceText(built.text, 0, 0, clipText, false, null)
+        }
+    }
+
+    fun onKeyEvent(event: KeyEvent): Boolean {
+        // Forward fast keystrokes typed before the target block after a selection replacement mounts
+        val held = pendingHeld?.takeIf { !it.isTaken }
+        if (held != null) {
+            val ch = event.typedSelectionChar()
+            if (ch != null) {
+                held.held.append(ch)
+                return true
+            }
+            if (event.type == KeyEventType.KeyDown && event.key !in MODIFIER_KEYS) {
+                pendingHeld = null
+            }
+        }
+
+        val sel = active
+        if (sel == null) {
+            if (!isSelectionBoxFocused || event.key in MODIFIER_KEYS) return false
+            if (event.isSelectAllShortcut()) return selectAll()
+            if (event.toShortcut() == KeyShortcut.UNDO) {
+                onUndo()
+                return true
+            }
+            if (event.toShortcut() == KeyShortcut.REDO) {
+                onRedo()
+                return true
+            }
+            if (event.isPaneSelectionKey(Key.V) && pasteIntoEmptyNote()) {
+                return true
+            }
+            val typed = event.typedSelectionChar()
+            val built = builtProvider()
+            if (typed != null && built != null && built.text.isEmpty()) {
+                val holdReq = NoteeFocusRequest(0)
+                if (onReplaceText("", 0, 0, typed, false, holdReq)) {
+                    pendingHeld = holdReq
+                    return true
+                }
+            }
+            return false
+        }
+        if (event.key in MODIFIER_KEYS) return false
+
+        if (event.isSelectAllShortcut()) return selectAll()
+        if (event.toShortcut() == KeyShortcut.UNDO) {
+            clear()
+            onUndo()
+            return true
+        }
+        if (event.toShortcut() == KeyShortcut.REDO) {
+            clear()
+            onRedo()
+            return true
+        }
+        if (event.key == Key.Escape) {
+            if (event.type == KeyEventType.KeyDown) clear()
+            return true
+        }
+        if (event.isPaneSelectionKey(Key.C)) {
+            copySelection()
+            return true
+        }
+        if (event.isPaneSelectionKey(Key.X)) {
+            cutSelection()
+            return true
+        }
+        if (event.isPaneSelectionKey(Key.V)) {
+            pasteOverSelection()
+            return true
+        }
+        val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed
+        if ((event.key == Key.Backspace || event.key == Key.Delete) && isPlain) {
+            if (event.type == KeyEventType.KeyDown) deleteSelection()
+            return true
+        }
+        if ((event.key == Key.Enter || event.key == Key.NumPadEnter) && isPlain) {
+            if (event.type == KeyEventType.KeyDown) replaceSelectionWith("\n", isRawNotee = false, holdFurtherKeys = true)
+            return true
+        }
+        val typed = event.typedSelectionChar()
+        if (typed != null) {
+            replaceSelectionWith(typed, isRawNotee = false, holdFurtherKeys = true)
+            return true
+        }
+        // Plain navigation arrows collapse selection
+        if (event.type == KeyEventType.KeyDown && isPlain && !event.isShiftPressed &&
+            (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.DirectionUp || event.key == Key.DirectionDown)
+        ) {
+            val targetPoint = if (event.key == Key.DirectionLeft || event.key == Key.DirectionUp) sel.firstPoint else sel.secondPoint
+            clear()
+            if (targetPoint.textKey != null) {
+                targets[targetPoint.textKey]?.selectSingle(targetPoint.shownOffset, targetPoint.shownOffset)
+                return true
+            }
+        }
+        return false
+    }
+}
+
+private fun KeyEvent.typedSelectionChar(): String? {
+    val acceptsType = if (platformIsDesktop()) type == KeyEventType.Unknown else (type == KeyEventType.Unknown || type == KeyEventType.KeyDown)
+    if (!acceptsType) return null
+    val code = utf16CodePoint
+    if (code < 0x20 || code == 0x7F || isMetaPressed || isCtrlPressed || isAltPressed) return null
+    return if (code < 0x10000) code.toChar().toString()
+    else charArrayOf(Char(0xD800 + ((code - 0x10000) shr 10)), Char(0xDC00 + ((code - 0x10000) and 0x3FF))).concatToString()
+}
+
+@Composable
+internal fun paneNoteSelectionMenuEntries(selection: PaneNoteSelection): List<NoteeMenuEntry> {
+    if (!selection.hasMultiSelection) return emptyList()
+    return listOf(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.menu_text_copy),
+            icon = ActionbarIconPack.Files,
+            shortcut = commandKeysName('C'),
+            onClick = { selection.copySelection() },
+        ),
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.menu_text_cut),
+            icon = ActionbarIconPack.Cut,
+            shortcut = commandKeysName('X'),
+            onClick = { selection.cutSelection() },
+        ),
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.menu_text_paste),
+            icon = ActionbarIconPack.ClipboardPaste,
+            shortcut = commandKeysName('V'),
+            onClick = { selection.pasteOverSelection() },
+        ),
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_menu_delete),
+            icon = ActionbarIconPack.Trash,
+            isDestructive = true,
+            onClick = { selection.deleteSelection() },
+        ),
+    )
+}
+
+internal val LocalPaneSelection = staticCompositionLocalOf<PaneNoteSelection?> { null }

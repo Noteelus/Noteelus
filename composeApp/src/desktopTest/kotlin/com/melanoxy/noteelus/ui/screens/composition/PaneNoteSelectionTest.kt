@@ -1,0 +1,452 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.notee.NoteePaneText
+import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.noteePaneSelectionCopiedText
+import com.melanoxy.noteelus.notee.noteePaneSelectionReplace
+import com.melanoxy.noteelus.notee.noteeShownRangeInBlock
+import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.runBlocking
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.Transferable
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PaneNoteSelectionTest {
+
+    private val app = EditorTestApp()
+    private var opened = 0
+
+    private val clipboardManager = object : ClipboardManager {
+        @Volatile
+        var text: String? = null
+
+        override fun getText(): AnnotatedString? = text?.let { AnnotatedString(it) }
+        override fun setText(annotatedString: AnnotatedString) {
+            text = annotatedString.text
+        }
+    }
+
+    private val nativeClipboard = object : Clipboard {
+        @Volatile
+        var entry: ClipEntry? = null
+
+        override suspend fun getClipEntry(): ClipEntry? = entry
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+            entry = clipEntry
+        }
+
+        val text: String?
+            get() = (entry?.nativeClipEntry as? Transferable)?.getTransferData(DataFlavor.stringFlavor) as? String
+    }
+
+    private val platformUriHandler = object : UriHandler {
+        override fun openUri(uri: String) {}
+    }
+
+    private var paneScene: TestScene? = null
+    private var editorScene: TestScene? = null
+
+    private fun openPaneScene(): TestScene = paneScene ?: TestScene {
+        CompositionLocalProvider(
+            LocalClipboardManager provides clipboardManager,
+            LocalUriHandler provides platformUriHandler,
+        ) {
+            ProvideNoteeContextMenus {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }
+    }.also { paneScene = it }
+
+    private fun openEditorScene(): TestScene = editorScene ?: TestScene(width = 700, height = 420) {
+        CompositionLocalProvider(
+            LocalAppConfiguration provides AppConfiguration(700.dp, 420.dp),
+            LocalClipboard provides nativeClipboard,
+        ) {
+            NoteeTheme {
+                EditorScreen(
+                    editorUiState = app.editorViewModel.editorUiState,
+                    onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
+                    onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed,
+                )
+            }
+        }
+    }.also { editorScene = it }
+
+    @AfterTest
+    fun close() {
+        NoteeCopiedPaneSelection.clear()
+        paneScene?.close()
+        editorScene?.close()
+        app.close()
+    }
+
+    private suspend fun openNote(text: String) {
+        val (folder, notes) = app.folder("Folder ${opened++}", "Note" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+        app.settle()
+    }
+
+    private fun charCenterInScene(scene: TestScene, shownText: String, charIndex: Int): Offset {
+        var found: Offset? = null
+        scene.boundsOf { node ->
+            val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+            val editable = node.config.getOrNull(SemanticsProperties.EditableText)
+            val matches = texts.any { it.text == shownText } || editable?.text == shownText
+            if (matches) {
+                val results = ArrayList<TextLayoutResult>(1)
+                val ok = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results) == true
+                val layout = results.firstOrNull()
+                if (ok && layout != null && shownText.isNotEmpty()) {
+                    val idx = charIndex.coerceIn(0, shownText.lastIndex)
+                    val box = layout.getBoundingBox(idx)
+                    val origin = node.positionInRoot
+                    found = Offset(origin.x + box.left + 1f, origin.y + box.center.y)
+                }
+            }
+            found != null
+        }
+        return checkNotNull(found) { "Could not locate '$shownText'[$charIndex] on screen (texts=${scene.texts.map { it.first }})" }
+    }
+
+    private fun afterCharInScene(scene: TestScene, shownText: String, charIndexExclusive: Int): Offset {
+        if (charIndexExclusive <= 0) return charCenterInScene(scene, shownText, 0)
+        var found: Offset? = null
+        scene.boundsOf { node ->
+            val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+            val editable = node.config.getOrNull(SemanticsProperties.EditableText)
+            val matches = texts.any { it.text == shownText } || editable?.text == shownText
+            if (matches) {
+                val results = ArrayList<TextLayoutResult>(1)
+                val ok = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results) == true
+                val layout = results.firstOrNull()
+                if (ok && layout != null && shownText.isNotEmpty()) {
+                    val idx = (charIndexExclusive - 1).coerceIn(0, shownText.lastIndex)
+                    val box = layout.getBoundingBox(idx)
+                    val origin = node.positionInRoot
+                    found = Offset(origin.x + box.right - 0.5f, origin.y + box.center.y)
+                }
+            }
+            found != null
+        }
+        return checkNotNull(found) { "Could not locate after '$shownText'[$charIndexExclusive]" }
+    }
+
+    // ---- PURE ENGINE TESTS ----
+
+    @Test
+    fun pureShownRangesAndReplacesKeepNoteeValid() {
+        val valueOf: (String) -> NoteeShownValue = { NoteeShownValue("80", isChip = false) }
+        val paragraph = "Sur \$budget €, **bonjour** monde"
+        // Shown: "Sur 80 €, bonjour monde"
+        val fullRange = noteeShownRangeInBlock(0, paragraph, null, 0, paragraph.length, valueOf)
+        assertEquals(TextRange(0, "Sur 80 €, bonjour monde".length), fullRange)
+
+        // Joining two paragraphs across bold marks leaves balanced marks
+        val twoParagraphs = "Bonjour **tout le monde**\n\n*Comment ça* va ?"
+        val startCut = twoParagraphs.indexOf("tout") // inside **...**
+        val endCut = twoParagraphs.indexOf("va ?") // right after "*Comment ça* "
+        val (joined, caret) = noteePaneSelectionReplace(twoParagraphs, startCut, endCut, "")!!
+        assertEquals("Bonjour va ?", joined)
+        assertEquals("Bonjour ".length, caret)
+
+        // Joining partial list items removes intermediate items and keeps list valid
+        val listNote = "- Pommes\n- Bananes\n- Poires"
+        val listFrom = listNote.indexOf("mes")
+        val listTo = listNote.indexOf("res")
+        val (joinedList, listCaret) = noteePaneSelectionReplace(listNote, listFrom, listTo, "")!!
+        assertEquals("- Pomres", joinedList)
+        assertEquals("- Pom".length, listCaret)
+
+        // Title + Paragraph single-line join keeps Title
+        val titleNote = "# Mon grand\n\ntitre final"
+        val titleFrom = titleNote.indexOf("grand")
+        val titleTo = titleNote.indexOf("titre")
+        val (joinedTitle, _) = noteePaneSelectionReplace(titleNote, titleFrom, titleTo, "")!!
+        assertEquals("# Mon titre final", joinedTitle)
+
+        // Newer version note is never modified
+        assertNull(noteePaneSelectionReplace("::notee{v=99}\n\nBonjour", 0, 20, ""))
+
+        // Copied text strips markdown marks cleanly
+        val copied = noteePaneSelectionCopiedText("# Courses\n\nAcheter **du pain**\n\n- Pommes", 0, 40)
+        assertEquals("Courses\n\nAcheter du pain\n\n- Pommes", copied)
+    }
+
+    // ---- RENDERED PANE: CTRL+A & CMD+A ----
+
+    @Test
+    fun ctrlAAndCmdASelectEntireNoteInPrettyViewAndUndoRestoresIt() = runBlocking {
+        val scene = openPaneScene()
+        val original = "# Mon titre\n\nPremier **paragraphe** ici.\n\n- Élément un\n- Élément deux"
+
+        // 1. Ctrl+A right after opening the note (fallback focus, no paragraph clicked yet)
+        openNote(original)
+        app.waitUntil("title is drawn") { scene.renderFrame(); scene.texts.any { it.first == "Mon titre" } }
+        scene.pressKey(Key.A, withControlKey = true)
+        scene.renderFrame()
+        scene.pressKey(Key.C, withControlKey = true)
+        scene.renderFrame()
+        assertEquals("Mon titre\n\nPremier paragraphe ici.\n\n- Élément un\n- Élément deux", clipboardManager.text)
+
+        // Delete entire note with Backspace, then undo with Ctrl+Z
+        scene.pressKey(Key.Backspace)
+        app.waitForEditorText("")
+        app.settle()
+        scene.renderFrame()
+        scene.pressKey(Key.Z, withControlKey = true)
+        app.waitForEditorText(original)
+
+        // 2. Cmd+A while a single paragraph has focus -> selects the WHOLE note (not just that paragraph!)
+        app.waitUntil("paragraph is drawn again") { scene.renderFrame(); scene.texts.any { it.first == "Premier paragraphe ici." } }
+        val pBounds = scene.texts.first { it.first == "Premier paragraphe ici." }.second
+        scene.clickAt(pBounds.left + 10f, pBounds.center.y)
+        app.waitUntil("paragraph field focused") { scene.renderFrame(); scene.focusedFieldText == "Premier paragraphe ici." }
+
+        scene.pressKey(Key.A, withCommandKey = true)
+        scene.renderFrame()
+        // Cut whole note and paste lossless Notee source back with Cmd+V
+        scene.pressKey(Key.X, withCommandKey = true)
+        app.waitForEditorText("")
+        app.settle()
+        scene.renderFrame()
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText(original)
+
+        // Select all again with Ctrl+A and type directly over selection
+        app.waitUntil("title is drawn") { scene.renderFrame(); scene.texts.any { it.first == "Mon titre" } }
+        scene.pressKey(Key.A, withControlKey = true)
+        scene.renderFrame()
+        scene.typeText("Nouveau texte")
+        app.waitForEditorText("Nouveau texte")
+    }
+
+    // ---- RENDERED PANE: SHIFT + CLICK ----
+
+    @Test
+    fun shiftClickInPrettyViewRespectsStartAndArrivalPointsForwardBackwardAndRepeated() = runBlocking {
+        val scene = openPaneScene()
+        val note = "Bonjour tout le monde\n\nMilieu de la note\n\nAu revoir les amis"
+        openNote(note)
+        app.waitUntil("paragraphs drawn") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Bonjour tout le monde" } &&
+                scene.texts.any { it.first == "Au revoir les amis" }
+        }
+
+        // Click right after "Bonjour " (offset 8 in first paragraph) -> point de départ
+        val startPos = afterCharInScene(scene, "Bonjour tout le monde", "Bonjour ".length)
+        scene.clickAt(startPos.x, startPos.y)
+        app.waitUntil("caret at 'Bonjour '") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Bonjour tout le monde" && scene.focusedFieldSelection == TextRange("Bonjour ".length)
+        }
+
+        // Shift+click right before "les amis" in third paragraph -> point d'arrivée (forward)
+        val endPos = charCenterInScene(scene, "Au revoir les amis", "Au revoir ".length)
+        scene.shiftClickAt(endPos.x, endPos.y)
+        scene.renderFrame()
+
+        // Copy verifies exact range from point de départ to point d'arrivée
+        scene.pressKey(Key.C, withCommandKey = true)
+        scene.renderFrame()
+        assertEquals("tout le monde\n\nMilieu de la note\n\nAu revoir ", clipboardManager.text)
+
+        // Repeated Shift+click to an earlier arrival point (in second paragraph, before "la note") keeps original point de départ!
+        val midPos = charCenterInScene(scene, "Milieu de la note", "Milieu de ".length)
+        scene.shiftClickAt(midPos.x, midPos.y)
+        scene.renderFrame()
+        scene.pressKey(Key.C, withCommandKey = true)
+        scene.renderFrame()
+        assertEquals("tout le monde\n\nMilieu de ", clipboardManager.text)
+
+        // Repeated Shift+click BEFORE point de départ (backward, at 'B' of "Bonjour") keeps original point de départ ("Bonjour ")!
+        val beforeStartPos = charCenterInScene(scene, "Bonjour tout le monde", 0)
+        scene.shiftClickAt(beforeStartPos.x, beforeStartPos.y)
+        scene.renderFrame()
+        assertEquals(TextRange("Bonjour ".length, 0), scene.focusedFieldSelection)
+
+        // Shift+click forward again to "les amis" in third paragraph, then Backspace joins cleanly!
+        scene.shiftClickAt(endPos.x, endPos.y)
+        scene.renderFrame()
+        scene.pressKey(Key.Backspace)
+        app.waitForEditorText("Bonjour les amis")
+        app.waitUntil("joined paragraph drawn and focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == "Bonjour les amis" || scene.texts.any { it.first == "Bonjour les amis" }
+        }
+
+        // Undo brings back the three paragraphs
+        scene.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText(note)
+    }
+
+    // ---- RAW EDITOR: CTRL+A & SHIFT+CLICK ACROSS SCROLLED NOTE ----
+
+    @Test
+    fun rawEditorCtrlAAndShiftClickAcrossScrolledLinesKeepExactStartAndEnd() = runBlocking {
+        val scene = openEditorScene()
+        val lines = (1..60).joinToString("\n") { "Ligne numéro %02d avec du texte pour tester le défilement".format(it) }
+        openNote(lines)
+        app.waitUntil("editor holds lines") {
+            scene.renderFrame()
+            app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.text == lines
+        }
+
+        // 1. Ctrl+A selects all even on macOS
+        val firstLinePos = charCenterInScene(scene, lines, 6)
+        scene.clickAt(firstLinePos.x, firstLinePos.y)
+        scene.renderFrame()
+        scene.pressKey(Key.A, withControlKey = true)
+        app.waitUntil("Ctrl+A selected whole note") {
+            scene.renderFrame()
+            app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.selection == TextRange(0, lines.length)
+        }
+
+        // 2. Place cursor at startOffset = 6 on line 1, scroll down, and Shift+click on a lower line:
+        //    viewport must NOT yank back to line 1 and selection must be exact TextRange(6, arrivalOffset)!
+        val startOffset = 6
+        app.editorViewModel.onEditorTextFieldValueChange(
+            app.editorViewModel.editorUiState.editorStateFlow.value.bufferId,
+            app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.copy(selection = TextRange(startOffset)),
+        )
+        scene.renderFrame()
+
+        // Scroll down deterministically until line 40 is comfortably inside the viewport
+        val targetSubstring = "Ligne numéro 40"
+        val arrivalExpected = lines.indexOf(targetSubstring) + 5
+        repeat(15) {
+            val pos = runCatching { charCenterInScene(scene, lines, arrivalExpected) }.getOrNull()
+            if (pos != null && pos.y in 60f..340f) return@repeat
+            val delta = when {
+                pos == null -> 300f
+                pos.y > 340f -> (pos.y - 220f).coerceAtLeast(80f)
+                else -> (pos.y - 200f).coerceAtMost(-80f)
+            }
+            scene.scrollBy({ SemanticsProperties.EditableText in it.config }, delta)
+            Thread.sleep(100)
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+        }
+        val clickTarget = charCenterInScene(scene, lines, arrivalExpected)
+        assertTrue(clickTarget.y in 20f..390f, "Line 40 should be inside viewport: $clickTarget")
+        scene.shiftClickAt(clickTarget.x, clickTarget.y)
+        scene.renderFrame()
+
+        val afterForwardShiftClick = app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.selection
+        assertEquals(startOffset, afterForwardShiftClick.start, "Point de départ must remain $startOffset")
+        assertTrue(
+            kotlin.math.abs(afterForwardShiftClick.end - arrivalExpected) <= 1,
+            "Point d'arrivée must land at clicked char ($arrivalExpected), got ${afterForwardShiftClick.end}"
+        )
+
+        // 3. Reverse direction: place cursor near bottom (arrivalExpected), scroll back up to top, Shift+click at offset 6!
+        app.editorViewModel.onEditorTextFieldValueChange(
+            app.editorViewModel.editorUiState.editorStateFlow.value.bufferId,
+            app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.copy(selection = TextRange(arrivalExpected)),
+        )
+        scene.renderFrame()
+        repeat(15) {
+            val pos = runCatching { charCenterInScene(scene, lines, startOffset) }.getOrNull()
+            if (pos != null && pos.y in 50f..260f) return@repeat
+            val delta = if (pos == null) -300f else (pos.y - 120f).coerceAtMost(-80f)
+            scene.scrollBy({ SemanticsProperties.EditableText in it.config }, delta)
+            Thread.sleep(100)
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+        }
+        val topTarget = charCenterInScene(scene, lines, startOffset)
+        assertTrue(topTarget.y in 20f..380f, "Line 1 should be inside viewport: $topTarget")
+        scene.shiftClickAt(topTarget.x, topTarget.y)
+        scene.renderFrame()
+
+        val afterBackwardShiftClick = app.editorViewModel.editorUiState.editorStateFlow.value.textFieldValue.selection
+        assertEquals(arrivalExpected, afterBackwardShiftClick.start, "Point de départ at bottom must remain $arrivalExpected")
+        assertTrue(
+            kotlin.math.abs(afterBackwardShiftClick.end - startOffset) <= 1,
+            "Point d'arrivée at top must land at clicked char ($startOffset), got ${afterBackwardShiftClick.end}"
+        )
+    }
+
+    @Test
+    fun shiftClickAcrossScrolledOffBlocksInPrettyViewKeepsOffScreenAnchor() = runBlocking {
+        val scene = openPaneScene()
+        val blocks = (1..30).joinToString("\n\n") { "Paragraphe numéro %02d dans la vue rendue".format(it) }
+        openNote(blocks)
+        app.waitUntil("first block drawn") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Paragraphe numéro 01 dans la vue rendue" }
+        }
+
+        // Click after "Paragraphe " in block 01 (point de départ)
+        val firstBlockText = "Paragraphe numéro 01 dans la vue rendue"
+        val startPos = afterCharInScene(scene, firstBlockText, "Paragraphe ".length)
+        scene.clickAt(startPos.x, startPos.y)
+        app.waitUntil("first block focused") {
+            scene.renderFrame()
+            scene.focusedFieldText == firstBlockText && scene.focusedFieldSelection == TextRange("Paragraphe ".length)
+        }
+
+        // Scroll down until block 01 is disposed off-screen and block 25 is visible
+        val targetBlockText = "Paragraphe numéro 25 dans la vue rendue"
+        repeat(20) {
+            scene.renderFrame()
+            val targetBounds = scene.texts.firstOrNull { it.first == targetBlockText }?.second
+            if (targetBounds != null && targetBounds.center.y in 80f..480f) return@repeat
+            scene.scrollBy({ SemanticsActions.ScrollBy in it.config }, 320f)
+            Thread.sleep(100)
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+        }
+        assertTrue(scene.texts.none { it.first == firstBlockText }, "Block 01 must be scrolled off-screen")
+        assertTrue(scene.texts.any { it.first == targetBlockText }, "Block 25 must be visible")
+
+        // Shift+click right before "dans la vue rendue" in block 25 (point d'arrivée)
+        val arrivalPos = charCenterInScene(scene, targetBlockText, "Paragraphe numéro 25 ".length)
+        scene.shiftClickAt(arrivalPos.x, arrivalPos.y)
+        scene.renderFrame()
+
+        // Delete selection with Backspace: block 01 prefix "Paragraphe " joins with block 25 suffix "dans la vue rendue"!
+        scene.pressKey(Key.Backspace)
+        val expectedJoined = buildString {
+            append("Paragraphe dans la vue rendue")
+            for (i in 26..30) {
+                append("\n\n")
+                append("Paragraphe numéro %02d dans la vue rendue".format(i))
+            }
+        }
+        app.waitForEditorText(expectedJoined)
+    }
+}

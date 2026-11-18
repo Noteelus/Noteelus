@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
+import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.composition.landingLine
@@ -388,7 +389,7 @@ fun TextFieldWithLineCount(
     val unfoldOfLastLayout = remember { arrayOfNulls<EditorUnfolded>(1) }
 
     textLayoutResultState.value?.let { textLayoutResult ->
-        val cursorPosition = textFieldValue.selection.start
+        val cursorPosition = textFieldValue.selection.end
         setCurrentLine(textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult)))
     }
 
@@ -401,7 +402,11 @@ fun TextFieldWithLineCount(
     LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
         textLayoutResultState.value?.let { textLayoutResult ->
             if (startsScrolled && startedWith == (textFieldValue.text to textFieldValue.selection)) return@let
-            val cursorPosition = textFieldValue.selection.start
+            val isAllSelected = !textFieldValue.selection.collapsed &&
+                textFieldValue.selection.min == 0 &&
+                textFieldValue.selection.max == textFieldValue.text.length
+            if (isAllSelected) return@let
+            val cursorPosition = textFieldValue.selection.end
             val cursorLine = textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult))
 
             // Get the pixel position of the current line
@@ -461,6 +466,16 @@ fun TextFieldWithLineCount(
         }
     }
 
+    val takeSelectAll: (KeyEvent) -> Boolean = { keyEvent ->
+        if (linkField == null && keyEvent.isSelectAllShortcut()) {
+            val newest = newestValue()
+            guardedKeyChange(newest.copy(selection = TextRange(0, newest.text.length), composition = null))
+            true
+        } else {
+            false
+        }
+    }
+
     // Before the field: Cmd+Z and the others go to the session's history and never reach the
     // field's own, so that the two cannot both act on one key. On Android a key reaches the soft
     // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
@@ -468,8 +483,8 @@ fun TextFieldWithLineCount(
     // The list of choices goes first: while it shows, the arrows, Enter, Tab and Esc are its own
     Box(
         modifier = modifier
-            .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
-            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || it.isPasteKey() && onPasteFiles() }
+            .onInterceptKeyBeforeSoftKeyboard { takeShortcut(it) || takeSelectAll(it) }
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeEsc(it) || takeShortcut(it) || takeSelectAll(it) || it.isPasteKey() && onPasteFiles() }
             // The whole editor takes files, also under the last line of a short note, where they
             // go at the end. The pointer is read in the text's own place, wherever it is scrolled
             .onGloballyPositioned { fileDrop.area = it }
@@ -547,8 +562,12 @@ fun TextFieldWithLineCount(
                     // The caret the session holds now, ahead of the field by the tap that focuses it
                     val caretInView: () -> Rect? = {
                         val newest = newestValue()
-                        currentLayout()?.takeIf { newest.text == textFieldValue.text }?.let { layout ->
-                            layout.getCursorRect(toShown(newest.selection.max, layout))
+                        val isAllSelected = !newest.selection.collapsed &&
+                            newest.selection.min == 0 &&
+                            newest.selection.max == newest.text.length
+                        if (isAllSelected) null
+                        else currentLayout()?.takeIf { newest.text == textFieldValue.text }?.let { layout ->
+                            layout.getCursorRect(toShown(newest.selection.end, layout))
                         }
                     }
                     val nameHighlight = remember { EditorNameHighlight() }
@@ -681,12 +700,12 @@ fun TextFieldWithLineCount(
                                 setNoteLineStarts(noteLineStartsOf(result))
                                 setLineHeight(result.multiParagraph.height / result.lineCount)
                                 textLayoutResultState.value = result
-                                val cursorPosition = textFieldValue.selection.start
+                                val cursorPosition = textFieldValue.selection.end
                                 setCurrentLine(result.getLineForOffset(toShown(cursorPosition, result)))
                                 val isNearBottom = currentLine >= result.lineCount - 3
                                 val isAnUnfold = unfoldOfLastLayout[0] !== unfolded
                                 unfoldOfLastLayout[0] = unfolded
-                                if (isNearBottom && !isAnUnfold) {
+                                if (isNearBottom && !isAnUnfold && textFieldValue.selection.collapsed) {
                                     scope.launch {
                                         scrollState.animateScrollTo(scrollState.maxValue)
                                     }

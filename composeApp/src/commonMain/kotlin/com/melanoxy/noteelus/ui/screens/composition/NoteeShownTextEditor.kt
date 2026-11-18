@@ -87,6 +87,9 @@ data class NoteeShownToolbar(
     val fieldNames: () -> List<String> = { emptyList() },
     // Where an offset of the shown text starts in the note
     val sourceOffsetOf: (expected: NoteePaneBlock, shownOffset: Int) -> Int? = { block, _ -> block.start },
+    // Unique identifier of this pane text field, and mapping from a note source range to its shown range
+    val textKey: String = "",
+    val shownRangeOf: (expected: NoteePaneBlock, minSource: Int, maxSource: Int) -> TextRange? = { _, _, _ -> null },
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it
@@ -101,7 +104,7 @@ enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab, EnterRefused 
 // Asks a text of the pane to take the focus once, its caret at caret, the end for Int.MAX_VALUE; or,
 // with fromEnd, that many characters before its end: where a text joined to this one begins.
 // Each request is its own object, so that the field takes it once
-class NoteeFocusRequest(val caret: Int, val selectsAll: Boolean = false, val fromEnd: Boolean = false) {
+class NoteeFocusRequest(var caret: Int, val selectsAll: Boolean = false, val fromEnd: Boolean = false) {
     // What was typed in the text the focus left before this one took it, typed here once taken
     internal val held = StringBuilder()
     internal var isTaken = false
@@ -177,6 +180,15 @@ internal class NoteeShownTextEditor(
         catchUp()
         val caret = (if (fromEnd) committed.text.length - offset else offset).coerceIn(0, committed.text.length)
         committed = committed.copy(selection = if (selectsAll) TextRange(0, committed.text.length) else TextRange(snapped(caret, caret)))
+        value = committed
+        burst = null
+    }
+
+    // A Shift+click or drag selected from start to end inside this text
+    fun selectRange(start: Int, end: Int) {
+        catchUp()
+        val raw = TextRange(start.coerceIn(0, committed.text.length), end.coerceIn(0, committed.text.length))
+        committed = committed.copy(selection = snappedSelection(raw, raw))
         value = committed
         burst = null
     }

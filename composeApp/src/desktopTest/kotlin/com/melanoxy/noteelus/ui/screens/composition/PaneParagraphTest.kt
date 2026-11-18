@@ -198,7 +198,7 @@ class PaneParagraphTest {
     fun anEmptiedParagraphKeepsTheFocusAndItsPlace() = runBlocking {
         openNote("a\n\nb\n\nc")
         clickAtTheEndOf("b")
-        scene.pressKey(Key.A, withCommandKey = true)
+        scene.pressKey(Key.DirectionLeft, withShift = true)
         scene.renderFrame()
         scene.pressKey(Key.Backspace)
         app.waitForEditorText("a\n\n\n\nc")

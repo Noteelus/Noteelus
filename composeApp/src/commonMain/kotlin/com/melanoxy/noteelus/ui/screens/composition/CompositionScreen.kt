@@ -52,7 +52,14 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -65,8 +72,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalClipboardManager
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isFindOrReplaceShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
+import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
+import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
@@ -141,9 +152,11 @@ fun CompositionScreen(
     // The large view of the note's pictures, gifs and videos: in the pane's composition, under the
     // lock, so that the app lock takes it out with the screens and it never comes back after it
     val largeViewer = remember { NoteeLargeViewer() }
+    val paneSelection = remember { PaneNoteSelection() }
+    val clipboardManager = LocalClipboardManager.current
     // Closed at the lock of a container, before its key goes. Remembered rather than an effect, so
     // that the pane composes nothing more for it
-    remember(compositionUiState) { LargeViewerLocks(compositionUiState, largeViewer) }
+    remember(compositionUiState) { LargeViewerLocks(compositionUiState, largeViewer, paneSelection) }
     val interactionSource = remember { MutableInteractionSource() }
     val scrollbarAlpha = remember { Animatable(0f) }
     var isScrollInProgress by remember { mutableStateOf(false) }
@@ -165,7 +178,12 @@ fun CompositionScreen(
     val searchBarEditorUiState = compositionUiState.searchBarEditorUiState()
     LaunchedEffect(compositionUiState.builtTextStateFlow) {
         var previous: Long? = null
-        launch { compositionUiState.builtTextStateFlow.collect { isNoteEmpty = it != null && it.text.isEmpty() } }
+        launch {
+            compositionUiState.builtTextStateFlow.collect { built ->
+                isNoteEmpty = built != null && built.text.isEmpty()
+                paneSelection.syncWithBuild(built)
+            }
+        }
         if (searchBarEditorUiState != null) {
             launch {
                 snapshotFlow { searchBarEditorUiState.activeSearch }.collectLatest { search ->
@@ -259,6 +277,7 @@ fun CompositionScreen(
 
 
     var isEditingTopBarTitle by remember { mutableStateOf(false) }
+    var isSearchBarFocused by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier.fillMaxSize().leadsTheScroll(scrollSync, SyncSide.Pane)
@@ -268,8 +287,18 @@ fun CompositionScreen(
                 if (event.key == Key.Escape && paneBlocks.drag?.takesEsc == true) {
                     if (event.type == KeyEventType.KeyDown) paneBlocks.cancelByKey()
                     true
+                } else if (!isEditingTopBarTitle && !isSearchBarFocused && paneSelection.onKeyEvent(event)) {
+                    true
                 } else if (!isEditingTopBarTitle && event.isFindOrReplaceShortcut()) {
                     searchBarEditorUiState?.onToggleSearchBar?.invoke()
+                    true
+                } else if (!isEditingTopBarTitle && !isSearchBarFocused && paneBlocks.isFallbackFocus && event.isSelectAllShortcut()) {
+                    paneSelection.selectAll()
+                } else if (!isEditingTopBarTitle && !isSearchBarFocused && paneBlocks.isFallbackFocus && event.toShortcut() == KeyShortcut.UNDO) {
+                    compositionUiState.onUndoPane()
+                    true
+                } else if (!isEditingTopBarTitle && !isSearchBarFocused && paneBlocks.isFallbackFocus && event.toShortcut() == KeyShortcut.REDO) {
+                    compositionUiState.onRedoPane()
                     true
                 } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
@@ -339,13 +368,17 @@ fun CompositionScreen(
             val visible by searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
             AnimatedVisibility(visible) {
                 SearchBarEditor(
-                    modifier = Modifier.padding(SmallPadding),
+                    modifier = Modifier
+                        .padding(SmallPadding)
+                        .onFocusChanged { isSearchBarFocused = it.hasFocus },
                     searchBarEditorUiState = searchBarEditorUiState,
                     takesTheFocus = isOpenedByTheUser(),
                 )
             }
+            if (!visible && isSearchBarFocused) isSearchBarFocused = false
             visible
         } else {
+            if (isSearchBarFocused) isSearchBarFocused = false
             false
         }
 
@@ -382,6 +415,8 @@ fun CompositionScreen(
             takesFallbackKeys = takesFallbackKeys,
             fallbackBufferId = activeBufferId.takeIf { takesFallbackKeys },
             isSearchBarVisible = isSearchBarVisible,
+            hasMultiSelection = paneSelection.hasMultiSelection,
+            otherHasFocus = { searchBarEditorUiState?.editorHasFocus == true },
         )
         // The one opened next to a picture, the same way, beside it
         val placed by compositionUiState.placedParagraphStateFlow.collectAsStateWithLifecycle()
@@ -441,6 +476,32 @@ fun CompositionScreen(
                 }
             }
         }
+        paneSelection.builtProvider = { compositionUiState.builtTextStateFlow.value }
+        paneSelection.blocksProvider = { paneBlocks }
+        paneSelection.clipboard = clipboardManager
+        paneSelection.onCopyText = compositionUiState.onCopyPaneSelection
+        paneSelection.onReplaceText = compositionUiState.onReplacePaneSelection
+        paneSelection.onPasteFiles = compositionUiState.onPasteFiles
+        paneSelection.onUndo = compositionUiState.onUndoPane
+        paneSelection.onRedo = compositionUiState.onRedoPane
+        Box(
+            Modifier
+                .size(0.dp)
+                .focusProperties { canFocus = paneSelection.hasMultiSelection || paneSelection.keepsFocus }
+                .focusRequester(paneSelection.focusRequester)
+                .onFocusChanged { state ->
+                    paneSelection.isSelectionBoxFocused = state.isFocused
+                    if (!state.isFocused && !paneSelection.hasMultiSelection) {
+                        paneSelection.keepsFocus = false
+                    }
+                }
+                .focusTarget()
+        )
+        LaunchedEffect(paneSelection.hasMultiSelection, paneSelection.keepsFocus) {
+            if (paneSelection.hasMultiSelection) {
+                runCatching { paneSelection.focusRequester.requestFocus() }
+            }
+        }
         // When a blank note opens in the standalone pane (or Pretty view takes over from the editor),
         // focus its first paragraph right away instead of drawing a fake cursor.
         var autoOpenedBlank by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
@@ -477,6 +538,7 @@ fun CompositionScreen(
         CompositionLocalProvider(
             LocalUriHandler provides uriHandler,
             LocalPaneCarets provides carets,
+            LocalPaneSelection provides paneSelection,
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
@@ -492,6 +554,38 @@ fun CompositionScreen(
             LazyColumn(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
+                    .pointerInput(paneSelection) {
+                        val slop = viewConfiguration.touchSlop
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val trackedId = paneSelection.pressedPointerId
+                                if (trackedId != null && event.type == PointerEventType.Move) {
+                                    val change = event.changes.firstOrNull { it.id == trackedId }
+                                    if (change != null && change.pressed) {
+                                        val winPos = paneBlocks.listCoordinates?.takeIf { it.isAttached }?.localToWindow(change.position) ?: change.position
+                                        if (paneSelection.updateMouseDrag(change.id, winPos, slop)) {
+                                            change.consume()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .pointerInput(paneSelection) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                                val trackedId = paneSelection.pressedPointerId
+                                if (trackedId != null) {
+                                    val change = event.changes.firstOrNull { it.id == trackedId }
+                                    if (change == null || !change.pressed) {
+                                        paneSelection.endMousePress(trackedId)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     // Files from the Finder or the Explorer: the landing line shows between the
                     // blocks, as for a block's drag, and the drop writes them there. Over a picture
                     // or a gallery, they join it where its accent line shows
@@ -526,6 +620,7 @@ fun CompositionScreen(
                         val down = awaitFirstDown()
                         fun isBelowTheLastBlock() = isBelowTheLastBlock(scrollState, down.position.y, topPadding)
                         if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) return@awaitEachGesture
+                        val isShift = down.type == PointerType.Mouse && currentEvent.keyboardModifiers.isShiftPressed
                         val up = if (!(paneBlocks.isTouch && paneBlocks.canInsert && isBelowTheLastBlock())) waitForUpOrCancellation() else {
                             val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
                             if (lifted == null) {
@@ -537,12 +632,26 @@ fun CompositionScreen(
                         } ?: return@awaitEachGesture
                         val layout = scrollState.layoutInfo
                         val isBelow = isBelowTheLastBlock()
-                        if (isBelow) openTheEndParagraph()
-                        if (isBelow) up.consume()
+                        if (isBelow) {
+                            if (isShift) {
+                                paneSelection.builtProvider()?.let { paneSelection.extendTo(PaneSelectionPoint(it.text.length)) }
+                            } else {
+                                paneSelection.clear()
+                                openTheEndParagraph()
+                            }
+                            up.consume()
+                        }
                         // A tap above the first block: over a picture, a line before it
                         val first = layout.visibleItemsInfo.firstOrNull()
                         val isAbove = !isBelow && first != null && first.index == 0 && down.position.y < topPadding + first.offset
-                        if (isAbove && !up.isConsumed) paneBlocks.onGapClicked(null, firstItemKey)
+                        if (isAbove && !up.isConsumed) {
+                            if (isShift) {
+                                paneSelection.extendTo(PaneSelectionPoint(0))
+                            } else {
+                                paneSelection.clear()
+                                paneBlocks.onGapClicked(null, firstItemKey)
+                            }
+                        }
                     }
                 }
                 .let { if (isNoteEmpty && shownItems.isEmpty() && canMoveBlocks) it.pointerHoverIcon(PointerIcon.Text) else it },
@@ -554,6 +663,7 @@ fun CompositionScreen(
                     PaneBlockFrame(
                         key = item.key, groupId = "", group = itemKeys, index = itemKeys.indexOf(item.key),
                         isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
+                        isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
                     ) {
                         NoteeCompositionItem(
                             item = item,
@@ -797,6 +907,7 @@ private fun NoteeCompositionItems(
                 PaneBlockFrame(
                     key = item.key, groupId = groupId, group = keys, index = keys.indexOf(item.key),
                     isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
+                    isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
                 ) {
                     NoteeCompositionItem(
                         item = item,
@@ -859,6 +970,23 @@ internal const val PANE_DETAILS_EMPTY_BODY_TAG = "pane_details_empty_body"
 internal val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
 private val CompositionItem.isNewParagraph get() = this is CompositionItem.Text && isNew
 
+private val CompositionItem.isNonTextBlock: Boolean
+    get() = when (this) {
+        is CompositionItem.Divider,
+        is CompositionItem.Attachment,
+        is CompositionItem.Table,
+        is CompositionItem.Graph,
+        is CompositionItem.Variable,
+        is CompositionItem.NoteLink,
+        is CompositionItem.Api,
+        is CompositionItem.Banner,
+        is CompositionItem.Unknown,
+        is CompositionItem.Error -> true
+        is CompositionItem.Code -> editing == null
+        is CompositionItem.Details -> !isOpen
+        else -> false
+    }
+
 // An empty line of the note: one line of the body text high, the gap the list puts under it taken
 // from its own height, so that each one adds exactly a line (4.2). What it holds, a field a line
 // high, is drawn over the gaps around it
@@ -881,12 +1009,22 @@ private fun attachmentsOf(items: List<CompositionItem>, into: MutableList<Pair<S
     return into
 }
 
-// Closes the large view at the lock of any container, for as long as the pane is composed
-private class LargeViewerLocks(private val uiState: CompositionUiState, private val viewer: NoteeLargeViewer) : RememberObserver {
+// Closes the large view and clears any copied/active pane selection at the lock of any container
+private class LargeViewerLocks(
+    private val uiState: CompositionUiState,
+    private val viewer: NoteeLargeViewer,
+    private val selection: PaneNoteSelection,
+) : RememberObserver {
     private var stop: (() -> Unit)? = null
 
     override fun onRemembered() {
-        stop = uiState.onContainerLock { withContext(Dispatchers.Main) { viewer.close() } }
+        stop = uiState.onContainerLock {
+            withContext(Dispatchers.Main) {
+                viewer.close()
+                selection.clear()
+                NoteeCopiedPaneSelection.clear()
+            }
+        }
     }
 
     override fun onForgotten() {

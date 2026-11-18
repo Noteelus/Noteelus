@@ -392,12 +392,14 @@ private fun PaneMenuBox(
     content: @Composable () -> Unit,
 ) {
     val textMenus = remember { PaneTextMenus() }
+    val paneSelection = LocalPaneSelection.current
     val scope = remember(menus, depth) { PaneMenuScope(menus, depth) }
     val open = menus.openMenu?.takeIf { it.key == key }
     val last = remember { LastMenu() }
     if (open != null) last.value = open
     val shown = open ?: last.value
-    val textEntries = shown?.textEntries.orEmpty()
+    val multiEntries = if (open != null && paneSelection?.hasMultiSelection == true) paneNoteSelectionMenuEntries(paneSelection) else emptyList()
+    val textEntries = multiEntries.ifEmpty { shown?.textEntries.orEmpty() }
     // Where the box is in the window, for a text inside to tell what the pointer was pressed on
     val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
     fun inWindow(position: Offset) = placed[0]?.takeIf { it.isAttached }?.localToWindow(position)
@@ -412,7 +414,18 @@ private fun PaneMenuBox(
                         if (event.type != PointerEventType.Press) continue
                         val down = event.changes.firstOrNull { it.pressed } ?: continue
                         if (event.buttons.isSecondaryPressed) {
-                            val texts = textMenus.entriesNow(inWindow(down.position))
+                            val winPos = inWindow(down.position)
+                            if (paneSelection != null && paneSelection.hasMultiSelection) {
+                                val pt = winPos?.let { paneSelection.pointAtWindow(it) }
+                                if (pt != null && paneSelection.containsSourceOffset(pt.sourceOffset)) {
+                                    menus.requestOpen(key, depth, down.uptimeMillis, down.position, emptyList(), keepsTheFocus = true, isRightClick = true)
+                                    event.changes.forEach { it.consume() }
+                                    continue
+                                } else {
+                                    paneSelection.clear()
+                                }
+                            }
+                            val texts = textMenus.entriesNow(winPos)
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, texts.entries, keepsTheFocus = texts.isTypedIn, isRightClick = true)
                             // The text inside opens no menu of its own: this one holds its entries,
                             // and a text typed in keeps its caret and its selection

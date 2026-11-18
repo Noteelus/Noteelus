@@ -57,7 +57,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
@@ -607,9 +609,12 @@ internal fun PaneBlockFrame(
     // A block whose first line is no line of text, as a picture, a graph or a table: its handle
     // stands where it would beside a paragraph's first line, never level with a text deep inside
     isTall: Boolean = false,
+    isNonTextBlock: Boolean = false,
+    isTableBlock: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val blocks = LocalPaneBlocks.current
+    val paneSelection = LocalPaneSelection.current
     if (blocks == null) {
         content()
         return
@@ -732,11 +737,32 @@ internal fun PaneBlockFrame(
                             // The parents read a move first, so the innermost block wins
                             PointerEventType.Enter, PointerEventType.Move -> blocks.hovered = key
                             PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
+                            PointerEventType.Press -> if (!event.buttons.isSecondaryPressed && isNonTextBlock && !isTableBlock && paneSelection != null) {
+                                val down = event.changes.firstOrNull { it.pressed }
+                                if (down != null && down.type == PointerType.Mouse && event.keyboardModifiers.isShiftPressed) {
+                                    val built = paneSelection.builtProvider()
+                                    val range = built?.itemRangeOf(key)
+                                    if (built != null && range != null) {
+                                        val anchor = paneSelection.currentAnchor(built)
+                                        val targetOffset = if (range.first >= anchor.sourceOffset) {
+                                            (range.last + 1).coerceAtMost(built.text.length)
+                                        } else {
+                                            range.first.coerceAtLeast(0)
+                                        }
+                                        blocks.menus?.suppressedDown = down.uptimeMillis
+                                        paneSelection.extendTo(PaneSelectionPoint(targetOffset))
+                                        down.consume()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
             .drawWithContent {
+                if (isNonTextBlock && paneSelection?.isNonTextItemSelected(key) == true) {
+                    drawPaneBand(Rect(Offset.Zero, size), accent.copy(alpha = 0.16f))
+                }
                 // Behind what the handle under the pointer, the drag or the open menu moves
                 val shown = blocks.litOf(key)
                 val extent = shown?.let { rows.extentOf(it.piece, size) }
@@ -797,6 +823,7 @@ internal fun PaneBlockFrame(
                 .pointerInput(blocks, key, group, index, gapMenuDepth) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        val isShift = down.type == PointerType.Mouse && currentEvent.keyboardModifiers.isShiftPressed
                         val up = if (!blocks.isTouch) waitForUpOrCancellation() else {
                             val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
                             if (lifted == null) {
@@ -806,7 +833,18 @@ internal fun PaneBlockFrame(
                             }
                             lifted.up
                         } ?: return@awaitEachGesture
-                        if (!up.isConsumed) blocks.onGapClicked(key, group.getOrNull(index + 1))
+                        if (!up.isConsumed) {
+                            if (isShift && paneSelection != null) {
+                                val built = paneSelection.builtProvider()
+                                val range = built?.itemRangeOf(key)
+                                if (built != null && range != null) {
+                                    paneSelection.extendTo(PaneSelectionPoint((range.last + 1).coerceAtMost(built.text.length)))
+                                }
+                            } else {
+                                paneSelection?.clear()
+                                blocks.onGapClicked(key, group.getOrNull(index + 1))
+                            }
+                        }
                     }
                 }
         ) {
