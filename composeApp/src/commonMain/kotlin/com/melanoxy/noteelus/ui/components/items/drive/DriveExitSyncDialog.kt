@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.drive
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,7 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -33,10 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -54,20 +56,13 @@ import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_message
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.min
 
-private const val DOT_COUNT = 3
-private val DotSize = 15.dp
-private val DotStretch = 36.dp
-private val DotGap = 13.dp
-private val IndicatorWidth = DotSize * DOT_COUNT + DotStretch + DotGap * (DOT_COUNT - 1)
+private val SpinnerSize = 22.dp
+private val SpinnerStroke = 2.2.dp
 
 // Minimalist full-window veil shown when closing waits on Google Drive: whitens in the light theme,
-// darkens in a dark theme, with a large morphing capsule animation dead-center and the explanation
-// and escape action anchored cleanly near the bottom
+// darkens in a dark theme, with the explanation and action centered and a discrete sync spinner in
+// the bottom-right corner
 @Composable
 fun DriveExitSyncDialog(
     onQuitNow: () -> Unit,
@@ -93,149 +88,123 @@ internal fun DriveExitSyncOverlay(
     val veilBase = if (colors.isDark) colors.inverseBar else Color.White
     val veilAlpha = 0.965f * enterAlpha
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(veilBase.copy(alpha = veilAlpha))
             // Absorbs stray clicks on the veiled window while keeping Escape and the button active
             .pointerInput(Unit) {},
     ) {
-        val isShortWindow = maxHeight < 360.dp
-        val bottomInset = (maxHeight * 0.09f).coerceIn(28.dp, 72.dp)
-
-        if (isShortWindow) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .safeDrawingPadding()
-                    .padding(horizontal = 32.dp)
-                    .widthIn(max = 380.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                SyncCapsuleIndicator(
-                    accent = colors.accent,
-                    isDark = colors.isDark,
-                    masterAlpha = enterAlpha,
-                )
-                Spacer(Modifier.height(20.dp))
-                ExitSyncFooter(enterAlpha = enterAlpha, onQuitNow = onQuitNow)
-            }
-        } else {
-            SyncCapsuleIndicator(
-                accent = colors.accent,
-                isDark = colors.isDark,
-                masterAlpha = enterAlpha,
-                modifier = Modifier.align(Alignment.Center),
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 32.dp)
+                .widthIn(max = 360.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(Res.string.drive_exit_sync_title),
+                style = NoteeStyle().copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.text.copy(alpha = enterAlpha),
+                    lineHeight = 23.sp,
+                ),
+                textAlign = TextAlign.Center,
             )
-
-            Column(
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.drive_exit_sync_message),
+                style = NoteeStyle().copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = colors.textMuted.copy(alpha = enterAlpha),
+                    lineHeight = 19.sp,
+                ),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(22.dp))
+            Button(
+                onClick = onQuitNow,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .safeDrawingPadding()
-                    .padding(start = 32.dp, end = 32.dp, bottom = bottomInset)
-                    .widthIn(max = 380.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .height(36.dp)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .graphicsLayer { alpha = enterAlpha },
+                shape = RoundedCornerShape(CornerShapeInSize),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
-                ExitSyncFooter(enterAlpha = enterAlpha, onQuitNow = onQuitNow)
+                Text(
+                    text = stringResource(Res.string.drive_exit_quit_now),
+                    style = NoteeStyle().copy(
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
             }
         }
-    }
-}
 
-@Composable
-private fun ExitSyncFooter(
-    enterAlpha: Float,
-    onQuitNow: () -> Unit,
-) {
-    val colors = Notee.colors
-    Text(
-        text = stringResource(Res.string.drive_exit_sync_title),
-        style = NoteeStyle().copy(
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.text.copy(alpha = enterAlpha),
-            lineHeight = 23.sp,
-        ),
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(6.dp))
-    Text(
-        text = stringResource(Res.string.drive_exit_sync_message),
-        style = NoteeStyle().copy(
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Normal,
-            color = colors.textMuted.copy(alpha = enterAlpha),
-            lineHeight = 19.sp,
-        ),
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(18.dp))
-    Button(
-        onClick = onQuitNow,
-        modifier = Modifier
-            .height(36.dp)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .graphicsLayer { alpha = enterAlpha },
-        shape = RoundedCornerShape(CornerShapeInSize),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) {
-        Text(
-            text = stringResource(Res.string.drive_exit_quit_now),
-            style = NoteeStyle().copy(
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onPrimary,
-            ),
+        CornerSyncSpinner(
+            accent = colors.accent,
+            isDark = colors.isDark,
+            masterAlpha = enterAlpha,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .safeDrawingPadding()
+                .padding(end = 26.dp, bottom = 24.dp),
         )
     }
 }
 
-// Three large minimalist capsules whose active pulse travels smoothly in a loop at constant total width
 @Composable
-private fun SyncCapsuleIndicator(
+private fun CornerSyncSpinner(
     accent: Color,
     isDark: Boolean,
     masterAlpha: Float,
     modifier: Modifier = Modifier,
 ) {
     val infinite = rememberInfiniteTransition()
-    val phase by infinite.animateFloat(
+    val rotation by infinite.animateFloat(
         initialValue = 0f,
-        targetValue = DOT_COUNT.toFloat(),
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_260, easing = LinearEasing)),
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_050, easing = LinearEasing)),
     )
-    val inactiveAlpha = if (isDark) 0.28f else 0.24f
+    val sweep by infinite.animateFloat(
+        initialValue = 65f,
+        targetValue = 235f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 850, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+    )
+    val trackAlpha = (if (isDark) 0.24f else 0.20f) * masterAlpha
 
-    Canvas(modifier.size(width = IndicatorWidth, height = DotSize)) {
-        val baseW = DotSize.toPx()
-        val extraW = DotStretch.toPx()
-        val gap = DotGap.toPx()
-        val h = size.height
-        val radius = CornerRadius(h * 0.5f, h * 0.5f)
+    Canvas(modifier.size(SpinnerSize)) {
+        val strokePx = SpinnerStroke.toPx()
+        val diameter = (size.minDimension - strokePx).coerceAtLeast(1f)
+        val topLeft = Offset((size.width - diameter) * 0.5f, (size.height - diameter) * 0.5f)
+        val arcSize = Size(diameter, diameter)
+        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
 
-        var x = 0f
-        for (i in 0 until DOT_COUNT) {
-            val rawDist = abs(phase - i.toFloat())
-            val cyclicDist = min(rawDist, DOT_COUNT.toFloat() - rawDist)
-            val focus = if (cyclicDist >= 1f) {
-                0f
-            } else {
-                ((cos(cyclicDist * PI) + 1.0) * 0.5).toFloat()
-            }
-            val w = baseW + extraW * focus
-            val alpha = ((inactiveAlpha + (1f - inactiveAlpha) * focus) * masterAlpha).coerceIn(0f, 1f)
-            drawRoundRect(
-                color = accent.copy(alpha = alpha),
-                topLeft = Offset(x, 0f),
-                size = Size(w, h),
-                cornerRadius = radius,
-            )
-            x += w + gap
-        }
+        drawArc(
+            color = accent.copy(alpha = trackAlpha.coerceIn(0f, 1f)),
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = stroke,
+        )
+        drawArc(
+            color = accent.copy(alpha = masterAlpha.coerceIn(0f, 1f)),
+            startAngle = rotation - 90f,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = stroke,
+        )
     }
 }
