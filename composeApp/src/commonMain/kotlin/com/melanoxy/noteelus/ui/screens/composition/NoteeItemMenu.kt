@@ -11,10 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -43,7 +41,6 @@ import noteelus.composeapp.generated.resources.composition_menu_title_level
 import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
-import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.composition_menu_move_down
@@ -446,16 +443,3 @@ private fun PaneMenuBox(
         )
     }
 }
-
-// True when the pointer stays down and does not move past the touch slop for the long-press delay.
-// It reads the events without consuming them, so that a tap or a drag is handled as without it
-private suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInputChange): Boolean =
-    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-        var staysDown = true
-        while (staysDown) {
-            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-            staysDown = change != null && change.pressed &&
-                (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
-        }
-        false
-    } == null

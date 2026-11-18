@@ -17,12 +17,9 @@ import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -96,9 +93,6 @@ interface NoteRepository {
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme
-    fun provideEditorParserForNote(): PrettifyParser
-    fun setParseResultList(parseResultList: List<ParseResult>)
-    val parseResultListStateFlow: StateFlow<List<ParseResult>>
     suspend fun createNewNote(folderId: Long):Long
     suspend fun createNewNote(place: NotePlace): Long
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean

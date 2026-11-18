@@ -6,11 +6,7 @@ import com.melanoxy.noteelus.ui.components.utils.NoSuggestions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +44,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -94,6 +89,7 @@ import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAlpha
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import androidx.compose.runtime.collectAsState
@@ -132,8 +128,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.utils.platformIsDesktop
@@ -191,29 +185,8 @@ fun TextFieldWithLineCount(
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
 
-    //var enablePressToScroll by remember { mutableStateOf(false) }
-    var isScrollInProgress by remember { mutableStateOf(false) }
-    LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.isScrollInProgress }
-            .distinctUntilChanged()
-            .collect { isScrollInProgress = it }
-    }
     val interactionSource = remember { MutableInteractionSource() }
-    val isDragging by interactionSource.collectIsDraggedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val indicatorAlpha by animateFloatAsState(if (isDragging || isHovered) 1f else 0f)
-    val scrollbarAlpha = remember { Animatable(0f) }
-
-    LaunchedEffect(isDragging, isHovered, isScrollInProgress) {
-        launch {
-            if (isDragging || isHovered || isScrollInProgress) {
-                scrollbarAlpha.animateTo(1f)
-            } else {
-                delay(1000L)
-                scrollbarAlpha.animateTo(0f)
-            }
-        }
-    }
+    val scrollbarAlpha = rememberScrollbarAlpha(scrollState, interactionSource)
 
     val (lineCount, setLineCount) = remember { mutableStateOf(0) }
     // The screen line each line of the note starts on: a line wrapped over several screen lines has
@@ -419,31 +392,6 @@ fun TextFieldWithLineCount(
         setCurrentLine(textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult)))
     }
 
-    // Auto-scroll handling
-    /*LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
-        textLayoutResultState.value?.let { textLayoutResult ->
-            val cursorPosition = textFieldValue.selection.start
-            val cursorLine = textLayoutResult.getLineForOffset(cursorPosition)
-
-            // Get the pixel position of the current line
-            val lineTop = textLayoutResult.getLineTop(cursorLine)
-            //val lineHeight = lineNumberMetrics.height
-
-            // Calculate target scroll position
-            val visibleHeight = scrollState.maxValue
-            val currentScroll = scrollState.value
-            val targetScroll = (lineTop - (visibleHeight / 2) + lineHeight)
-                .toInt()
-                .coerceIn(0, scrollState.maxValue)
-
-            // Only scroll if needed
-            if (targetScroll != currentScroll) {
-                scope.launch {
-                    scrollState.animateScrollTo(targetScroll)
-                }
-            }
-        }
-    }*/
     // On the desktop, a field that starts scrolled was put back where the user left it, after the
     // lock or the pane shown alone: it stays there, though the caret is out of sight, until the
     // caret moves or the text changes. Its layouts while the split slides in move nothing. A phone
@@ -826,43 +774,6 @@ fun TextFieldWithLineCount(
             interactionSource = interactionSource,
             style = DefaultMaterialScrollbarStyle(),
             enablePressToScroll = true,
-           /* indicator = { position, isVisible ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = IndicatorConstants.Default.PADDING)
-                        .graphicsLayer {
-                            val y = -((IndicatorConstants.Default.MIN_HEIGHT / 2).toPx())
-                            translationY = (y + position).coerceAtLeast(0f)
-                            alpha = indicatorAlpha
-                        },
-                ) {
-                    val indicatorColor = if (isVisible) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent
-                    val textColor = if (isVisible) androidx.compose.material3.MaterialTheme.colorScheme.onPrimary else Color.Transparent
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(
-                                minHeight = IndicatorConstants.Default.MIN_HEIGHT,
-                                minWidth = IndicatorConstants.Default.MIN_WIDTH,
-                            )
-                            .graphicsLayer {
-                                clip = true
-                                shape = IndicatorConstants.Default.SHAPE
-                            }
-                            .drawBehind { drawRect(indicatorColor) },
-                    )
-                    androidx.compose.material3.Text(
-                        text = "${scrollState.value}",
-                        color = textColor,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .wrapContentHeight()
-                            .padding(end = IndicatorConstants.Default.PADDING)
-                            .width(IndicatorConstants.Default.MIN_HEIGHT),
-                    )
-                }
-            }*/
         )
     }
 }

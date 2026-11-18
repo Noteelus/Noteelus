@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.ui.components.scroller
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 
@@ -65,15 +64,6 @@ expect fun rememberScrollbarAdapter(
 ): ScrollbarAdapter
 
 /**
- * Create and [remember] [ScrollbarAdapter] for lazy grid with
- * the given instance of [LazyGridState].
- */
-@Composable
-expect fun rememberScrollbarAdapter(
-    scrollState: LazyGridState,
-): ScrollbarAdapter
-
-/**
  * ScrollbarAdapter for Modifier.verticalScroll and Modifier.horizontalScroll
  *
  * [scrollState] is instance of [ScrollState] which is used by scrollable component
@@ -86,10 +76,3 @@ expect fun ScrollbarAdapter(scrollState: ScrollState): ScrollbarAdapter
  * [scrollState] is instance of [LazyListState] which is used by scrollable component
  */
 expect fun ScrollbarAdapter(scrollState: LazyListState): ScrollbarAdapter
-
-/**
- * ScrollbarAdapter for lazy grids.
- *
- * [scrollState] is instance of [LazyGridState] which is used by scrollable component
- */
-expect fun ScrollbarAdapter(scrollState: LazyGridState): ScrollbarAdapter

@@ -854,7 +854,7 @@ internal class DriveCrossings(
                         // Back where it was, that very file its own again (not through the border)
                         isItsOwnFile(SEALED_NOTE, uuid, deletion.fileId) -> dao.deleteDeleteForGood(deletion.fileId)
                         !isUpElsewhere(local, deletion.containerUuid, deletion.fileId) -> Unit
-                        asLeft -> if (!changedSinceTheListing(file)) deleteForGood(deletion.fileId)
+                        asLeft -> if (!drive.changedSinceTheListing(file)) deleteForGood(deletion.fileId)
                         takeIn(local, file, deletion.containerUuid, tree) -> deleteForGood(deletion.fileId)
                     }
                 }
@@ -866,11 +866,6 @@ internal class DriveCrossings(
     private suspend fun deleteForGood(fileId: String) {
         drive.delete(fileId)
         dao.deleteDeleteForGood(fileId)
-    }
-
-    private suspend fun changedSinceTheListing(remote: DriveFile): Boolean {
-        val now = drive.revision(remote.id)
-        return now != null && now != remote.revision
     }
 
     private var isOnDrive: (String?) -> Boolean = { false }

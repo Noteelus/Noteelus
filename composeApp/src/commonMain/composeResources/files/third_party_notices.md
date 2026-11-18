@@ -7,7 +7,7 @@ Note: Licences of Gradle-resolved dependencies (Maven artifacts) are not covered
 ## 1. FileKit (vinceglb)
 
 - **Path in repository**: `composeApp/src/{commonMain,androidMain,desktopMain,iosMain,iosTest}/kotlin/com/melanoxy/noteelus/ui/components/fileKit/`
-- **Description**: This folder is a copy of, adapted from FileKit (`core/` subpackage, following FileKit 0.8.x). Noteelus-specific additions inside that folder (for example `PhotoItem.kt`, `FileKitCompose.*`, and `FileKitPlatformSettings`) may have been written locally.
+- **Description**: This folder is a copy of, adapted from FileKit (`core/` subpackage, following FileKit 0.8.x). Noteelus-specific additions inside that folder (for example `FileKitCompose.*` and `FileKitPlatformSettings`) may have been written locally.
 - **Upstream URL**: https://github.com/vinceglb/FileKit
 - **Licence (SPDX)**: MIT
 - **Copyright**: `Copyright (c) 2024 Vincent Guillebaud` (taken from the 0.8.8 tag)
@@ -324,9 +324,9 @@ SOFTWARE.
 ## 5. Scrollbar code
 
 - **Path in repository**: `composeApp/src/commonMain/kotlin/com/melanoxy/noteelus/ui/components/scroller/` and `composeApp/src/{androidMain,desktopMain,iosMain}/kotlin/com/melanoxy/noteelus/ui/components/scroller/ScrollbarAdapter*.kt`
-- **Description**: Custom scrollbar UI components, scrollbar adapters, and indicator shape (`IndicatorShape.kt`).
+- **Description**: Custom scrollbar UI components and scrollbar adapters.
 - **Upstream URL**: **Unconfirmed**
 - **Licence (SPDX)**: **Unconfirmed**
 - **Copyright**: **Unconfirmed**
-- **Origin confirmation**: Origin is **unconfirmed**: the file and type names (`Scrollbar`, `ScrollbarAdapter`, `SliderAdapter`, `ScrollbarStyle`, `ScrollOnPressTrack`, `ScrollbarDrag`) resemble the Compose Multiplatform desktop scrollbar (JetBrains, Apache-2.0), but no upstream project, copyright holder, or licence could be confirmed, and the origin of `IndicatorShape.kt` is also unconfirmed.
+- **Origin confirmation**: Origin is **unconfirmed**: the file and type names (`Scrollbar`, `ScrollbarAdapter`, `SliderAdapter`, `ScrollbarStyle`, `ScrollOnPressTrack`, `ScrollbarDrag`) resemble the Compose Multiplatform desktop scrollbar (JetBrains, Apache-2.0), but no upstream project, copyright holder, or licence could be confirmed.
 - **Per-file headers**: Headers were left as they are; this needs to be resolved by the repository owner.

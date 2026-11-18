@@ -1,12 +1,25 @@
 package com.melanoxy.noteelus.ui.components.scroller
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * Defines visual style of scrollbars (thickness, shapes, colors, etc).
@@ -43,21 +56,29 @@ data class TrackStyle(
     val hoverColor: Color,
 )
 
-/**
- * Simple default [ScrollbarStyle] without applying MaterialTheme.
- */
-fun defaultScrollbarStyle() = ScrollbarStyle(
-    minimalHeight = 16.dp,
-    thickness = 8.dp,
-    hoverDurationMillis = 300,
-    thumbStyle = ThumbStyle(
-        shape = RoundedCornerShape(4.dp),
-        unhoverColor = Color.Black.copy(alpha = 0.12f),
-        hoverColor = Color.Black.copy(alpha = 0.50f),
-    ),
-    trackStyle = TrackStyle(
-        shape = RectangleShape,
-        unhoverColor = Color.Transparent,
-        hoverColor = Color.Transparent,
-    ),
-)
+@Composable
+internal fun rememberScrollbarAlpha(
+    state: ScrollableState,
+    interactionSource: MutableInteractionSource,
+): State<Float> {
+    var isScrollInProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { isScrollInProgress = it }
+    }
+    val isDragging by interactionSource.collectIsDraggedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scrollbarAlpha = remember { Animatable(0f) }
+    LaunchedEffect(isDragging, isHovered, isScrollInProgress) {
+        launch {
+            if (isDragging || isHovered || isScrollInProgress) {
+                scrollbarAlpha.animateTo(1f)
+            } else {
+                delay(1000L)
+                scrollbarAlpha.animateTo(0f)
+            }
+        }
+    }
+    return scrollbarAlpha.asState()
+}

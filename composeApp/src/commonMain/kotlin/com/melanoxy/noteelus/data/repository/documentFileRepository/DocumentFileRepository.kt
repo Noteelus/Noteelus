@@ -4,8 +4,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFil
 import kotlinx.coroutines.flow.Flow
 
 interface DocumentFileRepository {
-    suspend fun createDocumentFileEntry(documentFileEntity: DocumentFileEntity):Long
-    suspend fun deleteDocumentFileEntry(id: Long)
+    suspend fun createDocumentFileEntry(documentFileEntity: DocumentFileEntity): Long
     fun getAllDocumentFilesFlow(): Flow<List<DocumentFileEntity>>
-    suspend fun getDocumentFileById(id : Long) : DocumentFileEntity?
+    suspend fun getDocumentFileById(id: Long): DocumentFileEntity?
 }

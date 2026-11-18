@@ -21,9 +21,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -31,6 +28,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.MosaicGap
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeMosaicArrangement
+import com.melanoxy.noteelus.ui.components.utils.awaitMoveBeyondTheSlop
+import com.melanoxy.noteelus.ui.components.utils.follow
 import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 
@@ -81,7 +80,7 @@ internal fun Modifier.noteePictureMove(controls: NoteePictureControls?): Modifie
                 // opens the large view via NoteePictureTile
                 val moved = if (isTouch) {
                     if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
-                    awaitMoveAfter(down) ?: return@awaitEachGesture
+                    awaitMoveBeyondTheSlop(down) ?: return@awaitEachGesture
                 } else {
                     awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
                 }
@@ -145,28 +144,6 @@ internal fun Modifier.noteePictureMove(controls: NoteePictureControls?): Modifie
                 }
             }
         }
-
-// The first move of the finger past the slop, after its long press; null when it lifts before
-private suspend fun AwaitPointerEventScope.awaitMoveAfter(down: PointerInputChange): PointerInputChange? {
-    while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return null
-        if (!change.pressed) return null
-        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-            change.consume()
-            return change
-        }
-    }
-}
-
-// Follows the pointer until it lifts, true then, false when it goes away
-private suspend fun AwaitPointerEventScope.follow(id: PointerId, onMove: (PointerInputChange) -> Unit): Boolean {
-    while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: return false
-        if (!change.pressed) return true
-        change.consume()
-        onMove(change)
-    }
-}
 
 // The picture at from dragged to a point of the mosaic: past its top or bottom edge it would go out,
 // else it takes the place under the pointer, the others in the order that leaves

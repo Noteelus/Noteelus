@@ -47,7 +47,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -58,6 +57,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
+import com.melanoxy.noteelus.ui.components.utils.awaitMoveBeyondTheSlop
+import com.melanoxy.noteelus.ui.components.utils.follow
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -392,29 +393,6 @@ private suspend fun AwaitPointerEventScope.staysStillForALongPress(down: Pointer
         }
         false
     } == null
-
-// The first move of the pointer past the slop, consumed so that the row's click does not come;
-// null when it lifts before. The row's own click may have taken the events: they are read anyway
-private suspend fun AwaitPointerEventScope.awaitMoveBeyondTheSlop(down: PointerInputChange): PointerInputChange? {
-    while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return null
-        if (!change.pressed) return null
-        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-            change.consume()
-            return change
-        }
-    }
-}
-
-// Follows the pointer until it lifts, true then, false when it goes away
-private suspend fun AwaitPointerEventScope.follow(id: PointerId, onMove: (PointerInputChange) -> Unit): Boolean {
-    while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: return false
-        if (!change.pressed) return true
-        change.consume()
-        onMove(change)
-    }
-}
 
 // ---- WHAT IT DRAWS ----
 

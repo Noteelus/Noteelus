@@ -39,7 +39,6 @@ internal fun Scrollbar(
     interactionSource: MutableInteractionSource,
     isVertical: Boolean,
     enablePressToScroll: Boolean,
-    indicator: @Composable (position: Float, isVisible: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dragInteraction = remember { mutableStateOf<DragInteraction.Start?>(null) }
@@ -92,8 +91,6 @@ internal fun Scrollbar(
     )
 
     val isVisible = sliderAdapter.thumbSize < containerSize
-
-    indicator(sliderAdapter.position.toFloat(), isVisible)
 
     Box(
         modifier = modifier

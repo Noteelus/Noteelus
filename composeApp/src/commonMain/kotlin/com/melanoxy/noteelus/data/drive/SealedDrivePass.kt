@@ -666,7 +666,7 @@ internal class SealedDrivePass(
             val pendingIsLater = pendingFacts is KeyFileFacts.NewerFormat || (pendingFacts is KeyFileFacts.Whole &&
                 (localFacts !is KeyFileFacts.Whole || pendingFacts.changedMillis > localFacts.changedMillis))
             if (localFacts is KeyFileFacts.Whole && !pendingIsLater) {
-                if (changedSinceTheListing(onDrive)) return true
+                if (drive.changedSinceTheListing(onDrive)) return true
                 dao.upsertSealedSync(saved(drive.update(onDrive.id, content = local, mimeType = SEALED_MIME_TYPE), localSha))
                 dao.setDriveKeyFile(container.uuid, null)
             }
@@ -690,7 +690,7 @@ internal class SealedDrivePass(
             dao.setDriveKeyFile(container.uuid, text)
             dao.upsertSealedSync(saved(onDrive, localSha))
         } else if (localFacts is KeyFileFacts.Whole) {
-            if (changedSinceTheListing(onDrive)) return true
+            if (drive.changedSinceTheListing(onDrive)) return true
             dao.upsertSealedSync(saved(drive.update(onDrive.id, content = local, mimeType = SEALED_MIME_TYPE), localSha))
             dao.setDriveKeyFile(container.uuid, null)
         }
@@ -793,7 +793,7 @@ internal class SealedDrivePass(
         val sha = folderSha(head)
         var file = remote
         if (sha != driveSha || deleted != remote.isMarkedDeleted) {
-            if (sha != driveSha && changedSinceTheListing(remote)) return
+            if (sha != driveSha && drive.changedSinceTheListing(remote)) return
             file = drive.update(
                 remote.id,
                 content = if (sha != driveSha) sealedFolderFile(head) else null, mimeType = SEALED_MIME_TYPE,
@@ -879,7 +879,7 @@ internal class SealedDrivePass(
             local == null -> {
                 if (remote!!.revision == base.revision && remote.noteFolder == base.parentUuid && remote.trashed == base.deleted) {
                     // Another device's edit since the listing: the note comes back at the next sync
-                    if (changedSinceTheListing(remote)) return
+                    if (drive.changedSinceTheListing(remote)) return
                     drive.delete(remote.id)
                     dao.deleteSealedSyncRow(SEALED_NOTE, uuid)
                 } else {
@@ -976,7 +976,7 @@ internal class SealedDrivePass(
             saveRow(row.copy(fileId = remote.id, revision = remote.revision))
             return
         }
-        if (bytesChanged && changedSinceTheListing(remote)) return
+        if (bytesChanged && drive.changedSinceTheListing(remote)) return
         val file = drive.update(
             remote.id,
             trashed = deleted.takeIf { it != remote.trashed },
@@ -1085,13 +1085,6 @@ internal class SealedDrivePass(
         if ((SEALED_KEY to container.uuid) !in rows) return false
         return dao.foldersOfContainer(container.id).all { it.waitsForSeal || (SEALED_FOLDER to it.uuid) in rows } &&
             dao.notesOfContainer(container.id).all { it.waitsForSeal || (SEALED_NOTE to it.uuid) in rows }
-    }
-
-    // A text sent over one another device sent since the listing would be lost: the next sync
-    // sees both changes instead
-    private suspend fun changedSinceTheListing(remote: DriveFile): Boolean {
-        val now = drive.revision(remote.id)
-        return now != null && now != remote.revision
     }
 
     // ---- AFTER THE TURN: WHAT DRIVE STILL HOLDS IN CLEAR ----
@@ -1316,7 +1309,7 @@ internal class SealedDrivePass(
         dao.deleteSealedSyncRow(SEALED_CONTAINER, container.uuid)
         for (deletion in dao.deleteForGoodRows().filter { it.containerUuid == container.uuid && it.kind == DELETE_SEALED }) {
             val file = tree.byId[deletion.fileId]
-            if (file == null || deletion.revision == null || (file.revision == deletion.revision && !changedSinceTheListing(file))) drive.delete(deletion.fileId)
+            if (file == null || deletion.revision == null || (file.revision == deletion.revision && !drive.changedSinceTheListing(file))) drive.delete(deletion.fileId)
             dao.deleteDeleteForGood(deletion.fileId)
         }
     }

@@ -326,10 +326,6 @@ class DriveSyncService(
         }
     }
 
-    internal suspend fun readQuotaNow() {
-        withContext(context) { readQuota() }
-    }
-
     private suspend fun readQuota() {
         try {
             val (usage, limit) = drive.storageQuota() ?: return

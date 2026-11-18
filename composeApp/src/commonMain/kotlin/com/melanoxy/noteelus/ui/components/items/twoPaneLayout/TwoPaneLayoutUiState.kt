@@ -1,10 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import androidx.compose.material.DrawerState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,7 +23,6 @@ data class TwoPaneLayoutUiState (
     // ---- MOBILE ----
     val onSwipeDetected: () -> Unit,
     val paneIndexStateFlow: StateFlow<Int>,
-    val drawerValueStateFlow: StateFlow<DrawerState>,
     // ---- DESKTOP FOOTER ----
     val noteCountsStateFlow: StateFlow<NoteCounts> = MutableStateFlow(NoteCounts(0, 0, 0)),
     )

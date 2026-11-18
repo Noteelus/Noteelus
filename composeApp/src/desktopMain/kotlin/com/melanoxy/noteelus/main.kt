@@ -107,9 +107,6 @@ fun main(args: Array<String>) {
     // Held while the window runs, so that a --demo run can tell the app is open
     if (perfRun == null) holdTheDataFolder()
 
-    // Clear database first, before anything else
-    //clearDatabaseForDevelopment()
-
     // Cmd+Q, the Dock's Quit and a kill never close the window: the hook saves for them
     val saveOnExit = SaveOnExit()
     Runtime.getRuntime().addShutdownHook(saveOnExit.shutdownHook)
@@ -289,14 +286,6 @@ fun main(args: Array<String>) {
 // longer, the dialog shows why and lets the owner quit without waiting
 fun ApplicationScope.closeWindow(saveOnExit: SaveOnExit) {
     saveOnExit.closeWindow(::exitApplication)
-}
-
-// todo for now i don't know how to clean the database
-fun clearDatabaseForDevelopment() {
-    val dbFile = databaseFile()
-    if (dbFile.exists()) {
-        dbFile.delete()
-    }
 }
 
 private const val LAYOUT_READ_TIMEOUT_MILLIS = 2_000L

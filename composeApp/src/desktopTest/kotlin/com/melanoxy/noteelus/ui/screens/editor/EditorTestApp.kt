@@ -17,8 +17,6 @@ import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
@@ -48,8 +46,6 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.navigation.Navigator
-import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.notee.NoteeApiFetch
@@ -336,7 +332,6 @@ class EditorTestApp(
                 single<NoteRepository> { noteRepository }
                 single { appearanceState }
                 single<NoteeManager> { noteeManager }
-                single<Navigator> { NavigatorImpl() }
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
                 single { noteFiles }
@@ -351,9 +346,6 @@ class EditorTestApp(
                     if (vault != null) com.melanoxy.noteelus.data.vault.SealedVideoPlayer(videoPlayer) { vault } else videoPlayer
                 }
                 single { noteSnapshotter }
-                // Only for the whole App, whose screens have ViewModels of their own
-                single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
-                single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
                 single<DriveSync> { driveSync }

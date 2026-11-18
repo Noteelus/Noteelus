@@ -4,8 +4,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import kotlin.math.abs
@@ -80,7 +78,7 @@ internal class ScrollableScrollbarAdapter(
 }
 
 /**
- * Base class for [LazyListScrollbarAdapter] and [LazyGridScrollbarAdapter],
+ * Base class for [LazyListScrollbarAdapter],
  * and in the future maybe other lazy widgets that lay out their content in lines.
  */
 internal interface LazyLineContentAdapter: ScrollbarAdapterAndroid {
@@ -270,133 +268,6 @@ internal class LazyListScrollbarAdapter(
             val count = size - firstFloatingIndex
             (last.offset + last.size - first.offset - (count - 1) * lineSpacing).toDouble() / count
         }
-    }
-
-    override val lineSpacing: Int
-        get() = scrollState.layoutInfo.mainAxisItemSpacing
-
-}
-
-internal class LazyGridScrollbarAdapter(
-    private val scrollState: LazyGridState
-): LazyLineContentAdapter {
-
-    override val viewportSize: Double
-        get() = with(scrollState.layoutInfo) {
-            if (orientation == Orientation.Vertical)
-                viewportSize.height
-            else
-                viewportSize.width
-        }.toDouble()
-
-    private val isVertical: Boolean
-        get() = scrollState.layoutInfo.orientation == Orientation.Vertical
-
-    private val unknownLine: Int
-        get() = with(LazyGridItemInfo) {
-            if (isVertical) UnknownRow else UnknownColumn
-        }
-
-
-    private fun LazyGridItemInfo.line(): Int {
-        return if (isVertical) row else column
-    }
-
-    private fun LazyGridItemInfo.mainAxisSize(): Int {
-        return with(size) {
-            if (isVertical) height else width
-        }
-    }
-
-    private fun LazyGridItemInfo.mainAxisOffset(): Int {
-        return with(offset) {
-            if (isVertical) y else x
-        }
-    }
-
-    private val slotsPerLine: Int
-        get() = with(scrollState.layoutInfo) {
-            var count = 0
-            for (item in visibleItemsInfo) {
-                val index = when (orientation) {
-                    Orientation.Vertical -> item.column
-                    Orientation.Horizontal -> item.row
-                }
-                if (index == -1)
-                    break
-                if (count == index) {
-                    count += 1
-                } else {
-                    break
-                }
-            }
-            count.coerceAtLeast(1)
-        }
-
-    private fun lineOfIndex(index: Int): Int {
-        return index / slotsPerLine
-    }
-
-    private fun indexOfFirstInLine(line: Int): Int {
-        return line * slotsPerLine
-    }
-
-    override fun firstVisibleLine(): LazyLineContentAdapter.VisibleLine? {
-        return scrollState.layoutInfo.visibleItemsInfo
-            .firstOrNull { it.line() != unknownLine } // Skip exiting items
-            ?.let { firstVisibleItem ->
-                LazyLineContentAdapter.VisibleLine(
-                    index = firstVisibleItem.line(),
-                    offset = firstVisibleItem.mainAxisOffset()
-                )
-            }
-    }
-
-    override fun totalLineCount(): Int {
-        val itemCount = scrollState.layoutInfo.totalItemsCount
-        return if (itemCount == 0) 0 else lineOfIndex(itemCount - 1) + 1
-    }
-
-    override fun contentPadding(): Int {
-        return with(scrollState.layoutInfo) {
-            beforeContentPadding + afterContentPadding
-        }
-    }
-
-    override suspend fun snapToLine(lineIndex: Int, scrollOffset: Int) {
-        scrollState.scrollToItem(
-            index = indexOfFirstInLine(lineIndex),
-            scrollOffset = scrollOffset
-        )
-    }
-
-    override suspend fun scrollBy(value: Float) {
-        scrollState.scrollBy(value)
-    }
-
-    override fun getAverageVisibleLineSize(): Double {
-        val visibleItemsInfo = scrollState.layoutInfo.visibleItemsInfo
-        val indexOfFirstKnownLineItem = visibleItemsInfo.indexOfFirst { it.line() != unknownLine }
-        if (indexOfFirstKnownLineItem == -1)
-            return 0.0
-        val reallyVisibleItemsInfo =  // Non-exiting visible items
-            visibleItemsInfo.subList(indexOfFirstKnownLineItem, visibleItemsInfo.size)
-
-        // Compute the size of the last line
-        val lastLine = reallyVisibleItemsInfo.last().line()
-        val lastLineSize = reallyVisibleItemsInfo
-            .asReversed()
-            .asSequence()
-            .takeWhile { it.line() == lastLine }
-            .maxOf { it.mainAxisSize() }
-
-        val first = reallyVisibleItemsInfo.first()
-        val last = reallyVisibleItemsInfo.last()
-        val lineCount = last.line() - first.line() + 1
-        val lineSpacingSum = (lineCount - 1) * lineSpacing
-        return (
-                last.mainAxisOffset() + lastLineSize - first.mainAxisOffset() - lineSpacingSum
-                ).toDouble() / lineCount
     }
 
     override val lineSpacing: Int

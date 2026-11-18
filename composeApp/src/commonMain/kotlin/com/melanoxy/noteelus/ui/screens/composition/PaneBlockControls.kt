@@ -1103,7 +1103,7 @@ internal suspend fun AwaitPointerEventScope.takeTheLift(down: PointerInputChange
 
 // True when the pointer stays down and does not move past the touch slop for the long-press delay,
 // read without consuming, so that a tap or a scroll goes on as without it
-private suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInputChange): Boolean =
+internal suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInputChange): Boolean =
     withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
         var staysDown = true
         while (staysDown) {

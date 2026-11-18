@@ -106,7 +106,6 @@ import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.toolbar_note_link
 import noteelus.composeapp.generated.resources.note_link_picker_title
 import noteelus.composeapp.generated.resources.note_link_picker_confirm
-import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.ManageSearch
@@ -225,7 +224,6 @@ import org.koin.core.component.inject
 class EditorViewModel : ViewModel(), KoinComponent {
 
     // ---- DI ----
-    private val navigator: Navigator by inject()
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
     private val userPreferencesRepository: UserPreferencesRepository by inject()
@@ -275,13 +273,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 started = SharingStarted.WhileSubscribed(),
                 initialValue = emptyList()
             )
-
-    private val currentNoteIdEditedAndFolderNoteNumberMutableStateFlow =
-        MutableStateFlow<Pair<Long, Int>?>(null)
-    private val currentNoteIdEditedAndFolderNoteNumberStateFlow =
-        currentNoteIdEditedAndFolderNoteNumberMutableStateFlow.asStateFlow()
-
-
 
     // ---- SEARCH ---
     private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
@@ -401,9 +392,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
-
-    private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
-    private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
     private val tabListStateFlow =
         editorStateFlow.map { it.noteId }.distinctUntilChanged().combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
