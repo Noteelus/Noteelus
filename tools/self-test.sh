@@ -8,6 +8,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# In a git worktree (e.g. .claude/worktrees/<name>), local.properties is gitignored and lives at
+# the main repository root: copy it in automatically so no worktree build ever ships without
+# google.desktop.clientSecret or sdk.dir.
+if [ ! -f local.properties ]; then
+    common_git_dir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+    if [ -n "$common_git_dir" ]; then
+        main_root="$(cd "$common_git_dir/.." 2>/dev/null && pwd || true)"
+        if [ -n "$main_root" ] && [ -f "$main_root/local.properties" ]; then
+            cp "$main_root/local.properties" local.properties
+        fi
+    fi
+fi
+
 source tools/jdk21.sh
 [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
 report="${1:-${TMPDIR:-/tmp}/noteelus-self-test.txt}"
