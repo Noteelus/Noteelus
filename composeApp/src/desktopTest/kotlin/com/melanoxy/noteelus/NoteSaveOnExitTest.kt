@@ -378,29 +378,38 @@ class NoteSaveOnExitTest {
     fun driveExitSyncDialogRendersInLightAndDarkThemes() = runBlocking {
         val outDir = File("build/reports/drive-exit-preview").apply { mkdirs() }
         val scale = 2f
-        for ((name, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
-            TestScene(width = (640 * scale).toInt(), height = (400 * scale).toInt(), density = scale) {
-                CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(640.dp, 400.dp)) {
-                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
-                            DriveExitSyncDialog(onQuitNow = {})
-                        }
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
+            val (folder, notes) = app.folder(
+                "Projets",
+                "Feuille de route" to "# Feuille de route\n\n- Synchronisation Google Drive à la fermeture\n- Sauvegarde locale immédiate des notes\n- Détection de l'état hors connexion\n",
+                "Notes de réunion" to "Points abordés aujourd'hui",
+            )
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("# Feuille de route\n\n- Synchronisation Google Drive à la fermeture\n- Sauvegarde locale immédiate des notes\n- Détection de l'état hors connexion\n")
+
+            for ((name, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
+                app.userPreferencesRepository.setThemeMode(mode)
+                TestScene(width = (840 * scale).toInt(), height = (540 * scale).toInt(), density = scale) {
+                    App(
+                        appConfiguration = AppConfiguration(840.dp, 540.dp),
+                        onQuitWithoutWaitingForDrive = {},
+                    )
+                }.use { scene ->
+                    app.settle()
+                    repeat(6) {
+                        scene.renderFrame()
+                        Thread.sleep(50)
+                        scene.clockMillis += 280
                     }
-                }
-            }.use { scene ->
-                repeat(4) {
                     scene.renderFrame()
-                    Thread.sleep(60)
-                    scene.clockMillis += 400
+                    val image = ImageIO.read(ByteArrayInputStream(scene.pngAtTheClock()))
+                    val rgb = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
+                    rgb.createGraphics().apply {
+                        drawImage(image, 0, 0, null)
+                        dispose()
+                    }
+                    ImageIO.write(rgb, "png", File(outDir, "drive-exit-sync-$name.png"))
                 }
-                scene.renderFrame()
-                val image = ImageIO.read(ByteArrayInputStream(scene.pngAtTheClock()))
-                val rgb = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
-                rgb.createGraphics().apply {
-                    drawImage(image, 0, 0, null)
-                    dispose()
-                }
-                ImageIO.write(rgb, "png", File(outDir, "drive-exit-sync-$name.png"))
             }
         }
         assertTrue(File(outDir, "drive-exit-sync-light.png").length() > 0)
