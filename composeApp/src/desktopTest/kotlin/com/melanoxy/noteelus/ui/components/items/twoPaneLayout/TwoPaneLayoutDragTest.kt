@@ -3,8 +3,6 @@ package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.DrawerState
-import androidx.compose.material.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,7 +44,6 @@ class TwoPaneLayoutDragTest {
             onUnFoldSecondScreen = {},
             onSwipeDetected = {},
             paneIndexStateFlow = MutableStateFlow(0),
-            drawerValueStateFlow = MutableStateFlow(DrawerState(DrawerValue.Closed)),
         )
         val actionBarUiState = ActionBarUiState(
             actionStateItems = emptyList(),

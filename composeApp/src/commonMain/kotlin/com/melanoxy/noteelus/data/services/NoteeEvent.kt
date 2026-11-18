@@ -7,10 +7,6 @@ sealed class NoteeEvent {
 
     data class DisplaySnackBar(
         val messageNativeText: NativeText,
-        val actionLabelNativeText: String? = null,
-        val onActionClicked: (() -> Unit)? = null,
-        val onActionDismissed: () -> Unit = {},
-        val isWithInfiniteDuration: Boolean = false,
         val isSuccess: Boolean = false,
     ) : NoteeEvent()
 

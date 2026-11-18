@@ -735,16 +735,6 @@ private fun renderStyledCandidate(
     return applyLineStartEscapes(raw, runs.firstOrNull()?.style?.isPlain == true, context, nonCheckItem)
 }
 
-private fun hasFeature(style: TextStyle, feature: WrapFeature): Boolean = when (feature) {
-    WrapFeature.Link -> style.link != null
-    WrapFeature.Colour -> style.colour != null
-    WrapFeature.Highlight -> style.highlight
-    WrapFeature.Underline -> style.underline
-    WrapFeature.Strike -> style.strike
-    WrapFeature.Bold -> style.bold
-    WrapFeature.Italic -> style.italic
-}
-
 private fun featureKey(style: TextStyle, feature: WrapFeature): Any? = when (feature) {
     WrapFeature.Link -> style.link
     WrapFeature.Colour -> style.colour

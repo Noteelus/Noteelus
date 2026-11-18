@@ -252,23 +252,19 @@ class ContainerVault(
         return fullCopy(key, row)?.let { NoteOpening.Opened(it) } ?: NoteOpening.Unreadable
     }
 
-    override suspend fun headsOf(notes: List<NoteEntity>): List<NoteEntity> {
-        if (notes.none { it.sealedHead != null || it.waitsForSeal }) return notes
-        val places = dao.sealedPlaces(notes.filter { it.sealedHead != null }.map { it.id }).associate { it.noteId to it.containerUuid }
-        return mutex.withLock {
-            notes.mapNotNull { note ->
-                when {
-                    note.waitsForSeal -> null
-                    note.sealedHead == null -> note
-                    else -> places[note.id]?.let { keys[it] }?.let { headCopy(it, note) }
-                }
-            }
-        }
-    }
+    override suspend fun headsOf(notes: List<NoteEntity>): List<NoteEntity> =
+        openNotesOf(notes, excludeClosing = false, ::headCopy)
 
     // The same, the texts opened too: the open note's, the notes its ::note lines read. Those that
     // do not open are left out, as those of a locked container
-    suspend fun fullOf(notes: List<NoteEntity>): List<NoteEntity> {
+    suspend fun fullOf(notes: List<NoteEntity>): List<NoteEntity> =
+        openNotesOf(notes, excludeClosing = true, ::fullCopy)
+
+    private suspend fun openNotesOf(
+        notes: List<NoteEntity>,
+        excludeClosing: Boolean,
+        open: (ContainerKey, NoteEntity) -> NoteEntity?,
+    ): List<NoteEntity> {
         if (notes.none { it.sealedHead != null || it.waitsForSeal }) return notes
         val places = dao.sealedPlaces(notes.filter { it.sealedHead != null }.map { it.id }).associate { it.noteId to it.containerUuid }
         return mutex.withLock {
@@ -276,7 +272,7 @@ class ContainerVault(
                 when {
                     note.waitsForSeal -> null
                     note.sealedHead == null -> note
-                    else -> places[note.id]?.let { keys[it] }?.takeIf { places[note.id] !in closing }?.let { fullCopy(it, note) }
+                    else -> places[note.id]?.takeIf { !excludeClosing || it !in closing }?.let { keys[it] }?.let { open(it, note) }
                 }
             }
         }
@@ -1790,12 +1786,10 @@ class ContainerVault(
 
     // ---- THE GALLERY OF « UTILISER D'ANCIENS FICHIERS » (docs/design/files-gallery.md) ----
 
-    // The texts of an open container's live notes (the Corbeille's left out), by note id, opened in
-    // memory only. null while it is locked or locking, or when the key goes meanwhile: nothing of
-    // a locked container is ever listed. A note that does not open is left out
-    suspend fun liveTextsOf(container: ContainerEntity): List<Pair<Long, String>>? = liveNotesOf(container)?.map { it.first to it.third }
-
-    // The same with each note's title, for the library of the files (« Fichiers »): id, title, text
+    // The texts and titles of an open container's live notes (the Corbeille's left out), opened in
+    // memory only, for the library of the files (« Fichiers »): id, title, text. null while it is
+    // locked or locking, or when the key goes meanwhile: nothing of a locked container is ever
+    // listed. A note that does not open is left out
     suspend fun liveNotesOf(container: ContainerEntity): List<Triple<Long, String, String>>? {
         val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } } ?: return null
         return try {

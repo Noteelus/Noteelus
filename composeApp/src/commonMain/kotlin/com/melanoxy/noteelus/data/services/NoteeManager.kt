@@ -3,8 +3,6 @@ package com.melanoxy.noteelus.data.services
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import androidx.compose.material3.SnackbarHostState
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.channels.Channel
@@ -21,7 +19,6 @@ import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
 interface NoteeManager {
 
     val eventFlow: Flow<NoteeEvent>
-    val userPreferencesStateFlow: StateFlow<UserPreferencesEntity>
     fun toggleIsOnMinimalistVersion()
     fun setIsOnMinimalistVersion(minimalist: Boolean)
     // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
@@ -67,18 +64,8 @@ interface NoteeManager {
             window = windowBoundsStateFlow.value,
             isEditorFolded = isFirstScreenToFoldStateFlow.value,
         )
-    fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
-    fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity)
-    suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity)
 
-
-    fun triggerNoteeSnackBar(
-        messageNativeText: NativeText,
-        /*actionLabelNativeText: NativeText? = null,
-        onActionClicked: (() -> Unit)? = null,
-        onActionDismissed: () -> Unit = {},
-        isWithInfiniteDuration: Boolean = false*/
-    )
+    fun triggerNoteeSnackBar(messageNativeText: NativeText)
 
     // A message that says something went well: without the error's sign
     fun triggerNoteeSuccessSnackBar(messageNativeText: NativeText) = triggerNoteeSnackBar(messageNativeText)
@@ -125,16 +112,8 @@ class NoteeManagerImpl : NoteeManager {
 
     // ---- SNACKBAR ----
 
-    private val snackBarHostStateMutableStateFlow: MutableStateFlow<SnackbarHostState> =
-        MutableStateFlow(SnackbarHostState())
-
-    override fun setSnackbarHostState(snackBarHostState: SnackbarHostState) {
-        snackBarHostStateMutableStateFlow.value = snackBarHostState
-    }
-
     override fun triggerNoteeSnackBar(messageNativeText: NativeText) {
         eventChannel.trySend(NoteeEvent.DisplaySnackBar(messageNativeText))
-
     }
 
     override fun triggerNoteeSuccessSnackBar(messageNativeText: NativeText) {
@@ -143,19 +122,6 @@ class NoteeManagerImpl : NoteeManager {
 
     override fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem) {
         eventChannel.trySend(NoteeEvent.DisplayNoteeDialogBox(noteeDialogBoxStateItem))
-    }
-
-    // ---- USER PREFERENCES ----
-
-    private val userPreferencesMutableStateFlow = MutableStateFlow(UserPreferencesEntity())
-    override val userPreferencesStateFlow = userPreferencesMutableStateFlow.asStateFlow()
-
-    override fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity) {
-        this.userPreferencesMutableStateFlow.value = userPreferencesEntity
-    }
-
-    override suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity) {
-        // updateDevicePreferencesUseCase.invoke(userPreferencesEntity) todo
     }
 
     // ---- TWO PANE LAYOUT ----

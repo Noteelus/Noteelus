@@ -25,7 +25,6 @@ val DefaultTitleTextSize = 20.sp
 
 // ---- SIZE ----
 val BigIconSize = 52.dp
-val MediumIconSize = (36.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1f else 0.8f).dp
 val IconSize = (28.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.2f else 1f).dp
 val SmallIconSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.3f else 1f).dp
 val ActionBarSize = 50.dp
@@ -35,7 +34,6 @@ val CompactPaneWidth = 360.dp
 
 // ---- ELEVATION ----
 val DefaultElevation = 2.dp
-val MediumElevation = 3.dp
 val BigElevation = 6.dp
 
 // ---- CORNER RADIUS ----

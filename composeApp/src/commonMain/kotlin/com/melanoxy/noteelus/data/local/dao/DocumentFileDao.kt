@@ -11,15 +11,12 @@ import kotlinx.coroutines.flow.Flow
 interface DocumentFileDao {
 
     @Upsert // update or insert
-    suspend fun upsert(documentFileEntity : DocumentFileEntity) : Long
+    suspend fun upsert(documentFileEntity: DocumentFileEntity): Long
 
     @Query("SELECT * FROM $DOCUMENT_FILE_TABLE_NAME")
     fun getAllDocumentFilesFlow(): Flow<List<DocumentFileEntity>>
 
     @Query("SELECT * FROM $DOCUMENT_FILE_TABLE_NAME WHERE id = :id")
-    suspend fun getDocumentFileById(id : Long) : DocumentFileEntity?
-
-    @Query("DELETE FROM $DOCUMENT_FILE_TABLE_NAME WHERE id=:id")
-    suspend fun delete(id: Long)
+    suspend fun getDocumentFileById(id: Long): DocumentFileEntity?
 
 }

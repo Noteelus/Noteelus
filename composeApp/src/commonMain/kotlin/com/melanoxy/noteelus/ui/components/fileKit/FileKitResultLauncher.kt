@@ -7,21 +7,3 @@ class PickerResultLauncher(
         onLaunch()
     }
 }
-
-class SaverResultLauncher(
-    private val onLaunch: (
-        bytes: ByteArray?,
-        baseName: String,
-        extension: String,
-        initialDirectory: String?,
-    ) -> Unit,
-) {
-    fun launch(
-        bytes: ByteArray? = null,
-        baseName: String = "file",
-        extension: String,
-        initialDirectory: String? = null,
-    ) {
-        onLaunch(bytes, baseName, extension, initialDirectory)
-    }
-}

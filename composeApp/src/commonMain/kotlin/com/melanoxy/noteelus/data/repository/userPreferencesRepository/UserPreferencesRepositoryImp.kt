@@ -33,6 +33,13 @@ class UserPreferencesRepositoryImp(
     override val userPreferencesFlow: Flow<UserPreferencesEntity> =
         userPreferencesDao.getUserPreferences().map { it ?: UserPreferencesEntity() }
 
+    override fun getUserPreferences(): Flow<UserPreferencesEntity?> =
+        userPreferencesDao.getUserPreferences()
+
+    override suspend fun upsertUserPreferences(userPreferencesEntity: UserPreferencesEntity) {
+        userPreferencesDao.upsert(userPreferencesEntity)
+    }
+
     private val animateGifs = MutableStateFlow(deviceSettings.boolean(ANIMATE_GIFS_KEY) ?: true)
     override val animateGifsFlow: StateFlow<Boolean> = animateGifs.asStateFlow()
 

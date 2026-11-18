@@ -287,14 +287,7 @@ fun NoteeMainScreen(
                 },
             ),
             firstContent = {
-
-                val currentDensity = LocalDensity.current
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        density = currentDensity.density,
-                        fontScale = currentDensity.fontScale * textScale
-                    )
-                ) {
+                WithTextScale(textScale) {
                     EditorScreen(
                         editorUiState = editorViewModel.editorUiState,
                         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
@@ -306,23 +299,14 @@ fun NoteeMainScreen(
                         fileNames = editorViewModel.fileNamesStateFlow,
                     )
                 }
-
             },
             secondContent = {
-
-                val currentDensity = LocalDensity.current
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        density = currentDensity.density,
-                        fontScale = currentDensity.fontScale * textScale
-                    )
-                ) {
+                WithTextScale(textScale) {
                     CompositionScreen(
                         compositionUiState = compositionUiState,
                         scrollSync = scrollSync,
                     )
                 }
-
             },
 
             actionBar = { actionBarUiState ->
@@ -340,13 +324,7 @@ fun NoteeMainScreen(
                 onBackCompleted = compositionUiState.onLeaveFullScreen
             )
 
-            val currentDensity = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(
-                    density = currentDensity.density,
-                    fontScale = currentDensity.fontScale * textScale
-                )
-            ) {
+            WithTextScale(textScale) {
                 CompositionScreen(compositionUiState = compositionUiState)
             }
         }
@@ -881,4 +859,16 @@ private suspend fun Tree<ExplorerElement>.openOnly(open: Set<String>, closeTheOt
         }
         if (depth < EXPLORER_BRANCH_DEPTH) repeat(2) { withFrameNanos { } }
     }
+}
+
+@Composable
+private fun WithTextScale(textScale: Float, content: @Composable () -> Unit) {
+    val currentDensity = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = currentDensity.density,
+            fontScale = currentDensity.fontScale * textScale,
+        ),
+        content = content,
+    )
 }

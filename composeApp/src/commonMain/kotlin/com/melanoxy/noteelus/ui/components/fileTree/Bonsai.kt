@@ -1,11 +1,7 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,12 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -51,9 +42,6 @@ import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.ExpandableTree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.SelectableTree
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 typealias OnNodeClick<T> = ((Node<T>) -> Unit)?
 typealias NodeIcon<T> = @Composable (Node<T>) -> Painter?
@@ -139,29 +127,7 @@ fun <T> Bonsai(
     overlay: (@Composable BoxScope.(BonsaiScope<T>) -> Unit)? = null,
 ) {
 
-    //val state = rememberLazyListState()
-    val enablePressToScroll by remember { mutableStateOf(false) }
-    var isScrollInProgress by remember { mutableStateOf(false) }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.distinctUntilChanged()
-            .collect { isScrollInProgress = it }
-    }
     val interactionSource = remember { MutableInteractionSource() }
-    val isDragging by interactionSource.collectIsDraggedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val indicatorAlpha by animateFloatAsState(if (isDragging || isHovered) 1f else 0f)
-    val scrollbarAlpha = remember { Animatable(0f) }
-    LaunchedEffect(isDragging, isHovered, isScrollInProgress) {
-        launch {
-            if (isDragging || isHovered || isScrollInProgress) {
-                scrollbarAlpha.animateTo(1f)
-            } else {
-                delay(1000L)
-                scrollbarAlpha.animateTo(0f)
-            }
-        }
-    }
-
 
     // A new style, as a row cut in the explorer, reaches the rows
     val scope = remember(tree, style, nodeMenu, rowModifier) {
@@ -200,7 +166,7 @@ fun <T> Bonsai(
                 ),
                 interactionSource = interactionSource,
                 style = DefaultSpaceExploreScrollbarStyle(),
-                enablePressToScroll = enablePressToScroll,
+                enablePressToScroll = false,
             )
 
             overlay?.invoke(this, scope)

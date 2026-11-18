@@ -55,11 +55,6 @@ class KeptScroll {
     }
 
     fun noteScroll(noteId: Long): NoteScroll? = ofNotes[noteId]
-
-    // A note that is gone, or locked away, has nothing to come back to
-    fun forgetNote(noteId: Long) {
-        ofNotes.remove(noteId)
-    }
 }
 
 private const val NOTES_KEPT = 50

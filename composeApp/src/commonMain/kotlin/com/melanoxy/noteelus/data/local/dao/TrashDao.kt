@@ -75,10 +75,6 @@ interface TrashDao {
     @Query("DELETE FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL")
     suspend fun deleteTrashedNotes()
 
-    // The notes the Corbeille's emptying takes, whose own files go with them
-    @Query("SELECT id FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL")
-    suspend fun trashedNoteIds(): List<Long>
-
     @Query("SELECT id FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun trashedNoteIdsBefore(cutoff: Long): List<Long>
 

@@ -4,10 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
-import com.melanoxy.noteelus.ui.theme.AmberGoldColor
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
-import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
-import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.uuid.ExperimentalUuidApi
@@ -24,35 +20,6 @@ fun TextRange.toIntRange(): IntRange {
 @OptIn(ExperimentalUuidApi::class)
 internal val randomUUID: String
     get() = Uuid.random().toString()
-
-/**
- * Generates a list of distinct colors, first using Material Design colors,
- * then falling back to random generation if more colors are needed.
- *
- * @param count Number of distinct colors needed
- * @return List of distinct Color objects
- */
-fun generateDistinctNoteeColors(count: Int): List<Color> {
-
-    val noteeColors = listOf(
-        CoralOrangeColor,
-        ElectricBlueColor,
-        AmberGoldColor,
-        ForestGreenColor
-    )
-
-    val result = mutableListOf<Color>()
-
-    // First, use predefined Material colors
-    result.addAll(noteeColors.take(count))
-
-    // If we need more colors than predefined ones, generate random ones
-    if (count > noteeColors.size) {
-        result.addAll(generateDistinctMaterialColors(count - noteeColors.size))
-    }
-
-    return result
-}
 
 /**
  * Generates a list of distinct random colors that follow Material Design guidelines.

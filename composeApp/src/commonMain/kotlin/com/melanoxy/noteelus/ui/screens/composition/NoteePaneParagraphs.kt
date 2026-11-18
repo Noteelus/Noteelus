@@ -4,7 +4,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeEdit
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.isNoteeEmptyLineAt
@@ -14,7 +13,6 @@ import com.melanoxy.noteelus.notee.noteeLineEndOf
 import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
 import com.melanoxy.noteelus.notee.noteeParagraphOnAnEmptyLine
 import com.melanoxy.noteelus.notee.noteeSourceEditOf
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
 import com.melanoxy.noteelus.ui.theme.NoteeColors
@@ -42,21 +40,13 @@ internal fun noteeEditableText(source: String, valueOf: ((String) -> NoteeShownV
 internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
 
     // The notes last read for the kind check: the note written by a key is the one the next key reads
-    private val parsed = ArrayDeque<Pair<String, List<NoteeBlock>>>()
-
-    private fun blocksOf(note: String): List<NoteeBlock> {
-        parsed.firstOrNull { it.first == note }?.let { return it.second }
-        val blocks = parseNoteeBlocks(note)
-        parsed.addFirst(note to blocks)
-        while (parsed.size > 3) parsed.removeLast()
-        return blocks
-    }
+    private val blocksCache = PaneBlocksCache()
 
     // Whether the note reads the same but for paragraphs once the region from start that holds oldLength
     // characters holds region instead
     private fun keepsItsBlocks(note: String, start: Int, oldLength: Int, region: String): Boolean {
         val changed = note.substring(0, start) + region + note.substring(start + oldLength)
-        return noteeKeepsItsBlocks(blocksOf(note), blocksOf(changed), start, start + oldLength, start + region.length)
+        return noteeKeepsItsBlocks(blocksCache.blocksOf(note), blocksCache.blocksOf(changed), start, start + oldLength, start + region.length)
     }
 
     // Writes into the block what replaces from until to of the shown text of base, if the note

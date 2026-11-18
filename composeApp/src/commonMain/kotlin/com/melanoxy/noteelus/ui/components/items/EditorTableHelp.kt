@@ -367,10 +367,6 @@ internal class EditorTableHelp {
         }
     }
 
-    internal fun endLongPressSuppression() {
-        suppressLongPressWordSelection = false
-    }
-
     fun plusLayout(gapPx: Float, sizePx: Float): EditorTablePlusLayout? {
         val start = activePlusTableStart ?: return null
         if (textWidth <= 0) return null

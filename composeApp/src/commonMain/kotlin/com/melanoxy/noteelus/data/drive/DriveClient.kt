@@ -560,3 +560,10 @@ private data class StorageQuotaJson(
     val usage: String? = null,
     val limit: String? = null,
 )
+
+// A text sent over one another device sent since the listing would be lost: the next sync
+// sees both changes instead
+internal suspend fun DriveClient.changedSinceTheListing(remote: DriveFile): Boolean {
+    val now = revision(remote.id)
+    return now != null && now != remote.revision
+}

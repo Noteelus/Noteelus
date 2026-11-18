@@ -926,7 +926,6 @@
     <string name="a11y_icon_settings">Settings</string>
     <string name="a11y_icon_alert">Alert</string>
     <string name="a11y_icon_maximize_minimize">Maximize or minimize</string>
-    <string name="a11y_photo_save">Save</string>
     <string name="pane_empty_hint">Write here…</string>
     <string name="drive_size_tb">%1$s TB</string>
     <string name="drive_quota_title">Storage</string>

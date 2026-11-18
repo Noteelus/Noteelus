@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.Scaffold
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
@@ -45,8 +44,6 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictHost
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
@@ -63,7 +60,6 @@ import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogSteps
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
-import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.AppLanguageEnvironment
 import kotlinx.coroutines.CoroutineScope
@@ -93,11 +89,7 @@ fun App(
         BackAtTheRootLeaves(onBackAtTheRoot)
 
         // ---- DI -----
-        val navigator = currentKoinScope().get<Navigator>()
         val noteeManager = currentKoinScope().get<NoteeManager>()
-        val getUserPreferencesUseCase = currentKoinScope().get<GetUserPreferencesUseCase>()
-        val upsertUserPreferencesUseCase =
-            currentKoinScope().get<UpsertUserPreferencesUseCase>()
         val noteRepository = currentKoinScope().get<NoteRepository>()
         val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
         val driveSync = currentKoinScope().get<DriveSync>()
@@ -120,12 +112,7 @@ fun App(
         }
 
         LaunchedEffect(Unit) {
-            initUserPreferences(
-                getUserPreferencesUseCase,
-                noteeManager,
-                upsertUserPreferencesUseCase,
-                noteRepository
-            )
+            initUserPreferences(userPreferencesRepository)
             // After the row above is there, so that its id is the one a setting writes to
             reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository.noteEditorSession)
         }
@@ -216,8 +203,6 @@ fun App(
             LaunchedEffect(themeColors) { appearanceState.publish(themeColors) }
             SystemAppearance(themeMode = appearance.themeMode, isDark = themeColors.isDark)
 
-            noteeManager.setSnackbarHostState(snackbarHostState)
-
             // The window's Drive warning, outside this screen on the Mac, asks the same queue
             val driveConflictQueue = currentKoinScope().getOrNull<DriveConflictQueue>() ?: remember { DriveConflictQueue() }
             // Locked, the window shows the lock screen alone: the screens, the dialogs and the
@@ -251,7 +236,6 @@ fun App(
                     modifier = Modifier.behindTheNavigationBar(LocalNavigationBarBackdrop.current)
                         .padding(contentPadding)
                         .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
-                    navigator = navigator,
                     navController = navController,
                 )
 
@@ -324,20 +308,12 @@ fun App(
 }
 
 private suspend fun initUserPreferences(
-    getUserPreferencesUseCase: GetUserPreferencesUseCase,
-    noteeManager: NoteeManager,
-    upsertUserPreferencesUseCase: UpsertUserPreferencesUseCase,
-    noteRepository: NoteRepository
+    userPreferencesRepository: UserPreferencesRepository,
 ) {
-    val userPreferencesEntity = getUserPreferencesUseCase.invoke().first()
+    val userPreferencesEntity = userPreferencesRepository.getUserPreferences().first()
 
-    if (userPreferencesEntity != null) {
-
-        noteeManager.setUserPreferences(userPreferencesEntity)
-        // todo handle change (version of the app or platform)
-
-    } else {
-        upsertUserPreferencesUseCase.invoke(
+    if (userPreferencesEntity == null) {
+        userPreferencesRepository.upsertUserPreferences(
             UserPreferencesEntity().copy(
                 platform = getPlatform()
             )
@@ -372,26 +348,11 @@ private fun observeEvent(
 
         // ---- SNACKBAR ----
         is NoteeEvent.DisplaySnackBar -> {
-
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-
-                val actionToPerformed = snackbarHostState.showSnackbar(
-                    NoteeSnackbarVisuals(noteeEvent.messageNativeText.toTextString(), noteeEvent.isSuccess)/*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
-                                this@RootActivity
-                            )
-                                .toString(),
-                            duration = if (cogTelEvent.isWithInfiniteDuration) SnackbarDuration.Indefinite else SnackbarDuration.Short*/
+                snackbarHostState.showSnackbar(
+                    NoteeSnackbarVisuals(noteeEvent.messageNativeText.toTextString(), noteeEvent.isSuccess)
                 )
-
-                /*cogTelEvent.onActionClicked?.let {
-                            if (actionToPerformed == SnackbarResult.ActionPerformed) {
-                                cogTelEvent.onActionClicked.invoke()
-                            } else {
-                                cogTelEvent.onActionDismissed.invoke()
-                            }
-                        }*/
-
             }
         }
 

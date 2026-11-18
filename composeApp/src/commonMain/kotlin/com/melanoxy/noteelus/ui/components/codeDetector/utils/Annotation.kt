@@ -4,7 +4,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
-import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
@@ -19,22 +18,6 @@ fun List<ParseResult>.toAnnotatedString(theme: CodeTheme, source: String): Annot
 fun parseCodeAsAnnotatedString(
     parser: PrettifyParser, theme: CodeTheme, lang: String, code: String
 ): AnnotatedString = parser.parse(lang, code).toAnnotatedString(theme, code)
-
-fun parseCodeAsAnnotatedString(
-    parser: PrettifyParser,
-    theme: CodeTheme,
-    lang: CodeLang,
-    code: String,
-    onCodeParsed: (List<ParseResult>) -> Unit = {}
-): AnnotatedString = lang.langProvider?.let {
-    parser.parse(it, code).also(onCodeParsed).toAnnotatedString(theme, code)
-} ?: parseCodeAsAnnotatedString(
-    parser = parser,
-    theme = theme,
-    lang = lang.value.first(),
-    code = code,
-)
-
 
 // Visual hint for search in editor
 

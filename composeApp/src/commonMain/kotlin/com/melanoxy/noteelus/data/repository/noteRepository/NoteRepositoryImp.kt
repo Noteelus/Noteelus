@@ -28,18 +28,13 @@ import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.zipEntriesOfTree
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
-import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -307,9 +302,6 @@ class NoteRepositoryImp(
 
     // ---- NOTE ----
 
-    private val editorParser = PrettifyParser()
-
-
     override val noteEditorSession = NoteEditorSession(
         noteDao = noteDao,
         folderDao = folderDao,
@@ -338,28 +330,11 @@ class NoteRepositoryImp(
         }
     }
 
-    private val parseResultListMutableStateFlow = MutableStateFlow<List<ParseResult>>(emptyList())
-    override val parseResultListStateFlow = parseResultListMutableStateFlow.asStateFlow()
-    override fun setParseResultList(parseResultList: List<ParseResult>) {
-        parseResultListMutableStateFlow.value = parseResultList
-    }
-
     override fun provideEditorThemeForNote(): CodeTheme {
         return codeThemeOf(appearanceState.colorsStateFlow.value)
     }
 
-    override fun provideEditorParserForNote(): PrettifyParser {
-        return editorParser
-    }
-
-
     // ---- CRUD ----
-/*    override suspend fun createNote(note: NoteEntity): Long {
-        val newNoteId= noteDao.upsert(note)
-        setTempNoteContent("")
-        setSelectedNote(null)
-        return newNoteId
-    }*/
 
     override suspend fun createNewNote(selectedFolderId: Long):Long {
         return noteEditorSession.createNewNote(selectedFolderId)

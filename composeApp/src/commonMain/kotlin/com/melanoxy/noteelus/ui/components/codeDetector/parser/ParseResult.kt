@@ -54,31 +54,6 @@ class ParseResult(
         }
 
     /**
-     * The style keys of the content.
-     * @param styleKey the style key
-     * @return see the return value of [List.add]
-     */
-    fun addStyleKey(styleKey: String): Boolean {
-        return styleKeys.add(styleKey)
-    }
-
-    /**
-     * The style keys of the content.
-     * @param styleKey the style key
-     * @return see the return value of [List.remove]
-     */
-    fun removeStyleKey(styleKey: String): Boolean {
-        return styleKeys.remove(styleKey)
-    }
-
-    /**
-     * The style keys of the content.
-     */
-    fun clearStyleKeys() {
-        styleKeys.clear()
-    }
-
-    /**
      * {@inheritDoc}
      */
     override fun toString(): String {

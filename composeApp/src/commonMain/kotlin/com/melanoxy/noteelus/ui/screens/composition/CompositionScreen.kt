@@ -853,37 +853,6 @@ internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : Uri
 
 }
 
-/*
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        items(
-            items = items,
-            key = { item -> item }
-        ) { item ->
-            val index = items.indexOf(item)
-            val backgroundColor = if (index % 2 == 0) {
-                Color(0xFFF3F4F6) // Light gray for even items
-            } else {
-                Color(0xFFE5E7EB) // Darker gray for odd items
-            }
-
-            Text(
-                text = item,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        color = backgroundColor,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    .padding(16.dp)
-            )
-        }
-    }
-}*/
-
 // Whether an item is an empty line of the note, which no handle moves
 internal const val PANE_DETAILS_EMPTY_BODY_TAG = "pane_details_empty_body"
 

@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.first
 interface UserPreferencesRepository {
     // The defaults of a fresh install until the first write
     val userPreferencesFlow: Flow<UserPreferencesEntity>
+    fun getUserPreferences(): Flow<UserPreferencesEntity?>
+    suspend fun upsertUserPreferences(userPreferencesEntity: UserPreferencesEntity)
     suspend fun setSortMode(sortMode: SortMode) // Nom or Date sorts again and leaves manual mode
     suspend fun setReopenLastNoteAtLaunch(reopen: Boolean)
     suspend fun setLastOpenNoteId(noteId: Long?) // null for a draft

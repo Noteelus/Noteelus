@@ -921,7 +921,6 @@
     <string name="a11y_icon_settings">Réglages</string>
     <string name="a11y_icon_alert">Alerte</string>
     <string name="a11y_icon_maximize_minimize">Agrandir ou réduire</string>
-    <string name="a11y_photo_save">Enregistrer</string>
     <string name="pane_empty_hint">Écrivez ici…</string>
     <string name="drive_size_tb">%1$s To</string>
     <string name="drive_quota_title">Stockage</string>

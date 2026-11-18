@@ -15,20 +15,24 @@ import com.melanoxy.noteelus.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.parseNoteeInline
 
+// The notes last read for the kind check: a burst reads the same note before each key
+internal class PaneBlocksCache(private val maxEntries: Int = 3) {
+    private val parsed = ArrayDeque<Pair<String, List<NoteeBlock>>>()
+
+    fun blocksOf(note: String): List<NoteeBlock> {
+        parsed.firstOrNull { it.first == note }?.let { return it.second }
+        val blocks = parseNoteeBlocks(note)
+        parsed.addFirst(note to blocks)
+        while (parsed.size > maxEntries) parsed.removeLast()
+        return blocks
+    }
+}
+
 // What the titles, items, quotes, callouts, section titles and code bodies of the pane write into
 // the note, each in its own kind of block (lot 6f). Called on the main thread, where the keys are
 internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
 
-    // The notes last read for the kind check: a burst reads the same note before each key
-    private val parsed = ArrayDeque<Pair<String, List<NoteeBlock>>>()
-
-    private fun blocksOf(note: String): List<NoteeBlock> {
-        parsed.firstOrNull { it.first == note }?.let { return it.second }
-        val blocks = parseNoteeBlocks(note)
-        parsed.addFirst(note to blocks)
-        while (parsed.size > 3) parsed.removeLast()
-        return blocks
-    }
+    private val blocksCache = PaneBlocksCache()
 
     // Writes into the block what replaces from until to of baseShown, the text that base, the block
     // when the burst began, showed, if the note still holds expected there. Each key of a burst is
@@ -53,7 +57,7 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
         var result: NoteeShownWritten = NoteeShownWritten.Stale
         val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, current ->
             val baseNote = note.substring(0, expected.start) + base + note.substring(expected.start + current.length)
-            val edit = noteePaneTextEditOf(baseNote, expected.start, base, kind, from, to, typed, valueOf, ::blocksOf)
+            val edit = noteePaneTextEditOf(baseNote, expected.start, base, kind, from, to, typed, valueOf, blocksCache::blocksOf)
             if (edit == null) {
                 result = NoteeShownWritten.Refused
                 return@writeIntoBlockOfNote null
@@ -87,7 +91,7 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
             val text = if (kind == null) current else kind.linesOf(current)?.textOf(current)
             // What the field shows is not what the note shows: it takes the note's text again
             if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoBlockOfNote null
-            val edit = noteePaneFormatEditOf(note, expected.start, current, kind, selection, function, valueOf, ::blocksOf, writesText)
+            val edit = noteePaneFormatEditOf(note, expected.start, current, kind, selection, function, valueOf, blocksCache::blocksOf, writesText)
             if (edit == null) {
                 result = NoteeShownWritten.Refused
                 return@writeIntoBlockOfNote null

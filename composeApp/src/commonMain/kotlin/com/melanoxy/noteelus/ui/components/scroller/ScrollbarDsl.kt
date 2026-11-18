@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.LayoutDirection
  * @param interactionSource [MutableInteractionSource] that will be used to dispatch
  * [DragInteraction.Start] when this Scrollbar is being dragged.
  * @param enablePressToScroll enable press to scroll on scrollbar track
- * @param indicator compose indicator to this layout
  *
  */
 @Composable
@@ -50,7 +49,6 @@ fun VerticalScrollbar(
     reverseLayout: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enablePressToScroll: Boolean = true,
-    indicator: @Composable (position: Float, isVisible: Boolean) -> Unit = { _, _ -> },
 ) {
     Scrollbar(
         adapter = adapter,
@@ -60,7 +58,6 @@ fun VerticalScrollbar(
         interactionSource = interactionSource,
         isVertical = true,
         enablePressToScroll = enablePressToScroll,
-        indicator = indicator,
     )
 }
 
@@ -95,7 +92,6 @@ fun VerticalScrollbar(
  * @param interactionSource [MutableInteractionSource] that will be used to dispatch
  * [DragInteraction.Start] when this Scrollbar is being dragged.
  * @param enablePressToScroll enable press to scroll on scrollbar track
- * @param indicator compose indicator to this layout
  */
 @Composable
 fun HorizontalScrollbar(
@@ -105,7 +101,6 @@ fun HorizontalScrollbar(
     reverseLayout: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enablePressToScroll: Boolean = true,
-    indicator: @Composable (position: Float, isVisible: Boolean) -> Unit = { _, _ -> },
 ) {
     Scrollbar(
         adapter = adapter,
@@ -115,6 +110,5 @@ fun HorizontalScrollbar(
         interactionSource = interactionSource,
         isVertical = false,
         enablePressToScroll = enablePressToScroll,
-        indicator = indicator,
     )
 }

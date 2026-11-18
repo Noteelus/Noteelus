@@ -14,8 +14,6 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -34,8 +32,6 @@ import com.melanoxy.noteelus.data.services.NoteFiles
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.navigation.Navigator
-import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
@@ -70,7 +66,6 @@ import kotlinx.coroutines.launch
 expect fun platformModule(): Module
 
 val appModules = module {
-    single<Navigator> { NavigatorImpl() }
     single<NoteeManager> { NoteeManagerImpl() }
     single<FileSaver> { FileKitSaver() }
     single<FilePicker> { FileKitPicker() }
@@ -109,11 +104,6 @@ val viewModelModule = module {
     viewModel { SharedComponentViewModel() }
     viewModel { EditorViewModel() }
     viewModel { CompositionViewModel(apiFetcher = get(), keys = get()) }
-}
-
-val provideUseCaseModule = module {
-    single { GetUserPreferencesUseCase(get()) }
-    single { UpsertUserPreferencesUseCase(get()) }
 }
 
 val repositoryModule = module {
@@ -201,7 +191,6 @@ fun appModule() = listOf(
     appModules,
     databaseModule,
     viewModelModule,
-    provideUseCaseModule,
     repositoryModule,
     serviceModule,
     platformModule()

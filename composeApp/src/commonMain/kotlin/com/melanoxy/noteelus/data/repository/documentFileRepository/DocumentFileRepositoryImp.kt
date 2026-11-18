@@ -12,10 +12,6 @@ class DocumentFileRepositoryImp(
         return documentFileDao.upsert(documentFileEntity)
     }
 
-    override suspend fun deleteDocumentFileEntry(id: Long) {
-        documentFileDao.delete(id)
-    }
-
     override fun getAllDocumentFilesFlow(): Flow<List<DocumentFileEntity>> {
         return documentFileDao.getAllDocumentFilesFlow()
     }

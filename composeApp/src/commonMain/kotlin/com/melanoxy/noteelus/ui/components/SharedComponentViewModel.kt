@@ -14,8 +14,6 @@ import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
-import androidx.compose.material.DrawerState
-import androidx.compose.material.DrawerValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -318,10 +316,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val indexTwoPaneViewMutableStateFlow = MutableStateFlow(firstPaneIndex(isDesktop))
     private val indexTwoPaneViewStateFlow = indexTwoPaneViewMutableStateFlow.asStateFlow()
 
-    private val drawerStateMutableStateFlow = MutableStateFlow(DrawerState(DrawerValue.Closed))
-    private val drawerStateStateFlow = drawerStateMutableStateFlow.asStateFlow()
-
-
     val twoPaneLayoutUiState = TwoPaneLayoutUiState(
         splitPosition = DEFAULT_SPLIT_POSITION,
         isOnMinimalistVersionStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
@@ -333,7 +327,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         onSplitPositionChange = noteeManager::setSplitPosition,
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
-        drawerValueStateFlow = drawerStateStateFlow,
         twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow,
         noteCountsStateFlow = noteCountsStateFlow,
     )
