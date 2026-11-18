@@ -308,7 +308,7 @@ class LayoutModesTest {
         assertFalse(scene.has(withDescription(previousDesc)))
         assertFalse(scene.has(withDescription(nextDesc)))
 
-        // Hovering near the title in Pretty top bar reveals < and > on the right end of the header
+        // Hovering near the title in Pretty top bar reveals < and > to the left of the note title
         scene.hoverAt(initialTitleBounds.center.x, initialTitleBounds.center.y)
         app.waitUntil("hover arrows appear", 2_000) {
             scene.has(withDescription(previousDesc)) && scene.has(withDescription(nextDesc))
@@ -316,9 +316,10 @@ class LayoutModesTest {
         showTheAnimationsToTheEnd()
         val prevBoundsOnFirst = checkNotNull(scene.boundsOf(withDescription(previousDesc)))
         val nextBoundsOnFirst = checkNotNull(scene.boundsOf(withDescription(nextDesc)))
+        val hoveredTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
         assertTrue(
-            prevBoundsOnFirst.left > initialTitleBounds.right + 100f,
-            "expected nav chevrons at the right of the header (titleRight=${initialTitleBounds.right}, prevLeft=${prevBoundsOnFirst.left})",
+            nextBoundsOnFirst.right <= hoveredTitleBounds.left + 1f,
+            "expected nav chevrons to the left of the note title (nextRight=${nextBoundsOnFirst.right}, titleLeft=${hoveredTitleBounds.left})",
         )
 
         // Clicking > moves to the next note in the folder, clicking < comes back

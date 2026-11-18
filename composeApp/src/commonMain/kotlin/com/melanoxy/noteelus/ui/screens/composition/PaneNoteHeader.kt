@@ -64,6 +64,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -176,6 +177,35 @@ fun RowScope.PaneNoteHeaderTitleAndNav(
     ) {
         leadingContent()
 
+        val showNavChevrons = noteTitle != null && !isEditingTitle && isBandHovered && canNavigateNotes
+        AnimatedVisibility(
+            visible = showNavChevrons,
+            enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
+            exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
+        ) {
+            Row(
+                modifier = Modifier.padding(start = SmallPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.ChevronLeft,
+                    onClick = onPreviousNoteClick,
+                    tooltip = Res.string.tab_bar_previous_note,
+                    size = SmallIconSize,
+                    iconSize = 14.dp,
+                    canFocus = false,
+                )
+                NoteeIconButton(
+                    icon = ActionbarIconPack.ChevronRight,
+                    onClick = onNextNoteClick,
+                    tooltip = Res.string.tab_bar_next_note,
+                    size = SmallIconSize,
+                    iconSize = 14.dp,
+                    canFocus = false,
+                )
+            }
+        }
+
         Box(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             contentAlignment = Alignment.CenterStart,
@@ -250,34 +280,12 @@ fun RowScope.PaneNoteHeaderTitleAndNav(
                                 },
                                 onClick = {},
                             )
-                            .padding(horizontal = MediumPadding),
+                            .padding(
+                                start = if (showNavChevrons) SmallPadding else MediumPadding,
+                                end = MediumPadding,
+                            ),
                     )
                 }
-            }
-        }
-
-        AnimatedVisibility(
-            visible = noteTitle != null && !isEditingTitle && isBandHovered && canNavigateNotes,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally(),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.ChevronLeft,
-                    onClick = onPreviousNoteClick,
-                    tooltip = Res.string.tab_bar_previous_note,
-                    size = SmallIconSize,
-                    iconSize = 14.dp,
-                    canFocus = false,
-                )
-                NoteeIconButton(
-                    icon = ActionbarIconPack.ChevronRight,
-                    onClick = onNextNoteClick,
-                    tooltip = Res.string.tab_bar_next_note,
-                    size = SmallIconSize,
-                    iconSize = 14.dp,
-                    canFocus = false,
-                )
             }
         }
     }
