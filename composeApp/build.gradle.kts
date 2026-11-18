@@ -35,7 +35,10 @@ abstract class DriveSecretSource : DefaultTask() {
 }
 
 val driveSecretSource = tasks.register<DriveSecretSource>("driveSecretSource") {
-    val fromLocalProperties = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    val localPropertiesFile = rootProject.file("local.properties").takeIf { it.isFile }
+        ?: rootProject.projectDir.parentFile?.parentFile?.parentFile?.resolve("local.properties")?.takeIf { it.isFile }
+        ?: rootProject.file("local.properties")
+    val fromLocalProperties = providers.fileContents(rootProject.layout.projectDirectory.file(localPropertiesFile.absolutePath))
         .asText.map { text ->
             Properties().apply { load(text.reader()) }.getProperty("google.desktop.clientSecret").orEmpty().trim()
         }.filter { it.isNotEmpty() }
