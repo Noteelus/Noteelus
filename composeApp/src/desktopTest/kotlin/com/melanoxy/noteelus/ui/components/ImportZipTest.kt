@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
@@ -277,5 +278,47 @@ class ImportZipTest {
         kotlin.test.assertNull(zipBytesAtMost(PlatformFile(file), 299_999))
         kotlin.test.assertContentEquals(file.readBytes(), zipBytesAtMost(PlatformFile(file), 300_000))
         kotlin.test.assertTrue(com.melanoxy.noteelus.data.services.memoryForAnImport() > 0)
+    }
+
+    @Test
+    fun aMultiSpaceBackupZipRestoresAllSpacesEvenWithNoFolderSelected() = runBlocking<Unit> {
+        val manifest = com.melanoxy.noteelus.data.services.SpacesZipManifest(
+            spaces = listOf(
+                com.melanoxy.noteelus.data.services.SpaceZipEntryMeta(
+                    folder = "Personnel",
+                    uuid = "sp-1",
+                    name = "Personnel",
+                    position = 0,
+                ),
+                com.melanoxy.noteelus.data.services.SpaceZipEntryMeta(
+                    folder = "Travail",
+                    uuid = "sp-2",
+                    name = "Travail",
+                    accentColor = "Blue",
+                    position = 1,
+                    containers = listOf(com.melanoxy.noteelus.data.services.SpaceContainerZipMeta("Projets", "Projets", "Blue")),
+                ),
+            )
+        )
+        val manifestBytes = kotlinx.serialization.json.Json.encodeToString(
+            com.melanoxy.noteelus.data.services.SpacesZipManifest.serializer(),
+            manifest,
+        ).encodeToByteArray()
+        val multiZip = zipOf(
+            listOf(
+                ZipEntry(com.melanoxy.noteelus.data.services.SPACES_MANIFEST_FILE, manifestBytes, Instant.fromEpochSeconds(0)),
+                ZipEntry("Personnel/Inbox/PersoNote.md", "contenu perso".encodeToByteArray(), Instant.fromEpochSeconds(0)),
+                ZipEntry("Travail/Projets/WorkNote.md", "contenu pro".encodeToByteArray(), Instant.fromEpochSeconds(0)),
+            )
+        )
+        pick(zipFile("Noteelus-multi.zip", multiZip))
+
+        clickImport()
+
+        waitForSnackbar("Notes importées : 2")
+        val tree = app.noteRepository.getSpacesTreeFlow().first()
+        assertEquals(listOf("Personnel", "Travail"), tree.spaces.map { it.space.name })
+        assertEquals(listOf("PersoNote"), tree.spaces[0].tree.folders.single { it.folder.name == "Inbox" }.notes.map { it.title })
+        assertEquals(listOf("WorkNote"), tree.spaces[1].tree.containers.single { it.container.name == "Projets" }.notes.map { it.title })
     }
 }

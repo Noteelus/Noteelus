@@ -7,6 +7,7 @@ import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
@@ -97,7 +98,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(10, withoutRoom { it.readLong("PRAGMA user_version") })
+            assertEquals(11, withoutRoom { it.readLong("PRAGMA user_version") })
         }
     }
 
@@ -113,16 +114,79 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
-    fun aFreshInstallIsVersion10AsExported() = runTest {
+    fun aFreshInstallIsVersion11AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/10.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/11.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(10, connection.readLong("PRAGMA user_version"))
+            assertEquals(11, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             // The guard of encrypted containers comes with the file, not with Room's schema
+            assertEquals(
+                listOf("sealedFolderInsert", "sealedFolderUpdate", "sealedNoteInsert", "sealedNoteUpdate"),
+                connection.readRows("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").map { it.single() },
+            )
+        }
+    }
+
+    @Test
+    fun aVersion10DatabaseMigratesContainersFoldersNotesAndDriveSyncToSpace1() = runTest {
+        writeDatabaseFromSchema(10)
+        withoutRoom { connection ->
+            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+            connection.execSQL(
+                "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
+                    "grantRecordingPermissionTimeAsked, appVersionCode, textScale, language) VALUES (1, 0, 1, 1, 0, 0, 1.0, 'French')"
+            )
+            connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted) VALUES (1, 'PlainBox', 'Grey', 100, 'c-plain', 10, 0, 0)")
+            connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted) VALUES (2, 'Vault', 'Blue', 200, 'c-vault', 20, 1, 1)")
+            connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, sealedHead) VALUES (1, 'RootFolder', 100, 'f-root', 10, 0, NULL, NULL)")
+            connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, sealedHead) VALUES (2, '', 0, 'f-vault', 0, 0, 2, X'0102')")
+            connection.execSQL(
+                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, containerId) " +
+                    "VALUES (1, 1, 'PlainNote', 'hello', 10, 100, 'n-plain', 0, 0, NULL)"
+            )
+            connection.execSQL(
+                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, containerId, sealedHead, sealedBody) " +
+                    "VALUES (2, 2, '', '', 0, 0, 'n-vault', 0, 0, 2, X'0102', X'0304')"
+            )
+            connection.execSQL("INSERT INTO driveState (id, rootFolderId) VALUES (1, 'root-id')")
+            connection.execSQL("INSERT INTO noteSync (uuid, fileId, revision, title, content, folderUuid, deleted, version) VALUES ('n-plain', 'nf', 'r1', 'PlainNote', 'hello', 'f-root', 0, 'v1')")
+            connection.execSQL("INSERT INTO folderSync (uuid, fileId, name, deleted, containerUuid) VALUES ('f-root', 'ff', 'RootFolder', 0, NULL)")
+            connection.execSQL("INSERT INTO containerSync (uuid, fileId, name, color, deleted) VALUES ('c-plain', 'cf', 'PlainBox', 'Grey', 0)")
+        }
+
+        val database = openDatabase()
+        val spaces = database.spaceDao().getAllSpacesFlow().first()
+        assertEquals(1, spaces.size)
+        val defaultSpace = spaces.single()
+        assertEquals(1L, defaultSpace.id)
+        assertEquals("Personnel", defaultSpace.name)
+        assertEquals(DEFAULT_SPACE_UUID, defaultSpace.uuid)
+
+        val containers = database.containerDao().getAllContainersFlow().first()
+        assertEquals(listOf(1L, 1L), containers.map { it.spaceId })
+
+        val folders = database.folderDao().getAllFoldersFlow().first().sortedBy { it.id }
+        assertEquals(1L, folders[0].spaceId)
+        assertEquals(null, folders[1].spaceId)
+        assertEquals(listOf(1, 2).map { it.toByte() }, folders[1].sealedHead?.toList())
+
+        assertEquals("root-id", database.driveDao().rootFolderId(""))
+        val folderSync = database.driveDao().folderSyncRows("").single()
+        assertEquals(DEFAULT_SPACE_UUID, folderSync.spaceUuid)
+        val containerSync = database.driveDao().containerSyncRows("").single()
+        assertEquals(DEFAULT_SPACE_UUID, containerSync.spaceUuid)
+        database.close()
+
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/11.json").readText()
+        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
+            .getValue("identityHash").jsonPrimitive.content
+        withoutRoom { connection ->
+            assertEquals(11, connection.readLong("PRAGMA user_version"))
+            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             assertEquals(
                 listOf("sealedFolderInsert", "sealedFolderUpdate", "sealedNoteInsert", "sealedNoteUpdate"),
                 connection.readRows("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").map { it.single() },
@@ -163,7 +227,7 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(10, connection.readLong("PRAGMA user_version"))
+            assertEquals(11, connection.readLong("PRAGMA user_version"))
             assertEquals(emptyList(), connection.readRows("SELECT title, content FROM note"))
             assertEquals(0, connection.readLong("SELECT COUNT(*) FROM containerKey"))
         }
@@ -188,9 +252,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 11") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 12") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 11 to 10 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 12 to 11 was required")
     }
 
     @Test

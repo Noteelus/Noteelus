@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.drive.sealedFolderFile
 import com.melanoxy.noteelus.data.drive.sealedFolderOf
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sealedNoteOf
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.services.ZipEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -60,11 +61,12 @@ internal suspend fun ContainerVault.sealedExportEntries(
     readmeName: String,
     readme: (String) -> String,
     at: Instant,
+    folderPath: (ContainerEntity) -> String = { c -> folderName(c.name) },
 ): List<ZipEntry> {
     val entries = mutableListOf<ZipEntry>()
     for (container in dao.encryptedContainers().filter { it.deletedAt == null }.sortedBy { it.id }) {
         val keyFile = dao.keyFile(container.uuid) ?: continue
-        val dir = folderName(container.name)
+        val dir = folderPath(container)
         val folders = dao.foldersOfContainer(container.id).filter { it.deletedAt == null && it.sealedHead != null }
         val liveFolders = folders.map { it.id }.toSet()
         val uuidOfFolder = folders.associate { it.id to it.uuid }

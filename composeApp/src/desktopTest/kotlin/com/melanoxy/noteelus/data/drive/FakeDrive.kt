@@ -90,6 +90,9 @@ class FakeDrive(private val idPrefix: String = "file") {
 
     fun engine() = MockEngine { request -> handle(request) }
 
+    internal suspend fun handleForRouter(scope: MockRequestHandleScope, request: HttpRequestData): HttpResponseData =
+        with(scope) { handle(request) }
+
     fun isTrashed(file: File): Boolean = file.explicitlyTrashed || file.parents.any { parent -> files[parent]?.let(::isTrashed) == true }
 
     fun root(): File? = files.values.firstOrNull { it.appProperties[DRIVE_KIND] == DRIVE_KIND_ROOT && !isTrashed(it) }
@@ -314,11 +317,48 @@ class FakeDrive(private val idPrefix: String = "file") {
 }
 
 // A sign-in that is always there, with the token Drive takes, until a test changes it
-class FakeDriveAuth(var token: String = "token-1") : DriveAuth {
-    val accountState = MutableStateFlow<DriveAccount>(DriveAccount.SignedIn("owner@example.com"))
+class FakeDriveAuth(
+    var token: String = "token-1",
+    startAccount: DriveAccount = DriveAccount.SignedIn("owner@example.com"),
+) : DriveAuth {
+    val accountState = MutableStateFlow<DriveAccount>(startAccount)
     override val account: StateFlow<DriveAccount> = accountState
     var freshToken: String? = null // what a refresh gives, null for the same token again
     var refreshes = 0
+
+    private val secondaryMap = linkedMapOf<String, FakeDriveAuth>()
+    private val secondaryAccountsState = MutableStateFlow<List<SecondaryDriveAccount>>(emptyList())
+    override val secondaryAccounts: StateFlow<List<SecondaryDriveAccount>> = secondaryAccountsState
+
+    var secondarySignInEmail: String? = null
+
+    fun putSecondary(
+        email: String,
+        token: String = "token-${email.lowercase()}",
+        signedIn: Boolean = true,
+    ): FakeDriveAuth {
+        val key = email.lowercase()
+        val auth = FakeDriveAuth(
+            token = token,
+            startAccount = if (signedIn) DriveAccount.SignedIn(email) else DriveAccount.MustReconnect(email),
+        )
+        auth.signInEmail = email
+        secondaryMap[key] = auth
+        refreshSecondaries()
+        return auth
+    }
+
+    fun refreshSecondaries() {
+        secondaryAccountsState.value = secondaryMap.values.map { child ->
+            val current = child.accountState.value
+            val email = when (current) {
+                is DriveAccount.SignedIn -> current.email
+                is DriveAccount.MustReconnect -> current.email
+                else -> child.signInEmail
+            }
+            SecondaryDriveAccount(email, current)
+        }
+    }
 
     override suspend fun accessToken(forceRefresh: Boolean): String? {
         if (accountState.value !is DriveAccount.SignedIn) return null
@@ -335,6 +375,21 @@ class FakeDriveAuth(var token: String = "token-1") : DriveAuth {
         accountState.value = DriveAccount.SignedIn(signInEmail)
     }
 
+    override suspend fun signInSecondary(): String? {
+        val email = secondarySignInEmail?.takeIf { it.isNotBlank() } ?: return null
+        val primary = (accountState.value as? DriveAccount.SignedIn)?.email
+        if (primary != null && primary.equals(email, ignoreCase = true)) return null
+        putSecondary(email)
+        return email
+    }
+
+    override fun authForSecondary(email: String): DriveAuth? = secondaryMap[email.lowercase()]
+
+    override suspend fun signOutSecondary(email: String) {
+        secondaryMap.remove(email.lowercase())?.signOut()
+        refreshSecondaries()
+    }
+
     // A real sign-out first revokes the token with Google: the account still reads signed in meanwhile
     var signOutDelayMillis = 0L
 
@@ -342,4 +397,10 @@ class FakeDriveAuth(var token: String = "token-1") : DriveAuth {
         kotlinx.coroutines.delay(signOutDelayMillis)
         accountState.value = DriveAccount.SignedOut
     }
+}
+
+fun multiAccountFakeDriveEngine(drivesByToken: Map<String, FakeDrive>): MockEngine = MockEngine { request ->
+    val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+    val target = drivesByToken[token] ?: drivesByToken.values.first()
+    target.handleForRouter(this, request)
 }

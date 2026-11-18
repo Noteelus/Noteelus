@@ -1,6 +1,6 @@
 # Spaces above containers & multi-account Google Drive sync
 
-**Status: design specified on 18 Nov 2026 from the owner's answers; Light/Dark visual previews ready for validation (`docs/design/spaces/`).**  
+**Status: implemented and verified on 18 Nov 2026 (`SP1`–`SP6`, Room schema `v11`, subtle DA previews in `docs/design/spaces/`).**  
 Owner's initial words: *"En hiérarchie, au dessus des conteneur on pourrait avoir des space qui peuvent elle même être synchronisée sur un autre compte drive, on naviguerait entre les space à la manière de Arc Browser."*
 
 ---
@@ -21,7 +21,7 @@ Owner's initial words: *"En hiérarchie, au dessus des conteneur on pourrait avo
 
 ## 2. Visual Identity (`Couleur + Numéro`) & Dynamic Theme Accent
 
-- **Iconography:** Each Space is identified visually by **its 1-based rank number (`1`, `2`, `3`, … matching its order and keyboard shortcut) inside a rounded square/pill badge tinted with its colour**, plus its **Name** in the Explorer header. No separate vector icon picker or emoji clutter.
+- **Iconography (subtle Noteelus DA):** Each Space is identified visually by **a crisp `5.5.dp` dot in its colour followed by its 1-based Inter rank numeral (`1`, `2`, `3`, … matching its order and keyboard shortcut)** — active pills use a soft `RoundedCornerShape(6.dp)` `Notee.colors.menuLit` fill with `0.5.dp` hairline dividers and no chunky square badges or resting button boxes — plus its **Name** in the Explorer header. No separate vector icon picker or emoji clutter.
 - **Colour & Dynamic App Accent:**
   - A Space chooses either **Par défaut** (`null`, inheriting `Réglages > Apparence > Couleur d'accent`) or one of the 5 `AccentColor` values (`Coral`, `Blue`, `Green`, `Violet`, `Gold`).
   - **Dynamic Theme Override:** While a Space is active, if it has an explicit `AccentColor`, that colour overrides `NoteeTheme`'s `accent` across the entire UI (lit action icons, active buttons, links/highlights where accent applies, active pill, tab underline, etc.) so switching between Spaces feels unmistakable like Arc profiles/themes. If set to *Par défaut*, `NoteeTheme` uses the global accent from `UserPreferences`.
@@ -146,7 +146,8 @@ Even when Spaces are synced to different Google Drive accounts, **the app knows 
 
 - **Global Device Coverage:**
   - Both **automatic daily backups** (`AutoBackup`, `Noteelus-auto-YYYY-MM-DD.zip`) and **manual `Tout exporter (.zip)`** export **all Spaces present on this device** (main Drive + all secondary Drive accounts).
-  - Folder structure inside the `.zip`: `<Nom du Space>/<Conteneur>/<Dossier>/<Note>.md` (with `.noteelus-space.json` / `.noteelus-meta.json` marker metadata recording each Space's UUID, name, colour, and position, alongside container markers and attachments).
+  - When 1 Space (or 0 legacy Spaces) is present, exports keep flat `<Conteneur ou Dossier>/<Note>.md` paths for full backward compatibility.
+  - When 2+ Spaces are present, the archive writes `<Nom du Space>/<Conteneur>/<Dossier>/<Note>.md` (alongside locked `<Nom du Space>/<Conteneur> (chiffré)/` exports) plus a root `.noteelus-spaces.json` manifest (`kind = "noteelus-spaces"`) recording each Space's UUID, name, accent colour, position, and plain container colours/names.
 - **Per-Space Export (`Télécharger (.zip)`):** Available from the active Space's `···` menu to export just that single Space.
 - **ZIP Import:** Importing a ZIP with Space markers creates/restores the Spaces (or imports into the active Space when importing a legacy container/folder-only ZIP or `.md`/`.txt` files).
 

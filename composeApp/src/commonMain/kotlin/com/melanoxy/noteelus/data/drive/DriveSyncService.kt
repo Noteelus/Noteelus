@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.forgetFilesGone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -66,24 +67,33 @@ class DriveSyncService(
     // Whether each sync reads the account's storage quota. Off in the tests that count the requests
     // of a pass of the notes alone
     private val readsQuota: Boolean = filesAfterNotes,
+    private val accountKey: String = "",
+    private val onForgetGone: (suspend (Set<String>) -> Unit)? = null,
 ) : DriveSync {
 
     private data class ChangeStamp(val plain: Long, val sealed: Long)
 
-    private val sealed = if (vault != null && database != null) SealedDrivePass(drive, database, session, vault, clock) else null
-    private val sealedDao = database?.sealedDao()
-    private val engine = DriveSyncEngine(drive, dao, session, clock, sealed)
+    private val accountDao: AccountDriveDao = dao as? AccountDriveDao ?: AccountDriveDao(dao, accountKey)
+    private val sealed = if (vault != null && database != null) {
+        SealedDrivePass(drive, database, session, vault, clock, accountDao, accountKey)
+    } else null
+    private val rawSealedDao = database?.sealedDao()
+    private val accountSealedDao = rawSealedDao?.let { AccountSealedDao(it, accountDao, accountKey) }
+    private val sealedDao = accountSealedDao
+    private val engine = DriveSyncEngine(drive, accountDao, session, clock, sealed)
     private val oneAtATime = Mutex()
     private var started = false
     @kotlin.concurrent.Volatile
     private var syncedStamp: ChangeStamp? = null
 
     private suspend fun currentStamp(): ChangeStamp =
-        ChangeStamp(dao.changes().first(), vault?.sealedChanges?.value ?: 0L)
+        ChangeStamp(accountDao.changes().first(), vault?.sealedChanges?.value ?: 0L)
 
     private suspend fun hasUnsyncedChanges(): Boolean {
         val synced = syncedStamp
-        if (synced != null) return currentStamp() != synced
+        if (synced != null && currentStamp() == synced) return false
+        if (accountKey.isNotEmpty()) return engine.hasChangesToPush()
+        if (synced != null) return true
         return (vault?.sealedChanges?.value ?: 0L) > 0L || engine.hasChangesToPush()
     }
 
@@ -99,7 +109,7 @@ class DriveSyncService(
 
     private suspend fun readTakenOut() {
         val found = sealed?.crossings?.takenOut?.value.orEmpty()
-        takenOutAll = if (found.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in found }.sortedBy { it.position }.map { container ->
+        takenOutAll = if (found.isEmpty()) emptyList() else accountDao.allContainers().filter { it.uuid in found }.sortedBy { it.position }.map { container ->
             val waiting = found.getValue(container.uuid)
             TakenOutElsewhere(container, waiting.notes.size, waiting.isWhole, waiting.files)
         }
@@ -133,7 +143,7 @@ class DriveSyncService(
         val refused = { answer: com.melanoxy.noteelus.data.vault.VaultAnswer -> com.melanoxy.noteelus.data.vault.MergeAnswer.Refused(answer) }
         val vault = vault ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
         val sealed = sealed ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.Unavailable)
-        val container = dao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
+        val container = accountDao.allContainers().firstOrNull { it.uuid == containerUuid && it.isEncrypted } ?: return refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
         // Drive's key file read as Drive holds it now, and the merge made, in the sync's turn: no pass
         // reads the container while it changes key (the order of the sync: its turn, then the vault's)
         val answer = withContext(context) {
@@ -154,13 +164,22 @@ class DriveSyncService(
 
     private suspend fun readKeptOut() {
         val uuids = sealed?.keptOutOfDrive?.value.orEmpty()
-        keptOut.value = if (uuids.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in uuids }.sortedBy { it.position }.map { it.name }
+        keptOut.value = if (uuids.isEmpty()) emptyList() else accountDao.allContainers().filter { it.uuid in uuids }.sortedBy { it.position }.map { it.name }
     }
 
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
     private val files = storage?.let {
-        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() || c.takenOut.value.isNotEmpty() } == true }
+        DriveAttachments(
+            drive = drive,
+            dao = accountDao,
+            storage = it,
+            transfers = transfers,
+            vault = vault,
+            sealedDao = accountSealedDao,
+            crossingsWait = { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() || c.takenOut.value.isNotEmpty() } == true },
+            onForgetGone = onForgetGone ?: { gone -> it.forgetFilesGone(gone) },
+        )
     }
 
     init {
@@ -220,7 +239,7 @@ class DriveSyncService(
     // Those of sealed notes only while their container is open, opened in memory: a conflict of a
     // locked container does not light Drive's warning (§4)
     override val conflicts: Flow<List<DriveConflict>> = run {
-        val plain = dao.conflictsFlow().map { conflicts -> conflicts.map { it.toDriveConflict(dao.note(it.noteUuid)?.id) } }
+        val plain = accountDao.conflictsFlow().map { conflicts -> conflicts.map { it.toDriveConflict(accountDao.note(it.noteUuid)?.id) } }
         val sealed = sealed
         val sealedDao = sealedDao
         val vault = vault
@@ -230,24 +249,26 @@ class DriveSyncService(
         }
     }
 
-    override val folderId: Flow<String?> = dao.rootFolderIdFlow()
+    override val folderId: Flow<String?> = accountDao.rootFolderIdFlow()
 
     @OptIn(FlowPreview::class)
     override fun start() {
         if (started) return // the app's screen can be made again, Android's on a rotation
         started = true
         scope.launch(context) {
-            launch {
-                try {
-                    auth.reconnectQuietly()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // No network: the account stays as it was, « Se connecter » is there
+            if (accountKey.isEmpty()) {
+                launch {
+                    try {
+                        auth.reconnectQuietly()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // No network: the account stays as it was, « Se connecter » is there
+                    }
                 }
             }
             launch { auth.account.collect { syncNow() } }
-            launch { dao.changes().drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } }
+            launch { accountDao.changes().drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } }
             // A sealed row's dates stay 0: the vault counts what it seals and writes
             vault?.let { vault -> launch { vault.sealedChanges.drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } } }
             launch {
@@ -342,7 +363,7 @@ class DriveSyncService(
     }
 
     private suspend fun noteelusBytes(): Long {
-        val notes = dao.allNotes()
+        val notes = accountDao.allNotes()
         val plainNotesBytes = notes.sumOf { it.content.encodeToByteArray().size.toLong() }
         val localSizes = storage?.storedFileSizes().orEmpty()
         val usedPlainFiles = notes.flatMapTo(mutableSetOf()) { attachmentNamesOf(it.content) }

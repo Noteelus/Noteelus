@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.trash_locked_line
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,6 +69,20 @@ fun noteLinkChoicesOf(tree: NotesTree, openNoteId: Long?): List<NoteLinkChoice> 
         branch.folders.flatMap { choices(it.notes, "${branch.container.name} / ${it.folder.name}") } +
             choices(branch.notes, branch.container.name)
     } + tree.folders.flatMap { choices(it.notes, it.folder.name) }
+}
+
+fun noteLinkChoicesOf(spacesTree: SpacesTree, openNoteId: Long?): List<NoteLinkChoice> {
+    if (spacesTree.spaces.size < 2) {
+        return spacesTree.activeBranch()?.let { noteLinkChoicesOf(it.tree, openNoteId) } ?: emptyList()
+    }
+    val active = spacesTree.activeBranch()
+    val others = spacesTree.spaces.filter { it.space.id != active?.space?.id }
+    val ordered = listOfNotNull(active) + others
+    return ordered.flatMap { branch ->
+        val base = noteLinkChoicesOf(branch.tree, openNoteId)
+        if (branch.space.id == active?.space?.id) base
+        else base.map { it.copy(folder = "${branch.space.name} · ${it.folder}") }
+    }
 }
 
 // Whether a note's title holds what is searched, case and accents ignored, as the explorer's search:

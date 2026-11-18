@@ -50,6 +50,7 @@ import com.melanoxy.noteelus.data.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome
 import com.melanoxy.noteelus.data.vault.SealedImportRefusal
 import com.melanoxy.noteelus.data.vault.contents
+import com.melanoxy.noteelus.data.services.SpacesZipManifest
 import com.melanoxy.noteelus.data.services.ZipArchive
 import com.melanoxy.noteelus.data.services.ZipProblem
 import com.melanoxy.noteelus.data.services.ZipProblemKind
@@ -224,6 +225,24 @@ import noteelus.composeapp.generated.resources.snackbar_paste_no_room
 import noteelus.composeapp.generated.resources.snackbar_paste_password_first
 import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
+import noteelus.composeapp.generated.resources.space_create_title
+import noteelus.composeapp.generated.resources.space_cross_drive_confirm_button
+import noteelus.composeapp.generated.resources.space_cross_drive_confirm_message
+import noteelus.composeapp.generated.resources.space_cross_drive_confirm_title
+import noteelus.composeapp.generated.resources.space_delete_empty_message
+import noteelus.composeapp.generated.resources.space_delete_message
+import noteelus.composeapp.generated.resources.space_delete_title
+import noteelus.composeapp.generated.resources.space_rename_title
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.PastedRow
+import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import noteelus.composeapp.generated.resources.space_name_hint
+import com.melanoxy.noteelus.data.local.domain.model.allNotes
+import com.melanoxy.noteelus.data.services.zipEntriesOfTree
+import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.utils.getString
 import com.melanoxy.noteelus.data.lock.AppLock
@@ -363,6 +382,20 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     // The dialogs of the encrypted containers, none where the app has no vault (a test's graph)
     private val containerDialogs: ContainerDialogs? = getKoin().getOrNull()
+    private val driveAuth: com.melanoxy.noteelus.data.drive.DriveAuth? = getKoin().getOrNull()
+    private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
+
+    private val primaryDriveEmailStateFlow: StateFlow<String?> = (driveAuth?.account
+        ?: MutableStateFlow<com.melanoxy.noteelus.data.drive.DriveAccount>(com.melanoxy.noteelus.data.drive.DriveAccount.NotSetUp))
+        .map { (it as? com.melanoxy.noteelus.data.drive.DriveAccount.SignedIn)?.email }
+        .distinctUntilChanged()
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
+
+    private val secondaryDriveEmailsStateFlow: StateFlow<List<String>> = (driveAuth?.secondaryAccounts
+        ?: MutableStateFlow<List<com.melanoxy.noteelus.data.drive.SecondaryDriveAccount>>(emptyList()))
+        .map { accounts -> accounts.map { it.email } }
+        .distinctUntilChanged()
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     // A phone's selection mode, entered from a row's menu
     private val explorerPickingMutableStateFlow = MutableStateFlow(false)
@@ -371,9 +404,24 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // Every container, folder and note, each level in the order of the sort
     private val explorerTreeStateFlow = noteRepository.getNotesTreeFlow().stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(),
+        started = SharingStarted.WhileSubscribed(5_000),
         initialValue = NotesTree(),
     )
+
+    private val spacesTreeStateFlow = noteRepository.getSpacesTreeFlow().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SpacesTree(),
+    )
+
+    private val defaultAccentStateFlow = userPreferencesRepository.userPreferencesFlow
+        .map { it.accentColor }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = AccentColor.Coral,
+        )
 
     // The explorer's favourites filter, backed by the stored preference
     val favouritesOnlyStateFlow: StateFlow<Boolean> =
@@ -484,6 +532,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             onActionClick = ::onActionClick,
             explorerEventSharedFlow = explorerEventSharedFlow,
             explorerTreeStateFlow = explorerTreeStateFlow,
+            spacesTreeStateFlow = spacesTreeStateFlow,
+            defaultAccentStateFlow = defaultAccentStateFlow,
+            primaryDriveEmailStateFlow = primaryDriveEmailStateFlow,
+            secondaryDriveEmailsStateFlow = secondaryDriveEmailsStateFlow,
             favouritesOnlyStateFlow = favouritesOnlyStateFlow,
             explorerClipboardStateFlow = explorerClipboardStateFlow,
             explorerSelectionStateFlow = explorerSelectionStateFlow,
@@ -758,13 +810,60 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             // The panel or the drawer opens, then the explorer opens the rows down to the note
             is ActionBarAction.RevealNote -> viewModelScope.launch {
-                val element = explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(actionBarAction.noteId)
-                    ?: return@launch
+                val spacesTree = noteRepository.getSpacesTreeFlow().first()
+                val element = if (spacesTree.spaces.isEmpty()) {
+                    explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(actionBarAction.noteId) ?: return@launch
+                } else {
+                    val matchBranch = spacesTree.spaces.firstOrNull { branch ->
+                        explorerElementsOf(branch.tree).noteElement(actionBarAction.noteId) != null
+                    } ?: return@launch
+                    if (matchBranch.space.id != noteRepository.activeSpaceIdFlow.value) {
+                        noteRepository.selectSpace(matchBranch.space.id, reopenLastNote = false)
+                    }
+                    explorerElementsOf(matchBranch.tree).noteElement(actionBarAction.noteId) ?: return@launch
+                }
                 closeSettings()
                 noteToRevealMutableStateFlow.value = element.keysFromTheRoot
                 _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
             }
             is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
+
+            // ---- SPACES ----
+            is ActionBarAction.SelectSpace -> viewModelScope.launch {
+                val reopen = userPreferencesRepository.userPreferencesFlow.first().reopenLastNoteAtLaunch
+                noteRepository.selectSpace(actionBarAction.spaceId, reopenLastNote = reopen)
+            }
+            is ActionBarAction.SelectSpaceAndOpenNote -> viewModelScope.launch {
+                noteRepository.openNoteAcrossSpaces(actionBarAction.noteId, withItsCaret = actionBarAction.withItsCaret)
+            }
+            ActionBarAction.CreateNewSpace -> createSpaceDialog()
+            is ActionBarAction.RenameSpace -> renameSpaceDialog(actionBarAction.spaceId)
+            is ActionBarAction.SetSpaceAccentColor -> viewModelScope.launch {
+                noteRepository.setSpaceAccentColor(actionBarAction.spaceId, actionBarAction.color)
+            }
+            is ActionBarAction.SetSpaceDriveAccount -> viewModelScope.launch {
+                noteRepository.setSpaceDriveAccount(actionBarAction.spaceId, actionBarAction.email)
+            }
+            is ActionBarAction.AddSecondaryDriveAccountForSpace -> viewModelScope.launch {
+                val auth = driveAuth
+                if (auth == null || auth.account.value is com.melanoxy.noteelus.data.drive.DriveAccount.NotSetUp) {
+                    openSettings()
+                    return@launch
+                }
+                val email = auth.signInSecondary()
+                if (!email.isNullOrBlank()) {
+                    noteRepository.setSpaceDriveAccount(actionBarAction.spaceId, email)
+                    driveSync?.syncNow()
+                }
+            }
+            is ActionBarAction.ReorderSpaces -> viewModelScope.launch {
+                noteRepository.reorderSpaces(actionBarAction.orderedIds)
+            }
+            is ActionBarAction.DownloadSpaceZip -> downloadSpaceZip(actionBarAction.spaceId)
+            is ActionBarAction.DeleteSpace -> confirmSpaceDeletion(actionBarAction.spaceId)
+            is ActionBarAction.MoveElementToSpace -> moveOrCopyRowsToSpace(listOf(actionBarAction.element), actionBarAction.targetSpaceId, isCopy = false)
+            is ActionBarAction.CopyElementToSpace -> moveOrCopyRowsToSpace(listOf(actionBarAction.element), actionBarAction.targetSpaceId, isCopy = true)
+            is ActionBarAction.DropExplorerItemsOnSpace -> moveOrCopyRowsToSpace(actionBarAction.rows, actionBarAction.targetSpaceId, isCopy = false)
         }
 
     }
@@ -885,6 +984,208 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
+    private fun createSpaceDialog() {
+        val nameFlow = MutableStateFlow("")
+        val colorFlow = MutableStateFlow<AccentColor?>(null)
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.BoxPlus,
+                dialogTitleResourceId = Res.string.space_create_title,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                onConfirmation = {
+                    val trimmed = nameFlow.value.trim()
+                    if (trimmed.isEmpty()) {
+                        showSnackbar(Res.string.snackbar_field_empty)
+                    } else {
+                        val id = noteRepository.createSpace(trimmed, accentColor = colorFlow.value)
+                        val reopen = userPreferencesRepository.userPreferencesFlow.first().reopenLastNoteAtLaunch
+                        noteRepository.selectSpace(id, reopenLastNote = reopen)
+                    }
+                },
+                additionalContent = { SpaceNameAndColorFields(nameFlow, colorFlow) },
+            )
+        )
+    }
+
+    private fun renameSpaceDialog(spaceId: Long) {
+        val space = spacesTreeStateFlow.value.spaces.firstOrNull { it.space.id == spaceId }?.space ?: return
+        val nameFlow = MutableStateFlow(space.name)
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.Pencil,
+                dialogTitleResourceId = Res.string.space_rename_title,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                onConfirmation = {
+                    val trimmed = nameFlow.value.trim()
+                    if (trimmed.isEmpty()) {
+                        showSnackbar(Res.string.snackbar_field_empty)
+                    } else {
+                        noteRepository.renameSpace(spaceId, trimmed)
+                    }
+                },
+                additionalContent = {
+                    NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = nameFlow,
+                        labelResourceId = Res.string.space_name_hint,
+                    )
+                },
+            )
+        )
+    }
+
+    private fun confirmSpaceDeletion(spaceId: Long) {
+        val spacesTree = spacesTreeStateFlow.value
+        val branch = spacesTree.spaces.firstOrNull { it.space.id == spaceId } ?: return
+        if (spacesTree.spaces.size <= 1) return
+        viewModelScope.launch {
+            val count = noteRepository.getSpaceNoteCountFlow(spaceId).first()
+            val message = if (count == 0) {
+                getString(Res.string.space_delete_empty_message)
+            } else {
+                getString(Res.string.space_delete_message, count)
+            }
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    topCenterImageVector = ActionbarIconPack.Trash,
+                    dialogTitleResourceId = Res.string.space_delete_title,
+                    dialogTitleArgument = branch.space.name,
+                    dialogTextResourceId = Res.string.dialog_box_text_as_it_is,
+                    dialogTextArgument = message,
+                    dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                    confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    onConfirmation = {
+                        noteRepository.deleteSpace(spaceId)
+                    },
+                )
+            )
+        }
+    }
+
+    private fun downloadSpaceZip(spaceId: Long) {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val branch = noteRepository.getSpacesTreeFlow().first().spaces.firstOrNull { it.space.id == spaceId }
+            val openedTree = branch?.tree?.let { t ->
+                t.copy(
+                    containers = t.containers.filter { !it.isLocked }.map { c ->
+                        c.copy(
+                            notes = noteRepository.withTheirTexts(c.notes),
+                            folders = c.folders.map { f -> f.copy(notes = noteRepository.withTheirTexts(f.notes)) },
+                        )
+                    },
+                    folders = t.folders.map { f -> f.copy(notes = noteRepository.withTheirTexts(f.notes)) },
+                )
+            }
+            val entries = openedTree?.let { zipEntriesOfTree(it, getString(Res.string.file_name_untitled)) }.orEmpty()
+            if (branch == null || entries.isEmpty()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            } else {
+                val untitled = getString(Res.string.file_name_untitled)
+                val name = fileNameFor(branch.space.name, untitled, "zip")
+                saveFile(
+                    bytes = { zipOf(entries) },
+                    baseName = name,
+                    extension = "zip",
+                    savedMessage = Res.string.snackbar_folder_downloaded,
+                )
+            }
+        }
+    }
+
+    private fun moveOrCopyRowsToSpace(rows: List<ExplorerElement>, targetSpaceId: Long, isCopy: Boolean) {
+        if (rows.isEmpty()) return
+        viewModelScope.launch {
+            val spacesTree = noteRepository.getSpacesTreeFlow().first()
+            val targetBranch = spacesTree.spaces.firstOrNull { it.space.id == targetSpaceId } ?: return@launch
+            val sourceBranch = spacesTree.activeBranch()
+            val copySuffix = getString(Res.string.explorer_copy_suffix)
+
+            suspend fun execute(exits: List<ExitPass>) {
+                for (row in rows) {
+                    val outcome = when (row) {
+                        is ContainerElement -> if (isCopy) noteRepository.copyContainerToSpace(row.id, targetSpaceId, copySuffix)
+                        else noteRepository.moveContainerToSpace(row.id, targetSpaceId)
+                        is FolderElement -> if (isCopy) noteRepository.copyFolderToSpace(row.id, targetSpaceId, copySuffix, exits)
+                        else noteRepository.moveFolderToSpace(row.id, targetSpaceId, copySuffix, exits)
+                        is NoteElement -> if (isCopy) noteRepository.copyNoteToSpace(row.id, targetSpaceId, copySuffix, exits)
+                        else noteRepository.moveNoteToSpace(row.id, targetSpaceId, copySuffix, exits)
+                    }
+                    if (outcome != PasteOutcome.Pasted && outcome != PasteOutcome.AlreadyThere) {
+                        sayWhyNothingMoved(outcome)
+                    }
+                }
+            }
+
+            suspend fun checkBorderAndExecute() {
+                val crossingElements = rows.filterNot { it is ContainerElement }
+                val paste = RowsPaste(
+                    rows = crossingElements.mapNotNull {
+                        when (it) {
+                            is FolderElement -> PastedRow.Folder(it.id)
+                            is NoteElement -> PastedRow.Note(it.id)
+                            is ContainerElement -> null
+                        }
+                    },
+                    isCut = !isCopy,
+                    notePlace = null,
+                    folderLevel = null,
+                )
+                val crossing = if (paste.rows.isNotEmpty()) noteRepository.crossingOf(paste) else BorderCrossing.None
+                if (crossing != BorderCrossing.None) {
+                    collectExitPassesThen(paste, crossing, copySuffix) { exits -> execute(exits) }
+                } else {
+                    execute(emptyList())
+                }
+            }
+
+            val crossesDriveAccount = !isCopy &&
+                sourceBranch != null &&
+                !sourceBranch.space.driveAccountEmail.equals(targetBranch.space.driveAccountEmail, ignoreCase = true)
+            if (crossesDriveAccount) {
+                val movedNotes = rows.flatMap { row ->
+                    when (row) {
+                        is NoteElement -> listOf(row.noteEntity)
+                        is FolderElement -> sourceBranch.tree.containers.flatMap { it.folders }.plus(sourceBranch.tree.folders)
+                            .firstOrNull { it.folder.id == row.id }?.notes.orEmpty()
+                        is ContainerElement -> sourceBranch.tree.containers.firstOrNull { it.container.id == row.id }
+                            ?.let { c -> c.notes + c.folders.flatMap { it.notes } }.orEmpty()
+                    }
+                }
+                val movedUuids = movedNotes.mapTo(HashSet()) { it.uuid }
+                val targetAccount = targetBranch.space.driveAccountEmail
+                val uuidToAccount = buildMap {
+                    spacesTree.spaces.forEach { branch ->
+                        branch.tree.allNotes().forEach { put(it.uuid, branch.space.driveAccountEmail) }
+                    }
+                }
+                val hasExternalCrossAccountLink = movedNotes.any { note ->
+                    noteeLinkedUuidsOf(parseNoteeBlocks(note.content)).any { linkedUuid ->
+                        linkedUuid !in movedUuids &&
+                            uuidToAccount.containsKey(linkedUuid) &&
+                            !uuidToAccount[linkedUuid].equals(targetAccount, ignoreCase = true)
+                    }
+                }
+                if (hasExternalCrossAccountLink) {
+                    noteeManager.triggerNoteeDialogBox(
+                        NoteeDialogBoxStateItem(
+                            topCenterImageVector = ActionbarIconPack.FolderDown,
+                            dialogTitleResourceId = Res.string.space_cross_drive_confirm_title,
+                            dialogTextResourceId = Res.string.space_cross_drive_confirm_message,
+                            dialogTextArgument = sourceBranch.space.name,
+                            dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                            confirmTextResourceId = Res.string.space_cross_drive_confirm_button,
+                            onConfirmation = { checkBorderAndExecute() },
+                        )
+                    )
+                    return@launch
+                }
+            }
+            checkBorderAndExecute()
+        }
+    }
+
     fun exportAllNotes() {
         launchWithFileDialog {
             noteEditorSession.flush()
@@ -987,6 +1288,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val leftOutNames = mutableListOf<String>()
             val containerLines = mutableListOf<String>()
             var containersCameBack = 0
+            var multiSpaceImportedNotes = 0
             files.forEach { file ->
                 val name = runCatching { file.name }.getOrDefault("?") // Android may not find it
                 if (name.substringAfterLast('.', "").lowercase() == ZIP_EXTENSION) {
@@ -994,16 +1296,28 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(getString(Res.string.import_zip_working, name)))
                     }
                     val zip = importedZip(file, untitled)
-                    notes += zip.notes
                     leftOutNames += zip.leftOut
                     if (zip.refusal != null) containerLines += getString(zip.refusal, name, *listOfNotNull(zip.most).toTypedArray())
-                    val outcomes = if (zip.folders.isEmpty()) emptyList() else noteRepository.importSealedFolders(zip.folders)
-                    outcomes.forEach { outcome ->
-                        containerLines += sealedImportLine(outcome)
-                        if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                    if (zip.spacesManifest != null) {
+                        val multi = noteRepository.importMultiSpaceZip(zip.spacesManifest, zip.notesWithPaths, zip.folders)
+                        multiSpaceImportedNotes += multi.notesCount
+                        multi.sealedOutcomes.forEach { outcome ->
+                            containerLines += sealedImportLine(outcome)
+                            if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                        }
+                        if (zip.refusal == null && multi.spacesCount == 0 && multi.notesCount == 0 && zip.leftOut.isEmpty() && multi.sealedOutcomes.isEmpty()) {
+                            leftOutNames += name
+                        }
+                    } else {
+                        notes += zip.notes
+                        val outcomes = if (zip.folders.isEmpty()) emptyList() else noteRepository.importSealedFolders(zip.folders)
+                        outcomes.forEach { outcome ->
+                            containerLines += sealedImportLine(outcome)
+                            if (outcome is SealedImportOutcome.Imported) containersCameBack++
+                        }
+                        // A zip with nothing to take is said, as a file with nothing in it is
+                        if (zip.refusal == null && zip.notes.isEmpty() && zip.leftOut.isEmpty() && zip.folders.isEmpty()) leftOutNames += name
                     }
-                    // A zip with nothing to take is said, as a file with nothing in it is
-                    if (zip.refusal == null && zip.notes.isEmpty() && zip.leftOut.isEmpty() && zip.folders.isEmpty()) leftOutNames += name
                 } else {
                     when (val imported = importedNote(file, name, untitled, documents)) {
                         is SingleFileImport.Note -> notes += imported.title to imported.text
@@ -1014,17 +1328,19 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
 
             val lines = mutableListOf<String>()
-            var importedNotes = 0
+            var importedNotes = multiSpaceImportedNotes
+            var folderPlaceUnavailable = false
+            var folderPlaceDeleted = false
             if (notes.isNotEmpty()) {
                 when {
-                    place == null -> lines += getString(Res.string.snackbar_no_folder_selected)
-                    !noteRepository.importNotes(place, notes) -> lines += getString(Res.string.snackbar_import_folder_deleted)
-                    else -> {
-                        importedNotes = notes.size
-                        lines += getString(Res.string.snackbar_notes_imported, notes.size)
-                    }
+                    place == null -> folderPlaceUnavailable = true
+                    !noteRepository.importNotes(place, notes) -> folderPlaceDeleted = true
+                    else -> importedNotes += notes.size
                 }
             }
+            if (importedNotes > 0) lines += getString(Res.string.snackbar_notes_imported, importedNotes)
+            if (folderPlaceUnavailable) lines += getString(Res.string.snackbar_no_folder_selected)
+            if (folderPlaceDeleted) lines += getString(Res.string.snackbar_import_folder_deleted)
             lines += containerLines
             if (leftOutNames.isNotEmpty()) lines += getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", "))
             if (lines.isEmpty()) return@launchWithFileDialog
@@ -1046,6 +1362,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val refusal: StringResource?,
         // The megabytes this device holds, for the line of a zip too big for it
         val most: String? = null,
+        val notesWithPaths: List<Triple<String, String, String>> = emptyList(),
+        val spacesManifest: SpacesZipManifest? = null,
     )
 
     // A zip too big for this device's memory: its line says how much it holds (the check of K6)
@@ -1065,6 +1383,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val biggestPiece = contents.folders.maxOfOrNull { folder -> folder.pieces.filterKeys { !it.endsWith(".nfile") }.values.maxOfOrNull { it.size } ?: 0L } ?: 0L
             if (bytes.size + 3 * contents.notes.sumOf { it.size } + 4 * biggestPiece > room / 2) return@withContext tooBigHere(most)
             val notes = mutableListOf<Pair<String, String>>()
+            val notesWithPaths = mutableListOf<Triple<String, String, String>>()
             val leftOut = mutableListOf<String>()
             contents.notes.forEach { entry ->
                 val entryName = entry.path.substringAfterLast('/')
@@ -1075,9 +1394,14 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 } catch (e: Throwable) { // not UTF-8, a CRC-32 that does not hold, too big for memory
                     null
                 }
-                if (note != null) notes += note else leftOut += entryName
+                if (note != null) {
+                    notes += note
+                    notesWithPaths += Triple(entry.path, note.first, note.second)
+                } else {
+                    leftOut += entryName
+                }
             }
-            ImportedZip(notes, leftOut, contents.folders, null)
+            ImportedZip(notes, leftOut, contents.folders, null, notesWithPaths = notesWithPaths, spacesManifest = contents.spacesManifest)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ZipProblem) {
@@ -1221,29 +1545,42 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         copySuffix: String,
         passes: List<ExitPass> = emptyList(),
         done: suspend (PasteOutcome) -> Unit,
+    ) = collectExitPassesThen(paste, crossing, copySuffix, passes) { granted ->
+        done(noteRepository.pasteAcross(paste, copySuffix, granted))
+    }
+
+    private suspend fun collectExitPassesThen(
+        paste: RowsPaste,
+        crossing: BorderCrossing,
+        copySuffix: String,
+        passes: List<ExitPass> = emptyList(),
+        onPassesReady: suspend (List<ExitPass>) -> Unit,
     ) {
-        val go: suspend () -> Unit = { done(noteRepository.pasteAcross(paste, copySuffix, passes)) }
         when (crossing) {
-            BorderCrossing.None -> go()
+            BorderCrossing.None -> onPassesReady(passes)
             is BorderCrossing.Locked -> {
-                val dialogs = containerDialogs ?: return done(PasteOutcome.Locked)
+                val dialogs = containerDialogs ?: return sayWhyNothingMoved(PasteOutcome.Locked)
                 dialogs.unlock(crossing.container) {
                     viewModelScope.launch {
                         // Asked again: what is locked, what leaves, may have changed meanwhile
                         val again = noteRepository.crossingOf(paste)
-                        if (again is BorderCrossing.Locked && again.container.id == crossing.container.id) done(PasteOutcome.Locked)
-                        else crossBorder(paste, again, copySuffix, passes, done)
+                        if (again is BorderCrossing.Locked && again.container.id == crossing.container.id) {
+                            sayWhyNothingMoved(PasteOutcome.Locked)
+                        } else {
+                            collectExitPassesThen(paste, again, copySuffix, passes, onPassesReady)
+                        }
                     }
                 }
             }
             is BorderCrossing.Crosses -> {
-                val exit = crossing.exits.firstOrNull { exit -> passes.none { it.containerUuid == exit.from.uuid } } ?: return go()
-                val dialogs = containerDialogs ?: return done(PasteOutcome.PasswordFirst)
+                val exit = crossing.exits.firstOrNull { exit -> passes.none { it.containerUuid == exit.from.uuid } }
+                    ?: return onPassesReady(passes)
+                val dialogs = containerDialogs ?: return sayWhyNothingMoved(PasteOutcome.PasswordFirst)
                 val question = ExitQuestion.ByHand(paste.isCut, exit.notes, crossing.notes, exit.into, paste.rows.toSet())
                 dialogs.askToLeave(exit.from, question) { pass ->
                     viewModelScope.launch {
                         val again = noteRepository.crossingOf(paste)
-                        crossBorder(paste, again, copySuffix, passes + pass, done)
+                        collectExitPassesThen(paste, again, copySuffix, passes + pass, onPassesReady)
                     }
                 }
             }

@@ -91,6 +91,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
+import noteelus.composeapp.generated.resources.drive_secondary_accounts_title
 import noteelus.composeapp.generated.resources.drive_title
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -256,6 +257,8 @@ fun SettingsScreen(
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
+    val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
+    val showSpaceInTrash = spaces.size >= 2
     // One line per locked encrypted container, deleted or not, whatever it holds (§4)
     val lockedContainers by remember(noteRepository) { noteRepository.getLockedContainersFlow() }.collectAsState(emptyList())
 
@@ -263,8 +266,14 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
 
     // Without Drive in the container the section says it is not set up
+    val multiDriveSync = driveSync as? com.melanoxy.noteelus.data.drive.MultiAccountDriveSync
     val driveAccount by remember(driveAuth) { driveAuth?.account ?: MutableStateFlow<DriveAccount>(DriveAccount.NotSetUp) }.collectAsState()
-    val driveState by remember(driveSync) { driveSync?.state ?: MutableStateFlow<DriveSyncState>(DriveSyncState.Off) }.collectAsState()
+    val driveState by remember(driveSync, multiDriveSync) {
+        (multiDriveSync?.primaryState ?: driveSync?.state) ?: MutableStateFlow<DriveSyncState>(DriveSyncState.Off)
+    }.collectAsState()
+    val secondaryDriveStatuses by remember(multiDriveSync) {
+        multiDriveSync?.secondaryStatuses ?: MutableStateFlow(emptyList())
+    }.collectAsState()
     val driveQuota by remember(driveSync) { driveSync?.quota ?: MutableStateFlow(null) }.collectAsState()
     val driveConflicts by remember(driveSync) { driveSync?.conflicts ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val driveConflictQueue = LocalDriveConflictQueue.current
@@ -292,6 +301,7 @@ fun SettingsScreen(
 
     var noteToDeleteForever by remember { mutableStateOf<TrashedNote?>(null) }
     var showEmptyTrashConfirmDialog by remember { mutableStateOf(false) }
+    var secondaryToDisconnect by remember { mutableStateOf<com.melanoxy.noteelus.data.drive.SecondaryDriveStatus?>(null) }
 
     val isMac = getPlatform().platformOs == PlatformOs.MAC
 
@@ -392,6 +402,29 @@ fun SettingsScreen(
                     onFollowOut = { taken -> containerDialogs?.followOutHere(taken) },
                     quota = driveQuota,
                 ))
+                if (driveAuth != null && driveAccount !is DriveAccount.NotSetUp) {
+                    SettingsSectionHeader(stringResource(Res.string.drive_secondary_accounts_title))
+                    SettingsCard(*secondaryDriveAccountRows(
+                        accounts = secondaryDriveStatuses,
+                        onSyncNow = { email -> coroutineScope.launch { multiDriveSync?.syncSecondaryNow(email) } },
+                        onReconnect = { email ->
+                            coroutineScope.launch {
+                                driveAuth.authForSecondary(email)?.signIn()
+                                multiDriveSync?.syncSecondaryNow(email)
+                            }
+                        },
+                        onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
+                        onRequestDisconnect = { status -> secondaryToDisconnect = status },
+                        onAddAccount = {
+                            coroutineScope.launch {
+                                val added = driveAuth.signInSecondary()
+                                if (!added.isNullOrBlank()) {
+                                    multiDriveSync?.syncSecondaryNow(added)
+                                }
+                            }
+                        },
+                    ))
+                }
 
                 // VERROUILLAGE
                 if (appLock != null) LockSection(appLock)
@@ -579,6 +612,7 @@ fun SettingsScreen(
                                         trashedNotes.forEach { note ->
                                             TrashedNoteRow(
                                                 note = note,
+                                                showSpaceName = showSpaceInTrash,
                                                 onRestore = { coroutineScope.launch { noteRepository.restoreNote(note.noteId) } },
                                                 onDeleteForever = { noteToDeleteForever = note },
                                             )
@@ -737,6 +771,24 @@ fun SettingsScreen(
 
         if (isPhoneGuideOpen && phoneInstaller != null) PhoneInstallDialog(phoneInstaller, driveConnected = driveAccount is DriveAccount.SignedIn) { isPhoneGuideOpen = false }
 
+        secondaryToDisconnect?.let { status ->
+            DisconnectSecondaryAccountDialog(
+                status = status,
+                onDismiss = { secondaryToDisconnect = null },
+                onConfirm = { deleteOnDrive ->
+                    val email = status.email
+                    secondaryToDisconnect = null
+                    coroutineScope.launch {
+                        if (multiDriveSync != null) {
+                            multiDriveSync.disconnectSecondaryAccount(email, deleteOnDrive = deleteOnDrive)
+                        } else {
+                            driveAuth?.signOutSecondary(email)
+                        }
+                    }
+                },
+            )
+        }
+
         // Confirm Delete Forever Dialog
         if (noteToDeleteForever != null) {
             AlertDialog(
@@ -832,10 +884,16 @@ private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> 
 @Composable
 private fun TrashedNoteRow(
     note: TrashedNote,
+    showSpaceName: Boolean = false,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
 ) {
     val dateStr = formatDriveDateTime(note.deletedAt)
+    val origin = if (showSpaceName && !note.spaceName.isNullOrBlank()) {
+        listOfNotNull(note.spaceName, note.cameFrom.takeIf { it.isNotBlank() }).joinToString(" · ")
+    } else {
+        note.cameFrom
+    }
     Column(
         Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
@@ -844,7 +902,7 @@ private fun TrashedNoteRow(
         // A long « conteneur / dossier » is cut, never the date after it, on a phone's width too
         val detailStyle = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted)
         Row {
-            Text(note.cameFrom, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = detailStyle)
+            Text(origin, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = detailStyle)
             Text(" · $dateStr", maxLines = 1, softWrap = false, style = detailStyle)
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {

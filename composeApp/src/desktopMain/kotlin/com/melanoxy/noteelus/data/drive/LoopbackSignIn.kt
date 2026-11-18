@@ -31,13 +31,14 @@ internal fun pkceChallenge(verifier: String): String {
 }
 
 // Google's consent page for the drive.file scope, answering on the loopback address. loginHint picks
-// the account again when it must reconnect
+// the account again when it must reconnect; selectAccount asks Google to show the account picker.
 internal fun authorizationUrl(
     clientId: String,
     redirectUri: String,
     challenge: String,
     state: String,
     loginHint: String? = null,
+    selectAccount: Boolean = false,
 ): String {
     val parameters = buildList {
         add("client_id" to clientId)
@@ -48,6 +49,7 @@ internal fun authorizationUrl(
         add("code_challenge_method" to "S256")
         add("state" to state)
         loginHint?.let { add("login_hint" to it) }
+        if (selectAccount && loginHint == null) add("prompt" to "select_account")
     }
     return AUTHORIZATION_URL + "?" + parameters.joinToString("&") { (name, value) ->
         name + "=" + URLEncoder.encode(value, Charsets.UTF_8)

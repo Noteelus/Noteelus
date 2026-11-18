@@ -9,6 +9,8 @@ data class TrashedNote(
     val folderName: String?, // null for a note directly in a container
     val containerName: String?, // null for a note of a folder of the root
     val deletedAt: Instant,
+    val spaceId: Long? = null,
+    val spaceName: String? = null,
 ) {
     // Where Restaurer puts it back: « <conteneur> / <dossier> », either alone when the other is none
     val cameFrom: String get() = listOfNotNull(containerName, folderName).joinToString(" / ")
