@@ -31,8 +31,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import com.melanoxy.noteelus.ui.screens.composition.HoverablePaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
@@ -236,17 +236,8 @@ fun main(args: Array<String>) {
                 remember { window.drawUnderTheMacTitleBar() }
                 ReopenFromTheMacDock(window, windowState, alwaysOnTop)
                 val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
-                val headerController = remember {
-                    PaneNoteHeaderController(
-                        noteRepository = koin.get<NoteRepository>(),
-                        userPreferencesRepository = koin.get<UserPreferencesRepository>(),
-                        noteeManager = noteeManager,
-                        scope = scope,
-                    )
-                }
+                val headerController = remember { koin.get<PaneNoteHeaderController>() }
                 val isPaneMaximized by noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()
-                val macNoteTitle by headerController.noteTitleStateFlow.collectAsState()
-                val macCanNavigateNotes by headerController.canNavigateNotesStateFlow.collectAsState()
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else MacTitleBarHeight)) {
                         CompositionLocalProvider(LocalWindowTitleBarHostsMaximizedNoteHeader provides !isFullScreen) {
@@ -273,13 +264,7 @@ fun main(args: Array<String>) {
                                 leftContent = {
                                     if (isPaneMaximized) {
                                         Spacer(Modifier.width(76.dp))
-                                        HoverablePaneNoteHeader(
-                                            noteTitle = macNoteTitle,
-                                            canNavigateNotes = macCanNavigateNotes,
-                                            onPreviousNoteClick = { headerController.moveCurrentNoteBy(-1) },
-                                            onNextNoteClick = { headerController.moveCurrentNoteBy(1) },
-                                            onRenameNote = headerController::renameCurrentNote,
-                                        )
+                                        PaneNoteHeader(headerController)
                                     }
                                 },
                                 beforePin = {

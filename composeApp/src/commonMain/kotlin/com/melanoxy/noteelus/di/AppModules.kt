@@ -37,6 +37,7 @@ import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -189,6 +190,7 @@ val repositoryModule = module {
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }
+    single { PaneNoteHeaderController(get(), getOrNull(), get(), get()) }
 }
 
 val serviceModule = module {

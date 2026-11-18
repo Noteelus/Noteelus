@@ -294,30 +294,23 @@ fun CompositionScreen(
             ) {
 
             val showNoteHeaderInBand = !isFullScreen || !LocalWindowTitleBarHostsMaximizedNoteHeader.current
-            val noteTitle by compositionUiState.noteTitleStateFlow.collectAsStateWithLifecycle()
-            val canNavigateNotes by compositionUiState.canNavigateNotesStateFlow.collectAsStateWithLifecycle()
+            val headerController = compositionUiState.noteHeader?.takeIf { showNoteHeaderInBand }
             val bandHover = remember { MutableInteractionSource() }
-            val isBandHovered by bandHover.collectIsHoveredAsState()
 
             Row(
                 modifier = Modifier.fillMaxSize().weight(1f).let {
-                    if (showNoteHeaderInBand) it.hoverable(bandHover) else it
+                    if (headerController != null) it.hoverable(bandHover) else it
                 },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
 
             ) {
 
-                if (showNoteHeaderInBand) {
-                    PaneNoteHeaderTitleAndNav(
-                        noteTitle = noteTitle,
-                        canNavigateNotes = canNavigateNotes,
-                        isBandHovered = isBandHovered,
-                        isEditingTitle = isEditingTopBarTitle,
+                if (headerController != null) {
+                    PaneNoteHeader(
+                        controller = headerController,
+                        hoverSource = bandHover,
                         onEditingTitleChange = { isEditingTopBarTitle = it },
-                        onPreviousNoteClick = compositionUiState.onPreviousNoteClick,
-                        onNextNoteClick = compositionUiState.onNextNoteClick,
-                        onRenameNote = compositionUiState.onRenameNote,
                         leadingContent = { PaneBackInTheBand(compositionUiState) },
                     )
                 } else {

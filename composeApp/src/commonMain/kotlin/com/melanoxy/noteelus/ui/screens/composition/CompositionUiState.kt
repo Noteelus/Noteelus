@@ -13,11 +13,7 @@ data class CompositionUiState(
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
     val isFullScreenStateFlow: StateFlow<Boolean>,
     val isEditorFoldedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
-    val noteTitleStateFlow: StateFlow<String?> = MutableStateFlow(null),
-    val canNavigateNotesStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
-    val onPreviousNoteClick: () -> Unit = {},
-    val onNextNoteClick: () -> Unit = {},
-    val onRenameNote: (String) -> Unit = {},
+    val noteHeader: PaneNoteHeaderController? = null,
     val onLeaveFullScreen: () -> Unit,
     // The pane left the screen (a phone going back to the explorer): a sound or a video stops
     val onPaneGone: () -> Unit = {},

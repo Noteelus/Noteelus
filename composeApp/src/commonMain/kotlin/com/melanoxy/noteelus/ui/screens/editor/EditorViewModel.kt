@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -255,36 +256,18 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private val editorTheme get() = noteRepository.provideEditorThemeForNote() // the theme in use, read each time
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
-        combine(
-            noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
-            userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
-        ) { place, sortMode -> place to sortMode }
-            .flatMapLatest { (place, sortMode) ->
-                // The notes beside the open one: those of its folder, or those directly in its container
-                val notes = when (place) {
-                    is NotePlace.Folder -> noteRepository.getNotesAssociatedWithAFolderFlow(place.folderId)
-                    is NotePlace.Container -> noteRepository.getNotesDirectlyInContainerFlow(place.containerId)
-                    null -> null
-                }
-                if (notes != null) {
-                    notes
-                        .map { it.inExplorerOrder(sortMode) }
-                        .distinctUntilChanged { old, new ->
-                            if (old.size != new.size) return@distinctUntilChanged false
+        noteRepository.openNoteSiblingsFlow(userPreferencesRepository.userPreferencesFlow.map { it.sortMode })
+            .distinctUntilChanged { old, new ->
+                if (old.size != new.size) return@distinctUntilChanged false
 
-                            old.zip(new).all { (oldNote, newNote) ->
-                                // noteEntity.content for example will not trigger the StateFlow
-                                oldNote.id == newNote.id &&
-                                oldNote.title == newNote.title &&
-                                oldNote.folderId == newNote.folderId &&
-                                oldNote.containerId == newNote.containerId &&
-                                oldNote.isFavorite == newNote.isFavorite
-                            }
-                        }
-                } else {
-                    flowOf(emptyList())
+                old.zip(new).all { (oldNote, newNote) ->
+                    // noteEntity.content for example will not trigger the StateFlow
+                    oldNote.id == newNote.id &&
+                        oldNote.title == newNote.title &&
+                        oldNote.folderId == newNote.folderId &&
+                        oldNote.containerId == newNote.containerId &&
+                        oldNote.isFavorite == newNote.isFavorite
                 }
             }
             .stateIn(

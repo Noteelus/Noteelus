@@ -11,15 +11,23 @@ import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.vault.SealedFolderSource
 import com.melanoxy.noteelus.data.vault.SealedImportOutcome
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 interface NoteRepository {
 
@@ -131,3 +139,21 @@ interface NoteRepository {
     suspend fun exportAllEntries(untitled: String): List<ZipEntry>
 
 }
+
+/**
+ * Live notes in the open note's folder or directly in its container, sorted by [sortModeFlow].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun NoteRepository.openNoteSiblingsFlow(sortModeFlow: Flow<SortMode>): Flow<List<NoteEntity>> =
+    combine(
+        noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
+        sortModeFlow.distinctUntilChanged(),
+    ) { place, sortMode -> place to sortMode }
+        .flatMapLatest { (place, sortMode) ->
+            val notes = when (place) {
+                is NotePlace.Folder -> getNotesAssociatedWithAFolderFlow(place.folderId)
+                is NotePlace.Container -> getNotesDirectlyInContainerFlow(place.containerId)
+                null -> null
+            }
+            notes?.map { it.inExplorerOrder(sortMode) } ?: flowOf(emptyList())
+        }
