@@ -10,13 +10,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,13 +60,14 @@ import kotlin.math.cos
 import kotlin.math.min
 
 private const val DOT_COUNT = 3
-private val DotSize = 6.dp
-private val DotStretch = 14.dp
-private val DotGap = 6.dp
+private val DotSize = 15.dp
+private val DotStretch = 36.dp
+private val DotGap = 13.dp
 private val IndicatorWidth = DotSize * DOT_COUNT + DotStretch + DotGap * (DOT_COUNT - 1)
 
 // Minimalist full-window veil shown when closing waits on Google Drive: whitens in the light theme,
-// darkens in a dark theme, with a clean centered morphing capsule indicator and accent action button
+// darkens in a dark theme, with a large morphing capsule animation dead-center and the explanation
+// and escape action anchored cleanly near the bottom
 @Composable
 fun DriveExitSyncDialog(
     onQuitNow: () -> Unit,
@@ -87,95 +89,129 @@ internal fun DriveExitSyncOverlay(
         animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
     )
 
-    // Quasi-opaque veil (96.5%): whitens in light theme, darkens in dark theme, keeping the centered text crisp
+    // Quasi-opaque veil (96.5%): whitens in light theme, darkens in dark theme
     val veilBase = if (colors.isDark) colors.inverseBar else Color.White
     val veilAlpha = 0.965f * enterAlpha
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(veilBase.copy(alpha = veilAlpha))
             // Absorbs stray clicks on the veiled window while keeping Escape and the button active
             .pointerInput(Unit) {},
-        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 32.dp)
-                .widthIn(max = 360.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
+        val isShortWindow = maxHeight < 360.dp
+        val bottomInset = (maxHeight * 0.09f).coerceIn(28.dp, 72.dp)
+
+        if (isShortWindow) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .safeDrawingPadding()
+                    .padding(horizontal = 32.dp)
+                    .widthIn(max = 380.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                SyncCapsuleIndicator(
+                    accent = colors.accent,
+                    isDark = colors.isDark,
+                    masterAlpha = enterAlpha,
+                )
+                Spacer(Modifier.height(20.dp))
+                ExitSyncFooter(enterAlpha = enterAlpha, onQuitNow = onQuitNow)
+            }
+        } else {
             SyncCapsuleIndicator(
                 accent = colors.accent,
                 isDark = colors.isDark,
                 masterAlpha = enterAlpha,
+                modifier = Modifier.align(Alignment.Center),
             )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = stringResource(Res.string.drive_exit_sync_title),
-                style = NoteeStyle().copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.text.copy(alpha = enterAlpha),
-                    lineHeight = 23.sp,
-                ),
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(Res.string.drive_exit_sync_message),
-                style = NoteeStyle().copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = colors.textMuted.copy(alpha = enterAlpha),
-                    lineHeight = 19.sp,
-                ),
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(22.dp))
-            Button(
-                onClick = onQuitNow,
+
+            Column(
                 modifier = Modifier
-                    .height(36.dp)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .graphicsLayer { alpha = enterAlpha },
-                shape = RoundedCornerShape(CornerShapeInSize),
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+                    .align(Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(start = 32.dp, end = 32.dp, bottom = bottomInset)
+                    .widthIn(max = 380.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = stringResource(Res.string.drive_exit_quit_now),
-                    style = NoteeStyle().copy(
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
+                ExitSyncFooter(enterAlpha = enterAlpha, onQuitNow = onQuitNow)
             }
         }
     }
 }
 
-// Three minimalist capsules whose active pulse travels smoothly in a loop while keeping a constant total width
+@Composable
+private fun ExitSyncFooter(
+    enterAlpha: Float,
+    onQuitNow: () -> Unit,
+) {
+    val colors = Notee.colors
+    Text(
+        text = stringResource(Res.string.drive_exit_sync_title),
+        style = NoteeStyle().copy(
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.text.copy(alpha = enterAlpha),
+            lineHeight = 23.sp,
+        ),
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = stringResource(Res.string.drive_exit_sync_message),
+        style = NoteeStyle().copy(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
+            color = colors.textMuted.copy(alpha = enterAlpha),
+            lineHeight = 19.sp,
+        ),
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(18.dp))
+    Button(
+        onClick = onQuitNow,
+        modifier = Modifier
+            .height(36.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .graphicsLayer { alpha = enterAlpha },
+        shape = RoundedCornerShape(CornerShapeInSize),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) {
+        Text(
+            text = stringResource(Res.string.drive_exit_quit_now),
+            style = NoteeStyle().copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onPrimary,
+            ),
+        )
+    }
+}
+
+// Three large minimalist capsules whose active pulse travels smoothly in a loop at constant total width
 @Composable
 private fun SyncCapsuleIndicator(
     accent: Color,
     isDark: Boolean,
     masterAlpha: Float,
+    modifier: Modifier = Modifier,
 ) {
     val infinite = rememberInfiniteTransition()
     val phase by infinite.animateFloat(
         initialValue = 0f,
         targetValue = DOT_COUNT.toFloat(),
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_350, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_260, easing = LinearEasing)),
     )
     val inactiveAlpha = if (isDark) 0.28f else 0.24f
 
-    Canvas(Modifier.size(width = IndicatorWidth, height = DotSize)) {
+    Canvas(modifier.size(width = IndicatorWidth, height = DotSize)) {
         val baseW = DotSize.toPx()
         val extraW = DotStretch.toPx()
         val gap = DotGap.toPx()
