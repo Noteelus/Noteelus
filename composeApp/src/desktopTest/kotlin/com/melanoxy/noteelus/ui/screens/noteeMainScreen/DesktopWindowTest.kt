@@ -287,7 +287,7 @@ class DesktopWindowTest {
             assertNull(screen.boundsOf(descMatcher(previousDesc)))
             assertNull(screen.boundsOf(descMatcher(nextDesc)))
 
-            // Hover reveals sibling nav arrows and switches notes
+            // Hover reveals sibling nav arrows on the right and switches notes without shifting chevrons
             screen.hoverAt(titleBounds.center.x, titleBounds.center.y)
             app.waitUntil("nav arrows appear on hover") {
                 screen.boundsOf(descMatcher(previousDesc)) != null && screen.boundsOf(descMatcher(nextDesc)) != null
@@ -295,6 +295,12 @@ class DesktopWindowTest {
             app.settle()
             screen.clockMillis += 5_000
             app.settle()
+            val prevBoundsAlpha = checkNotNull(screen.boundsOf(descMatcher(previousDesc)))
+            val nextBoundsAlpha = checkNotNull(screen.boundsOf(descMatcher(nextDesc)))
+            assertTrue(
+                prevBoundsAlpha.left > titleBounds.right + 100f,
+                "expected MacTitleBar nav chevrons on the right (titleRight=${titleBounds.right}, prevLeft=${prevBoundsAlpha.left})",
+            )
 
             screen.clickOn(descMatcher(nextDesc))
             app.waitUntil("switched to second note via MacTitleBar") {

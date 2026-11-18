@@ -308,12 +308,18 @@ class LayoutModesTest {
         assertFalse(scene.has(withDescription(previousDesc)))
         assertFalse(scene.has(withDescription(nextDesc)))
 
-        // Hovering near the title in Pretty top bar reveals < and >
+        // Hovering near the title in Pretty top bar reveals < and > on the right end of the header
         scene.hoverAt(initialTitleBounds.center.x, initialTitleBounds.center.y)
         app.waitUntil("hover arrows appear", 2_000) {
             scene.has(withDescription(previousDesc)) && scene.has(withDescription(nextDesc))
         }
         showTheAnimationsToTheEnd()
+        val prevBoundsOnFirst = checkNotNull(scene.boundsOf(withDescription(previousDesc)))
+        val nextBoundsOnFirst = checkNotNull(scene.boundsOf(withDescription(nextDesc)))
+        assertTrue(
+            prevBoundsOnFirst.left > initialTitleBounds.right + 100f,
+            "expected nav chevrons at the right of the header (titleRight=${initialTitleBounds.right}, prevLeft=${prevBoundsOnFirst.left})",
+        )
 
         // Clicking > moves to the next note in the folder, clicking < comes back
         scene.clickOn(withDescription(nextDesc))
@@ -333,12 +339,23 @@ class LayoutModesTest {
         Thread.sleep(80)
         scene.clickAt(currentBounds.center.x, currentBounds.center.y)
         app.waitUntil("inline title field opens", 2_000) { scene.has(titleFieldMatcher) }
-        scene.typeText("Renommée")
+        scene.typeText("Renommée avec un titre beaucoup plus long")
         scene.pressKey(Key.Enter)
         app.waitUntil("note is renamed in UI and repository", 2_000) {
-            app.noteRepository.getNoteById(notes[0].id).first()?.title == "Renommée" &&
-                scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Renommée" } == true && titleMatcher(it) }
+            app.noteRepository.getNoteById(notes[0].id).first()?.title == "Renommée avec un titre beaucoup plus long" &&
+                scene.has {
+                    it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Renommée avec un titre beaucoup plus long" } == true &&
+                        titleMatcher(it)
+                }
         }
+        val renamedTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
+        scene.hoverAt(renamedTitleBounds.center.x, renamedTitleBounds.center.y)
+        app.waitUntil("hover arrows reappear after rename", 2_000) {
+            scene.has(withDescription(previousDesc)) && scene.has(withDescription(nextDesc))
+        }
+        showTheAnimationsToTheEnd()
+        assertEquals(prevBoundsOnFirst.left, checkNotNull(scene.boundsOf(withDescription(previousDesc))).left, 0.5f)
+        assertEquals(nextBoundsOnFirst.left, checkNotNull(scene.boundsOf(withDescription(nextDesc))).left, 0.5f)
     }
 
     @Test

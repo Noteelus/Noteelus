@@ -11,6 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -175,105 +176,108 @@ fun RowScope.PaneNoteHeaderTitleAndNav(
     ) {
         leadingContent()
 
-        noteTitle?.let { title ->
-            if (isEditingTitle) {
-                val focusRequester = remember { FocusRequester() }
-                var hadFocus by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                }
-                BasicTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Notee.colors.text,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .widthIn(min = 100.dp, max = 320.dp)
-                        .padding(horizontal = DefaultPadding)
-                        .background(Notee.colors.cardBg, RoundedCornerShape(4.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .focusRequester(focusRequester)
-                        .semantics { testTag = "pretty_top_bar_note_title_field" }
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                hadFocus = true
-                            } else if (hadFocus && isEditingTitle) {
-                                if (draft.text.isNotBlank()) onRenameNote(draft.text)
-                                onEditingTitleChange(false)
-                            }
-                        }
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                Key.Enter, Key.NumPadEnter -> {
-                                    onRenameNote(draft.text)
-                                    onEditingTitleChange(false)
-                                    true
-                                }
-                                Key.Escape -> {
-                                    onEditingTitleChange(false)
-                                    true
-                                }
-                                else -> false
-                            }
-                        },
-                )
-            } else {
-                Text(
-                    text = title,
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Notee.colors.textMuted,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .semantics { testTag = "pretty_top_bar_note_title" }
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onDoubleClick = {
-                                draft = TextFieldValue(title, TextRange(0, title.length))
-                                onEditingTitleChange(true)
-                            },
-                            onClick = {},
-                        )
-                        .padding(horizontal = MediumPadding),
-                )
-
-                AnimatedVisibility(
-                    visible = isBandHovered && canNavigateNotes,
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkHorizontally(),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        NoteeIconButton(
-                            icon = ActionbarIconPack.ChevronLeft,
-                            onClick = onPreviousNoteClick,
-                            tooltip = Res.string.tab_bar_previous_note,
-                            size = SmallIconSize,
-                            iconSize = 14.dp,
-                            canFocus = false,
-                        )
-                        NoteeIconButton(
-                            icon = ActionbarIconPack.ChevronRight,
-                            onClick = onNextNoteClick,
-                            tooltip = Res.string.tab_bar_next_note,
-                            size = SmallIconSize,
-                            iconSize = 14.dp,
-                            canFocus = false,
-                        )
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            noteTitle?.let { title ->
+                if (isEditingTitle) {
+                    val focusRequester = remember { FocusRequester() }
+                    var hadFocus by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        focusRequester.requestFocus()
                     }
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.text,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .widthIn(min = 100.dp, max = 320.dp)
+                            .padding(horizontal = DefaultPadding)
+                            .background(Notee.colors.cardBg, RoundedCornerShape(4.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .focusRequester(focusRequester)
+                            .semantics { testTag = "pretty_top_bar_note_title_field" }
+                            .onFocusChanged { focusState ->
+                                if (focusState.isFocused) {
+                                    hadFocus = true
+                                } else if (hadFocus && isEditingTitle) {
+                                    if (draft.text.isNotBlank()) onRenameNote(draft.text)
+                                    onEditingTitleChange(false)
+                                }
+                            }
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        onRenameNote(draft.text)
+                                        onEditingTitleChange(false)
+                                        true
+                                    }
+                                    Key.Escape -> {
+                                        onEditingTitleChange(false)
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            },
+                    )
+                } else {
+                    Text(
+                        text = title,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.textMuted,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .semantics { testTag = "pretty_top_bar_note_title" }
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onDoubleClick = {
+                                    draft = TextFieldValue(title, TextRange(0, title.length))
+                                    onEditingTitleChange(true)
+                                },
+                                onClick = {},
+                            )
+                            .padding(horizontal = MediumPadding),
+                    )
                 }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = noteTitle != null && !isEditingTitle && isBandHovered && canNavigateNotes,
+            enter = fadeIn() + expandHorizontally(),
+            exit = fadeOut() + shrinkHorizontally(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.ChevronLeft,
+                    onClick = onPreviousNoteClick,
+                    tooltip = Res.string.tab_bar_previous_note,
+                    size = SmallIconSize,
+                    iconSize = 14.dp,
+                    canFocus = false,
+                )
+                NoteeIconButton(
+                    icon = ActionbarIconPack.ChevronRight,
+                    onClick = onNextNoteClick,
+                    tooltip = Res.string.tab_bar_next_note,
+                    size = SmallIconSize,
+                    iconSize = 14.dp,
+                    canFocus = false,
+                )
             }
         }
     }
