@@ -170,8 +170,8 @@ class LayoutModesTest {
         }
     }
 
-    // The explorer's panel opened by its button and the split dragged are kept as they change, and
-    // a launch on what was kept shows them so
+    // The split dragged is kept as it changes, while the explorer's left panel is never saved and
+    // always starts collapsed on a new launch
     @Test
     fun theExplorerAndTheSplitAreKeptAndComeBack() = runBlocking {
         val scene = launchOnTheNote(width = wideScene)
@@ -179,25 +179,27 @@ class LayoutModesTest {
         showTheAnimationsToTheEnd()
 
         scene.clickOn(withDescription("Ouvrir ou fermer l'explorateur"))
-        app.waitUntil("the explorer's panel is kept open", 1_000) { keptLayout().isExplorerOpen }
+        app.waitUntil("the explorer's panel opens", 1_000) { app.noteeManager.isExplorerOpenStateFlow.value }
         showTheAnimationsToTheEnd()
         assertTrue(scene.showsTheExplorer())
+        assertFalse(keptLayout().isExplorerOpen, "the explorer's panel state must never be saved")
 
         val handle = checkNotNull(scene.boundsOf(splitterHandle)) { "no handle" }
         scene.drag(handle.center.x, handle.center.y, handle.center.x - 60f, handle.center.y)
         app.waitUntil("the split is kept", 1_000) { abs(keptLayout().splitPosition - DEFAULT_SPLIT_POSITION) > 0.05f }
         assertEquals(app.noteeManager.splitPositionStateFlow.value, keptLayout().splitPosition, 0.001f)
+        assertFalse(keptLayout().isExplorerOpen, "the explorer's panel state must never be saved")
 
-        // A launch on that: the panel open, the bar where it was left
+        // A launch on that: the panel starts collapsed, the bar is where it was left
         val kept = keptLayout()
         screen!!.close().also { screen = null }
         app.close()
         app = EditorTestApp()
-        keep(LayoutMode.Advanced, kept.copy(splitPosition = 0.35f))
+        keep(LayoutMode.Advanced, kept.copy(splitPosition = 0.35f, isExplorerOpen = true))
         val again = launchOnTheNote(width = wideScene)
         again.waitForTheScreenOf(LayoutMode.Advanced)
         showTheAnimationsToTheEnd()
-        assertTrue(again.showsTheExplorer(), "the explorer's panel did not come back open")
+        assertFalse(again.showsTheExplorer(), "the explorer's panel must always start collapsed when the app opens")
         assertEquals(0.35f, splitShownBy(again), 0.03f, "the split did not come back where it was left")
     }
 
@@ -208,7 +210,7 @@ class LayoutModesTest {
         showTheAnimationsToTheEnd()
 
         scene.clickOn(withDescription("Ouvrir ou fermer l'explorateur"))
-        app.waitUntil("explorer opens", 1_000) { keptLayout().isExplorerOpen }
+        app.waitUntil("explorer opens", 1_000) { app.noteeManager.isExplorerOpenStateFlow.value }
         showTheAnimationsToTheEnd()
         assertTrue(scene.showsTheExplorer())
 
@@ -282,7 +284,7 @@ class LayoutModesTest {
         showTheAnimationsToTheEnd()
         assertFalse(again.showsTheEditor(), "editor should remain folded across relaunch")
         assertTrue(again.showsThePane(), "pane should remain visible across relaunch")
-        assertTrue(again.showsTheExplorer(), "explorer should remain visible across relaunch")
+        assertFalse(again.showsTheExplorer(), "explorer should start collapsed across relaunch")
     }
 
     @Test
@@ -724,6 +726,6 @@ class LayoutModesTest {
         noteeManager.restoreLayout(LayoutMode.Minimal, DesktopLayout()) // a second restore does nothing
         assertEquals(LayoutMode.Rendered, noteeManager.layoutModeStateFlow.value)
         assertTrue(noteeManager.isCompositionScreenMaximizedStateFlow.value)
-        assertTrue(noteeManager.isExplorerOpenStateFlow.value)
+        assertFalse(noteeManager.isExplorerOpenStateFlow.value)
     }
 }

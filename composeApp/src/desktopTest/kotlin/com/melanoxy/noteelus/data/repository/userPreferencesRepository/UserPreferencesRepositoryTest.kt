@@ -74,11 +74,11 @@ class UserPreferencesRepositoryTest {
         repository.setLayout(LayoutMode.Minimal, layout)
 
         assertEquals(LayoutMode.Minimal, preferences().keptLayoutMode)
-        assertEquals(layout, preferences().keptDesktopLayout)
+        assertEquals(layout.copy(isExplorerOpen = false), preferences().keptDesktopLayout)
         assertEquals(1, rawColumn("isEditorStartInMinimalistMode")?.toInt())
         assertEquals(layout.encode(), rawColumn("uniqueId"))
-        // The one window is the line's window0, as Avancé's was
-        assertEquals("split=620;explorer=1;folded=1;window0=-1800,20,1400,900", rawColumn("uniqueId"))
+        // The one window is the line's window0, as Avancé's was; explorer is never persisted as open
+        assertEquals("split=620;explorer=0;folded=1;window0=-1800,20,1400,900", rawColumn("uniqueId"))
 
         repository.setLayout(LayoutMode.Advanced, layout)
         assertEquals(0, rawColumn("isEditorStartInMinimalistMode")?.toInt())
@@ -90,17 +90,17 @@ class UserPreferencesRepositoryTest {
     fun anUnreadableLayoutFallsBackToTheDefaults() {
         assertEquals(DesktopLayout(), DesktopLayout.decode(null, LayoutMode.Rendered))
         assertEquals(DesktopLayout(), DesktopLayout.decode("nonsense;;=;split=abc;window0=1,2", LayoutMode.Advanced))
-        assertEquals(DesktopLayout(isExplorerOpen = true), DesktopLayout.decode("explorer=1;split=9999;future=7", LayoutMode.Minimal))
+        assertEquals(DesktopLayout(isExplorerOpen = false), DesktopLayout.decode("explorer=1;split=9999;future=7", LayoutMode.Minimal))
         assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(42))
         assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(-1))
         // Cut in the middle of a window: what was whole before it is read
         assertEquals(
-            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = true, window = WindowBounds(1, 2, 3, 4)),
+            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = false, window = WindowBounds(1, 2, 3, 4)),
             DesktopLayout.decode("split=620;explorer=1;folded=0;window0=1,2,3,4;window1=30,40,5", LayoutMode.Advanced),
         )
         // The window cut is not one: another layout's whole one stands in
         assertEquals(
-            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = true, window = WindowBounds(1, 2, 3, 4)),
+            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = false, window = WindowBounds(1, 2, 3, 4)),
             DesktopLayout.decode("split=620;explorer=1;folded=0;window0=1,2,3,4;window1=30,40,5", LayoutMode.Minimal),
         )
         // Numbers no Int holds, a mode that does not exist, a split at an end or not a number
@@ -113,7 +113,7 @@ class UserPreferencesRepositoryTest {
 
     @Test
     fun editorFoldedLayoutRoundTripsAndYieldsToPaneFold() = runTest {
-        val folded = DesktopLayout(splitPosition = 0.45f, isExplorerOpen = true, isEditorFolded = true)
+        val folded = DesktopLayout(splitPosition = 0.45f, isExplorerOpen = false, isEditorFolded = true)
         val encoded = folded.encode()
         assertTrue(encoded.contains("editorFolded=1"))
         assertEquals(folded, DesktopLayout.decode(encoded, LayoutMode.Advanced))

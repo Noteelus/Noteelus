@@ -38,7 +38,8 @@ data class DesktopLayout(
 ) {
     fun encode(): String = buildList {
         add("split=${(splitPosition * 1000).roundToInt()}")
-        add("explorer=${if (isExplorerOpen) 1 else 0}")
+        // The left explorer panel state is never persisted across launches; it always opens collapsed
+        add("explorer=0")
         add("folded=${if (isPaneFolded) 1 else 0}")
         if (isEditorFolded && !isPaneFolded) add("editorFolded=1")
         window?.let { add("$WINDOW_KEY=${it.x},${it.y},${it.width},${it.height}") }
@@ -65,7 +66,7 @@ data class DesktopLayout(
             return DesktopLayout(
                 splitPosition = values["split"]?.toIntOrNull()?.let { it / 1000f }?.takeIf { it in SPLIT_RANGE }
                     ?: DEFAULT_SPLIT_POSITION,
-                isExplorerOpen = values["explorer"] == "1",
+                isExplorerOpen = false,
                 isPaneFolded = values["folded"] == "1",
                 window = listOf(openingIn, LayoutMode.Advanced, LayoutMode.Rendered, LayoutMode.Minimal)
                     .firstNotNullOfOrNull(::windowOf),

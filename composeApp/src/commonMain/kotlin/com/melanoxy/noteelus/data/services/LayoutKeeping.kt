@@ -46,10 +46,9 @@ suspend fun keepTheLayout(preferences: UserPreferencesRepository, noteeManager: 
 
 private fun NoteeManager.keptLayoutFlow(): Flow<KeptLayout> = combine(
     layoutModeStateFlow,
-    isExplorerOpenStateFlow,
     splitPositionStateFlow,
     combine(isSecondScreenToFoldStateFlow, isFirstScreenToFoldStateFlow, ::Pair),
     windowBoundsStateFlow,
-) { mode, explorer, split, (folded, editorFolded), window ->
-    KeptLayout(mode, DesktopLayout(split, explorer, folded, window, isEditorFolded = editorFolded))
+) { mode, split, (folded, editorFolded), window ->
+    KeptLayout(mode, DesktopLayout(split, isExplorerOpen = false, isPaneFolded = folded, window = window, isEditorFolded = editorFolded))
 }
