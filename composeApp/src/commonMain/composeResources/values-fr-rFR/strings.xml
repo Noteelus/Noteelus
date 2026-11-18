@@ -547,7 +547,6 @@
     <string name="settings_animate_gifs">Animer les GIF</string>
     <string name="settings_animate_gifs_on">Activé, un GIF s'anime dans la note</string>
     <string name="settings_animate_gifs_off">Désactivé, un GIF montre sa première image</string>
-    <string name="settings_typewriter_mode">Mode machine à écrire</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Sauvegarde automatique</string>
     <string name="settings_auto_backup_detail">Chaque jour, toutes les notes dans un zip ; les 7 dernières sont gardées</string>
@@ -558,7 +557,6 @@
     <string name="settings_auto_backup_where_android">Dans Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Dernière : %1$s</string>
     <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
-    <string name="settings_typewriter_mode_detail">La ligne écrite reste au milieu de l'éditeur</string>
     <string name="settings_scroll_sync">Défilement synchronisé</string>
     <string name="settings_scroll_sync_detail">Côte à côte, l'éditeur et la note rendue défilent ensemble</string>
     <string name="settings_align_tables">Aligner les colonnes des tableaux</string>

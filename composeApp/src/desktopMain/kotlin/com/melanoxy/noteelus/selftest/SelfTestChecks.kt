@@ -814,10 +814,6 @@ private fun charsets(): String {
 // A setting of Réglages written, then read back from the database
 private suspend fun SelfTestApp.preferences(): String {
     val preferences = koin.get<UserPreferencesRepository>()
-    val before = preferences.userPreferencesFlow.first().typewriterMode
-    preferences.setTypewriterMode(!before)
-    check(preferences.userPreferencesFlow.first().typewriterMode == !before) { "the typewriter mode was not written" }
-    preferences.setTypewriterMode(before)
     val aligned = preferences.userPreferencesFlow.first().alignEditorTables
     preferences.setAlignEditorTables(!aligned)
     check(preferences.userPreferencesFlow.first().alignEditorTables == !aligned) { "the tables' setting was not written" }
@@ -827,5 +823,5 @@ private suspend fun SelfTestApp.preferences(): String {
     val shown = checkNotNull(NoteeTableAligner().shownOf(table, 80)) { "the editor does not line up the table" }
     check(shown.text == "| a    |  b |\n|------|---:|\n| long |  1 |") { "the editor shows the table as « ${shown.text} »" }
     check((0..table.length).all { shown.toNote(shown.toShown(it)) == it }) { "the way between the note and the table shown is lost" }
-    return "the typewriter mode and the tables' setting, written and read back; a table lined up"
+    return "the tables' setting, written and read back; a table lined up"
 }

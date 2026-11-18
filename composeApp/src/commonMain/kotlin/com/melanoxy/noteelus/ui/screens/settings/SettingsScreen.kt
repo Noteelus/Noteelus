@@ -222,14 +222,12 @@ import noteelus.composeapp.generated.resources.settings_trash_empty
 import noteelus.composeapp.generated.resources.settings_trash_empty_message
 import noteelus.composeapp.generated.resources.settings_trash_restore
 import noteelus.composeapp.generated.resources.settings_trash_title
-import noteelus.composeapp.generated.resources.settings_typewriter_mode
 import noteelus.composeapp.generated.resources.settings_scroll_sync
 import noteelus.composeapp.generated.resources.settings_align_tables
 import noteelus.composeapp.generated.resources.settings_align_tables_detail
 import noteelus.composeapp.generated.resources.settings_show_identifiers
 import noteelus.composeapp.generated.resources.settings_show_identifiers_detail
 import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
-import noteelus.composeapp.generated.resources.settings_typewriter_mode_detail
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.lock.AppLock
@@ -462,14 +460,6 @@ fun SettingsScreen(
                             label = stringResource(Res.string.settings_line_numbers),
                             checked = preferences.isEditorShowLineNumber,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setEditorShowLineNumber(checked) } },
-                        )
-                    },
-                    {
-                        SettingsSwitchRow(
-                            label = stringResource(Res.string.settings_typewriter_mode),
-                            description = stringResource(Res.string.settings_typewriter_mode_detail),
-                            checked = preferences.typewriterMode,
-                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setTypewriterMode(checked) } },
                         )
                     },
                     {

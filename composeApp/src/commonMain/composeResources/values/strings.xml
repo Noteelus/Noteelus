@@ -555,7 +555,6 @@
     <string name="settings_animate_gifs">Animate GIFs</string>
     <string name="settings_animate_gifs_on">On, a GIF plays in the note</string>
     <string name="settings_animate_gifs_off">Off, a GIF shows its first frame</string>
-    <string name="settings_typewriter_mode">Typewriter mode</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Auto backup</string>
     <string name="settings_auto_backup_detail">Every day, every note in a zip; the last 7 are kept</string>
@@ -566,7 +565,6 @@
     <string name="settings_auto_backup_where_android">In Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Last: %1$s</string>
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
-    <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
     <string name="settings_scroll_sync">Synchronised scrolling</string>
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
     <string name="settings_align_tables">Line up the columns of tables</string>
