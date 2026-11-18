@@ -2,14 +2,19 @@
 
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
@@ -21,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.ClearFocusWhenDrawerOpens
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.keepDrawerOnResize
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noFocusWhileDrawerClosed
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
@@ -48,31 +54,36 @@ class DrawerFocusTest {
     private lateinit var drawerState: DrawerState
     private lateinit var drawerScope: CoroutineScope
     private lateinit var focusManager: FocusManager
+    private var screenWidth by mutableStateOf(800.dp)
+    private var screenHeight by mutableStateOf(600.dp)
 
     private val screen = TestScene {
         drawerState = rememberDrawerState(DrawerValue.Closed)
         drawerScope = rememberCoroutineScope()
         focusManager = LocalFocusManager.current
         CompositionLocalProvider(
-            LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
+            LocalAppConfiguration provides AppConfiguration(screenWidth, screenHeight),
             LocalIsSoftKeyboardOpen provides true
         ) {
-            ModalDrawer(
-                drawerState = drawerState,
-                drawerContent = {
-                    Column(Modifier.noFocusWhileDrawerClosed(drawerState)) {
-                        ExplorerContent(app.sharedComponentViewModel.actionBarUiState)
+            Box(Modifier.size(screenWidth, screenHeight)) {
+                ModalDrawer(
+                    modifier = Modifier.keepDrawerOnResize(drawerState),
+                    drawerState = drawerState,
+                    drawerContent = {
+                        Column(Modifier.noFocusWhileDrawerClosed(drawerState)) {
+                            ExplorerContent(app.sharedComponentViewModel.actionBarUiState)
+                        }
                     }
+                ) {
+                    EditorScreen(
+                        editorUiState = app.editorViewModel.editorUiState,
+                        onEditorTextFieldValueChange = { bufferId, textFieldValue ->
+                            sentByTheField += textFieldValue.text
+                            app.editorViewModel.onEditorTextFieldValueChange(bufferId, textFieldValue)
+                        },
+                        onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed
+                    )
                 }
-            ) {
-                EditorScreen(
-                    editorUiState = app.editorViewModel.editorUiState,
-                    onEditorTextFieldValueChange = { bufferId, textFieldValue ->
-                        sentByTheField += textFieldValue.text
-                        app.editorViewModel.onEditorTextFieldValueChange(bufferId, textFieldValue)
-                    },
-                    onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed
-                )
             }
             ClearFocusWhenDrawerOpens(drawerState)
         }
@@ -197,5 +208,63 @@ class DrawerFocusTest {
         app.waitUntil("the drawer is closed") { drawerState.isClosed }
         app.settle()
         assertEquals(null, screen.focusedBounds)
+    }
+
+    // A phone's width more than doubles when turned from portrait (360 dp) to landscape (800 dp).
+    // The closed drawer must stay closed at the new width (-800 px), and the editor keeps its focus
+    @Test
+    fun turningThePhoneFromPortraitToLandscapeKeepsTheDrawerClosedAndTheEditorFocused() = runBlocking {
+        app.ui {
+            screenWidth = 360.dp
+            screenHeight = 600.dp
+        }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        app.waitUntil("the field has the focus in portrait") {
+            screen.focusedFieldSelection == TextRange("alpha text".length)
+        }
+        assertTrue(drawerState.isClosed)
+        assertEquals(DrawerValue.Closed, drawerState.targetValue)
+        assertEquals(-360f, drawerState.offset)
+
+        // Portrait (360 dp) -> landscape (800 dp, more than twice 360 dp)
+        app.ui {
+            screenWidth = 800.dp
+            screenHeight = 360.dp
+        }
+        app.settle()
+        assertTrue(drawerState.isClosed, "turning to landscape opened the drawer")
+        assertEquals(DrawerValue.Closed, drawerState.targetValue)
+        assertEquals(-800f, drawerState.offset)
+        assertEquals(TextRange("alpha text".length), screen.focusedFieldSelection)
+
+        sentByTheField.clear()
+        screen.typeText("!")
+        app.waitUntil("the editor receives the key in landscape") { sentByTheField.contains("alpha text!") }
+
+        // Open in portrait -> still open in landscape
+        app.ui {
+            screenWidth = 360.dp
+            screenHeight = 600.dp
+        }
+        screen.renderFrame()
+        app.ui { drawerScope.launch { drawerState.open() } }
+        screen.renderFrame()
+        screen.clockMillis = 1_000
+        screen.renderFrame()
+        app.waitUntil("the drawer is open in portrait") { drawerState.isOpen && !drawerState.isAnimationRunning }
+        assertEquals(0f, drawerState.offset)
+
+        app.ui {
+            screenWidth = 800.dp
+            screenHeight = 360.dp
+        }
+        screen.renderFrame()
+        assertTrue(drawerState.isOpen)
+        assertEquals(DrawerValue.Open, drawerState.targetValue)
+        assertEquals(0f, drawerState.offset)
     }
 }
