@@ -58,7 +58,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-private val HashMarkSize = 28.dp
+private val HashMarkSize = 50.dp
 
 // The four strokes of branding/hashnotee.svg on its 24x24 grid, ordered in a continuous clockwise loop:
 // top bar (left -> right), right slant (top -> bottom), bottom bar (right -> left), left slant (bottom -> top)
@@ -165,7 +165,7 @@ internal fun DriveExitSyncOverlay(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(end = 24.dp, bottom = 22.dp),
+                .padding(end = 28.dp, bottom = 24.dp),
         )
     }
 }
