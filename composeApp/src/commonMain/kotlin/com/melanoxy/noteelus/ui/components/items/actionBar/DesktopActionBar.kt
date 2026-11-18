@@ -72,23 +72,31 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_padlock
+import noteelus.composeapp.generated.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
 
 @Composable
 fun DesktopActionBar(
     modifier: Modifier,
     actionBarUiState: ActionBarUiState,
+    isMac: Boolean = getPlatform().platformOs == PlatformOs.MAC,
 ) {
 
     // Outside the bar, which Minimal and the pane alone take out: the panel comes back as it was,
     // and the next launch opens it as it was left
     val isToggled by actionBarUiState.isExplorerOpenStateFlow.collectAsState()
-    val isMac = getPlatform().platformOs == PlatformOs.MAC
 
     // Réglages open the panel on themselves, from the gear or from Cmd+,
     val isSettingsOpen by actionBarUiState.isSettingsOpenStateFlow.collectAsState()
@@ -205,20 +213,32 @@ fun DesktopActionBar(
                                 else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
                             })
                     }
-                    // Windows and Linux have no title band of the app's own: the padlock sits beside
-                    // the gear there. The Mac has it beside the pin
+                    // Windows and Linux have no title band of the app's own: the padlock and the
+                    // pin sit beside the gear there. The Mac has them in its band
                     val appLock = currentKoinScope().getOrNull<AppLock>()
-                    if (!isMac && appLock != null && appLock.canLock) {
+                    val userPreferencesRepository = currentKoinScope().getOrNull<UserPreferencesRepository>()
+                    val hasLockHere = !isMac && appLock != null && appLock.canLock
+                    val hasPinHere = !isMac && userPreferencesRepository != null
+                    if (hasLockHere || hasPinHere) {
+                        val scope = rememberCoroutineScope()
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
-                            // The bars' icon button, as the Mac's padlock in its title band
-                            NoteeIconButton(
-                                icon = ActionbarIconPack.Lock,
-                                onClick = appLock::onPadlock,
-                                tooltip = Res.string.lock_padlock,
-                                size = SmallIconSize + 6.dp,
-                                iconSize = SmallIconSize,
-                                tint = MaterialTheme.colorScheme.outline,
-                            )
+                            if (hasLockHere) {
+                                // The bars' icon button, as the Mac's padlock in its title band
+                                NoteeIconButton(
+                                    icon = ActionbarIconPack.Lock,
+                                    onClick = appLock::onPadlock,
+                                    tooltip = Res.string.lock_padlock,
+                                    size = SmallIconSize + 6.dp,
+                                    iconSize = SmallIconSize,
+                                    tint = MaterialTheme.colorScheme.outline,
+                                )
+                            }
+                            if (hasPinHere) {
+                                ExplorerBarPin(
+                                    preferences = userPreferencesRepository,
+                                    onToggle = { scope.launch { userPreferencesRepository.toggleAlwaysOnTop() } },
+                                )
+                            }
                             gear()
                         }
                     } else {
@@ -326,6 +346,25 @@ private val ActionBarButtonSize = 30.dp
 private val ActionBarIconSize = 19.dp
 private val ActionBarCardCorner = 9.dp
 private val ActionBarCardPadding = 4.dp
+
+@Composable
+private fun ExplorerBarPin(
+    preferences: UserPreferencesRepository,
+    onToggle: () -> Unit,
+) {
+    val isAlwaysOnTop by remember(preferences) {
+        preferences.userPreferencesFlow.map { it.noteeIsAlwaysOnTop }
+    }.collectAsState(initial = false)
+    NoteeIconButton(
+        icon = if (isAlwaysOnTop) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
+        onClick = onToggle,
+        tooltip = Res.string.window_always_on_top,
+        size = SmallIconSize + 6.dp,
+        iconSize = SmallIconSize,
+        tint = MaterialTheme.colorScheme.outline,
+        isSelected = isAlwaysOnTop,
+    )
+}
 
 // Modifier.alpha, its value read when the layer is drawn: a layer that clips while it fades
 private fun Modifier.alphaReadWhenDrawn(alpha: () -> Float): Modifier = graphicsLayer {

@@ -10,6 +10,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
@@ -23,6 +27,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -158,5 +166,81 @@ class NoteSaveOnExitTest {
 
         scope.cancel()
         assertTrue(exiting < 3.seconds, "Exiting took $exiting")
+    }
+
+    @Test
+    fun pausingTheAppFlushesDriveAfterSavingTheOpenNote() = runBlocking {
+        var textInDatabaseWhenDriveFlushed: String? = null
+        lateinit var readDatabaseText: suspend () -> String?
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                textInDatabaseWhenDriveFlushed = readDatabaseText()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            readDatabaseText = { app.databaseText(notes[0].id) }
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val lifecycleOwner = TestLifecycleOwner()
+            app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+
+            TestScene {
+                CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                    App(AppConfiguration(800.dp, 600.dp))
+                }
+            }.use {
+                app.settle()
+
+                app.ui {
+                    app.composedEditorField()("typed just before the pause")
+                    lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+                }
+
+                app.waitUntil("Drive flushed with the saved note") {
+                    textInDatabaseWhenDriveFlushed == "typed just before the pause"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun closingTheWindowFlushesDriveBeforeTheAppExits() = runBlocking {
+        var textInDatabaseWhenDriveFlushed: String? = null
+        lateinit var readDatabaseText: suspend () -> String?
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                textInDatabaseWhenDriveFlushed = readDatabaseText()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            readDatabaseText = { app.databaseText(notes[0].id) }
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            var textOnDriveWhenExiting: String? = null
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    textOnDriveWhenExiting = textInDatabaseWhenDriveFlushed
+                }
+            }
+
+            app.ui {
+                app.composedEditorField()("typed just before closing")
+                application.closeWindow(SaveOnExit())
+            }
+
+            assertEquals("typed just before closing", textOnDriveWhenExiting)
+        }
     }
 }

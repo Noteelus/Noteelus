@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -25,6 +26,10 @@ class SaveOnExit(
         val noteeManager = koin?.getOrNull<NoteeManager>()
         if (preferences != null && noteeManager != null) saveLayoutNow(preferences, noteeManager)
     },
+    // What was just edited goes to Drive before the process ends, unless nothing changed here
+    private val driveSync: () -> DriveSync? = {
+        KoinPlatform.getKoinOrNull()?.getOrNull<DriveSync>()
+    },
     // The files of encrypted containers opened for a player or another app: none outlives the run
     private val emptyOpenedCopies: () -> Unit = {
         KoinPlatform.getKoinOrNull()?.getOrNull<ContainerVault>()?.emptyOpenFolders()
@@ -32,8 +37,9 @@ class SaveOnExit(
 ) {
 
     private val saved = lazy {
-        noteEditorSession()?.let { saveOpenNote(it) }
+        val noteSaved = noteEditorSession()?.let { saveOpenNote(it) } != false
         saveLayout()
+        if (noteSaved) driveSync()?.let { syncDriveNow(it) }
         runCatching { emptyOpenedCopies() }
     }
 
@@ -41,6 +47,14 @@ class SaveOnExit(
 
     fun save() {
         saved.value
+    }
+}
+
+fun syncDriveNow(driveSync: DriveSync) {
+    runBlocking {
+        withTimeoutOrNull(DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS) {
+            driveSync.flush()
+        }
     }
 }
 
@@ -54,3 +68,4 @@ fun saveLayoutNow(preferences: UserPreferencesRepository, noteeManager: NoteeMan
 }
 
 private const val LAYOUT_SAVE_TIMEOUT_MILLIS = 1_000L
+private const val DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS = 5_000L

@@ -40,9 +40,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
+import com.melanoxy.noteelus.ui.window.ReopenFromTheMacDock
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
-import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
 import com.melanoxy.noteelus.ui.window.KeepTheWindow
 import com.melanoxy.noteelus.ui.window.setMinimumSizeKeepingTheSize
 import com.melanoxy.noteelus.ui.window.placeOnScreens
@@ -191,7 +191,7 @@ fun main(args: Array<String>) {
             title = "Noteelus",
             icon = windowIcon,
             state = windowState,
-            alwaysOnTop = alwaysOnTop,
+            alwaysOnTop = alwaysOnTop && !windowState.isMinimized,
             onPreviewKeyEvent = { event ->
                 takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) ||
                     com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.data.services.NoteeManager>())
@@ -220,6 +220,7 @@ fun main(args: Array<String>) {
                 // The app draws under the Mac's title bar, which keeps its three buttons, and the pin
                 // sits at its right end. In full screen macOS hides the bar, and the band goes too
                 remember { window.drawUnderTheMacTitleBar() }
+                ReopenFromTheMacDock(window, windowState, alwaysOnTop)
                 val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
                 val headerController = remember {
                     PaneNoteHeaderController(
