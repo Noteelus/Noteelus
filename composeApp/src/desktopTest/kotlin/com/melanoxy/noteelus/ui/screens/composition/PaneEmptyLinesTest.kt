@@ -112,7 +112,7 @@ class PaneEmptyLinesTest {
         openNote("\n\n\nBas\n\n\n\n")
         drawn("Bas")
         assertEquals(3f * line, boundsOf("Bas").top - top)
-        assertEquals(3, app.renderedItems.count { it.isAnEmptyLine })
+        assertEquals(6, app.renderedItems.count { it.isAnEmptyLine })
     }
 
     // A list typed on the line right under a section's opener is a list, and the blank lines the
@@ -362,7 +362,7 @@ class PaneEmptyLinesTest {
             val bounds = boundsOf("b")
             scene.clickAt(bounds.right - 2, bounds.center.y)
             app.waitUntil("« b » has the caret") { scene.renderFrame(); field == "b" }
-            scene.pressKey(Key.A, withCommandKey = true)
+            scene.pressKey(Key.DirectionLeft, withShift = true)
             scene.renderFrame()
             scene.pressKey(Key.Backspace)
             app.waitForEditorText(emptied)

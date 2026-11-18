@@ -949,7 +949,7 @@ class ConformanceTest {
         shows(240, "# A\n\nB", "H1[A]", "P[B]")
         shows(240, "# A\n\n\nB", "H1[A]", "E", "P[B]")
         shows(240, "# A\n" + "\n".repeat(12) + "B", "H1[A]", *eleven, "P[B]")
-        shows(241, "\n\nA\n\n\n", "E", "E", "P[A]")
+        shows(241, "\n\nA\n\n\n", "E", "E", "P[A]", "E", "E")
         shows(242, ":::details[S]{open}\n\n\nA\n\n\n:::", "Details(open 'S')[E · P[A] · E]")
         shows(243, "- a\n\n- b", "List[0:- a]", "List[0:- b]")
         shows(243, "- a\n\n\n- b", "List[0:- a]", "E", "List[0:- b]")

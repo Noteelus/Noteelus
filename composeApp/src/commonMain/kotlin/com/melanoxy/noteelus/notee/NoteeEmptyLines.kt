@@ -17,15 +17,13 @@ fun noteeLineStartsIn(text: String, blank: NoteeBlock.Blank): List<Int> {
     return starts
 }
 
-// The lines of a run that show as empty lines, by where they start. Between two blocks the first
-// line is the usual gap and each further one shows. At the very start of the note each one shows,
-// since no block is above them; at its very end none does, but for the lines the pane's keys are
-// typing there (docs/design/pane-enter.md): those down to typedUntil show while the caret is on
-// them, as they will once a text is typed under them. A container's opener and closer count as
-// blocks, so that the blank lines the toolbar writes inside a section show as the usual gap
+// The lines of a run that show as empty lines, by where they start. Between two blocks, and after
+// the last block, the first line is the usual gap and each further one shows. At the very start of
+// the note each one shows, since no block is above them (or all but the trailing EOF position when
+// the note holds only blank lines). A container's opener and closer count as blocks, so that the
+// blank lines the toolbar writes inside a section show as the usual gap
 fun noteeShownEmptyLines(lineStarts: List<Int>, isFirst: Boolean, isLast: Boolean, isInTheNote: Boolean, typedUntil: Int? = null): List<Int> = when {
-    isInTheNote && isLast && isFirst && typedUntil != null -> lineStarts.filter { it <= typedUntil }
-    isInTheNote && isLast -> if (typedUntil == null) emptyList() else lineStarts.drop(1).filter { it <= typedUntil }
+    isInTheNote && isFirst && isLast -> lineStarts.dropLast(1)
     isInTheNote && isFirst -> lineStarts
     else -> lineStarts.drop(1)
 }
@@ -87,13 +85,18 @@ fun noteeParagraphOnAnEmptyLine(note: String, at: Int, source: String): Pair<Not
 fun noteeEmptyLineAdded(note: String, at: Int): NoteeEdit = NoteeEdit(at, at, noteeLineEndOf(note))
 
 // Backspace on the empty line at at: the line goes, with the line end before it, or after it for
-// the first line of the note. The spaces it may hold go with it
+// the first line of the note. Under the last block, when the sole empty line opened there goes back
+// into the block above, the blank line gap opened with it goes too. The spaces it may hold go with it
 fun noteeEmptyLineRemoved(note: String, at: Int): NoteeEdit? {
     var end = at
     while (!isNoteeLineEnd(note, end)) end++
     if (at > noteeFirstLineStart(note)) {
         val start = at - if (at >= 2 && note.startsWith("\r\n", at - 2)) 2 else 1
-        return NoteeEdit(start, end, "")
+        val afterEnd = if (end < note.length) end + if (note.startsWith("\r\n", end)) 2 else 1 else end
+        val blankStart = noteeEndBlankStart(note)
+        val firstBlankLine = blankStart + if (note.startsWith("\r\n", blankStart)) 2 else 1
+        val to = if (blankStart > noteeFirstLineStart(note) && start == firstBlankLine && afterEnd == note.length) afterEnd else end
+        return NoteeEdit(start, to, "")
     }
     if (end >= note.length) return null
     return NoteeEdit(at, end + if (note.startsWith("\r\n", end)) 2 else 1, "")

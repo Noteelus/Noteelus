@@ -53,9 +53,7 @@ import com.melanoxy.noteelus.notee.isNoteeEmptyLineAt
 import com.melanoxy.noteelus.notee.noteeEmptyLineAdded
 import com.melanoxy.noteelus.notee.noteeEndBlankLines
 import com.melanoxy.noteelus.notee.noteeEndBlankStart
-import com.melanoxy.noteelus.notee.noteeEndTrimmed
 import com.melanoxy.noteelus.notee.noteeLineEndCount
-import com.melanoxy.noteelus.notee.noteeShowsTheSame
 import com.melanoxy.noteelus.notee.noteeEmptyLineRemoved
 import com.melanoxy.noteelus.notee.noteeLineStartsIn
 import com.melanoxy.noteelus.notee.noteeShownEmptyLines
@@ -2405,7 +2403,6 @@ class CompositionViewModel(
         fun isThere(key: String?) = key != null && (key in typing.keys || key in endLineKeys)
         if (isThere(paneFocusedKey) || isThere(pendingFocus?.key)) return
         endTyping = null
-        noteEditorSession.tidy(typing.bufferId, typing.stepsBefore, tidy = { noteeEndTrimmed(it, typing.tailBefore) }, showsTheSame = ::noteeShowsTheSame)
         paragraphPinChanges.update { it + 1 }
     }
 
