@@ -17,6 +17,7 @@
   - Never run `./gradlew :composeApp:run` for the user's app.
   - Install the signed release bundle ONLY into `/Applications/Noteelus.app`.
   - Remove temporary `.app` bundles (`composeApp/build/compose/binaries/main-release/app/Noteelus.app` and `dist/app/Noteelus.app`) after copying to `/Applications/Noteelus.app` so macOS Spotlight never indexes multiple `Noteelus.app` icons.
+- **Always copy `local.properties` into worktrees before building:** `local.properties` (which holds `DRIVE_CLIENT_SECRET`) is gitignored; when building a release inside a temporary git worktree, always copy `/Users/maguillaud/Documents/AndroidStudioProjects/Noteelus/local.properties` into the worktree root first and verify `tools/self-test.sh` outputs `Drive sign-in parts: set up in this build` (never `NOT set up in this build`).
 
 ## 3. Data Safety & Codebase Invariants
 - **Never wipe user notes (schema v10+):** Preserve existing notes, containers, and files across updates via explicit forward Room `Migration`s in `buildNoteeDatabase` — never add v10+ to `fallbackToDestructiveMigrationFrom`. Use `DeviceSettings` for device-local UI preferences that do not need a DB schema change.
