@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.ui.components.items.drive
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -35,10 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -49,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
@@ -56,13 +54,24 @@ import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_message
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
-private val SpinnerSize = 22.dp
-private val SpinnerStroke = 2.2.dp
+private val HashMarkSize = 28.dp
+
+// The four strokes of branding/hashnotee.svg on its 24x24 grid, ordered in a continuous clockwise loop:
+// top bar (left -> right), right slant (top -> bottom), bottom bar (right -> left), left slant (bottom -> top)
+private val HASH_BARS = arrayOf(
+    floatArrayOf(5f, 9f, 19f, 9f),
+    floatArrayOf(17f, 4f, 13f, 20f),
+    floatArrayOf(19f, 15f, 5f, 15f),
+    floatArrayOf(7f, 20f, 11f, 4f),
+)
 
 // Minimalist full-window veil shown when closing waits on Google Drive: whitens in the light theme,
-// darkens in a dark theme, with the explanation and action centered and a discrete sync spinner in
-// the bottom-right corner
+// darkens in a dark theme, with the explanation and action centered and Noteelus's '#' mark
+// animating discretely in the bottom-right corner
 @Composable
 fun DriveExitSyncDialog(
     onQuitNow: () -> Unit,
@@ -149,62 +158,130 @@ internal fun DriveExitSyncOverlay(
             }
         }
 
-        CornerSyncSpinner(
+        CornerHashMark(
             accent = colors.accent,
             isDark = colors.isDark,
             masterAlpha = enterAlpha,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(end = 26.dp, bottom = 24.dp),
+                .padding(end = 24.dp, bottom = 22.dp),
         )
     }
 }
 
 @Composable
-private fun CornerSyncSpinner(
+private fun CornerHashMark(
     accent: Color,
     isDark: Boolean,
     masterAlpha: Float,
     modifier: Modifier = Modifier,
 ) {
     val infinite = rememberInfiniteTransition()
-    val rotation by infinite.animateFloat(
+    val phase by infinite.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_050, easing = LinearEasing)),
+        targetValue = HASH_BARS.size.toFloat(),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_500, easing = LinearEasing)),
     )
-    val sweep by infinite.animateFloat(
-        initialValue = 65f,
-        targetValue = 235f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 850, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-    )
-    val trackAlpha = (if (isDark) 0.24f else 0.20f) * masterAlpha
+    val baseAlpha = (if (isDark) 0.24f else 0.20f) * masterAlpha
+    val shadowScale = if (isDark) 0.52f else 0.42f
 
-    Canvas(modifier.size(SpinnerSize)) {
-        val strokePx = SpinnerStroke.toPx()
-        val diameter = (size.minDimension - strokePx).coerceAtLeast(1f)
-        val topLeft = Offset((size.width - diameter) * 0.5f, (size.height - diameter) * 0.5f)
-        val arcSize = Size(diameter, diameter)
-        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+    Canvas(modifier.size(HashMarkSize)) {
+        val unit = size.minDimension / 24f
+        val strokePx = 2.4f * unit
+        val shadowOffset = Offset(1.1f * unit, 1.2f * unit)
+        val count = HASH_BARS.size.toFloat()
 
-        drawArc(
-            color = accent.copy(alpha = trackAlpha.coerceIn(0f, 1f)),
-            startAngle = 0f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = stroke,
-        )
-        drawArc(
-            color = accent.copy(alpha = masterAlpha.coerceIn(0f, 1f)),
-            startAngle = rotation - 90f,
-            sweepAngle = sweep,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = stroke,
-        )
+        // Resting '#' silhouette so the mark stays recognizable throughout the cycle
+        for (bar in HASH_BARS) {
+            drawLine(
+                color = accent.copy(alpha = baseAlpha.coerceIn(0f, 1f)),
+                start = Offset(bar[0] * unit, bar[1] * unit),
+                end = Offset(bar[2] * unit, bar[3] * unit),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        // Sequential trace wave with Noteelus's blue offset shadow underneath the active strokes
+        val window = 0.95f
+        for (index in HASH_BARS.indices) {
+            var delta = (phase - index.toFloat()) % count
+            if (delta > count * 0.5f) delta -= count
+            if (delta < -count * 0.5f) delta += count
+            if (abs(delta) >= window) continue
+
+            val u = delta / window // -1f .. +1f
+            val tStart: Float
+            val tEnd: Float
+            if (u <= 0f) {
+                tStart = 0f
+                tEnd = smoothStep(1f + u)
+            } else {
+                tStart = smoothStep(u)
+                tEnd = 1f
+            }
+            if (tEnd - tStart <= 0.01f) continue
+
+            val envelope = sin(((u + 1f) * 0.5f) * PI).toFloat().coerceIn(0f, 1f)
+            val segAlpha = (envelope * masterAlpha).coerceIn(0f, 1f)
+            val bar = HASH_BARS[index]
+            val x0 = bar[0] * unit
+            val y0 = bar[1] * unit
+            val dx = (bar[2] - bar[0]) * unit
+            val dy = (bar[3] - bar[1]) * unit
+            val start = Offset(x0 + dx * tStart, y0 + dy * tStart)
+            val end = Offset(x0 + dx * tEnd, y0 + dy * tEnd)
+
+            drawLine(
+                color = ElectricBlueColor.copy(alpha = (segAlpha * shadowScale).coerceIn(0f, 1f)),
+                start = start + shadowOffset,
+                end = end + shadowOffset,
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        for (index in HASH_BARS.indices) {
+            var delta = (phase - index.toFloat()) % count
+            if (delta > count * 0.5f) delta -= count
+            if (delta < -count * 0.5f) delta += count
+            if (abs(delta) >= window) continue
+
+            val u = delta / window
+            val tStart: Float
+            val tEnd: Float
+            if (u <= 0f) {
+                tStart = 0f
+                tEnd = smoothStep(1f + u)
+            } else {
+                tStart = smoothStep(u)
+                tEnd = 1f
+            }
+            if (tEnd - tStart <= 0.01f) continue
+
+            val envelope = sin(((u + 1f) * 0.5f) * PI).toFloat().coerceIn(0f, 1f)
+            val segAlpha = (envelope * masterAlpha).coerceIn(0f, 1f)
+            val bar = HASH_BARS[index]
+            val x0 = bar[0] * unit
+            val y0 = bar[1] * unit
+            val dx = (bar[2] - bar[0]) * unit
+            val dy = (bar[3] - bar[1]) * unit
+            val start = Offset(x0 + dx * tStart, y0 + dy * tStart)
+            val end = Offset(x0 + dx * tEnd, y0 + dy * tEnd)
+
+            drawLine(
+                color = accent.copy(alpha = segAlpha),
+                start = start,
+                end = end,
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
+        }
     }
+}
+
+private fun smoothStep(x: Float): Float {
+    val c = x.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
 }
