@@ -5,9 +5,18 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
+import kotlin.concurrent.Volatile
 
 // The open note on the way out, then the window's layout. The red button saves before the window
 // goes. Cmd+Q and the Dock's Quit end the JVM with System.exit, a kill with SIGTERM: they skip the
@@ -36,14 +45,85 @@ class SaveOnExit(
     },
 ) {
 
-    private val saved = lazy {
+    internal var dialogDelayMillis: Long = EXIT_SYNC_DIALOG_DELAY_MILLIS
+    private val waitingForDrive = MutableStateFlow(false)
+    val isWaitingForDrive: StateFlow<Boolean> = waitingForDrive.asStateFlow()
+
+    @Volatile
+    private var finished = false
+    @Volatile
+    private var closingWindow = false
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val localSaved = lazy {
         val noteSaved = noteEditorSession()?.let { saveOpenNote(it) } != false
         saveLayout()
-        if (noteSaved) driveSync()?.let { syncDriveNow(it) }
+        noteSaved
+    }
+
+    private val emptied = lazy {
         runCatching { emptyOpenedCopies() }
     }
 
+    private val saved = lazy {
+        val noteSaved = localSaved.value
+        if (noteSaved && !finished) driveSync()?.let { syncDriveNow(it) }
+        finish()
+    }
+
     val shutdownHook = Thread { save() }
+
+    // Called when the window closes or Cmd+Q is pressed. If Drive finishes within dialogDelayMillis
+    // (or has nothing to send), exits at once; otherwise shows the dialog while Drive finishes in
+    // the background
+    fun closeWindow(exitApplication: () -> Unit) {
+        if (closingWindow) return
+        closingWindow = true
+        val noteSaved = localSaved.value
+        val sync = if (noteSaved && !finished) driveSync() else null
+        if (sync == null) {
+            finish()
+            exitApplication()
+            return
+        }
+        val flushJob = scope.async {
+            withTimeoutOrNull(DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS) {
+                sync.flush()
+            }
+        }
+        val finishedFast = runBlocking {
+            withTimeoutOrNull(dialogDelayMillis) {
+                flushJob.await()
+                true
+            } != null
+        }
+        if (finishedFast) {
+            finish()
+            exitApplication()
+        } else {
+            waitingForDrive.value = true
+            scope.launch {
+                flushJob.await()
+                if (!finished) {
+                    finish()
+                    exitApplication()
+                }
+            }
+        }
+    }
+
+    // « Quitter sans attendre »: the open note is saved on this device already, the app exits now
+    fun quitWithoutWaiting(exitApplication: () -> Unit) {
+        if (finished) return
+        finish()
+        exitApplication()
+    }
+
+    private fun finish() {
+        finished = true
+        waitingForDrive.value = false
+        emptied.value
+    }
 
     fun save() {
         saved.value
@@ -69,3 +149,4 @@ fun saveLayoutNow(preferences: UserPreferencesRepository, noteeManager: NoteeMan
 
 private const val LAYOUT_SAVE_TIMEOUT_MILLIS = 1_000L
 private const val DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS = 5_000L
+internal const val EXIT_SYNC_DIALOG_DELAY_MILLIS = 150L

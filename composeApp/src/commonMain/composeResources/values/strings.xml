@@ -934,4 +934,7 @@
     <string name="drive_quota_used_no_limit">%1$s used</string>
     <string name="drive_quota_noteelus">Noteelus · %1$s</string>
     <string name="drive_quota_other">Other · %1$s</string>
+    <string name="drive_exit_sync_title">Syncing with Google Drive…</string>
+    <string name="drive_exit_sync_message">Sending your latest changes before closing. Your notes are already saved on this device.</string>
+    <string name="drive_exit_quit_now">Quit without waiting</string>
 </resources>

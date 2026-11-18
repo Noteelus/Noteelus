@@ -147,12 +147,22 @@ fun main(args: Array<String>) {
         val appearance by remember { koin.get<UserPreferencesRepository>().userPreferencesFlow }
             .collectAsState(initial = UserPreferencesEntity())
 
-        // The Mac's app menu gets « Réglages… » with Cmd+, as every Mac app does
+        // The Mac's app menu gets « Réglages… » with Cmd+, as every Mac app does, and Cmd+Q goes
+        // through closeWindow so the Drive sync dialog can show while recent edits go up
         LaunchedEffect(Unit) {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
-                // Locked, Cmd+, does nothing: Réglages would open behind the lock and show once it lifts
-                Desktop.getDesktop().setPreferencesHandler {
-                    requestSettingsUnlessLocked(koin.getOrNull<AppLock>(), koin.get<NoteeManager>())
+            if (Desktop.isDesktopSupported()) {
+                val desktop = Desktop.getDesktop()
+                if (desktop.isSupported(Desktop.Action.APP_PREFERENCES)) {
+                    // Locked, Cmd+, does nothing: Réglages would open behind the lock and show once it lifts
+                    desktop.setPreferencesHandler {
+                        requestSettingsUnlessLocked(koin.getOrNull<AppLock>(), koin.get<NoteeManager>())
+                    }
+                }
+                if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
+                    desktop.setQuitHandler { _, response ->
+                        response.cancelQuit()
+                        closeWindow(saveOnExit)
+                    }
                 }
             }
         }
@@ -202,6 +212,7 @@ fun main(args: Array<String>) {
             remember { setMinimumSizeKeepingTheSize(window, windowState) }
             KeepTheWindow(windowState, noteeManager)
             val scope = rememberCoroutineScope()
+            val isWaitingForDriveOnExit by saveOnExit.isWaitingForDrive.collectAsState()
             // Compose's own right-click menus take the app's look and language
             val app = @Composable {
                 ProvideNoteeContextMenus {
@@ -211,7 +222,10 @@ fun main(args: Array<String>) {
                             screenWidthInDp = 800.dp,
                             screenHeightInDp = 600.dp,
                             platformSettings = FileKitPlatformSettings(this.window),
-                        )
+                        ),
+                        onQuitWithoutWaitingForDrive = if (isWaitingForDriveOnExit) {
+                            { saveOnExit.quitWithoutWaiting(::exitApplication) }
+                        } else null,
                     )
                 }
             }
@@ -286,13 +300,10 @@ fun main(args: Array<String>) {
     }
 }
 
-// The red button. The window waits for the save, which is bounded, then the app exits
+// The red button and Cmd+Q. The window waits briefly for the save and Drive; if Drive takes
+// longer, the dialog shows why and lets the owner quit without waiting
 fun ApplicationScope.closeWindow(saveOnExit: SaveOnExit) {
-    try {
-        saveOnExit.save()
-    } finally {
-        exitApplication()
-    }
+    saveOnExit.closeWindow(::exitApplication)
 }
 
 // todo for now i don't know how to clean the database
