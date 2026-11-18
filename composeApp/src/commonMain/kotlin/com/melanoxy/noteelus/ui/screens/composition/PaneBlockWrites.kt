@@ -39,7 +39,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Pilcrow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.SeparatorHorizontal
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.CollapsedSection
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
@@ -128,7 +128,7 @@ enum class PaneInsertKind(
     Picture(Res.string.composition_insert_picture, ToolbarIconPack.Polaroid),
     File(Res.string.toolbar_join_file, ToolbarIconPack.Paperclip),
     NoteLink(Res.string.toolbar_note_link, ToolbarIconPack.NoteLink),
-    Section(Res.string.toolbar_collapsed_section, ToolbarIconPack.SourceCode, listOf(Res.string.toolbar_word_title)),
+    Section(Res.string.toolbar_collapsed_section, ToolbarIconPack.CollapsedSection, listOf(Res.string.toolbar_word_title)),
     Divider(Res.string.composition_insert_divider, ToolbarIconPack.SeparatorHorizontal);
 
     // Whether the block starts with a text the user types at once: in the pane alone, its caret
