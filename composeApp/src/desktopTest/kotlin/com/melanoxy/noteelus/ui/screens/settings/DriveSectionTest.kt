@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.drive_conflict_choose
+import noteelus.composeapp.generated.resources.drive_conflict_choose_for_all
 import noteelus.composeapp.generated.resources.drive_not_set_up
 import noteelus.composeapp.generated.resources.drive_reconnect
 import noteelus.composeapp.generated.resources.drive_sign_in
@@ -351,6 +352,59 @@ class DriveSectionTest {
             waitUntil("Reconnecter") { scene.texts.any { it.first == reconnectText } }
             scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reconnectText } == true }
             waitUntil("onSignIn called") { signInCalls.get() == 1 }
+        }
+    }
+
+    @Test
+    fun multipleNonMergingConflictsOfferChooseForAll() = runBlocking {
+        val conflict1 = DriveConflict(
+            noteUuid = "uuid1",
+            noteId = 1L,
+            thisDevice = ConflictSide(title = "Note Alpha", text = "hello", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(1000)),
+            drive = ConflictSide(title = "Note Alpha", text = "world", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(2000)),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+        )
+        val conflict2 = DriveConflict(
+            noteUuid = "uuid2",
+            noteId = 2L,
+            thisDevice = ConflictSide(title = "Note Beta", text = "foo", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(3000)),
+            drive = ConflictSide(title = "Note Beta", text = "bar", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(4000)),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+        )
+        val conflict3 = DriveConflict(
+            noteUuid = "uuid3",
+            noteId = 3L,
+            thisDevice = ConflictSide(title = "Note Gamma", text = "x", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(5000)),
+            drive = ConflictSide(title = "Note Gamma", text = "y", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(6000)),
+            driveDeletedForGood = false,
+            mergingByHand = true,
+        )
+        val openedAll = AtomicReference<List<DriveConflict>?>(null)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Off,
+                        conflicts = listOf(conflict1, conflict2, conflict3),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                        onOpenAllConflicts = { openedAll.set(it) },
+                    )
+                )
+            }
+        }.use { scene ->
+            val chooseForAllText = getString(Res.string.drive_conflict_choose_for_all)
+            waitUntil("Choose for all") { scene.texts.any { it.first == chooseForAllText } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == chooseForAllText } == true
+            }
+            waitUntil("onOpenAllConflicts called") { openedAll.get() != null }
+            assertEquals(listOf(conflict1, conflict2), openedAll.get())
         }
     }
 }

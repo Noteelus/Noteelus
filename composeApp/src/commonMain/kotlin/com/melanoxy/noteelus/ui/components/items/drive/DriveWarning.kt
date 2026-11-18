@@ -88,7 +88,7 @@ fun DriveWarning(modifier: Modifier = Modifier, size: Dp = 16.dp, buttonSize: Dp
         problem = driveProblemOf(state, conflicts, keptOut, takenOut.size),
         onClick = {
             val waiting = conflicts.filter { !it.mergingByHand }
-            if (waiting.isNotEmpty()) waiting.forEach { queue.reopen(it.noteUuid) }
+            if (waiting.isNotEmpty()) queue.reopenAll(waiting.map { it.noteUuid })
             else noteeManager?.requestSettingsAtDrive()
         },
         modifier = modifier,

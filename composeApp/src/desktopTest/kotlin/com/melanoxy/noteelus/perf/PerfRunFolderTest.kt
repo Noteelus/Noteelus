@@ -66,7 +66,7 @@ class PerfRunFolderTest {
             val koin = KoinPlatform.getKoin()
             try {
                 assertTrue(runBlocking { DemoContent.createOnFirstLaunch(true, koin.get(), koin.get()) })
-                assertTrue(runBlocking { koin.get<NoteRepository>().getNotesTreeFlow().first().folders.isNotEmpty() })
+                assertTrue(runBlocking { koin.get<NoteRepository>().getNotesTreeFlow().first().containers.isNotEmpty() })
                 assertTrue(databaseFile().exists())
             } finally {
                 runCatching { koin.getOrNull<CoroutineScope>()?.cancel() }

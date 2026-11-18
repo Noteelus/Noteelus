@@ -7,7 +7,6 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
-import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skiko.SkiaLayer

@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
+import noteelus.composeapp.generated.resources.drive_conflict_keep_most_recent
+import noteelus.composeapp.generated.resources.drive_conflict_later
 import noteelus.composeapp.generated.resources.drive_conflict_merge_by_hand
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -33,6 +36,7 @@ class DriveConflictHostTest {
 
     private class FakeSync(val list: MutableStateFlow<List<DriveConflict>>) : DriveSync {
         val resolved = CopyOnWriteArrayList<Pair<String, ConflictChoice>>()
+        val resolvedBatches = CopyOnWriteArrayList<Pair<List<String>, ConflictChoice>>()
         override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
         override val conflicts: Flow<List<DriveConflict>> = list
         override fun start() {}
@@ -40,6 +44,11 @@ class DriveConflictHostTest {
         override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
             resolved += conflict.noteUuid to choice
             list.value = list.value.filter { it.noteUuid != conflict.noteUuid }
+        }
+        override suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
+            resolvedBatches += conflicts.map { it.noteUuid } to choice
+            val ids = conflicts.map { it.noteUuid }.toSet()
+            list.value = list.value.filter { it.noteUuid !in ids }
         }
     }
 
@@ -85,6 +94,56 @@ class DriveConflictHostTest {
             waitUntil("resolve called") { sync.resolved.isNotEmpty() }
             assertEquals(listOf("u1" to ConflictChoice.MergeByHand), sync.resolved.toList())
             waitUntil("the dialog gone") { scene.texts.none { it.first == "Premiere" } }
+        }
+    }
+
+    @Test
+    fun applyToAllResolvesAllPendingNonMergingConflictsInOneBatch() {
+        val sync = FakeSync(
+            MutableStateFlow(
+                listOf(
+                    conflict("u1", "Premiere"),
+                    conflict("u2", "Seconde"),
+                    conflict("u3", "Troisieme"),
+                    conflict("u4", "Fusion", mergingByHand = true),
+                )
+            )
+        )
+        TestScene { NoteeTheme { DriveConflictHost(sync, DriveConflictQueue()) } }.use { scene ->
+            val applyAll = runBlocking { getString(Res.string.drive_conflict_apply_to_all, 3) }
+            val mostRecent = runBlocking { getString(Res.string.drive_conflict_keep_most_recent) }
+            waitUntil("the dialog") { scene.texts.any { it.first == applyAll } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == applyAll } == true
+            }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == mostRecent } == true
+            }
+            waitUntil("resolveAll called") { sync.resolvedBatches.isNotEmpty() }
+            assertEquals(listOf(listOf("u1", "u2", "u3") to ConflictChoice.MostRecent), sync.resolvedBatches.toList())
+            waitUntil("the dialog gone") { scene.texts.none { it.first == "Premiere" } }
+            assertEquals(listOf("u4"), sync.list.value.map { it.noteUuid })
+        }
+    }
+
+    @Test
+    fun applyToAllWithLaterPutsOffAllPendingConflictsAtOnce() {
+        val sync = FakeSync(
+            MutableStateFlow(listOf(conflict("u1", "Premiere"), conflict("u2", "Seconde")))
+        )
+        val queue = DriveConflictQueue()
+        TestScene { NoteeTheme { DriveConflictHost(sync, queue) } }.use { scene ->
+            val applyAll = runBlocking { getString(Res.string.drive_conflict_apply_to_all, 2) }
+            val later = runBlocking { getString(Res.string.drive_conflict_later) }
+            waitUntil("the dialog") { scene.texts.any { it.first == applyAll } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == applyAll } == true
+            }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == later } == true
+            }
+            waitUntil("all put off") { queue.putOff == setOf("u1", "u2") }
+            waitUntil("no dialog left") { scene.texts.none { it.first == "Premiere" || it.first == "Seconde" } }
         }
     }
 }

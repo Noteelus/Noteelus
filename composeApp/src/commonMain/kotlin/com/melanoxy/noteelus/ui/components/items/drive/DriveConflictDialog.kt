@@ -15,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,12 +29,14 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.screens.settings.formatDriveDateTime
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
 import noteelus.composeapp.generated.resources.drive_conflict_changed_at
 import noteelus.composeapp.generated.resources.drive_conflict_deleted_on_drive
 import noteelus.composeapp.generated.resources.drive_conflict_dialog_title
@@ -77,13 +83,27 @@ fun DriveConflictDialog(
     conflict: DriveConflict,
     onChoose: (ConflictChoice) -> Unit,
     onDismiss: () -> Unit,
+    conflictsCount: Int = 1,
+    initialApplyToAll: Boolean = false,
+    onChooseAll: ((ConflictChoice) -> Unit)? = null,
+    onDismissAll: (() -> Unit)? = null,
 ) {
     val (thisDiffering, driveDiffering) = firstDifferingLines(conflict.thisDevice.text, conflict.drive.text, max = 4)
     // A note renamed on both sides may have the same text: then its titles are what differs
     val titlesDiffer = !conflict.driveDeletedForGood && conflict.thisDevice.title != conflict.drive.title
+    val canApplyToAll = conflictsCount > 1 && onChooseAll != null
+    var applyToAll by remember(conflict.noteUuid, canApplyToAll) {
+        mutableStateOf(initialApplyToAll && canApplyToAll)
+    }
+    val choose: (ConflictChoice) -> Unit = { choice ->
+        if (applyToAll && onChooseAll != null) onChooseAll(choice) else onChoose(choice)
+    }
+    val dismiss: () -> Unit = {
+        if (applyToAll && onDismissAll != null) onDismissAll() else onDismiss()
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = dismiss,
         // The app's own dialog (NoteeDialogBox) has these corners and this background
         shape = RoundedCornerShape(CornerShapeInSize),
         containerColor = Notee.colors.dialogBg,
@@ -129,8 +149,20 @@ fun DriveConflictDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (canApplyToAll) {
+                    RoundedCornerCheckbox(
+                        label = stringResource(Res.string.drive_conflict_apply_to_all, conflictsCount),
+                        isChecked = applyToAll,
+                        size = 18f,
+                        checkedColor = Notee.colors.accent,
+                        backgroundColor = Notee.colors.dialogBg,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        onValueChange = { applyToAll = it },
+                    )
+                }
+
                 Button(
-                    onClick = { onChoose(ConflictChoice.MostRecent) },
+                    onClick = { choose(ConflictChoice.MostRecent) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(CornerShapeInSize),
                     colors = ButtonDefaults.buttonColors(
@@ -145,7 +177,7 @@ fun DriveConflictDialog(
                 }
 
                 Button(
-                    onClick = { onChoose(ConflictChoice.ThisDevice) },
+                    onClick = { choose(ConflictChoice.ThisDevice) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(CornerShapeInSize),
                     colors = ButtonDefaults.buttonColors(
@@ -160,7 +192,7 @@ fun DriveConflictDialog(
                 }
 
                 Button(
-                    onClick = { onChoose(ConflictChoice.MergeByHand) },
+                    onClick = { choose(ConflictChoice.MergeByHand) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(CornerShapeInSize),
                     colors = ButtonDefaults.buttonColors(
@@ -175,7 +207,7 @@ fun DriveConflictDialog(
                 }
 
                 TextButton(
-                    onClick = onDismiss,
+                    onClick = dismiss,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(

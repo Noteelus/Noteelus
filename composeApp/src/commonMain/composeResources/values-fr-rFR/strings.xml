@@ -616,6 +616,8 @@
     <string name="drive_conflict_changed_both">Modifiée ici et sur Drive</string>
     <string name="drive_conflict_merging_by_hand">En cours de fusion à la main</string>
     <string name="drive_conflict_choose">Choisir</string>
+    <plurals name="drive_conflicts_count"><item quantity="one">%1$d note en conflit</item><item quantity="other">%1$d notes en conflit</item></plurals>
+    <string name="drive_conflict_choose_for_all">Choisir pour tous</string>
     <string name="drive_untitled">Sans titre</string>
     <string name="drive_state_syncing">Synchronisation…</string>
     <string name="drive_state_synced">Synchronisé à %1$s</string>
@@ -634,6 +636,7 @@
     <string name="drive_conflict_keep_most_recent">Garder la plus récente</string>
     <string name="drive_conflict_keep_this_device">Garder celle de cet appareil</string>
     <string name="drive_conflict_merge_by_hand">Fusionner à la main</string>
+    <string name="drive_conflict_apply_to_all">Appliquer à tous les conflits (%1$d)</string>
     <string name="drive_conflict_later">Plus tard</string>
 <!-- TABLE MENUS AND CONTROLS -->
     <string name="composition_table_row_insert_above">Insérer au-dessus</string>

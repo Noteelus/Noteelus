@@ -1,8 +1,9 @@
 # Noteelus: what is done, what is left
 
-Last updated: 17 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 18 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
+- **Commit and push when finished (owner rule, 18 November):** every completed task or batch must be committed on `main` and pushed to `origin/main` as soon as its checks pass — never leave finished changes uncommitted in the working tree.
 - **App version on every new build (owner rule, 15 November):** increment the app version before every new release or installed build (`packageVersion` in `composeApp/build.gradle.kts`, `versionCode` and `versionName` in `androidApp/build.gradle.kts`, `getAppVersion()` in `AppVersion.desktop.kt`, `AppVersion.android.kt` and `AppVersion.ios.kt`, plus `CFBundleShortVersionString` / `CFBundleVersion` in `iosApp/iosApp/Info.plist`), so installers and installed copies cannot be confused.
 - **Preserve user notes across updates (owner rule, 15 November):** from schema v10 onward, every code, format or schema update must preserve existing user notes, containers and files by migrating/converting them forward (explicit Room `Migration` in `buildNoteeDatabase` and forward data conversion — never wipe with `fallbackToDestructiveMigrationFrom` for v10+). Backward compatibility (downgrades or old app versions reading newer data) is not managed.
 - **Language spec:** `docs/notee1/notee-syntax-v1.md`. The reports of each language milestone are next to it.

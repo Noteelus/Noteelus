@@ -13,7 +13,7 @@ Chaque élément du langage, une fois, sous un titre qui le nomme : le meilleur 
 
 ## Maison
 
-Une recette qui s'adapte au nombre de parts, un menu, des lectures, un budget avec ses graphiques, et une note posée directement dans le conteneur.
+Une recette qui s'adapte au nombre de parts, un menu, des lectures, un budget avec ses graphiques — et « Idées en vrac », posée directement dans le conteneur « Exemples ».
 
 ::note[Tarte aux pommes]{tarte=3c0caee1-352f-49a4-9a84-602d3abd64f6}
 ::note[Menu de la semaine]{menu=287061e5-230e-4bff-bea2-07e61bf36cf5}
@@ -47,4 +47,4 @@ Le suivi d'un projet, avec ses tableaux colorés et ses graphiques, un compte re
 - **Clic droit** (appui long sur un téléphone) sur un bloc du panneau : le déplacer, le modifier dans l'éditeur, le supprimer.
 - **Exporter** une note en image ou en PDF, depuis la barre d'actions.
 
-Pour tout enlever, supprimez les conteneurs « Maison », « Voyages » et « Travail » et le dossier « Démarrer ici » : ils partent dans la Corbeille.
+Pour tout enlever, supprimez le conteneur « Exemples » : toutes ces notes partent dans la Corbeille.

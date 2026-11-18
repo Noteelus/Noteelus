@@ -103,15 +103,11 @@ internal const val DEMO_FOLDER = "files/demo"
 // The containers and folders of the demo keep the same uuid on every device, as its notes do: two
 // devices that each made their demo before meeting on Drive then hold one tree, not two
 private val DEMO_PLACE_UUIDS = mapOf(
-    "Maison" to "d0c801bb-af63-47cb-882f-543d75d62c4b",
-    "Voyages" to "72d7c2ec-1dec-4003-9468-69bc66ee42ae",
-    "Travail" to "12686d51-ec42-448b-8d67-50481187fd4a",
-    "Cuisine" to "51ba4fd7-d8c5-4977-b178-8116e5df648d",
-    "Lectures" to "ef9c22ec-0162-443d-a150-891beac550bf",
-    "Comptes" to "0e59c628-aab8-46b9-92d0-db55071c8399",
-    "Lisbonne, mars 2027" to "5b588db1-7805-40bf-8c5f-933f13fe723a",
-    "Projet Atlas" to "9ee28266-b12b-497b-812e-031a806e7ddb",
+    "Exemples" to "52ae503c-f186-4b45-b2fe-c0c27aea87c6",
     "Démarrer ici" to "58114bca-588b-4760-9ba4-238e3f1622f0",
+    "Maison" to "829041ee-8242-4f6e-a283-731702d23efa",
+    "Voyages" to "94862a4b-edba-47bb-933c-3619f4147040",
+    "Travail" to "103793bc-0b79-4494-9c00-b979877f3fdb",
 )
 
 internal fun demoPlaceUuid(name: String): String = DEMO_PLACE_UUIDS.getValue(name)
@@ -130,52 +126,36 @@ internal val DEMO_WELCOME = DemoNote("bienvenue.md", "Bienvenue", "9d589599-f801
 
 internal val DEMO_CONTAINERS = listOf(
     DemoContainer(
-        name = "Maison", color = ContainerColor.Coral,
+        name = "Exemples", color = ContainerColor.Coral,
         folders = listOf(
-            DemoFolder("Cuisine", listOf(
+            DemoFolder("Démarrer ici", listOf(
+                DEMO_WELCOME,
+                DemoNote("syntaxe.md", "Syntaxe en un coup d'œil", "4bd29b46-b411-4263-820b-efa55a1beced", isFavorite = true),
+            )),
+            DemoFolder("Maison", listOf(
                 DemoNote("tarte-aux-pommes.md", "Tarte aux pommes", "3c0caee1-352f-49a4-9a84-602d3abd64f6"),
                 DemoNote("menu-de-la-semaine.md", "Menu de la semaine", "287061e5-230e-4bff-bea2-07e61bf36cf5"),
-            )),
-            DemoFolder("Lectures", listOf(
                 DemoNote("liste-de-lecture.md", "Liste de lecture", "02b3e3ac-0f09-4ac5-b438-3566fc663d9b"),
                 DemoNote("monte-cristo.md", "Notes sur « Le Comte de Monte-Cristo »", "042ff068-4af2-4364-85aa-ef0882d400e4"),
-            )),
-            DemoFolder("Comptes", listOf(
                 DemoNote("budget-du-mois.md", "Budget du mois", "c436986d-64b8-4c57-91d0-789b124f22ba"),
             )),
-        ),
-        notes = listOf(DemoNote("idees-en-vrac.md", "Idées en vrac", "06726a0b-80de-4719-89f6-a7a0392305ca")),
-    ),
-    DemoContainer(
-        name = "Voyages", color = ContainerColor.Blue,
-        folders = listOf(
-            DemoFolder("Lisbonne, mars 2027", listOf(
+            DemoFolder("Voyages", listOf(
                 DemoNote("lisbonne-programme.md", "Lisbonne : le programme", "5aa42d76-eed1-4a1a-b486-3589d8396fc1", isFavorite = true),
                 DemoNote("lisbonne-valise.md", "La valise", "421f3be8-6db7-4ea1-8da1-b183f9f20180"),
                 DemoNote("lisbonne-budget.md", "Budget du voyage", "86363948-8cea-48f0-9d0b-00a5369324cb"),
             )),
-        ),
-    ),
-    DemoContainer(
-        name = "Travail", color = ContainerColor.Violet,
-        folders = listOf(
-            DemoFolder("Projet Atlas", listOf(
+            DemoFolder("Travail", listOf(
                 DemoNote("atlas-suivi.md", "Projet Atlas : suivi", "e7f2880a-6950-4820-8328-3d3663528768"),
                 DemoNote("atlas-reunion.md", "Réunion du 10 novembre", "555d2965-36c6-4af9-bfca-b686df505346"),
                 DemoNote("atlas-notes-techniques.md", "Notes techniques", "1c917f11-2fdf-4845-a1a0-c1f5bd83020d"),
             )),
         ),
+        notes = listOf(DemoNote("idees-en-vrac.md", "Idées en vrac", "06726a0b-80de-4719-89f6-a7a0392305ca")),
     ),
 )
 
-// Outside every container: a note is never at the root, so the first notes to read are in a folder
-// of their own
-internal val DEMO_ROOT_FOLDERS = listOf(
-    DemoFolder("Démarrer ici", listOf(
-        DEMO_WELCOME,
-        DemoNote("syntaxe.md", "Syntaxe en un coup d'œil", "4bd29b46-b411-4263-820b-efa55a1beced", isFavorite = true),
-    )),
-)
+// Every demo note lives in the single « Exemples » container so the root of the explorer stays uncluttered
+internal val DEMO_ROOT_FOLDERS: List<DemoFolder> = emptyList()
 
 internal val DEMO_NOTES: List<DemoNote> =
     DEMO_CONTAINERS.flatMap { container -> container.folders.flatMap { it.notes } + container.notes } +

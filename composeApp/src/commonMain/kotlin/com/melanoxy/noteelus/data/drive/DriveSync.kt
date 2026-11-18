@@ -102,9 +102,18 @@ interface DriveSync {
     // waits for the first, then syncs again. Does nothing while state is Off
     suspend fun syncNow()
 
+    // Saves the open note and, if anything changed here since the last sync, syncs now without
+    // waiting for the debounce
+    suspend fun flush() {}
+
     // Settles a conflict by the owner's choice, then syncs. MergeByHand writes the merged text in
     // the note, as one step that Annuler takes back
     suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice)
+
+    // Settles several conflicts by one choice in one pass, then syncs once
+    suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
+        conflicts.forEach { resolve(it, choice) }
+    }
 
     // The files the notes use that are on Drive and not here yet, by stored name: coming, or
     // failed. A file arrived leaves the map

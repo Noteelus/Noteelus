@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
 import noteelus.composeapp.generated.resources.drive_conflict_choose
+import noteelus.composeapp.generated.resources.drive_conflict_choose_for_all
 import noteelus.composeapp.generated.resources.drive_conflict_dialog_title
 import noteelus.composeapp.generated.resources.drive_conflict_keep_this_device
 import noteelus.composeapp.generated.resources.drive_conflict_later
@@ -77,6 +79,11 @@ class DriveWiringTest {
         override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
             synchronized(resolved) { resolved += conflict.noteUuid to choice }
             list.value = list.value.filter { it.noteUuid != conflict.noteUuid }
+        }
+        override suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
+            synchronized(resolved) { conflicts.forEach { resolved += it.noteUuid to choice } }
+            val ids = conflicts.map { it.noteUuid }.toSet()
+            list.value = list.value.filter { it.noteUuid !in ids }
         }
     }
 
@@ -164,6 +171,35 @@ class DriveWiringTest {
             list.value = listOf(conflict.copy(drive = conflict.drive.copy(text = "beurre")))
             app.waitUntil("asked again") { scene.shows(title) }
             assertTrue(scene.shows(title))
+        }
+    }
+
+    @Test
+    fun chooseForAllFromSettingsResolvesEveryPutOffConflictInOneChoice() = runBlocking {
+        val conflict2 = conflict.copy(
+            noteUuid = "u2",
+            noteId = 2,
+            thisDevice = conflict.thisDevice.copy(title = "Lecture"),
+            drive = conflict.drive.copy(title = "Lecture", text = "roman"),
+        )
+        val sync = FakeSync(MutableStateFlow(listOf(conflict, conflict2)))
+        val queue = DriveConflictQueue()
+        queue.putOffAll(listOf("u1", "u2"))
+        scene(FakeAuth(DriveAccount.SignedIn("a@b.c")), sync, queue).use { scene ->
+            val chooseForAll = getString(Res.string.drive_conflict_choose_for_all)
+            val title = getString(Res.string.drive_conflict_dialog_title)
+            val applyAll = getString(Res.string.drive_conflict_apply_to_all, 2)
+            app.waitUntil("Choose for all in settings") { scene.shows(chooseForAll) }
+            scene.clickText(chooseForAll)
+
+            app.waitUntil("dialog open with apply-to-all") { scene.shows(title) && scene.shows(applyAll) }
+            scene.clickText(getString(Res.string.drive_conflict_keep_this_device))
+            app.waitUntil("both resolved") { synchronized(sync.resolved) { sync.resolved.size == 2 } }
+            app.waitUntil("dialog closed") { !scene.shows(title) }
+            assertEquals(
+                listOf("u1" to ConflictChoice.ThisDevice, "u2" to ConflictChoice.ThisDevice),
+                synchronized(sync.resolved) { sync.resolved.toList() },
+            )
         }
     }
 
