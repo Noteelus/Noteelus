@@ -226,6 +226,44 @@ internal class DriveSyncEngine(
         dao.restoreFoldersOfLiveNotes(now())
     }
 
+    // Whether a row here differs from its sync row and would be sent by the next sync
+    suspend fun hasChangesToPush(): Boolean {
+        val sealedContainers = (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet()
+        val sealedFolders = (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet() + sealed?.crossings?.crossingFolders.orEmpty()
+        val sealedNotes = (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.crossingNotes.orEmpty()
+
+        val allContainers = dao.allContainers()
+        val containers = allContainers.filter { it.uuid !in sealedContainers }.associateBy { it.uuid }
+        val containerBases = dao.containerSyncRows().filter { it.uuid !in sealedContainers }.associateBy { it.uuid }
+        if (containers.keys != containerBases.keys || containers.any { (uuid, local) -> local.state() != containerBases.getValue(uuid).state() }) {
+            return true
+        }
+
+        val containerUuids = allContainers.associate { it.id to it.uuid }
+        val folders = dao.allFolders().filter { it.uuid !in sealedFolders }.associateBy { it.uuid }
+        val folderBases = dao.folderSyncRows().filter { it.uuid !in sealedFolders }.associateBy { it.uuid }
+        if (folders.keys != folderBases.keys || folders.any { (uuid, local) ->
+                val base = folderBases.getValue(uuid)
+                base.name == FOLDER_SYNC_UNKNOWN_BASE ||
+                    FolderState(local.name, local.deletedAt != null, local.containerId?.let { containerUuids[it] }) != FolderState(base.name, base.deleted, base.containerUuid)
+            }) {
+            return true
+        }
+
+        val conflicts = dao.conflicts().associateBy { it.noteUuid }
+        val notes = dao.allNotes().filter { it.uuid !in sealedNotes }.associateBy { it.uuid }
+        val noteBases = dao.noteSyncRows().filter { it.uuid !in sealedNotes }.associateBy { it.uuid }
+        for (uuid in notes.keys + noteBases.keys) {
+            val local = notes[uuid]
+            val conflict = conflicts[uuid]
+            if (conflict != null && !(conflict.mergingByHand && local != null && !hasConflictMarkers(local.content))) continue
+            val base = noteBases[uuid]?.takeIf { it.revision != NOTE_SYNC_UNKNOWN_BASE } ?: return true
+            if (local == null) return true
+            if (local.state() != base.state()) return true
+        }
+        return sealed?.hasChangesToPush() == true
+    }
+
     private fun now(): Long = clock.now().toEpochMilliseconds()
 
     private suspend fun root(): String {

@@ -627,6 +627,36 @@ class DriveSyncTest {
     }
 
     @Test
+    fun flushSendsAnEditAtOnceWithoutWaitingForTheDebounceAndSkipsWhenNothingChanged() = runBlocking {
+        val c = SyncDevice(drive, afterAnEdit = 60_000.milliseconds, filesAfterNotes = true).also { devices += it }
+        val folder = c.folder("Work")
+        val note = c.note(folder, "Plan", "first")
+        c.sync.start()
+        waitFor("the first sync") { c.sync.state.value is DriveSyncState.Synced }
+        c.sync.flush()
+
+        // Nothing changed since the last sync: flush does not call Drive
+        val requestsBefore = drive.requests.size
+        c.sync.flush()
+        assertEquals(requestsBefore, drive.requests.size)
+
+        // Typed in the open note, before the autosave and the 60 s debounce: flush saves and sends it
+        val picture = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+        c.session.openNote(note)
+        val bufferId = c.session.editorStateFlow.value.bufferId
+        c.file(picture, byteArrayOf(1, 2, 3))
+        c.session.edit(bufferId) { TextFieldValue("edited\n![p]($picture)", TextRange(21)) }
+        c.sync.flush()
+        assertEquals("edited\n![p]($picture)", drive.noteFiles().single().content)
+        assertEquals(1, drive.attachmentFiles().size)
+
+        // Already flushed: a second flush makes no Drive call
+        val requestsAfter = drive.requests.size
+        c.sync.flush()
+        assertEquals(requestsAfter, drive.requests.size)
+    }
+
+    @Test
     fun aDriveThatIsNotSetUpIsOffAndCallsNothing() = runBlocking {
         val auth = UnavailableDriveAuth()
         val requests = mutableListOf<String>()
@@ -840,5 +870,43 @@ class DriveSyncTest {
         drive.beforeAnswer = null
         b.synced()
         assertEquals("from elsewhere", b.note("Plan").content)
+    }
+
+    @Test
+    fun resolveAllSettlesMultipleConflictsAndSyncsOnce() = runBlocking {
+        val folder = a.folder("Work")
+        val a1 = a.note(folder, "One", "start")
+        val a2 = a.note(folder, "Two", "start")
+        a.synced()
+        b.synced()
+
+        val b1 = b.note("One").id
+        val b2 = b.note("Two").id
+        a.edit(a1, "one from A")
+        a.edit(a2, "two from A")
+        b.edit(b1, "one from B")
+        b.edit(b2, "two from B")
+        a.synced()
+        var listingsForOneSync = 0
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path.endsWith("/files")) listingsForOneSync++
+        }
+        b.synced()
+        assertEquals(2, b.conflicts().size)
+
+        var listingsForResolveAll = 0
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path.endsWith("/files")) listingsForResolveAll++
+        }
+        b.sync.resolveAll(b.conflicts(), ConflictChoice.ThisDevice)
+        drive.beforeAnswer = null
+
+        assertTrue(b.conflicts().isEmpty())
+        assertEquals(listingsForOneSync, listingsForResolveAll, "resolveAll should trigger a single sync")
+        assertEquals("one from B", drive.noteFile("One").content)
+        assertEquals("two from B", drive.noteFile("Two").content)
+        a.synced()
+        assertEquals("one from B", a.note("One").content)
+        assertEquals("two from B", a.note("Two").content)
     }
 }

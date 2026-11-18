@@ -264,7 +264,8 @@ class DemoCoverageTest {
     @Test
     fun theTreeHoldsWhatTheOwnerAskedFor() {
         assertTrue(DEMO_NOTES.size in 12..16, "${DEMO_NOTES.size} notes")
-        assertTrue(DEMO_CONTAINERS.size in 2..3, "${DEMO_CONTAINERS.size} containers")
+        assertEquals(1, DEMO_CONTAINERS.size, "${DEMO_CONTAINERS.size} containers")
+        assertTrue(DEMO_ROOT_FOLDERS.isEmpty(), "root folders should be empty")
         val folders = DEMO_CONTAINERS.sumOf { it.folders.size } + DEMO_ROOT_FOLDERS.size
         assertTrue(folders in 4..6, "$folders folders")
         assertTrue(DEMO_CONTAINERS.any { it.notes.isNotEmpty() }, "no note directly in a container")

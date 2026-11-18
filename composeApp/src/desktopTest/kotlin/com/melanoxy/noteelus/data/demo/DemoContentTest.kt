@@ -44,15 +44,15 @@ class DemoContentTest {
 
         val tree = app.noteRepository.getNotesTreeFlow().first()
         assertEquals(
-            listOf("Maison" to ContainerColor.Coral, "Voyages" to ContainerColor.Blue, "Travail" to ContainerColor.Violet),
+            listOf("Exemples" to ContainerColor.Coral),
             tree.containers.map { it.container.name to it.container.color },
         )
         assertEquals(
             DEMO_CONTAINERS.map { container -> container.folders.map { folder -> folder.name to folder.notes.map { it.title } } },
             tree.containers.map { branch -> branch.folders.map { folder -> folder.folder.name to folder.notes.map { it.title } } },
         )
-        assertEquals(listOf(listOf("Idées en vrac"), emptyList(), emptyList()), tree.containers.map { branch -> branch.notes.map { it.title } })
-        assertEquals(listOf("Démarrer ici" to listOf("Bienvenue", "Syntaxe en un coup d'œil")), tree.folders.map { it.folder.name to it.notes.map { note -> note.title } })
+        assertEquals(listOf(listOf("Idées en vrac")), tree.containers.map { branch -> branch.notes.map { it.title } })
+        assertEquals(emptyList(), tree.folders)
 
         // Each note holds its file's text and keeps its uuid, and the favourites are favourites
         tree.allNotes.forEach { note ->
@@ -62,7 +62,7 @@ class DemoContentTest {
             assertTrue(note.content.startsWith("::notee{v=1}\n# ") || note.content.startsWith("# "), "${note.title} starts with « ${note.content.take(30)} »")
         }
         assertEquals(DEMO_NOTES.size, tree.allNotes.size)
-        assertEquals(listOf("Lisbonne : le programme", "Bienvenue", "Syntaxe en un coup d'œil"), app.noteRepository.getFavoriteNotesFlow().first().map { it.title })
+        assertEquals(listOf("Bienvenue", "Syntaxe en un coup d'œil", "Lisbonne : le programme"), app.noteRepository.getFavoriteNotesFlow().first().map { it.title })
 
         // The attachments are in the storage, under the names the notes give them
         DEMO_FILES.forEach { file ->
@@ -100,7 +100,7 @@ class DemoContentTest {
         val tree = app.noteRepository.getNotesTreeFlow().first()
         val containers = tree.containers.associate { it.container.name to it.container.uuid }
         val folders = (tree.containers.flatMap { it.folders } + tree.folders).associate { it.folder.name to it.folder.uuid }
-        assertEquals("d0c801bb-af63-47cb-882f-543d75d62c4b", containers["Maison"])
+        assertEquals("52ae503c-f186-4b45-b2fe-c0c27aea87c6", containers["Exemples"])
         assertEquals("58114bca-588b-4760-9ba4-238e3f1622f0", folders["Démarrer ici"])
         assertEquals((containers + folders).values.toSet().size, containers.size + folders.size, "no uuid twice")
         (containers + folders).forEach { (name, uuid) -> assertEquals(demoPlaceUuid(name), uuid) }
@@ -179,7 +179,7 @@ class DemoContentTest {
         app.apiFetcher.offline += "api.open-meteo.com"
         create()
         val withApis = app.noteRepository.getNotesTreeFlow().first().allNotes.filter { "```api" in it.content }
-        assertEquals(listOf("Lisbonne : le programme", "Syntaxe en un coup d'œil"), withApis.map { it.title })
+        assertEquals(listOf("Syntaxe en un coup d'œil", "Lisbonne : le programme"), withApis.map { it.title })
         withApis.forEach { note ->
             val items = shownCleanly(note.id) { items -> items.refreshApis() }
             val apis = items.everyItem().filterIsInstance<CompositionItem.Api>()

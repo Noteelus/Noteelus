@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
 import noteelus.composeapp.generated.resources.drive_conflict_deleted_on_drive
 import noteelus.composeapp.generated.resources.drive_conflict_dialog_title
 import noteelus.composeapp.generated.resources.drive_conflict_drive
@@ -239,6 +240,95 @@ class DriveConflictDialogTest {
         TestScene { NoteeTheme { DriveConflictDialog(conflict = conflict, onChoose = {}, onDismiss = {}) } }.use { scene ->
             waitUntil("the dialog") { scene.texts.any { it.first == "Courses" } }
             assertTrue(scene.texts.any { it.first == "Liste de courses" }, "Drive's title shows when it differs")
+        }
+    }
+
+    @Test
+    fun applyToAllCheckboxAppearsOnlyWithMultipleConflictsAndRoutesChoices() = runBlocking {
+        val conflict = DriveConflict(
+            noteUuid = "uuid",
+            noteId = 42L,
+            thisDevice = ConflictSide(title = "My Note", text = "hello", inCorbeille = false, changedAt = Instant.parse("2026-03-05T10:20:00Z")),
+            drive = ConflictSide(title = "My Note", text = "world", inCorbeille = false, changedAt = Instant.parse("2026-03-05T10:25:00Z")),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+        )
+        val applyLabel3 = getString(Res.string.drive_conflict_apply_to_all, 3)
+
+        // Single conflict: no apply-to-all checkbox
+        TestScene {
+            NoteeTheme {
+                DriveConflictDialog(
+                    conflict = conflict,
+                    onChoose = {},
+                    onDismiss = {},
+                    conflictsCount = 1,
+                    onChooseAll = {},
+                )
+            }
+        }.use { scene ->
+            waitUntil("dialog") { scene.texts.any { it.first == "My Note" } }
+            assertFalse(scene.texts.any { it.first == applyLabel3 })
+        }
+
+        // Multiple conflicts, unchecked by default: calls onChoose; when checked, calls onChooseAll
+        val singleChoice = AtomicReference<ConflictChoice?>()
+        val allChoice = AtomicReference<ConflictChoice?>()
+        TestScene {
+            NoteeTheme {
+                DriveConflictDialog(
+                    conflict = conflict,
+                    onChoose = { singleChoice.set(it) },
+                    onDismiss = {},
+                    conflictsCount = 3,
+                    onChooseAll = { allChoice.set(it) },
+                )
+            }
+        }.use { scene ->
+            waitUntil("checkbox") { scene.texts.any { it.first == applyLabel3 } }
+            val mostRecentText = getString(Res.string.drive_conflict_keep_most_recent)
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == mostRecentText } == true
+            }
+            waitUntil("single choice called") { singleChoice.get() != null }
+            assertEquals(ConflictChoice.MostRecent, singleChoice.get())
+            assertEquals(null, allChoice.get())
+
+            // Check the box and choose ThisDevice
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == applyLabel3 } == true
+            }
+            val thisDeviceText = getString(Res.string.drive_conflict_keep_this_device)
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == thisDeviceText } == true
+            }
+            waitUntil("all choice called") { allChoice.get() != null }
+            assertEquals(ConflictChoice.ThisDevice, allChoice.get())
+        }
+
+        // Initial applyToAll = true + Later calls onDismissAll
+        val dismissedOne = AtomicBoolean(false)
+        val dismissedAll = AtomicBoolean(false)
+        TestScene {
+            NoteeTheme {
+                DriveConflictDialog(
+                    conflict = conflict,
+                    onChoose = {},
+                    onDismiss = { dismissedOne.set(true) },
+                    conflictsCount = 3,
+                    initialApplyToAll = true,
+                    onChooseAll = {},
+                    onDismissAll = { dismissedAll.set(true) },
+                )
+            }
+        }.use { scene ->
+            waitUntil("checkbox") { scene.texts.any { it.first == applyLabel3 } }
+            val laterText = getString(Res.string.drive_conflict_later)
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == laterText } == true
+            }
+            waitUntil("onDismissAll called") { dismissedAll.get() }
+            assertFalse(dismissedOne.get())
         }
     }
 }

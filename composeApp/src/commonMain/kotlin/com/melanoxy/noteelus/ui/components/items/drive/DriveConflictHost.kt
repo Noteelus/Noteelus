@@ -18,18 +18,35 @@ import kotlinx.coroutines.launch
 class DriveConflictQueue {
     var putOff by mutableStateOf(setOf<String>())
         private set
+    var preferApplyToAll by mutableStateOf(false)
+        private set
 
     fun putOff(noteUuid: String) {
         putOff = putOff + noteUuid
     }
 
+    fun putOffAll(noteUuids: Iterable<String>) {
+        putOff = putOff + noteUuids
+    }
+
     fun reopen(noteUuid: String) {
+        preferApplyToAll = false
         putOff = putOff - noteUuid
+    }
+
+    fun reopenAll(noteUuids: Iterable<String>, applyToAll: Boolean = false) {
+        preferApplyToAll = applyToAll
+        putOff = putOff - noteUuids.toSet()
+    }
+
+    fun consumePreferApplyToAll() {
+        preferApplyToAll = false
     }
 
     // A note settled and in conflict again later is a new question
     fun keepOnly(noteUuids: Set<String>) {
         if (!noteUuids.containsAll(putOff)) putOff = putOff intersect noteUuids
+        if (noteUuids.size <= 1) preferApplyToAll = false
     }
 }
 
@@ -45,14 +62,30 @@ fun DriveConflictHost(driveSync: DriveSync?, queue: DriveConflictQueue) {
     LaunchedEffect(conflicts) { queue.keepOnly(conflicts.map { it.noteUuid }.toSet()) }
 
     // Those merged by hand are in the note already: the owner edits them, nothing to ask
-    val next = conflicts.firstOrNull { !it.mergingByHand && it.noteUuid !in queue.putOff } ?: return
+    val pending = conflicts.filter { !it.mergingByHand && it.noteUuid !in queue.putOff }
+    val next = pending.firstOrNull() ?: return
     DriveConflictDialog(
         conflict = next,
         onChoose = { choice ->
+            queue.consumePreferApplyToAll()
             queue.putOff(next.noteUuid)
             scope.launch { driveSync.resolve(next, choice) }
         },
-        onDismiss = { queue.putOff(next.noteUuid) },
+        onDismiss = {
+            queue.consumePreferApplyToAll()
+            queue.putOff(next.noteUuid)
+        },
+        conflictsCount = pending.size,
+        initialApplyToAll = queue.preferApplyToAll,
+        onChooseAll = { choice ->
+            queue.consumePreferApplyToAll()
+            queue.putOffAll(pending.map { it.noteUuid })
+            scope.launch { driveSync.resolveAll(pending, choice) }
+        },
+        onDismissAll = {
+            queue.consumePreferApplyToAll()
+            queue.putOffAll(pending.map { it.noteUuid })
+        },
     )
 }
 

@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 // The settings of this device. The database never leaves it, so none of them goes to Drive
 interface UserPreferencesRepository {
@@ -23,6 +24,8 @@ interface UserPreferencesRepository {
     // The desktop window's layout, as it was left: the mode with its split, panels and windows
     suspend fun setLayout(mode: LayoutMode, layout: DesktopLayout)
     suspend fun setAlwaysOnTop(alwaysOnTop: Boolean)
+    // Reads the stored value when acting, rather than the one last composed on screen
+    suspend fun toggleAlwaysOnTop() = setAlwaysOnTop(!userPreferencesFlow.first().noteeIsAlwaysOnTop)
     suspend fun setTextScale(scale: Float) // brought into TEXT_SCALE_RANGE, NaN is ignored
     // Réglages version 2
     suspend fun setThemeMode(themeMode: ThemeMode)

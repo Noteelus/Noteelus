@@ -382,6 +382,7 @@ fun SettingsScreen(
                     onSyncNow = { coroutineScope.launch { driveSync?.syncNow() } },
                     onSignOut = { coroutineScope.launch { driveAuth?.signOut() } },
                     onOpenConflict = { conflict -> driveConflictQueue.reopen(conflict.noteUuid) },
+                    onOpenAllConflicts = { list -> driveConflictQueue.reopenAll(list.map { it.noteUuid }, applyToAll = true) },
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },
                     onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
                     keptOutOfDrive = keptOutOfDrive,
@@ -538,8 +539,8 @@ fun SettingsScreen(
                     },
                 )
 
-                // FENÊTRE, the Mac only
-                if (isMac) {
+                // FENÊTRE, desktop
+                if (platformIsDesktop()) {
                     SettingsSectionHeader(stringResource(Res.string.settings_section_window))
                     SettingsCard({
                         SettingsSwitchRow(

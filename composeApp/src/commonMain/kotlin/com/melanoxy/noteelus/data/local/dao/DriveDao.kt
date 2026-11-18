@@ -84,9 +84,9 @@ interface DriveDao {
     // Something a sync would send changed: a note, a folder or a container written, added or
     // removed. Favourites and the order stay on this device and change nothing here
     @Query(
-        "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) FROM note) + " +
-            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) FROM folder) + " +
-            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) FROM container)"
+        "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM note) + " +
+            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM folder) + " +
+            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM container)"
     )
     fun changes(): Flow<Long>
 

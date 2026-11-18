@@ -9,9 +9,11 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,7 +41,7 @@ class DriveSyncService(
     private val auth: DriveAuth,
     drive: DriveClient,
     private val dao: DriveDao,
-    session: NoteEditorSession,
+    private val session: NoteEditorSession,
     private val scope: CoroutineScope, // as long as the app lives
     private val context: CoroutineContext = Dispatchers.Default,
     private val clock: Clock = Clock.System,
@@ -62,11 +65,24 @@ class DriveSyncService(
     settlesAtUnlock: Boolean = true,
 ) : DriveSync {
 
+    private data class ChangeStamp(val plain: Long, val sealed: Long)
+
     private val sealed = if (vault != null && database != null) SealedDrivePass(drive, database, session, vault, clock) else null
     private val sealedDao = database?.sealedDao()
     private val engine = DriveSyncEngine(drive, dao, session, clock, sealed)
     private val oneAtATime = Mutex()
     private var started = false
+    @kotlin.concurrent.Volatile
+    private var syncedStamp: ChangeStamp? = null
+
+    private suspend fun currentStamp(): ChangeStamp =
+        ChangeStamp(dao.changes().first(), vault?.sealedChanges?.value ?: 0L)
+
+    private suspend fun hasUnsyncedChanges(): Boolean {
+        val synced = syncedStamp
+        if (synced != null) return currentStamp() != synced
+        return (vault?.sealedChanges?.value ?: 0L) > 0L || engine.hasChangesToPush()
+    }
 
     // Two encryptions of one container: the names of those this device keeps to itself
     private val keptOut = MutableStateFlow<List<String>>(emptyList())
@@ -225,9 +241,9 @@ class DriveSyncService(
                 }
             }
             launch { auth.account.collect { syncNow() } }
-            launch { dao.changes().drop(1).debounce(afterAnEdit).collect { syncNow() } }
+            launch { dao.changes().drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } }
             // A sealed row's dates stay 0: the vault counts what it seals and writes
-            vault?.let { vault -> launch { vault.sealedChanges.drop(1).debounce(afterAnEdit).collect { syncNow() } } }
+            vault?.let { vault -> launch { vault.sealedChanges.drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } } }
             launch {
                 while (true) {
                     delay(every)
@@ -238,40 +254,67 @@ class DriveSyncService(
     }
 
     override suspend fun syncNow() {
-        withContext(context) {
+        scope.async(context) {
             oneAtATime.withLock {
-                if (isHeld()) return@withLock
-                val account = auth.account.value
-                if (account !is DriveAccount.SignedIn) {
-                    stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
-                    return@withLock
-                }
-                stateFlow.value = DriveSyncState.Syncing
-                stateFlow.value = try {
-                    engine.syncOnce()
-                    readKeptOut()
-                    readTakenOut()
-                    // The pass after this sync looks for every file: the pane may ask again
-                    askedSinceSync.value = emptySet()
-                    files?.notesSynced()
-                    // The notes are synced already: their files go after, out of this lock, so
-                    // that a large one never holds back the next sync of the notes
-                    if (filesAfterNotes) startFiles()
-                    DriveSyncState.Synced(clock.now())
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: DriveException.Offline) {
-                    DriveSyncState.Offline
-                } catch (_: DriveException.Unauthorized) {
-                    DriveSyncState.Error(DriveSyncError.MustReconnect)
-                } catch (refused: DriveException.Http) {
-                    DriveSyncState.Error(if (refused.isRateLimit) DriveSyncError.RateLimited else DriveSyncError.Drive)
-                } catch (unexpected: Exception) {
-                    // Never shown or logged: its message can hold a note's text. The next sync starts over
-                    lastUnexpected = unexpected
-                    DriveSyncState.Error(DriveSyncError.Unexpected)
-                }
+                syncNowLocked()
             }
+        }.await()
+    }
+
+    override suspend fun flush() {
+        scope.async(start = CoroutineStart.UNDISPATCHED) {
+            session.flush()
+            withContext(context) {
+                if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return@withContext
+                if (hasUnsyncedChanges()) {
+                    oneAtATime.withLock {
+                        session.flush()
+                        if (hasUnsyncedChanges()) {
+                            syncNowLocked()
+                        }
+                    }
+                }
+                if (filesAfterNotes) finishFilesPasses()
+            }
+        }.await()
+    }
+
+    private suspend fun syncNowLocked() {
+        if (isHeld()) return
+        val account = auth.account.value
+        if (account !is DriveAccount.SignedIn) {
+            syncedStamp = null
+            stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
+            return
+        }
+        stateFlow.value = DriveSyncState.Syncing
+        stateFlow.value = try {
+            session.flush()
+            val before = currentStamp()
+            engine.syncOnce()
+            val after = currentStamp()
+            syncedStamp = if (after == before || (after.sealed == before.sealed && !engine.hasChangesToPush())) after else null
+            readKeptOut()
+            readTakenOut()
+            // The pass after this sync looks for every file: the pane may ask again
+            askedSinceSync.value = emptySet()
+            files?.notesSynced()
+            // The notes are synced already: their files go after, out of this lock, so
+            // that a large one never holds back the next sync of the notes
+            if (filesAfterNotes) startFiles()
+            DriveSyncState.Synced(clock.now())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: DriveException.Offline) {
+            DriveSyncState.Offline
+        } catch (_: DriveException.Unauthorized) {
+            DriveSyncState.Error(DriveSyncError.MustReconnect)
+        } catch (refused: DriveException.Http) {
+            DriveSyncState.Error(if (refused.isRateLimit) DriveSyncError.RateLimited else DriveSyncError.Drive)
+        } catch (unexpected: Exception) {
+            // Never shown or logged: its message can hold a note's text. The next sync starts over
+            lastUnexpected = unexpected
+            DriveSyncState.Error(DriveSyncError.Unexpected)
         }
     }
 
@@ -288,6 +331,18 @@ class DriveSyncService(
                     }
                 } finally {
                     filesOneAtATime.unlock()
+                }
+            }
+        }
+    }
+
+    private suspend fun finishFilesPasses() {
+        if (files == null) return
+        while (filesAgain || filesOneAtATime.isLocked) {
+            filesOneAtATime.withLock {
+                while (filesAgain) {
+                    filesAgain = false
+                    filesPass()
                 }
             }
         }
@@ -360,9 +415,16 @@ class DriveSyncService(
     }
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
+        resolveAll(listOf(conflict), choice)
+    }
+
+    override suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
+        if (conflicts.isEmpty()) return
         withContext(context) {
             oneAtATime.withLock {
-                if (sealed?.resolve(conflict.noteUuid, choice) != true) engine.resolve(conflict.noteUuid, choice)
+                for (conflict in conflicts) {
+                    if (sealed?.resolve(conflict.noteUuid, choice) != true) engine.resolve(conflict.noteUuid, choice)
+                }
             }
         }
         syncNow()

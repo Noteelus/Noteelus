@@ -36,7 +36,9 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.drive_conflict_changed_both
 import noteelus.composeapp.generated.resources.drive_conflict_choose
+import noteelus.composeapp.generated.resources.drive_conflict_choose_for_all
 import noteelus.composeapp.generated.resources.drive_conflict_merging_by_hand
+import noteelus.composeapp.generated.resources.drive_conflicts_count
 import noteelus.composeapp.generated.resources.drive_encrypted_twice_description
 import noteelus.composeapp.generated.resources.drive_encrypted_twice_title
 import noteelus.composeapp.generated.resources.drive_error_drive
@@ -146,6 +148,7 @@ fun driveSettingsRows(
     // password here (the owner's decision of 14 November), and « Sortir aussi ici… » asks it
     takenOutElsewhere: List<TakenOutElsewhere> = emptyList(),
     onFollowOut: (TakenOutElsewhere) -> Unit = {},
+    onOpenAllConflicts: ((List<DriveConflict>) -> Unit)? = null,
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -266,6 +269,20 @@ fun driveSettingsRows(
     if (account !is DriveAccount.NotSetUp) {
         val nonMerging = conflicts.filter { !it.mergingByHand }
         val merging = conflicts.filter { it.mergingByHand }
+        if (nonMerging.size > 1 && onOpenAllConflicts != null) {
+            rows.add {
+                SettingsRow(
+                    label = pluralStringResource(Res.plurals.drive_conflicts_count, nonMerging.size, nonMerging.size),
+                    trailingGoesUnderWhenNarrow = true,
+                    trailing = {
+                        SettingsAction(
+                            text = stringResource(Res.string.drive_conflict_choose_for_all),
+                            onClick = { onOpenAllConflicts(nonMerging) },
+                        )
+                    },
+                )
+            }
+        }
         for (conflict in (nonMerging + merging)) {
             rows.add {
                 val title = conflict.thisDevice.title.ifBlank { stringResource(Res.string.drive_untitled) }

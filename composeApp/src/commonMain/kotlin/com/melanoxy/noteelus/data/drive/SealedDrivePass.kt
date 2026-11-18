@@ -346,6 +346,44 @@ internal class SealedDrivePass(
         }
     }
 
+    // Whether any encrypted container here has a local change to send to Drive
+    suspend fun hasChangesToPush(): Boolean {
+        if (dao.deleteForGoodRows().isNotEmpty()) return true
+        val keptOut = keptOutOfDrive.value
+        val containers = driveDao.allContainers().associateBy { it.uuid }
+        val containerRows = dao.sealedSyncRowsOfKind(SEALED_CONTAINER).associateBy { it.uuid }
+        if (containerRows.values.any { !it.isOldPlainFile && containers[it.uuid]?.isEncrypted != true }) return true
+        for (container in containers.values) {
+            if (!container.isEncrypted || container.uuid in keptOut) continue
+            val row = containerRows[container.uuid]?.takeIf { !it.isOldPlainFile } ?: return true
+            if (container.name != row.name || container.color.name != row.color || (container.deletedAt != null) != row.deleted) return true
+            val rows = dao.sealedSyncRows(container.uuid).associateBy { it.kind to it.uuid }
+            if (rows.values.any { !it.isOldPlainFile && it.fileId == null }) return true
+            val folders = dao.foldersOfContainer(container.id)
+            val folderUuids = folders.map { it.uuid }.toSet()
+            if (rows.values.any { !it.isOldPlainFile && it.kind == SEALED_FOLDER && it.uuid !in folderUuids }) return true
+            val uuidOfFolder = folders.associate { it.id to it.uuid }
+            if (folders.any { folder ->
+                    val base = rows[SEALED_FOLDER to folder.uuid]
+                    !folder.waitsForSeal && (base == null || base.isOldPlainFile || folderSha(checkNotNull(folder.sealedHead)) != base.bytesSha256 ||
+                        (folder.deletedAt != null) != base.deleted)
+                }) return true
+            val notes = dao.notesOfContainer(container.id)
+            val noteUuids = notes.map { it.uuid }.toSet()
+            if (rows.values.any { !it.isOldPlainFile && it.kind == SEALED_NOTE && it.uuid !in noteUuids }) return true
+            val conflicts = dao.sealedConflicts().filter { it.containerUuid == container.uuid }.associateBy { it.noteUuid }
+            if (notes.any { note ->
+                    if (note.waitsForSeal || note.uuid in conflicts) false
+                    else {
+                        val base = rows[SEALED_NOTE to note.uuid]
+                        base == null || base.isOldPlainFile || note.sha() != base.bytesSha256 ||
+                            note.folderId?.let { uuidOfFolder[it] } != base.parentUuid || (note.deletedAt != null) != base.deleted
+                    }
+                }) return true
+        }
+        return false
+    }
+
     // ---- AFTER THE PLAIN PASS ----
 
     // The files made in this sync, by the plain pass and by this one: on Drive, not in the listing
