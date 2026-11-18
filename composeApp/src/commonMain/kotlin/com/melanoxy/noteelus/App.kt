@@ -43,6 +43,7 @@ import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictHost
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
+import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
@@ -81,6 +82,8 @@ fun App(
     appConfiguration: AppConfiguration,
     // What a Back that nothing in the app takes does instead of closing it: a phone's Home
     onBackAtTheRoot: (() -> Unit)? = null,
+    // Non-null while the desktop window waits on a Drive sync before closing: the action closes now
+    onQuitWithoutWaitingForDrive: (() -> Unit)? = null,
 ) {
 
     CompositionLocalProvider(
@@ -310,6 +313,7 @@ fun App(
             if (appLock != null && !lockState.isLocked) lockState.settingsDialog?.let { LockSettingsDialogHost(appLock, it) }
             // The encrypted containers' dialogs: over the screens, never over the lock
             containerDialogs?.let { ContainerDialogHost(it, appLock?.state) }
+            if (onQuitWithoutWaitingForDrive != null) DriveExitSyncDialog(onQuitNow = onQuitWithoutWaitingForDrive)
 
         }
         } // AppLanguageEnvironment

@@ -1,6 +1,13 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -17,12 +24,23 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeFolderDao
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeNoteDao
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.SaveOnExit
+import com.melanoxy.noteelus.ui.components.items.drive.DriveExitSyncDialog
+import androidx.compose.material3.MaterialTheme
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.utils.getString
+import androidx.compose.ui.Modifier
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,8 +50,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_exit_quit_now
+import noteelus.composeapp.generated.resources.drive_exit_sync_title
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
@@ -242,5 +266,144 @@ class NoteSaveOnExitTest {
 
             assertEquals("typed just before closing", textOnDriveWhenExiting)
         }
+    }
+
+    @Test
+    fun aSlowDriveSyncOnExitShowsTheDialogThenExitsOnceItFinishes() = runBlocking {
+        val finishSync = CompletableDeferred<Unit>()
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                finishSync.await()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply { dialogDelayMillis = 20 }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            val title = getString(Res.string.drive_exit_sync_title)
+
+            TestScene {
+                val waiting by saveOnExit.isWaitingForDrive.collectAsState()
+                App(
+                    appConfiguration = AppConfiguration(800.dp, 600.dp),
+                    onQuitWithoutWaitingForDrive = if (waiting) {
+                        { saveOnExit.quitWithoutWaiting(application::exitApplication) }
+                    } else null,
+                )
+            }.use { scene ->
+                app.settle()
+                app.ui {
+                    app.composedEditorField()("typed just before slow sync")
+                    application.closeWindow(saveOnExit)
+                }
+
+                // The note is saved on this device already, and the dialog explains the wait
+                assertEquals("typed just before slow sync", app.databaseText(notes[0].id))
+                assertFalse(exited.get())
+                app.waitUntil("the exit sync dialog shows") { scene.texts.any { it.first == title } }
+
+                finishSync.complete(Unit)
+                app.waitUntil("the app exits once Drive finishes") { exited.get() }
+            }
+        }
+    }
+
+    @Test
+    fun clickingQuitWithoutWaitingExitsAtOnceWithTheOpenNoteSaved() = runBlocking<Unit> {
+        val finishSync = CompletableDeferred<Unit>()
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                finishSync.await()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply { dialogDelayMillis = 20 }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            val quitNow = getString(Res.string.drive_exit_quit_now)
+
+            TestScene {
+                val waiting by saveOnExit.isWaitingForDrive.collectAsState()
+                App(
+                    appConfiguration = AppConfiguration(800.dp, 600.dp),
+                    onQuitWithoutWaitingForDrive = if (waiting) {
+                        { saveOnExit.quitWithoutWaiting(application::exitApplication) }
+                    } else null,
+                )
+            }.use { scene ->
+                app.settle()
+                app.ui {
+                    app.composedEditorField()("typed before quit now")
+                    application.closeWindow(saveOnExit)
+                }
+
+                app.waitUntil("the Quit without waiting button shows") { scene.texts.any { it.first == quitNow } }
+                scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == quitNow } == true }
+                app.waitUntil("the app exits immediately") { exited.get() }
+                assertEquals("typed before quit now", app.databaseText(notes[0].id))
+
+                // The JVM shutdown hook that runs right after does not wait on Drive again
+                val hookTime = measureTime { saveOnExit.shutdownHook.run() }
+                assertTrue(hookTime < 1.seconds, "Shutdown hook waited $hookTime")
+                finishSync.complete(Unit)
+            }
+        }
+    }
+
+    @Test
+    fun driveExitSyncDialogRendersInLightAndDarkThemes() = runBlocking {
+        val outDir = File("build/reports/drive-exit-preview").apply { mkdirs() }
+        val scale = 2f
+        for ((name, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
+            TestScene(width = (640 * scale).toInt(), height = (400 * scale).toInt(), density = scale) {
+                CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(640.dp, 400.dp)) {
+                    NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            DriveExitSyncDialog(onQuitNow = {})
+                        }
+                    }
+                }
+            }.use { scene ->
+                repeat(4) {
+                    scene.renderFrame()
+                    Thread.sleep(60)
+                    scene.clockMillis += 400
+                }
+                scene.renderFrame()
+                val image = ImageIO.read(ByteArrayInputStream(scene.pngAtTheClock()))
+                val rgb = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
+                rgb.createGraphics().apply {
+                    drawImage(image, 0, 0, null)
+                    dispose()
+                }
+                ImageIO.write(rgb, "png", File(outDir, "drive-exit-sync-$name.png"))
+            }
+        }
+        assertTrue(File(outDir, "drive-exit-sync-light.png").length() > 0)
+        assertTrue(File(outDir, "drive-exit-sync-dark.png").length() > 0)
     }
 }

@@ -929,4 +929,7 @@
     <string name="drive_quota_used_no_limit">%1$s utilisés</string>
     <string name="drive_quota_noteelus">Noteelus · %1$s</string>
     <string name="drive_quota_other">Autres · %1$s</string>
+    <string name="drive_exit_sync_title">Synchronisation avec Google Drive…</string>
+    <string name="drive_exit_sync_message">Envoi de vos dernières modifications avant la fermeture. Vos notes sont déjà enregistrées sur cet appareil.</string>
+    <string name="drive_exit_quit_now">Quitter sans attendre</string>
 </resources>
