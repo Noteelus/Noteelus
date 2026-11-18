@@ -1,6 +1,20 @@
 package com.melanoxy.noteelus.ui.components.items.searchBar
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import kotlinx.coroutines.flow.StateFlow
+
+data class ActiveNoteSearch(
+    val bufferId: Long,
+    val text: String,
+    val searchText: String,
+    val searchOptions: List<SearchOption>,
+    val theme: CodeTheme,
+    val selectedMatch: TextRange?,
+)
 
 data class SearchBarEditorUiState(
     val isSearchBarEditorVisible: StateFlow<Boolean>,
@@ -9,4 +23,7 @@ data class SearchBarEditorUiState(
     val onNavigateToNextOrPreviousFoundItemClicked:(Int) -> Unit,
     val onReplaceClicked:() -> Unit,
     val onReplaceAllClicked:() -> Unit,
-)
+    val onToggleSearchBar: () -> Unit = {},
+) {
+    var activeSearch by mutableStateOf<ActiveNoteSearch?>(null)
+}

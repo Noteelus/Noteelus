@@ -74,6 +74,7 @@ import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxSt
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
+import com.melanoxy.noteelus.ui.components.items.searchBar.ActiveNoteSearch
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOption
@@ -670,6 +671,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onNavigateToNextOrPreviousFoundItemClicked = ::onNavigateToNextOrPreviousFoundItemClicked,
             onReplaceClicked = ::onReplaceSelectedItemFoundClicked,
             onReplaceAllClicked = ::onReplaceAllItemFoundClicked,
+            onToggleSearchBar = ::toggleSearchBarForEditor,
         ),
         editorStateFlow = editorStateFlow,
         editorHintStateFlow = editorHintStateFlow,
@@ -684,7 +686,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
         acceptsFiles = ::acceptsFiles,
         onDropFiles = ::dropFiles,
         onPasteFiles = ::pasteFromClipboard,
-        )
+        ).also { uiState ->
+            noteEditorSession.searchBarEditorUiState = uiState.searchBarEditorUiState
+            viewModelScope.launch {
+                editorStateFlow.map { it.bufferId }.distinctUntilChanged().collect { bufferId ->
+                    if (uiState.searchBarEditorUiState.activeSearch?.bufferId != bufferId) {
+                        uiState.searchBarEditorUiState.activeSearch = null
+                    }
+                }
+            }
+        }
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
 
@@ -964,10 +975,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
         searchOnEditorTextRangeListFoundMutableStateFlow.value =
             highlightAnnotatedResult.matchPositions
         currentFoundItemSelectedIndexMutableStateFlow.value = selectedIndex
+        val selectedMatch = highlightAnnotatedResult.matchPositions.getOrNull(selectedIndex)
         shownSearchResultMutableStateFlow.value = ShownSearchResult(
             bufferId = editorState.bufferId,
             text = editorState.textFieldValue.text,
-            selectedMatch = highlightAnnotatedResult.matchPositions.getOrNull(selectedIndex)
+            selectedMatch = selectedMatch
+        )
+        val query = searchOnEditorStringValueStateFlow.value
+        editorUiState.searchBarEditorUiState.activeSearch = if (query.isBlank()) null else ActiveNoteSearch(
+            bufferId = editorState.bufferId,
+            text = editorState.textFieldValue.text,
+            searchText = query,
+            searchOptions = leadingIconSearchOptionListStateFlow.value,
+            theme = editorTheme,
+            selectedMatch = selectedMatch,
         )
 
         noteEditorSession.setSearchHighlight(
@@ -1122,7 +1143,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val willBeVisible = !isSearchBarForEditorVisibleStateFlow.value
         isSearchBarForEditorVisibleMutableStateFlow.value = willBeVisible
         selectionStartWhenOpened = if (willBeVisible) {
-            editorStateFlow.value.textFieldValue.selection.min
+            paneFocus()?.searchStartOffset() ?: editorStateFlow.value.textFieldValue.selection.min
         } else {
             null
         }
@@ -1232,6 +1253,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 bufferId = bufferId,
                 text = editorState.textFieldValue.text,
                 selectedMatch = matches[index]
+            )
+            val query = searchOnEditorStringValueStateFlow.value
+            editorUiState.searchBarEditorUiState.activeSearch = if (query.isBlank()) null else ActiveNoteSearch(
+                bufferId = bufferId,
+                text = editorState.textFieldValue.text,
+                searchText = query,
+                searchOptions = leadingIconSearchOptionListStateFlow.value,
+                theme = editorTheme,
+                selectedMatch = matches[index],
             )
         }
     }

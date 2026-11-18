@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
 import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
@@ -73,6 +74,9 @@ interface NoteePaneFocus {
 
     // Opens the link field on the selection of that text. A cell of a table has none yet
     fun link() {}
+
+    // Where a search opened with the focus in this text starts in the note
+    fun searchStartOffset(): Int? = null
 }
 
 // The note the lock of a container left, and the editor's buffer right after it
@@ -111,6 +115,9 @@ class NoteEditorSession(
     // The text of the pane that has the focus, null while the editor or nothing has it. Set and read
     // on the main thread, where the focus and the toolbar's clicks are
     var paneFocus: NoteePaneFocus? = null
+
+    // The find and replace bar of the open note, shared by the editor and the rendered pane
+    var searchBarEditorUiState: SearchBarEditorUiState? = null
 
     // Only the text changes outside of this lock. Opening a note, saving and deleting each run
     // to the end, one at a time, so a save can never pass a newer one

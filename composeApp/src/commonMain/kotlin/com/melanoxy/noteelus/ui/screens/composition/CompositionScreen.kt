@@ -4,6 +4,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
@@ -64,8 +65,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
+import com.melanoxy.noteelus.data.local.domain.model.isFindOrReplaceShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
+import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
+import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
+import com.melanoxy.noteelus.ui.theme.SmallPadding
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -154,9 +162,25 @@ fun CompositionScreen(
     // this changes, not for each key
     var isNoteEmpty by remember { mutableStateOf(false) }
     var builtBufferId by remember { mutableStateOf<Long?>(null) }
+    val searchBarEditorUiState = compositionUiState.searchBarEditorUiState()
     LaunchedEffect(compositionUiState.builtTextStateFlow) {
         var previous: Long? = null
         launch { compositionUiState.builtTextStateFlow.collect { isNoteEmpty = it != null && it.text.isEmpty() } }
+        if (searchBarEditorUiState != null) {
+            launch {
+                snapshotFlow { searchBarEditorUiState.activeSearch }.collectLatest { search ->
+                    val match = search?.selectedMatch ?: return@collectLatest
+                    val built = compositionUiState.builtTextStateFlow.first {
+                        it != null && it.bufferId == search.bufferId && it.text == search.text
+                    } ?: return@collectLatest
+                    openDetailsHoldingMatch(compositionUiState.compositionItemListStateFlow.value, built, match.start)
+                    withFrameNanos { }
+                    val items = compositionUiState.compositionItemListStateFlow.value
+                    val sources = PaneSources(built.bufferId, built.text, items.map { built.rangeOf(it.key) })
+                    scrollState.bringMatchIntoPane(sources, match.start)
+                }
+            }
+        }
         // The place a note comes back to, until the list of its own items is on the screen
         var restoring: Pair<Long, KeptScroll.NoteScroll>? = null
 
@@ -244,9 +268,12 @@ fun CompositionScreen(
                 if (event.key == Key.Escape && paneBlocks.drag?.takesEsc == true) {
                     if (event.type == KeyEventType.KeyDown) paneBlocks.cancelByKey()
                     true
+                } else if (!isEditingTopBarTitle && event.isFindOrReplaceShortcut()) {
+                    searchBarEditorUiState?.onToggleSearchBar?.invoke()
+                    true
                 } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
-            .onFocusChanged { paneBlocks.hasFocus = it.hasFocus }
+            .onFocusChanged { paneBlocks.cardHasFocus = it.hasFocus }
             .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
             .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
         shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
@@ -314,6 +341,21 @@ fun CompositionScreen(
         // And over the note, on a line of its own, where he chose it there and on every phone
         PaneBackLine(compositionUiState, isTouch = isTouch)
 
+        val takesFallbackKeys = isStandalonePane || scrollSync == null
+        val isSearchBarVisible = if (takesFallbackKeys && searchBarEditorUiState != null) {
+            val visible by searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
+            AnimatedVisibility(visible) {
+                SearchBarEditor(
+                    modifier = Modifier.padding(SmallPadding),
+                    searchBarEditorUiState = searchBarEditorUiState,
+                    takesTheFocus = isOpenedByTheUser(),
+                )
+            }
+            visible
+        } else {
+            false
+        }
+
         /*Box(
             modifier = Modifier.fillMaxSize().weight(1f),
             contentAlignment = Alignment.TopEnd
@@ -330,7 +372,6 @@ fun CompositionScreen(
         paneBlocks.onMovePiece = compositionUiState.onMovePiece
         paneBlocks.builtText = compositionUiState.paneBuiltText
         paneBlocks.menus = itemMenuState
-        PaneDragFocus(paneBlocks)
         paneBlocks.onInsert = compositionUiState.onInsertBlock
         PaneInsertLabelsReader(paneBlocks)
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
@@ -343,6 +384,12 @@ fun CompositionScreen(
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
         var isAutoEndParagraph by remember { mutableStateOf(false) }
         val activeBufferId = compositionItems.firstOrNull()?.key?.substringBefore(':')?.toLongOrNull() ?: builtBufferId
+        PaneDragFocus(
+            blocks = paneBlocks,
+            takesFallbackKeys = takesFallbackKeys,
+            fallbackBufferId = activeBufferId.takeIf { takesFallbackKeys },
+            isSearchBarVisible = isSearchBarVisible,
+        )
         // The one opened next to a picture, the same way, beside it
         val placed by compositionUiState.placedParagraphStateFlow.collectAsStateWithLifecycle()
         val withPlaced = withPlacedParagraph(compositionItems, placed)
@@ -441,6 +488,7 @@ fun CompositionScreen(
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
             LocalNoteeLargeViewer provides largeViewer,
+            LocalPaneSearch provides searchBarEditorUiState,
             // What the pictures' controls read, in a note that can change as in one that cannot
             LocalPaneIsTouch provides isTouch,
         ) {
@@ -898,6 +946,23 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
         }
     }
     return into
+}
+
+// Opens any closed :::details section that holds offset so a search match inside it can be seen
+private fun openDetailsHoldingMatch(items: List<CompositionItem>, built: PaneBuiltText, offset: Int) {
+    items.forEach { item ->
+        when (item) {
+            is CompositionItem.Details -> {
+                val range = built.itemRangeOf(item.key)
+                if (range != null && offset in range) {
+                    if (!item.isOpen) item.onOpenChange(true)
+                    openDetailsHoldingMatch(item.items, built, offset)
+                }
+            }
+            is CompositionItem.Frame -> openDetailsHoldingMatch(item.items, built, offset)
+            else -> Unit
+        }
+    }
 }
 
 // Scrolls the list to the text of items a key sent the caret to while it is out of view: one under

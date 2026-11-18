@@ -83,8 +83,10 @@ data class NoteeShownToolbar(
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
     // Whether the toolbar's marks can be written in it: not in code, where they would be text
     val takesMarks: Boolean = true,
-    // The names of the note's fields, whose values its menu writes at the caret
+        // The names of the note's fields, whose values its menu writes at the caret
     val fieldNames: () -> List<String> = { emptyList() },
+    // Where an offset of the shown text starts in the note
+    val sourceOffsetOf: (expected: NoteePaneBlock, shownOffset: Int) -> Int? = { block, _ -> block.start },
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it
@@ -248,6 +250,11 @@ internal class NoteeShownTextEditor(
             if (block == null || atLine == null || !atLine(block, line, asBlock)) insertAfter(onAnEmptyLine)
         }
         override fun link() = openLinkField()
+        override fun searchStartOffset(): Int? {
+            catchUp()
+            val block = expected ?: return null
+            return editing.toolbar?.sourceOffsetOf?.invoke(block, committed.selection.min) ?: block.start
+        }
     }
 
     // ---- THE LINK FIELD ----

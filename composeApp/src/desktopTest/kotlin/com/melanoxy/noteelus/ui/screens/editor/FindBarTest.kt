@@ -11,6 +11,8 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
+import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -199,5 +201,99 @@ class FindBarTest {
 
         assertTheBarHasTheFocus("chat")
         assertEquals(secondChat, app.selection)
+    }
+
+    @Test
+    fun cmdFWorksInPrettyViewAndScrollsToItsMatch() = runBlocking {
+        val blocksNote = (1..60).joinToString("\n\n") { index ->
+            when (index) {
+                35 -> "a target here"
+                55 -> ":::details[Cache]\nthe targets end\n:::"
+                else -> "block $index"
+            }
+        }
+        TestScene {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }.use { pane ->
+            openNote(blocksNote)
+            app.waitUntil("the pane shows the first block") { pane.texts.any { it.first == "block 1" } }
+            app.settle()
+            assertFalse(pane.texts.any { it.first == "a target here" })
+
+            pane.pressKey(Key.F, withCommandKey = true)
+            app.settle()
+            pane.clockMillis += 5_000
+            app.settle()
+            assertEquals(TextRange(0), pane.focusedFieldSelection)
+
+            "target".forEach { char ->
+                val query = app.searchQuery + char
+                pane.typeText(char.toString())
+                app.waitUntil("the query is '$query'") { app.searchQuery == query }
+                app.settle()
+            }
+            waitForCounter("1/2")
+            pane.clockMillis += 5_000
+            app.settle()
+
+            assertEquals(TextRange("target".length), pane.focusedFieldSelection)
+            assertTrue(pane.texts.any { it.first == "a target here" }, "The first match in Pretty view is not on the screen")
+
+            pane.typeText("s")
+            waitForCounter("1/1")
+            pane.clockMillis += 5_000
+            app.settle()
+
+            assertEquals(TextRange("targets".length), pane.focusedFieldSelection)
+            assertTrue(pane.texts.any { it.first == "the targets end" }, "The match inside the closed details section is not shown")
+
+            pane.pressKey(Key.F, withCommandKey = true)
+            app.settle()
+            pane.clockMillis += 5_000
+            app.settle()
+            assertFalse(app.editorViewModel.editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.value)
+        }
+    }
+
+    @Test
+    fun cmdFInPrettyViewStartsWhereTheUserLeftTheCursorInAParagraph() = runBlocking {
+        val text = "chat un\n\nchat deux\n\nchat trois"
+        TestScene {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }.use { pane ->
+            openNote(text)
+            app.waitUntil("the pane shows the second paragraph") { pane.texts.any { it.first == "chat deux" } }
+            app.settle()
+
+            val second = pane.texts.first { it.first == "chat deux" }.second
+            pane.clickAt(second.left + 2f, second.center.y)
+            app.waitUntil("the second paragraph has the focus") {
+                pane.renderFrame()
+                pane.focusedFieldText == "chat deux"
+            }
+
+            pane.pressKey(Key.F, withCommandKey = true)
+            app.settle()
+            pane.clockMillis += 5_000
+            app.settle()
+
+            "chat".forEach { char ->
+                val query = app.searchQuery + char
+                pane.typeText(char.toString())
+                app.waitUntil("the query is '$query'") { app.searchQuery == query }
+                app.settle()
+            }
+            waitForCounter("2/3")
+            val expectedStart = text.indexOf("chat deux")
+            assertEquals(TextRange(expectedStart, expectedStart + 4), app.selection)
+        }
     }
 }

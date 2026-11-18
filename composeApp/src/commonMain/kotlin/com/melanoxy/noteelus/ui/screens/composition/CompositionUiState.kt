@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +81,8 @@ data class CompositionUiState(
     // Hears the lock of any encrypted container, before its key goes: gives what stops hearing it.
     // The large view closes then, so that nothing of a locked container stays on the screen
     val onContainerLock: (listener: suspend () -> Unit) -> (() -> Unit) = { { } },
+    // The find and replace bar of the open note, shared with the editor
+    val searchBarEditorUiState: () -> SearchBarEditorUiState? = { null },
 )
 
 // An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet
@@ -94,4 +97,5 @@ class PaneBuiltText(
     val noteId: Long? = null,
     val byHistory: Boolean = false,
     val rangeOf: (itemKey: String) -> IntRange?,
+    val itemRangeOf: (itemKey: String) -> IntRange? = rangeOf,
 )

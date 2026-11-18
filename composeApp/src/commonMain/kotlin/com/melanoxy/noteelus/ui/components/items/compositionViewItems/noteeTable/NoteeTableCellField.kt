@@ -125,6 +125,7 @@ internal fun NoteeTableCellField(
             override val bufferId get() = latestToolbar?.bufferId ?: -1L
             override fun format(function: (TextAndSelection) -> TextAndSelection) = formatCell(function)
             override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) { latestToolbar?.insertAfter?.invoke(function) }
+            override fun searchStartOffset(): Int? = latestToolbar?.startOffset?.invoke()
         }
     }
 

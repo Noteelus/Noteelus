@@ -139,3 +139,23 @@ fun noteeFormatKeepsTheName(row: Int, before: String, after: String): Boolean = 
 // Any value: only where the values of a cell are matters, not what they show
 @Suppress("UNUSED_PARAMETER")
 private fun anyValue(source: String) = NoteeShownValue("0", isChip = false)
+
+// Where an offset of what a block of this kind shows starts in the note
+fun noteeSourceOffsetOf(
+    start: Int,
+    block: String,
+    kind: NoteePaneText?,
+    shownOffset: Int,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+): Int? {
+    val lines = if (kind == null) NoteeTextLines(listOf(NoteeTextRange(0, block.length)), newLinePrefix = "") else kind.linesOf(block) ?: return null
+    val text = lines.textOf(block)
+    val textOffset = if (kind?.isPlain == true) {
+        shownOffset.coerceIn(0, text.length)
+    } else {
+        val (_, map) = parseNoteeInlineWithMap(text, valueOf)
+        val at = shownOffset.coerceIn(0, map.size)
+        if (at < map.size) map.sourceStart(at) else text.length
+    }
+    return start + lines.blockOffsetOf(block, textOffset)
+}

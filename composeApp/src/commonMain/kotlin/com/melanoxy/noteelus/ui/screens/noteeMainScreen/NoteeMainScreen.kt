@@ -247,6 +247,7 @@ fun NoteeMainScreen(
             onDropFiles = { files, beforeKey, afterKey -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlace(beforeKey, afterKey)) },
             onDropFilesOnPictures = { files, pictures, at -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlaceOn(pictures, at)) },
             onPasteFiles = editorViewModel.editorUiState.onPasteFiles,
+            searchBarEditorUiState = { editorViewModel.editorUiState.searchBarEditorUiState },
         )
     }
     LaunchedEffect(editorFocusRequests) {

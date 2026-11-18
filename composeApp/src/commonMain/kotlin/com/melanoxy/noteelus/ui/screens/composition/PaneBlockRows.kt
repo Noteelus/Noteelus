@@ -7,8 +7,12 @@ import androidx.compose.foundation.focusable
 import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
 import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -412,15 +416,32 @@ private fun BoxScope.PaneGripBar(isLit: Boolean) {
 // typed in, which keep them through the drag. Only when nothing has the keys does the pane take
 // them; without the screen's DragKeys, whenever the pane has none
 @Composable
-internal fun PaneDragFocus(blocks: PaneBlocks) {
+internal fun PaneDragFocus(
+    blocks: PaneBlocks,
+    takesFallbackKeys: Boolean = false,
+    fallbackBufferId: Long? = null,
+    isSearchBarVisible: Boolean = false,
+) {
     val keys = LocalDragKeys.current
     RegisterDragEsc(keys, isGoing = { blocks.drag?.takesEsc == true }, cancel = { blocks.cancelByKey() })
     val drag = blocks.drag
     val takesTheKeys = drag?.takesEsc == true
     val focus = remember { FocusRequester() }
-    Box(Modifier.size(0.dp).focusRequester(focus).focusable(enabled = takesTheKeys))
-    LaunchedEffect(drag) {
-        val hasKeys = if (keys != null) keys.hasKeys else blocks.hasFocus
-        if (takesTheKeys && !hasKeys) runCatching { focus.requestFocus() }
+    fun hasRealKeys() = if (keys != null) keys.hasKeys else blocks.hasFocus
+    Box(
+        Modifier
+            .size(0.dp)
+            .focusProperties { canFocus = takesTheKeys || takesFallbackKeys }
+            .focusRequester(focus)
+            .onFocusChanged { state ->
+                blocks.isFallbackFocus = state.isFocused
+                keys?.isFallbackFocus = state.isFocused
+            }
+            .focusTarget()
+    )
+    LaunchedEffect(drag, takesFallbackKeys, fallbackBufferId, isSearchBarVisible) {
+        if (!takesTheKeys && !takesFallbackKeys) return@LaunchedEffect
+        if (!takesTheKeys) withFrameNanos { }
+        if (!isSearchBarVisible && !hasRealKeys()) runCatching { focus.requestFocus() }
     }
 }

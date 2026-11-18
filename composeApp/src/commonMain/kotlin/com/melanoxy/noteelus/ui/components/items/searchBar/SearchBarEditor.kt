@@ -18,7 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.data.local.domain.model.isFindOrReplaceShortcut
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -42,7 +44,14 @@ fun SearchBarEditor(
 
 
     Column(
-        modifier = modifier
+        modifier = modifier.onPreviewKeyEvent { event ->
+            if (event.isFindOrReplaceShortcut()) {
+                searchBarEditorUiState.onToggleSearchBar()
+                true
+            } else {
+                false
+            }
+        }
     ) {
 
         var isReplaceChecked by remember { mutableStateOf(false) }
