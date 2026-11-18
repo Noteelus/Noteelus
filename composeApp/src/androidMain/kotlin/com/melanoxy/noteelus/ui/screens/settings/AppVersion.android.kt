@@ -1,3 +1,3 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
-actual fun getAppVersion(): String = "1.0.18"
+actual fun getAppVersion(): String = "1.0.19"

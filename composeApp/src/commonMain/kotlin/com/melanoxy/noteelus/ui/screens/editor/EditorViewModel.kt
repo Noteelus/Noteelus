@@ -125,7 +125,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.CollapsedSection
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Strikethrough
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
@@ -544,7 +544,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             action = { onToolbarItemAction(ToolbarItemAction.OnCheckBoxButtonClicked) }
         ),
         ToolbarItem(
-            icon = ToolbarIconPack.SourceCode,
+            icon = ToolbarIconPack.CollapsedSection,
             labelResourceId = Res.string.toolbar_collapsed_section,
             action = { onToolbarItemAction(ToolbarItemAction.OnCollapsedSectionButtonClicked) }
         ),

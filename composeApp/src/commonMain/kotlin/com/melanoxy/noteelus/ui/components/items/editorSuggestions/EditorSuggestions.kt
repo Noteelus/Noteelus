@@ -87,7 +87,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.NoteLink
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.CollapsedSection
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
@@ -422,7 +422,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     // The note's place is its hint
     NoteeSuggestionKind.LinkedNote -> ChoiceLook(ActionbarIconPack.FileDescription, null)
     NoteeSuggestionKind.LinkedName -> ChoiceLook(ToolbarIconPack.NoteLink, Res.string.editor_suggestion_linked_name)
-    NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.SourceCode, Res.string.editor_suggestion_section)
+    NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.CollapsedSection, Res.string.editor_suggestion_section)
     NoteeSuggestionKind.Graph -> ChoiceLook(ToolbarIconPack.ChartDots, Res.string.editor_suggestion_graph)
     NoteeSuggestionKind.Language -> ChoiceLook(ToolbarIconPack.Prompt, Res.string.editor_suggestion_code)
     NoteeSuggestionKind.Colour -> ChoiceLook(
@@ -439,7 +439,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.Key -> ChoiceLook(
         icon = when (suggestions.suggestions.trigger.construct) {
             NoteeConstruct.Picture, NoteeConstruct.Video -> ToolbarIconPack.Polaroid
-            NoteeConstruct.Section -> ToolbarIconPack.SourceCode
+            NoteeConstruct.Section -> ToolbarIconPack.CollapsedSection
             NoteeConstruct.Field, null -> ToolbarIconPack.Variable
         },
         hint = when (choice.label) {
