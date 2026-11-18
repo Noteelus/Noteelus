@@ -502,8 +502,8 @@ class CompositionViewModel(
         }
     }
 
-    private val noteHeaderController by lazy {
-        PaneNoteHeaderController(noteRepository, userPreferencesRepository, noteeManager, viewModelScope)
+    private val noteHeaderController: PaneNoteHeaderController by lazy {
+        getKoin().getOrNull() ?: PaneNoteHeaderController(noteRepository, userPreferencesRepository, noteeManager, viewModelScope)
     }
 
     // The :::details sections opened or closed in the pane, each by the note it is in and its rank
@@ -771,11 +771,7 @@ class CompositionViewModel(
             noteeManager.isOnMinimalistVersionStateFlow,
         ) { isEditorFolded, isMinimal -> isEditorFolded && !isMinimal }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false),
-        noteTitleStateFlow = noteHeaderController.noteTitleStateFlow,
-        canNavigateNotesStateFlow = noteHeaderController.canNavigateNotesStateFlow,
-        onPreviousNoteClick = { noteHeaderController.moveCurrentNoteBy(-1) },
-        onNextNoteClick = { noteHeaderController.moveCurrentNoteBy(1) },
-        onRenameNote = noteHeaderController::renameCurrentNote,
+        noteHeader = noteHeaderController,
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
         onEditInEditor = ::moveEditorCursorToItem,

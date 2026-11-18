@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
-import com.melanoxy.noteelus.ui.screens.composition.HoverablePaneNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -261,21 +261,13 @@ class DesktopWindowTest {
                 val controller = remember {
                     PaneNoteHeaderController(app.noteRepository, app.userPreferencesRepository, app.noteeManager, scope)
                 }
-                val noteTitle by controller.noteTitleStateFlow.collectAsState()
-                val canNavigate by controller.canNavigateNotesStateFlow.collectAsState()
                 MacTitleBar(
                     isAlwaysOnTop = false,
                     onTogglePin = {},
                     isLocked = locked,
                     leftContent = {
                         Spacer(Modifier.width(76.dp))
-                        HoverablePaneNoteHeader(
-                            noteTitle = noteTitle,
-                            canNavigateNotes = canNavigate,
-                            onPreviousNoteClick = { controller.moveCurrentNoteBy(-1) },
-                            onNextNoteClick = { controller.moveCurrentNoteBy(1) },
-                            onRenameNote = controller::renameCurrentNote,
-                        )
+                        PaneNoteHeader(controller)
                     },
                 )
             }

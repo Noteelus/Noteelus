@@ -11,7 +11,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,7 +21,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,11 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
-import com.melanoxy.noteelus.data.local.domain.model.place
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
@@ -70,7 +69,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -107,19 +105,9 @@ class PaneNoteHeaderController(
         .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
     private val notesInCurrentPlaceStateFlow: StateFlow<List<NoteEntity>> =
-        combine(
-            noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
-            userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode }?.distinctUntilChanged() ?: flowOf(SortMode.Manual),
-        ) { place, sortMode -> place to sortMode }
-            .flatMapLatest { (place, sortMode) ->
-                val notes = when (place) {
-                    is NotePlace.Folder -> noteRepository.getNotesAssociatedWithAFolderFlow(place.folderId)
-                    is NotePlace.Container -> noteRepository.getNotesDirectlyInContainerFlow(place.containerId)
-                    null -> null
-                }
-                notes?.map { it.inExplorerOrder(sortMode) } ?: flowOf(emptyList())
-            }
-            .stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
+        noteRepository.openNoteSiblingsFlow(
+            userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode } ?: flowOf(SortMode.Manual),
+        ).stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
 
     val canNavigateNotesStateFlow: StateFlow<Boolean> = notesInCurrentPlaceStateFlow
         .map { it.size > 1 }
@@ -152,32 +140,45 @@ class PaneNoteHeaderController(
 }
 
 /**
- * Renders the current note's left-aligned title with double-click inline rename and hover sibling navigation chevrons.
+ * Renders hover sibling navigation chevrons (`<` / `>`) to the left of the current note's title,
+ * with double-click inline rename.
  */
 @Composable
-fun RowScope.PaneNoteHeaderTitleAndNav(
-    noteTitle: String?,
-    canNavigateNotes: Boolean,
-    isBandHovered: Boolean,
-    isEditingTitle: Boolean,
-    onEditingTitleChange: (Boolean) -> Unit,
-    onPreviousNoteClick: () -> Unit,
-    onNextNoteClick: () -> Unit,
-    onRenameNote: (String) -> Unit,
+fun RowScope.PaneNoteHeader(
+    controller: PaneNoteHeaderController,
+    hoverSource: MutableInteractionSource? = null,
+    onEditingTitleChange: (Boolean) -> Unit = {},
     leadingContent: @Composable RowScope.() -> Unit = {},
 ) {
+    val noteTitle by controller.noteTitleStateFlow.collectAsState()
+    val canNavigateNotes by controller.canNavigateNotesStateFlow.collectAsState()
+    val effectiveHover = hoverSource ?: remember { MutableInteractionSource() }
+    val isHovered by effectiveHover.collectIsHoveredAsState()
+
+    var isEditingTitle by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(TextFieldValue("")) }
+
+    fun setEditing(editing: Boolean) {
+        isEditingTitle = editing
+        onEditingTitleChange(editing)
+    }
+
     LaunchedEffect(noteTitle) {
-        onEditingTitleChange(false)
+        setEditing(false)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onEditingTitleChange(false) }
     }
 
     Row(
-        modifier = Modifier.weight(1f).fillMaxHeight(),
+        modifier = Modifier.weight(1f).fillMaxHeight().let {
+            if (hoverSource == null) it.hoverable(effectiveHover) else it
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingContent()
 
-        val showNavChevrons = noteTitle != null && !isEditingTitle && isBandHovered && canNavigateNotes
+        val showNavChevrons = noteTitle != null && !isEditingTitle && isHovered && canNavigateNotes
         AnimatedVisibility(
             visible = showNavChevrons,
             enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
@@ -189,7 +190,7 @@ fun RowScope.PaneNoteHeaderTitleAndNav(
             ) {
                 NoteeIconButton(
                     icon = ActionbarIconPack.ChevronLeft,
-                    onClick = onPreviousNoteClick,
+                    onClick = { controller.moveCurrentNoteBy(-1) },
                     tooltip = Res.string.tab_bar_previous_note,
                     size = SmallIconSize,
                     iconSize = 14.dp,
@@ -197,7 +198,7 @@ fun RowScope.PaneNoteHeaderTitleAndNav(
                 )
                 NoteeIconButton(
                     icon = ActionbarIconPack.ChevronRight,
-                    onClick = onNextNoteClick,
+                    onClick = { controller.moveCurrentNoteBy(1) },
                     tooltip = Res.string.tab_bar_next_note,
                     size = SmallIconSize,
                     iconSize = 14.dp,
@@ -206,119 +207,84 @@ fun RowScope.PaneNoteHeaderTitleAndNav(
             }
         }
 
-        Box(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            noteTitle?.let { title ->
-                if (isEditingTitle) {
-                    val focusRequester = remember { FocusRequester() }
-                    var hadFocus by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        focusRequester.requestFocus()
-                    }
-                    BasicTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Notee.colors.text,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier
-                            .widthIn(min = 100.dp, max = 320.dp)
-                            .padding(horizontal = DefaultPadding)
-                            .background(Notee.colors.cardBg, RoundedCornerShape(4.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .focusRequester(focusRequester)
-                            .semantics { testTag = "pretty_top_bar_note_title_field" }
-                            .onFocusChanged { focusState ->
-                                if (focusState.isFocused) {
-                                    hadFocus = true
-                                } else if (hadFocus && isEditingTitle) {
-                                    if (draft.text.isNotBlank()) onRenameNote(draft.text)
-                                    onEditingTitleChange(false)
-                                }
-                            }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (event.key) {
-                                    Key.Enter, Key.NumPadEnter -> {
-                                        onRenameNote(draft.text)
-                                        onEditingTitleChange(false)
-                                        true
-                                    }
-                                    Key.Escape -> {
-                                        onEditingTitleChange(false)
-                                        true
-                                    }
-                                    else -> false
-                                }
-                            },
-                    )
-                } else {
-                    Text(
-                        text = title,
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Notee.colors.textMuted,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .semantics { testTag = "pretty_top_bar_note_title" }
-                            .combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onDoubleClick = {
-                                    draft = TextFieldValue(title, TextRange(0, title.length))
-                                    onEditingTitleChange(true)
-                                },
-                                onClick = {},
-                            )
-                            .padding(
-                                start = if (showNavChevrons) SmallPadding else MediumPadding,
-                                end = MediumPadding,
-                            ),
-                    )
+        noteTitle?.let { title ->
+            if (isEditingTitle) {
+                val focusRequester = remember { FocusRequester() }
+                var hadFocus by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
                 }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.text,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = 100.dp, max = 320.dp)
+                        .padding(horizontal = DefaultPadding)
+                        .background(Notee.colors.cardBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .focusRequester(focusRequester)
+                        .semantics { testTag = "pretty_top_bar_note_title_field" }
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                hadFocus = true
+                            } else if (hadFocus && isEditingTitle) {
+                                if (draft.text.isNotBlank()) controller.renameCurrentNote(draft.text)
+                                setEditing(false)
+                            }
+                        }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.Enter, Key.NumPadEnter -> {
+                                    controller.renameCurrentNote(draft.text)
+                                    setEditing(false)
+                                    true
+                                }
+                                Key.Escape -> {
+                                    setEditing(false)
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
+                )
+            } else {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.textMuted,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics { testTag = "pretty_top_bar_note_title" }
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onDoubleClick = {
+                                draft = TextFieldValue(title, TextRange(0, title.length))
+                                setEditing(true)
+                            },
+                            onClick = {},
+                        )
+                        .padding(
+                            start = if (showNavChevrons) SmallPadding else MediumPadding,
+                            end = MediumPadding,
+                        ),
+                )
             }
         }
-    }
-}
-
-/**
- * Hover-aware wrapper around [PaneNoteHeaderTitleAndNav] for standalone bars such as [com.melanoxy.noteelus.ui.window.MacTitleBar].
- */
-@Composable
-fun RowScope.HoverablePaneNoteHeader(
-    noteTitle: String?,
-    canNavigateNotes: Boolean,
-    onPreviousNoteClick: () -> Unit,
-    onNextNoteClick: () -> Unit,
-    onRenameNote: (String) -> Unit,
-) {
-    val hoverSource = remember { MutableInteractionSource() }
-    val isHovered by hoverSource.collectIsHoveredAsState()
-    var isEditingTitle by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier.weight(1f).fillMaxHeight().hoverable(hoverSource),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PaneNoteHeaderTitleAndNav(
-            noteTitle = noteTitle,
-            canNavigateNotes = canNavigateNotes,
-            isBandHovered = isHovered,
-            isEditingTitle = isEditingTitle,
-            onEditingTitleChange = { isEditingTitle = it },
-            onPreviousNoteClick = onPreviousNoteClick,
-            onNextNoteClick = onNextNoteClick,
-            onRenameNote = onRenameNote,
-        )
     }
 }
