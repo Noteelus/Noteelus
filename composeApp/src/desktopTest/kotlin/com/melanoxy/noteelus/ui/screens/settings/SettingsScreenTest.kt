@@ -123,7 +123,7 @@ class SettingsScreenTest {
             val reopenLabel = getString(Res.string.settings_reopen_last_note)
             app.waitUntil("Général is shown") { scene.texts.any { it.first == reopenLabel } }
             val shown = scene.texts.map { it.first }
-            for (gone in listOf("Opening a note", "Minimal", "Advanced")) {
+            for (gone in listOf("Opening a note", "Minimal", "Advanced", "Typewriter mode", "Mode machine à écrire")) {
                 assertFalse(gone in shown, "Réglages still show « $gone »")
             }
         }

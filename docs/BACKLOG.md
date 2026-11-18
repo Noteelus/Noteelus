@@ -14,7 +14,7 @@ Last updated: 17 November 2026. This file is the one place that says where the a
 - **Notes and explorer:** folders, manual order, Nom | Date sort, favourites and their filter, search, Corbeille with restore and automatic emptying, undo and redo per note, find and replace.
 - **Note actions:** download a note or a folder, export everything as a zip, import `.md` and `.txt` and the encrypted containers of a zip (lot K6), share the text.
 - **Toolbar:** bold, italic, underline, strike, colours, highlight, clear formatting, headings, quote, checkbox, code, link, graph, section, table, field.
-- **Réglages:** language, theme (light, dark, system), accent colour, font and line spacing, typewriter mode, remembered explorer, automatic daily backup, About.
+- **Réglages:** language, theme (light, dark, system), accent colour, font and line spacing, remembered explorer, automatic daily backup, About.
 - **Notee 1 language, M1 to M8:** blocks and inline marks, fields (Oui | Non as two segments for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
 - **Batch 1, merged on 10 November (e5835f7):**
   - The rendered pane fits a narrow window: a long title shrinks until it fits on two lines, and a field stacks its name over its input below 360 dp.

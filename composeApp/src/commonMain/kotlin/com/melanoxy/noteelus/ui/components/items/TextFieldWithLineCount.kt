@@ -155,8 +155,6 @@ fun TextFieldWithLineCount(
     showLineNumbers: Boolean = preferences?.isEditorShowLineNumber ?: true,
     editorFont: EditorFont = preferences?.editorFont ?: EditorFont.Mono,
     editorLineSpacing: Float = preferences?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
-    // Réglages' typewriter mode: the line being written stays in the middle of the editor
-    typewriterMode: Boolean = preferences?.typewriterMode ?: false,
     // Réglages: the tables' columns lined up on the screen, with the monospaced font only
     alignTables: Boolean = preferences?.alignEditorTables ?: true,
     // Held by the screen, for the pane beside it to scroll with the note
@@ -446,9 +444,6 @@ fun TextFieldWithLineCount(
             }
         }
     }*/
-    // The text the last scroll saw: typewriter mode centres the line only when the text changes,
-    // so a click or an arrow key moves the caret without moving the page
-    var textAtLastScroll by remember { mutableStateOf(textFieldValue.text) }
     // On the desktop, a field that starts scrolled was put back where the user left it, after the
     // lock or the pane shown alone: it stays there, though the caret is out of sight, until the
     // caret moves or the text changes. Its layouts while the split slides in move nothing. A phone
@@ -464,15 +459,6 @@ fun TextFieldWithLineCount(
             // Get the pixel position of the current line
             val lineTop = textLayoutResult.getLineTop(cursorLine)
             val lineBottom = textLayoutResult.getLineBottom(cursorLine)
-
-            val textChanged = textFieldValue.text != textAtLastScroll
-            textAtLastScroll = textFieldValue.text
-            if (typewriterMode && textChanged) {
-                val target = ((lineTop + lineBottom) / 2 - scrollState.viewportSize / 2f).toInt()
-                    .coerceIn(0, scrollState.maxValue)
-                if (target != scrollState.value) scope.launch { scrollState.animateScrollTo(target) }
-                return@let
-            }
 
             // Get viewport dimensions
             val viewportHeight = scrollState.maxValue + scrollState.viewportSize
@@ -560,8 +546,6 @@ fun TextFieldWithLineCount(
                 .padding(end = DefaultPadding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                // In typewriter mode the last lines can come up to the middle too
-                .padding(bottom = if (typewriterMode) with(LocalDensity.current) { (scrollState.viewportSize / 2).toDp() } else 0.dp)
         ) {
             // Line numbers
             if (showLineNumbers) LineNumbers(noteLineStarts, noteLineStartOf(noteLineStarts, currentLine), lineNumberMetrics.height, totalLineSpacing, editorStyle)

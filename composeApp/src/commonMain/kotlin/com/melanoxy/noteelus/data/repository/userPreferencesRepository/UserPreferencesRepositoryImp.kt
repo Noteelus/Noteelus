@@ -109,10 +109,6 @@ class UserPreferencesRepositoryImp(
         userPreferencesDao.update { it.copy(editorLineSpacing = spacing.coerceIn(EDITOR_LINE_SPACING_RANGE)) }
     }
 
-    override suspend fun setTypewriterMode(enabled: Boolean) {
-        userPreferencesDao.update { it.copy(typewriterMode = enabled) }
-    }
-
     override suspend fun setScrollSync(enabled: Boolean) {
         userPreferencesDao.update { it.copy(scrollSync = enabled) }
     }
