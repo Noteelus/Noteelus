@@ -2,13 +2,13 @@ package com.melanoxy.noteelus.ui.components.items.drive
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -31,12 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -55,35 +54,18 @@ import noteelus.composeapp.generated.resources.drive_exit_sync_message
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
-import kotlin.math.sin
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
 
-// A soft, wide vertical stream gliding along the left or right border with 2D vertical + lateral fading
-private class EdgeWaveStream(
-    val centerInsetDp: Float,
-    val halfWidthDp: Float,
-    val halfLengthFraction: Float,
-    val speed: Int, // signed whole cycles per loop (+ upward, - downward) for seamless wraparound
-    val phaseOffset: Float,
-    val lightAlpha: Float,
-    val darkAlpha: Float,
-)
+private const val DOT_COUNT = 3
+private val DotSize = 6.dp
+private val DotStretch = 14.dp
+private val DotGap = 6.dp
+private val IndicatorWidth = DotSize * DOT_COUNT + DotStretch + DotGap * (DOT_COUNT - 1)
 
-private val LEFT_STREAMS = listOf(
-    EdgeWaveStream(centerInsetDp = 2f, halfWidthDp = 38f, halfLengthFraction = 0.34f, speed = 1, phaseOffset = 0.32f, lightAlpha = 0.24f, darkAlpha = 0.30f),
-    EdgeWaveStream(centerInsetDp = 4f, halfWidthDp = 24f, halfLengthFraction = 0.25f, speed = -1, phaseOffset = 0.72f, lightAlpha = 0.26f, darkAlpha = 0.32f),
-    EdgeWaveStream(centerInsetDp = 22f, halfWidthDp = 16f, halfLengthFraction = 0.22f, speed = 1, phaseOffset = 0.64f, lightAlpha = 0.20f, darkAlpha = 0.25f),
-    EdgeWaveStream(centerInsetDp = 38f, halfWidthDp = 12f, halfLengthFraction = 0.18f, speed = 2, phaseOffset = 0.42f, lightAlpha = 0.15f, darkAlpha = 0.19f),
-)
-
-private val RIGHT_STREAMS = listOf(
-    EdgeWaveStream(centerInsetDp = 2f, halfWidthDp = 38f, halfLengthFraction = 0.34f, speed = -1, phaseOffset = 0.62f, lightAlpha = 0.24f, darkAlpha = 0.30f),
-    EdgeWaveStream(centerInsetDp = 4f, halfWidthDp = 24f, halfLengthFraction = 0.25f, speed = 1, phaseOffset = 0.28f, lightAlpha = 0.26f, darkAlpha = 0.32f),
-    EdgeWaveStream(centerInsetDp = 22f, halfWidthDp = 16f, halfLengthFraction = 0.22f, speed = 1, phaseOffset = 0.76f, lightAlpha = 0.20f, darkAlpha = 0.25f),
-    EdgeWaveStream(centerInsetDp = 38f, halfWidthDp = 12f, halfLengthFraction = 0.18f, speed = 2, phaseOffset = 0.52f, lightAlpha = 0.15f, darkAlpha = 0.19f),
-)
-
-// Full-window atmospheric veil shown when closing waits on Google Drive: whitens in the light
-// theme, darkens in a dark theme, with soft vertical accent streams gliding along both borders
+// Minimalist full-window veil shown when closing waits on Google Drive: whitens in the light theme,
+// darkens in a dark theme, with a clean centered morphing capsule indicator and accent action button
 @Composable
 fun DriveExitSyncDialog(
     onQuitNow: () -> Unit,
@@ -102,82 +84,41 @@ internal fun DriveExitSyncOverlay(
     LaunchedEffect(Unit) { appeared = true }
     val enterAlpha by animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
     )
 
-    val infinite = rememberInfiniteTransition()
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 3_400, easing = LinearEasing)),
-    )
-    val pulse by infinite.animateFloat(
-        initialValue = 0.75f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-    )
-
-    // Uniform flat veil so no 8-bit gradient banding appears on dark backgrounds
-    val veilBase = if (colors.isDark) colors.inverseBar else colors.cardBg
-    val veilAlpha = (if (colors.isDark) 0.88f else 0.90f) * enterAlpha
-    val accent = colors.accent
+    // Quasi-opaque veil (96.5%): whitens in light theme, darkens in dark theme, keeping the centered text crisp
+    val veilBase = if (colors.isDark) colors.inverseBar else Color.White
+    val veilAlpha = 0.965f * enterAlpha
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(veilBase.copy(alpha = veilAlpha))
             // Absorbs stray clicks on the veiled window while keeping Escape and the button active
             .pointerInput(Unit) {},
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(color = veilBase.copy(alpha = veilAlpha))
-
-            // Subtle breathing edge wash grounding the vertical streams along both window borders
-            val washWidth = 68.dp.toPx()
-            val washAlpha = (if (colors.isDark) 0.09f else 0.07f) * pulse * enterAlpha
-            if (washWidth > 0f && size.width > 0f) {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(accent.copy(alpha = washAlpha), Color.Transparent),
-                        startX = 0f,
-                        endX = washWidth,
-                    ),
-                    topLeft = Offset.Zero,
-                    size = Size(washWidth, size.height),
-                )
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, accent.copy(alpha = washAlpha)),
-                        startX = size.width - washWidth,
-                        endX = size.width,
-                    ),
-                    topLeft = Offset(size.width - washWidth, 0f),
-                    size = Size(washWidth, size.height),
-                )
-            }
-
-            LEFT_STREAMS.forEach { stream ->
-                drawEdgeWaveStream(stream, onRight = false, isDark = colors.isDark, phase = phase, accent = accent, masterAlpha = enterAlpha)
-            }
-            RIGHT_STREAMS.forEach { stream ->
-                drawEdgeWaveStream(stream, onRight = true, isDark = colors.isDark, phase = phase, accent = accent, masterAlpha = enterAlpha)
-            }
-        }
-
         Column(
             modifier = Modifier
-                .padding(horizontal = 48.dp)
-                .widthIn(max = 400.dp),
+                .padding(horizontal = 32.dp)
+                .widthIn(max = 360.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            SyncCapsuleIndicator(
+                accent = colors.accent,
+                isDark = colors.isDark,
+                masterAlpha = enterAlpha,
+            )
+            Spacer(Modifier.height(20.dp))
             Text(
                 text = stringResource(Res.string.drive_exit_sync_title),
                 style = NoteeStyle().copy(
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.text.copy(alpha = enterAlpha),
-                    lineHeight = 24.sp,
+                    lineHeight = 23.sp,
                 ),
                 textAlign = TextAlign.Center,
             )
@@ -185,10 +126,10 @@ internal fun DriveExitSyncOverlay(
             Text(
                 text = stringResource(Res.string.drive_exit_sync_message),
                 style = NoteeStyle().copy(
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Normal,
                     color = colors.textMuted.copy(alpha = enterAlpha),
-                    lineHeight = 20.sp,
+                    lineHeight = 19.sp,
                 ),
                 textAlign = TextAlign.Center,
             )
@@ -219,50 +160,46 @@ internal fun DriveExitSyncOverlay(
     }
 }
 
-private fun DrawScope.drawEdgeWaveStream(
-    stream: EdgeWaveStream,
-    onRight: Boolean,
-    isDark: Boolean,
-    phase: Float,
+// Three minimalist capsules whose active pulse travels smoothly in a loop while keeping a constant total width
+@Composable
+private fun SyncCapsuleIndicator(
     accent: Color,
+    isDark: Boolean,
     masterAlpha: Float,
 ) {
-    if (size.height <= 0f || size.width <= 0f) return
-    val rx = stream.halfWidthDp.dp.toPx()
-    val ry = (size.height * stream.halfLengthFraction).coerceAtLeast(rx)
-    if (rx <= 0f || ry <= 0f) return
+    val infinite = rememberInfiniteTransition()
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = DOT_COUNT.toFloat(),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_350, easing = LinearEasing)),
+    )
+    val inactiveAlpha = if (isDark) 0.28f else 0.24f
 
-    val raw = (phase * stream.speed + stream.phaseOffset) % 1f
-    val progress = if (raw < 0f) raw + 1f else raw
-    val travel = size.height + 2f * ry
-    val cy = (size.height + ry) - progress * travel
-    if (cy + ry <= 0f || cy - ry >= size.height) return
+    Canvas(Modifier.size(width = IndicatorWidth, height = DotSize)) {
+        val baseW = DotSize.toPx()
+        val extraW = DotStretch.toPx()
+        val gap = DotGap.toPx()
+        val h = size.height
+        val radius = CornerRadius(h * 0.5f, h * 0.5f)
 
-    val normalizedY = (cy / size.height).coerceIn(0f, 1f)
-    val envelope = sin(normalizedY * PI).toFloat().coerceIn(0f, 1f)
-    val baseAlpha = if (isDark) stream.darkAlpha else stream.lightAlpha
-    val peak = (baseAlpha * (0.40f + 0.60f * envelope) * masterAlpha).coerceIn(0f, 1f)
-    if (peak <= 0.004f) return
-
-    val inset = stream.centerInsetDp.dp.toPx()
-    val cx = if (onRight) size.width - inset else inset
-    val center = Offset(cx, cy)
-
-    withTransform({
-        scale(scaleX = 1f, scaleY = ry / rx, pivot = center)
-    }) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                0.00f to accent.copy(alpha = peak),
-                0.32f to accent.copy(alpha = peak * 0.74f),
-                0.62f to accent.copy(alpha = peak * 0.34f),
-                0.86f to accent.copy(alpha = peak * 0.08f),
-                1.00f to Color.Transparent,
-                center = center,
-                radius = rx,
-            ),
-            radius = rx,
-            center = center,
-        )
+        var x = 0f
+        for (i in 0 until DOT_COUNT) {
+            val rawDist = abs(phase - i.toFloat())
+            val cyclicDist = min(rawDist, DOT_COUNT.toFloat() - rawDist)
+            val focus = if (cyclicDist >= 1f) {
+                0f
+            } else {
+                ((cos(cyclicDist * PI) + 1.0) * 0.5).toFloat()
+            }
+            val w = baseW + extraW * focus
+            val alpha = ((inactiveAlpha + (1f - inactiveAlpha) * focus) * masterAlpha).coerceIn(0f, 1f)
+            drawRoundRect(
+                color = accent.copy(alpha = alpha),
+                topLeft = Offset(x, 0f),
+                size = Size(w, h),
+                cornerRadius = radius,
+            )
+            x += w + gap
+        }
     }
 }
