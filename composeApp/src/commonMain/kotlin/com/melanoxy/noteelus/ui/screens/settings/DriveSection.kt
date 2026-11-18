@@ -1,8 +1,21 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -16,17 +29,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.sizeText
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.drive_merge_button
-import noteelus.composeapp.generated.resources.drive_quota_with_limit
-import noteelus.composeapp.generated.resources.drive_quota_without_limit
+import noteelus.composeapp.generated.resources.drive_quota_noteelus
+import noteelus.composeapp.generated.resources.drive_quota_other
+import noteelus.composeapp.generated.resources.drive_quota_title
+import noteelus.composeapp.generated.resources.drive_quota_used_no_limit
+import noteelus.composeapp.generated.resources.drive_quota_used_of_limit
+import noteelus.composeapp.generated.resources.drive_size_tb
+import noteelus.composeapp.generated.resources.gallery_decimal_separator
+import noteelus.composeapp.generated.resources.gallery_size_bytes
+import noteelus.composeapp.generated.resources.gallery_size_gb
+import noteelus.composeapp.generated.resources.gallery_size_kb
+import noteelus.composeapp.generated.resources.gallery_size_mb
+import kotlin.math.roundToLong
 import noteelus.composeapp.generated.resources.drive_taken_out_button
 import noteelus.composeapp.generated.resources.drive_taken_out_description
 import noteelus.composeapp.generated.resources.drive_taken_out_title
@@ -78,25 +105,125 @@ internal fun formatDriveDateTime(instant: Instant): String {
     }
 }
 
+private const val KIB = 1024.0
+private const val MIB = KIB * 1024.0
+private const val GIB = MIB * 1024.0
+private const val TIB = GIB * 1024.0
+
+// Binary units (1024) as Google Drive measures quotas: 15 GiB = « 15 Go », 20 TiB = « 20 To »
 @Composable
-internal fun driveQuotaText(quota: DriveQuota): String {
-    val used = sizeText(quota.usageBytes)
-    val noteelus = sizeText(quota.noteelusBytes)
-    return if (quota.limitBytes != null) {
-        stringResource(Res.string.drive_quota_with_limit, used, sizeText(quota.limitBytes), noteelus)
+internal fun driveSizeText(bytes: Long): String {
+    val separator = stringResource(Res.string.gallery_decimal_separator)
+    fun number(value: Double): String {
+        if (value >= 10.0) return value.roundToLong().toString()
+        val tenths = (value * 10.0).roundToLong()
+        return if (tenths % 10 == 0L) (tenths / 10).toString() else "${tenths / 10}$separator${tenths % 10}"
+    }
+    return when {
+        bytes < 1_024L -> stringResource(Res.string.gallery_size_bytes, bytes.toString())
+        bytes < 1_048_576L -> stringResource(Res.string.gallery_size_kb, number(bytes / KIB))
+        bytes < 1_073_741_824L -> stringResource(Res.string.gallery_size_mb, number(bytes / MIB))
+        bytes < 1_099_511_627_776L -> stringResource(Res.string.gallery_size_gb, number(bytes / GIB))
+        else -> stringResource(Res.string.drive_size_tb, number(bytes / TIB))
+    }
+}
+
+@Composable
+private fun DriveQuotaBox(quota: DriveQuota) {
+    val limit = quota.limitBytes?.takeIf { it > 0L }
+    val otherBytes = (quota.usageBytes - quota.noteelusBytes).coerceAtLeast(0L)
+    val isNearFull = limit != null && quota.usageBytes.toDouble() / limit.toDouble() >= 0.9
+    val primaryDotColor = if (isNearFull) Notee.colors.error else Notee.colors.accent
+    val secondaryBarColor = if (isNearFull) {
+        Notee.colors.error.copy(alpha = 0.55f)
     } else {
-        stringResource(Res.string.drive_quota_without_limit, used, noteelus)
+        Notee.colors.textMuted.copy(alpha = if (Notee.colors.isDark) 0.45f else 0.35f)
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 9.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.drive_quota_title),
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            )
+            Text(
+                text = if (limit != null) {
+                    stringResource(Res.string.drive_quota_used_of_limit, driveSizeText(quota.usageBytes), driveSizeText(limit))
+                } else {
+                    stringResource(Res.string.drive_quota_used_no_limit, driveSizeText(quota.usageBytes))
+                },
+                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+            )
+        }
+        if (limit != null) {
+            Spacer(Modifier.height(7.dp))
+            val noteelusFraction = (quota.noteelusBytes.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
+            val otherFraction = (otherBytes.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(Notee.colors.border)
+            ) {
+                val totalWidth = maxWidth
+                val noteelusW = if (quota.noteelusBytes > 0L) maxOf(6.dp, totalWidth * noteelusFraction).coerceAtMost(totalWidth) else 0.dp
+                val remainingW = (totalWidth - noteelusW).coerceAtLeast(0.dp)
+                val otherW = if (otherBytes > 0L) maxOf(6.dp, totalWidth * otherFraction).coerceAtMost(remainingW) else 0.dp
+                Row(Modifier.fillMaxSize()) {
+                    if (noteelusW > 0.dp) {
+                        Box(Modifier.width(noteelusW).height(6.dp).background(primaryDotColor))
+                    }
+                    if (otherW > 0.dp) {
+                        Box(Modifier.width(otherW).height(6.dp).background(secondaryBarColor))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            DriveQuotaLegendItem(
+                color = primaryDotColor,
+                label = stringResource(Res.string.drive_quota_noteelus, driveSizeText(quota.noteelusBytes)),
+            )
+            DriveQuotaLegendItem(
+                color = secondaryBarColor,
+                label = stringResource(Res.string.drive_quota_other, driveSizeText(otherBytes)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DriveQuotaLegendItem(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(color, CircleShape))
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+        )
     }
 }
 
 // State text shown under the user's email when signed in.
 @Composable
-internal fun driveStateText(state: DriveSyncState, quota: DriveQuota? = null): String = when (state) {
+internal fun driveStateText(state: DriveSyncState): String = when (state) {
     is DriveSyncState.Syncing -> stringResource(Res.string.drive_state_syncing)
-    is DriveSyncState.Synced -> {
-        val synced = stringResource(Res.string.drive_state_synced, formatDriveDateTime(state.at))
-        if (quota == null) synced else "$synced\n${driveQuotaText(quota)}"
-    }
+    is DriveSyncState.Synced -> stringResource(Res.string.drive_state_synced, formatDriveDateTime(state.at))
     is DriveSyncState.Offline -> stringResource(Res.string.drive_state_offline)
     is DriveSyncState.Off -> stringResource(Res.string.drive_state_off)
     is DriveSyncState.Error -> when (state.error) {
@@ -195,12 +322,16 @@ fun driveSettingsRows(
         is DriveAccount.SignedIn -> {
             // Drive can refuse the sign-in while the account still reads signed in: Reconnecter then
             val mustReconnect = state == DriveSyncState.Error(DriveSyncError.MustReconnect)
+            val showQuota = state is DriveSyncState.Synced && quota != null
             rows.add {
                 SettingsRow(
                     label = account.email,
-                    description = driveStateText(state, quota),
+                    description = driveStateText(state),
                     trailing = if (!mustReconnect) null else {
                         { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = onSignIn) }
+                    },
+                    below = if (!showQuota) null else {
+                        { DriveQuotaBox(quota) }
                     },
                 )
             }

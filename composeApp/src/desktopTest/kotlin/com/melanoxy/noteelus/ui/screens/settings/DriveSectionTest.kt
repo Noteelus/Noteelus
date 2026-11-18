@@ -410,9 +410,15 @@ class DriveSectionTest {
     }
 
     @Test
-    fun syncedShowsQuotaOnASecondLineAndOtherStatesDoNot() = runBlocking {
+    fun syncedShowsQuotaBoxWithBinaryUnitsAndOtherStatesDoNot() = runBlocking {
         val instant = Instant.parse("2026-03-05T10:20:00Z")
-        val quota = DriveQuota(usageBytes = 4_200_000_000L, limitBytes = 15_000_000_000L, noteelusBytes = 85_000_000L)
+        // 20 TiB limit (21,990,232,555,520 bytes) -> "20 TB" / "20 To", never "21990 GB"
+        val twentyTib = 20L * 1024L * 1024L * 1024L * 1024L
+        val quota = DriveQuota(
+            usageBytes = 12L * 1024L * 1024L * 1024L,
+            limitBytes = twentyTib,
+            noteelusBytes = 2L * 1024L * 1024L * 1024L,
+        )
         TestScene {
             NoteeTheme {
                 SettingsCard(
@@ -429,15 +435,18 @@ class DriveSectionTest {
                 )
             }
         }.use { scene ->
-            val description = scene.texts.map { it.first }.first { it.contains(formatDriveDateTime(instant)) }
-            val lines = description.split('\n')
-            assertEquals(2, lines.size, "Synced with quota shows a second line: $description")
-            assertTrue(lines[1].contains("Noteelus"), "Second line mentions Noteelus share: ${lines[1]}")
-            assertTrue(lines[1].contains("15"), "Second line mentions total limit: ${lines[1]}")
+            val allTexts = scene.texts.map { it.first }
+            assertTrue(allTexts.any { it.contains("Noteelus") && it.contains("2 ") }, "Shows Noteelus share: $allTexts")
+            assertTrue(allTexts.any { it.contains("20 ") && !it.contains("21990") }, "Shows 20 TB/To binary limit: $allTexts")
+            assertTrue(allTexts.any { it.contains("10 ") }, "Shows remaining 10 GB/Go for Other: $allTexts")
         }
 
         // Without a limit (unlimited account)
-        val unlimitedQuota = DriveQuota(usageBytes = 4_200_000_000L, limitBytes = null, noteelusBytes = 85_000_000L)
+        val unlimitedQuota = DriveQuota(
+            usageBytes = 4L * 1024L * 1024L * 1024L,
+            limitBytes = null,
+            noteelusBytes = 512L * 1024L * 1024L,
+        )
         TestScene {
             NoteeTheme {
                 SettingsCard(
@@ -454,13 +463,12 @@ class DriveSectionTest {
                 )
             }
         }.use { scene ->
-            val description = scene.texts.map { it.first }.first { it.contains(formatDriveDateTime(instant)) }
-            val lines = description.split('\n')
-            assertEquals(2, lines.size)
-            assertTrue(lines[1].contains("Noteelus") && !lines[1].contains("15"), "Unlimited quota has no limit: ${lines[1]}")
+            val allTexts = scene.texts.map { it.first }
+            assertTrue(allTexts.any { it.contains("Noteelus") && it.contains("512 ") }, "Unlimited quota shows Noteelus share: $allTexts")
+            assertFalse(allTexts.any { it.contains("20 ") }, "Unlimited quota has no limit: $allTexts")
         }
 
-        // Offline and Syncing do not append the quota line
+        // Offline and Syncing do not show the quota box
         TestScene {
             NoteeTheme {
                 SettingsCard(
