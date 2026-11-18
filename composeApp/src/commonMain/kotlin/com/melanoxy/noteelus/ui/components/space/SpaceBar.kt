@@ -316,8 +316,11 @@ fun ExplorerSpaceStrip(
     var menuForSpaceId by remember { mutableStateOf<Long?>(null) }
     var menuOffset by remember { mutableStateOf<Offset?>(null) }
 
-    val pillHeight = if (isTouch) 44.dp else 26.dp
-    val pillMinWidth = if (isTouch) 44.dp else 28.dp
+    val pillHeight = if (isTouch) 44.dp else 28.dp
+    val pillMinWidth = if (isTouch) 44.dp else 30.dp
+    val pillCorner = if (isTouch) 10.dp else 7.dp
+    val pillShape = RoundedCornerShape(pillCorner)
+    val pillFontSize = if (isTouch) 14.sp else 12.sp
 
     Column(Modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
@@ -325,9 +328,9 @@ fun ExplorerSpaceStrip(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 8.dp else 6.dp),
         ) {
             spaces.forEachIndexed { index, space ->
                 val isActive = space.id == activeSpaceId
@@ -338,13 +341,18 @@ fun ExplorerSpaceStrip(
                 val hovered by interactionSource.collectIsHoveredAsState()
                 val bg by animateColorAsState(
                     targetValue = when {
-                        isDropTarget -> Notee.colors.menuLit
-                        isActive -> Notee.colors.menuLit
-                        hovered -> Notee.colors.menuLit.copy(alpha = 0.5f)
-                        else -> Color.Transparent
+                        isActive -> resolvedColor
+                        isDropTarget -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.28f else 0.22f)
+                        hovered -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.22f else 0.16f)
+                        else -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.16f else 0.12f)
                     },
                     animationSpec = tween(110),
                 )
+                val borderColor = when {
+                    isActive -> Color.Transparent
+                    isDropTarget -> resolvedColor
+                    else -> resolvedColor.copy(alpha = 0.55f)
+                }
                 val switchLabel = stringResource(Res.string.a11y_space_switch, space.name)
 
                 DisposableEffect(space.id, explorerDrag) {
@@ -364,98 +372,113 @@ fun ExplorerSpaceStrip(
                             explorerDrag?.spacePills?.set(space.id, coords)
                         }
                         .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
-                        .height(pillHeight)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(bg)
-                        .then(
-                            if (isDropTarget) Modifier.border(0.75.dp, resolvedColor, RoundedCornerShape(6.dp))
-                            else Modifier
-                        )
-                        .hoverable(interactionSource)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .semantics {
-                            contentDescription = switchLabel
-                            selected = isActive
-                            role = Role.Tab
-                        }
-                        .pointerInput(space.id) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                        val change = event.changes.firstOrNull()
-                                        menuOffset = change?.position
-                                        menuForSpaceId = space.id
+                        .height(pillHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
+                            .height(pillHeight)
+                            .clip(pillShape)
+                            .background(bg)
+                            .then(
+                                if (!isActive) Modifier.border(1.dp, borderColor, pillShape)
+                                else Modifier
+                            )
+                            .hoverable(interactionSource)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics {
+                                contentDescription = switchLabel
+                                selected = isActive
+                                role = Role.Tab
+                            }
+                            .pointerInput(space.id) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            val change = event.changes.firstOrNull()
+                                            menuOffset = change?.position
+                                            menuForSpaceId = space.id
+                                        }
                                     }
                                 }
                             }
-                        }
-                        .then(
-                            if (spaces.size >= 2) {
-                                Modifier.pointerInput(space.id) {
-                                    detectHorizontalDragGestures(
-                                        onDragStart = {
-                                            draggingSpaceId = space.id
-                                            dragDeltaX = 0f
-                                        },
-                                        onDragEnd = {
-                                            val current = latestSpaces
-                                            val fromIdx = current.indexOfFirst { it.id == space.id }
-                                            val draggedBounds = pillBounds[space.id]
-                                            if (fromIdx >= 0 && draggedBounds != null) {
-                                                val center = draggedBounds.center.x + dragDeltaX
-                                                val targetIdx = current.indexOfFirst { candidate ->
-                                                    val b = pillBounds[candidate.id]
-                                                    b != null && center in b.left..b.right
+                            .then(
+                                if (spaces.size >= 2) {
+                                    Modifier.pointerInput(space.id) {
+                                        detectHorizontalDragGestures(
+                                            onDragStart = {
+                                                draggingSpaceId = space.id
+                                                dragDeltaX = 0f
+                                            },
+                                            onDragEnd = {
+                                                val current = latestSpaces
+                                                val fromIdx = current.indexOfFirst { it.id == space.id }
+                                                val draggedBounds = pillBounds[space.id]
+                                                if (fromIdx >= 0 && draggedBounds != null) {
+                                                    val center = draggedBounds.center.x + dragDeltaX
+                                                    val targetIdx = current.indexOfFirst { candidate ->
+                                                        val b = pillBounds[candidate.id]
+                                                        b != null && center in b.left..b.right
+                                                    }
+                                                    if (targetIdx >= 0 && targetIdx != fromIdx) {
+                                                        val reordered = current.toMutableList()
+                                                        val item = reordered.removeAt(fromIdx)
+                                                        reordered.add(targetIdx, item)
+                                                        onReorderSpaces(reordered.map { it.id })
+                                                    }
                                                 }
-                                                if (targetIdx >= 0 && targetIdx != fromIdx) {
-                                                    val reordered = current.toMutableList()
-                                                    val item = reordered.removeAt(fromIdx)
-                                                    reordered.add(targetIdx, item)
-                                                    onReorderSpaces(reordered.map { it.id })
-                                                }
-                                            }
-                                            draggingSpaceId = null
-                                            dragDeltaX = 0f
-                                        },
-                                        onDragCancel = {
-                                            draggingSpaceId = null
-                                            dragDeltaX = 0f
-                                        },
-                                        onHorizontalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragDeltaX += dragAmount
-                                        },
-                                    )
-                                }
-                            } else Modifier
-                        )
-                        .combinedClickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = { onSelectSpace(space.id) },
-                            onLongClick = {
-                                menuOffset = null
-                                menuForSpaceId = space.id
-                            },
-                        )
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                                                draggingSpaceId = null
+                                                dragDeltaX = 0f
+                                            },
+                                            onDragCancel = {
+                                                draggingSpaceId = null
+                                                dragDeltaX = 0f
+                                            },
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragDeltaX += dragAmount
+                                            },
+                                        )
+                                    }
+                                } else Modifier
+                            )
+                            .combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = { onSelectSpace(space.id) },
+                                onLongClick = {
+                                    menuOffset = null
+                                    menuForSpaceId = space.id
+                                },
+                            )
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        SpaceDotAndNumber(
-                            number = index + 1,
-                            color = resolvedColor,
-                            isActive = isActive,
-                            dotSizeDp = 5f,
+                        Text(
+                            text = (index + 1).toString(),
+                            style = NoteeStyle().copy(
+                                fontFamily = NoteeFontFamily(),
+                                fontSize = pillFontSize,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isActive) Notee.colors.onAccent else resolvedColor,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
                         )
-                        if (hasFilterMatch) {
-                            Spacer(Modifier.height(1.5.dp))
-                            Box(Modifier.size(3.5.dp).clip(CircleShape).background(Notee.colors.accent))
-                        }
+                    }
+
+                    if (hasFilterMatch && !isActive) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 2.dp, y = (-2).dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(resolvedColor)
+                                .border(1.dp, Notee.colors.cardBg, CircleShape),
+                        )
                     }
 
                     NoteeMenu(
@@ -478,20 +501,21 @@ fun ExplorerSpaceStrip(
                 }
             }
 
-            // New Space button (+), matching icon button subtlety with transparent rest background
+            // New Space button (+), matching rounded square badge dimensions
             val addInteraction = remember { MutableInteractionSource() }
             val addHovered by addInteraction.collectIsHoveredAsState()
             val addBg by animateColorAsState(
-                targetValue = if (addHovered) Notee.colors.menuLit.copy(alpha = 0.5f) else Color.Transparent,
+                targetValue = if (addHovered) Notee.colors.menuLit else Notee.colors.controlRestBg,
                 animationSpec = tween(110),
             )
             val addLabel = stringResource(Res.string.a11y_space_new)
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = pillHeight, minHeight = pillHeight)
+                    .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
                     .height(pillHeight)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(pillShape)
                     .background(addBg)
+                    .border(0.5.dp, Notee.colors.border, pillShape)
                     .hoverable(addInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(
@@ -506,7 +530,7 @@ fun ExplorerSpaceStrip(
                 Icon(
                     imageVector = ActionbarIconPack.Plus,
                     contentDescription = null,
-                    modifier = Modifier.size(13.dp),
+                    modifier = Modifier.size(if (isTouch) 18.dp else 14.dp),
                     tint = Notee.colors.textMuted,
                 )
             }
@@ -546,25 +570,12 @@ fun CollapsedRailSpaceCard(
                 label = label,
                 tooltip = Res.string.a11y_space_switcher,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(activeDotColor),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = (activeIndex + 1).toString(),
-                        style = NoteeStyle().copy(
-                            fontFamily = NoteeFontFamily(),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Notee.colors.onAccent,
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                SpaceDotAndNumber(
+                    number = activeIndex + 1,
+                    color = activeDotColor,
+                    isActive = true,
+                    dotSizeDp = 5f,
+                )
             }
             NoteeMenu(
                 expanded = switcherOpen,
