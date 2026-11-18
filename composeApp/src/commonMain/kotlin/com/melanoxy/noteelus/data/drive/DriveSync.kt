@@ -56,9 +56,20 @@ enum class ConflictChoice {
     MergeByHand, // one text, the parts that differ between marker lines, as git writes them
 }
 
+// What Drive says of the account's storage, and what Noteelus holds of it, in bytes
+data class DriveQuota(
+    val usageBytes: Long,
+    val limitBytes: Long?, // null on an account with no limit
+    val noteelusBytes: Long,
+)
+
 // What the screens talk to
 interface DriveSync {
     val state: StateFlow<DriveSyncState>
+
+    // What the account uses on Drive, its limit when it has one, and what Noteelus holds of it, as
+    // the last sync read them; null before the first sync or once signed out
+    val quota: StateFlow<DriveQuota?> get() = noQuota
 
     // Newest first, those being merged by hand too
     val conflicts: Flow<List<DriveConflict>>
@@ -129,6 +140,8 @@ interface DriveSync {
 }
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
+
+private val noQuota: StateFlow<DriveQuota?> = MutableStateFlow(null)
 
 private val nothingKeptOut: StateFlow<List<String>> = MutableStateFlow(emptyList())
 

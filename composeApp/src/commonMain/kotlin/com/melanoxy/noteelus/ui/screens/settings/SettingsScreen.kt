@@ -265,6 +265,7 @@ fun SettingsScreen(
     // Without Drive in the container the section says it is not set up
     val driveAccount by remember(driveAuth) { driveAuth?.account ?: MutableStateFlow<DriveAccount>(DriveAccount.NotSetUp) }.collectAsState()
     val driveState by remember(driveSync) { driveSync?.state ?: MutableStateFlow<DriveSyncState>(DriveSyncState.Off) }.collectAsState()
+    val driveQuota by remember(driveSync) { driveSync?.quota ?: MutableStateFlow(null) }.collectAsState()
     val driveConflicts by remember(driveSync) { driveSync?.conflicts ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val driveConflictQueue = LocalDriveConflictQueue.current
     val driveFolderId by remember(driveSync) { driveSync?.folderId ?: flowOf(null) }.collectAsState(null)
@@ -389,6 +390,7 @@ fun SettingsScreen(
                     onMerge = containerDialogs?.let { dialogs -> { name -> dialogs.mergeByName(name) } },
                     takenOutElsewhere = takenOutElsewhere,
                     onFollowOut = { taken -> containerDialogs?.followOutHere(taken) },
+                    quota = driveQuota,
                 ))
 
                 // VERROUILLAGE

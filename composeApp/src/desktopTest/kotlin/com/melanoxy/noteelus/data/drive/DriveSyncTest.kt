@@ -909,4 +909,29 @@ class DriveSyncTest {
         assertEquals("one from B", a.note("One").content)
         assertEquals("two from B", a.note("Two").content)
     }
+
+    @Test
+    fun quotaIsReadAtSyncAndClearedAtSignOut() = runBlocking {
+        val c = SyncDevice(drive, filesAfterNotes = true).also { devices += it }
+        assertNull(c.sync.quota.value)
+
+        drive.quotaUsageBytes = 5_000_000_000L
+        drive.quotaLimitBytes = 15_000_000_000L
+        val folder = c.folder("Work")
+        val picture = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+        c.file(picture, ByteArray(1_000))
+        val content = "hello\n![p]($picture)"
+        c.note(folder, "Plan", content)
+        c.synced()
+        c.sync.flush()
+
+        val quota = assertNotNull(c.sync.quota.value)
+        assertEquals(5_000_000_000L, quota.usageBytes)
+        assertEquals(15_000_000_000L, quota.limitBytes)
+        assertEquals(content.encodeToByteArray().size.toLong() + 1_000L, quota.noteelusBytes)
+
+        c.auth.signOut()
+        c.syncNow()
+        assertNull(c.sync.quota.value)
+    }
 }

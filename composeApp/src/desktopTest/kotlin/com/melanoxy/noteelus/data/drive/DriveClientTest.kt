@@ -116,4 +116,14 @@ class DriveClientTest {
         assertEquals(302, error.status)
         assertEquals(listOf("www.googleapis.com"), hosts)
     }
+
+    @Test
+    fun storageQuotaReadsUsageAndLimitOrUnlimited() = runBlocking {
+        drive.quotaUsageBytes = 4_200_000_000L
+        drive.quotaLimitBytes = 15_000_000_000L
+        assertEquals(4_200_000_000L to 15_000_000_000L, client.storageQuota())
+
+        drive.quotaLimitBytes = null
+        assertEquals(4_200_000_000L to null, client.storageQuota())
+    }
 }

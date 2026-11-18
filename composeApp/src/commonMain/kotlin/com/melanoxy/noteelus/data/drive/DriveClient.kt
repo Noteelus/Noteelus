@@ -38,6 +38,7 @@ import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 private const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
+private const val ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
@@ -138,6 +139,20 @@ class DriveClient(
     // so that both pick the same
     suspend fun findRoot(): DriveFile? {
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ROOT' } and trashed = false").firstOrNull()
+    }
+
+    // What the account uses in all on Drive, and its limit when it has one (null on an account
+    // with no limit)
+    suspend fun storageQuota(): Pair<Long, Long?>? {
+        val quota = json.decodeFromString<AboutQuotaJson>(
+            call {
+                method = HttpMethod.Get
+                url.takeFrom(ABOUT_URL)
+                parameter("fields", "storageQuota(limit,usage)")
+            }
+        ).storageQuota ?: return null
+        val usage = quota.usage?.toLongOrNull() ?: return null
+        return usage to quota.limit?.toLongOrNull()
     }
 
     // Every container, folder and note sync made, in the Corbeille or not, all pages, those of the
@@ -536,3 +551,12 @@ private data class ErrorBodyJson(val errors: List<ErrorReasonJson> = emptyList()
 
 @Serializable
 private data class ErrorReasonJson(val reason: String? = null)
+
+@Serializable
+private data class AboutQuotaJson(val storageQuota: StorageQuotaJson? = null)
+
+@Serializable
+private data class StorageQuotaJson(
+    val usage: String? = null,
+    val limit: String? = null,
+)

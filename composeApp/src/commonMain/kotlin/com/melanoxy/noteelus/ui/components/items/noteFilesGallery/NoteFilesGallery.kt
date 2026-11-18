@@ -1516,7 +1516,7 @@ private fun kindWordOf(kind: GalleryKind): StringResource = when (kind) {
 
 // 840 Ko, 1,2 Mo: one decimal under ten of a unit
 @Composable
-private fun sizeText(bytes: Long): String {
+internal fun sizeText(bytes: Long): String {
     val separator = stringResource(Res.string.gallery_decimal_separator)
     fun number(value: Double): String {
         if (value >= 10) return value.roundToLong().toString()

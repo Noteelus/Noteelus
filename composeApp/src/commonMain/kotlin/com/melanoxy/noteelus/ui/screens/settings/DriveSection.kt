@@ -19,10 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveQuota
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.sizeText
 import noteelus.composeapp.generated.resources.drive_merge_button
+import noteelus.composeapp.generated.resources.drive_quota_with_limit
+import noteelus.composeapp.generated.resources.drive_quota_without_limit
 import noteelus.composeapp.generated.resources.drive_taken_out_button
 import noteelus.composeapp.generated.resources.drive_taken_out_description
 import noteelus.composeapp.generated.resources.drive_taken_out_title
@@ -74,11 +78,25 @@ internal fun formatDriveDateTime(instant: Instant): String {
     }
 }
 
+@Composable
+internal fun driveQuotaText(quota: DriveQuota): String {
+    val used = sizeText(quota.usageBytes)
+    val noteelus = sizeText(quota.noteelusBytes)
+    return if (quota.limitBytes != null) {
+        stringResource(Res.string.drive_quota_with_limit, used, sizeText(quota.limitBytes), noteelus)
+    } else {
+        stringResource(Res.string.drive_quota_without_limit, used, noteelus)
+    }
+}
+
 // State text shown under the user's email when signed in.
 @Composable
-internal fun driveStateText(state: DriveSyncState): String = when (state) {
+internal fun driveStateText(state: DriveSyncState, quota: DriveQuota? = null): String = when (state) {
     is DriveSyncState.Syncing -> stringResource(Res.string.drive_state_syncing)
-    is DriveSyncState.Synced -> stringResource(Res.string.drive_state_synced, formatDriveDateTime(state.at))
+    is DriveSyncState.Synced -> {
+        val synced = stringResource(Res.string.drive_state_synced, formatDriveDateTime(state.at))
+        if (quota == null) synced else "$synced\n${driveQuotaText(quota)}"
+    }
     is DriveSyncState.Offline -> stringResource(Res.string.drive_state_offline)
     is DriveSyncState.Off -> stringResource(Res.string.drive_state_off)
     is DriveSyncState.Error -> when (state.error) {
@@ -149,6 +167,7 @@ fun driveSettingsRows(
     takenOutElsewhere: List<TakenOutElsewhere> = emptyList(),
     onFollowOut: (TakenOutElsewhere) -> Unit = {},
     onOpenAllConflicts: ((List<DriveConflict>) -> Unit)? = null,
+    quota: DriveQuota? = null,
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -179,7 +198,7 @@ fun driveSettingsRows(
             rows.add {
                 SettingsRow(
                     label = account.email,
-                    description = driveStateText(state),
+                    description = driveStateText(state, quota),
                     trailing = if (!mustReconnect) null else {
                         { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = onSignIn) }
                     },
