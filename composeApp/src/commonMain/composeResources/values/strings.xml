@@ -937,4 +937,5 @@
     <string name="drive_exit_sync_title">Syncing with Google Drive…</string>
     <string name="drive_exit_sync_message">Sending your latest changes before closing. Your notes are already saved on this device.</string>
     <string name="drive_exit_quit_now">Quit without waiting</string>
+    <string name="drive_warning_offline">Google Drive could not be reached (offline). Click to open Settings.</string>
 </resources>

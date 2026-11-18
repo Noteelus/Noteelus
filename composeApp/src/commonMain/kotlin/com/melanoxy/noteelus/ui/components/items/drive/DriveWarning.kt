@@ -20,17 +20,19 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_warning_conflict
 import noteelus.composeapp.generated.resources.drive_warning_encrypted_twice
 import noteelus.composeapp.generated.resources.drive_warning_failed
+import noteelus.composeapp.generated.resources.drive_warning_offline
 import noteelus.composeapp.generated.resources.drive_warning_reconnect
 import noteelus.composeapp.generated.resources.drive_warning_taken_out
 import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.currentKoinScope
 
-// What is wrong with Drive and what settles it. Syncing, up to date, offline and not signed in
-// are not problems: nothing shows for them
+// What is wrong with Drive and what settles it. Syncing, up to date and not signed in are not
+// problems: nothing shows for them
 enum class DriveProblem(val tooltip: StringResource) {
     Conflict(Res.string.drive_warning_conflict), // a note changed on two devices: its dialog settles it
     SignIn(Res.string.drive_warning_reconnect), // Réglages, where Drive signs in again
     SyncFailed(Res.string.drive_warning_failed), // Réglages, where the reason is said
+    Offline(Res.string.drive_warning_offline), // no network: Réglages shows the state and Synchroniser maintenant
     EncryptedTwice(Res.string.drive_warning_encrypted_twice), // Réglages, where the container is named
     // Notes taken out of an encrypted container on another device, waiting for its password here:
     // Réglages, where « Sortir aussi ici… » asks it
@@ -47,6 +49,7 @@ fun driveProblemOf(state: DriveSyncState, conflicts: List<DriveConflict>, keptOu
     // Nothing else tells the owner that what he writes in it here goes to no other device
     keptOut.isNotEmpty() -> DriveProblem.EncryptedTwice
     takenOut > 0 -> DriveProblem.TakenOutElsewhere
+    state is DriveSyncState.Offline -> DriveProblem.Offline
     else -> null
 }
 

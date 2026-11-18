@@ -201,7 +201,7 @@ class DesktopDriveAuth(
             response.status.value to response.bodyAsText()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: IOException) {
+        } catch (_: Exception) {
             throw DriveException.Offline()
         }
         if (status in 200..299) {

@@ -422,7 +422,15 @@ class DriveSyncService(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
-            if (failed !is DriveException) lastUnexpected = failed
+            stateFlow.value = when (failed) {
+                is DriveException.Offline -> DriveSyncState.Offline
+                is DriveException.Unauthorized -> DriveSyncState.Error(DriveSyncError.MustReconnect)
+                is DriveException.Http -> DriveSyncState.Error(if (failed.isRateLimit) DriveSyncError.RateLimited else DriveSyncError.Drive)
+                else -> {
+                    lastUnexpected = failed
+                    DriveSyncState.Error(DriveSyncError.Unexpected)
+                }
+            }
             transfers.value = transfers.value.mapValues { (_, transfer) ->
                 if (transfer == AttachmentTransfer.Coming) AttachmentTransfer.Failed else transfer
             }
