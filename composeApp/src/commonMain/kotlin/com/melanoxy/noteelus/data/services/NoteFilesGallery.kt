@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import kotlinx.coroutines.Dispatchers
@@ -292,6 +293,12 @@ private fun usesIn(texts: List<String>, fileOf: (String) -> String?): Map<String
                 use.notes += index
                 if (embed.alt.isNotBlank()) use.legends += embed.alt
             }
+        }
+        noteeMapEmbedsIn(text).forEach { embed ->
+            val file = fileOf(embed.dest) ?: return@forEach
+            val use = uses.getOrPut(file) { Use() }
+            use.notes += index
+            if (embed.alt.isNotBlank()) use.legends += embed.alt
         }
     }
     return uses

@@ -18,6 +18,7 @@ sealed class ToolbarItemAction {
     object OnMediaButtonClicked : ToolbarItemAction()
     object OnCodeButtonClicked : ToolbarItemAction()
     object OnGraphButtonClicked : ToolbarItemAction()
+    object OnMapButtonClicked : ToolbarItemAction()
     object OnTableButtonClicked : ToolbarItemAction()
     object OnFieldButtonClicked : ToolbarItemAction()
     object OnLinkButtonClicked : ToolbarItemAction()

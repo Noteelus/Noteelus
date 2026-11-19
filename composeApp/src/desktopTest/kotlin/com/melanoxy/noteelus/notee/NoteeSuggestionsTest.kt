@@ -147,8 +147,9 @@ class NoteeSuggestionsTest {
 
     @Test
     fun threeBackticksOfferTheBlocksOfNoteeThenTheLanguages() {
-        assertEquals(listOf("graph-bar", "graph-line", "graph-pie", "api", "kotlin", "python"), line("```‸"))
+        assertEquals(listOf("graph-bar", "graph-line", "graph-pie", "map-3d", "map-2d", "api", "kotlin", "python"), line("```‸"))
         assertEquals(listOf("graph-bar", "graph-line", "graph-pie"), line("```gr‸"))
+        assertEquals(listOf("map-3d", "map-2d"), line("```ma‸"))
         val graph = at("```graph-b‸", "‸")!!
         assertEquals("```graph-bar " to 13, graph.taken(graph.choices.single(), "```graph-b", 10, 10))
         // The ``` that closes a block has nothing to choose

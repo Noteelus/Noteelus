@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertMap
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
 import com.melanoxy.noteelus.notee.format.setHeading
 import com.melanoxy.noteelus.notee.format.toggleBold
@@ -30,6 +31,7 @@ import noteelus.composeapp.generated.resources.toolbar_color_green
 import noteelus.composeapp.generated.resources.toolbar_color_red
 import noteelus.composeapp.generated.resources.toolbar_field
 import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_map
 import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
@@ -134,6 +136,7 @@ class EditorToolbarTest {
             Res.string.toolbar_collapsed_section to Case("alpha beta", word) { it.toggleDetailsSection("Title") },
             Res.string.toolbar_code to Case("alpha beta", word, TextAndSelection::toggleCode),
             Res.string.toolbar_graph to Case("alpha beta", word) { it.insertGraph("Title") },
+            Res.string.toolbar_map to Case("alpha beta", word) { it.insertMap("Title") },
             Res.string.toolbar_table to Case("alpha beta", word) { it.insertTableOrRow("Column 1", "Column 2") },
             Res.string.toolbar_field to Case("alpha beta", word) { it.insertField("Label", "field") },
         )

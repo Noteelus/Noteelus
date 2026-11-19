@@ -4,7 +4,12 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import noteelus.composeapp.generated.resources.note_value_locked
+import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.data.local.domain.model.keysName
@@ -218,6 +223,35 @@ import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotat
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.notee.MapPlace
+import com.melanoxy.noteelus.notee.MapPlaceIndex
+import com.melanoxy.noteelus.notee.NoteeMapPlaces
+import com.melanoxy.noteelus.notee.NoteeMapWorldData
+import com.melanoxy.noteelus.notee.WorldAtlas
+import com.melanoxy.noteelus.notee.noteeMapAddStopWrite
+import com.melanoxy.noteelus.notee.noteeMapColorWrite
+import com.melanoxy.noteelus.notee.noteeMapDeleteStopWrite
+import com.melanoxy.noteelus.notee.noteeMapFlagWrite
+import com.melanoxy.noteelus.notee.noteeMapHeightWrite
+import com.melanoxy.noteelus.notee.noteeMapKindOf
+import com.melanoxy.noteelus.notee.noteeMapKindWrite
+import com.melanoxy.noteelus.notee.noteeMapReorderStopWrite
+import com.melanoxy.noteelus.notee.noteeMapStyleWrite
+import com.melanoxy.noteelus.notee.noteeMapTitleOf
+import com.melanoxy.noteelus.notee.noteeMapTitleWrite
+import com.melanoxy.noteelus.notee.noteeMapUnitWrite
+import com.melanoxy.noteelus.notee.noteeMapUpdateStopWrite
+import com.melanoxy.noteelus.notee.readMapPhotoExif
+import com.melanoxy.noteelus.notee.readNoteeMap
+import com.melanoxy.noteelus.notee.readNoteeMapSettings
+import com.melanoxy.noteelus.notee.searchOnlinePlaces
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapActions
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapPhotoUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapSettingsUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.StoredMapPhoto
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.mapAccentColorOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
@@ -1299,7 +1333,7 @@ class CompositionViewModel(
                             key = key, raw = raw, reason = problemTextOf(block.problem), reasonArgs = block.args
                         )
 
-                        // A ```api fence is an api, a ```graph fence a graph, any other a code block
+                        // A ```api fence is an api, a ```graph fence a graph, a ```map fence a journey map, any other a code block
                         is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
                             apiItemOf(key = key, raw = raw, block = block, note = note, shown = shown, answers = answers, calls = calls)
                         } else noteeGraphKindOf(block.language)?.let { kind ->
@@ -1309,6 +1343,24 @@ class CompositionViewModel(
                                         { kindOfWrite: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>? -> writeGraphFence(bufferId, lines, kindOfWrite, burst, edits) }
                                     },
                                     calls = calls, key = key,
+                                )
+                            )
+                        } ?: noteeMapKindOf(block.language)?.let { kind ->
+                            val editableLines = if (isTooNew || starts == null) null else noteePaneBlockOf(text, block.start, block.end)
+                            CompositionItem.Map(
+                                key = key, uiState = mapUiStateOf(
+                                    kind = kind,
+                                    block = block,
+                                    colors = colors,
+                                    sealedIn = sealedIn,
+                                    fenceWriter = editableLines?.let { lines ->
+                                        { kindOfWrite: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>? -> writeMapFence(bufferId, lines, kindOfWrite, burst, edits) }
+                                    },
+                                    bodyWriter = editableLines?.let { lines ->
+                                        { edits: (String) -> List<NoteeEdit>? -> writeMapBody(bufferId, lines, edits) }
+                                    },
+                                    calls = calls,
+                                    key = key,
                                 )
                             )
                         } ?: run {
@@ -1633,6 +1685,161 @@ class CompositionViewModel(
         while (!isNoteeLineEnd(block.text, fenceEnd)) fenceEnd++
         noteEditorSession.writeIntoBlock(bufferId, block, owned = 0 until fenceEnd, kind = kind, burst = burst, edits = edits)
     }
+
+    // A ```map / ```map-3d / ```map-2d journey map widget. Loads the offline Natural Earth atlas &
+    // city index lazily on first map block (cached forever in memory) so hand-typed place names,
+    // country ISOs, and PDF/PNG exports resolve cleanly on the very first frame.
+    private suspend fun mapUiStateOf(
+        kind: String,
+        block: NoteeBlock.Code,
+        colors: NoteeColors,
+        sealedIn: SealedNoteFiles?,
+        fenceWriter: ((EditKind, Any?, (String) -> List<NoteeEdit>?) -> Unit)? = null,
+        bodyWriter: (((String) -> List<NoteeEdit>?) -> Unit)? = null,
+        calls: PaneCalls = PaneCalls(),
+        key: String = "",
+    ): NoteeMapUiState {
+        val atlas = runCatching { NoteeMapWorldData.load() }.getOrElse { WorldAtlas.Empty }
+        val places = runCatching { NoteeMapPlaces.load() }.getOrElse { MapPlaceIndex.Empty }
+        val parsed = readNoteeMap(
+            body = block.code,
+            resolvePlace = places::resolveName,
+            findCountryIso = { lon, lat -> atlas.findCountryIso(lon.toFloat(), lat.toFloat()) },
+        )
+        val settings = readNoteeMapSettings(block.title)
+        val title = noteeMapTitleOf(block.title)
+        val accent = mapAccentColorOf(settings.color, colors.isDark)
+
+        var viewerRank = 0
+        val steps = parsed.stops.mapIndexed { idx, stop ->
+            val photos = stop.photos.map { ref ->
+                val resolvedPath = resolveMapPhotoPath(ref.dest, sealedIn)
+                val rank = if (resolvedPath.isNotEmpty()) viewerRank++ else -1
+                NoteeMapPhotoUiState(alt = ref.alt, dest = ref.dest, path = resolvedPath, viewerIndex = rank)
+            }
+            NoteeMapStepUiState(
+                stop = stop,
+                cumulativeKm = parsed.stats.cumulativeKm.getOrElse(idx) { 0.0 },
+                legKm = parsed.stats.legKm.getOrElse(idx) { 0.0 },
+                photos = photos,
+            )
+        }
+
+        return NoteeMapUiState(
+            itemKey = key,
+            title = title,
+            kind = kind,
+            height = settings.height,
+            style = settings.style,
+            accentColor = accent,
+            unit = settings.unit,
+            showTimeline = settings.showTimeline,
+            showRoute = settings.showRoute,
+            showVisited = settings.showVisited,
+            showGraticule = settings.showGraticule,
+            steps = steps,
+            stats = parsed.stats,
+            unresolvedNames = parsed.unresolved.map { it.name },
+            settings = fenceWriter?.let { write ->
+                NoteeMapSettingsUiState(
+                    kind = kind,
+                    title = title,
+                    height = settings.height,
+                    style = settings.style,
+                    colorName = settings.color,
+                    unit = settings.unit,
+                    showTimeline = settings.showTimeline,
+                    showRoute = settings.showRoute,
+                    showVisited = settings.showVisited,
+                    showGraticule = settings.showGraticule,
+                    onKind = calls.of1(key, "map kind") { newKind -> write(EditKind.Step, null) { fence -> noteeMapKindWrite(fence, newKind) } },
+                    onTitle = calls.of1(key, "map title") { typed -> write(EditKind.FieldKeys, null) { fence -> noteeMapTitleWrite(fence, typed) } },
+                    onHeight = calls.of2(key, "map height") { height, burst -> write(EditKind.Step, burst) { fence -> noteeMapHeightWrite(fence, height) } },
+                    onStyle = calls.of1(key, "map style") { style -> write(EditKind.Step, null) { fence -> noteeMapStyleWrite(fence, style) } },
+                    onColor = calls.of1(key, "map color") { color -> write(EditKind.Step, null) { fence -> noteeMapColorWrite(fence, color) } },
+                    onUnit = calls.of1(key, "map unit") { unit -> write(EditKind.Step, null) { fence -> noteeMapUnitWrite(fence, unit) } },
+                    onToggleTimeline = calls.of1(key, "map timeline") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "timeline", on) } },
+                    onToggleRoute = calls.of1(key, "map route") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "route", on) } },
+                    onToggleVisited = calls.of1(key, "map visited") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "visited", on) } },
+                    onToggleGraticule = calls.of1(key, "map graticule") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "graticule", on) } },
+                )
+            },
+            actions = bodyWriter?.let { write ->
+                NoteeMapActions(
+                    onAddStop = calls.of1(key, "map add") { stop -> write { current -> noteeMapAddStopWrite(current, stop) } },
+                    onUpdateStop = calls.of2(key, "map update") { lineIdx, updated -> write { current -> noteeMapUpdateStopWrite(current, lineIdx, updated) } },
+                    onDeleteStop = calls.of1(key, "map delete") { lineIdx -> write { current -> noteeMapDeleteStopWrite(current, lineIdx) } },
+                    onReorderStop = calls.of2(key, "map reorder") { fromIdx, toIdx -> write { current -> noteeMapReorderStopWrite(current, fromIdx, toIdx) } },
+                    onStorePhoto = ::storeMapPhotoForOpenNote,
+                    onSearchOnline = ::searchOnlineMapPlaces,
+                )
+            },
+        )
+    }
+
+    private suspend fun resolveMapPhotoPath(dest: String, sealedIn: SealedNoteFiles?): String {
+        if (dest.isBlank() || '/' in dest || '\\' in dest || dest == "." || dest == "..") return ""
+        when (val sealed = sealedIn?.fileOf(dest)) {
+            is PaneFile.At -> return sealed.path
+            PaneFile.Missing -> return ""
+            PaneFile.NotSealedYet, null -> Unit
+        }
+        val path = "${fileStorageManager.getStoragePath()}/$dest"
+        val exists = try {
+            fileStorageManager.fileExists(path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        return if (exists) path else ""
+    }
+
+    private fun writeMapFence(bufferId: Long, block: NoteePaneBlock, kind: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>?) {
+        var fenceEnd = 0
+        while (!isNoteeLineEnd(block.text, fenceEnd)) fenceEnd++
+        noteEditorSession.writeIntoBlock(bufferId, block, owned = 0 until fenceEnd, kind = kind, burst = burst, edits = edits)
+    }
+
+    private fun writeMapBody(bufferId: Long, block: NoteePaneBlock, edits: (String) -> List<NoteeEdit>?) {
+        noteEditorSession.writeIntoBlock(bufferId, block, owned = null, kind = EditKind.Step, edits = edits)
+    }
+
+    private suspend fun storeMapPhotoForOpenNote(fileName: String, bytes: ByteArray): StoredMapPhoto? {
+        if (getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true) return null
+        val open = noteEditorSession.editorStateFlow.value
+        val exif = readMapPhotoExif(bytes)
+        val caption = fileName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.').trim()
+        val ext = fileName.substringAfterLast('.', "jpg").lowercase().ifBlank { "jpg" }
+        val noteFiles = getKoin().getOrNull<NoteFiles>()
+        if (noteFiles != null) {
+            val stored = noteFiles.batch(open.noteId, open.place, open.textFieldValue.text, caption).store(fileName, ext, bytes)
+            return StoredMapPhoto(storedName = stored.storedName, caption = caption, exif = exif)
+        }
+        val sealedName = vault?.sealNewFile(open.noteId, fileName, bytes, draftPlace = open.place)
+        if (sealedName != null) {
+            return StoredMapPhoto(storedName = sealedName, caption = caption, exif = exif)
+        }
+        val filePath = fileStorageManager.saveFile(fileName = fileName, data = bytes)
+        getKoin().getOrNull<DocumentFileRepository>()?.createDocumentFileEntry(
+            DocumentFileEntity(
+                filePath = filePath,
+                fileName = fileName,
+                fileExtension = ext,
+                fileSize = bytes.size.toLong(),
+                fileDescription = caption,
+            ),
+        )
+        val storedName = filePath.substringAfterLast('/').substringAfterLast('\\')
+        return StoredMapPhoto(storedName = storedName, caption = caption, exif = exif)
+    }
+
+    private suspend fun searchOnlineMapPlaces(query: String, french: Boolean): List<MapPlace> =
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(8_000L) {
+                searchOnlinePlaces(query, apiFetcher, lang = if (french) "fr" else "en")
+            }.orEmpty()
+        }
 
     // An api: the box of its name and host, with ↻, or the card that says why it asks for nothing.
     // Its request is read again with the values of the note at each parse, and the keys it names are

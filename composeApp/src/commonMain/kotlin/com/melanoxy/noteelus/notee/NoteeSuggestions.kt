@@ -49,7 +49,7 @@ class NoteeSuggestionTrigger internal constructor(
 // What a choice is, for its icon and its hint
 enum class NoteeSuggestionKind {
     Function, Column, Field, Table, Api, ApiKey, Link, LinkedName,
-    Directive, NoteLink, Section, Graph, ApiFence, Language,
+    Directive, NoteLink, Section, Graph, Map, ApiFence, Language,
     Colour, Highlight, Underline, Callout, Key,
     LinkedNote, // a note of this device, for the ::note[ being typed
 }
@@ -460,6 +460,7 @@ private fun directiveChoices(): List<NoteeSuggestion> {
 // The fences of Notee, then the code languages. A graph and an api take a title or a name next
 private fun fenceChoices(languages: List<String>): List<NoteeSuggestion> =
     NOTEE_GRAPH_FENCES.filter { it != "graph" }.sorted().map { NoteeSuggestion(it, "$it ", kind = NoteeSuggestionKind.Graph) } +
+        listOf("map-3d", "map-2d").map { NoteeSuggestion(it, "$it ", kind = NoteeSuggestionKind.Map) } +
         NoteeSuggestion("api", "api ", kind = NoteeSuggestionKind.ApiFence) +
         languages.map { NoteeSuggestion(it, it, kind = NoteeSuggestionKind.Language) }
 

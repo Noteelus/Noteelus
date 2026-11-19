@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
@@ -84,6 +85,11 @@ sealed class CompositionItem {
     data class Graph(
         override val key: String,
         val uiState: NoteeGraphUiState
+    ) : CompositionItem ()
+
+    data class Map(
+        override val key: String,
+        val uiState: NoteeMapUiState
     ) : CompositionItem ()
 
     data class Variable(
@@ -168,7 +174,7 @@ sealed class CompositionItem {
 internal val CompositionItem.isTallBlock: Boolean
     get() = when (this) {
         is CompositionItem.Attachment -> uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video
-        is CompositionItem.Graph, is CompositionItem.Table, is CompositionItem.Details -> true
+        is CompositionItem.Graph, is CompositionItem.Map, is CompositionItem.Table, is CompositionItem.Details -> true
         else -> false
     }
 

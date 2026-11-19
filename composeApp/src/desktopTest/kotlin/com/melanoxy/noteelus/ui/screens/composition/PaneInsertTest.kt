@@ -252,7 +252,7 @@ class PaneInsertTest {
             listOf(
                 "Text", "Title ▸[Heading1, Heading2, Heading3]", "List ▸[BulletList, NumberedList, Checklist]", "|",
                 "Quote", "Code", "|",
-                "Table", "Graph", "Field", "|",
+                "Table", "Graph", "Map", "Field", "|",
                 "Picture", "File", "NoteLink", "|",
                 "Section", "Divider",
             ),
@@ -323,6 +323,7 @@ class PaneInsertTest {
         PaneInsertKind.Code -> block is NoteeBlock.Code && block.language == ""
         PaneInsertKind.Table -> block is NoteeBlock.Table && block.columns.size == 2
         PaneInsertKind.Graph -> block is NoteeBlock.Code && block.language.startsWith("graph")
+        PaneInsertKind.Map -> block is NoteeBlock.Code && block.language.startsWith("map")
         PaneInsertKind.Field -> block is NoteeBlock.Directive && block.name.startsWith("var")
         PaneInsertKind.Section -> block is NoteeBlock.Container && block.name == "details"
         PaneInsertKind.Divider -> block is NoteeBlock.Divider
@@ -417,6 +418,7 @@ class PaneInsertTest {
         ToolbarItemAction.OnCodeButtonClicked -> listOf(PaneInsertKind.Code)
         ToolbarItemAction.OnTableButtonClicked -> listOf(PaneInsertKind.Table)
         ToolbarItemAction.OnGraphButtonClicked -> listOf(PaneInsertKind.Graph)
+        ToolbarItemAction.OnMapButtonClicked -> listOf(PaneInsertKind.Map)
         ToolbarItemAction.OnFieldButtonClicked -> listOf(PaneInsertKind.Field)
         ToolbarItemAction.OnMediaButtonClicked -> listOf(PaneInsertKind.Picture)
         ToolbarItemAction.OnJoinFileButtonClicked -> listOf(PaneInsertKind.File)

@@ -393,6 +393,7 @@ fun CompositionScreen(
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
         val itemMenuState = remember { ItemMenuState() }
         val graphPanels = remember { PaneGraphPanels() }
+        val mapPanels = remember { PaneMapPanels() }
         LocalPaneBlocksTaker.current?.invoke(paneBlocks)
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onMovePiece = compositionUiState.onMovePiece
@@ -541,6 +542,7 @@ fun CompositionScreen(
             LocalPaneSelection provides paneSelection,
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
+            LocalPaneMapPanels provides mapPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
             LocalNoteeLargeViewer provides largeViewer,
             LocalPaneSearch provides searchBarEditorUiState,
@@ -785,6 +787,8 @@ private fun NoteeCompositionItemContent(
 
         is CompositionItem.Graph -> PaneGraph(item = item, onEditInEditor = onEditInEditor)
 
+        is CompositionItem.Map -> PaneMap(item = item, onEditInEditor = onEditInEditor)
+
         is CompositionItem.Variable -> NoteeVariable(
             modifier = Modifier,
             uiState = item.uiState
@@ -976,6 +980,7 @@ private val CompositionItem.isNonTextBlock: Boolean
         is CompositionItem.Attachment,
         is CompositionItem.Table,
         is CompositionItem.Graph,
+        is CompositionItem.Map,
         is CompositionItem.Variable,
         is CompositionItem.NoteLink,
         is CompositionItem.Api,
@@ -1001,6 +1006,10 @@ private fun attachmentsOf(items: List<CompositionItem>, into: MutableList<Pair<S
     items.forEach { item ->
         when (item) {
             is CompositionItem.Attachment -> into += item.key to item.uiState
+            is CompositionItem.Map -> {
+                val files = item.uiState.allViewerFiles
+                if (files.isNotEmpty()) into += item.key to NoteeAttachmentUiState(kind = NoteeAttachmentKind.Gallery, files = files)
+            }
             is CompositionItem.Details -> attachmentsOf(item.items, into)
             is CompositionItem.Frame -> attachmentsOf(item.items, into)
             else -> Unit
@@ -1040,6 +1049,7 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
     items.forEach { item ->
         when (item) {
             is CompositionItem.Attachment -> item.uiState.files.mapTo(into) { it.path }
+            is CompositionItem.Map -> item.uiState.allViewerFiles.mapTo(into) { it.path }
             is CompositionItem.Details -> filesOf(item.items, into)
             is CompositionItem.Frame -> filesOf(item.items, into)
             else -> Unit

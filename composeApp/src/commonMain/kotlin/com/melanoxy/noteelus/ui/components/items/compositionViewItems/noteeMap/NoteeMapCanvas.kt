@@ -1,0 +1,1001 @@
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.notee.NoteeMapStop
+import com.melanoxy.noteelus.notee.NoteeMapStyle
+import com.melanoxy.noteelus.notee.NoteeMapTransport
+import com.melanoxy.noteelus.notee.WorldAtlas
+import com.melanoxy.noteelus.notee.haversineDistanceKm
+import com.melanoxy.noteelus.ui.theme.EditorFontFamily
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.asin
+import kotlin.math.atan
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+private const val DEG = PI / 180.0
+
+@Stable
+internal class NoteeMapCameraState {
+    // 3D orthographic globe camera
+    val yaw = Animatable(-20f)
+    val pitch = Animatable(24f)
+    val zoom3d = Animatable(1.04f)
+
+    // 2D Mercator Blueprint camera
+    val lon2d = Animatable(10f)
+    val lat2d = Animatable(36f)
+    val zoom2d = Animatable(1.4f)
+    var isWorld2d by mutableStateOf(false)
+    var lastCanvasSize by mutableStateOf(Size.Zero)
+    var initialized by mutableStateOf(false)
+
+    suspend fun fitToStops(
+        stops: List<NoteeMapStop>,
+        activeIndex: Int,
+        cardVisible: Boolean,
+        animate: Boolean,
+    ) {
+        if (stops.isEmpty()) {
+            if (!animate) {
+                yaw.snapTo(-10f)
+                pitch.snapTo(24f)
+                zoom3d.snapTo(1.02f)
+                lon2d.snapTo(10f)
+                lat2d.snapTo(26f)
+                zoom2d.snapTo(1.06f)
+            }
+            initialized = true
+            return
+        }
+
+        val active = stops.getOrElse(activeIndex) { stops.first() }
+        var sx = 0.0
+        var sy = 0.0
+        var sz = 0.0
+        stops.forEach { s ->
+            val lr = s.lat * DEG
+            val lo = s.lon * DEG
+            sx += cos(lr) * sin(lo)
+            sy += sin(lr)
+            sz += cos(lr) * cos(lo)
+        }
+        val len = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1e-6)
+        val cLat = (asin((sy / len).coerceIn(-1.0, 1.0)) / DEG).toFloat()
+        val cLon = (atan2(sx, sz) / DEG).toFloat()
+
+        val focusLon = if (!animate) (active.lon.toFloat() * 0.48f + cLon * 0.52f) else active.lon.toFloat()
+        val focusLat = if (!animate) (active.lat.toFloat() * 0.48f + cLat * 0.52f) else active.lat.toFloat()
+        val targetYaw = normDeg(-focusLon)
+        val targetPitch = (focusLat * 0.85f).coerceIn(-52f, 52f)
+
+        // 2D smart bounding-box framing with airy blueprint margin
+        val minLon = stops.minOf { it.lon }.toFloat()
+        val maxLon = stops.maxOf { it.lon }.toFloat()
+        val minLat = stops.minOf { it.lat }.toFloat()
+        val maxLat = stops.maxOf { it.lat }.toFloat()
+        val spanLon = max(26f, maxLon - minLon)
+        val spanMercY = max(0.42f, mercY(maxLat) - mercY(minLat))
+        val w = lastCanvasSize.width.takeIf { it > 40f } ?: 680f
+        val h = lastCanvasSize.height.takeIf { it > 40f } ?: 440f
+        val zoomLon = 360f / (spanLon * 1.92f)
+        val zoomLat = (h * 0.52f) / (spanMercY * (w / (2f * PI.toFloat())))
+        val targetZ2d = min(zoomLon, zoomLat).coerceIn(1.04f, 5.4f)
+        val targetLon2d = (minLon + maxLon) * 0.5f + if (cardVisible) spanLon * 0.12f else 0f
+        val targetLat2d = (invMercY((mercY(minLat) + mercY(maxLat)) * 0.5f) -
+            if (cardVisible) (maxLat - minLat) * 0.14f + 2.0f / targetZ2d else 0f).coerceIn(-62f, 62f)
+        isWorld2d = false
+        initialized = true
+
+        if (!animate) {
+            yaw.snapTo(targetYaw)
+            pitch.snapTo(targetPitch)
+            zoom3d.snapTo(1.04f)
+            lon2d.snapTo(targetLon2d)
+            lat2d.snapTo(targetLat2d)
+            zoom2d.snapTo(targetZ2d)
+        } else {
+            val spec = tween<Float>(520, easing = FastOutSlowInEasing)
+            val animYaw = yaw.value + shortestDegDelta(yaw.value, targetYaw)
+            kotlinx.coroutines.coroutineScope {
+                launch {
+                    yaw.animateTo(animYaw, spec)
+                    yaw.snapTo(normDeg(yaw.value))
+                }
+                launch { pitch.animateTo(targetPitch, spec) }
+                launch { zoom3d.animateTo(1.04f, spec) }
+                launch { lon2d.animateTo(targetLon2d, spec) }
+                launch { lat2d.animateTo(targetLat2d, spec) }
+                launch { zoom2d.animateTo(targetZ2d, spec) }
+            }
+        }
+    }
+
+    fun focusStop(scope: CoroutineScope, stop: NoteeMapStop, is3d: Boolean) {
+        scope.launch {
+            val spec = tween<Float>(520, easing = FastOutSlowInEasing)
+            if (is3d) {
+                val targetYaw = normDeg(-stop.lon.toFloat())
+                val animYaw = yaw.value + shortestDegDelta(yaw.value, targetYaw)
+                val targetPitch = (stop.lat.toFloat() * 0.85f).coerceIn(-55f, 55f)
+                launch {
+                    yaw.animateTo(animYaw, spec)
+                    yaw.snapTo(normDeg(yaw.value))
+                }
+                launch { pitch.animateTo(targetPitch, spec) }
+            } else if (zoom2d.value > 2.2f) {
+                launch { lon2d.animateTo(stop.lon.toFloat(), spec) }
+                launch { lat2d.animateTo(stop.lat.toFloat().coerceIn(-62f, 62f), spec) }
+            }
+        }
+    }
+
+    fun zoomBy(scope: CoroutineScope, factor: Float, is3d: Boolean) {
+        scope.launch {
+            val spec = tween<Float>(240, easing = FastOutSlowInEasing)
+            if (is3d) {
+                zoom3d.animateTo((zoom3d.value * factor).coerceIn(0.76f, 2.35f), spec)
+            } else {
+                zoom2d.animateTo((zoom2d.value * factor).coerceIn(1.0f, 12.0f), spec)
+            }
+        }
+    }
+
+    fun recenterOrWorld(scope: CoroutineScope, stops: List<NoteeMapStop>, activeIndex: Int, cardVisible: Boolean, is3d: Boolean) {
+        scope.launch {
+            if (!is3d && !isWorld2d && stops.isNotEmpty()) {
+                val spec = tween<Float>(420, easing = FastOutSlowInEasing)
+                isWorld2d = true
+                launch { lon2d.animateTo(12f, spec) }
+                launch { lat2d.animateTo(22f, spec) }
+                launch { zoom2d.animateTo(1.04f, spec) }
+            } else {
+                fitToStops(stops, activeIndex, cardVisible, animate = true)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NoteeMapCanvas(
+    atlas: WorldAtlas,
+    stops: List<NoteeMapStop>,
+    activeIndex: Int,
+    is3d: Boolean,
+    style3d: NoteeMapStyle,
+    showRoute: Boolean,
+    showVisited: Boolean,
+    showGraticule: Boolean,
+    cardVisible: Boolean,
+    placingMode: Boolean,
+    interactive: Boolean,
+    palette: NoteeMapPalette,
+    camera: NoteeMapCameraState,
+    onSelectStop: (Int) -> Unit,
+    onPlaceAt: (lat: Double, lon: Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val textMeasurer = rememberTextMeasurer()
+    val monoFont = EditorFontFamily()
+
+    val visitedIsos = remember(stops) { stops.mapNotNull { it.iso.uppercase().takeIf(String::isNotEmpty) }.toSet() }
+    val visitedCountryIndices = remember(atlas, visitedIsos) {
+        if (visitedIsos.isEmpty()) emptySet()
+        else atlas.countries.indices.filterTo(HashSet()) { atlas.countries[it].iso in visitedIsos }
+    }
+
+    // Keep latest values for pointer gestures without restarting pointerInput mid-drag
+    val latestStops by rememberUpdatedState(stops)
+    val latestIs3d by rememberUpdatedState(is3d)
+    val latestPlacing by rememberUpdatedState(placingMode)
+    val latestOnSelect by rememberUpdatedState(onSelectStop)
+    val latestOnPlace by rememberUpdatedState(onPlaceAt)
+
+    // Initial auto-fit once atlas / stops appear
+    LaunchedEffect(stops.size, stops.firstOrNull()?.lat, stops.lastOrNull()?.lon) {
+        if (!camera.initialized || stops.isEmpty()) {
+            camera.fitToStops(stops, activeIndex, cardVisible, animate = false)
+        }
+    }
+
+    val gestureModifier = if (!interactive) {
+        Modifier
+    } else {
+        Modifier
+            .pointerHoverIcon(if (placingMode) PointerIcon.Crosshair else PointerIcon.Hand)
+            .pointerInput(Unit) {
+                detectTapGestures { tap ->
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    if (latestPlacing) {
+                        val coord = if (latestIs3d) {
+                            val r = min(w, h) * 0.415f * camera.zoom3d.value
+                            unproject3D(tap.x, tap.y, w * 0.5f, h * 0.5f, r, camera.yaw.value, camera.pitch.value)
+                        } else {
+                            unproject2D(tap.x, tap.y, w, h, camera.lon2d.value, camera.lat2d.value, camera.zoom2d.value)
+                        }
+                        if (coord != null) latestOnPlace(coord.first, coord.second)
+                        return@detectTapGestures
+                    }
+
+                    // Pin hit-testing
+                    val hitRadiusPx = 22.dp.toPx()
+                    val maxD2 = hitRadiusPx * hitRadiusPx
+                    var bestIdx = -1
+                    var bestD2 = maxD2
+                    latestStops.forEachIndexed { idx, s ->
+                        val pt = if (latestIs3d) {
+                            val p = project3D(s.lat.toFloat(), s.lon.toFloat(), camera.yaw.value, camera.pitch.value)
+                            if (p.z <= 0.04f) return@forEachIndexed
+                            val r = min(w, h) * 0.415f * camera.zoom3d.value
+                            Offset(w * 0.5f + p.x * r, h * 0.5f - p.y * r)
+                        } else {
+                            project2D(s.lat.toFloat(), s.lon.toFloat(), w, h, camera.lon2d.value, camera.lat2d.value, camera.zoom2d.value)
+                        }
+                        val dx = pt.x - tap.x
+                        val dy = pt.y - tap.y
+                        val d2 = dx * dx + dy * dy
+                        if (d2 < bestD2) {
+                            bestD2 = d2
+                            bestIdx = idx
+                        }
+                    }
+                    if (bestIdx >= 0) latestOnSelect(bestIdx)
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = {
+                        scope.launch {
+                            camera.yaw.stop()
+                            camera.pitch.stop()
+                            camera.lon2d.stop()
+                            camera.lat2d.stop()
+                        }
+                    },
+                    onDrag = { change, drag ->
+                        change.consume()
+                        scope.launch {
+                            if (latestIs3d) {
+                                val sens = 0.28f / camera.zoom3d.value
+                                camera.yaw.snapTo(normDeg(camera.yaw.value + drag.x * sens))
+                                camera.pitch.snapTo((camera.pitch.value + drag.y * sens * 0.8f).coerceIn(-72f, 72f))
+                            } else {
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val scale = (w / (2f * PI.toFloat())) * camera.zoom2d.value
+                                val dLon = drag.x / (scale * DEG.toFloat())
+                                camera.lon2d.snapTo(normDeg(camera.lon2d.value - dLon))
+                                val nextLat = invMercY(mercY(camera.lat2d.value) + drag.y / scale).coerceIn(-68f, 68f)
+                                camera.lat2d.snapTo(nextLat)
+                            }
+                        }
+                    },
+                )
+            }
+    }
+
+    Canvas(modifier = modifier.fillMaxSize().clipToBounds().then(gestureModifier)) {
+        camera.lastCanvasSize = size
+        drawRect(palette.ocean)
+        if (is3d) {
+            drawGlobe3D(
+                atlas = atlas,
+                stops = stops,
+                activeIndex = activeIndex,
+                style3d = style3d,
+                showRoute = showRoute,
+                showVisited = showVisited,
+                showGraticule = showGraticule,
+                cardVisible = cardVisible,
+                visitedIsos = visitedIsos,
+                visitedCountryIndices = visitedCountryIndices,
+                yaw = camera.yaw.value,
+                pitch = camera.pitch.value,
+                zoom = camera.zoom3d.value,
+                palette = palette,
+                textMeasurer = textMeasurer,
+                monoFont = monoFont,
+            )
+        } else {
+            drawBlueprint2D(
+                atlas = atlas,
+                stops = stops,
+                activeIndex = activeIndex,
+                showRoute = showRoute,
+                showVisited = showVisited,
+                showGraticule = showGraticule,
+                cardVisible = cardVisible,
+                visitedIsos = visitedIsos,
+                camLon = camera.lon2d.value,
+                camLat = camera.lat2d.value,
+                zoom = camera.zoom2d.value,
+                palette = palette,
+                textMeasurer = textMeasurer,
+                monoFont = monoFont,
+            )
+        }
+    }
+}
+
+// ---- 3D GLOBE RENDERER (DOT-MATRIX DEFAULT + PURE WIREFRAME ALTERNATE) ----
+
+private fun DrawScope.drawGlobe3D(
+    atlas: WorldAtlas,
+    stops: List<NoteeMapStop>,
+    activeIndex: Int,
+    style3d: NoteeMapStyle,
+    showRoute: Boolean,
+    showVisited: Boolean,
+    showGraticule: Boolean,
+    cardVisible: Boolean,
+    visitedIsos: Set<String>,
+    visitedCountryIndices: Set<Int>,
+    yaw: Float,
+    pitch: Float,
+    zoom: Float,
+    palette: NoteeMapPalette,
+    textMeasurer: TextMeasurer,
+    monoFont: androidx.compose.ui.text.font.FontFamily,
+) {
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val radius = min(size.width, size.height) * 0.415f * zoom
+    val center = Offset(cx, cy)
+
+    // Quiet architectural contact shadow below sphere
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                if (palette.isDark) Color.Black.copy(alpha = 0.34f) else Color(0xFF28241E).copy(alpha = 0.08f),
+                Color.Transparent,
+            ),
+            center = Offset(cx, cy + radius * 0.96f),
+            radius = radius * 0.78f,
+        ),
+        topLeft = Offset(cx - radius * 0.72f, cy + radius * 0.84f),
+        size = Size(radius * 1.44f, radius * 0.24f),
+    )
+
+    val sphereClip = Path().apply {
+        addOval(androidx.compose.ui.geometry.Rect(cx - radius, cy - radius, cx + radius, cy + radius))
+    }
+
+    clipPath(sphereClip) {
+        // Tactile ceramic/paper matte sphere shading
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to palette.sphereHighlight,
+                0.70f to palette.ocean,
+                1f to palette.oceanDeep,
+                center = Offset(cx - radius * 0.34f, cy - radius * 0.34f),
+                radius = radius * 1.15f,
+            ),
+            radius = radius,
+            center = center,
+        )
+
+        // Ultra-fine graticule
+        if (showGraticule) {
+            val gridStroke = 0.75.dp.toPx()
+            for (lat in -60..60 step 30) {
+                val path = Path()
+                var pen = false
+                for (lon in -180..180 step 5) {
+                    val p = project3D(lat.toFloat(), lon.toFloat(), yaw, pitch)
+                    if (p.z > 0.01f) {
+                        val sx = cx + p.x * radius
+                        val sy = cy - p.y * radius
+                        if (!pen) { path.moveTo(sx, sy); pen = true } else path.lineTo(sx, sy)
+                    } else pen = false
+                }
+                drawPath(path, palette.grid, style = Stroke(gridStroke))
+            }
+            for (lon in -180 until 180 step 30) {
+                val path = Path()
+                var pen = false
+                for (lat in -84..84 step 5) {
+                    val p = project3D(lat.toFloat(), lon.toFloat(), yaw, pitch)
+                    if (p.z > 0.01f) {
+                        val sx = cx + p.x * radius
+                        val sy = cy - p.y * radius
+                        if (!pen) { path.moveTo(sx, sy); pen = true } else path.lineTo(sx, sy)
+                    } else pen = false
+                }
+                drawPath(path, palette.grid, style = Stroke(gridStroke))
+            }
+        }
+
+        if (style3d == NoteeMapStyle.Dots) {
+            // Crisp uniform Fibonacci dot-matrix (default!)
+            val dotR = (radius / 148f).coerceIn(1.0.dp.toPx(), 1.8.dp.toPx())
+            val visColor = palette.accent.copy(alpha = if (palette.isDark) 0.82f else 0.74f)
+            for (dot in atlas.dots) {
+                val p = project3D(dot.lat, dot.lon, yaw, pitch)
+                if (p.z <= 0.03f) continue
+                val fade = (p.z * 2.3f).coerceIn(0f, 1f)
+                val isVis = showVisited && dot.countryIndex in visitedCountryIndices
+                val alpha = 0.35f + 0.65f * fade
+                val col = if (isVis) visColor.copy(alpha = visColor.alpha * alpha) else palette.dotBase.copy(alpha = palette.dotBase.alpha * alpha)
+                val r = dotR * (if (isVis) 1.14f else 1.0f) * (0.72f + 0.30f * fade)
+                drawCircle(color = col, radius = r, center = Offset(cx + p.x * radius, cy - p.y * radius))
+            }
+        } else {
+            // Pure Wireframe 3D: visited country soft tint + smooth outer coastlines ONLY
+            if (showVisited && visitedIsos.isNotEmpty()) {
+                val visFill = palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.10f)
+                val visStroke = palette.accent.copy(alpha = 0.52f)
+                val visStrokeW = 0.9.dp.toPx()
+                for (country in atlas.countries) {
+                    if (country.iso !in visitedIsos) continue
+                    for (ring in country.rings) {
+                        drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, visFill, visStroke, visStrokeW)
+                    }
+                }
+            }
+            val coastW = 0.8.dp.toPx()
+            for (ring in atlas.landRings) {
+                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, palette.landWash, palette.coast, coastW)
+            }
+        }
+
+        // Subtle limb depth vignette
+        drawCircle(
+            brush = Brush.radialGradient(
+                0.68f to Color.Transparent,
+                1f to if (palette.isDark) Color.Black.copy(alpha = 0.26f) else Color(0xFF322D26).copy(alpha = 0.065f),
+                center = Offset(cx - radius * 0.22f, cy - radius * 0.22f),
+                radius = radius,
+            ),
+            radius = radius,
+            center = center,
+        )
+    }
+
+    // Crisp outer rim hairline
+    drawCircle(
+        color = if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF313131).copy(alpha = 0.16f),
+        radius = radius,
+        center = center,
+        style = Stroke(0.9.dp.toPx()),
+    )
+
+    // 3D Routes (drawn outside clip so graceful lifted flight arcs can rise slightly past the limb)
+    if (showRoute && stops.size > 1) {
+        val dashFlight = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
+        val dashBoat = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 4.dp.toPx()), 0f)
+        for (i in 0 until stops.lastIndex) {
+            val a = stops[i]
+            val b = stops[i + 1]
+            val distKm = haversineDistanceKm(a.lat, a.lon, b.lat, b.lon)
+            val isFlight = a.transport == NoteeMapTransport.Flight || (a.transport == NoteeMapTransport.Auto && distKm > 1200.0)
+            val isBoat = a.transport == NoteeMapTransport.Boat
+            val isCompleted = i < activeIndex
+            val lift = if (isFlight) (0.045f + (distKm / 55000.0).toFloat()).coerceAtMost(0.16f) else 0.006f
+            val arc = slerpArcPoints(a.lat, a.lon, b.lat, b.lon, samples = 48, liftMax = lift)
+
+            if (isFlight) {
+                clipPath(sphereClip) {
+                    val shadowPath = Path()
+                    var pen = false
+                    for (pt in arc) {
+                        val p = project3D(pt.lat, pt.lon, yaw, pitch)
+                        if (p.z > 0.01f) {
+                            val sx = cx + p.x * radius
+                            val sy = cy - p.y * radius
+                            if (!pen) { shadowPath.moveTo(sx, sy); pen = true } else shadowPath.lineTo(sx, sy)
+                        } else pen = false
+                    }
+                    drawPath(
+                        path = shadowPath,
+                        color = if (palette.isDark) Color.Black.copy(alpha = 0.30f) else Color(0xFF313131).copy(alpha = 0.09f),
+                        style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            }
+
+            val routePath = Path()
+            var pen = false
+            for (pt in arc) {
+                val p = project3D(pt.lat, pt.lon, yaw, pitch)
+                val minZ = if (pt.alt > 0.01f) -sqrt(2f * pt.alt) * 0.45f else 0.01f
+                if (p.z > minZ) {
+                    val rLift = radius * (1f + pt.alt)
+                    val sx = cx + p.x * rLift
+                    val sy = cy - p.y * rLift
+                    if (!pen) { routePath.moveTo(sx, sy); pen = true } else routePath.lineTo(sx, sy)
+                } else pen = false
+            }
+            drawPath(
+                path = routePath,
+                color = if (isCompleted) palette.accent else palette.textMuted.copy(alpha = 0.58f),
+                style = Stroke(
+                    width = (if (isCompleted) 1.85.dp else 1.3.dp).toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = when {
+                        isFlight -> dashFlight
+                        isBoat -> dashBoat
+                        else -> null
+                    },
+                ),
+            )
+        }
+    }
+
+    // 3D Pins
+    stops.forEachIndexed { idx, s ->
+        val p = project3D(s.lat.toFloat(), s.lon.toFloat(), yaw, pitch)
+        if (p.z <= 0.04f) return@forEachIndexed
+        val pt = Offset(cx + p.x * radius, cy - p.y * radius)
+        drawGeoPin(pt, idx, activeIndex, palette, alpha = (p.z * 3.0f).coerceIn(0f, 1f))
+    }
+
+    stops.getOrNull(activeIndex)?.let { active ->
+        val p = project3D(active.lat.toFloat(), active.lon.toFloat(), yaw, pitch)
+        if (p.z > 0.06f) {
+            val pt = Offset(cx + p.x * radius, cy - p.y * radius)
+            val label = "${(activeIndex + 1).toString().padStart(2, '0')} ${active.name.uppercase()}"
+            drawPinTag(pt, label, cardVisible, palette, textMeasurer, monoFont)
+        }
+    }
+}
+
+private fun DrawScope.drawProjected3DRing(
+    ring: FloatArray,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    yaw: Float,
+    pitch: Float,
+    fill: Color?,
+    stroke: Color?,
+    strokeWidth: Float,
+) {
+    val n = ring.size / 2
+    if (n < 3) return
+    var anyFront = false
+    val xs = FloatArray(n)
+    val ys = FloatArray(n)
+    for (i in 0 until n) {
+        val p = project3D(ring[i * 2 + 1], ring[i * 2], yaw, pitch)
+        if (p.z > 0.001f) anyFront = true
+        var px = p.x
+        var py = p.y
+        if (p.z < 0f) {
+            val h = hypot(px, py).coerceAtLeast(1e-5f)
+            px = (px / h) * 1.004f
+            py = (py / h) * 1.004f
+        }
+        xs[i] = cx + px * radius
+        ys[i] = cy - py * radius
+    }
+    if (!anyFront) return
+    val path = Path()
+    path.moveTo(xs[0], ys[0])
+    for (i in 1 until n) path.lineTo(xs[i], ys[i])
+    path.close()
+    if (fill != null) drawPath(path, fill)
+    if (stroke != null) drawPath(path, stroke, style = Stroke(strokeWidth, join = StrokeJoin.Round))
+}
+
+// ---- 2D PURE MINIMALIST BLUEPRINT RENDERER ----
+
+private fun DrawScope.drawBlueprint2D(
+    atlas: WorldAtlas,
+    stops: List<NoteeMapStop>,
+    activeIndex: Int,
+    showRoute: Boolean,
+    showVisited: Boolean,
+    showGraticule: Boolean,
+    cardVisible: Boolean,
+    visitedIsos: Set<String>,
+    camLon: Float,
+    camLat: Float,
+    zoom: Float,
+    palette: NoteeMapPalette,
+    textMeasurer: TextMeasurer,
+    monoFont: androidx.compose.ui.text.font.FontFamily,
+) {
+    val w = size.width
+    val h = size.height
+    val scale = (w / (2f * PI.toFloat())) * zoom
+    val worldW = 2f * PI.toFloat() * scale
+    val camMercY = mercY(camLat)
+    val offsets = floatArrayOf(-worldW, 0f, worldW)
+
+    // 1. Blueprint Drafting Grid + '+' intersection ticks + subtle degree labels
+    if (showGraticule) {
+        val step = when {
+            zoom >= 4.2f -> 10
+            zoom >= 2.0f -> 15
+            else -> 30
+        }
+        val latYs = ArrayList<Pair<Int, Float>>()
+        for (lat in -60..75 step step) {
+            val py = h * 0.5f - (mercY(lat.toFloat()) - camMercY) * scale
+            if (py > 10f && py < h - 10f) latYs += lat to py
+        }
+        val lonXs = ArrayList<Float>()
+        for (lon in -180..180 step step) {
+            for (ox in offsets) {
+                val px = w * 0.5f + (lon - camLon) * DEG.toFloat() * scale + ox
+                if (px > 10f && px < w - 10f) lonXs += px
+            }
+        }
+        val gridW = 0.65.dp.toPx()
+        for ((_, py) in latYs) drawLine(palette.grid, Offset(0f, py), Offset(w, py), gridW)
+        for (px in lonXs) drawLine(palette.grid, Offset(px, 0f), Offset(px, h), gridW)
+
+        val tickArm = 2.5.dp.toPx()
+        val tickW = 0.75.dp.toPx()
+        for ((_, py) in latYs) {
+            for (px in lonXs) {
+                drawLine(palette.gridTick, Offset(px - tickArm, py), Offset(px + tickArm, py), tickW)
+                drawLine(palette.gridTick, Offset(px, py - tickArm), Offset(px, py + tickArm), tickW)
+            }
+        }
+
+        val coordStyle = TextStyle(
+            fontFamily = monoFont,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.textHint.copy(alpha = 0.68f),
+        )
+        val marginX = 10.dp.toPx()
+        val safeTop = 52.dp.toPx()
+        val safeBottom = h - 108.dp.toPx()
+        for ((lat, py) in latYs) {
+            if (py < safeTop || py > safeBottom) continue
+            val lbl = if (lat == 0) "0°" else "${abs(lat)}°${if (lat > 0) "N" else "S"}"
+            val measured = textMeasurer.measure(lbl, coordStyle)
+            drawText(measured, topLeft = Offset(marginX, py - measured.size.height - 2.dp.toPx()))
+        }
+    }
+
+    // 2. Subtle visited-country wash ONLY (zero cluttered internal borders for non-visited countries)
+    if (showVisited && visitedIsos.isNotEmpty()) {
+        val visFill = palette.accent.copy(alpha = if (palette.isDark) 0.11f else 0.085f)
+        for (country in atlas.countries) {
+            if (country.iso !in visitedIsos) continue
+            for (ring in country.rings) {
+                for (ox in offsets) {
+                    val xMin = w * 0.5f + (ring.minLon - camLon) * DEG.toFloat() * scale + ox
+                    val xMax = w * 0.5f + (ring.maxLon - camLon) * DEG.toFloat() * scale + ox
+                    if (xMax < -20f || xMin > w + 20f) continue
+                    val path = buildSmooth2DPath(ring.raw, w, h, camLon, camMercY, scale, ox)
+                    drawPath(path, visFill)
+                }
+            }
+        }
+    }
+
+    // 3. Smooth high-res Natural Earth 50m outer coastlines ONLY
+    val coastStroke = Stroke(width = 0.9.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round)
+    for (ring in atlas.landRings) {
+        for (ox in offsets) {
+            val xMin = w * 0.5f + (ring.minLon - camLon) * DEG.toFloat() * scale + ox
+            val xMax = w * 0.5f + (ring.maxLon - camLon) * DEG.toFloat() * scale + ox
+            if (xMax < -24f || xMin > w + 24f) continue
+            val path = buildSmooth2DPath(ring.raw, w, h, camLon, camMercY, scale, ox)
+            drawPath(path, palette.landWash)
+            drawPath(path, palette.coast, style = coastStroke)
+        }
+    }
+
+    // 4. Flowing smooth curved routes (ZERO angular polyline kinks)
+    if (showRoute && stops.size > 1) {
+        val dashFlight = PathEffect.dashPathEffect(floatArrayOf(4.5.dp.toPx(), 4.dp.toPx()), 0f)
+        val dashBoat = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
+        val projected = stops.map { project2D(it.lat.toFloat(), it.lon.toFloat(), w, h, camLon, camLat, zoom) }
+        for (i in 0 until stops.lastIndex) {
+            val a = stops[i]
+            val b = stops[i + 1]
+            val pa = projected[i]
+            val pb = projected[i + 1]
+            val distKm = haversineDistanceKm(a.lat, a.lon, b.lat, b.lon)
+            val isFlight = a.transport == NoteeMapTransport.Flight || (a.transport == NoteeMapTransport.Auto && distKm > 1200.0)
+            val isBoat = a.transport == NoteeMapTransport.Boat
+            val isCompleted = i < activeIndex
+
+            val dx = pb.x - pa.x
+            val dy = pb.y - pa.y
+            val len = hypot(dx, dy).coerceAtLeast(1f)
+            val mx = (pa.x + pb.x) * 0.5f
+            val my = (pa.y + pb.y) * 0.5f
+            val nx = -dy / len
+            val ny = dx / len
+            val arch = when {
+                isFlight -> -min(76.dp.toPx(), len * 0.22f)
+                isBoat -> min(28.dp.toPx(), len * 0.16f)
+                else -> -min(18.dp.toPx(), len * 0.12f)
+            }
+            val ctrlX = if (isFlight) mx + nx * arch * 0.2f else mx + nx * arch
+            val ctrlY = if (isFlight) my + arch else my + ny * arch
+
+            val path = Path().apply {
+                moveTo(pa.x, pa.y)
+                quadraticTo(ctrlX, ctrlY, pb.x, pb.y)
+            }
+            drawPath(
+                path = path,
+                color = if (isCompleted) palette.accent else palette.textMuted.copy(alpha = 0.56f),
+                style = Stroke(
+                    width = (if (isCompleted) 1.9.dp else 1.3.dp).toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = when {
+                        isFlight -> dashFlight
+                        isBoat -> dashBoat
+                        else -> null
+                    },
+                ),
+            )
+        }
+    }
+
+    // 5. Minimal geometric pins + active callout
+    stops.forEachIndexed { idx, s ->
+        val pt = project2D(s.lat.toFloat(), s.lon.toFloat(), w, h, camLon, camLat, zoom)
+        drawGeoPin(pt, idx, activeIndex, palette, alpha = 1f)
+    }
+
+    stops.getOrNull(activeIndex)?.let { active ->
+        val pt = project2D(active.lat.toFloat(), active.lon.toFloat(), w, h, camLon, camLat, zoom)
+        val label = "${(activeIndex + 1).toString().padStart(2, '0')} ${active.name.uppercase()}"
+        drawPinTag(pt, label, cardVisible, palette, textMeasurer, monoFont)
+    }
+}
+
+private fun buildSmooth2DPath(
+    pts: FloatArray,
+    w: Float,
+    h: Float,
+    camLon: Float,
+    camMercY: Float,
+    scale: Float,
+    ox: Float,
+): Path {
+    val n = pts.size / 2
+    val path = Path()
+    if (n < 3) return path
+    fun sx(i: Int) = w * 0.5f + (pts[i * 2] - camLon) * DEG.toFloat() * scale + ox
+    fun sy(i: Int) = h * 0.5f - (mercY(pts[i * 2 + 1]) - camMercY) * scale
+
+    val xLast = sx(n - 1)
+    val yLast = sy(n - 1)
+    val xFirst = sx(0)
+    val yFirst = sy(0)
+    path.moveTo((xLast + xFirst) * 0.5f, (yLast + yFirst) * 0.5f)
+    for (i in 0 until n) {
+        val next = (i + 1) % n
+        val cx = sx(i)
+        val cy = sy(i)
+        val nx = sx(next)
+        val ny = sy(next)
+        path.quadraticTo(cx, cy, (cx + nx) * 0.5f, (cy + ny) * 0.5f)
+    }
+    path.close()
+    return path
+}
+
+private fun DrawScope.drawGeoPin(
+    pt: Offset,
+    idx: Int,
+    activeIndex: Int,
+    palette: NoteeMapPalette,
+    alpha: Float,
+) {
+    val isActive = idx == activeIndex
+    val isPast = idx <= activeIndex
+    when {
+        isActive -> {
+            drawCircle(palette.accent.copy(alpha = 0.14f * alpha), radius = 10.5.dp.toPx(), center = pt)
+            drawCircle(palette.accent.copy(alpha = 0.54f * alpha), radius = 10.5.dp.toPx(), center = pt, style = Stroke(0.95.dp.toPx()))
+            drawCircle(palette.accent.copy(alpha = alpha), radius = 4.6.dp.toPx(), center = pt)
+            drawCircle(palette.ocean.copy(alpha = alpha), radius = 4.6.dp.toPx(), center = pt, style = Stroke(1.6.dp.toPx()))
+        }
+        isPast -> {
+            drawCircle(palette.accent.copy(alpha = alpha), radius = 3.6.dp.toPx(), center = pt)
+            drawCircle(palette.ocean.copy(alpha = alpha), radius = 3.6.dp.toPx(), center = pt, style = Stroke(1.3.dp.toPx()))
+        }
+        else -> {
+            drawCircle(palette.ocean.copy(alpha = alpha), radius = 3.4.dp.toPx(), center = pt)
+            drawCircle(palette.textMuted.copy(alpha = alpha), radius = 3.4.dp.toPx(), center = pt, style = Stroke(1.4.dp.toPx()))
+        }
+    }
+}
+
+private fun DrawScope.drawPinTag(
+    pt: Offset,
+    text: String,
+    cardVisible: Boolean,
+    palette: NoteeMapPalette,
+    textMeasurer: TextMeasurer,
+    monoFont: androidx.compose.ui.text.font.FontFamily,
+) {
+    val cardLeft = size.width - 310.dp.toPx()
+    val cardTop = size.height - 210.dp.toPx()
+    if (cardVisible && pt.x > cardLeft && pt.y > cardTop) return
+
+    val style = TextStyle(
+        fontFamily = monoFont,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp,
+        color = palette.text,
+    )
+    val measured = textMeasurer.measure(text, style)
+    val padX = 7.dp.toPx()
+    val bw = measured.size.width + padX * 2f
+    val bh = 20.dp.toPx()
+    val gap = 13.dp.toPx()
+    val flipLeft = pt.x + gap + bw > size.width - 14.dp.toPx() ||
+        (cardVisible && pt.x + gap + bw > size.width - 300.dp.toPx() && pt.y > size.height - 225.dp.toPx())
+    val tx = (if (flipLeft) pt.x - gap - bw else pt.x + gap).coerceIn(8.dp.toPx(), (size.width - bw - 8.dp.toPx()).coerceAtLeast(8.dp.toPx()))
+    val ty = (pt.y - 24.dp.toPx()).coerceIn(46.dp.toPx(), (size.height - bh - 12.dp.toPx()).coerceAtLeast(46.dp.toPx()))
+
+    // Leader line
+    val startLead = Offset(if (flipLeft) pt.x - 5.dp.toPx() else pt.x + 5.dp.toPx(), pt.y - 5.dp.toPx())
+    val endLead = Offset(if (flipLeft) tx + bw else tx, ty + bh * 0.5f)
+    drawLine(palette.accent.copy(alpha = 0.55f), startLead, endLead, 0.85.dp.toPx())
+
+    val radius = CornerRadius(5.dp.toPx())
+    drawRoundRect(palette.pillBg, Offset(tx, ty), Size(bw, bh), radius)
+    drawRoundRect(palette.accent.copy(alpha = 0.42f), Offset(tx, ty), Size(bw, bh), radius, style = Stroke(0.85.dp.toPx()))
+    drawText(measured, topLeft = Offset(tx + padX, ty + (bh - measured.size.height) * 0.5f))
+}
+
+// ---- MATH HELPERS ----
+
+private data class Vec3(val x: Float, val y: Float, val z: Float)
+private data class ArcPoint(val lat: Float, val lon: Float, val alt: Float)
+
+private fun project3D(lat: Float, lon: Float, yaw: Float, pitch: Float): Vec3 {
+    val lr = lat * DEG
+    val lo = (lon + yaw) * DEG
+    val pr = pitch * DEG
+    val cosL = cos(lr)
+    val x = cosL * sin(lo)
+    val y0 = sin(lr)
+    val z0 = cosL * cos(lo)
+    return Vec3(
+        x = x.toFloat(),
+        y = (y0 * cos(pr) - z0 * sin(pr)).toFloat(),
+        z = (y0 * sin(pr) + z0 * cos(pr)).toFloat(),
+    )
+}
+
+private fun unproject3D(px: Float, py: Float, cx: Float, cy: Float, r: Float, yaw: Float, pitch: Float): Pair<Double, Double>? {
+    if (r <= 1f) return null
+    val x = ((px - cx) / r).toDouble()
+    val y = (-(py - cy) / r).toDouble()
+    val r2 = x * x + y * y
+    if (r2 > 1.0) return null
+    val z = sqrt(1.0 - r2)
+    val pr = pitch * DEG
+    val y0 = y * cos(pr) + z * sin(pr)
+    val z0 = -y * sin(pr) + z * cos(pr)
+    val lat = asin(y0.coerceIn(-1.0, 1.0)) / DEG
+    val lon = normDeg((atan2(x, z0) / DEG).toFloat() - yaw).toDouble()
+    return lat to lon
+}
+
+private fun mercY(lat: Float): Float {
+    val rad = lat.coerceIn(-84.5f, 84.5f) * DEG
+    return ln(tan(PI / 4.0 + rad / 2.0)).toFloat()
+}
+
+private fun invMercY(my: Float): Float =
+    ((2.0 * atan(exp(my.toDouble())) - PI / 2.0) / DEG).toFloat()
+
+private fun project2D(lat: Float, lon: Float, w: Float, h: Float, camLon: Float, camLat: Float, zoom: Float): Offset {
+    val scale = (w / (2f * PI.toFloat())) * zoom
+    var dLon = lon - camLon
+    if (dLon > 180f) dLon -= 360f
+    if (dLon < -180f) dLon += 360f
+    return Offset(
+        x = w * 0.5f + dLon * DEG.toFloat() * scale,
+        y = h * 0.5f - (mercY(lat) - mercY(camLat)) * scale,
+    )
+}
+
+private fun unproject2D(px: Float, py: Float, w: Float, h: Float, camLon: Float, camLat: Float, zoom: Float): Pair<Double, Double> {
+    val scale = (w / (2f * PI.toFloat())) * zoom
+    val lon = normDeg(camLon + (px - w * 0.5f) / (scale * DEG.toFloat())).toDouble()
+    val lat = invMercY(mercY(camLat) - (py - h * 0.5f) / scale).coerceIn(-76f, 76f).toDouble()
+    return lat to lon
+}
+
+private fun slerpArcPoints(lat1: Double, lon1: Double, lat2: Double, lon2: Double, samples: Int, liftMax: Float): List<ArcPoint> {
+    val vaX = cos(lat1 * DEG) * sin(lon1 * DEG)
+    val vaY = sin(lat1 * DEG)
+    val vaZ = cos(lat1 * DEG) * cos(lon1 * DEG)
+    val vbX = cos(lat2 * DEG) * sin(lon2 * DEG)
+    val vbY = sin(lat2 * DEG)
+    val vbZ = cos(lat2 * DEG) * cos(lon2 * DEG)
+    val dot = (vaX * vbX + vaY * vbY + vaZ * vbZ).coerceIn(-1.0, 1.0)
+    val omega = acos(dot)
+    val sinO = sin(omega)
+    return List(samples + 1) { i ->
+        val t = i.toDouble() / samples
+        var x: Double
+        var y: Double
+        var z: Double
+        if (sinO < 0.0005) {
+            x = vaX + (vbX - vaX) * t
+            y = vaY + (vbY - vaY) * t
+            z = vaZ + (vbZ - vaZ) * t
+        } else {
+            val s0 = sin((1.0 - t) * omega) / sinO
+            val s1 = sin(t * omega) / sinO
+            x = vaX * s0 + vbX * s1
+            y = vaY * s0 + vbY * s1
+            z = vaZ * s0 + vbZ * s1
+        }
+        val len = sqrt(x * x + y * y + z * z).coerceAtLeast(1e-6)
+        x /= len; y /= len; z /= len
+        ArcPoint(
+            lat = (asin(y.coerceIn(-1.0, 1.0)) / DEG).toFloat(),
+            lon = (atan2(x, z) / DEG).toFloat(),
+            alt = (liftMax * sin(t * PI)).toFloat(),
+        )
+    }
+}
+
+internal fun normDeg(d: Float): Float {
+    var v = ((d + 180f) % 360f + 360f) % 360f - 180f
+    if (v <= -180f) v += 360f
+    return v
+}
+
+private fun shortestDegDelta(from: Float, to: Float): Float = normDeg(to - normDeg(from))

@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.services.goneFileNames
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.services.WrongSizeException
+import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
@@ -49,6 +50,9 @@ fun attachmentNamesOf(content: String): Set<String> {
         readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
             if (STORED_NAME.matches(embed.dest)) names += embed.dest
         }
+    }
+    noteeMapEmbedsIn(content).forEach { embed ->
+        if (STORED_NAME.matches(embed.dest)) names += embed.dest
     }
     return names
 }

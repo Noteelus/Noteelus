@@ -91,6 +91,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.CollapsedSection
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.World
 import com.melanoxy.noteelus.ui.screens.composition.prettifyNameOf
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
@@ -116,6 +117,7 @@ import noteelus.composeapp.generated.resources.editor_suggestion_column
 import noteelus.composeapp.generated.resources.editor_suggestion_field
 import noteelus.composeapp.generated.resources.editor_suggestion_graph
 import noteelus.composeapp.generated.resources.editor_suggestion_highlight
+import noteelus.composeapp.generated.resources.editor_suggestion_map
 import noteelus.composeapp.generated.resources.editor_suggestion_key_align
 import noteelus.composeapp.generated.resources.editor_suggestion_key_crop
 import noteelus.composeapp.generated.resources.editor_suggestion_key_open
@@ -424,6 +426,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.LinkedName -> ChoiceLook(ToolbarIconPack.NoteLink, Res.string.editor_suggestion_linked_name)
     NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.CollapsedSection, Res.string.editor_suggestion_section)
     NoteeSuggestionKind.Graph -> ChoiceLook(ToolbarIconPack.ChartDots, Res.string.editor_suggestion_graph)
+    NoteeSuggestionKind.Map -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map)
     NoteeSuggestionKind.Language -> ChoiceLook(ToolbarIconPack.Prompt, Res.string.editor_suggestion_code)
     NoteeSuggestionKind.Colour -> ChoiceLook(
         ToolbarIconPack.InnerShadowBottomLeft, Res.string.editor_suggestion_colour,

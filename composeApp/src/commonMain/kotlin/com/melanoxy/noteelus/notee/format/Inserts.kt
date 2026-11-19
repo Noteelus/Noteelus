@@ -177,6 +177,17 @@ fun TextAndSelection.insertGraph(title: String): TextAndSelection {
     return TextAndSelection(ins.newText, TextRange(titleStart, titleEnd))
 }
 
+fun TextAndSelection.insertMap(title: String): TextAndSelection {
+    val min = selection.min.coerceIn(0, text.length)
+    val nl = detectNewline(text)
+    val block = "```map-3d $title$nl" +
+        "```"
+    val ins = insertBlockUnderCursor(text, min, block)
+    val titleStart = ins.blockStartOffset + "```map-3d ".length
+    val titleEnd = titleStart + title.length
+    return TextAndSelection(ins.newText, TextRange(titleStart, titleEnd))
+}
+
 // -----------------------------------------------------------------------------
 // 3. insertField
 // -----------------------------------------------------------------------------

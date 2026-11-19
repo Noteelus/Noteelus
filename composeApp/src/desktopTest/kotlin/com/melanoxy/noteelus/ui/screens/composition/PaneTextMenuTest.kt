@@ -447,7 +447,7 @@ class PaneTextMenuTest {
         ToolbarItemAction.OnLinkButtonClicked -> "link"
         // Blocks, which « Insérer » offers (PaneInsertTest), and the history
         is ToolbarItemAction.OnHeadingButtonClicked, ToolbarItemAction.OnCheckBoxButtonClicked, ToolbarItemAction.OnBlockquoteButtonClicked,
-        ToolbarItemAction.OnTableButtonClicked, ToolbarItemAction.OnGraphButtonClicked, ToolbarItemAction.OnFieldButtonClicked,
+        ToolbarItemAction.OnTableButtonClicked, ToolbarItemAction.OnGraphButtonClicked, ToolbarItemAction.OnMapButtonClicked, ToolbarItemAction.OnFieldButtonClicked,
         ToolbarItemAction.OnMediaButtonClicked, ToolbarItemAction.OnJoinFileButtonClicked, ToolbarItemAction.OnNoteLinkButtonClicked,
         ToolbarItemAction.OnCollapsedSectionButtonClicked, ToolbarItemAction.OnUndoButtonClicked, ToolbarItemAction.OnRedoButtonClicked -> null
     }
