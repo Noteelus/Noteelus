@@ -99,12 +99,14 @@ class NoteRepositoryImp(
     private val vault: ContainerVault? = null,
     // Nullable so isolated tests without a Space table continue compiling without extra wiring.
     private val spaceDao: SpaceDao? = null,
+    // Seeded synchronously from DeviceSettings so Frame 0 already shows the last active Space.
+    initialActiveSpaceId: Long? = null,
 ) : NoteRepository {
 
     // Every view of the rows is read again when a container opens or locks
     private val vaultState: Flow<VaultState> = vault?.state ?: flowOf(VaultState())
 
-    private val activeSpaceIdMutableStateFlow = MutableStateFlow<Long?>(null)
+    private val activeSpaceIdMutableStateFlow = MutableStateFlow<Long?>(initialActiveSpaceId)
     override val activeSpaceIdFlow: StateFlow<Long?> = activeSpaceIdMutableStateFlow.asStateFlow()
 
     override val spacesFlow: Flow<List<SpaceEntity>> =
@@ -526,7 +528,7 @@ class NoteRepositoryImp(
 
     // ---- CROSS-SPACE MOVE / COPY ----
 
-    private suspend fun spaceOfNote(noteId: Long): Long? {
+    override suspend fun spaceOfNote(noteId: Long): Long? {
         val note = explorerOrderDao.liveNote(noteId) ?: return null
         val cId = note.containerId ?: note.folderId?.let { explorerOrderDao.liveFolder(it)?.containerId }
         return if (cId != null) {
@@ -651,7 +653,8 @@ class NoteRepositoryImp(
             applicationScope.launch {
                 noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged().drop(1).collect { noteId ->
                     val currentSpaceId = activeSpaceIdMutableStateFlow.value ?: resolvedLiveSpaceId() ?: return@collect
-                    spaceDao.setLastOpenNoteId(currentSpaceId, noteId)
+                    val targetSpaceId = noteId?.let { spaceOfNote(it) } ?: currentSpaceId
+                    spaceDao.setLastOpenNoteId(targetSpaceId, noteId)
                 }
             }
         }

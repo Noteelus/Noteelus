@@ -180,4 +180,36 @@ class SpaceRepositoryTest {
         assertFalse(repository.deleteSpace(s1))
         assertEquals(listOf(s1), repository.spacesFlow.first().map { it.id })
     }
+
+    @Test
+    fun initialActiveSpaceIdSeedsImmediatelyBeforeEnsureDefaultSpace() = runTest {
+        val s1 = repository.ensureDefaultSpace("Personnel").id
+        val f1 = repository.createFolder(FolderEntity(name = "Perso"))
+        val n1 = repository.createNote(NotePlace.Folder(f1), "Perso Note", "body", "u-p")
+        val s2 = repository.createSpace("Work", AccentColor.Blue)
+        repository.selectSpace(s2)
+        val f2 = repository.createFolder(FolderEntity(name = "WorkFolder"))
+        val n2 = repository.createNote(NotePlace.Folder(f2), "Work Note", "body", "u-w")
+
+        // Simulate a fresh launch seeded synchronously from DeviceSettings with Space 2 active
+        val relaunched = NoteRepositoryImp(
+            folderDao = database.folderDao(),
+            noteDao = database.noteDao(),
+            explorerOrderDao = database.explorerOrderDao(),
+            trashDao = database.trashDao(),
+            containerDao = database.containerDao(),
+            applicationScope = applicationScope,
+            spaceDao = database.spaceDao(),
+            initialActiveSpaceId = s2,
+        )
+        assertEquals(s2, relaunched.activeSpaceIdFlow.value)
+        assertEquals(s2, relaunched.activeSpaceFlow.first()?.id)
+        assertEquals(s2, relaunched.getSpacesTreeFlow().first().activeSpaceId)
+        assertEquals(listOf("WorkFolder"), relaunched.getNotesTreeFlow().first().folders.map { it.folder.name })
+        assertEquals(s1, relaunched.spaceOfNote(n1))
+        assertEquals(s2, relaunched.spaceOfNote(n2))
+
+        val chosen = relaunched.ensureDefaultSpace("Personnel", preferredSpaceId = relaunched.activeSpaceIdFlow.value)
+        assertEquals(s2, chosen.id)
+    }
 }

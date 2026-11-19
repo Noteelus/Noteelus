@@ -120,7 +120,7 @@ fun App(
             initUserPreferences(userPreferencesRepository)
             val chosenSpace = noteRepository.ensureDefaultSpace(
                 defaultName = getString(Res.string.space_default_name),
-                preferredSpaceId = userPreferencesRepository.activeSpaceIdFlow.value,
+                preferredSpaceId = noteRepository.activeSpaceIdFlow.value ?: userPreferencesRepository.activeSpaceIdFlow.value,
                 reopenLastNote = false,
             )
             launch {
@@ -130,7 +130,7 @@ fun App(
                     .collect { userPreferencesRepository.setActiveSpaceId(it) }
             }
             // After the row above is there, so that its id is the one a setting writes to
-            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository.noteEditorSession, chosenSpace)
+            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository, chosenSpace)
         }
 
         snackbarHostState = remember { SnackbarHostState() }
@@ -345,11 +345,16 @@ private suspend fun initUserPreferences(
 // draft the app starts on would take its place
 private suspend fun reopenTheLastNoteThenKeepTrackOfIt(
     userPreferencesRepository: UserPreferencesRepository,
-    noteEditorSession: NoteEditorSession,
+    noteRepository: NoteRepository,
     initialSpace: SpaceEntity,
 ) {
+    val noteEditorSession = noteRepository.noteEditorSession
     val userPreferences = userPreferencesRepository.userPreferencesFlow.first()
-    val lastOpenNoteId = initialSpace.lastOpenNoteId ?: userPreferences.lastOpenNoteId
+    val fallbackNoteId = userPreferences.lastOpenNoteId?.takeIf { noteId ->
+        val ownerSpaceId = noteRepository.spaceOfNote(noteId)
+        ownerSpaceId == null || ownerSpaceId == initialSpace.id
+    }
+    val lastOpenNoteId = initialSpace.lastOpenNoteId ?: fallbackNoteId
     if (userPreferences.reopenLastNoteAtLaunch && lastOpenNoteId != null) {
         noteEditorSession.reopenAtLaunch(lastOpenNoteId, initialSpace.id)
     }
