@@ -1349,6 +1349,9 @@ class ConformanceTest {
             val chipTexts = chips.map { chip -> "chip«${getString(chip.text, *chip.args.toTypedArray())}»" }
             "Graph($graphType '$title')[${(series + labels + chipTexts).joinToString(" ")}]"
         }
+        is CompositionItem.Map -> with(uiState) {
+            "Map($kind '$title')[${steps.joinToString(" ") { it.stop.name }}]"
+        }
     }
 
     // The text with its styles, each around what it covers: the one that covers more outside

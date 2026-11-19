@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertMap
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
 import com.melanoxy.noteelus.notee.format.setHeading
 import com.melanoxy.noteelus.notee.format.toggleCheckbox
@@ -43,6 +44,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.CollapsedSection
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.World
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_insert_bullet_list
 import noteelus.composeapp.generated.resources.composition_insert_divider
@@ -58,6 +60,7 @@ import noteelus.composeapp.generated.resources.toolbar_code
 import noteelus.composeapp.generated.resources.toolbar_collapsed_section
 import noteelus.composeapp.generated.resources.toolbar_field
 import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_map
 import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
@@ -124,6 +127,7 @@ enum class PaneInsertKind(
     Code(Res.string.toolbar_code, ToolbarIconPack.Prompt),
     Table(Res.string.toolbar_table, ToolbarIconPack.TableRow, listOf(Res.string.toolbar_word_column_1, Res.string.toolbar_word_column_2)),
     Graph(Res.string.toolbar_graph, ToolbarIconPack.ChartDots, listOf(Res.string.toolbar_word_title)),
+    Map(Res.string.toolbar_map, ToolbarIconPack.World, listOf(Res.string.toolbar_word_title)),
     Field(Res.string.toolbar_field, ToolbarIconPack.Variable, listOf(Res.string.toolbar_word_label, Res.string.toolbar_word_field_name)),
     Picture(Res.string.composition_insert_picture, ToolbarIconPack.Polaroid),
     File(Res.string.toolbar_join_file, ToolbarIconPack.Paperclip),
@@ -167,6 +171,7 @@ internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>)
     PaneInsertKind.Code -> { line -> line.toggleCode() }
     PaneInsertKind.Table -> { line -> line.insertTableOrRow(words[0], words[1]) }
     PaneInsertKind.Graph -> { line -> line.insertGraph(words[0]) }
+    PaneInsertKind.Map -> { line -> line.insertMap(words[0]) }
     PaneInsertKind.Field -> { line -> line.insertField(words[0], words[1]) }
     PaneInsertKind.Section -> { line -> line.toggleDetailsSection(words[0]) }
     PaneInsertKind.Divider -> { line -> line.marked("---") }

@@ -162,7 +162,7 @@ class PaneBlocksTest {
             scene.clockMillis += 100
             scene.popupCount == 1 && scene.menuLabels() == kinds
         }
-        assertEquals(13, kinds.size)
+        assertEquals(14, kinds.size)
         assertTrue(scene.popupTexts.all { it.second.top >= 24f && it.second.bottom <= 600f - 24f }, "the list is cut by the window: ${scene.popupTexts}")
         scene.clickOn(isText(getString(PaneInsertKind.Divider.label)))
         app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n---\n\n"))

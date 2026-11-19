@@ -99,6 +99,9 @@ class RenderedPaneTest {
                 "graph $graphType '$title' " + graphItems.map { "${it.label} ${it.xValues} ${it.yValues}" } +
                     (xLabels?.let { " x$it" } ?: "") + chips.joinToString("") { " ${it.text.key}${it.args}" }
             }
+            is CompositionItem.Map -> with(item.uiState) {
+                "map $kind '$title' " + steps.map { it.stop.name }
+            }
             is CompositionItem.Variable -> with(item.uiState) {
                 "variable $editType-$inputType '$label' $name=$value" + warnings.joinToString("") { " ⚠${it.text.key}${it.args}" }
             }

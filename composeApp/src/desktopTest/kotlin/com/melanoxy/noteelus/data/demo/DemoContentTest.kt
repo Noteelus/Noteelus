@@ -242,6 +242,7 @@ class DemoContentTest {
                 chipCodes.filter { it in item.uiState.value }.map { "field ${item.uiState.name} shows $it" }
             is CompositionItem.Graph -> item.uiState.chips.map { "graph « ${item.uiState.title} »: chip ${it.text.key}" } +
                 listOfNotNull("graph « ${item.uiState.title} » draws nothing".takeIf { item.uiState.graphItems.isEmpty() })
+            is CompositionItem.Map -> item.uiState.unresolvedNames.map { "map « ${item.uiState.title} »: unresolved $it" }
             is CompositionItem.Attachment -> listOfNotNull("missing file ${item.uiState.files.map { it.name }}".takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }) +
                 item.uiState.files.filter { it.hasIgnoredAttributes }.map { "warning dot on ${it.name}" }
             is CompositionItem.NoteLink -> listOfNotNull("link « ${item.uiState.title} » is ${item.uiState.state}".takeIf { item.uiState.state != NoteeNoteLinkState.Found }) +

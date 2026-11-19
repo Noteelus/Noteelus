@@ -1,0 +1,266 @@
+package com.melanoxy.noteelus.notee
+
+import kotlin.math.roundToInt
+
+// Settings on the fence line of a ```map / ```map-3d / ```map-2d block:
+//   ```map-3d Japon 2026 {height=440 style=dots color=orange unit=km timeline=on route=on visited=on graticule=on}
+// Follows the exact surgical NoteeEdit philosophy of NoteeGraphSettings.kt so every panel control
+// or step edit rewrites only its own piece of the note and integrates seamlessly with Annuler.
+
+const val NOTEE_MAP_HEIGHT = 440
+val NOTEE_MAP_HEIGHTS = 280..680
+val NOTEE_MAP_KINDS = listOf("3d", "2d")
+val NOTEE_MAP_COLORS = NOTEE_GRAPH_COLORS
+
+data class NoteeMapSettings(
+    val height: Int = NOTEE_MAP_HEIGHT,
+    val style: NoteeMapStyle = NoteeMapStyle.Dots,
+    val color: String = "orange",
+    val unit: NoteeMapUnit = NoteeMapUnit.Km,
+    val showTimeline: Boolean = true,
+    val showRoute: Boolean = true,
+    val showVisited: Boolean = true,
+    val showGraticule: Boolean = true,
+)
+
+fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
+    val attributes = mapSettingsOf(fenceTitle) ?: return NoteeMapSettings()
+    val height = attributes.valueOf("height")?.text?.toDoubleOrNull()?.takeIf { it.isFinite() }
+        ?.roundToInt()?.coerceIn(NOTEE_MAP_HEIGHTS) ?: NOTEE_MAP_HEIGHT
+    val style = NoteeMapStyle.fromToken(attributes.valueOf("style")?.text)
+    val color = attributes.valueOf("color")?.text?.trimNoteeSpaces()?.lowercase()
+        ?.takeIf { it in NOTEE_MAP_COLORS } ?: "orange"
+    val unit = NoteeMapUnit.fromToken(attributes.valueOf("unit")?.text)
+    val showTimeline = attributes.boolOf("timeline", default = true)
+    val showRoute = attributes.boolOf("route", default = true)
+    val showVisited = attributes.boolOf("visited", default = true)
+    val showGraticule = attributes.boolOf("graticule", default = true)
+    return NoteeMapSettings(
+        height = height,
+        style = style,
+        color = color,
+        unit = unit,
+        showTimeline = showTimeline,
+        showRoute = showRoute,
+        showVisited = showVisited,
+        showGraticule = showGraticule,
+    )
+}
+
+// ---- FENCE LINE WRITERS ----
+
+fun noteeMapKindWrite(fenceBlock: String, kind: String): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    if (kind !in NOTEE_MAP_KINDS || noteeMapKindOf(fence.word) == kind) return null
+    return listOf(NoteeEdit(fence.wordStart, fence.wordEnd, "map-$kind"))
+        .checked(fence) { it.kind == kind && it.title == fence.title }
+}
+
+fun noteeMapTitleWrite(fenceBlock: String, typed: String): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    val title = typed.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ').trimNoteeSpaces()
+    if ('`' in title || title == fence.title) return null
+    val edit = NoteeEdit(fence.wordEnd, fence.titleEnd, if (title.isEmpty()) "" else " $title")
+    return listOf(edit).checked(fence) { it.title == title && it.kind == fence.kind && it.settings == fence.settings }
+}
+
+fun noteeMapHeightWrite(fenceBlock: String, height: Int): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    if (height !in NOTEE_MAP_HEIGHTS) return null
+    return mapSettingWrite(fence, "height", height.toString()) { it.height == height }
+}
+
+fun noteeMapStyleWrite(fenceBlock: String, style: NoteeMapStyle): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    return mapSettingWrite(fence, "style", style.token) { it.style == style }
+}
+
+fun noteeMapColorWrite(fenceBlock: String, color: String): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    if (color !in NOTEE_MAP_COLORS) return null
+    return mapSettingWrite(fence, "color", color) { it.color == color }
+}
+
+fun noteeMapUnitWrite(fenceBlock: String, unit: NoteeMapUnit): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    return mapSettingWrite(fence, "unit", unit.token) { it.unit == unit }
+}
+
+fun noteeMapFlagWrite(fenceBlock: String, name: String, enabled: Boolean): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    val value = if (enabled) "on" else "off"
+    return mapSettingWrite(fence, name, value) { s ->
+        when (name) {
+            "timeline" -> s.showTimeline == enabled
+            "route" -> s.showRoute == enabled
+            "visited" -> s.showVisited == enabled
+            "graticule" -> s.showGraticule == enabled
+            else -> false
+        }
+    }
+}
+
+// ---- BODY STEP WRITERS (add, update, delete, reorder, photos) ----
+
+fun noteeMapAddStopWrite(fenceBlock: String, stop: NoteeMapStop): List<NoteeEdit>? {
+    val body = mapBodyRangeOf(fenceBlock) ?: return null
+    val nl = detectMapNewline(fenceBlock)
+    val formatted = formatNoteeMapStopLine(stop)
+    val existing = fenceBlock.substring(body.first, body.last)
+    val insertText = when {
+        existing.isEmpty() -> "$formatted$nl"
+        existing.endsWith('\n') || existing.endsWith('\r') -> "$formatted$nl"
+        else -> "$nl$formatted$nl"
+    }
+    return listOf(NoteeEdit(body.last, body.last, insertText))
+}
+
+fun noteeMapUpdateStopWrite(fenceBlock: String, bodyLineIndex: Int, updated: NoteeMapStop): List<NoteeEdit>? {
+    val span = mapBodyLineSpan(fenceBlock, bodyLineIndex) ?: return null
+    val replacement = formatNoteeMapStopLine(updated)
+    if (fenceBlock.substring(span.first, span.last) == replacement) return null
+    return listOf(NoteeEdit(span.first, span.last, replacement))
+}
+
+fun noteeMapDeleteStopWrite(fenceBlock: String, bodyLineIndex: Int): List<NoteeEdit>? {
+    val span = mapBodyLineSpan(fenceBlock, bodyLineIndex) ?: return null
+    val removeEnd = when {
+        fenceBlock.startsWith("\r\n", span.last) -> span.last + 2
+        span.last < fenceBlock.length && (fenceBlock[span.last] == '\n' || fenceBlock[span.last] == '\r') -> span.last + 1
+        else -> span.last
+    }
+    return listOf(NoteeEdit(span.first, removeEnd, ""))
+}
+
+fun noteeMapReorderStopWrite(fenceBlock: String, fromBodyLineIndex: Int, toBodyLineIndex: Int): List<NoteeEdit>? {
+    if (fromBodyLineIndex == toBodyLineIndex) return null
+    val spanA = mapBodyLineSpan(fenceBlock, fromBodyLineIndex) ?: return null
+    val spanB = mapBodyLineSpan(fenceBlock, toBodyLineIndex) ?: return null
+    val textA = fenceBlock.substring(spanA.first, spanA.last)
+    val textB = fenceBlock.substring(spanB.first, spanB.last)
+    return if (spanA.first < spanB.first) {
+        listOf(NoteeEdit(spanA.first, spanA.last, textB), NoteeEdit(spanB.first, spanB.last, textA))
+    } else {
+        listOf(NoteeEdit(spanB.first, spanB.last, textA), NoteeEdit(spanA.first, spanA.last, textB))
+    }
+}
+
+// ---- INTERNAL HELPERS ----
+
+private fun mapBodyRangeOf(fenceBlock: String): IntRange? {
+    if (mapFenceLineOf(fenceBlock) == null) return null
+    var firstEnd = 0
+    while (!isNoteeLineEnd(fenceBlock, firstEnd)) firstEnd++
+    if (firstEnd >= fenceBlock.length) return null
+    val bodyStart = if (fenceBlock.startsWith("\r\n", firstEnd)) firstEnd + 2 else firstEnd + 1
+    // Find closing fence line (last line starting with ```)
+    var lastLineStart = fenceBlock.length
+    while (lastLineStart > bodyStart && (fenceBlock[lastLineStart - 1] == '\n' || fenceBlock[lastLineStart - 1] == '\r')) {
+        lastLineStart--
+    }
+    while (lastLineStart > bodyStart && fenceBlock[lastLineStart - 1] != '\n' && fenceBlock[lastLineStart - 1] != '\r') {
+        lastLineStart--
+    }
+    val closing = fenceBlock.substring(lastLineStart).trimNoteeSpaces()
+    if (!closing.startsWith("```")) return null
+    return bodyStart..lastLineStart
+}
+
+private fun mapBodyLineSpan(fenceBlock: String, bodyLineIndex: Int): IntRange? {
+    if (bodyLineIndex < 0) return null
+    val body = mapBodyRangeOf(fenceBlock) ?: return null
+    var lineStart = body.first
+    var idx = 0
+    while (lineStart < body.last) {
+        var lineEnd = lineStart
+        while (lineEnd < body.last && !isNoteeLineEnd(fenceBlock, lineEnd)) lineEnd++
+        if (idx == bodyLineIndex) return lineStart..lineEnd
+        lineStart = when {
+            fenceBlock.startsWith("\r\n", lineEnd) -> lineEnd + 2
+            lineEnd < body.last -> lineEnd + 1
+            else -> body.last
+        }
+        idx++
+    }
+    return null
+}
+
+private fun detectMapNewline(text: String): String = if ("\r\n" in text) "\r\n" else "\n"
+
+private fun mapSettingWrite(
+    fence: MapFenceLine,
+    name: String,
+    value: String,
+    isRead: (NoteeMapSettings) -> Boolean,
+): List<NoteeEdit>? {
+    val open = fence.settingsOpen
+    val current = fence.attributes?.valueOf(name)
+    val edit = when {
+        current != null -> NoteeEdit(current.start, current.end, value)
+        open != null -> {
+            val close = fence.contentEnd - 1
+            val isRightAfterAnother = fence.line[close - 1] != '{' && !fence.line[close - 1].isNoteeSpace()
+            NoteeEdit(close, close, (if (isRightAfterAnother) " " else "") + "$name=$value")
+        }
+        else -> NoteeEdit(fence.contentEnd, fence.contentEnd, " {$name=$value}")
+    }
+    if (current?.typed == value) return null
+    return listOf(edit).checked(fence) { isRead(it.settings) && it.kind == fence.kind && it.title == fence.title }
+}
+
+private fun List<NoteeEdit>.checked(fence: MapFenceLine, isRead: (MapFenceLine) -> Boolean): List<NoteeEdit>? {
+    val line = asReversed().fold(fence.line) { text, edit -> text.replaceRange(edit.start, edit.end, edit.text) }
+    return takeIf { mapFenceLineOf(line)?.let(isRead) == true }
+}
+
+private class MapFenceLine(
+    val line: String,
+    val wordStart: Int,
+    val wordEnd: Int,
+    val titleEnd: Int,
+    val contentEnd: Int,
+    val settingsOpen: Int?,
+    val attributes: List<NoteeAttribute>?,
+) {
+    val word get() = line.substring(wordStart, wordEnd)
+    val kind get() = noteeMapKindOf(word)
+    val title get() = noteeMapTitleOf(line.substring(wordEnd, contentEnd).trimNoteeSpaces())
+    val settings get() = readNoteeMapSettings(line.substring(wordEnd, contentEnd).trimNoteeSpaces())
+}
+
+private fun mapFenceLineOf(block: String): MapFenceLine? {
+    var lineEnd = 0
+    while (!isNoteeLineEnd(block, lineEnd)) lineEnd++
+    val line = block.substring(0, lineEnd)
+    var wordStart = 0
+    while (wordStart < line.length && line[wordStart] == '`') wordStart++
+    if (wordStart < 3 || '`' in line.substring(wordStart)) return null
+    while (wordStart < line.length && line[wordStart].isNoteeSpace()) wordStart++
+    var wordEnd = wordStart
+    while (wordEnd < line.length && !line[wordEnd].isNoteeSpace()) wordEnd++
+    if (noteeMapKindOf(line.substring(wordStart, wordEnd)) == null) return null
+    var contentEnd = line.length
+    while (contentEnd > wordEnd && line[contentEnd - 1].isNoteeSpace()) contentEnd--
+
+    val open = line.lastIndexOf('{', contentEnd - 1).takeIf { it > wordEnd && isNoteeAttributes(line, it, contentEnd) }
+    var titleEnd = open ?: contentEnd
+    while (titleEnd > wordEnd && line[titleEnd - 1].isNoteeSpace()) titleEnd--
+    val attributes = open?.let { readNoteeAttributes(line, it, contentEnd) }
+    return MapFenceLine(line, wordStart, wordEnd, titleEnd, contentEnd, open, attributes)
+}
+
+private fun mapSettingsOf(fenceTitle: String): List<NoteeAttribute>? {
+    val open = fenceTitle.lastIndexOf('{')
+    if (open < 0 || !isNoteeAttributes(fenceTitle, open, fenceTitle.length)) return null
+    return readNoteeAttributes(fenceTitle, open, fenceTitle.length)
+}
+
+private fun List<NoteeAttribute>.valueOf(name: String): NoteeValue? =
+    firstOrNull { it.value != null && it.name.equals(name, ignoreCase = true) }?.value
+
+private fun List<NoteeAttribute>.boolOf(name: String, default: Boolean): Boolean =
+    when (valueOf(name)?.text?.trimNoteeSpaces()?.lowercase()) {
+        "on", "true", "1", "yes" -> true
+        "off", "false", "0", "no" -> false
+        else -> default
+    }

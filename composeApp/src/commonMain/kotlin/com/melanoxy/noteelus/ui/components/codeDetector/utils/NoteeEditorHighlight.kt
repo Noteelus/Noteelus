@@ -111,6 +111,8 @@ private fun fence(run: Run, starts: List<Int>, ends: IntArray, open: Int, close:
     when {
         kind == "graph" || kind.startsWith("graph-") ->
             for (l in open + 1 until close) graphLine(run, starts[l], ends[l])
+        kind == "map" || kind == "map-3d" || kind == "map-2d" ->
+            for (l in open + 1 until close) mapLine(run, starts[l], ends[l])
         kind == "api" -> {
             var requestSeen = false
             for (l in open + 1 until close) {
@@ -133,6 +135,27 @@ private fun graphLine(run: Run, from: Int, to: Int) {
     if (q >= to || t[q] != ':') return
     run.span(run.s.key, p, q + 1)
     formula(run, q + 1, to)
+}
+
+private fun mapLine(run: Run, from: Int, to: Int) {
+    val t = run.text
+    var p = from
+    while (p < to && (t[p] == ' ' || t[p] == '\t')) p++
+    if (p >= to) return
+    if ((t[p] == '-' || t[p] == '*') && p + 1 < to && t[p + 1] == ' ') {
+        run.span(run.s.fence, p, p + 1)
+        p += 2
+    }
+    var firstPipe = p
+    while (firstPipe < to && !(t[firstPipe] == '|' && (firstPipe == from || t[firstPipe - 1] != '\\'))) firstPipe++
+    if (firstPipe > p) run.span(run.s.title, p, firstPipe)
+    var i = firstPipe
+    while (i < to) {
+        if (t[i] == '|' && (i == from || t[i - 1] != '\\')) {
+            run.span(run.s.fence, i, i + 1)
+        }
+        i++
+    }
 }
 
 // A formula: a literal list, a column, an API path. Only a whole number token is a number

@@ -88,10 +88,10 @@ internal fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
 // the roots Notee keeps for its own fences, as data-csv, that names none of the graphs of Notee 1.
 // graph-pie, which M5 draws, is a code block until then. An api comes with M7
 fun isUnknownNoteeComponent(language: String): Boolean =
-    language.substringBefore('-') in NOTEE_FENCE_ROOTS && language !in NOTEE_GRAPH_FENCES
+    language.substringBefore('-') in NOTEE_FENCE_ROOTS && language !in NOTEE_GRAPH_FENCES && language !in NOTEE_MAP_FENCES
 
 // So that a code block never becomes a component of Notee later
-private val NOTEE_FENCE_ROOTS = setOf("graph", "api", "data", "form")
+private val NOTEE_FENCE_ROOTS = setOf("graph", "map", "api", "data", "form")
 
 internal val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
 

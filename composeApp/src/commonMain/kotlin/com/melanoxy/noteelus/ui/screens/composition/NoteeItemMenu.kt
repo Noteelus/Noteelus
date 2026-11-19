@@ -185,9 +185,10 @@ internal fun NoteeItemMenu(
     val insert = paneItemInsert(item)
     val entries = paneItemMenuEntries(item, onEditInEditor, insert)
     // A long press on a picture, a gif or a video opens the large view (also while it is cropped,
-    // and in a note that cannot change, where the tile has no menu area of its own): no item menu
-    val opensOnLongPress = item !is CompositionItem.Attachment ||
-        (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video)
+    // and in a note that cannot change, where the tile has no menu area of its own): no item menu.
+    // A map handles touch/pointer drag directly on its canvas, so long press stays clear of its menu.
+    val opensOnLongPress = item !is CompositionItem.Map && (item !is CompositionItem.Attachment ||
+        (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video))
     PaneMenuBox(
         menus = menus,
         key = item.key,
@@ -257,8 +258,8 @@ internal fun paneItemMenuEntries(
         onClick = { onEditInEditor(item.key) },
     )
 
-    // A graph's « Réglages du graphique », a field's « Réglages du champ », and what the other kinds do
-    val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneFieldMenuEntries(item)
+    // A graph's « Réglages du graphique », a map's « Réglages de la carte », a field's « Réglages du champ », and what the other kinds do
+    val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneMapMenuEntries(item) + paneFieldMenuEntries(item)
     // Every block of the pane moves up or down in its list, as its handle drags it
     val moves = LocalPaneBlockMoves.current?.let { moves ->
         listOf(

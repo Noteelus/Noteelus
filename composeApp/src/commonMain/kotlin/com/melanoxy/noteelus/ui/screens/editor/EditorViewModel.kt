@@ -50,6 +50,7 @@ import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesLibra
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertMap
 import com.melanoxy.noteelus.notee.format.linkEdit
 import com.melanoxy.noteelus.notee.format.withLinkField
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
@@ -130,6 +131,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.World
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -194,6 +196,7 @@ import noteelus.composeapp.generated.resources.toolbar_color_blue
 import noteelus.composeapp.generated.resources.toolbar_color_green
 import noteelus.composeapp.generated.resources.toolbar_color_red
 import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_map
 import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
@@ -553,6 +556,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             icon = ToolbarIconPack.ChartDots,
             labelResourceId = Res.string.toolbar_graph,
             action = { onToolbarItemAction(ToolbarItemAction.OnGraphButtonClicked) }
+        ),
+        ToolbarItem(
+            icon = ToolbarIconPack.World,
+            labelResourceId = Res.string.toolbar_map,
+            action = { onToolbarItemAction(ToolbarItemAction.OnMapButtonClicked) }
         ),
         ToolbarItem(
             icon = ToolbarIconPack.TableRow,
@@ -1281,6 +1289,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             ToolbarItemAction.OnNoteLinkButtonClicked -> openNoteLinkPicker()
             ToolbarItemAction.OnGraphButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
+            ToolbarItemAction.OnMapButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_title) { (title) -> insertMap(title) }
             ToolbarItemAction.OnCollapsedSectionButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> toggleDetailsSection(title) }
             ToolbarItemAction.OnTableButtonClicked ->
