@@ -163,7 +163,16 @@ val repositoryModule = module {
             fileSaver = { koinScope.getOrNull<FileSaver>() },
         )
     }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get(), spaceDao = get()) }
+    single<NoteRepository> {
+        NoteRepositoryImp(
+            get(), get(), get(), get(), get(), get(),
+            appearanceState = get(),
+            fileStorageManager = get(),
+            vault = get(),
+            spaceDao = get(),
+            initialActiveSpaceId = get<UserPreferencesRepository>().activeSpaceIdFlow.value,
+        )
+    }
     // The files of the notes: kept once, and as long as a note names them (docs/design/note-files.md)
     single {
         val koinScope = this

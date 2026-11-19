@@ -58,6 +58,7 @@ interface NoteRepository {
     suspend fun setSpaceDriveAccount(spaceId: Long, email: String?) = Unit
     suspend fun reorderSpaces(orderedIds: List<Long>) = Unit
     suspend fun deleteSpace(spaceId: Long): Boolean = false
+    suspend fun spaceOfNote(noteId: Long): Long? = null
     suspend fun openNoteAcrossSpaces(noteId: Long, withItsCaret: Boolean = false, byLink: Boolean = false) {
         noteEditorSession.openNote(noteId, withItsCaret, byLink)
     }

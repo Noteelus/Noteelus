@@ -105,8 +105,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -413,7 +416,7 @@ fun ExplorerContent(
     val sortMode = userPreferences?.sortMode ?: SortMode.Manual
     val coroutineScope = rememberCoroutineScope()
 
-    val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+    val legacyNotesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
     val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
     val primaryDriveEmail by actionBarUiState.primaryDriveEmailStateFlow.collectAsState()
@@ -423,11 +426,17 @@ fun ExplorerContent(
         spaces.indexOfFirst { it.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
     }
     val activeSpace = spaces.getOrNull(activeSpaceIndex)
+    // Derive the active Space's tree atomically from spacesTree when Spaces are present so header
+    // and tree can never diverge across separate StateFlow subscriptions.
+    val notesTree = remember(spacesTree, legacyNotesTree) {
+        if (spacesTree.spaces.isNotEmpty()) spacesTree.activeBranch()?.tree ?: NotesTree()
+        else legacyNotesTree
+    }
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
     var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<String>?>(null) }
-    var hasRestoredOpenFolders by remember { mutableStateOf(false) }
+    var hasRestoredOpenFolders by remember(activeSpace?.id) { mutableStateOf(false) }
     // The search and the favourites filter both narrow each level of the tree
     val displayedElements = remember(notesTree, searchQuery, favouritesOnly) {
         explorerElementsOf(
@@ -458,7 +467,7 @@ fun ExplorerContent(
     fun rememberOpenFolders() {
         if (expandedFoldersBeforeSearch == null) expandedFoldersBeforeSearch = explorerTree.openKeys()
     }
-    LaunchedEffect(isFiltered, displayedElements, userPreferences) {
+    LaunchedEffect(activeSpace?.id, isFiltered, displayedElements, userPreferences) {
         val prefs = userPreferences ?: return@LaunchedEffect
 
         if (!hasRestoredOpenFolders) {
@@ -489,8 +498,11 @@ fun ExplorerContent(
     }
 
     // Write the open containers and folders to the preferences whenever the user opens or closes
-    // one, but only while no filter is on
-    LaunchedEffect(hasRestoredOpenFolders, isFiltered) {
+    // one, preserving open branches in other Spaces, only while no filter is on
+    val latestSpacesTree by rememberUpdatedState(spacesTree)
+    val latestNotesTree by rememberUpdatedState(notesTree)
+    val latestUserPreferences by rememberUpdatedState(userPreferences)
+    LaunchedEffect(activeSpace?.id, hasRestoredOpenFolders, isFiltered) {
         if (!hasRestoredOpenFolders || isFiltered) return@LaunchedEffect
         var previousOpenKeys: Set<String>? = null
         snapshotFlow { explorerTree.openKeys() }.collect { openKeys ->
@@ -498,7 +510,14 @@ fun ExplorerContent(
                 previousOpenKeys = openKeys
             } else if (openKeys != previousOpenKeys) {
                 previousOpenKeys = openKeys
-                val (containerKeys, folderKeys) = openKeys.partition { it.startsWith("c") }
+                val currentSpaceBranchKeys = latestNotesTree.branchKeys()
+                val allKnownBranchKeys = latestSpacesTree.spaces.flatMapTo(HashSet()) { it.tree.branchKeys() }
+                val storedKeys = latestUserPreferences?.explorerOpenFolderIds
+                    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+                val preservedOtherSpaceKeys = if (allKnownBranchKeys.isEmpty()) emptySet()
+                else (storedKeys intersect allKnownBranchKeys) - currentSpaceBranchKeys
+                val mergedKeys = preservedOtherSpaceKeys + openKeys
+                val (containerKeys, folderKeys) = mergedKeys.partition { it.startsWith("c") }
                 userPreferencesRepository.setExplorerOpenFolderIds(
                     folderIds = folderKeys.mapNotNull { it.toLongOrNull() }.toSet(),
                     containerIds = containerKeys.mapNotNull { it.drop(1).toLongOrNull() }.toSet(),
@@ -681,33 +700,7 @@ fun ExplorerContent(
             sharedDrag.onDropToSpace = { rows, targetId ->
                 actionBarUiState.onActionClick(ActionBarAction.DropExplorerItemsOnSpace(rows, targetId))
             }
-            val pagerState = rememberPagerState(initialPage = activeSpaceIndex) { spaces.size }
-            val latestSpaces by rememberUpdatedState(spaces)
-            val latestActiveSpaceId by rememberUpdatedState(activeSpaceEntity.id)
-            var userDragged by remember { mutableStateOf(false) }
-            LaunchedEffect(pagerState) {
-                pagerState.interactionSource.interactions.collect { interaction ->
-                    if (interaction is DragInteraction.Start) userDragged = true
-                }
-            }
-            LaunchedEffect(activeSpaceIndex, spaces.size) {
-                if (activeSpaceIndex in spaces.indices && pagerState.currentPage != activeSpaceIndex) {
-                    userDragged = false
-                    pagerState.animateScrollToPage(activeSpaceIndex)
-                }
-            }
-            LaunchedEffect(pagerState) {
-                snapshotFlow { Triple(pagerState.settledPage, pagerState.isScrollInProgress, userDragged) }
-                    .collect { (settled, scrolling, dragged) ->
-                        if (!scrolling && dragged) {
-                            userDragged = false
-                            val target = latestSpaces.getOrNull(settled) ?: return@collect
-                            if (target.id != latestActiveSpaceId) {
-                                actionBarUiState.onActionClick(ActionBarAction.SelectSpace(target.id))
-                            }
-                        }
-                    }
-            }
+            var resyncPagerRequest by remember { mutableStateOf(0) }
 
             Column(modifier = cardModifier) {
                 ExplorerSpaceHeader(
@@ -766,6 +759,89 @@ fun ExplorerContent(
                             )
                         }
                     } else {
+                        // Kept inside the unfiltered branch so clearing a filter always re-initializes
+                        // directly on activeSpaceIndex rather than a detached stale PagerState.
+                        val pagerState = rememberPagerState(initialPage = activeSpaceIndex) { spaces.size }
+                        val latestSpaces by rememberUpdatedState(spaces)
+                        val latestActiveSpaceId by rememberUpdatedState(activeSpaceEntity.id)
+                        val latestActiveSpaceIndex by rememberUpdatedState(activeSpaceIndex)
+                        var lastSyncedSpaceId by remember { mutableStateOf(activeSpaceEntity.id) }
+                        var lastSyncedSpaceIndex by remember { mutableStateOf(activeSpaceIndex) }
+                        var pendingProgrammaticPage by remember { mutableStateOf<Int?>(null) }
+                        if (activeSpaceEntity.id != lastSyncedSpaceId || activeSpaceIndex != lastSyncedSpaceIndex) {
+                            lastSyncedSpaceId = activeSpaceEntity.id
+                            lastSyncedSpaceIndex = activeSpaceIndex
+                            val pagerAlreadyAtTarget = pagerState.currentPage == activeSpaceIndex &&
+                                pagerState.settledPage == activeSpaceIndex &&
+                                pagerState.currentPageOffsetFraction == 0f
+                            pendingProgrammaticPage = if (pagerAlreadyAtTarget) null else activeSpaceIndex
+                        }
+
+                        // Programmatic Space changes (pills, shortcuts, collapsed rail, startup, reorder) -> pager
+                        LaunchedEffect(activeSpaceIndex, spaces.size, resyncPagerRequest, pagerState) {
+                            if (activeSpaceIndex !in spaces.indices) return@LaunchedEffect
+                            val pageSize = snapshotFlow { pagerState.layoutInfo.pageSize }.first { it > 0 }
+                            val needsMove = pagerState.currentPage != activeSpaceIndex ||
+                                pagerState.settledPage != activeSpaceIndex ||
+                                pagerState.currentPageOffsetFraction != 0f
+                            if (!needsMove) {
+                                if (pendingProgrammaticPage == activeSpaceIndex) pendingProgrammaticPage = null
+                                return@LaunchedEffect
+                            }
+                            pendingProgrammaticPage = activeSpaceIndex
+                            try {
+                                // Snap while DesktopActionBar is still expanding from 0.dp so growing
+                                // pageSize cannot leave a fractional scroll offset between Spaces.
+                                if (pageSize < 120) {
+                                    pagerState.scrollToPage(activeSpaceIndex)
+                                } else {
+                                    pagerState.animateScrollToPage(activeSpaceIndex)
+                                }
+                            } catch (cancelled: CancellationException) {
+                                currentCoroutineContext().ensureActive()
+                            } finally {
+                                val stillTargeted = currentCoroutineContext().isActive &&
+                                    latestActiveSpaceIndex == activeSpaceIndex &&
+                                    activeSpaceIndex in latestSpaces.indices
+                                if (stillTargeted && !pagerState.isScrollInProgress &&
+                                    (pagerState.settledPage != activeSpaceIndex || pagerState.currentPageOffsetFraction != 0f)
+                                ) {
+                                    runCatching { pagerState.scrollToPage(activeSpaceIndex) }
+                                }
+                                if (pendingProgrammaticPage == activeSpaceIndex) {
+                                    pendingProgrammaticPage = null
+                                }
+                            }
+                        }
+
+                        // User swipes / trackpad horizontal scrolls -> active Space, and snap any layout-resize drift
+                        LaunchedEffect(pagerState) {
+                            snapshotFlow {
+                                PagerSettleSnapshot(
+                                    settledPage = pagerState.settledPage,
+                                    currentPage = pagerState.currentPage,
+                                    isScrollInProgress = pagerState.isScrollInProgress,
+                                    offsetFraction = pagerState.currentPageOffsetFraction,
+                                    pageSize = pagerState.layoutInfo.pageSize,
+                                )
+                            }.collect { snap ->
+                                if (snap.isScrollInProgress || snap.pageSize <= 0) return@collect
+                                val pending = pendingProgrammaticPage
+                                if (pending != null) {
+                                    if (snap.settledPage == pending && snap.offsetFraction == 0f) {
+                                        pendingProgrammaticPage = null
+                                    }
+                                    return@collect
+                                }
+                                val target = latestSpaces.getOrNull(snap.settledPage) ?: return@collect
+                                if (target.id != latestActiveSpaceId) {
+                                    actionBarUiState.onActionClick(ActionBarAction.SelectSpace(target.id))
+                                } else if (snap.currentPage != snap.settledPage || snap.offsetFraction != 0f) {
+                                    runCatching { pagerState.scrollToPage(snap.settledPage) }
+                                }
+                            }
+                        }
+
                         HorizontalPager(
                             state = pagerState,
                             userScrollEnabled = sharedDrag.dragged == null,
@@ -783,6 +859,7 @@ fun ExplorerContent(
                                     spaces = spaces,
                                     activeSpaceId = activeSpaceEntity.id,
                                     drag = sharedDrag,
+                                    isActivePage = true,
                                 )
                             } else {
                                 val pageElements = remember(pageBranch.tree) { explorerElementsOf(pageBranch.tree) }
@@ -797,6 +874,7 @@ fun ExplorerContent(
                                     spaces = spaces,
                                     activeSpaceId = pageBranch.space.id,
                                     drag = remember { ExplorerDrag() },
+                                    isActivePage = false,
                                 )
                             }
                         }
@@ -813,7 +891,13 @@ fun ExplorerContent(
                     explorerDrag = sharedDrag,
                     primaryDriveEmail = primaryDriveEmail,
                     secondaryDriveEmails = secondaryDriveEmails,
-                    onSelectSpace = { actionBarUiState.onActionClick(ActionBarAction.SelectSpace(it)) },
+                    onSelectSpace = { spaceId ->
+                        if (spaceId == activeSpaceEntity.id) {
+                            resyncPagerRequest++
+                        } else {
+                            actionBarUiState.onActionClick(ActionBarAction.SelectSpace(spaceId))
+                        }
+                    },
                     onCreateSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateNewSpace) },
                     onReorderSpaces = { actionBarUiState.onActionClick(ActionBarAction.ReorderSpaces(it)) },
                     onRenameSpace = { actionBarUiState.onActionClick(ActionBarAction.RenameSpace(it)) },
@@ -959,6 +1043,14 @@ private fun buildHighlightedSearchText(
     }
 }
 
+private data class PagerSettleSnapshot(
+    val settledPage: Int,
+    val currentPage: Int,
+    val isScrollInProgress: Boolean,
+    val offsetFraction: Float,
+    val pageSize: Int,
+)
+
 @Composable
 fun BonsaiContent(
     modifier: Modifier,
@@ -970,16 +1062,20 @@ fun BonsaiContent(
     spaces: List<SpaceEntity> = emptyList(),
     activeSpaceId: Long? = null,
     drag: ExplorerDrag = remember { ExplorerDrag() },
+    isActivePage: Boolean = true,
 ) {
 
     val clipboard by actionBarUiState.explorerClipboardStateFlow.collectAsState()
     val onAction = actionBarUiState.onActionClick
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
-    // A row that goes away, collapsed or deleted, takes the selection with it
-    LaunchedEffect(tree) {
-        snapshotFlow { tree.selectedNodes.singleOrNull()?.content }.collect {
-            actionBarUiState.onActionClick(ActionBarAction.ExplorerHighlightChanged(it))
+    // A row that goes away, collapsed or deleted, takes the selection with it. Only the active Space
+    // page writes highlight/selection back so offscreen pager pages never clear the active selection.
+    if (isActivePage) {
+        LaunchedEffect(tree) {
+            snapshotFlow { tree.selectedNodes.singleOrNull()?.content }.collect {
+                actionBarUiState.onActionClick(ActionBarAction.ExplorerHighlightChanged(it))
+            }
         }
     }
 
@@ -997,7 +1093,9 @@ fun BonsaiContent(
     val highlightedKey = { tree.selectedNodes.singleOrNull()?.content?.key }
     // The rows as the explorer shows them, each with all it holds
     val shownElements = { tree.nodes.filter { it.depth == 0 }.map { it.content } }
-    ExplorerSelectionPruning(tree, actionBarUiState)
+    if (isActivePage) {
+        ExplorerSelectionPruning(tree, actionBarUiState)
+    }
 
     val selectNode: (Node<ExplorerElement>, Boolean) -> Unit = { node, withItsCaret ->
         actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(node.content, withItsCaret))

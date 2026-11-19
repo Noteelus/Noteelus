@@ -33,6 +33,10 @@ class SaveOnExit(
         val koin = KoinPlatform.getKoinOrNull()
         val preferences = koin?.getOrNull<UserPreferencesRepository>()
         val noteeManager = koin?.getOrNull<NoteeManager>()
+        val activeSpaceId = koin?.getOrNull<NoteRepository>()?.activeSpaceIdFlow?.value
+        if (preferences != null && activeSpaceId != null && preferences.activeSpaceIdFlow.value != activeSpaceId) {
+            runBlocking { withTimeoutOrNull(LAYOUT_SAVE_TIMEOUT_MILLIS) { preferences.setActiveSpaceId(activeSpaceId) } }
+        }
         if (preferences != null && noteeManager != null) saveLayoutNow(preferences, noteeManager)
     },
     // What was just edited goes to Drive before the process ends, unless nothing changed here
