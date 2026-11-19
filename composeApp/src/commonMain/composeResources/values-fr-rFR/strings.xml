@@ -959,6 +959,7 @@
     <string name="a11y_space_switch">Aller vers l’espace %1$s</string>
     <string name="a11y_space_new">Créer un nouvel espace</string>
     <string name="a11y_space_switcher">Changer d’espace</string>
+    <string name="a11y_drive_account_menu">Options du compte</string>
     <string name="drive_account_primary_badge">Principal</string>
     <string name="drive_secondary_add">Ajouter un compte Google Drive</string>
     <string name="drive_secondary_disconnect">Déconnecter</string>

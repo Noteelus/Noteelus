@@ -123,3 +123,35 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.LockOff: ImageVector
     ).also { lockOff = it }
 
 private var lockOff: ImageVector? = null
+
+// Tabler's « refresh », for Google Drive « Synchroniser maintenant »
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Refresh: ImageVector
+    get() = refresh ?: tablerOutline(
+        "Refresh",
+        "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4",
+        "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4",
+    ).also { refresh = it }
+
+private var refresh: ImageVector? = null
+
+// Tabler's « external-link », for Google Drive « Ouvrir le dossier Drive »
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.ExternalLink: ImageVector
+    get() = externalLink ?: tablerOutline(
+        "ExternalLink",
+        "M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6",
+        "M11 13l9 -9",
+        "M15 4h5v5",
+    ).also { externalLink = it }
+
+private var externalLink: ImageVector? = null
+
+// Tabler's « logout », for Google Drive « Se déconnecter »
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Logout: ImageVector
+    get() = logout ?: tablerOutline(
+        "Logout",
+        "M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2",
+        "M9 12h12l-3 -3",
+        "M18 15l3 -3",
+    ).also { logout = it }
+
+private var logout: ImageVector? = null
