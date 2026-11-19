@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_drive_account_menu
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.drive_account_primary_badge
 import noteelus.composeapp.generated.resources.drive_conflict_choose
@@ -125,15 +126,16 @@ class DriveSectionTest {
             assertTrue(scene.texts.any { it.first == "a@b.c" })
             assertTrue(scene.texts.any { it.first.contains(formatDriveDateTime(instant)) && !it.first.contains("2026-03-0") }, "the date is in the language's own format")
             val syncNowText = getString(Res.string.drive_sync_now)
-            assertTrue(scene.texts.any { it.first == syncNowText })
-            scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == syncNowText } == true
+            val syncButton = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(syncNowText) == true
             }
+            assertTrue(syncButton != null, "1-click Sync icon button is present")
+            scene.clickAt(syncButton.center.x, syncButton.center.y)
             waitUntil("onSyncNow called") { syncNowCalls.get() == 1 }
             assertEquals(1, syncNowCalls.get())
         }
 
-        // With Syncing the Sync now action is absent and "Syncing…" is shown
+        // With Syncing the Sync now button is absent and "Syncing…" is shown
         TestScene {
             NoteeTheme {
                 SettingsCard(
@@ -152,7 +154,10 @@ class DriveSectionTest {
             val syncingText = getString(Res.string.drive_state_syncing)
             val syncNowText = getString(Res.string.drive_sync_now)
             assertTrue(scene.texts.any { it.first == syncingText })
-            assertFalse(scene.texts.any { it.first == syncNowText })
+            val syncButton = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(syncNowText) == true
+            }
+            assertTrue(syncButton == null, "Sync button is absent while syncing")
         }
     }
 
@@ -166,8 +171,7 @@ class DriveSectionTest {
             DriveSyncState.Error(DriveSyncError.Unexpected),
         )
         val textsFound = mutableSetOf<String>()
-        val syncNowText = getString(Res.string.drive_sync_now)
-        val signOutText = getString(Res.string.drive_sign_out)
+        val reconnectText = getString(Res.string.drive_reconnect)
 
         for (state in states) {
             TestScene {
@@ -186,7 +190,7 @@ class DriveSectionTest {
                 }
             }.use { scene ->
                 val descTexts = scene.texts.map { it.first }.filter {
-                    it != "test@example.com" && it != syncNowText && it != signOutText
+                    it != "test@example.com" && it != reconnectText
                 }
                 assertTrue(descTexts.isNotEmpty(), "State description text missing for $state")
                 textsFound.add(descTexts.first())
@@ -213,18 +217,23 @@ class DriveSectionTest {
                 )
             }
         }.use { scene ->
+            val menuLabel = getString(Res.string.a11y_drive_account_menu)
             val signOutText = getString(Res.string.drive_sign_out)
             val dismissText = getString(Res.string.dialog_box_dismiss_button)
             val dialogTitle = getString(Res.string.drive_sign_out_confirm_title)
 
-            // Click the Sign out action in the card
+            // Open the account ••• menu and click Sign out
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(menuLabel) == true
+            }
+            waitUntil("Sign out menu entry shown") { scene.texts.any { it.first == signOutText } }
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
             }
             Thread.sleep(100)
             scene.renderFrame()
 
-            assertEquals(0, signOutCalls.get(), "Sign out should not be called immediately on clicking the row")
+            assertEquals(0, signOutCalls.get(), "Sign out should not be called immediately on clicking the menu item")
             assertTrue(scene.texts.any { it.first == dialogTitle }, "Dialog should be visible")
 
             // Click dismiss button
@@ -237,7 +246,11 @@ class DriveSectionTest {
             assertEquals(0, signOutCalls.get(), "Sign out should remain uncalled after dismiss")
             assertFalse(scene.texts.any { it.first == dialogTitle }, "Dialog should be dismissed")
 
-            // Click Sign out row again to reopen dialog
+            // Reopen ••• menu and click Sign out again
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(menuLabel) == true
+            }
+            waitUntil("Sign out menu entry shown again") { scene.texts.any { it.first == signOutText } }
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
             }
@@ -245,7 +258,7 @@ class DriveSectionTest {
             scene.renderFrame()
             assertTrue(scene.texts.any { it.first == dialogTitle }, "Dialog should be visible again")
 
-            // Click the dialog's confirm button (the last node with signOutText)
+            // Click the dialog's confirm button
             val nodes = scene.allBoundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
             }
@@ -540,6 +553,7 @@ class DriveSectionTest {
             val oneSpace = getPluralString(Res.plurals.drive_spaces_count, 1, 1)
             val twoSpaces = getPluralString(Res.plurals.drive_spaces_count, 2, 2)
             val syncNow = getString(Res.string.drive_sync_now)
+            val menuLabel = getString(Res.string.a11y_drive_account_menu)
             val openFolder = getString(Res.string.drive_open_folder)
             val signOut = getString(Res.string.drive_sign_out)
             val addAccount = getString(Res.string.drive_secondary_add)
@@ -550,27 +564,34 @@ class DriveSectionTest {
             assertEquals(1, allTexts.count { it == primaryBadge }, "Primary badge shown once on primary account")
             assertTrue(allTexts.any { it.startsWith("$oneSpace · ") }, "Primary shows 1 space plural: $allTexts")
             assertTrue(allTexts.any { it.startsWith("$twoSpaces · ") }, "Secondary shows 2 spaces plural: $allTexts")
-            assertEquals(2, allTexts.count { it == syncNow }, "Both accounts show Sync now")
-            assertEquals(2, allTexts.count { it == openFolder }, "Both accounts show Open folder")
-            assertEquals(2, allTexts.count { it == signOut }, "Both accounts show Sign out")
             assertEquals(1, allTexts.count { it == addAccount }, "Single Add account action at foot of card")
 
-            // Click secondary Sync now (second occurrence)
-            val syncBounds = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == syncNow } == true }
-            scene.clickAt(syncBounds[1].center.x, syncBounds[1].center.y)
+            val syncButtons = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(syncNow) == true }
+            val menuButtons = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(menuLabel) == true }
+            assertEquals(2, syncButtons.size, "Both accounts show 1-click Sync button")
+            assertEquals(2, menuButtons.size, "Both accounts show ••• menu button")
+
+            // Click secondary 1-click Sync icon button (second occurrence)
+            scene.clickAt(syncButtons[1].center.x, syncButtons[1].center.y)
             waitUntil("secondary sync called") { secondarySyncs.get() == "sec@example.com" }
 
-            // Click secondary Open folder (second occurrence)
-            val folderBounds = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == openFolder } == true }
-            scene.clickAt(folderBounds[1].center.x, folderBounds[1].center.y)
+            // Open secondary ••• menu and click Open folder
+            scene.clickAt(menuButtons[1].center.x, menuButtons[1].center.y)
+            waitUntil("secondary menu open") { scene.texts.any { it.first == openFolder } }
+            scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == openFolder } == true }
             waitUntil("secondary folder opened") { openedFolders == listOf("sec-folder") }
 
-            // Click secondary Sign out (second occurrence)
-            val signOutBounds = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == signOut } == true }
-            scene.clickAt(signOutBounds[1].center.x, signOutBounds[1].center.y)
+            // Open secondary ••• menu and click Sign out
+            Thread.sleep(100)
+            scene.renderFrame()
+            scene.clickAt(menuButtons[1].center.x, menuButtons[1].center.y)
+            waitUntil("secondary menu open again") { scene.texts.any { it.first == signOut } }
+            scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == signOut } == true }
             waitUntil("secondary disconnect requested") { disconnectedSecondary.get() == secondary }
 
-            // Click Add account
+            // Click + Add account
+            Thread.sleep(100)
+            scene.renderFrame()
             scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == addAccount } == true }
             waitUntil("add account called") { addCalls.get() == 1 }
         }

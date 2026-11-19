@@ -964,6 +964,7 @@
     <string name="a11y_space_switch">Switch to space %1$s</string>
     <string name="a11y_space_new">Create new space</string>
     <string name="a11y_space_switcher">Switch space</string>
+    <string name="a11y_drive_account_menu">Account options</string>
     <string name="drive_account_primary_badge">Primary</string>
     <string name="drive_secondary_add">Add a Google Drive account</string>
     <string name="drive_secondary_disconnect">Disconnect</string>

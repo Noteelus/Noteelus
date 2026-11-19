@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_drive_account_menu
 import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
 import noteelus.composeapp.generated.resources.drive_conflict_choose
 import noteelus.composeapp.generated.resources.drive_conflict_choose_for_all
@@ -35,6 +36,7 @@ import noteelus.composeapp.generated.resources.drive_conflict_later
 import noteelus.composeapp.generated.resources.drive_open_folder
 import noteelus.composeapp.generated.resources.drive_sign_in
 import noteelus.composeapp.generated.resources.drive_sign_out
+import noteelus.composeapp.generated.resources.drive_sign_out_confirm_title
 import noteelus.composeapp.generated.resources.drive_sync_now
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
@@ -120,6 +122,16 @@ class DriveWiringTest {
         clickAt(target.x, target.y)
     }
 
+    private fun TestScene.clickDescription(desc: String) {
+        val all = allBoundsOf { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true }
+        check(all.isNotEmpty()) { "No icon « $desc » on the screen" }
+        val target = all.first().center
+        clickAt(target.x, target.y)
+    }
+
+    private fun TestScene.showsDescription(desc: String) =
+        allBoundsOf { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true }.isNotEmpty()
+
     private fun TestScene.shows(text: String) = texts.any { it.first == text }
 
     @Test
@@ -134,13 +146,17 @@ class DriveWiringTest {
 
             auth.account.value = DriveAccount.SignedIn("a@b.c")
             val syncNow = getString(Res.string.drive_sync_now)
-            app.waitUntil("the signed-in rows") { scene.shows(syncNow) }
-            scene.clickText(syncNow)
+            app.waitUntil("the signed-in rows") { scene.showsDescription(syncNow) }
+            scene.clickDescription(syncNow)
             app.waitUntil("syncNow called") { sync.syncs.get() == 1 }
 
+            val menuLabel = getString(Res.string.a11y_drive_account_menu)
             val signOut = getString(Res.string.drive_sign_out)
+            val confirmTitle = getString(Res.string.drive_sign_out_confirm_title)
+            scene.clickDescription(menuLabel)
+            app.waitUntil("the ••• menu") { scene.shows(signOut) }
             scene.clickText(signOut)
-            app.waitUntil("the confirmation") { scene.texts.count { it.first == signOut } >= 2 }
+            app.waitUntil("the confirmation") { scene.shows(confirmTitle) }
             assertEquals(0, auth.signOuts.get(), "nothing before the owner confirms")
             scene.clickText(signOut, last = true)
             app.waitUntil("signOut called") { auth.signOuts.get() == 1 }
@@ -231,18 +247,26 @@ class DriveWiringTest {
                 }
             }
         }.use { scene ->
+            val menuLabel = getString(Res.string.a11y_drive_account_menu)
             app.waitUntil("the sign-in button") { scene.shows(getString(Res.string.drive_sign_in)) }
             sync.folder.value = "folder-42"
             app.settle()
-            assertTrue(!scene.shows(label), "not signed in: no row")
+            assertTrue(!scene.showsDescription(menuLabel), "not signed in: no account menu")
 
             auth.account.value = DriveAccount.SignedIn("a@b.c")
             sync.folder.value = null
-            app.waitUntil("the signed-in rows") { scene.shows(getString(Res.string.drive_sync_now)) }
-            assertTrue(!scene.shows(label), "no folder yet: no row")
+            app.waitUntil("the signed-in rows") { scene.showsDescription(menuLabel) }
+            scene.clickDescription(menuLabel)
+            app.waitUntil("menu open without folder") { scene.shows(getString(Res.string.drive_sign_out)) }
+            assertTrue(!scene.shows(label), "no folder yet: no Open folder entry")
+            // Close menu by pressing Escape or clicking outside
+            scene.clickAt(2f, 2f)
+            app.waitUntil("menu closed") { !scene.shows(getString(Res.string.drive_sign_out)) }
 
             sync.folder.value = "folder-42"
-            app.waitUntil("the row") { scene.shows(label) }
+            app.settle()
+            scene.clickDescription(menuLabel)
+            app.waitUntil("the entry in menu") { scene.shows(label) }
             scene.clickText(label)
             app.waitUntil("the link opened") { links.opened.isNotEmpty() }
             assertEquals(listOf("https://drive.google.com/drive/folders/folder-42"), links.opened.toList())
@@ -274,7 +298,6 @@ class DriveWiringTest {
                 }
             }
         }.use { scene ->
-            val syncNow = getString(Res.string.drive_sync_now)
             app.waitUntil("the request answered") {
                 scene.clockMillis += 100 // the scroll is an animation
                 !app.noteeManager.driveSectionRequestedStateFlow.value
@@ -282,7 +305,7 @@ class DriveWiringTest {
             // Bounds in the root are clipped: a row out of sight has no height
             app.waitUntil("the Drive rows in the panel") {
                 scene.clockMillis += 100
-                scene.texts.firstOrNull { it.first == syncNow }?.second?.let { it.height > 0f && it.bottom <= panel } == true
+                scene.texts.firstOrNull { it.first == "a@b.c" }?.second?.let { it.height > 0f && it.bottom <= panel } == true
             }
         }
     }

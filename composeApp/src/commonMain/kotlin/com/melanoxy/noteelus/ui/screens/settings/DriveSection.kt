@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -34,7 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -47,6 +51,16 @@ import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Logout
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Refresh
+import noteelus.composeapp.generated.resources.a11y_drive_account_menu
 import noteelus.composeapp.generated.resources.drive_account_primary_badge
 import noteelus.composeapp.generated.resources.drive_secondary_add
 import noteelus.composeapp.generated.resources.drive_secondary_delete_on_drive
@@ -145,8 +159,11 @@ internal fun driveSizeText(bytes: Long): String {
     }
 }
 
+// Compact, frameless storage bar + legend for a connected Drive account.
+// Wide panels place legend on the left and total usage on the right on a single line below the bar;
+// narrow panels place total usage cleanly above the bar and the two-dot legend below it.
 @Composable
-private fun DriveQuotaBox(quota: DriveQuota) {
+private fun DriveQuotaBar(quota: DriveQuota) {
     val limit = quota.limitBytes?.takeIf { it > 0L }
     val otherBytes = (quota.usageBytes - quota.noteelusBytes).coerceAtLeast(0L)
     val isNearFull = limit != null && quota.usageBytes.toDouble() / limit.toDouble() >= 0.9
@@ -156,70 +173,99 @@ private fun DriveQuotaBox(quota: DriveQuota) {
     } else {
         Notee.colors.textMuted.copy(alpha = if (Notee.colors.isDark) 0.45f else 0.35f)
     }
+    val totalLabel = if (limit != null) {
+        stringResource(Res.string.drive_quota_used_of_limit, driveSizeText(quota.usageBytes), driveSizeText(limit))
+    } else {
+        stringResource(Res.string.drive_quota_used_no_limit, driveSizeText(quota.usageBytes))
+    }
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 9.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.drive_quota_title),
-                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-            )
-            Text(
-                text = if (limit != null) {
-                    stringResource(Res.string.drive_quota_used_of_limit, driveSizeText(quota.usageBytes), driveSizeText(limit))
-                } else {
-                    stringResource(Res.string.drive_quota_used_no_limit, driveSizeText(quota.usageBytes))
-                },
-                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-            )
-        }
-        if (limit != null) {
-            Spacer(Modifier.height(7.dp))
-            val noteelusFraction = (quota.noteelusBytes.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
-            val otherFraction = (otherBytes.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(Notee.colors.border)
-            ) {
-                val totalWidth = maxWidth
-                val noteelusW = if (quota.noteelusBytes > 0L) maxOf(6.dp, totalWidth * noteelusFraction).coerceAtMost(totalWidth) else 0.dp
-                val remainingW = (totalWidth - noteelusW).coerceAtLeast(0.dp)
-                val otherW = if (otherBytes > 0L) maxOf(6.dp, totalWidth * otherFraction).coerceAtMost(remainingW) else 0.dp
-                Row(Modifier.fillMaxSize()) {
-                    if (noteelusW > 0.dp) {
-                        Box(Modifier.width(noteelusW).height(6.dp).background(primaryDotColor))
-                    }
-                    if (otherW > 0.dp) {
-                        Box(Modifier.width(otherW).height(6.dp).background(secondaryBarColor))
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            if (limit != null) {
+                val noteelusFraction = (quota.noteelusBytes.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
+                val otherFraction = (otherBytes.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
+                Layout(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(Notee.colors.insetBg)
+                        .border(0.5.dp, Notee.colors.border.copy(alpha = 0.65f), CircleShape),
+                    content = {
+                        Box(Modifier.background(primaryDotColor))
+                        Box(Modifier.background(secondaryBarColor))
+                    },
+                ) { segs, barConstraints ->
+                    val w = barConstraints.maxWidth
+                    val h = 5.dp.roundToPx()
+                    val minSeg = 5.dp.roundToPx().coerceAtMost(w)
+                    val nW = if (quota.noteelusBytes > 0L) {
+                        maxOf(minSeg, (w * noteelusFraction).roundToLong().toInt()).coerceAtMost(w)
+                    } else 0
+                    val rem = (w - nW).coerceAtLeast(0)
+                    val oW = if (otherBytes > 0L) {
+                        maxOf(minSeg.coerceAtMost(rem), (w * otherFraction).roundToLong().toInt()).coerceAtMost(rem)
+                    } else 0
+                    val p0 = segs[0].measure(Constraints.fixed(nW, h))
+                    val p1 = segs[1].measure(Constraints.fixed(oW, h))
+                    layout(w, h) {
+                        if (nW > 0) p0.placeRelative(0, 0)
+                        if (oW > 0) p1.placeRelative(nW, 0)
                     }
                 }
+            } else {
+                Spacer(Modifier.height(0.dp))
             }
-        }
-        Spacer(Modifier.height(7.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            DriveQuotaLegendItem(
-                color = primaryDotColor,
-                label = stringResource(Res.string.drive_quota_noteelus, driveSizeText(quota.noteelusBytes)),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                DriveQuotaLegendItem(
+                    color = primaryDotColor,
+                    label = stringResource(Res.string.drive_quota_noteelus, driveSizeText(quota.noteelusBytes)),
+                )
+                DriveQuotaLegendItem(
+                    color = secondaryBarColor,
+                    label = stringResource(Res.string.drive_quota_other, driveSizeText(otherBytes)),
+                )
+            }
+            Text(
+                text = totalLabel,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
             )
-            DriveQuotaLegendItem(
-                color = secondaryBarColor,
-                label = stringResource(Res.string.drive_quota_other, driveSizeText(otherBytes)),
-            )
+        },
+    ) { measurables, constraints ->
+        val maxW = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bar = measurables[0].measure(Constraints(minWidth = maxW, maxWidth = maxW, minHeight = 0, maxHeight = constraints.maxHeight))
+        val total = measurables[2].measure(loose)
+        val legend = measurables[1].measure(loose)
+        val gap = 5.dp.roundToPx()
+        val hSpacer = 10.dp.roundToPx()
+        val hasBar = bar.height > 0
+        val fitsOneLine = maxW != Constraints.Infinity && legend.width + hSpacer + total.width <= maxW
+
+        if (fitsOneLine) {
+            val rowH = maxOf(legend.height, total.height)
+            val barOffset = if (hasBar) bar.height + gap else 0
+            layout(maxW, barOffset + rowH) {
+                if (hasBar) bar.placeRelative(0, 0)
+                legend.placeRelative(0, barOffset + (rowH - legend.height) / 2)
+                total.placeRelative(maxW - total.width, barOffset + (rowH - total.height) / 2)
+            }
+        } else {
+            val topGap = 4.dp.roundToPx()
+            val yBar = total.height + (if (hasBar) topGap else 0)
+            val yLegend = yBar + (if (hasBar) bar.height + gap else topGap)
+            val width = if (maxW != Constraints.Infinity) maxW else maxOf(bar.width, legend.width, total.width)
+            layout(width, yLegend + legend.height) {
+                total.placeRelative(0, 0)
+                if (hasBar) bar.placeRelative(0, yBar)
+                legend.placeRelative(0, yLegend)
+            }
         }
     }
 }
@@ -277,90 +323,10 @@ private fun PrimarySignOutConfirmDialog(
     )
 }
 
-// Adaptive action footer for a connected Google Drive account (primary or secondary).
-// Uses a synchronous Layout (never SubcomposeLayout/BoxWithConstraints) so every action is present on frame 1:
-// - Wide rows place Drive actions on the left and « Se déconnecter » flush right on one line.
-// - Narrow panels (e.g. Mac left panel) stack actions cleanly flush-left without awkward mid-line wraps.
-@Composable
-private fun DriveAccountActions(
-    onSyncNow: (() -> Unit)?,
-    onOpenFolder: (() -> Unit)?,
-    onDisconnect: () -> Unit,
-) {
-    Layout(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-        content = {
-            if (onSyncNow != null) {
-                SettingsAction(
-                    text = stringResource(Res.string.drive_sync_now),
-                    onClick = onSyncNow,
-                )
-            }
-            if (onOpenFolder != null) {
-                SettingsAction(
-                    text = stringResource(Res.string.drive_open_folder),
-                    onClick = onOpenFolder,
-                )
-            }
-            SettingsAction(
-                text = stringResource(Res.string.drive_sign_out),
-                color = MaterialTheme.colorScheme.error,
-                onClick = onDisconnect,
-            )
-        },
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val placeables = measurables.map { it.measure(loose) }
-        val leftCount = (placeables.size - 1).coerceAtLeast(0)
-        val leftPlaceables = placeables.take(leftCount)
-        val disconnectPlaceable = placeables.last()
-        val hGap = 4.dp.roundToPx()
-        val minSpacer = 12.dp.roundToPx()
-        val leftTotal = leftPlaceables.sumOf { it.width } + (leftCount - 1).coerceAtLeast(0) * hGap
-        val fitsSingleLine = leftCount == 0 ||
-            (constraints.maxWidth != Constraints.Infinity && leftTotal + minSpacer + disconnectPlaceable.width <= constraints.maxWidth)
-
-        if (fitsSingleLine) {
-            val rowHeight = placeables.maxOf { it.height }
-            val layoutWidth = if (constraints.maxWidth != Constraints.Infinity) {
-                constraints.maxWidth
-            } else {
-                leftTotal + (if (leftCount > 0) minSpacer else 0) + disconnectPlaceable.width
-            }
-            layout(layoutWidth, rowHeight) {
-                if (leftCount == 0) {
-                    disconnectPlaceable.placeRelative(0, (rowHeight - disconnectPlaceable.height) / 2)
-                } else {
-                    var x = 0
-                    for (p in leftPlaceables) {
-                        p.placeRelative(x, (rowHeight - p.height) / 2)
-                        x += p.width + hGap
-                    }
-                    disconnectPlaceable.placeRelative(
-                        layoutWidth - disconnectPlaceable.width,
-                        (rowHeight - disconnectPlaceable.height) / 2,
-                    )
-                }
-            }
-        } else {
-            val totalHeight = placeables.sumOf { it.height }
-            val layoutWidth = if (constraints.maxWidth != Constraints.Infinity) {
-                constraints.maxWidth
-            } else {
-                placeables.maxOf { it.width }
-            }
-            layout(layoutWidth, totalHeight) {
-                var y = 0
-                for (p in placeables) {
-                    p.placeRelative(0, y)
-                    y += p.height
-                }
-            }
-        }
-    }
-}
-
-// Unified visual block for a connected Google Drive account (primary or secondary).
+// Minimal, complete visual block for a connected Google Drive account (primary or secondary):
+// - Header row: email (+ « Principal » badge when multi-account) on the left, 1-click Sync icon (or « Reconnecter ») + « ••• » menu on the right.
+// - Subtitle: space count + sync timestamp/status.
+// - Optional compact frameless storage bar + legend when synced.
 @Composable
 private fun DriveAccountBlock(
     email: String,
@@ -368,102 +334,175 @@ private fun DriveAccountBlock(
     spaceCount: Int? = null,
     showPrimaryBadge: Boolean = false,
     mustReconnect: Boolean = false,
+    isErrorState: Boolean = mustReconnect,
     onReconnect: () -> Unit = {},
     quota: DriveQuota? = null,
     onSyncNow: (() -> Unit)? = null,
     onOpenFolder: (() -> Unit)? = null,
     onDisconnect: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Layout(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            content = {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = email,
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                        )
-                        if (showPrimaryBadge) {
-                            Text(
-                                text = stringResource(Res.string.drive_account_primary_badge),
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
-                                modifier = Modifier
-                                    .background(Notee.colors.insetBg, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                            )
-                        }
-                    }
-                    val subtitle = if (spaceCount != null) {
-                        "${pluralStringResource(Res.plurals.drive_spaces_count, spaceCount, spaceCount)} · $statusText"
-                    } else {
-                        statusText
-                    }
+    var menuOpen by remember { mutableStateOf(false) }
+    val syncLabel = stringResource(Res.string.drive_sync_now)
+    val openFolderLabel = stringResource(Res.string.drive_open_folder)
+    val signOutLabel = stringResource(Res.string.drive_sign_out)
+
+    val menuEntries = buildList {
+        if (onSyncNow != null) {
+            add(
+                NoteeMenuEntry.Action(
+                    label = syncLabel,
+                    icon = ActionbarIconPack.Refresh,
+                    onClick = onSyncNow,
+                )
+            )
+        }
+        if (onOpenFolder != null) {
+            add(
+                NoteeMenuEntry.Action(
+                    label = openFolderLabel,
+                    icon = ActionbarIconPack.ExternalLink,
+                    onClick = onOpenFolder,
+                )
+            )
+        }
+        if (isNotEmpty()) {
+            add(NoteeMenuEntry.Divider)
+        }
+        add(
+            NoteeMenuEntry.Action(
+                label = signOutLabel,
+                icon = ActionbarIconPack.Logout,
+                isDestructive = true,
+                onClick = onDisconnect,
+            )
+        )
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = email,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                )
+                if (showPrimaryBadge) {
                     Text(
-                        text = subtitle,
-                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                        modifier = Modifier.padding(top = 2.dp),
+                        text = stringResource(Res.string.drive_account_primary_badge),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                        modifier = Modifier
+                            .background(Notee.colors.insetBg, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.5.dp, vertical = 1.dp),
                     )
                 }
+            }
+            Spacer(Modifier.width(3.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
                 if (mustReconnect) {
                     SettingsAction(
                         text = stringResource(Res.string.drive_reconnect),
                         onClick = onReconnect,
                     )
+                } else if (onSyncNow != null) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Refresh,
+                        onClick = onSyncNow,
+                        tooltip = Res.string.drive_sync_now,
+                        size = 22.dp,
+                        iconSize = 14.dp,
+                        tint = Notee.colors.icon.copy(alpha = 0.72f),
+                    )
                 }
-            },
-        ) { measurables, constraints ->
-            val maxW = constraints.maxWidth
-            if (measurables.size == 1) {
-                val info = measurables[0].measure(constraints.copy(minHeight = 0))
-                layout(info.width, info.height) {
-                    info.placeRelative(0, 0)
-                }
-            } else {
-                val trailing = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val narrow = maxW != Constraints.Infinity && maxW < 340.dp.roundToPx()
-                if (narrow) {
-                    val info = measurables[0].measure(constraints.copy(minHeight = 0))
-                    val gap = 6.dp.roundToPx()
-                    val h = info.height + gap + trailing.height
-                    layout(maxW, h) {
-                        info.placeRelative(0, 0)
-                        trailing.placeRelative(maxW - trailing.width, info.height + gap)
-                    }
-                } else {
-                    val gap = 10.dp.roundToPx()
-                    val infoMaxW = if (maxW != Constraints.Infinity) (maxW - trailing.width - gap).coerceAtLeast(0) else Constraints.Infinity
-                    val info = measurables[0].measure(Constraints(minWidth = 0, maxWidth = infoMaxW, minHeight = 0, maxHeight = constraints.maxHeight))
-                    val h = maxOf(info.height, trailing.height)
-                    val w = if (maxW != Constraints.Infinity) maxW else info.width + gap + trailing.width
-                    layout(w, h) {
-                        info.placeRelative(0, (h - info.height) / 2)
-                        trailing.placeRelative(w - trailing.width, (h - trailing.height) / 2)
-                    }
+                Box {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Dots,
+                        onClick = { menuOpen = true },
+                        tooltip = Res.string.a11y_drive_account_menu,
+                        size = 22.dp,
+                        iconSize = 14.dp,
+                        tint = Notee.colors.icon.copy(alpha = 0.72f),
+                    )
+                    NoteeMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        entries = menuEntries,
+                    )
                 }
             }
         }
+
+        val subtitle = if (spaceCount != null) {
+            "${pluralStringResource(Res.plurals.drive_spaces_count, spaceCount, spaceCount)} · $statusText"
+        } else {
+            statusText
+        }
+        Text(
+            text = subtitle,
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Normal,
+                color = if (isErrorState) Notee.colors.error else Notee.colors.textMuted,
+            ),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 1.dp),
+        )
 
         if (quota != null) {
             Spacer(Modifier.height(8.dp))
             Box(Modifier.padding(horizontal = 12.dp)) {
-                DriveQuotaBox(quota)
+                DriveQuotaBar(quota)
             }
         }
+    }
+}
 
-        Spacer(Modifier.height(6.dp))
-        DriveAccountActions(
-            onSyncNow = onSyncNow,
-            onOpenFolder = onOpenFolder,
-            onDisconnect = onDisconnect,
+// Compact « + » action button (used for Sign in / Add Google Drive account).
+@Composable
+private fun DrivePlusActionRow(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .background(
+                    color = Notee.colors.accent.copy(alpha = if (Notee.colors.isDark) 0.18f else 0.12f),
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.Plus,
+                contentDescription = null,
+                tint = Notee.colors.accent,
+                modifier = Modifier.size(11.dp),
+            )
+        }
+        Text(
+            text = text,
+            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
         )
     }
 }
@@ -512,10 +551,26 @@ fun driveSettingsRows(
                     description = stringResource(Res.string.drive_signed_out_description),
                     trailingGoesUnderWhenNarrow = true,
                     trailing = {
-                        SettingsAction(
-                            text = stringResource(Res.string.drive_sign_in),
-                            onClick = onSignIn,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button, onClick = onSignIn)
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Plus,
+                                contentDescription = null,
+                                tint = Notee.colors.accent,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.drive_sign_in),
+                                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent),
+                            )
+                        }
                     },
                 )
             }
@@ -532,6 +587,7 @@ fun driveSettingsRows(
                     spaceCount = primarySpaceCount,
                     showPrimaryBadge = secondaryAccounts.isNotEmpty(),
                     mustReconnect = mustReconnect,
+                    isErrorState = state is DriveSyncState.Error,
                     onReconnect = onSignIn,
                     quota = if (showQuota) quota else null,
                     onSyncNow = if (state !is DriveSyncState.Syncing) onSyncNow else null,
@@ -589,6 +645,7 @@ fun driveSettingsRows(
                     spaceCount = primarySpaceCount,
                     showPrimaryBadge = secondaryAccounts.isNotEmpty(),
                     mustReconnect = true,
+                    isErrorState = true,
                     onReconnect = onSignIn,
                     quota = null,
                     onSyncNow = null,
@@ -665,6 +722,7 @@ fun driveSettingsRows(
                     spaceCount = status.spaceCount,
                     showPrimaryBadge = false,
                     mustReconnect = mustReconnect,
+                    isErrorState = mustReconnect || status.state is DriveSyncState.Error,
                     onReconnect = { onReconnectSecondary(status.email) },
                     quota = if (showSecQuota) secQuota else null,
                     onSyncNow = if (status.state !is DriveSyncState.Syncing && status.account is DriveAccount.SignedIn) {
@@ -680,15 +738,10 @@ fun driveSettingsRows(
 
         if (onAddSecondaryAccount != null && (account is DriveAccount.SignedIn || account is DriveAccount.MustReconnect || secondaryAccounts.isNotEmpty())) {
             rows.add {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsAction(
-                        text = stringResource(Res.string.drive_secondary_add),
-                        onClick = onAddSecondaryAccount,
-                    )
-                }
+                DrivePlusActionRow(
+                    text = stringResource(Res.string.drive_secondary_add),
+                    onClick = onAddSecondaryAccount,
+                )
             }
         }
     }
