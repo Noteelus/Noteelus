@@ -150,6 +150,125 @@ class NoteeMapFenceAndSettingsTest {
     }
 
     @Test
+    fun parsesLightYamlMultiLineStopsAndExtractsPhotos() {
+        val body = """
+            - Tokyo
+              date: 2026-04-02
+              mode: flight
+              Arrivée à Haneda, première soirée à Shibuya.
+              ![Shibuya](11111111-1111-1111-1111-111111111111.jpg)
+
+            - Naoshima
+              date: 2026-04-11
+              mode: boat
+              coords: 34.4597, 133.9957
+              pays: JP
+              Île d'art contemporain.
+        """.trimIndent()
+
+        val parsed = readNoteeMap(
+            body = body,
+            resolvePlace = { name ->
+                if (name.equals("Tokyo", ignoreCase = true)) MapPlace("Tokyo", "JP", 35.6762, 139.6503) else null
+            },
+            findCountryIso = { _, _ -> "" },
+        )
+
+        assertEquals(2, parsed.stops.size)
+        assertTrue(parsed.unresolved.isEmpty())
+
+        val tokyo = parsed.stops[0]
+        assertEquals("Tokyo", tokyo.name)
+        assertEquals("JP", tokyo.iso)
+        assertEquals("2026-04-02", tokyo.date)
+        assertEquals(NoteeMapTransport.Flight, tokyo.transport)
+        assertEquals("Arrivée à Haneda, première soirée à Shibuya.", tokyo.note)
+        assertEquals(listOf("11111111-1111-1111-1111-111111111111.jpg"), tokyo.photos.map { it.dest })
+        assertEquals(0, tokyo.bodyLineIndex)
+        assertEquals(4, tokyo.bodyEndLineIndex)
+
+        val naoshima = parsed.stops[1]
+        assertEquals("Naoshima", naoshima.name)
+        assertEquals("JP", naoshima.iso)
+        assertEquals("2026-04-11", naoshima.date)
+        assertEquals(NoteeMapTransport.Boat, naoshima.transport)
+        assertEquals("Île d'art contemporain.", naoshima.note)
+        assertEquals(10, parsed.stats.durationDays)
+
+        val fullNote = "```map-3d Japon\n$body\n```"
+        assertEquals(listOf("11111111-1111-1111-1111-111111111111.jpg"), noteeMapEmbedsIn(fullNote).map { it.dest })
+
+        // Photo UUID inside ```map block folds into readable filename, while ```kotlin does not fold
+        val foldWords = NoteeFoldWords("image", "video", "sound", "file")
+        val folds = noteeFoldsOf(fullNote, nameOf = { "shibuya-nuit.jpg" }, words = foldWords)
+        assertEquals(1, folds.size)
+        assertEquals("(shibuya-nuit.jpg)", folds.single().shown)
+        val kotlinBlock = "```kotlin\n![x](11111111-1111-1111-1111-111111111111.jpg)\n```"
+        assertTrue(noteeFoldsOf(kotlinBlock, nameOf = { "x.jpg" }, words = foldWords).isEmpty())
+    }
+
+    @Test
+    fun editorMapHelpSupportsEnterTabActionsAndSuggestions() {
+        val base = "```map-3d Japon {s\n- Tokyo\n```"
+        // Header {settings} autocomplete
+        val headerCaret = base.indexOf("{s") + 2
+        val headerTrigger = noteeSuggestionTriggerAt(base, headerCaret)
+        assertNotNull(headerTrigger)
+        assertEquals(NoteeConstruct.Map, headerTrigger.construct)
+        val headerChoices = noteeSuggestionsOf(headerTrigger, emptyList(), emptyList())
+        assertNotNull(headerChoices)
+        assertTrue(headerChoices.choices.any { it.label == "style" })
+
+        // Enter after "- Tokyo" indents by 2 spaces
+        val doc = "```map-3d Japon\n- Tokyo\n```"
+        val afterTokyo = doc.indexOf("Tokyo") + "Tokyo".length
+        val indented = noteeEditorMapEnter(doc, afterTokyo)
+        assertNotNull(indented)
+        assertEquals("```map-3d Japon\n- Tokyo\n  \n```", indented.text)
+        assertEquals(afterTokyo + 3, indented.caret)
+
+        // Typing "da" at indent triggers MapKey suggestions (date:)
+        val typingKey = "```map-3d Japon\n- Tokyo\n  da\n```"
+        val keyTrigger = noteeSuggestionTriggerAt(typingKey, typingKey.indexOf("  da") + 4)
+        assertNotNull(keyTrigger)
+        assertEquals(NoteeSuggestionPlace.MapKey, keyTrigger.place)
+        val keyChoices = noteeSuggestionsOf(keyTrigger, emptyList(), emptyList())
+        assertEquals(listOf("date:"), keyChoices?.choices?.map { it.label })
+
+        // Typing "  mode: f" triggers MapTransport suggestions (flight)
+        val typingMode = "```map-3d Japon\n- Tokyo\n  mode: f\n```"
+        val modeTrigger = noteeSuggestionTriggerAt(typingMode, typingMode.indexOf("mode: f") + "mode: f".length)
+        assertNotNull(modeTrigger)
+        assertEquals(NoteeSuggestionPlace.MapTransport, modeTrigger.place)
+        val modeChoices = noteeSuggestionsOf(modeTrigger, emptyList(), emptyList())
+        assertEquals(listOf("flight"), modeChoices?.choices?.map { it.label })
+
+        // Enter on empty indented line "  " starts the next step "- "
+        val emptyIndent = "```map-3d Japon\n- Tokyo\n  \n```"
+        val nextStep = noteeEditorMapEnter(emptyIndent, emptyIndent.indexOf("\n  \n") + 3)
+        assertNotNull(nextStep)
+        assertEquals("```map-3d Japon\n- Tokyo\n\n- \n```", nextStep.text)
+
+        // Tab jumps to value after colon, Shift+Tab unindents
+        val tabDoc = "```map-3d Japon\n- Tokyo\n  date: 2026-04-02\n```"
+        val atDate = tabDoc.indexOf("date:")
+        val jumped = noteeEditorMapTab(tabDoc, atDate, backward = false)
+        assertNotNull(jumped)
+        assertEquals(tabDoc.indexOf("2026-04-02"), jumped.caret)
+        val unindented = noteeEditorMapTab(tabDoc, atDate, backward = true)
+        assertNotNull(unindented)
+        assertTrue(unindented.text.contains("\ndate: 2026-04-02\n"))
+
+        // Assisted actions: AddStep, InsertField, DeleteStep
+        val added = noteeEditorMapApply(doc, doc.indexOf("- Tokyo"), NoteeEditorMapAction.AddStep)
+        assertNotNull(added)
+        assertTrue(added.text.contains("- Tokyo\n\n- \n```"))
+        val withDate = noteeEditorMapApply(doc, doc.indexOf("- Tokyo"), NoteeEditorMapAction.InsertField("date"))
+        assertNotNull(withDate)
+        assertTrue(withDate.text.contains("- Tokyo\n  date: \n```"))
+    }
+
+    @Test
     fun bodyStepWritersAddUpdateDeleteAndReorder() {
         var block = "```map-3d Trip\n```"
         val paris = NoteeMapStop("Paris", 48.8566, 2.3522, iso = "FR", date = "2026-04-01")
@@ -160,20 +279,20 @@ class NoteeMapFenceAndSettingsTest {
         val parsed = readNoteeMap(block.substringAfter('\n').substringBeforeLast("\n```"))
         assertEquals(listOf("Paris", "Kyoto"), parsed.stops.map { it.name })
 
-        // Reorder swaps lines cleanly
-        block = block.applying(noteeMapReorderStopWrite(block, 0, 1))
+        // Reorder swaps multi-line YAML step blocks cleanly
+        block = block.applying(noteeMapReorderStopWrite(block, parsed.stops[0].bodyLineIndex, parsed.stops[1].bodyLineIndex))
         val reordered = readNoteeMap(block.substringAfter('\n').substringBeforeLast("\n```"))
         assertEquals(listOf("Kyoto", "Paris"), reordered.stops.map { it.name })
 
-        // Update edits a single line cleanly
+        // Update edits the full multi-line step cleanly
         val updatedKyoto = reordered.stops[0].copy(note = "Fushimi Inari", photos = listOf(NoteeMapPhotoRef("Torii", "abc.jpg")))
-        block = block.applying(noteeMapUpdateStopWrite(block, 0, updatedKyoto))
+        block = block.applying(noteeMapUpdateStopWrite(block, reordered.stops[0].bodyLineIndex, updatedKyoto))
         val afterUpdate = readNoteeMap(block.substringAfter('\n').substringBeforeLast("\n```"))
         assertEquals("Fushimi Inari", afterUpdate.stops[0].note)
         assertEquals("abc.jpg", afterUpdate.stops[0].photos.single().dest)
 
-        // Delete removes just that line
-        block = block.applying(noteeMapDeleteStopWrite(block, 0))
+        // Delete removes the entire multi-line step block and collapses blank separator
+        block = block.applying(noteeMapDeleteStopWrite(block, afterUpdate.stops[0].bodyLineIndex))
         val afterDelete = readNoteeMap(block.substringAfter('\n').substringBeforeLast("\n```"))
         assertEquals(listOf("Paris"), afterDelete.stops.map { it.name })
     }

@@ -76,10 +76,18 @@ fun noteeFoldsOf(text: String, nameOf: (String) -> String?, words: NoteeFoldWord
     while (line < lines.count) {
         val fence = lines.fenceLength(line)
         if (fence > 0) {
-            // Code: a fence closed below holds it up to its closer
+            // Code: a fence closed below holds it up to its closer. Inside ```map blocks, photo
+            // embeds still fold their stored UUIDs into readable filenames just like prose embeds.
             if (lines.longestCloserBelow(line) >= fence) {
                 var closing = line + 1
                 while (lines.closerLength(closing) < fence) closing++
+                val header = text.substring(lines.start(line) + fence, lines.end(line)).trimStart { it == ' ' || it == '\t' }
+                val lang = header.takeWhile { it != ' ' && it != '\t' && it != '\r' }
+                if (noteeMapKindOf(lang) != null) {
+                    for (bodyLine in line + 1 until closing) {
+                        fileFolds(text, lines.start(bodyLine), lines.end(bodyLine), nameOf, words, folds)
+                    }
+                }
                 line = closing + 1
             } else line++
             continue

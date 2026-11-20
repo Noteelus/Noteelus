@@ -21,10 +21,13 @@ enum class NoteeSuggestionPlace {
     Callout, // after > [!
     Keys, // inside the {…} of a construct
     NoteLink, // in the label of a ::note[ being typed at the start of a line: the notes it can link
+    MapPlace, // after "- " inside a ```map block: offline city/country search
+    MapKey, // at the start of an indented line inside a ```map block: date:, mode:, coords:, pays:
+    MapTransport, // after "mode: " inside a ```map block: flight, land, boat, walk, auto
 }
 
 // The construct whose {…} the caret is in
-enum class NoteeConstruct { Picture, Video, Field, Section }
+enum class NoteeConstruct { Picture, Video, Field, Section, Map }
 
 // Where the caret is in a trigger: what a choice replaces, from `from` to the caret, and what was
 // typed of it. start is where the trigger itself is, the = or the line: Esc closes the list there
@@ -51,6 +54,7 @@ enum class NoteeSuggestionKind {
     Function, Column, Field, Table, Api, ApiKey, Link, LinkedName,
     Directive, NoteLink, Section, Graph, Map, ApiFence, Language,
     Colour, Highlight, Underline, Callout, Key,
+    MapPlace, MapKey, MapTransport,
     LinkedNote, // a note of this device, for the ::note[ being typed
 }
 
@@ -135,6 +139,9 @@ fun noteeSuggestionTriggerAt(text: String, caret: Int): NoteeSuggestionTrigger? 
             return formulaTrigger(NoteeSuggestionPlace.GraphAxis, line.substring(formulaAt), lineStart + formulaAt, lineStart, caret)
         }
     }
+
+    // Inside a ```map / ```map-3d / ```map-2d block: places after "- ", keys on indented lines, modes after "mode: "
+    mapBodyTrigger(line, lineStart, caret, fence)?.let { return it }
 
     return keysTrigger(line, lineStart, caret, fence) ?: valueTrigger(line, lineStart, caret, fence) ?: colourTrigger(line, lineStart, caret, fence)
 }
@@ -262,6 +269,7 @@ private fun keysTrigger(line: String, lineStart: Int, caret: Int, fence: Fences)
     val construct = when {
         line.startsWith("::var") -> NoteeConstruct.Field
         line.startsWith(":::details") -> NoteeConstruct.Section
+        line.startsWith("```") && noteeMapKindOf(line.dropWhile { it == '`' }.trimStart().takeWhile { !it.isNoteeSpace() }) != null -> NoteeConstruct.Map
         brace > 0 && line[brace - 1] == ')' && line.lastIndexOf("![", brace) >= 0 -> {
             // A video reads only w and align, a sound or a file none: its keys are those of its file
             val file = line.substring(line.lastIndexOf("](", brace).coerceAtLeast(0), brace - 1)
@@ -308,6 +316,45 @@ private fun colourTrigger(line: String, lineStart: Int, caret: Int, fence: Fence
     if (before != null && !before.isNoteeSpace() && before !in "([*~") return null
     if (isEscaped(line, colon) || isInCode(line, colon) || fence.kind != null) return null
     return NoteeSuggestionTrigger(NoteeSuggestionPlace.Colour, lineStart + colon, lineStart + colon + 1, caret, word)
+}
+
+// Triggers inside an open ```map / ```map-3d / ```map-2d block
+private fun mapBodyTrigger(line: String, lineStart: Int, caret: Int, fence: Fences): NoteeSuggestionTrigger? {
+    val openKind = fence.openKind ?: return null
+    if (noteeMapKindOf(openKind) == null) return null
+    if (line.trimStart().startsWith("```")) return null
+
+    if (isMapIndentedLine(line)) {
+        val indentLen = line.indexOfFirst { it != ' ' && it != '\t' }.let { if (it < 0) line.length else it }
+        val rest = line.substring(indentLen)
+        val colon = rest.indexOf(':')
+        if (colon > 0) {
+            val key = rest.substring(0, colon).trim().lowercase()
+            if (key == "mode" || key == "transport") {
+                val afterColon = rest.substring(colon + 1)
+                val valStart = afterColon.indexOfFirst { it != ' ' && it != '\t' }.let { if (it < 0) afterColon.length else it }
+                val typed = afterColon.substring(valStart)
+                if (!typed.all { it.isAsciiLetter() }) return null
+                val from = lineStart + indentLen + colon + 1 + valStart
+                return NoteeSuggestionTrigger(NoteeSuggestionPlace.MapTransport, lineStart + indentLen, from, caret, typed)
+            }
+            return null
+        }
+        // Typing a property key at start of an indented line (1+ letters, no spaces yet)
+        if (rest.isNotEmpty() && rest.all { it.isAsciiLetter() }) {
+            return NoteeSuggestionTrigger(NoteeSuggestionPlace.MapKey, lineStart + indentLen, lineStart + indentLen, caret, rest)
+        }
+        return null
+    }
+
+    // Step header line "- <city>" -> offline place autocomplete after 2+ typed characters
+    if ((line.startsWith("- ") || line.startsWith("* ")) && '|' !in line) {
+        val typed = line.substring(2)
+        if (typed.length >= 2 && !typed.startsWith(" ")) {
+            return NoteeSuggestionTrigger(NoteeSuggestionPlace.MapPlace, lineStart, lineStart + 2, caret, typed)
+        }
+    }
+    return null
 }
 
 // Whether a place of a line is inside `code`
@@ -369,11 +416,16 @@ fun noteeSuggestionsOf(
     names: List<NoteeDefinedName>,
     languages: List<String>,
 ): NoteeSuggestions? {
-    val choices = allChoicesOf(trigger, names, languages)
-        .filter { it.label.startsWith(trigger.typed, ignoreCase = true) }
-        .distinctBy { it.insert }
+    val rawChoices = allChoicesOf(trigger, names, languages)
+    val choices = if (trigger.place == NoteeSuggestionPlace.MapPlace) {
+        rawChoices.distinctBy { it.insert }
+    } else {
+        rawChoices
+            .filter { it.label.startsWith(trigger.typed, ignoreCase = true) }
+            .distinctBy { it.insert }
+    }
     if (choices.isEmpty()) return null
-    if (choices.size == 1 && choices[0].label.equals(trigger.typed, ignoreCase = true)) return null
+    if (choices.size == 1 && (choices[0].label.equals(trigger.typed, ignoreCase = true) || choices[0].insert.equals(trigger.typed, ignoreCase = true))) return null
     return NoteeSuggestions(trigger, choices)
 }
 
@@ -398,9 +450,34 @@ private fun allChoicesOf(trigger: NoteeSuggestionTrigger, names: List<NoteeDefin
             NoteeSuggestion(name, "$name]", kind = NoteeSuggestionKind.Callout)
         }
         NoteeSuggestionPlace.Keys -> keyChoices(trigger)
+        NoteeSuggestionPlace.MapPlace -> mapPlaceChoices(trigger.typed)
+        NoteeSuggestionPlace.MapKey -> listOf("date", "mode", "coords", "pays", "note").map { key ->
+            NoteeSuggestion(label = "$key:", insert = "$key: ", kind = NoteeSuggestionKind.MapKey)
+        }
+        NoteeSuggestionPlace.MapTransport -> listOf(
+            NoteeMapTransport.Flight,
+            NoteeMapTransport.Land,
+            NoteeMapTransport.Boat,
+            NoteeMapTransport.Walk,
+            NoteeMapTransport.Auto,
+        ).map { mode ->
+            NoteeSuggestion(label = mode.token, insert = mode.token, kind = NoteeSuggestionKind.MapTransport)
+        }
         // The notes of the device, which the editor reads apart (noteeNoteLinkSuggestionsOf)
         NoteeSuggestionPlace.NoteLink -> emptyList()
     }
+
+private fun mapPlaceChoices(typed: String): List<NoteeSuggestion> {
+    val index = NoteeMapPlaces.cachedOrNull() ?: return emptyList()
+    return index.search(typed, limit = 8).map { place ->
+        val label = if (place.iso.isNotBlank() && !place.isCountry) "${place.name} (${place.iso})" else place.name
+        NoteeSuggestion(
+            label = label,
+            insert = place.name,
+            kind = NoteeSuggestionKind.MapPlace,
+        )
+    }
+}
 
 // The names a formula or a $ reads: the columns of the row first, then the note's, or one level
 // down the name before the point
@@ -472,6 +549,7 @@ private fun keyChoices(trigger: NoteeSuggestionTrigger): List<NoteeSuggestion> {
         // The first name=value of a ::var is its field, the user's own name: a setting comes after
         NoteeConstruct.Field -> if (trigger.hasAField) listOf(NOTEE_FIELD_OPTIONS to "$NOTEE_FIELD_OPTIONS=") else emptyList()
         NoteeConstruct.Section -> listOf(NOTEE_SECTION_OPEN to NOTEE_SECTION_OPEN)
+        NoteeConstruct.Map -> listOf("style", "color", "unit", "height", "timeline", "route", "visited", "graticule").map { it to "$it=" }
         null -> emptyList()
     }
     return keys.filter { it.first !in trigger.keysWritten }.map { (key, insert) -> NoteeSuggestion(key, insert, kind = NoteeSuggestionKind.Key) }

@@ -543,6 +543,14 @@ fun TextFieldWithLineCount(
                     val tableKeys = remember { EditorTableKeys() }
                     val tableHelp = remember(bufferId) { EditorTableHelp() }
                     EditorTableMenuLabelsHost(tableHelp)
+                    val mapHelp = remember(bufferId) { EditorMapHelp() }
+                    EditorMapMenuLabelsHost(mapHelp)
+                    val hasMapFence = "```map" in textFieldValue.text
+                    LaunchedEffect(hasMapFence) {
+                        if (hasMapFence && com.melanoxy.noteelus.notee.NoteeMapPlaces.cachedOrNull() == null) {
+                            runCatching { com.melanoxy.noteelus.notee.NoteeMapPlaces.load() }
+                        }
+                    }
                     val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
                     val runStep: ((TextFieldValue) -> TextFieldValue) -> Unit = { change ->
                         onStep?.invoke(change) ?: onValueChange(change(newestValue()))
@@ -557,6 +565,15 @@ fun TextFieldWithLineCount(
                         layoutProvider = ::currentLayout,
                         newestValue = newestValue,
                         onMove = guardedKeyChange,
+                        onStep = runStep,
+                    )
+                    mapHelp.update(
+                        value = textFieldValue,
+                        shown = shown,
+                        isTouch = isTouch,
+                        isFocused = isFieldFocused,
+                        layoutProvider = ::currentLayout,
+                        newestValue = newestValue,
                         onStep = runStep,
                     )
                     // The caret the session holds now, ahead of the field by the tap that focuses it
@@ -574,7 +591,7 @@ fun TextFieldWithLineCount(
                     nameHighlight.update(textFieldValue, isFieldFocused, namesOf, scope)
                     SideEffect { tableKeys.composed() }
                     NoSuggestions {
-                    CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp) { { tableHelp.contextMenuEntries() } }) {
+                    CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp, mapHelp) { { tableHelp.contextMenuEntries() + mapHelp.contextMenuEntries() } }) {
                     EditorTableMenuKeepsTheSystemAway(tableHelp) {
                     BasicTextField(
                         modifier = Modifier
@@ -643,14 +660,20 @@ fun TextFieldWithLineCount(
                             // way gets them wrong on the text shown
                             .onPreviewKeyEvent { event ->
                                 val before = newestValue()
+                                val suggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty()
                                 val helped = tableHelp.onKey(
                                     event = event,
                                     value = before,
-                                    isSuggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty(),
+                                    isSuggestionOpen = suggestionOpen,
                                     onMove = guardedKeyChange,
                                     onStep = runStep,
+                                ) || mapHelp.onKey(
+                                    event = event,
+                                    value = before,
+                                    isSuggestionOpen = suggestionOpen,
+                                    onStep = runStep,
                                 )
-                                // What the help of tables wrote is the editor's own change: the letters
+                                // What the help of tables/maps wrote is the editor's own change: the letters
                                 // typed before the field holds it go after it
                                 if (helped) newestValue().let { after ->
                                     if (after.text != before.text || after.selection != before.selection) tableKeys.changedByTheEditor(after)
@@ -683,13 +706,16 @@ fun TextFieldWithLineCount(
                             .pointerHoverIcon(if (hoveredFold != null) PointerIcon.Hand else PointerIcon.Text, overrideDescendants = hoveredFold != null)
                             .editorFoldClicks(foldInput)
                             .editorTableHelpPointer(tableHelp)
+                            .editorMapHelpPointer(mapHelp)
                             .editorTableMenuKeepsTheTextBarAway(tableHelp)
                             // Last: the field asks to show the caret the session holds now, in the text's place
                             .editorCaretInView(caretInView),
                         value = textFieldValue,
                         onValueChange = { new ->
-                            // A soft keyboard's Enter is a line end typed at the caret: in a table it is the key's
-                            val isTypedEnter = tableHelp.onTypedLineEnd(textFieldValue, new, menu != null && !menu.asChips && menu.shown.isNotEmpty(), runStep)
+                            // A soft keyboard's Enter is a line end typed at the caret: in a table or map it is the key's
+                            val suggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty()
+                            val isTypedEnter = tableHelp.onTypedLineEnd(textFieldValue, new, suggestionOpen, runStep) ||
+                                mapHelp.onTypedLineEnd(textFieldValue, new, suggestionOpen, runStep)
                             if (!isTypedEnter && !tableHelp.suppressesSelection(textFieldValue, new)) guardedChange(new)
                         },
                         textStyle = editorStyle,
@@ -748,6 +774,9 @@ fun TextFieldWithLineCount(
 
                     if (tableHelp.isPlusMounted) {
                         EditorTablePlusOverlay(tableHelp, linePadding)
+                    }
+                    if (mapHelp.isPlusMounted) {
+                        EditorMapPlusOverlay(mapHelp, linePadding)
                     }
                     if (tableHelp.isTouchMenuMounted) {
                         EditorTableTouchMenuOverlay(tableHelp, linePadding)

@@ -1030,4 +1030,22 @@
     <string name="composition_map_show_visited">Souligner pays visités</string>
     <string name="composition_map_show_graticule">Grille / Graticule</string>
     <string name="composition_map_unresolved_place">Lieu introuvable : %1$s</string>
+    <string name="composition_map_edit">Modifier</string>
+    <string name="editor_map_add_step">Ajouter une étape</string>
+    <string name="editor_map_step_section">Étape</string>
+    <string name="editor_map_step_insert_above">Insérer une étape au-dessus</string>
+    <string name="editor_map_step_insert_below">Insérer une étape en dessous</string>
+    <string name="editor_map_step_move_up">Monter l’étape</string>
+    <string name="editor_map_step_move_down">Descendre l’étape</string>
+    <string name="editor_map_step_delete">Supprimer l’étape</string>
+    <string name="editor_map_insert_field">Insérer un champ</string>
+    <string name="editor_map_field_date">Date (date:)</string>
+    <string name="editor_map_field_mode">Transport (mode:)</string>
+    <string name="editor_map_field_coords">Coordonnées (coords:)</string>
+    <string name="editor_map_field_country">Code pays (pays:)</string>
+    <string name="editor_map_delete">Supprimer la carte</string>
+    <string name="editor_suggestion_map_place">lieu</string>
+    <string name="editor_suggestion_map_key">champ d’étape</string>
+    <string name="editor_suggestion_map_mode">transport</string>
+    <string name="editor_suggestion_map_setting">option carte</string>
 </resources>

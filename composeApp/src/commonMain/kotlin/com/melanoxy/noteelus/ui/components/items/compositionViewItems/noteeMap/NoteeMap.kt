@@ -1,14 +1,21 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,7 +29,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,8 +46,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -72,6 +86,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -95,9 +110,10 @@ import noteelus.composeapp.generated.resources.composition_map_zoom_out
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
-private val MapCornerRadius = 12.dp
 private val SplitThresholdWidth = 620.dp
-private val TimelineSideWidth = 244.dp
+private val TimelineSideWidth = 248.dp
+private val PlateHoverOutsetX = 12.dp
+private val PlateHoverOutsetY = 4.dp
 
 @Composable
 fun NoteeMap(
@@ -123,17 +139,15 @@ fun NoteeMap(
         }
     }
 
-    // Shared interactive camera and selection state across inline & fullscreen modes
     val camera = remember(uiState.itemKey) { NoteeMapCameraState() }
     var activeIndex by remember(uiState.itemKey) { mutableIntStateOf(if (uiState.steps.isNotEmpty()) uiState.steps.lastIndex else -1) }
     var cardOpen by remember(uiState.itemKey) { mutableStateOf(false) }
+    var cardStartsEditing by remember(uiState.itemKey) { mutableStateOf(false) }
     var isFullscreen by remember(uiState.itemKey) { mutableStateOf(false) }
     var fullscreenSettingsOpen by remember(uiState.itemKey) { mutableStateOf(false) }
-    // Local 3D/2D override used only in read-only mode (editable mode writes directly to Markdown fence)
     var readOnlyKind by remember(uiState.itemKey, uiState.kind) { mutableStateOf(uiState.kind) }
     val effectiveKind = if (uiState.settings != null) uiState.kind else readOnlyKind
 
-    // Keep activeIndex valid as stops are added/removed
     var previousCount by remember(uiState.itemKey) { mutableIntStateOf(uiState.steps.size) }
     LaunchedEffect(uiState.steps.size) {
         val count = uiState.steps.size
@@ -141,10 +155,10 @@ fun NoteeMap(
             count == 0 -> {
                 activeIndex = -1
                 cardOpen = false
+                cardStartsEditing = false
             }
             count > previousCount -> {
                 activeIndex = count - 1
-                cardOpen = true
             }
             activeIndex !in 0 until count -> {
                 activeIndex = count - 1
@@ -162,12 +176,17 @@ fun NoteeMap(
             if (uiState.settings != null) uiState.settings.onKind(nextKind) else readOnlyKind = nextKind
         },
         activeIndex = activeIndex,
-        onActiveIndexChange = { idx, openCard ->
+        onActiveIndexChange = { idx, openCard, editMode ->
             activeIndex = idx
-            if (openCard) cardOpen = true
+            cardOpen = openCard
+            cardStartsEditing = editMode
         },
         cardOpen = cardOpen && !forPdf,
-        onCardOpenChange = { cardOpen = it },
+        cardStartsEditing = cardStartsEditing,
+        onCardOpenChange = { open ->
+            cardOpen = open
+            if (!open) cardStartsEditing = false
+        },
         isFullscreen = false,
         onToggleFullscreen = {
             onSettingsOpenChange?.invoke(false)
@@ -191,17 +210,18 @@ fun NoteeMap(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Notee.colors.windowBg.copy(alpha = 0.94f))
+                    .background(Notee.colors.cardBg)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .onPreviewKeyEvent { event ->
                         val isEsc = event.key == Key.Escape && event.type == KeyEventType.KeyDown
                         if (isEsc) {
                             if (fullscreenSettingsOpen) fullscreenSettingsOpen = false
+                            else if (cardOpen) { cardOpen = false; cardStartsEditing = false }
                             else isFullscreen = false
                         }
                         isEsc
                     }
-                    .padding(14.dp),
+                    .padding(18.dp),
             ) {
                 NoteeMapSurface(
                     uiState = uiState,
@@ -212,12 +232,17 @@ fun NoteeMap(
                         if (uiState.settings != null) uiState.settings.onKind(nextKind) else readOnlyKind = nextKind
                     },
                     activeIndex = activeIndex,
-                    onActiveIndexChange = { idx, openCard ->
+                    onActiveIndexChange = { idx, openCard, editMode ->
                         activeIndex = idx
-                        if (openCard) cardOpen = true
+                        cardOpen = openCard
+                        cardStartsEditing = editMode
                     },
                     cardOpen = cardOpen,
-                    onCardOpenChange = { cardOpen = it },
+                    cardStartsEditing = cardStartsEditing,
+                    onCardOpenChange = { open ->
+                        cardOpen = open
+                        if (!open) cardStartsEditing = false
+                    },
                     isFullscreen = true,
                     onToggleFullscreen = {
                         fullscreenSettingsOpen = false
@@ -254,8 +279,9 @@ private fun NoteeMapSurface(
     effectiveKind: String,
     onKindChange: (String) -> Unit,
     activeIndex: Int,
-    onActiveIndexChange: (Int, openCard: Boolean) -> Unit,
+    onActiveIndexChange: (Int, openCard: Boolean, editMode: Boolean) -> Unit,
     cardOpen: Boolean,
+    cardStartsEditing: Boolean,
     onCardOpenChange: (Boolean) -> Unit,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
@@ -271,28 +297,72 @@ private fun NoteeMapSurface(
     val scope = rememberCoroutineScope()
     val is3d = effectiveKind == "3d"
     val stops = remember(uiState.steps) { uiState.steps.map { it.stop } }
-    val shape = RoundedCornerShape(MapCornerRadius)
 
     var addOpen by remember { mutableStateOf(false) }
     var countriesOpen by remember { mutableStateOf(false) }
     var placingMode by remember { mutableStateOf(false) }
+    var touchControlsVisible by remember { mutableStateOf(false) }
     val customPointLabel = stringResource(Res.string.composition_map_custom_point)
+
+    val plateInteraction = remember { MutableInteractionSource() }
+    val isHovered by plateInteraction.collectIsHoveredAsState()
+    val hasActiveOverlay = addOpen || isSettingsOpen || placingMode || cardOpen || countriesOpen
+    val showHoverChrome = !forPdf && (isFullscreen || isHovered || touchControlsVisible || hasActiveOverlay)
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (showHoverChrome) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+    )
+    val hoverGround by animateColorAsState(
+        targetValue = if (!forPdf && !isFullscreen && (isHovered || hasActiveOverlay)) Notee.colors.insetBgSoft else Color.Transparent,
+        animationSpec = tween(durationMillis = 160),
+    )
+    val hairlineAlpha by animateFloatAsState(
+        targetValue = if (!forPdf && !isFullscreen && (isHovered || hasActiveOverlay)) 0f else 1f,
+        animationSpec = tween(durationMillis = 160),
+    )
 
     val selectStop: (Int) -> Unit = { idx ->
         if (idx in stops.indices) {
-            onActiveIndexChange(idx, true)
+            onActiveIndexChange(idx, isFullscreen, false)
+            camera.focusStop(scope, stops[idx], is3d)
+            if (!forPdf) touchControlsVisible = true
+        }
+    }
+    val editStop: (Int) -> Unit = { idx ->
+        if (idx in stops.indices) {
+            onActiveIndexChange(idx, true, true)
             camera.focusStop(scope, stops[idx], is3d)
         }
     }
 
+    // Frameless printed editorial plate: sits directly on page background with thin typographic
+    // hairlines (like NoteeGraph), revealing a subtle hover ground + translucent micro-bar only
+    // when the pointer hovers in-app.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(palette.cardBg)
-            .border(0.75.dp, palette.border, shape),
+            .then(
+                if (forPdf || isFullscreen) Modifier else Modifier
+                    .drawBehind {
+                        if (hoverGround.alpha > 0f) {
+                            val ox = PlateHoverOutsetX.toPx()
+                            val oy = PlateHoverOutsetY.toPx()
+                            drawRoundRect(
+                                color = hoverGround,
+                                topLeft = Offset(-ox, -oy),
+                                size = Size(size.width + 2f * ox, size.height + 2f * oy),
+                                cornerRadius = CornerRadius(CornerShapeInSize.toPx()),
+                            )
+                        }
+                    }
+                    .hoverable(plateInteraction),
+            ),
     ) {
-        // Editorial header: Title on left + monospace clickable stats strip on right
+        if (!isFullscreen) {
+            HorizontalDivider(thickness = 0.75.dp, color = palette.border.copy(alpha = palette.border.alpha * hairlineAlpha))
+        }
+
+        // Single clean editorial header (title left, quiet monospace meta-stats right)
         MapHeaderStrip(
             title = uiState.title,
             stats = uiState.stats,
@@ -311,8 +381,7 @@ private fun NoteeMapSurface(
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.timelineBg)
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                    .padding(bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -329,7 +398,7 @@ private fun NoteeMapSurface(
             }
         }
 
-        HorizontalDivider(thickness = 0.5.dp, color = palette.border)
+        HorizontalDivider(thickness = 0.5.dp, color = palette.border.copy(alpha = palette.border.alpha * 0.65f))
 
         val stageContent: @Composable (Modifier) -> Unit = { stageModifier ->
             Box(modifier = stageModifier) {
@@ -368,16 +437,7 @@ private fun NoteeMapSurface(
                 )
 
                 if (!forPdf) {
-                    // Top-left: crisp 3D | 2D segmented glass pill
-                    ModeSwitchPill(
-                        is3d = is3d,
-                        palette = palette,
-                        onSelect3d = { onKindChange("3d") },
-                        onSelect2d = { onKindChange("2d") },
-                        modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
-                    )
-
-                    // Top-center: click-to-place instruction banner
+                    // Click-to-place active banner
                     if (placingMode) {
                         val bannerShape = RoundedCornerShape(8.dp)
                         Row(
@@ -410,116 +470,97 @@ private fun NoteeMapSurface(
                         }
                     }
 
-                    // Top-right: + Étape, Settings, Fullscreen controls
-                    Row(
-                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (uiState.actions != null) {
-                            Box {
-                                val pillShape = RoundedCornerShape(8.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .shadow(2.dp, pillShape, ambientColor = Color.Black.copy(alpha = 0.08f))
-                                        .clip(pillShape)
-                                        .background(palette.pillBg)
-                                        .border(0.65.dp, palette.border, pillShape)
-                                        .clickable(role = Role.Button) {
-                                            placingMode = false
-                                            addOpen = !addOpen
-                                        }
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(ActionbarIconPack.Plus, contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
-                                    Text(
-                                        text = stringResource(Res.string.composition_map_add_step),
-                                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = palette.text),
+                    // Hover-only translucent unified micro-bar (TopEnd) + discreet horizontal zoom strip (BottomStart)
+                    if (chromeAlpha > 0.01f) {
+                        HoverMicroToolbar(
+                            is3d = is3d,
+                            isFullscreen = isFullscreen,
+                            palette = palette,
+                            canAddStep = uiState.actions != null,
+                            addOpen = addOpen,
+                            onToggleAdd = {
+                                placingMode = false
+                                addOpen = !addOpen
+                            },
+                            addPopoverContent = {
+                                if (uiState.actions != null) {
+                                    NoteeMapAddPopover(
+                                        isOpen = addOpen,
+                                        atlas = atlas,
+                                        placeIndex = placeIndex,
+                                        isFrench = isFrench,
+                                        actions = uiState.actions,
+                                        palette = palette,
+                                        onStartPlaceOnMap = { placingMode = true },
+                                        onAdded = { stop -> uiState.actions.onAddStop(stop) },
+                                        onClose = { addOpen = false },
                                     )
                                 }
-                                NoteeMapAddPopover(
-                                    isOpen = addOpen,
-                                    atlas = atlas,
-                                    placeIndex = placeIndex,
-                                    isFrench = isFrench,
-                                    actions = uiState.actions,
-                                    palette = palette,
-                                    onStartPlaceOnMap = { placingMode = true },
-                                    onAdded = { stop -> uiState.actions.onAddStop(stop) },
-                                    onClose = { addOpen = false },
-                                )
-                            }
-                        }
-
-                        if (uiState.settings != null && onSettingsOpenChange != null) {
-                            Box {
-                                val settingsDesc = stringResource(Res.string.composition_map_settings)
-                                FloatingIconPill(settingsDesc, palette, onClick = {
-                                    addOpen = false
-                                    placingMode = false
-                                    onSettingsOpenChange(!isSettingsOpen)
-                                }) {
-                                    Icon(ActionbarIconPack.Settings, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(14.dp))
+                            },
+                            canOpenSettings = uiState.settings != null && onSettingsOpenChange != null,
+                            onToggleSettings = {
+                                addOpen = false
+                                placingMode = false
+                                onSettingsOpenChange?.invoke(!isSettingsOpen)
+                            },
+                            settingsPopoverContent = {
+                                if (uiState.settings != null && onSettingsOpenChange != null) {
+                                    NoteeMapSettingsPanel(
+                                        isOpen = isSettingsOpen,
+                                        settings = uiState.settings,
+                                        onEditData = {
+                                            onSettingsOpenChange(false)
+                                            onEditData?.invoke()
+                                        },
+                                        onClose = { onSettingsOpenChange(false) },
+                                    )
                                 }
-                                NoteeMapSettingsPanel(
-                                    isOpen = isSettingsOpen,
-                                    settings = uiState.settings,
-                                    onEditData = {
-                                        onSettingsOpenChange(false)
-                                        onEditData?.invoke()
-                                    },
-                                    onClose = { onSettingsOpenChange(false) },
-                                )
-                            }
-                        }
-
-                        val fsDesc = stringResource(if (isFullscreen) Res.string.composition_map_close else Res.string.composition_map_fullscreen)
-                        FloatingIconPill(fsDesc, palette, onClick = onToggleFullscreen) {
-                            Icon(
-                                imageVector = if (isFullscreen) NoteeIconPack.X else NoteeIconPack.FullWindow,
-                                contentDescription = null,
-                                tint = palette.textMuted,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-
-                    // Bottom-left: +, −, recenter stack (never hijacks note scrolling)
-                    val zoomShape = RoundedCornerShape(8.dp)
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(10.dp)
-                            .shadow(2.dp, zoomShape, ambientColor = Color.Black.copy(alpha = 0.08f))
-                            .clip(zoomShape)
-                            .background(palette.pillBg)
-                            .border(0.65.dp, palette.border, zoomShape),
-                    ) {
-                        val zoomInDesc = stringResource(Res.string.composition_map_zoom_in)
-                        ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.32f, is3d) }
-                        HorizontalDivider(Modifier.width(28.dp), thickness = 0.5.dp, color = palette.border)
-                        val zoomOutDesc = stringResource(Res.string.composition_map_zoom_out)
-                        ZoomMiniBtn("−", zoomOutDesc, palette) { camera.zoomBy(scope, 1f / 1.32f, is3d) }
-                        HorizontalDivider(Modifier.width(28.dp), thickness = 0.5.dp, color = palette.border)
-                        val recenterDesc = stringResource(Res.string.composition_map_recenter)
-                        Box(
+                            },
+                            onSelect3d = { onKindChange("3d") },
+                            onSelect2d = { onKindChange("2d") },
+                            onToggleFullscreen = onToggleFullscreen,
                             modifier = Modifier
-                                .size(28.dp)
-                                .clickable(role = Role.Button) {
-                                    camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d)
-                                }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .semantics { contentDescription = recenterDesc },
-                            contentAlignment = Alignment.Center,
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                                .alpha(chromeAlpha),
+                        )
+
+                        // Bottom-left discreet horizontal zoom & recenter strip (hover-only)
+                        val zoomShape = RoundedCornerShape(7.dp)
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(8.dp)
+                                .alpha(chromeAlpha)
+                                .shadow(2.dp, zoomShape, ambientColor = Color.Black.copy(alpha = 0.06f))
+                                .clip(zoomShape)
+                                .background(palette.pillBg)
+                                .border(0.65.dp, palette.border, zoomShape),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(ActionbarIconPack.Focus2, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(13.dp))
+                            val zoomInDesc = stringResource(Res.string.composition_map_zoom_in)
+                            ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.38f, is3d) }
+                            VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
+                            val zoomOutDesc = stringResource(Res.string.composition_map_zoom_out)
+                            ZoomMiniBtn("−", zoomOutDesc, palette) { camera.zoomBy(scope, 1f / 1.38f, is3d) }
+                            VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
+                            val recenterDesc = stringResource(Res.string.composition_map_recenter)
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 26.dp, height = 24.dp)
+                                    .clickable(role = Role.Button) {
+                                        camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d)
+                                    }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .semantics { contentDescription = recenterDesc },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(ActionbarIconPack.Focus2, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(12.dp))
+                            }
                         }
                     }
 
-                    // Bottom-right: floating Step Card for active stop
+                    // Step edit/detail card (opened explicitly via "Modifier" or fullscreen pin click)
                     val activeStep = uiState.steps.getOrNull(activeIndex)
                     if (cardOpen && activeStep != null) {
                         NoteeMapStepCard(
@@ -531,6 +572,7 @@ private fun NoteeMapSurface(
                             isFrench = isFrench,
                             actions = uiState.actions,
                             palette = palette,
+                            startInEditMode = cardStartsEditing,
                             onClose = { onCardOpenChange(false) },
                             modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
                         )
@@ -541,31 +583,49 @@ private fun NoteeMapSurface(
 
         val bodyModifier = if (isFullscreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth()
 
+        // Adaptive layout:
+        // - Side-by-side ONLY when compact (<= 5 short stops, no photos) on wide panes (>= 620dp) or fullscreen
+        // - Full-width vertical editorial plate whenever steps include photos, detailed notes, > 5 stops, or narrow width
+        val hasRichItinerary = uiState.steps.size > 5 || uiState.steps.any {
+            it.photos.isNotEmpty() || it.stop.note.length > 72 || '\n' in it.stop.note
+        }
+
         BoxWithConstraints(modifier = bodyModifier) {
-            val sideBySide = uiState.showTimeline && maxWidth >= SplitThresholdWidth
+            val sideBySide = uiState.showTimeline && maxWidth >= SplitThresholdWidth && (isFullscreen || !hasRichItinerary)
             val stageHeight = uiState.height.dp
             when {
                 !uiState.showTimeline -> {
                     stageContent(if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(stageHeight))
                 }
                 sideBySide -> {
-                    Row(modifier = if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(stageHeight)) {
+                    val rowMod = if (isFullscreen) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = stageHeight.coerceAtMost(340.dp))
+                    }
+                    Row(modifier = rowMod) {
                         stageContent(Modifier.weight(1f).fillMaxHeight())
-                        VerticalDivider(thickness = 0.5.dp, color = palette.border)
+                        VerticalDivider(thickness = 0.5.dp, color = palette.border.copy(alpha = palette.border.alpha * 0.65f))
+                        val sideMod = if (isFullscreen) {
+                            Modifier.width(290.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                        } else {
+                            Modifier.width(TimelineSideWidth)
+                        }
                         NoteeMapTimeline(
+                            itemKey = uiState.itemKey,
                             steps = uiState.steps,
-                            stats = uiState.stats,
                             unit = uiState.unit,
                             activeIndex = activeIndex.coerceAtLeast(0),
-                            canEdit = uiState.actions != null && !forPdf,
+                            compactSide = !isFullscreen,
+                            showQuickActions = showHoverChrome,
+                            canEdit = uiState.actions != null,
+                            forPdf = forPdf,
                             isFrench = isFrench,
                             palette = palette,
+                            actions = uiState.actions,
                             onSelect = selectStop,
-                            onReorder = uiState.actions?.onReorderStop,
-                            onAddClick = if (uiState.actions != null) {
-                                { addOpen = true }
-                            } else null,
-                            modifier = Modifier.width(TimelineSideWidth).fillMaxHeight(),
+                            onEditStep = editStop,
+                            modifier = sideMod,
                         )
                     }
                 }
@@ -573,27 +633,39 @@ private fun NoteeMapSurface(
                     Column(modifier = if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                         stageContent(
                             if (isFullscreen) Modifier.weight(1f).fillMaxWidth()
-                            else Modifier.fillMaxWidth().height(stageHeight),
+                            else Modifier.fillMaxWidth().height(stageHeight.coerceAtMost(340.dp)),
                         )
-                        HorizontalDivider(thickness = 0.5.dp, color = palette.border)
+                        HorizontalDivider(thickness = 0.5.dp, color = palette.border.copy(alpha = palette.border.alpha * 0.65f))
+                        val belowMod = if (isFullscreen) {
+                            Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())
+                        } else {
+                            // Completely non-scrollable in the document so every step, note, and photo prints cleanly!
+                            Modifier.fillMaxWidth()
+                        }
                         NoteeMapTimeline(
+                            itemKey = uiState.itemKey,
                             steps = uiState.steps,
-                            stats = uiState.stats,
                             unit = uiState.unit,
                             activeIndex = activeIndex.coerceAtLeast(0),
-                            canEdit = uiState.actions != null && !forPdf,
+                            compactSide = false,
+                            showQuickActions = showHoverChrome,
+                            canEdit = uiState.actions != null,
+                            forPdf = forPdf,
                             isFrench = isFrench,
                             palette = palette,
+                            actions = uiState.actions,
                             onSelect = selectStop,
-                            onReorder = uiState.actions?.onReorderStop,
-                            onAddClick = if (uiState.actions != null) {
-                                { addOpen = true }
-                            } else null,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 230.dp),
+                            onEditStep = editStop,
+                            modifier = belowMod,
                         )
                     }
                 }
             }
+        }
+
+        if (!isFullscreen) {
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(thickness = 0.75.dp, color = palette.border.copy(alpha = palette.border.alpha * hairlineAlpha))
         }
     }
 }
@@ -618,14 +690,14 @@ private fun MapHeaderStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (title.isNotBlank()) {
             Text(
                 text = title,
-                style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = palette.text),
+                style = NoteeStyle().copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = palette.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp),
@@ -662,7 +734,7 @@ private fun MapHeaderStrip(
                     ) {
                         Text(
                             text = stats.visitedCountryIsos.size.toString(),
-                            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.accent),
+                            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = palette.accent),
                         )
                         Text(
                             text = stringResource(Res.string.composition_map_stat_countries),
@@ -702,7 +774,7 @@ private fun StatReadout(
     ) {
         Text(
             text = value,
-            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.text),
+            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = palette.text),
         )
         Text(
             text = label,
@@ -715,31 +787,89 @@ private fun StatReadout(
 private fun StatSeparator(palette: NoteeMapPalette, monoFont: androidx.compose.ui.text.font.FontFamily) {
     Text(
         text = "·",
-        style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 11.sp, color = palette.textHint),
+        style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 10.5.sp, color = palette.textHint),
     )
 }
 
+// Single quiet translucent micro-bar revealed ONLY on hover (or tap/fullscreen):
+//   [ 3D | 2D  |  + Étape  |  ⚙  ⤢ ]
 @Composable
-private fun ModeSwitchPill(
+private fun HoverMicroToolbar(
     is3d: Boolean,
+    isFullscreen: Boolean,
     palette: NoteeMapPalette,
+    canAddStep: Boolean,
+    addOpen: Boolean,
+    onToggleAdd: () -> Unit,
+    addPopoverContent: @Composable () -> Unit,
+    canOpenSettings: Boolean,
+    onToggleSettings: () -> Unit,
+    settingsPopoverContent: @Composable () -> Unit,
     onSelect3d: () -> Unit,
     onSelect2d: () -> Unit,
+    onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val outerShape = RoundedCornerShape(8.dp)
+    val barShape = RoundedCornerShape(8.dp)
     val monoFont = EditorFontFamily()
+
     Row(
         modifier = modifier
-            .shadow(2.dp, outerShape, ambientColor = Color.Black.copy(alpha = 0.08f))
-            .clip(outerShape)
+            .shadow(3.dp, barShape, ambientColor = Color.Black.copy(alpha = 0.08f))
+            .clip(barShape)
             .background(palette.pillBg)
-            .border(0.65.dp, palette.border, outerShape)
-            .padding(2.dp),
+            .border(0.65.dp, palette.border, barShape)
+            .padding(horizontal = 4.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ModeChip(stringResource(Res.string.composition_map_mode_3d), is3d, palette, monoFont, onSelect3d)
         ModeChip(stringResource(Res.string.composition_map_mode_2d), !is3d, palette, monoFont, onSelect2d)
+
+        if (canAddStep) {
+            VerticalDivider(Modifier.height(13.dp).padding(horizontal = 3.dp), thickness = 0.65.dp, color = palette.border)
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (addOpen) palette.accent.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable(role = Role.Button, onClick = onToggleAdd)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(ActionbarIconPack.Plus, contentDescription = null, tint = palette.accent, modifier = Modifier.size(11.dp))
+                    Text(
+                        text = stringResource(Res.string.composition_map_add_step),
+                        style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = palette.text),
+                    )
+                }
+                addPopoverContent()
+            }
+        }
+
+        VerticalDivider(Modifier.height(13.dp).padding(horizontal = 3.dp), thickness = 0.65.dp, color = palette.border)
+
+        if (canOpenSettings) {
+            Box {
+                val settingsDesc = stringResource(Res.string.composition_map_settings)
+                MicroBarIconBtn(settingsDesc, onToggleSettings) {
+                    Icon(ActionbarIconPack.Settings, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(13.dp))
+                }
+                settingsPopoverContent()
+            }
+        }
+
+        val fsDesc = stringResource(if (isFullscreen) Res.string.composition_map_close else Res.string.composition_map_fullscreen)
+        MicroBarIconBtn(fsDesc, onToggleFullscreen) {
+            Icon(
+                imageVector = if (isFullscreen) NoteeIconPack.X else NoteeIconPack.FullWindow,
+                contentDescription = null,
+                tint = palette.textMuted,
+                modifier = Modifier.size(13.dp),
+            )
+        }
     }
 }
 
@@ -751,25 +881,24 @@ private fun ModeChip(
     monoFont: androidx.compose.ui.text.font.FontFamily,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(5.dp)
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (active) palette.pillActiveBg else Color.Transparent)
-            .then(if (active) Modifier.border(0.5.dp, palette.border, shape) else Modifier)
+            .background(if (active) palette.accent.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { selected = active }
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = 7.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = NoteeStyle().copy(
                 fontFamily = monoFont,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                letterSpacing = 0.5.sp,
+                letterSpacing = 0.45.sp,
                 color = if (active) palette.accent else palette.textMuted,
             ),
         )
@@ -777,20 +906,15 @@ private fun ModeChip(
 }
 
 @Composable
-private fun FloatingIconPill(
+private fun MicroBarIconBtn(
     a11yLabel: String,
-    palette: NoteeMapPalette,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier
-            .size(28.dp)
-            .shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f))
-            .clip(shape)
-            .background(palette.pillBg)
-            .border(0.65.dp, palette.border, shape)
+            .size(24.dp)
+            .clip(RoundedCornerShape(5.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = a11yLabel },
@@ -809,7 +933,7 @@ private fun ZoomMiniBtn(
 ) {
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(width = 25.dp, height = 24.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = a11yLabel },
@@ -817,7 +941,7 @@ private fun ZoomMiniBtn(
     ) {
         Text(
             text = glyph,
-            style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = palette.text),
+            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.textMuted),
         )
     }
 }

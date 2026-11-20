@@ -105,37 +105,45 @@ fun noteeMapFlagWrite(fenceBlock: String, name: String, enabled: Boolean): List<
 fun noteeMapAddStopWrite(fenceBlock: String, stop: NoteeMapStop): List<NoteeEdit>? {
     val body = mapBodyRangeOf(fenceBlock) ?: return null
     val nl = detectMapNewline(fenceBlock)
-    val formatted = formatNoteeMapStopLine(stop)
+    val formatted = formatNoteeMapStopBlock(stop, newline = nl)
     val existing = fenceBlock.substring(body.first, body.last)
+    val hasContent = existing.any { !it.isWhitespace() }
+    val needsBlankSep = hasContent && ('\n' in formatted || '\r' in formatted)
     val insertText = when {
-        existing.isEmpty() -> "$formatted$nl"
-        existing.endsWith('\n') || existing.endsWith('\r') -> "$formatted$nl"
-        else -> "$nl$formatted$nl"
+        !hasContent -> "$formatted$nl"
+        existing.endsWith("$nl$nl") -> "$formatted$nl"
+        existing.endsWith('\n') || existing.endsWith('\r') -> if (needsBlankSep) "$nl$formatted$nl" else "$formatted$nl"
+        else -> if (needsBlankSep) "$nl$nl$formatted$nl" else "$nl$formatted$nl"
     }
     return listOf(NoteeEdit(body.last, body.last, insertText))
 }
 
 fun noteeMapUpdateStopWrite(fenceBlock: String, bodyLineIndex: Int, updated: NoteeMapStop): List<NoteeEdit>? {
-    val span = mapBodyLineSpan(fenceBlock, bodyLineIndex) ?: return null
-    val replacement = formatNoteeMapStopLine(updated)
+    val span = mapBodyStepSpan(fenceBlock, bodyLineIndex) ?: return null
+    val nl = detectMapNewline(fenceBlock)
+    val replacement = formatNoteeMapStopBlock(updated, newline = nl)
     if (fenceBlock.substring(span.first, span.last) == replacement) return null
     return listOf(NoteeEdit(span.first, span.last, replacement))
 }
 
 fun noteeMapDeleteStopWrite(fenceBlock: String, bodyLineIndex: Int): List<NoteeEdit>? {
-    val span = mapBodyLineSpan(fenceBlock, bodyLineIndex) ?: return null
-    val removeEnd = when {
-        fenceBlock.startsWith("\r\n", span.last) -> span.last + 2
-        span.last < fenceBlock.length && (fenceBlock[span.last] == '\n' || fenceBlock[span.last] == '\r') -> span.last + 1
-        else -> span.last
+    val body = mapBodyRangeOf(fenceBlock) ?: return null
+    val span = mapBodyStepSpan(fenceBlock, bodyLineIndex) ?: return null
+    var removeStart = span.first
+    var removeEnd = skipOneNewline(fenceBlock, span.last, body.last)
+    // Collapse an adjacent blank separator line so deleting a YAML step never leaves double blank lines
+    if (removeEnd < body.last && isBlankLineAt(fenceBlock, removeEnd, body.last)) {
+        removeEnd = skipBlankLine(fenceBlock, removeEnd, body.last)
+    } else if (removeStart > body.first && isPrecededByBlankLine(fenceBlock, removeStart, body.first)) {
+        removeStart = backOverPrecedingBlankLine(fenceBlock, removeStart, body.first)
     }
-    return listOf(NoteeEdit(span.first, removeEnd, ""))
+    return listOf(NoteeEdit(removeStart, removeEnd, ""))
 }
 
 fun noteeMapReorderStopWrite(fenceBlock: String, fromBodyLineIndex: Int, toBodyLineIndex: Int): List<NoteeEdit>? {
     if (fromBodyLineIndex == toBodyLineIndex) return null
-    val spanA = mapBodyLineSpan(fenceBlock, fromBodyLineIndex) ?: return null
-    val spanB = mapBodyLineSpan(fenceBlock, toBodyLineIndex) ?: return null
+    val spanA = mapBodyStepSpan(fenceBlock, fromBodyLineIndex) ?: return null
+    val spanB = mapBodyStepSpan(fenceBlock, toBodyLineIndex) ?: return null
     val textA = fenceBlock.substring(spanA.first, spanA.last)
     val textB = fenceBlock.substring(spanB.first, spanB.last)
     return if (spanA.first < spanB.first) {
@@ -147,7 +155,7 @@ fun noteeMapReorderStopWrite(fenceBlock: String, fromBodyLineIndex: Int, toBodyL
 
 // ---- INTERNAL HELPERS ----
 
-private fun mapBodyRangeOf(fenceBlock: String): IntRange? {
+internal fun mapBodyRangeOf(fenceBlock: String): IntRange? {
     if (mapFenceLineOf(fenceBlock) == null) return null
     var firstEnd = 0
     while (!isNoteeLineEnd(fenceBlock, firstEnd)) firstEnd++
@@ -166,23 +174,89 @@ private fun mapBodyRangeOf(fenceBlock: String): IntRange? {
     return bodyStart..lastLineStart
 }
 
-private fun mapBodyLineSpan(fenceBlock: String, bodyLineIndex: Int): IntRange? {
+// Returns the exact char span (excluding trailing newline) of the step whose header sits at
+// bodyLineIndex: single line for legacy pipe rows, or header + all indented child lines for YAML.
+internal fun mapBodyStepSpan(fenceBlock: String, bodyLineIndex: Int): IntRange? {
     if (bodyLineIndex < 0) return null
     val body = mapBodyRangeOf(fenceBlock) ?: return null
-    var lineStart = body.first
-    var idx = 0
-    while (lineStart < body.last) {
-        var lineEnd = lineStart
+    val lineSpans = ArrayList<IntRange>()
+    var pos = body.first
+    while (pos < body.last) {
+        var lineEnd = pos
         while (lineEnd < body.last && !isNoteeLineEnd(fenceBlock, lineEnd)) lineEnd++
-        if (idx == bodyLineIndex) return lineStart..lineEnd
-        lineStart = when {
-            fenceBlock.startsWith("\r\n", lineEnd) -> lineEnd + 2
-            lineEnd < body.last -> lineEnd + 1
-            else -> body.last
-        }
-        idx++
+        lineSpans += pos..lineEnd
+        pos = skipOneNewline(fenceBlock, lineEnd, body.last)
     }
-    return null
+    if (bodyLineIndex !in lineSpans.indices) return null
+    val headerSpan = lineSpans[bodyLineIndex]
+    val headerText = fenceBlock.substring(headerSpan.first, headerSpan.last)
+    if (headerText.isBlank() || isMapIndentedLine(headerText)) return null
+    // Legacy pipe step is always a single line
+    val stripped = headerText.trimNoteeSpaces().removePrefix("- ").removePrefix("* ").removePrefix("• ")
+    if (hasUnescapedPipeIn(stripped)) return headerSpan
+
+    var stepEnd = headerSpan.last
+    var i = bodyLineIndex + 1
+    while (i < lineSpans.size) {
+        val childSpan = lineSpans[i]
+        val childText = fenceBlock.substring(childSpan.first, childSpan.last)
+        if (!isMapIndentedLine(childText)) break
+        if (childText.isNotBlank()) stepEnd = childSpan.last
+        i++
+    }
+    return headerSpan.first..stepEnd
+}
+
+private fun hasUnescapedPipeIn(text: String): Boolean {
+    var i = 0
+    while (i < text.length) {
+        val ch = text[i]
+        if (ch == '\\' && i + 1 < text.length) { i += 2; continue }
+        if (ch == '|') return true
+        i++
+    }
+    return false
+}
+
+private fun skipOneNewline(text: String, pos: Int, limit: Int): Int = when {
+    pos + 1 < limit && text[pos] == '\r' && text[pos + 1] == '\n' -> pos + 2
+    pos < limit && (text[pos] == '\n' || text[pos] == '\r') -> pos + 1
+    else -> pos
+}
+
+private fun isBlankLineAt(text: String, pos: Int, limit: Int): Boolean {
+    var p = pos
+    while (p < limit && !isNoteeLineEnd(text, p)) {
+        if (!text[p].isWhitespace()) return false
+        p++
+    }
+    return true
+}
+
+private fun skipBlankLine(text: String, pos: Int, limit: Int): Int {
+    var p = pos
+    while (p < limit && !isNoteeLineEnd(text, p)) p++
+    return skipOneNewline(text, p, limit)
+}
+
+private fun isPrecededByBlankLine(text: String, pos: Int, minStart: Int): Boolean {
+    if (pos <= minStart) return false
+    var p = pos
+    if (p > minStart && text[p - 1] == '\n') p--
+    if (p > minStart && text[p - 1] == '\r') p--
+    while (p > minStart && text[p - 1] != '\n' && text[p - 1] != '\r') {
+        if (!text[p - 1].isWhitespace()) return false
+        p--
+    }
+    return true
+}
+
+private fun backOverPrecedingBlankLine(text: String, pos: Int, minStart: Int): Int {
+    var p = pos
+    if (p > minStart && text[p - 1] == '\n') p--
+    if (p > minStart && text[p - 1] == '\r') p--
+    while (p > minStart && text[p - 1] != '\n' && text[p - 1] != '\r') p--
+    return p
 }
 
 private fun detectMapNewline(text: String): String = if ("\r\n" in text) "\r\n" else "\n"

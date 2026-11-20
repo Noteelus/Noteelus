@@ -1035,4 +1035,22 @@
     <string name="composition_map_show_visited">Highlight visited countries</string>
     <string name="composition_map_show_graticule">Grid / Graticule</string>
     <string name="composition_map_unresolved_place">Unknown place: %1$s</string>
+    <string name="composition_map_edit">Edit</string>
+    <string name="editor_map_add_step">Add step</string>
+    <string name="editor_map_step_section">Step</string>
+    <string name="editor_map_step_insert_above">Insert step above</string>
+    <string name="editor_map_step_insert_below">Insert step below</string>
+    <string name="editor_map_step_move_up">Move step up</string>
+    <string name="editor_map_step_move_down">Move step down</string>
+    <string name="editor_map_step_delete">Delete step</string>
+    <string name="editor_map_insert_field">Insert field</string>
+    <string name="editor_map_field_date">Date (date:)</string>
+    <string name="editor_map_field_mode">Transport (mode:)</string>
+    <string name="editor_map_field_coords">Coordinates (coords:)</string>
+    <string name="editor_map_field_country">Country code (pays:)</string>
+    <string name="editor_map_delete">Delete map</string>
+    <string name="editor_suggestion_map_place">place</string>
+    <string name="editor_suggestion_map_key">step field</string>
+    <string name="editor_suggestion_map_mode">transport</string>
+    <string name="editor_suggestion_map_setting">map option</string>
 </resources>

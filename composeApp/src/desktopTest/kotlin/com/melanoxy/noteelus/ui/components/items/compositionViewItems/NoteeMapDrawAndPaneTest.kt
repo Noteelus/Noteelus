@@ -2,8 +2,12 @@
 
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -24,6 +28,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.N
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -78,7 +83,9 @@ class NoteeMapDrawAndPaneTest {
             )
             val scene = ImageComposeScene(width = 860, height = 520) {
                 NoteeTheme(themeMode = if (dark) ThemeMode.Dark else ThemeMode.Light) {
-                    NoteeMap(uiState = state)
+                    Box(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                        NoteeMap(uiState = state)
+                    }
                 }
             }
             try {
@@ -151,15 +158,16 @@ class NoteeMapDrawAndPaneTest {
                 !app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showTimeline
             }
 
-            // Add a stop via actions callback -> appends formatted line & undo removes it
+            // Add a stop via actions callback -> appends clean YAML stop & undo removes it
             val actions = assertNotNull(app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.actions)
             app.ui { actions.onAddStop(NoteeMapStop("Séoul", 37.5665, 126.9780, iso = "KR")) }
-            app.waitUntil("Séoul appended") { "- Séoul | 37.5665, 126.9780 | KR" in app.editorText }
+            app.waitUntil("Séoul appended") { "- Séoul" in app.editorText }
             app.waitUntil("3 stops rendered") {
-                app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.steps.size == 3
+                val mapState = app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState
+                mapState.steps.size == 3 && "KR" in mapState.stats.visitedCountryIsos
             }
 
-            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
             app.waitUntil("undo removed Séoul") { "Séoul" !in app.editorText }
             assertFalse("Séoul" in app.editorText)
         } finally {
