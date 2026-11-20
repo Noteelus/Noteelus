@@ -1,99 +1,103 @@
-<p align="center">
-  <a href="https://noteelus.github.io/"><img src="assets/readme-hero.jpg" width="960" alt="Noteelus — Write in plain text. See it come alive. Split view workspace with Arc-style Spaces, Markdown editor, live formula table, bar chart and locked encrypted container."></a>
-</p>
+<h1>
+  <img src="assets/icon-64.png" width="32" height="32" align="absmiddle" alt="Noteelus icon">&nbsp;
+  Noteelus
+</h1>
 
-<p align="center">
-  <a href="https://noteelus.github.io/download/"><b>Download for Mac, Windows &amp; Android</b></a> ·
-  <a href="https://github.com/noteelus/noteelus.github.io/releases/latest"><b>GitHub Releases</b></a><br>
-  <sub>Free, local-first, zero account, zero telemetry. <a href="https://noteelus.github.io/">noteelus.github.io</a> · <a href="README.fr.md">Français</a></sub>
-</p>
+**Plain-text notes that calculate, map &amp; seal.**  
+A local-first Markdown workspace in Kotlin Multiplatform for **macOS**, **Windows**, and **Android** (with iPhone &amp; iPad coming soon).
 
-<p align="center">
-  Plain-text Markdown notes with live formulas, interactive charts, offline 3D &amp; 2D journey maps, and client-side encrypted vaults — built in Kotlin Multiplatform for macOS, Windows, Android (and iOS soon).
-</p>
+[Website](https://noteelus.github.io/) · [Download Beta](https://noteelus.github.io/download/) · [Release Notes](https://noteelus.github.io/release-notes/) · [Français](README.fr.md)
+
+![Noteelus Split View workspace showing Spaces, Markdown editor with live inline evaluations, calculated table and bar chart](assets/readme-hero.jpg)
 
 ---
 
-## Why I built Noteelus
+## Five Core Ideas
 
-I wanted one fast, quiet workspace for everything I write — travel itineraries with real maps, household budgets with working formulas, project plans, and sensitive notes — without paying a monthly rent for my own thoughts or trusting a cloud server with everything.
+1. **Plain text, zero lock-in** — Notes stay readable as clean Markdown with optional inline calculations (`::var`, `=sum(...)`), collapsible sections, and checklists.
+2. **Offline travel cartography** — Embed dotted 3D globes (`map-3d`) or 2D architectural blueprints (`map-2d`) powered by bundled Natural Earth coastlines and 7,467 cities.
+3. **Arc-style Spaces** — Keep Personal, Work, and Travel apart with dedicated folder trees, accent colors, and optional per-Space Google Drive accounts.
+4. **Client-side encrypted containers** — Lock sensitive folders individually with strong authenticated encryption and a one-time recovery key.
+5. **Local-first by default** — No Noteelus account, no Noteelus server, no analytics, and automatic local ZIP backups alongside PDF/PNG/Markdown exports.
 
-Most note apps force a trade-off between brittle plugin ecosystems, cloud lock-in, or mobile apps treated as an afterthought. So I built Noteelus around one shared Kotlin Multiplatform core: plain Markdown syntax on disk, instant live preview, native performance across desktop and phone, and optional sync directly through your own Google Drive.
+---
 
-## See it
+## 10 Lines of Noteelus Markdown
 
-<p align="center">
-  <img src="assets/gifs/spaces.gif" width="960" alt="Switching between Personal, Work and Travel Spaces in Noteelus — updating the sidebar tree, accent color and active note.">
-</p>
+Write standard Markdown on the left; Noteelus evaluates fields, table columns, and charts live on every keystroke:
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="assets/gifs/split-live.gif" alt="Live Split View: editing Markdown while calculated table totals, inline formulas and bar charts update in real time"><br>
-      <b>Live Split View, Formulas &amp; Charts.</b> Edit Markdown on the left; watch calculated tables, <code>::var</code> fields and charts update on the right.
-    </td>
-    <td width="50%">
-      <img src="assets/gifs/maps.gif" alt="Rotating 3D dotted globe and 2D architectural blueprint map rendered offline inside a note"><br>
-      <b>Offline 3D &amp; 2D Journey Maps.</b> Plot itineraries on a dotted 3D globe or 2D Blueprint using built-in Natural Earth coastlines and 7,467 places.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="assets/comp-vault.jpg" alt="Dark Graphite workspace with a locked encrypted vault container and password unlock dialog"><br>
-      <b>Encrypted Vault Containers.</b> Seal any container with its own password and one-time recovery key — titles, notes and files stay encrypted locally and on Drive.
-    </td>
-    <td width="50%">
-      <img src="assets/comp-files-gallery.jpg" alt="Unified Files library showing images, GIFs, videos, audio clips and PDFs filterable by type"><br>
-      <b>Unified Files Gallery.</b> Every picture, GIF, video, sound and PDF across your notes in one gallery — filter by type and reuse without duplicating.
-    </td>
-  </tr>
-</table>
+```markdown
+# November Budget
 
-<p align="center"><sub>Craving 60 fps crisp clips and interactive previews? Visit <a href="https://noteelus.github.io/">noteelus.github.io</a>.</sub></p>
+::var[Monthly budget ($)]{budget=2200}
 
-## What it does
+Table: Expenses
+| Item | Plan | Spent | Diff |
+|:-----|-----:|------:|-----:|
+| Rent | 1150 | 1150 | =plan - spent |
+| Food | 420 | 378 | =plan - spent |
+| Live | 120 | 165 {bg=red} | =plan - spent |
+| **Total** | =sum(expenses.plan) | =sum(expenses.spent) | =sum(expenses.diff) |
 
-| Feature | How it works |
-|---|---|
-| **Spaces** | Separate **Personal**, **Work**, and **Travel** cleanly — each Space keeps its own folder tree, accent color, and optional Google Drive account. |
-| **Programmable Markdown** | Standard Markdown paired with live `::var` fields, table formulas (`=sum(...)`, `=plan - spent`), color badges (`{bg=red}`), and cross-note values. |
-| **Built-in Charts** | Write ` ```graph `, ` ```graph-bar `, or ` ```graph-pie ` directly over your tables and watch charts redraw as numbers change. |
-| **Offline 3D & 2D Maps** | ` ```map-3d ` dotted/wireframe globes and ` ```map-2d ` architectural blueprints with Natural Earth coastlines, EXIF GPS extraction, and printable plates. |
-| **Encrypted Containers** | Lock any container with strong client-side authenticated encryption, a per-container password, and a one-time recovery key. |
-| **Unified Files Gallery** | Attach photos, animated GIFs, videos, audio clips, and PDFs; browse, search, and reuse them across notes without copying files. |
-| **Direct Block Editing** | Reorder blocks via drag handles, toggle checkboxes, fold collapsible sections, and inspect/edit table cells straight from the rendered view. |
-| **Export & Backups** | Export any note to **Markdown (`.md`)**, **PNG**, or print-ready **PDF**, export Spaces/folders as **`.zip`**, and enable automatic daily local ZIP backups. |
-| **Four Themes** | Clean **Light** plus three calibrated dark palettes (**Graphite**, **Ink**, **Moka**) and five Space accents. |
-| **Languages** | Switch instantly between **English** and **Français** in Settings. |
+Remaining: **$remaining USD** ::var-hide{remaining=${budget - sum(expenses.spent)}}
+```
 
-## Privacy & Network Transparency {#privacy}
+![Live Split View editing Markdown while tables, inline previews and charts update instantaneously](assets/gifs/split-live.gif)
 
-Noteelus has **no Noteelus account, no Noteelus server, no analytics, and no telemetry**. Everything works 100% offline by default.
+---
 
-| Connection | When it happens | Purpose |
-|---|---|---|
-| **None** | Default offline usage | All notes, formulas, charts, maps, exports and encrypted containers run locally on your device. |
-| **Google Drive (`drive.file`)** | Only if you sign in under *Settings → Google Drive* | Syncs strictly the `Noteelus` folder it created between your devices. Encrypted containers stay sealed end-to-end before leaving your device. |
-| **Photon (OpenStreetMap)** | Only if you type an online place search inside a map block when not found in the local 7,467-place index | Resolves geographic coordinates on demand; never runs automatically. |
-| **User-defined `::api` blocks** | Only if you author an explicit API request inside a note | Fetches the URL you configured directly from your device. |
+## Offline 3D &amp; 2D Journey Maps
 
-Full details: [Privacy Policy](https://noteelus.github.io/privacy.html) · [Terms of Use](https://noteelus.github.io/terms.html)
+Drop ` ```map-3d ` or ` ```map-2d ` directly into any note. Photos carry GPS coordinates and timestamps automatically via local EXIF extraction, and panning/zooming persists right in the note header (`view=lat,lon,zoom`) for clean PDF exports.
 
-## Platforms & Beta Installation
+![Switching between rotating 3D dotted globe in Light mode and 2D architectural blueprint in Dark Ink mode](assets/gifs/maps.gif)
 
-- **macOS (Apple Silicon .pkg)**: Double-click the `.pkg`. If Gatekeeper warns about an unidentified developer during beta, open **System Settings → Privacy & Security → Open Anyway**.
-- **Windows 10/11 (64-bit .exe)**: Run the installer. If SmartScreen appears, choose **More info → Run anyway**.
-- **Android (.apk)**: Install directly from [Releases](https://github.com/noteelus/noteelus.github.io/releases/latest) or send it straight from Noteelus Desktop via *Settings → Install on my phone*.
-- **iPhone & iPad**: Built on the same shared core, coming next.
+---
 
-<p align="center">
-  <img src="assets/comp-themes.jpg" width="900" alt="Noteelus in Light, Graphite, Ink and Moka themes">
-</p>
+## Spaces &amp; Unified Media Library
 
-## Feedback & Bug Reports
+Hop across **Personal**, **Work**, and **Travel** Spaces without mixing client notes or recipes, and browse every photo, GIF, video, voice memo, and PDF across your workspace from one deduplicated gallery.
 
-Noteelus is in active beta. Found a bug, visual glitch, or missing workflow?
+![Switching between Personal, Work and Travel Spaces in Noteelus](assets/gifs/spaces.gif)
 
-- [Open an issue](https://github.com/noteelus/noteelus.github.io/issues)
+![Unified Files Gallery showing images, animated GIFs, video, audio and PDF backlinks](assets/comp-files-gallery.jpg)
+
+---
+
+## Zero-Knowledge Vaults &amp; Four Themes
+
+Seal any container with its own password and one-time recovery key — titles, bodies, and attachments stay encrypted on disk and inside Google Drive. Work comfortably in **Light**, **Graphite**, **Ink**, or **Moka**.
+
+![Locked Private Vault container and unlock password prompt inside Noteelus](assets/comp-vault.jpg)
+
+![Noteelus rendered across Light, Dark Graphite, Dark Ink and Dark Moka palettes](assets/comp-themes.jpg)
+
+---
+
+## Supported Platforms
+
+| Platform | Package | Beta Status | First-Launch Note |
+|---|---|---|---|
+| **macOS** (Apple Silicon) | `.pkg` | Available | If Gatekeeper warns for an unverified developer, open **System Settings → Privacy &amp; Security → Open Anyway**. |
+| **Windows 10 / 11** (64-bit) | `.exe` | Available | If SmartScreen appears, choose **More info → Run anyway**. |
+| **Android 8+** | `.apk` | Available | Install directly from Releases or transfer from Desktop via *Settings → Install on my phone*. |
+| **iOS / iPadOS** | App Store / TestFlight | In progress | Shares the same Kotlin Multiplatform core and Drive sync format. |
+
+---
+
+## Network &amp; Privacy Transparency {#privacy}
+
+Noteelus ships **zero analytics, zero telemetry, and zero Noteelus backend servers**:
+
+- **Offline by default**: Notes, formulas, charts, maps, exports, and encrypted containers run 100% locally.
+- **Optional Google Drive sync**: Uses strictly the non-sensitive `drive.file` OAuth scope, interacting only with the `Noteelus` folder created by the app. Sealed containers upload already encrypted.
+- **Optional map lookup / `::api` blocks**: Online city geocoding (Photon OSM) or user-written `::api` fetches only run when explicitly triggered inside a note.
+
+Read the full [Privacy Policy](https://noteelus.github.io/privacy.html), [Terms of Use](https://noteelus.github.io/terms.html), and [Third-Party Open-Source Notices](THIRD_PARTY_NOTICES.md).
+
+---
+
+## Support &amp; Issues
+
+- [Report a bug or request a feature](https://github.com/Noteelus/noteelus.github.io/issues)
 - Email: [noteelus-support@googlegroups.com](mailto:noteelus-support@googlegroups.com)
-- Open-source licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

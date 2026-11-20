@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-PUBLIC_REPO="${PUBLIC_REPO:-https://github.com/noteelus/noteelus.github.io.git}"
+PUBLIC_REPO="${PUBLIC_REPO:-https://github.com/Noteelus/noteelus.github.io.git}"
 SITE_SRC="site"
 DRY_RUN=false
 if [ "${1:-}" = "--dry-run" ]; then

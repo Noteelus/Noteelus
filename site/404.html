@@ -5,25 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found — Noteelus</title>
 <link rel="icon" type="image/png" href="/assets/favicon-64.png">
-<link rel="stylesheet" href="/assets/site.css?v=1">
+<link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body>
-<header class="bar">
-  <a class="bar-home" href="/" aria-label="Noteelus home">
-    <img src="/assets/icon-64.png" width="28" height="28" alt="">
-    <span class="wm" role="img" aria-label="Noteelus"></span>
-  </a>
-  <span class="bar-end">
-    <a class="button small" href="/download/">Download</a>
-  </span>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand-lockup" href="/"><img src="/assets/icon-64.png" width="28" height="28" alt=""><span>Noteelus</span></a>
+    <div class="nav-tools">
+      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false"><span data-theme-label>Dark</span></button>
+      <a class="btn small" href="/download/">Download</a>
+    </div>
+  </div>
 </header>
-<main class="dl">
-  <h1>Nothing on this page.</h1>
-  <p class="lede">The page may have moved. Head back to the Noteelus home page or download the latest release.</p>
-  <div class="actions" style="display:flex;justify-content:center;gap:14px;margin-top:28px">
-    <a class="button" href="/">Back home</a>
-    <a class="button secondary" href="/download/">Download</a>
+<main class="wrap" style="padding:88px 24px;text-align:center">
+  <p class="mono" style="color:var(--coral);font-weight:600;font-size:12px">404</p>
+  <h1 style="font-family:var(--serif);font-size:40px;margin:8px 0 12px">Page not found.</h1>
+  <p style="color:var(--muted);margin:0 0 28px">This note doesn't exist here. Return to the main notebook or downloads.</p>
+  <div style="display:flex;justify-content:center;gap:12px">
+    <a class="btn coral" href="/">Back to Home</a>
+    <a class="btn outline" href="/download/">Download</a>
   </div>
 </main>
+<script src="/assets/site.js?v=2"></script>
 </body>
 </html>

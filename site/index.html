@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Noteelus — Write in plain text. See it come alive.</title>
-<meta name="description" content="Noteelus is a local-first note workspace for Mac, Windows and Android with Spaces, live Markdown formulas, charts, offline 3D maps and encrypted vaults. No account, no server.">
+<title>Noteelus — Plain-text notes that calculate, map &amp; seal.</title>
+<meta name="description" content="Local-first Markdown notebook for macOS, Windows and Android with live formulas, interactive charts, offline 3D travel globes, Spaces and encrypted vaults.">
 <link rel="canonical" href="https://noteelus.github.io/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png">
 <link rel="apple-touch-icon" href="/assets/icon-256.png">
-<meta name="theme-color" content="#E8EEF6">
+<meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
-<meta property="og:title" content="Noteelus — Write in plain text. See it come alive.">
-<meta property="og:description" content="Spaces, live formulas, offline 3D journey maps & encrypted vaults for Mac, Windows and Android. No account, no server.">
+<meta property="og:title" content="Noteelus — Plain-text notes that calculate, map &amp; seal.">
+<meta property="og:description" content="Live Markdown formulas, offline 3D journey globes, Spaces and encrypted containers on macOS, Windows and Android.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png">
 <meta property="og:url" content="https://noteelus.github.io/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Noteelus — Write in plain text. See it come alive.">
-<meta name="twitter:description" content="Spaces, live formulas, offline 3D journey maps & encrypted vaults for Mac, Windows and Android. No account, no server.">
+<meta name="twitter:title" content="Noteelus — Plain-text notes that calculate, map &amp; seal.">
+<meta name="twitter:description" content="Live Markdown formulas, offline 3D journey globes, Spaces and encrypted containers on macOS, Windows and Android.">
 <meta name="twitter:image" content="https://noteelus.github.io/assets/og.png">
 <script type="application/ld+json">
 {
@@ -26,13 +26,12 @@
   "name": "Noteelus",
   "applicationCategory": "ProductivityApplication",
   "operatingSystem": "macOS, Windows, Android",
-  "description": "Local-first note workspace with Spaces, live Markdown formulas, charts, offline 3D/2D maps, and encrypted vaults.",
+  "description": "Local-first Markdown notebook with live table formulas, charts, offline 3D/2D maps, Spaces and encrypted vaults.",
   "url": "https://noteelus.github.io/",
   "downloadUrl": "https://noteelus.github.io/download/",
   "image": "https://noteelus.github.io/assets/icon-512.png",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "author": { "@type": "Person", "name": "MattAzerty", "url": "https://github.com/MattAzerty" },
-  "sameAs": ["https://github.com/noteelus/noteelus.github.io"]
+  "author": { "@type": "Person", "name": "MattAzerty", "url": "https://github.com/MattAzerty" }
 }
 </script>
 <script type="application/ld+json">
@@ -42,279 +41,393 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Is Noteelus free, and does it require an account?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes, Noteelus is completely free and has no Noteelus account at all. Everything stays locally on your device." }
+      "name": "Does Noteelus require an account or subscription?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Noteelus is free, has no login wall and connects to zero Noteelus servers." }
     },
     {
       "@type": "Question",
-      "name": "How does Google Drive sync work?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Sync is optional. Noteelus uses only the non-sensitive drive.file scope, seeing only the Noteelus folder it creates. You can bind separate Google accounts to separate Spaces." }
+      "name": "What can Google Drive sync access?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Only the dedicated Noteelus folder it creates, thanks to Google's non-sensitive drive.file permission." }
     },
     {
       "@type": "Question",
-      "name": "How secure are Encrypted Containers?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Each encrypted container uses strong client-side authenticated encryption with its own password and a one-time recovery key. Titles, bodies and files stay encrypted locally and on Drive." }
-    },
-    {
-      "@type": "Question",
-      "name": "Which platforms are supported?",
-      "acceptedAnswer": { "@type": "Answer", "text": "macOS (Apple Silicon), Windows 10/11 (64-bit), and Android. iPhone and iPad support is coming soon." }
+      "name": "What happens if I forget a Vault password?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Use the one-time recovery key generated when sealing the container. Nobody else — including the developer — can decrypt it." }
     }
   ]
 }
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=1">
+<link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body>
 
-<header class="hero">
-  <nav class="nav" aria-label="Primary">
-    <a class="nav-home" href="/" aria-label="Noteelus home">
-      <img src="/assets/icon-64.png" width="30" height="30" alt="">
-      <span class="wm" role="img" aria-label="Noteelus"></span>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand-lockup" href="/">
+      <img src="/assets/icon-64.png" width="28" height="28" alt="">
+      <span>Noteelus</span>
     </a>
-    <span class="nav-links">
-      <a href="#features" data-i18n="nav.features">Features</a>
-      <a href="#why" data-i18n="nav.why">Why Noteelus</a>
-      <a href="#questions" data-i18n="nav.questions">Questions</a>
-      <a href="/release-notes/" data-i18n="nav.releases">Release Notes</a>
-    </span>
-    <span class="nav-end">
-      <span class="lang-switch" role="group" aria-label="Language">
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#ch-syntax" data-i18n="nav.syntax">Syntax</a>
+      <a href="#ch-maps" data-i18n="nav.maps">Maps</a>
+      <a href="#ch-spaces" data-i18n="nav.spaces">Spaces</a>
+      <a href="#ch-security" data-i18n="nav.security">Privacy</a>
+      <a href="/release-notes/" data-i18n="nav.releases">Releases</a>
+    </nav>
+    <div class="nav-tools">
+      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" title="Toggle Dark Ink / Light Paper">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+        <span data-theme-label>Dark</span>
+      </button>
+      <div class="lang-toggle" role="group" aria-label="Language">
         <button type="button" data-lang="en" aria-pressed="true">EN</button>
         <button type="button" data-lang="fr" aria-pressed="false">FR</button>
-      </span>
-      <a class="nav-gh" href="https://github.com/noteelus/noteelus.github.io" data-i18n="nav.github">GitHub</a>
-      <a class="button small" href="/download/" data-i18n="nav.download">Download</a>
-    </span>
-  </nav>
-
-  <div class="hero-text">
-    <span class="hero-pill">
-      <span class="hero-dots" aria-hidden="true">
-        <i style="background:#FF876F"></i>
-        <i style="background:#5A90CC"></i>
-        <i style="background:#A594F0"></i>
-      </span>
-      <span data-i18n="hero.pill">Mac · Windows · Android · iOS soon</span>
-    </span>
-    <h1 class="tag" data-i18n-html="hero.title">Write in plain text.<br>See it come alive.</h1>
-    <p class="sub" data-i18n="hero.sub">The local-first note workspace for Mac, Windows and Android. Spaces, live formulas, offline 3D maps and encrypted vaults — no account, no server.</p>
-    <div class="actions">
-      <a class="button" href="/download/" data-i18n="hero.cta">Download Noteelus</a>
-      <a class="text-link" href="https://github.com/noteelus/noteelus.github.io" data-i18n="hero.gh">View on GitHub</a>
+      </div>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
-  </div>
-
-  <div class="hero-frame">
-    <img src="/assets/hero-window.png" srcset="/assets/hero-window.png 1x, /assets/hero-window@2x.png 2x" width="1600" height="984" alt="Noteelus workspace showing Spaces sidebar, Markdown editor with live inline formula previews, calculated Expenses table and bar chart">
   </div>
 </header>
 
 <main>
-  <section class="intro" id="features">
-    <p class="label" data-i18n="intro.label">Introducing Noteelus</p>
-    <p class="statement">Plain-text notes that stay readable anywhere, paired with live formulas, charts, offline travel maps and encrypted vaults — kept on your own devices.</p>
-  </section>
-
-  <section class="feature">
-    <h2 data-i18n="spaces.title">Spaces keep work, life and travel apart.</h2>
-    <p class="lede" data-i18n="spaces.lede">Each Space carries its own folders, accent color and optional Google Drive account. Switch in one swipe.</p>
-    <div class="stage">
-      <video src="/assets/clips/spaces.mp4" poster="/assets/clips/spaces.jpg" muted loop playsinline preload="metadata" aria-label="Switching across Personal, Work and Travel Spaces in Noteelus, updating the tree, accent color and active note."></video>
-    </div>
-  </section>
-
-  <section class="trio">
-    <figure class="feat">
-      <div class="feat-vis">
-        <img src="/assets/comp-map-3d.jpg" width="1400" height="860" loading="lazy" alt="Noteelus 3D dotted globe showing an itinerary from Paris to Tokyo, Hakone, Kyoto and Seoul.">
+  <section class="hero-editorial">
+    <div class="wrap">
+      <div class="hero-meta">
+        <span class="hero-meta-tag"><i class="hash-dot" aria-hidden="true"></i> <span data-i18n="hero.meta.left">LOCAL-FIRST NOTEBOOK · KOTLIN MULTIPLATFORM</span></span>
+        <span data-i18n="hero.meta.right">macOS · Windows · Android · iOS soon</span>
       </div>
-      <figcaption>
-        <b data-i18n="trio.map.title">Offline 3D &amp; 2D Journey Maps</b>
-        <span data-i18n="trio.map.desc">Natural Earth coastlines, 7,467 built-in places, EXIF GPS photos and printable editorial plates — zero API key required.</span>
-      </figcaption>
-    </figure>
 
-    <figure class="feat">
-      <div class="feat-vis dark">
-        <img src="/assets/comp-vault.jpg" width="1400" height="920" loading="lazy" alt="Noteelus Dark Graphite view showing a locked encrypted container with padlock and unlock password dialog.">
+      <div class="hero-grid">
+        <h1 class="hero-h1" data-i18n-html="hero.title">Plain-text notes that <em>calculate, map &amp; seal</em>.</h1>
+        <div class="hero-aside">
+          <p data-i18n="hero.sub">Noteelus pairs human-readable Markdown with live table math, interactive charts, offline 3D travel globes and client-side encrypted vaults — stored directly on your own devices.</p>
+          <div class="hero-actions">
+            <a class="btn coral" href="/download/" data-i18n="hero.cta">Download Beta</a>
+            <a class="btn outline" href="#ch-syntax" data-i18n="hero.try">Try live syntax</a>
+          </div>
+        </div>
       </div>
-      <figcaption>
-        <b data-i18n="trio.vault.title">Encrypted Vault Containers</b>
-        <span data-i18n="trio.vault.desc">Seal any container with its own password and one-time recovery key. Titles, text and files stay encrypted locally and on Drive.</span>
-      </figcaption>
-    </figure>
 
-    <figure class="feat">
-      <div class="feat-vis coral">
-        <img src="/assets/comp-themes.jpg" width="1400" height="933" loading="lazy" alt="Four Noteelus themes side by side: Light, Dark Graphite, Dark Ink and Dark Moka.">
+      <div class="deck">
+        <div class="deck-tabs" role="tablist" aria-label="Workspace preview">
+          <button type="button" class="deck-tab" role="tab" data-deck-tab="t1" aria-selected="true">
+            <span class="idx" data-i18n="deck.t1.idx">01 / WORKSPACE</span>
+            <span class="lbl" data-i18n="deck.t1.lbl">Split View &amp; Formulas</span>
+          </button>
+          <button type="button" class="deck-tab" role="tab" data-deck-tab="t2" aria-selected="false">
+            <span class="idx" data-i18n="deck.t2.idx">02 / CARTOGRAPHY</span>
+            <span class="lbl" data-i18n="deck.t2.lbl">Offline 3D &amp; 2D Maps</span>
+          </button>
+          <button type="button" class="deck-tab" role="tab" data-deck-tab="t3" aria-selected="false">
+            <span class="idx" data-i18n="deck.t3.idx">03 / ORGANIZATION</span>
+            <span class="lbl" data-i18n="deck.t3.lbl">Arc-Style Spaces</span>
+          </button>
+          <button type="button" class="deck-tab" role="tab" data-deck-tab="t4" aria-selected="false">
+            <span class="idx" data-i18n="deck.t4.idx">04 / ENCRYPTION</span>
+            <span class="lbl" data-i18n="deck.t4.lbl">Zero-Knowledge Vault</span>
+          </button>
+        </div>
+
+        <div class="deck-stage">
+          <div class="deck-panel" data-deck-panel="t1">
+            <img src="/assets/hero-window.png" srcset="/assets/hero-window.png 1x, /assets/hero-window@2x.png 2x" width="1600" height="984" alt="Noteelus Split View workspace with Explorer, Markdown editor and live budget table and chart.">
+            <div class="deck-caption">
+              <span data-i18n="deck.c1">Explorer, syntax-highlighted editor and live Pretty view side by side.</span>
+              <code>::var · =sum(...) · graph-bar</code>
+            </div>
+          </div>
+          <div class="deck-panel" data-deck-panel="t2" hidden>
+            <img src="/assets/comp-map-3d.jpg" width="1400" height="860" alt="Offline 3D dotted journey globe mapping Paris to Tokyo, Hakone, Kyoto and Seoul.">
+            <div class="deck-caption">
+              <span data-i18n="deck.c2">Natural Earth coastlines and 7,467 built-in cities — zero API key.</span>
+              <code>```map-3d · ```map-2d</code>
+            </div>
+          </div>
+          <div class="deck-panel" data-deck-panel="t3" hidden>
+            <video src="/assets/clips/spaces.mp4" poster="/assets/clips/spaces.jpg" muted loop playsinline preload="metadata" aria-label="Switching across Personal, Work and Travel Spaces in Noteelus."></video>
+            <div class="deck-caption">
+              <span data-i18n="deck.c3">Dedicated folder trees, accent colors and optional Drive accounts per Space.</span>
+              <code>Personal · Work · Travel</code>
+            </div>
+          </div>
+          <div class="deck-panel" data-deck-panel="t4" hidden>
+            <img src="/assets/comp-vault.jpg" width="1400" height="920" alt="Noteelus Dark Graphite view showing a locked encrypted vault container and unlock password prompt.">
+            <div class="deck-caption">
+              <span data-i18n="deck.c4">Lock sensitive containers individually with their own password and recovery key.</span>
+              <code>Client-side Vault · Recovery Key</code>
+            </div>
+          </div>
+        </div>
       </div>
-      <figcaption>
-        <b data-i18n="trio.themes.title">Four Handcrafted Themes</b>
-        <span data-i18n="trio.themes.desc">Choose clean Light or three calibrated dark palettes — Graphite, Ink and Moka — paired with five Space accents.</span>
-      </figcaption>
-    </figure>
+    </div>
   </section>
 
-  <section class="feature">
-    <h2 data-i18n="essentials.title">The essentials, done properly.</h2>
-    <div class="bento">
-      <figure class="tile w4">
-        <div class="vis">
-          <video src="/assets/clips/split-live.mp4" poster="/assets/clips/split-live.jpg" muted loop playsinline preload="none" aria-label="Editing a budget table in Noteelus Split View while calculated totals, remaining variable and bar chart update in real time."></video>
+  <!-- CHAPTER 01: INTERACTIVE SANDBOX + REAL SPLIT VIEW -->
+  <section class="chapter" id="ch-syntax">
+    <div class="wrap">
+      <div class="chapter-head">
+        <div class="chapter-num" data-i18n="ch1.num">01 / PROGRAMMABLE TEXT</div>
+        <div>
+          <h2 class="chapter-title" data-i18n="ch1.title">Write Markdown. Get a live spreadsheet.</h2>
+          <p class="chapter-lede" data-i18n="ch1.lede">Type regular tables and ::var fields — Noteelus evaluates formulas inline while you edit, updates cross-note totals and redraws charts on every keystroke. Try editing the numbers below:</p>
         </div>
-        <figcaption>
-          <b data-i18n="bento.split.title">Live Split View, Formulas &amp; Charts</b>
-          <span data-i18n="bento.split.desc">Edit Markdown on the left; watch tables calculate, fields respond and charts redraw instantly on the right.</span>
-        </figcaption>
-      </figure>
+      </div>
 
-      <figure class="tile w2">
-        <div class="vis paper contain">
-          <img src="/assets/comp-files-gallery.jpg" width="1400" height="950" loading="lazy" alt="Noteelus unified Files gallery showing images, GIF, video, audio and PDF attachments filterable by type.">
-        </div>
-        <figcaption>
-          <b data-i18n="bento.files.title">Unified Files Gallery</b>
-          <span data-i18n="bento.files.desc">Every image, GIF, video, audio clip and PDF across your notes in one gallery — filter by type and reuse without copying.</span>
-        </figcaption>
-      </figure>
+      <div class="sandbox">
+        <div class="sandbox-pane">
+          <div class="pane-bar">
+            <span>November Budget.md</span>
+            <span class="pane-pill" data-i18n="ch1.live">LIVE SANDBOX</span>
+          </div>
+          <pre class="code-sheet"><span class="tok-h"># November Budget</span>
 
-      <figure class="tile w3">
-        <div class="vis dark">
-          <video src="/assets/clips/maps.mp4" poster="/assets/clips/maps.jpg" muted loop playsinline preload="none" aria-label="Switching from a rotating 3D dotted globe in Light mode to a 2D architectural blueprint map of Europe in Dark Ink mode."></video>
-        </div>
-        <figcaption>
-          <b data-i18n="bento.maps.title">3D Globe &amp; 2D Blueprint</b>
-          <span data-i18n="bento.maps.desc">Flip any itinerary between a dotted 3D globe and an architectural 2D blueprint in one click, 100% offline.</span>
-        </figcaption>
-      </figure>
+<span class="tok-v">::var</span>[Monthly budget]{budget=<input id="sb-budget" class="inline-num" type="number" min="500" max="9999" value="2200" aria-label="Monthly budget">}
 
-      <figure class="tile w3">
-        <div class="vis paper contain">
-          <img src="/assets/comp-mobile.jpg" width="840" height="1540" loading="lazy" alt="Noteelus running on mobile with Lisbon travel itinerary, interactive fields, checkboxes and signature bottom bar.">
+Table: Expenses
+| Item | Plan | Spent |
+| Rent | 1150 |  1150 |
+| Food |  420 | <input id="sb-food" class="inline-num" type="number" min="0" max="2500" value="378" aria-label="Food spent"> |
+| Live |  120 |   165 {bg=red} |
+| **Total** | =sum(expenses.plan) <span class="tok-f">→ 1690</span> | =sum(expenses.spent) <span class="tok-out">→ <span id="sb-code-total">1693</span></span> |
+
+Remaining: **$<span id="sb-code-rem">507</span> USD**
+<span class="tok-v">::var-hide</span>{remaining=${budget - sum(expenses.spent)}} <span class="tok-out">→ <span id="sb-code-rem2">507</span></span></pre>
         </div>
-        <figcaption>
-          <b data-i18n="bento.mobile.title">Mac, Windows &amp; Android</b>
-          <span data-i18n="bento.mobile.desc">One shared Kotlin Multiplatform engine across desktop and phone, synced straight through your own Google Drive.</span>
-        </figcaption>
+
+        <div class="sandbox-pane rendered-sheet">
+          <div class="pane-bar">
+            <span>Pretty View</span>
+            <span>Synced live</span>
+          </div>
+          <h3>November Budget</h3>
+          <table class="sheet-table">
+            <thead>
+              <tr><th>Item</th><th>Plan</th><th>Spent</th><th>Diff</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Rent</td><td>1150</td><td>1150</td><td>0</td></tr>
+              <tr><td>Food</td><td>420</td><td id="sb-tbl-food">378</td><td id="sb-tbl-food-diff">42</td></tr>
+              <tr><td>Live</td><td>120</td><td class="cell-warn">165</td><td>-45</td></tr>
+              <tr><td>Total</td><td>1690</td><td id="sb-tbl-total-spent">1693</td><td id="sb-tbl-total-diff">-3</td></tr>
+            </tbody>
+          </table>
+          <p class="sheet-summary"><span data-i18n="ch1.rem">Remaining:</span> <strong id="sb-out-rem">507 USD</strong></p>
+          <div class="mini-chart">
+            <div class="mini-chart-title" data-i18n="ch1.chart">Planned vs Spent ($)</div>
+            <svg viewBox="0 0 300 88" role="img" aria-label="Live Planned vs Spent bar chart">
+              <line x1="0" y1="72" x2="300" y2="72" stroke="currentColor" stroke-opacity="0.16" />
+              <!-- Rent -->
+              <rect x="26" y="18" width="24" height="54" rx="3" fill="#1985F6" />
+              <rect x="54" y="18" width="24" height="54" rx="3" fill="#FF8169" />
+              <text x="52" y="85" font-size="10" fill="currentColor" opacity="0.65" text-anchor="middle">Rent</text>
+              <!-- Food (live bar height updates on edit) -->
+              <rect x="122" y="52" width="24" height="20" rx="3" fill="#1985F6" />
+              <rect id="sb-bar-food-spent" x="150" y="54" width="24" height="18" rx="3" fill="#FF8169" />
+              <text x="148" y="85" font-size="10" fill="currentColor" opacity="0.65" text-anchor="middle">Food</text>
+              <!-- Live -->
+              <rect x="218" y="66" width="24" height="6" rx="3" fill="#1985F6" />
+              <rect x="246" y="64" width="24" height="8" rx="3" fill="#FF8169" />
+              <text x="244" y="85" font-size="10" fill="currentColor" opacity="0.65" text-anchor="middle">Live</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <figure class="media-frame" style="margin:0">
+        <video src="/assets/clips/split-live.mp4" poster="/assets/clips/split-live.jpg" muted loop playsinline preload="none" aria-label="Noteelus Split View updating calculated totals and bar charts as numbers change in Markdown."></video>
       </figure>
     </div>
-
-    <ul class="specs">
-      <li><b data-i18n="spec.1.title">1-click PDF &amp; PNG export</b><span data-i18n="spec.1.desc">Clean print-ready pages from any note</span></li>
-      <li><b data-i18n="spec.2.title">Daily local backups</b><span data-i18n="spec.2.desc">Automatic ZIP snapshots to your folder</span></li>
-      <li><b data-i18n="spec.3.title">Direct block editing</b><span data-i18n="spec.3.desc">Drag blocks, toggle checkboxes &amp; edit tables live</span></li>
-      <li><b data-i18n="spec.4.title">English &amp; Français</b><span data-i18n="spec.4.desc">Instant switch in Settings, zero restart</span></li>
-    </ul>
   </section>
 
-  <section class="weight">
+  <!-- CHAPTER 02: OBSIDIAN BLUEPRINT CARTOGRAPHY BAND -->
+  <section class="blueprint-band" id="ch-maps">
+    <div class="wrap">
+      <div class="chapter-head">
+        <div class="chapter-num" data-i18n="ch2.num">02 / OFFLINE CARTOGRAPHY</div>
+        <div>
+          <h2 class="chapter-title" data-i18n="ch2.title">Travel itineraries mapped right inside the note.</h2>
+          <p class="chapter-lede" data-i18n="ch2.lede">Embed a 3D dotted globe or a 2D architectural blueprint using a plain Markdown fence. Noteelus bundles Natural Earth coastlines and 7,467 cities, extracts GPS from photo EXIF metadata and frames camera views for crisp PDF export.</p>
+        </div>
+      </div>
+
+      <div class="map-controls">
+        <div class="seg-group" role="tablist" aria-label="Map display mode">
+          <button type="button" role="tab" data-map-mode="motion" aria-selected="true" data-i18n="ch2.m.motion">Motion</button>
+          <button type="button" role="tab" data-map-mode="3d" aria-selected="false" data-i18n="ch2.m.3d">3D Dotted Globe</button>
+          <button type="button" role="tab" data-map-mode="2d" aria-selected="false" data-i18n="ch2.m.2d">2D Blueprint</button>
+        </div>
+        <span class="coord-strip">48°51'N 2°21'E · 35°40'N 139°41'E · NATURAL EARTH 50M</span>
+      </div>
+
+      <div class="blueprint-stage">
+        <div data-map-view="motion">
+          <video src="/assets/clips/maps.mp4" poster="/assets/clips/maps.jpg" muted loop playsinline preload="none" aria-label="Animated transition from rotating 3D dotted globe of Japan to 2D architectural blueprint of Europe by rail."></video>
+        </div>
+        <div data-map-view="3d" hidden>
+          <img src="/assets/comp-map-3d.jpg" width="1400" height="860" loading="lazy" alt="3D dotted globe showing Paris, Tokyo, Hakone, Kyoto and Seoul with timeline.">
+        </div>
+        <div data-map-view="2d" hidden>
+          <img src="/assets/comp-map-2d.jpg" width="1400" height="860" loading="lazy" alt="2D architectural blueprint map in Dark Ink showing Paris, Zurich, Milan, Rome and Barcelona.">
+        </div>
+      </div>
+
+      <div class="map-facts">
+        <div><b data-i18n="ch2.f1.t">Zero External API</b><span data-i18n="ch2.f1.d">100% offline vector atlas bundled inside the app, including cut-paper continent shadows.</span></div>
+        <div><b data-i18n="ch2.f2.t">Photo EXIF Parsing</b><span data-i18n="ch2.f2.d">Drop trip photos to automatically detect coordinates and shooting dates on your device.</span></div>
+        <div><b data-i18n="ch2.f3.t">Persistent Camera</b><span data-i18n="ch2.f3.d">Pan, zoom and save the exact globe angle directly into the Markdown header.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 03: SPACES & UNIFIED MEDIA -->
+  <section class="chapter" id="ch-spaces">
+    <div class="wrap">
+      <div class="chapter-head">
+        <div class="chapter-num" data-i18n="ch3.num">03 / SPACES &amp; MEDIA</div>
+        <div>
+          <h2 class="chapter-title" data-i18n="ch3.title">Separate contexts. One unified library.</h2>
+          <p class="chapter-lede" data-i18n="ch3.lede">Group containers and folders into distinct Spaces — Personal, Work, Travel — each with its own accent palette and optional Google Drive account. Below, manage every image, GIF, video, audio memo and PDF from one gallery.</p>
+        </div>
+      </div>
+
+      <div class="split-asymmetric">
+        <div>
+          <p style="margin:0;color:var(--muted);font-size:15.5px;line-height:1.65">Swipe horizontally on the sidebar or press Space shortcuts to hop between life domains without mixing work docs and travel plans.</p>
+          <div class="space-chips">
+            <div class="space-chip"><span class="space-chip-left"><i class="dot" style="background:#FF876F"></i> 1 · Personal</span><small>Coral · Local</small></div>
+            <div class="space-chip"><span class="space-chip-left"><i class="dot" style="background:#5A90CC"></i> 2 · Work</span><small>Blue · pro@studio.io</small></div>
+            <div class="space-chip"><span class="space-chip-left"><i class="dot" style="background:#A594F0"></i> 3 · Travel</span><small>Violet · Offline Maps</small></div>
+          </div>
+        </div>
+        <div class="media-frame">
+          <video src="/assets/clips/spaces.mp4" poster="/assets/clips/spaces.jpg" muted loop playsinline preload="none" aria-label="Switching across Personal, Work and Travel Spaces in Noteelus."></video>
+        </div>
+      </div>
+
+      <div class="gallery-card">
+        <img src="/assets/comp-files-gallery.jpg" width="1400" height="950" loading="lazy" alt="Noteelus Unified Files Gallery showing images, GIF, video, voice memo and PDF attachments.">
+        <div>
+          <h3 data-i18n="ch3.g.title">Unified Files Gallery</h3>
+          <p data-i18n="ch3.g.desc">Filter attachments by type, trace back which notes reference each file, and insert existing media into new notes without duplicating bytes on disk.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 04: ZERO-KNOWLEDGE VAULTS & LOCAL-FIRST -->
+  <section class="chapter" id="ch-security">
+    <div class="wrap">
+      <div class="chapter-head">
+        <div class="chapter-num" data-i18n="ch4.num">04 / LOCAL-FIRST SECURITY</div>
+        <div>
+          <h2 class="chapter-title" data-i18n="ch4.title">Private by architecture, sealed at rest.</h2>
+          <p class="chapter-lede" data-i18n="ch4.lede">Noteelus runs without user accounts or central servers. When you need extra protection for sensitive folders, container encryption seals titles, text and files before storage or sync.</p>
+        </div>
+      </div>
+
+      <div class="vault-grid">
+        <div class="media-frame">
+          <img src="/assets/comp-vault.jpg" width="1400" height="920" loading="lazy" alt="Locked Private Vault container and password prompt inside Noteelus Dark Graphite.">
+        </div>
+        <div class="vault-layers">
+          <div class="layer-card">
+            <span class="tag" data-i18n="ch4.l1.t">LAYER 01 · ON YOUR DEVICE</span>
+            <h3 data-i18n="ch4.l1.h">Plain SQLite &amp; open exports</h3>
+            <p data-i18n="ch4.l1.p">Everything writes locally first. Export any note as .md, .png or .pdf, or export an entire Space as .zip anytime.</p>
+          </div>
+          <div class="layer-card">
+            <span class="tag" data-i18n="ch4.l2.t">LAYER 02 · SEALED CONTAINERS</span>
+            <h3 data-i18n="ch4.l2.h">Authenticated client-side vault</h3>
+            <p data-i18n="ch4.l2.p">Per-container password plus a one-time recovery key. Locked containers show only their name and a padlock.</p>
+          </div>
+          <div class="layer-card">
+            <span class="tag" data-i18n="ch4.l3.t">LAYER 03 · OPTIONAL SYNC</span>
+            <h3 data-i18n="ch4.l3.h">Direct Google Drive (drive.file)</h3>
+            <p data-i18n="ch4.l3.p">Uses only the non-sensitive drive.file scope — Noteelus touches solely the folder it creates, directly between your device and Google.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 05: THEMES & MULTI-DEVICE + CAPABILITY INDEX -->
+  <section class="chapter">
+    <div class="wrap">
+      <div class="chapter-head">
+        <div class="chapter-num" data-i18n="ch5.num">05 / CRAFT &amp; PLATFORMS</div>
+        <div>
+          <h2 class="chapter-title" data-i18n="ch5.title">Four themes. Desktop and pocket.</h2>
+          <p class="chapter-lede" data-i18n="ch5.lede">One shared Kotlin Multiplatform engine delivers identical rendering across macOS, Windows and Android — with iPhone and iPad on the way.</p>
+        </div>
+      </div>
+
+      <div class="themes-duo">
+        <figure class="showcase-card" style="margin:0">
+          <img src="/assets/comp-themes.jpg" width="1400" height="933" loading="lazy" alt="Noteelus rendered in Light, Graphite, Ink and Moka themes.">
+          <figcaption><b data-i18n="ch5.t.title">Light + Graphite, Ink &amp; Moka</b><span data-i18n="ch5.t.desc">Calibrated contrast across four themes and five Space accent swatches.</span></figcaption>
+        </figure>
+        <figure class="showcase-card phone-card" style="margin:0">
+          <img src="/assets/comp-mobile.jpg" width="840" height="1540" loading="lazy" alt="Noteelus running on smartphone with Lisbon itinerary and bottom reading bar.">
+          <figcaption><b data-i18n="ch5.m.title">Android &amp; Desktop Sync</b><span data-i18n="ch5.m.desc">Touch-tuned reading bar on phones paired with multi-pane split editing on desktop.</span></figcaption>
+        </figure>
+      </div>
+
+      <div class="index-grid" style="margin-top:40px">
+        <div class="index-cell"><b data-i18n="idx.1.t">Print-Ready PDF &amp; PNG</b><p data-i18n="idx.1.d">Export clean Light-paper plates of any note, including tables, charts and maps.</p></div>
+        <div class="index-cell"><b data-i18n="idx.2.t">Daily Local ZIP Backups</b><p data-i18n="idx.2.d">Schedule automatic snapshots to any local folder or external drive.</p></div>
+        <div class="index-cell"><b data-i18n="idx.3.t">Direct Pane Editing</b><p data-i18n="idx.3.d">Drag block handles, toggle checkboxes and edit table cells directly in Pretty view.</p></div>
+        <div class="index-cell"><b data-i18n="idx.4.t">Cross-Note Variables</b><p data-i18n="idx.4.d">Reference live $var totals from one note cleanly inside an overview note.</p></div>
+        <div class="index-cell"><b data-i18n="idx.5.t">English &amp; Français</b><p data-i18n="idx.5.d">Switch the entire workspace language instantly in Settings without restarting.</p></div>
+        <div class="index-cell"><b data-i18n="idx.6.t">Zero Lock-In</b><p data-i18n="idx.6.d">Standard Markdown files and attachments leave cleanly whenever you ask.</p></div>
+      </div>
+
+      <div class="qa-grid" style="margin-top:40px" id="questions">
+        <div class="qa-card"><h3 data-i18n="qa.1.q">Does Noteelus require an account or subscription?</h3><p data-i18n="qa.1.a">No. Noteelus is free, has no login wall and connects to zero Noteelus servers.</p></div>
+        <div class="qa-card"><h3 data-i18n="qa.2.q">What can Google Drive sync access?</h3><p data-i18n="qa.2.a">Only the dedicated Noteelus folder it creates, thanks to Google's non-sensitive drive.file permission.</p></div>
+        <div class="qa-card"><h3 data-i18n="qa.3.q">What happens if I forget a Vault password?</h3><p data-i18n="qa.3.a">Use the one-time recovery key generated when sealing the container. Nobody else — including the developer — can decrypt it.</p></div>
+        <div class="qa-card"><h3 data-i18n="qa.4.q">Why are beta installers unsigned?</h3><p data-i18n="qa.4.a">During independent beta, macOS Gatekeeper and Windows SmartScreen may show a prompt. Our Download page walks through opening them in two clicks.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing-band">
+    <div class="wrap">
+      <h2 data-i18n="close.title">Ready when your notes matter.</h2>
+      <p data-i18n="close.sub">Free local-first builds for macOS, Windows and Android.</p>
+      <a class="btn coral" href="/download/" data-i18n="close.cta">Go to Downloads</a>
+    </div>
+  </section>
+
+  <footer class="wrap colophon">
     <div>
-      <h2 data-i18n="weight.title">Local-first. Never locked in.</h2>
-      <p class="lede" data-i18n="weight.lede">Your notes live in standard SQLite &amp; plain Markdown syntax on your own hardware — never trapped behind a subscription or cloud vendor.</p>
-      <p class="note" data-i18n="weight.note">Zero Noteelus servers. Zero accounts. Works offline forever.</p>
-    </div>
-    <ul class="pillars">
-      <li><span class="n" data-i18n="weight.p1.name">Noteelus Servers</span><span class="track"><span class="fill" style="--w:4%"></span></span><span class="val" data-i18n="weight.p1.val">0</span></li>
-      <li><span class="n" data-i18n="weight.p2.name">Trackers &amp; Analytics</span><span class="track"><span class="fill" style="--w:4%"></span></span><span class="val" data-i18n="weight.p2.val">0</span></li>
-      <li><span class="n" data-i18n="weight.p3.name">Offline Features</span><span class="track"><span class="fill blue" style="--w:100%"></span></span><span class="val" data-i18n="weight.p3.val">100%</span></li>
-      <li><span class="n" data-i18n="weight.p4.name">Export Formats</span><span class="track"><span class="fill" style="--w:84%"></span></span><span class="val" data-i18n="weight.p4.val">MD · ZIP · PDF · PNG</span></li>
-    </ul>
-  </section>
-
-  <section class="duo">
-    <div>
-      <h2 data-i18n="duo.1.title">Plain text, forever portable</h2>
-      <p data-i18n="duo.1.p">Every note exports cleanly as standard Markdown (.md), folder archives (.zip), images or PDFs. Even if you move away years from now, every word stays yours.</p>
-    </div>
-    <div>
-      <h2 data-i18n="duo.2.title">Private by design</h2>
-      <p data-i18n="duo.2.p">No Noteelus account, no telemetry, no crash upload. Optional Google Drive sync speaks directly from your device to your own Drive using only the non-sensitive drive.file scope.</p>
-      <p><a href="/privacy.html" data-i18n="duo.2.link">Read the Privacy Policy</a></p>
-    </div>
-  </section>
-
-  <section class="story" id="why">
-    <div class="letter">
-      <h2 data-i18n="story.title">Why Noteelus</h2>
-      <p data-i18n="story.p1">I wanted one fast, quiet place for everything I write — travel itineraries with real maps, household budgets with working formulas, project specs and private notes — without paying a monthly rent for my own thoughts.</p>
-      <p data-i18n="story.p2">Most Markdown apps force you to choose between fragile plugins, cloud lock-in, or mobile apps that feel like afterthoughts. So I built Noteelus from scratch in Kotlin Multiplatform: one codebase running natively on Mac, Windows, Android and soon iOS.</p>
-      <p data-i18n="story.p3">Nothing depends on a server of mine. Your vault stays sealed with your keys, your backups stay in your folders, and if you connect Google Drive, data travels strictly between your devices and your Drive.</p>
-      <p class="sign">Mathieu (<a href="https://github.com/MattAzerty">MattAzerty</a>)</p>
-      <div class="beta-box" data-i18n-html="story.beta"><b>In active beta.</b> Found a bug or have an idea? <a href="https://github.com/noteelus/noteelus.github.io/issues" target="_blank" rel="noopener">Open an issue on GitHub</a> or email <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>.</div>
-    </div>
-
-    <div class="faq" id="questions">
-      <h2 data-i18n="faq.title">Questions</h2>
-      <details>
-        <summary data-i18n="faq.1.q">Is Noteelus free, and does it require an account?</summary>
-        <p data-i18n="faq.1.a">Yes, Noteelus is completely free and has no Noteelus account at all. Open it and start writing immediately — everything stays locally on your device.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.2.q">How does Google Drive sync work?</summary>
-        <p data-i18n="faq.2.a">Sync is optional. If you connect your Google account, Noteelus requests only the non-sensitive drive.file permission, meaning it can see and sync only the "Noteelus" folder it created — never the rest of your Google Drive. You can bind separate Google accounts to different Spaces.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.3.q">How secure are Encrypted Containers?</summary>
-        <p data-i18n="faq.3.a">Each encrypted container uses strong client-side authenticated encryption with its own password and a one-time recovery key. Note titles, bodies and attachments stay encrypted locally when locked and inside Google Drive. If you lose both the password and recovery key, nobody — including the developer — can recover those notes.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.4.q">Which platforms are supported?</summary>
-        <p data-i18n="faq.4.a">macOS (Apple Silicon .pkg), Windows (64-bit .exe installer) and Android (.apk). An iPhone &amp; iPad build shares the same core and is coming next.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.5.q">Why do macOS or Windows show a security prompt during beta?</summary>
-        <p data-i18n="faq.5.a">While Noteelus is in independent beta, installers are not yet notarized through paid Apple/Microsoft developer certificates. Our Download page includes clear two-step instructions for macOS Gatekeeper and Windows SmartScreen.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.6.q">Can I export all my notes anytime?</summary>
-        <p data-i18n="faq.6.a">Yes. Export any note as .md, .png or .pdf, export any Space or folder as a .zip archive, or enable daily automatic backups to a local folder of your choice.</p>
-      </details>
-    </div>
-  </section>
-
-  <section class="pitch sky-card">
-    <h2 data-i18n="cta.title">Your notes belong to you.</h2>
-    <p data-i18n="cta.sub">Free for Mac, Windows and Android. Zero tracking, offline-first.</p>
-    <div class="actions">
-      <a class="button" href="/download/" data-i18n="hero.cta">Download Noteelus</a>
-      <a class="text-link" href="https://github.com/noteelus/noteelus.github.io" data-i18n="hero.gh">View on GitHub</a>
-    </div>
-    <p class="fine" data-i18n="cta.fine">macOS Apple Silicon · Windows 10/11 · Android 8+</p>
-  </section>
-
-  <footer class="end">
-    <div class="foot-brand">
-      <a class="foot-home" href="/" aria-label="Noteelus home">
-        <img src="/assets/icon-64.png" width="28" height="28" alt="">
-        <span class="wm" role="img" aria-label="Noteelus"></span>
+      <a class="brand-lockup" href="/">
+        <img src="/assets/icon-64.png" width="26" height="26" alt="">
+        <span>Noteelus</span>
       </a>
-      <p data-i18n="foot.desc">Local-first notes with live formulas, maps &amp; vaults.</p>
+      <p class="colophon-note">Plain-text Markdown notes with live formulas, offline cartography &amp; encrypted vaults. Built in Kotlin Multiplatform.</p>
     </div>
     <div>
-      <p class="foot-h" data-i18n="foot.col1">Noteelus</p>
+      <h4>Product</h4>
       <a href="/download/" data-i18n="nav.download">Download</a>
-      <a href="/release-notes/" data-i18n="nav.releases">Release Notes</a>
-      <a href="#questions" data-i18n="nav.questions">Questions</a>
+      <a href="/release-notes/" data-i18n="nav.releases">Releases</a>
+      <a href="#ch-syntax" data-i18n="nav.syntax">Syntax</a>
     </div>
     <div>
-      <p class="foot-h" data-i18n="foot.col2">Project</p>
-      <a href="https://github.com/noteelus/noteelus.github.io/releases" data-i18n="foot.releases">GitHub Releases</a>
-      <a href="/privacy.html" data-i18n="foot.privacy">Privacy Policy</a>
-      <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
-      <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Open-Source Notices</a>
+      <h4>Legal &amp; Source</h4>
+      <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms of Use</a>
+      <a href="/THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
     </div>
     <div>
-      <p class="foot-h" data-i18n="foot.col3">Contact</p>
-      <a href="https://github.com/noteelus/noteelus.github.io/issues" data-i18n="foot.issue">Report a bug</a>
+      <h4>Support</h4>
+      <a href="https://github.com/Noteelus/noteelus.github.io/issues">Report a bug</a>
       <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
     </div>
-    <p class="fine">© 2026 Noteelus · MattAzerty</p>
+    <p class="colophon-copy">© 2026 Noteelus · Independent software by MattAzerty.</p>
   </footer>
 </main>
 
-<script src="/assets/i18n.js?v=1"></script>
-<script src="/assets/site.js?v=1"></script>
+<script src="/assets/i18n.js?v=2"></script>
+<script src="/assets/site.js?v=2"></script>
 </body>
 </html>
