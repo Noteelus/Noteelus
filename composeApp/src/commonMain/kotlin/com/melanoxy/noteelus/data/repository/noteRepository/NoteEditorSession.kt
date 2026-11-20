@@ -821,10 +821,10 @@ class NoteEditorSession(
         val folders = folderDao.getAllFoldersFlow().first()
         val matchingSpace = folders.firstOrNull {
             it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) &&
-                (activeSpaceId == null || it.spaceId == activeSpaceId)
+                (activeSpaceId == null || (it.containerId == null && it.spaceId == activeSpaceId))
         }
         return matchingSpace?.id
-            ?: folders.firstOrNull { it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) }?.id
+            ?: (if (activeSpaceId == null) folders.firstOrNull { it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) }?.id else null)
             ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME, spaceId = activeSpaceId))
     }
 

@@ -1076,22 +1076,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun createNewNoteInCurrentFolder() {
-
-        val place = editorStateFlow.value.place
-
-        if (place != null) {
-
-            viewModelScope.launch {
+        viewModelScope.launch {
+            val place = editorStateFlow.value.place
+                ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+            if (place != null) {
                 noteRepository.createNewNote(place)
+            } else {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
             }
-
-        } else {
-
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
-
         }
-
-
     }
 
 

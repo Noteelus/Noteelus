@@ -19,9 +19,12 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.allNotes
 import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopActionBar
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -347,6 +350,81 @@ class SpacesExplorerTest {
             }
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun switchingSpaceThenClickingNewNoteCreatesNoteInTargetSpace(): Unit = runBlocking {
+        val s1 = repository.ensureDefaultSpace("Personnel").id
+        val f1Id = repository.createFolder(FolderEntity(name = "Perso"))
+        val n1Id = repository.createNote(NotePlace.Folder(f1Id), "Note S1", "contenu s1", "u-s1-1")
+        val c1Id = repository.createContainer("Box S1", ContainerColor.Coral)
+        val c1 = repository.getAllContainersFlow().first().single { it.id == c1Id }
+
+        val s2Empty = repository.createSpace("Vide", AccentColor.Green)
+        val s3WithFolder = repository.createSpace("Travail", AccentColor.Blue)
+        repository.selectSpace(s3WithFolder)
+        val f3Id = repository.createFolder(FolderEntity(name = "Roadmap"))
+        val s5ContainerOnly = repository.createSpace("Projet", AccentColor.Coral)
+        repository.selectSpace(s5ContainerOnly)
+        val c5Id = repository.createContainer("Box S5", ContainerColor.Blue)
+        repository.selectSpace(s1)
+        repository.noteEditorSession.openNote(n1Id)
+        app.waitUntil("Note S1 open in Space 1") {
+            repository.noteEditorSession.editorStateFlow.value.noteId == n1Id
+        }
+
+        // Highlight Space 1's container while Note S1 is open, switch to empty Space 2, then immediately click CreateNewNote
+        app.ui {
+            viewModel.onActionClick(
+                ActionBarAction.ExplorerHighlightChanged(
+                    ContainerElement(id = c1.id, name = c1.name, children = emptyList(), containerEntity = c1),
+                ),
+            )
+            viewModel.onActionClick(ActionBarAction.SelectSpace(s2Empty))
+            viewModel.onActionClick(ActionBarAction.CreateNewNote)
+        }
+        app.waitUntil("new note created in empty Space 2") {
+            val s2Branch = repository.getSpacesTreeFlow().first().spaces.first { it.space.id == s2Empty }
+            s2Branch.tree.allNotes().size == 1 && repository.noteEditorSession.editorStateFlow.value.noteId == s2Branch.tree.allNotes().single().id
+        }
+        val s1Branch = repository.getSpacesTreeFlow().first().spaces.first { it.space.id == s1 }
+        assertEquals(listOf(n1Id), s1Branch.tree.allNotes().map { it.id }, "Space 1 must not receive Space 2's new note")
+
+        // Switch to Space 3 (has Roadmap folder, no open note yet) and click CreateNewNote -> lands in Roadmap
+        app.ui {
+            viewModel.onActionClick(ActionBarAction.SelectSpace(s3WithFolder))
+            viewModel.onActionClick(ActionBarAction.CreateNewNote)
+        }
+        app.waitUntil("new note created in Space 3's Roadmap folder") {
+            val s3Branch = repository.getSpacesTreeFlow().first().spaces.first { it.space.id == s3WithFolder }
+            s3Branch.tree.allNotes().singleOrNull()?.folderId == f3Id &&
+                repository.noteEditorSession.editorStateFlow.value.noteId == s3Branch.tree.allNotes().single().id
+        }
+
+        // Switch to Space 5 (plain container only, no folders) and click CreateNewNote -> lands in Box S5
+        app.ui {
+            viewModel.onActionClick(ActionBarAction.SelectSpace(s5ContainerOnly))
+            viewModel.onActionClick(ActionBarAction.CreateNewNote)
+        }
+        app.waitUntil("new note created in Space 5's plain container") {
+            val s5Branch = repository.getSpacesTreeFlow().first().spaces.first { it.space.id == s5ContainerOnly }
+            s5Branch.tree.allNotes().singleOrNull()?.containerId == c5Id &&
+                repository.noteEditorSession.editorStateFlow.value.noteId == s5Branch.tree.allNotes().single().id
+        }
+
+        // Switch to a brand new empty Space 4 and click the tab bar '+' button -> creates note inside Space 4
+        val s4Empty = repository.createSpace("Perso 2", AccentColor.Violet)
+        app.ui { viewModel.onActionClick(ActionBarAction.SelectSpace(s4Empty)) }
+        app.waitUntil("Space 4 active") { repository.activeSpaceIdFlow.value == s4Empty }
+        app.ui {
+            app.editorViewModel.editorUiState.noteeTabUiState.onAdditionalTabAction(
+                com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction.OnNewNoteClicked,
+            )
+        }
+        app.waitUntil("tab '+' creates note inside Space 4") {
+            val s4Branch = repository.getSpacesTreeFlow().first().spaces.first { it.space.id == s4Empty }
+            s4Branch.tree.allNotes().size == 1 && repository.noteEditorSession.editorStateFlow.value.noteId == s4Branch.tree.allNotes().single().id
         }
     }
 }

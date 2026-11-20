@@ -156,6 +156,9 @@ interface NoteRepository {
     fun provideEditorThemeForNote(): CodeTheme
     suspend fun createNewNote(folderId: Long):Long
     suspend fun createNewNote(place: NotePlace): Long
+    // Resolves a default writable place (first plain folder, else first plain container, else a
+    // newly created "Notes" folder) inside the active Space when no note or folder is selected yet.
+    suspend fun defaultNotePlaceInActiveSpace(createFolderIfEmpty: Boolean = true): NotePlace? = null
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
     suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean
     // The encrypted containers a zip holds, each back as a locked container (lot K6); one outcome each

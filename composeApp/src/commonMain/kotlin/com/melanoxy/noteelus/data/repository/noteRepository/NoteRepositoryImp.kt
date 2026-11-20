@@ -149,9 +149,13 @@ class NoteRepositoryImp(
     override suspend fun selectSpace(spaceId: Long, reopenLastNote: Boolean) {
         val dao = spaceDao ?: return
         val target = dao.spaceById(spaceId) ?: return
+        val incomingNoteId = target.lastOpenNoteId?.takeIf { noteId ->
+            val noteSpace = spaceOfNote(noteId)
+            noteSpace == null || noteSpace == spaceId
+        }
         noteEditorSession.switchSpace(
             targetSpaceId = spaceId,
-            incomingNoteId = target.lastOpenNoteId,
+            incomingNoteId = incomingNoteId,
             reopenIncoming = reopenLastNote,
         ) { outgoingSpaceId, outgoingNoteId ->
             if (outgoingSpaceId != null) dao.setLastOpenNoteId(outgoingSpaceId, outgoingNoteId)
@@ -687,6 +691,28 @@ class NoteRepositoryImp(
 
     override suspend fun createNewNote(place: NotePlace): Long {
         return noteEditorSession.createNewNote(place)
+    }
+
+    override suspend fun defaultNotePlaceInActiveSpace(createFolderIfEmpty: Boolean): NotePlace? {
+        val spaceId = activeSpaceIdMutableStateFlow.value ?: resolvedLiveSpaceId()
+        if (spaceId != null) {
+            firstPlainFolderInSpace(spaceId, createIfMissing = false)?.let { return NotePlace.Folder(it) }
+            val plainContainer = containerDao.getAllContainersFlow().first()
+                .firstOrNull { it.spaceId == spaceId && !it.isEncrypted }
+            if (plainContainer != null) return NotePlace.Container(plainContainer.id)
+            if (!createFolderIfEmpty) return null
+            val createdFolderId = firstPlainFolderInSpace(spaceId, createIfMissing = true) ?: return null
+            return NotePlace.Folder(createdFolderId)
+        }
+        val containers = containerDao.getAllContainersFlow().first()
+        val encryptedIds = containers.filter { it.isEncrypted }.mapTo(HashSet()) { it.id }
+        val plainFolder = folderDao.getAllFoldersFlow().first()
+            .firstOrNull { it.sealedHead == null && (it.containerId == null || it.containerId !in encryptedIds) }
+        if (plainFolder != null) return NotePlace.Folder(plainFolder.id)
+        val plainContainer = containers.firstOrNull { !it.isEncrypted }
+        if (plainContainer != null) return NotePlace.Container(plainContainer.id)
+        if (!createFolderIfEmpty) return null
+        return NotePlace.Folder(folderDao.insertLast(FolderEntity(name = "Notes", spaceId = null)))
     }
 
     // Title to text. Through the session, so the inserts wait for the open note's save. false
