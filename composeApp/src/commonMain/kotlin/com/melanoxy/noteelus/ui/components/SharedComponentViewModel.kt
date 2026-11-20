@@ -137,6 +137,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -293,8 +294,17 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         isSettingsOpenMutableStateFlow.value = false
     }
 
+    private var spaceSwitchJob: Job? = null
+
     init {
         viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+        // Switching to another Space clears any stale explorer highlight/selection from the old Space
+        viewModelScope.launch {
+            noteRepository.activeSpaceIdFlow.drop(1).collect {
+                explorerElementSelectedMutableStateFlow.value = null
+                explorerSelectionMutableStateFlow.value = emptySet()
+            }
+        }
         // Réglages' auto backup: while it is on, a backup whenever one is due, looked at each hour.
         // A failed backup is tried again at the next look; it never stops the app
         viewModelScope.launch {
@@ -593,20 +603,28 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
             ActionBarAction.CreateNewNote -> {
-
-                // A container highlighted in the explorer takes the note; otherwise the open note's place
-                val place = (explorerElementSelectedStateFlow.value as? ContainerElement)?.notePlace
-                    ?: noteEditorSession.editorStateFlow.value.place
-
-                if (place != null) {
-                    viewModelScope.launch {
-                        noteRepository.createNewNote(place)
+                viewModelScope.launch {
+                    spaceSwitchJob?.join()
+                    // A container or folder highlighted in the explorer takes the note; otherwise the
+                    // open note's place, or the active Space's default folder/container (creating a
+                    // "Notes" folder if the Space is still empty).
+                    val selected = explorerElementSelectedStateFlow.value
+                    val selectedPlace = when (selected) {
+                        is ContainerElement -> selected.notePlace.takeUnless { selected.isLocked }
+                        is FolderElement -> selected.notePlace
+                        is NoteElement -> selected.notePlace
+                        null -> null
                     }
-                    closeDrawer()
-                } else {
+                    val place = selectedPlace
+                        ?: noteEditorSession.editorStateFlow.value.place
+                        ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
 
-                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
-
+                    if (place != null) {
+                        noteRepository.createNewNote(place)
+                        closeDrawer()
+                    } else {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+                    }
                 }
             }
             is ActionBarAction.CreateNewNoteIn -> {
@@ -829,9 +847,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
 
             // ---- SPACES ----
-            is ActionBarAction.SelectSpace -> viewModelScope.launch {
-                val reopen = userPreferencesRepository.userPreferencesFlow.first().reopenLastNoteAtLaunch
-                noteRepository.selectSpace(actionBarAction.spaceId, reopenLastNote = reopen)
+            is ActionBarAction.SelectSpace -> {
+                explorerElementSelectedMutableStateFlow.value = null
+                explorerSelectionMutableStateFlow.value = emptySet()
+                spaceSwitchJob = viewModelScope.launch {
+                    val reopen = userPreferencesRepository.userPreferencesFlow.first().reopenLastNoteAtLaunch
+                    noteRepository.selectSpace(actionBarAction.spaceId, reopenLastNote = reopen)
+                }
             }
             is ActionBarAction.SelectSpaceAndOpenNote -> viewModelScope.launch {
                 noteRepository.openNoteAcrossSpaces(actionBarAction.noteId, withItsCaret = actionBarAction.withItsCaret)
