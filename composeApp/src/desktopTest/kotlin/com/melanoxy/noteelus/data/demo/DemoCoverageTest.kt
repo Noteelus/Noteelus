@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.demo
 import com.melanoxy.noteelus.notee.NOTEE_FIELD_MODES
 import com.melanoxy.noteelus.notee.NOTEE_FIELD_TYPES
 import com.melanoxy.noteelus.notee.NOTEE_GRAPH_FENCES
+import com.melanoxy.noteelus.notee.NOTEE_MAP_FENCES
 import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeCalloutType
@@ -199,6 +200,9 @@ class DemoCoverageTest {
                                 if (formula.startsWith("[") && Regex("""[\p{L}_]""").containsMatchIn(formula.replace(Regex("\"[^\"]*\""), ""))) seen.kinds += "graph fed by fields"
                             }
                         }
+                        block.language in NOTEE_MAP_FENCES -> {
+                            seen.kinds += "fence ${block.language}"
+                        }
                         block.language == "api" -> seen.kinds += "api"
                         block.language.isNotEmpty() -> seen.kinds += "code block"
                         else -> {}
@@ -224,6 +228,7 @@ class DemoCoverageTest {
         addAll(listOf("section", "section open at first"))
         NOTEE_GRAPH_FENCES.forEach { add("fence $it") }
         addAll(listOf("graph fed by a table", "graph fed by fields", "graph height", "graph colours"))
+        NOTEE_MAP_FENCES.filter { it != "map" }.forEach { add("fence $it") }
         add("api")
         NOTEE_FIELD_TYPES.forEach { add("field $it") }
         NOTEE_FIELD_MODES.forEach { add("field mode $it") }

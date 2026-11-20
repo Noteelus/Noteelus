@@ -20,6 +20,15 @@ Quatre jours dans le quartier de l'$quartier, ${if(billets, "billets en poche", 
 
 En bleu le jour chargé, en vert le musée réservé, en rouge l'heure à ne pas rater.
 
+## L'itinéraire
+
+```map-2d Escapade au Portugal {height=340 color=orange}
+- Paris | 48.8566, 2.3522 | FR | 2027-03-12 | flight | Vol matinal vers Lisbonne
+- Lisbonne | 38.7223, -9.1393 | PT | 2027-03-12 | land | Alfama, Belém et le tram 28 | ![Lisbonne au coucher du soleil](49920eb6-6357-4d78-baa9-cfd32945879a.png) ![Le tram 28](60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png)
+- Sintra | 38.7979, -9.3906 | PT | 2027-03-14 | land | Palais de Pena et jardins de la Regaleira
+- Cascais | 38.6979, -9.4215 | PT | 2027-03-15 | land | Front de mer avant le retour
+```
+
 ## La météo sur place
 
 ```api lisbonne
