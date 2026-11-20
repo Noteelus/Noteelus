@@ -414,6 +414,33 @@ class PaneEnterRulesTest {
         undoTo("Avant\n\nDernier.\n", times = 2)
     }
 
+    // Enter at the start of a title or an item moves the whole line down, the caret staying at its
+    // start, and Backspace there brings it back up
+    @Test
+    fun enterAtTheStartOfATitleOrAnItemMovesTheWholeLineDown() = runBlocking {
+        val text = "Notes et ses photos, ou touchez + Étape.\n\n## L'itinéraire complet\n\n- un\n- deux\n"
+        val title = "L'itinéraire complet"
+        launch(text, mode = LayoutMode.Rendered, width = 900, height = 1000, drawn = "deux")
+        anchor = "Notes et ses photos, ou touchez + Étape."
+        until({ "'$title' is drawn" }) { boundsOf(title) != null }
+        val bounds = boundsOf(title)!!
+        scene!!.clickAt(bounds.left + 1, bounds.top + 6)
+        until({ "the caret is at 0 of '$title'" }) { field == title && scene!!.focusedFieldSelection == TextRange(0) }
+        lastBelow = below()
+
+        enter("Title Enter 1", "Notes et ses photos, ou touchez + Étape.\n\n\n## L'itinéraire complet\n\n- un\n- deux\n", title, caret = 0, goesDown = true)
+        enter("Title Enter 2", "Notes et ses photos, ou touchez + Étape.\n\n\n\n## L'itinéraire complet\n\n- un\n- deux\n", title, caret = 0, goesDown = true)
+        key("Title Backspace 1", "Notes et ses photos, ou touchez + Étape.\n\n\n## L'itinéraire complet\n\n- un\n- deux\n", title, caret = 0) { scene!!.pressKey(Key.Backspace) }
+        key("Title Backspace 2", text, title, caret = 0) { scene!!.pressKey(Key.Backspace) }
+
+        val itemBounds = boundsOf("deux")!!
+        scene!!.clickAt(itemBounds.left + 1, itemBounds.top + 6)
+        until({ "the caret is at 0 of 'deux'" }) { field == "deux" && scene!!.focusedFieldSelection == TextRange(0) }
+        lastBelow = below()
+        enter("Item Enter 1", "Notes et ses photos, ou touchez + Étape.\n\n## L'itinéraire complet\n\n- un\n- \n- deux\n", "deux", caret = 0, goesDown = true)
+        key("Item Backspace", text, "deux", caret = 0) { scene!!.pressKey(Key.Backspace) }
+    }
+
     // ---- EVERY CARET OF « LA VALISE » ----
 
     // Enter at every caret of every text of his note, beside the editor, in a window where the whole
@@ -462,12 +489,20 @@ class PaneEnterRulesTest {
                 when (typed) {
                     is TitleText, is ItemText -> {
                         val line = if (typed is TitleText) typed.line else (typed as ItemText).line
-                        val after = if (typed is TitleText) "\n\n" else "\n" + line.substringBefore("- ") + "- " + (if ("- [" in line) "[ ] " else "")
-                        val written = valise.replaceFirst("$line\n", "$line$after\n")
-                        val withZ = if (typed is TitleText) valise.replaceFirst("$line\n", "$line\n\nZ\n") else valise.replaceFirst("$line\n", "$line${after}Z\n")
+                        val mark = if (typed is TitleText) "" else line.substringBefore("- ") + "- " + (if ("- [" in line) "[ ] " else "")
+                        val after = if (typed is TitleText) "\n\n" else "\n$mark"
+                        val written = if (caret == 0) valise.replaceFirst("$line\n", "$mark\n$line\n") else valise.replaceFirst("$line\n", "$line$after\n")
+                        val expectedField = if (caret == 0) shown else ""
+                        val withZ = when {
+                            caret == 0 -> valise.replaceFirst("$line\n", "$mark\n${line.dropLast(shown.length)}Z$shown\n")
+                            typed is TitleText -> valise.replaceFirst("$line\n", "$line\n\nZ\n")
+                            else -> valise.replaceFirst("$line\n", "$line${after}Z\n")
+                        }
                         try {
                             until({ "$what: the source" }, timeoutMillis = 2_000) { app.editorText == written }
-                            until({ "$what: the new text has the caret" }, timeoutMillis = 2_000) { field == "" }
+                            until({ "$what: the text has the caret" }, timeoutMillis = 2_000) {
+                                built() == written && field == expectedField && scene!!.focusedFieldSelection == TextRange(0)
+                            }
                             scene!!.typeText("Z")
                             until({ "$what: Z" }, timeoutMillis = 2_000) { app.editorText == withZ }
                         } catch (e: AssertionError) {
