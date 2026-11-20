@@ -17,4 +17,10 @@ class AndroidDeviceSettings(context: Context) : DeviceSettings {
     override fun setInt(key: String, value: Int) {
         preferences.edit().putInt(key, value).apply()
     }
+
+    override fun float(key: String): Float? = if (preferences.contains(key)) preferences.getFloat(key, 0f) else null
+
+    override fun setFloat(key: String, value: Float) {
+        preferences.edit().putFloat(key, value).apply()
+    }
 }

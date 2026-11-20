@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -85,12 +86,17 @@ fun EditorStyle(
     fontFeatureSettings = pdfFontFeatures(),
 )
 
+// The rendered pane's line spacing, as a factor of the spacing it has by default (1.0 outside the pane)
+val LocalPaneLineSpacing = compositionLocalOf { EDITOR_LINE_SPACING_DEFAULT }
+
 @Composable
-fun NoteeStyle() = TextStyle(
+fun NoteeStyle(
+    lineSpacing: Float = LocalPaneLineSpacing.current,
+) = TextStyle(
     fontSize = DefaultTextSize,
     fontFamily =  NoteeFontFamily(),//FontFamily.Monospace,
     fontWeight = FontWeight.SemiBold,
-    lineHeight = DefaultTextSize * 1.2,
+    lineHeight = DefaultTextSize * 1.2 * lineSpacing,
     fontFeatureSettings = pdfFontFeatures(),
 )
 

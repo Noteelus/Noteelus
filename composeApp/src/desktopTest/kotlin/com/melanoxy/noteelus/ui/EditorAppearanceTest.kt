@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
+import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
@@ -167,19 +168,76 @@ class EditorAppearanceTest {
                 preferences.userPreferencesFlow.first().editorFont == EditorFont.Inter
             }
 
-            // Moving the slider stores a spacing within the range
-            val spacingSlider: (SemanticsNode) -> Boolean = { node ->
+            // Moving the editor line spacing slider stores an editor spacing within the range while leaving pretty view spacing at 1.0
+            val editorSpacingSlider: (SemanticsNode) -> Boolean = { node ->
                 node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.range == EDITOR_LINE_SPACING_RANGE &&
                     node.config.getOrNull(SemanticsActions.SetProgress) != null
             }
-            scene.scrollIntoView(spacingSlider)
-            scene.setProgress(spacingSlider, 1.5f)
-            app.waitUntil("line spacing is stored within range") {
+            scene.scrollIntoView(editorSpacingSlider)
+            scene.setProgress(editorSpacingSlider, 1.5f)
+            app.waitUntil("editor line spacing is stored within range") {
                 val spacing = preferences.userPreferencesFlow.first().editorLineSpacing
                 spacing in EDITOR_LINE_SPACING_RANGE && spacing != EDITOR_LINE_SPACING_DEFAULT
             }
-            val stored = preferences.userPreferencesFlow.first().editorLineSpacing
-            assertTrue(stored in EDITOR_LINE_SPACING_RANGE, "Stored spacing $stored must be within $EDITOR_LINE_SPACING_RANGE")
+            val storedEditor = preferences.userPreferencesFlow.first().editorLineSpacing
+            assertTrue(storedEditor in EDITOR_LINE_SPACING_RANGE, "Stored editor spacing $storedEditor must be within $EDITOR_LINE_SPACING_RANGE")
+            assertEquals(EDITOR_LINE_SPACING_DEFAULT, preferences.paneLineSpacingFlow.value)
+            app.settle()
+            scene.renderFrame()
+
+            // Moving the pretty view line spacing slider stores a pretty view spacing independently of the editor spacing
+            val prettySpacingSlider: (SemanticsNode) -> Boolean = { node ->
+                val info = node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+                info?.range == EDITOR_LINE_SPACING_RANGE &&
+                    info.current == EDITOR_LINE_SPACING_DEFAULT &&
+                    node.config.getOrNull(SemanticsActions.SetProgress) != null
+            }
+            scene.scrollIntoView(prettySpacingSlider)
+            scene.setProgress(prettySpacingSlider, 1.8f)
+            app.waitUntil("pretty view line spacing is stored within range") {
+                val spacing = preferences.paneLineSpacingFlow.value
+                spacing in EDITOR_LINE_SPACING_RANGE && spacing != EDITOR_LINE_SPACING_DEFAULT
+            }
+            assertEquals(storedEditor, preferences.userPreferencesFlow.first().editorLineSpacing)
+            assertTrue(preferences.paneLineSpacingFlow.value > 1.7f)
+        }
+    }
+
+    @Test
+    fun prettyViewLineSpacingScalesRenderedParagraphIndependentlyOfEditor() = runBlocking {
+        val text = "Première ligne\nDeuxième ligne\nTroisième ligne"
+        val (folder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText(text)
+        preferences.setEditorLineSpacing(1.0f)
+        preferences.setPaneLineSpacing(1.0f)
+
+        TestScene {
+            NoteeTheme {
+                CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+            }
+        }.use { scene ->
+            app.waitUntil("rendered paragraph is drawn") {
+                scene.texts.any { it.first.startsWith("Première ligne") }
+            }
+            val baseHeight = scene.texts.first { it.first.startsWith("Première ligne") }.second.height
+
+            // Changing editor line spacing does not alter pretty view paragraph height
+            preferences.setEditorLineSpacing(1.8f)
+            app.settle()
+            scene.renderFrame()
+            val afterEditorChangeHeight = scene.texts.first { it.first.startsWith("Première ligne") }.second.height
+            assertEquals(baseHeight, afterEditorChangeHeight)
+
+            // Changing pretty view line spacing scales the rendered paragraph height
+            preferences.setPaneLineSpacing(1.8f)
+            app.settle()
+            scene.renderFrame()
+            val afterPrettyChangeHeight = scene.texts.first { it.first.startsWith("Première ligne") }.second.height
+            assertTrue(
+                afterPrettyChangeHeight > baseHeight * 1.5f,
+                "Rendered paragraph height ($afterPrettyChangeHeight) should grow when pretty view line spacing increases from $baseHeight"
+            )
         }
     }
 }

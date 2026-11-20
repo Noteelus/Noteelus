@@ -182,6 +182,7 @@ import noteelus.composeapp.generated.resources.settings_dark_moka
 import noteelus.composeapp.generated.resources.settings_editor_font
 import noteelus.composeapp.generated.resources.settings_editor_line_spacing
 import noteelus.composeapp.generated.resources.settings_editor_sample
+import noteelus.composeapp.generated.resources.settings_pretty_line_spacing
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_language
 import noteelus.composeapp.generated.resources.settings_language_english
@@ -255,6 +256,7 @@ fun SettingsScreen(
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
+    val paneLineSpacing by userPreferencesRepository.paneLineSpacingFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
     val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
     val showSpaceInTrash = spaces.size >= 2
@@ -565,6 +567,33 @@ fun SettingsScreen(
                                 text = stringResource(Res.string.settings_editor_sample),
                                 style = EditorStyle(font = preferences.editorFont, lineSpacing = preferences.editorLineSpacing)
                                     .copy(color = Notee.colors.text),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    },
+                    {
+                        SettingsRow(
+                            label = stringResource(Res.string.settings_pretty_line_spacing),
+                            trailing = { PercentText(paneLineSpacing) },
+                            below = {
+                                SettingsSlider(paneLineSpacing, EDITOR_LINE_SPACING_RANGE) { spacing ->
+                                    coroutineScope.launch { userPreferencesRepository.setPaneLineSpacing(spacing) }
+                                }
+                            },
+                        )
+                    },
+                    {
+                        // The size and the spacing together, as the rendered pane will show them
+                        val currentDensity = LocalDensity.current
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(density = currentDensity.density, fontScale = currentDensity.fontScale * preferences.textScale)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.settings_editor_sample),
+                                style = NoteeStyle(lineSpacing = paneLineSpacing)
+                                    .copy(fontWeight = FontWeight.Normal, color = Notee.colors.text),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
                                     .background(Notee.colors.insetBg, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 10.dp, vertical = 8.dp)

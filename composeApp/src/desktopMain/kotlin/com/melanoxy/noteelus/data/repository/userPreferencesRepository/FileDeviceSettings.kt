@@ -23,6 +23,10 @@ class FileDeviceSettings(private val file: File) : DeviceSettings {
 
     override fun setInt(key: String, value: Int) = write(key, value.toString())
 
+    override fun float(key: String): Float? = synchronized(lock) { properties.getProperty(key)?.toFloatOrNull()?.takeIf { !it.isNaN() } }
+
+    override fun setFloat(key: String, value: Float) = write(key, value.toString())
+
     private fun write(key: String, value: String) = synchronized(lock) {
         properties.setProperty(key, value)
         runCatching {

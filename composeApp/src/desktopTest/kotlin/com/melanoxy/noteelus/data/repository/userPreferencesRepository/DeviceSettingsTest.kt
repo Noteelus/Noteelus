@@ -93,4 +93,21 @@ class DeviceSettingsTest {
         assertEquals(false, repository.animateGifsFlow.value)
         assertEquals(true, UserPreferencesRepositoryImp(database.userPreferencesDao()).animateGifsFlow.value)
     }
+
+    @Test
+    fun paneLineSpacingPersistsAcrossLaunchesAndClampsToRange() = runTest {
+        val first = UserPreferencesRepositoryImp(database.userPreferencesDao(), FileDeviceSettings(file))
+        assertEquals(1.0f, first.paneLineSpacingFlow.value)
+        first.setPaneLineSpacing(1.6f)
+        assertEquals(1.6f, first.paneLineSpacingFlow.value)
+        assertEquals(1.6f, UserPreferencesRepositoryImp(database.userPreferencesDao(), FileDeviceSettings(file)).paneLineSpacingFlow.value)
+
+        first.setPaneLineSpacing(Float.NaN)
+        assertEquals(1.6f, first.paneLineSpacingFlow.value)
+
+        first.setPaneLineSpacing(3.5f)
+        assertEquals(2.0f, first.paneLineSpacingFlow.value)
+        first.setPaneLineSpacing(0.4f)
+        assertEquals(1.0f, first.paneLineSpacingFlow.value)
+    }
 }

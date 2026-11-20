@@ -522,7 +522,8 @@
 
     <!-- RÉGLAGES V2: ÉDITEUR -->
     <string name="settings_editor_font">Police de l'éditeur</string>
-    <string name="settings_editor_line_spacing">Interligne</string>
+    <string name="settings_editor_line_spacing">Interligne de l'éditeur</string>
+    <string name="settings_pretty_line_spacing">Interligne du rendu</string>
     <string name="settings_editor_sample">Première ligne d'exemple\nDeuxième ligne d'exemple</string>
 <!-- RÉGLAGES V2: LANGUAGE AND APPEARANCE -->
     <string name="settings_language">Langue</string>

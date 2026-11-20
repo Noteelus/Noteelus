@@ -55,4 +55,8 @@ interface UserPreferencesRepository {
     // Last active Space on this device, stored in DeviceSettings so Room schema stays untouched
     val activeSpaceIdFlow: StateFlow<Long?>
     suspend fun setActiveSpaceId(spaceId: Long?)
+    // « Interligne du rendu », independent from the editor's line spacing. Kept in DeviceSettings
+    // so that the Room database schema stays untouched
+    val paneLineSpacingFlow: StateFlow<Float>
+    suspend fun setPaneLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
 }

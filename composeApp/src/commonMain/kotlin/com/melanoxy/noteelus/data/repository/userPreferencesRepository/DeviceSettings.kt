@@ -13,14 +13,21 @@ interface DeviceSettings {
     // A small number, as the minutes after which the encrypted containers lock
     fun int(key: String): Int?
     fun setInt(key: String, value: Int)
+
+    // A decimal factor, as the rendered pane's line spacing
+    fun float(key: String): Float? = null
+    fun setFloat(key: String, value: Float) {}
 }
 
 // For the tests and a platform with no store: what is written lasts as long as the app
 class InMemoryDeviceSettings : DeviceSettings {
     private val values = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val numbers = MutableStateFlow<Map<String, Int>>(emptyMap())
+    private val floats = MutableStateFlow<Map<String, Float>>(emptyMap())
     override fun boolean(key: String): Boolean? = values.value[key]
     override fun setBoolean(key: String, value: Boolean) = values.update { it + (key to value) }
     override fun int(key: String): Int? = numbers.value[key]
     override fun setInt(key: String, value: Int) = numbers.update { it + (key to value) }
+    override fun float(key: String): Float? = floats.value[key]
+    override fun setFloat(key: String, value: Float) = floats.update { it + (key to value) }
 }

@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withContext
 private const val ANIMATE_GIFS_KEY = "animateGifs"
 private const val SHOW_IDENTIFIERS_KEY = "showIdentifiers"
 private const val ACTIVE_SPACE_ID_KEY = "activeSpaceId"
+private const val PANE_LINE_SPACING_KEY = "paneLineSpacing"
 
 class UserPreferencesRepositoryImp(
     private val userPreferencesDao: UserPreferencesDao,
@@ -64,6 +66,19 @@ class UserPreferencesRepositoryImp(
     override suspend fun setActiveSpaceId(spaceId: Long?) {
         activeSpaceId.value = spaceId
         withContext(Dispatchers.Default) { deviceSettings.setInt(ACTIVE_SPACE_ID_KEY, spaceId?.toInt() ?: 0) }
+    }
+
+    private val paneLineSpacing = MutableStateFlow(
+        deviceSettings.float(PANE_LINE_SPACING_KEY)?.takeIf { !it.isNaN() }?.coerceIn(EDITOR_LINE_SPACING_RANGE)
+            ?: EDITOR_LINE_SPACING_DEFAULT
+    )
+    override val paneLineSpacingFlow: StateFlow<Float> = paneLineSpacing.asStateFlow()
+
+    override suspend fun setPaneLineSpacing(spacing: Float) {
+        if (spacing.isNaN()) return
+        val coerced = spacing.coerceIn(EDITOR_LINE_SPACING_RANGE)
+        paneLineSpacing.value = coerced
+        withContext(Dispatchers.Default) { deviceSettings.setFloat(PANE_LINE_SPACING_KEY, coerced) }
     }
 
     override suspend fun setSortMode(sortMode: SortMode) {
