@@ -141,6 +141,7 @@ internal val DEMO_CONTAINERS = listOf(
             )),
             DemoFolder("Voyages", listOf(
                 DemoNote("lisbonne-programme.md", "Lisbonne : le programme", "5aa42d76-eed1-4a1a-b486-3589d8396fc1", isFavorite = true),
+                DemoNote("carnet-japon.md", "Carnet de voyage : Japon & Corée", "7b6d2e84-3c91-4d5a-9e12-8a4f61b0c3e7"),
                 DemoNote("lisbonne-valise.md", "La valise", "421f3be8-6db7-4ea1-8da1-b183f9f20180"),
                 DemoNote("lisbonne-budget.md", "Budget du voyage", "86363948-8cea-48f0-9d0b-00a5369324cb"),
             )),

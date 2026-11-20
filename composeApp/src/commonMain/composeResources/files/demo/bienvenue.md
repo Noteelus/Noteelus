@@ -26,9 +26,10 @@ Ce mois-ci, il reste **$budget.reste €** : la valeur est lue dans « Budget du
 
 ## Voyages
 
-Un week-end à Lisbonne : le programme avec la météo en direct, la valise à cocher, le budget.
+Un week-end à Lisbonne (avec carte, photos et météo en direct), un carnet de voyage 3D/2D au Japon, la valise à cocher et le budget.
 
 ::note[Lisbonne : le programme]{programme=5aa42d76-eed1-4a1a-b486-3589d8396fc1}
+::note[Carnet de voyage : Japon & Corée]{japon=7b6d2e84-3c91-4d5a-9e12-8a4f61b0c3e7}
 ::note[La valise]{valise=421f3be8-6db7-4ea1-8da1-b183f9f20180}
 ::note[Budget du voyage]{voyage=86363948-8cea-48f0-9d0b-00a5369324cb}
 

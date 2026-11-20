@@ -185,6 +185,21 @@ x: ["Fruits", "Reste"]
 y: [sum(fruits.total), marge]
 ```
 
+## Cartes
+
+Une carte de voyage en globe **3D** (`map-3d`, styles `dots` ou `wireframe`) ou en carte **2D** (`map-2d`), avec distance, pays visités, frise verticale et photos d'étapes. Un simple nom de ville (`- Tokyo`) retrouve ses coordonnées hors-ligne.
+
+```map-3d Tour d'Asie {height=380 style=dots color=orange}
+- Paris | 48.8566, 2.3522 | FR | 2026-04-02 | flight | Départ
+- Tokyo
+- Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Fushimi Inari
+```
+
+```map-2d Escapade portugaise {height=300 color=blue timeline=off}
+- Paris | 48.8566, 2.3522 | FR | 2027-03-12 | flight
+- Lisbonne | 38.7223, -9.1393 | PT | 2027-03-12 | land | ![Lisbonne](49920eb6-6357-4d78-baa9-cfd32945879a.png)
+```
+
 ## Données d'une API
 
 Une boîte `api` interroge une adresse ; touchez ↻ pour la lire. Celle-ci, Open-Meteo, ne demande aucune clé.
