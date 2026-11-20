@@ -44,8 +44,10 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
 import com.melanoxy.noteelus.notee.NoteeMapTransport
+import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.WorldAtlas
 import com.melanoxy.noteelus.notee.haversineDistanceKm
+import com.melanoxy.noteelus.notee.normalizeNoteeMapView
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -68,19 +70,50 @@ import kotlin.math.tan
 private const val DEG = PI / 180.0
 
 @Stable
-internal class NoteeMapCameraState {
+internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
     // 3D orthographic globe camera
-    val yaw = Animatable(-20f)
-    val pitch = Animatable(24f)
-    val zoom3d = Animatable(1.04f)
+    val yaw = Animatable(if (initialView != null) normDeg(-initialView.lon) else -20f)
+    val pitch = Animatable(if (initialView != null) initialView.lat.coerceIn(-72f, 72f) else 24f)
+    val zoom3d = Animatable(if (initialView != null) initialView.zoom.coerceIn(0.76f, 5.5f) else 1.04f)
 
     // 2D Mercator Blueprint camera
-    val lon2d = Animatable(10f)
-    val lat2d = Animatable(36f)
-    val zoom2d = Animatable(1.4f)
+    val lon2d = Animatable(if (initialView != null) normDeg(initialView.lon) else 10f)
+    val lat2d = Animatable(if (initialView != null) initialView.lat.coerceIn(-68f, 68f) else 36f)
+    val zoom2d = Animatable(if (initialView != null) initialView.zoom.coerceIn(1.0f, 14.0f) else 1.4f)
     var isWorld2d by mutableStateOf(false)
     var lastCanvasSize by mutableStateOf(Size.Zero)
-    var initialized by mutableStateOf(false)
+    var initialized by mutableStateOf(initialView != null)
+    // Tracks the last view persisted by this widget so the fence-echo doesn't snap-jitter an active drag
+    var lastWrittenView: NoteeMapView? = initialView
+
+    fun currentView(is3d: Boolean): NoteeMapView = if (is3d) {
+        normalizeNoteeMapView(
+            NoteeMapView(
+                lat = pitch.value,
+                lon = normDeg(-yaw.value),
+                zoom = zoom3d.value,
+            ),
+        )
+    } else {
+        normalizeNoteeMapView(
+            NoteeMapView(
+                lat = lat2d.value,
+                lon = normDeg(lon2d.value),
+                zoom = zoom2d.value,
+            ),
+        )
+    }
+
+    suspend fun applySavedView(view: NoteeMapView) {
+        yaw.snapTo(normDeg(-view.lon))
+        pitch.snapTo(view.lat.coerceIn(-72f, 72f))
+        zoom3d.snapTo(view.zoom.coerceIn(0.76f, 5.5f))
+        lon2d.snapTo(normDeg(view.lon))
+        lat2d.snapTo(view.lat.coerceIn(-68f, 68f))
+        zoom2d.snapTo(view.zoom.coerceIn(1.0f, 14.0f))
+        isWorld2d = false
+        initialized = true
+    }
 
     suspend fun fitToStops(
         stops: List<NoteeMapStop>,
@@ -163,45 +196,88 @@ internal class NoteeMapCameraState {
         }
     }
 
-    fun focusStop(scope: CoroutineScope, stop: NoteeMapStop, is3d: Boolean) {
+    fun focusStop(
+        scope: CoroutineScope,
+        stop: NoteeMapStop,
+        is3d: Boolean,
+        onCommitView: (NoteeMapView?) -> Unit = {},
+    ) {
         scope.launch {
             val spec = tween<Float>(520, easing = FastOutSlowInEasing)
             if (is3d) {
                 val targetYaw = normDeg(-stop.lon.toFloat())
                 val animYaw = yaw.value + shortestDegDelta(yaw.value, targetYaw)
                 val targetPitch = (stop.lat.toFloat() * 0.85f).coerceIn(-55f, 55f)
+                onCommitView(
+                    normalizeNoteeMapView(
+                        NoteeMapView(lat = targetPitch, lon = normDeg(-targetYaw), zoom = zoom3d.value),
+                    ),
+                )
                 launch {
                     yaw.animateTo(animYaw, spec)
                     yaw.snapTo(normDeg(yaw.value))
                 }
                 launch { pitch.animateTo(targetPitch, spec) }
             } else if (zoom2d.value > 2.2f) {
-                launch { lon2d.animateTo(stop.lon.toFloat(), spec) }
-                launch { lat2d.animateTo(stop.lat.toFloat().coerceIn(-62f, 62f), spec) }
+                val targetLon = stop.lon.toFloat()
+                val targetLat = stop.lat.toFloat().coerceIn(-62f, 62f)
+                onCommitView(
+                    normalizeNoteeMapView(
+                        NoteeMapView(lat = targetLat, lon = targetLon, zoom = zoom2d.value),
+                    ),
+                )
+                launch { lon2d.animateTo(targetLon, spec) }
+                launch { lat2d.animateTo(targetLat, spec) }
             }
         }
     }
 
-    fun zoomBy(scope: CoroutineScope, factor: Float, is3d: Boolean) {
+    fun zoomBy(
+        scope: CoroutineScope,
+        factor: Float,
+        is3d: Boolean,
+        onCommitView: (NoteeMapView?) -> Unit = {},
+    ) {
         scope.launch {
             val spec = tween<Float>(240, easing = FastOutSlowInEasing)
             if (is3d) {
-                zoom3d.animateTo((zoom3d.value * factor).coerceIn(0.76f, 5.5f), spec)
+                val targetZoom = (zoom3d.value * factor).coerceIn(0.76f, 5.5f)
+                onCommitView(
+                    normalizeNoteeMapView(
+                        NoteeMapView(lat = pitch.value, lon = normDeg(-yaw.value), zoom = targetZoom),
+                    ),
+                )
+                zoom3d.animateTo(targetZoom, spec)
             } else {
-                zoom2d.animateTo((zoom2d.value * factor).coerceIn(1.0f, 14.0f), spec)
+                val targetZoom = (zoom2d.value * factor).coerceIn(1.0f, 14.0f)
+                onCommitView(
+                    normalizeNoteeMapView(
+                        NoteeMapView(lat = lat2d.value, lon = normDeg(lon2d.value), zoom = targetZoom),
+                    ),
+                )
+                zoom2d.animateTo(targetZoom, spec)
             }
         }
     }
 
-    fun recenterOrWorld(scope: CoroutineScope, stops: List<NoteeMapStop>, activeIndex: Int, cardVisible: Boolean, is3d: Boolean) {
+    fun recenterOrWorld(
+        scope: CoroutineScope,
+        stops: List<NoteeMapStop>,
+        activeIndex: Int,
+        cardVisible: Boolean,
+        is3d: Boolean,
+        onCommitView: (NoteeMapView?) -> Unit = {},
+    ) {
         scope.launch {
             if (!is3d && !isWorld2d && stops.isNotEmpty()) {
                 val spec = tween<Float>(420, easing = FastOutSlowInEasing)
                 isWorld2d = true
+                onCommitView(normalizeNoteeMapView(NoteeMapView(lat = 22f, lon = 12f, zoom = 1.04f)))
                 launch { lon2d.animateTo(12f, spec) }
                 launch { lat2d.animateTo(22f, spec) }
                 launch { zoom2d.animateTo(1.04f, spec) }
             } else {
+                onCommitView(null)
                 fitToStops(stops, activeIndex, cardVisible, animate = true)
             }
         }
@@ -226,6 +302,7 @@ internal fun NoteeMapCanvas(
     camera: NoteeMapCameraState,
     onSelectStop: (Int) -> Unit,
     onPlaceAt: (lat: Double, lon: Double) -> Unit,
+    onCommitView: (NoteeMapView?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -244,10 +321,11 @@ internal fun NoteeMapCanvas(
     val latestPlacing by rememberUpdatedState(placingMode)
     val latestOnSelect by rememberUpdatedState(onSelectStop)
     val latestOnPlace by rememberUpdatedState(onPlaceAt)
+    val latestOnCommitView by rememberUpdatedState(onCommitView)
 
-    // Initial auto-fit once atlas / stops appear
+    // Initial auto-fit once atlas / stops appear (skipped when a saved view= is present)
     LaunchedEffect(stops.size, stops.firstOrNull()?.lat, stops.lastOrNull()?.lon) {
-        if (!camera.initialized || stops.isEmpty()) {
+        if (!camera.initialized) {
             camera.fitToStops(stops, activeIndex, cardVisible, animate = false)
         }
     }
@@ -322,6 +400,16 @@ internal fun NoteeMapCanvas(
                                 val nextLat = invMercY(mercY(camera.lat2d.value) + drag.y / scale).coerceIn(-68f, 68f)
                                 camera.lat2d.snapTo(nextLat)
                             }
+                        }
+                    },
+                    onDragEnd = {
+                        scope.launch {
+                            latestOnCommitView(camera.currentView(latestIs3d))
+                        }
+                    },
+                    onDragCancel = {
+                        scope.launch {
+                            latestOnCommitView(camera.currentView(latestIs3d))
                         }
                     },
                 )

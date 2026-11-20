@@ -73,10 +73,12 @@ import com.melanoxy.noteelus.notee.MapPlaceIndex
 import com.melanoxy.noteelus.notee.NoteeMapPlaces
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapUnit
+import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.WorldAtlas
 import com.melanoxy.noteelus.notee.formatMapDistance
 import com.melanoxy.noteelus.notee.haversineDistanceKm
+import com.melanoxy.noteelus.notee.normalizeNoteeMapView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -91,6 +93,7 @@ import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_map_add_step
 import noteelus.composeapp.generated.resources.composition_map_close
@@ -109,6 +112,8 @@ import noteelus.composeapp.generated.resources.composition_map_zoom_in
 import noteelus.composeapp.generated.resources.composition_map_zoom_out
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 private val SplitThresholdWidth = 620.dp
 private val TimelineSideWidth = 248.dp
@@ -139,7 +144,7 @@ fun NoteeMap(
         }
     }
 
-    val camera = remember(uiState.itemKey) { NoteeMapCameraState() }
+    val camera = remember(uiState.itemKey) { NoteeMapCameraState(uiState.savedView) }
     var activeIndex by remember(uiState.itemKey) { mutableIntStateOf(if (uiState.steps.isNotEmpty()) uiState.steps.lastIndex else -1) }
     var cardOpen by remember(uiState.itemKey) { mutableStateOf(false) }
     var cardStartsEditing by remember(uiState.itemKey) { mutableStateOf(false) }
@@ -147,6 +152,40 @@ fun NoteeMap(
     var fullscreenSettingsOpen by remember(uiState.itemKey) { mutableStateOf(false) }
     var readOnlyKind by remember(uiState.itemKey, uiState.kind) { mutableStateOf(uiState.kind) }
     val effectiveKind = if (uiState.settings != null) uiState.kind else readOnlyKind
+
+    // Keep camera synced when the note's saved view= changes externally (e.g. raw editor edit or Undo)
+    LaunchedEffect(uiState.savedView) {
+        if (uiState.savedView == camera.lastWrittenView) return@LaunchedEffect
+        camera.lastWrittenView = uiState.savedView
+        val saved = uiState.savedView
+        if (saved != null) {
+            camera.applySavedView(saved)
+        } else {
+            camera.fitToStops(uiState.steps.map { it.stop }, activeIndex.coerceAtLeast(0), cardOpen, animate = !forPdf)
+        }
+    }
+
+    var cameraBurst by remember(uiState.itemKey) { mutableStateOf<Any?>(null) }
+    var lastCameraMark by remember(uiState.itemKey) { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    val commitView: (NoteeMapView?) -> Unit = commitView@{ view ->
+        if (forPdf) return@commitView
+        val settings = uiState.settings ?: return@commitView
+        val normalized = view?.let(::normalizeNoteeMapView)
+        if (normalized == camera.lastWrittenView && normalized == uiState.savedView) return@commitView
+        camera.lastWrittenView = normalized
+        val burst = if (normalized == null) {
+            cameraBurst = null
+            lastCameraMark = null
+            null
+        } else {
+            val prevMark = lastCameraMark
+            val fresh = prevMark == null || prevMark.elapsedNow() > 1500.milliseconds
+            if (fresh || cameraBurst == null) cameraBurst = Any()
+            lastCameraMark = TimeSource.Monotonic.markNow()
+            cameraBurst
+        }
+        settings.onView(normalized, burst)
+    }
 
     var previousCount by remember(uiState.itemKey) { mutableIntStateOf(uiState.steps.size) }
     LaunchedEffect(uiState.steps.size) {
@@ -167,14 +206,18 @@ fun NoteeMap(
         previousCount = count
     }
 
+    val rootScope = rememberCoroutineScope()
+    val switchKind: (String) -> Unit = { nextKind ->
+        if (uiState.settings != null) uiState.settings.onKind(nextKind) else readOnlyKind = nextKind
+        uiState.savedView?.let { saved -> rootScope.launch { camera.applySavedView(saved) } }
+    }
+
     NoteeMapSurface(
         uiState = uiState,
         atlas = atlas,
         placeIndex = placeIndex,
         effectiveKind = effectiveKind,
-        onKindChange = { nextKind ->
-            if (uiState.settings != null) uiState.settings.onKind(nextKind) else readOnlyKind = nextKind
-        },
+        onKindChange = switchKind,
         activeIndex = activeIndex,
         onActiveIndexChange = { idx, openCard, editMode ->
             activeIndex = idx
@@ -196,6 +239,7 @@ fun NoteeMap(
         onSettingsOpenChange = onSettingsOpenChange,
         onEditData = onEditData,
         camera = camera,
+        onCommitView = commitView,
         palette = palette,
         isFrench = isFrench,
         forPdf = forPdf,
@@ -228,9 +272,7 @@ fun NoteeMap(
                     atlas = atlas,
                     placeIndex = placeIndex,
                     effectiveKind = effectiveKind,
-                    onKindChange = { nextKind ->
-                        if (uiState.settings != null) uiState.settings.onKind(nextKind) else readOnlyKind = nextKind
-                    },
+                    onKindChange = switchKind,
                     activeIndex = activeIndex,
                     onActiveIndexChange = { idx, openCard, editMode ->
                         activeIndex = idx
@@ -260,6 +302,7 @@ fun NoteeMap(
                         }
                     },
                     camera = camera,
+                    onCommitView = commitView,
                     palette = palette,
                     isFrench = isFrench,
                     forPdf = false,
@@ -289,6 +332,7 @@ private fun NoteeMapSurface(
     onSettingsOpenChange: ((Boolean) -> Unit)?,
     onEditData: (() -> Unit)?,
     camera: NoteeMapCameraState,
+    onCommitView: (NoteeMapView?) -> Unit,
     palette: NoteeMapPalette,
     isFrench: Boolean,
     forPdf: Boolean,
@@ -324,14 +368,14 @@ private fun NoteeMapSurface(
     val selectStop: (Int) -> Unit = { idx ->
         if (idx in stops.indices) {
             onActiveIndexChange(idx, isFullscreen, false)
-            camera.focusStop(scope, stops[idx], is3d)
+            camera.focusStop(scope, stops[idx], is3d, onCommitView)
             if (!forPdf) touchControlsVisible = true
         }
     }
     val editStop: (Int) -> Unit = { idx ->
         if (idx in stops.indices) {
             onActiveIndexChange(idx, true, true)
-            camera.focusStop(scope, stops[idx], is3d)
+            camera.focusStop(scope, stops[idx], is3d, onCommitView)
         }
     }
 
@@ -418,6 +462,7 @@ private fun NoteeMapSurface(
                     palette = palette,
                     camera = camera,
                     onSelectStop = selectStop,
+                    onCommitView = onCommitView,
                     onPlaceAt = { lat, lon ->
                         placingMode = false
                         val actions = uiState.actions ?: return@NoteeMapCanvas
@@ -540,17 +585,17 @@ private fun NoteeMapSurface(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val zoomInDesc = stringResource(Res.string.composition_map_zoom_in)
-                            ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.38f, is3d) }
+                            ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.38f, is3d, onCommitView) }
                             VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
                             val zoomOutDesc = stringResource(Res.string.composition_map_zoom_out)
-                            ZoomMiniBtn("−", zoomOutDesc, palette) { camera.zoomBy(scope, 1f / 1.38f, is3d) }
+                            ZoomMiniBtn("−", zoomOutDesc, palette) { camera.zoomBy(scope, 1f / 1.38f, is3d, onCommitView) }
                             VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
                             val recenterDesc = stringResource(Res.string.composition_map_recenter)
                             Box(
                                 modifier = Modifier
                                     .size(width = 26.dp, height = 24.dp)
                                     .clickable(role = Role.Button) {
-                                        camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d)
+                                        camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d, onCommitView)
                                     }
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .semantics { contentDescription = recenterDesc },
