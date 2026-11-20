@@ -924,6 +924,7 @@ private suspend fun createDemoNotes(noteRepository: NoteRepository, storage: Fil
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
+    e.printStackTrace()
     getString(Res.string.snackbar_demo_notes_failed) to false
 }
 
