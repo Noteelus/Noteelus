@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.notee.MapPlace
 import com.melanoxy.noteelus.notee.NoteeMapStats
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
+import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
@@ -47,6 +48,7 @@ data class NoteeMapSettingsUiState(
     val colorName: String,
     val unit: NoteeMapUnit,
     val showTimeline: Boolean,
+    val timelineMode: NoteeMapTimelineMode = if (showTimeline) NoteeMapTimelineMode.Full else NoteeMapTimelineMode.Off,
     val showRoute: Boolean,
     val showVisited: Boolean,
     val showGraticule: Boolean,
@@ -58,6 +60,7 @@ data class NoteeMapSettingsUiState(
     val onColor: (String) -> Unit,
     val onUnit: (NoteeMapUnit) -> Unit,
     val onToggleTimeline: (Boolean) -> Unit,
+    val onTimelineMode: (NoteeMapTimelineMode) -> Unit = { mode -> onToggleTimeline(mode.isVisible) },
     val onToggleRoute: (Boolean) -> Unit,
     val onToggleVisited: (Boolean) -> Unit,
     val onToggleGraticule: (Boolean) -> Unit,
@@ -92,7 +95,9 @@ data class NoteeMapUiState(
     val style: NoteeMapStyle,
     val accentColor: Color,
     val unit: NoteeMapUnit,
-    val showTimeline: Boolean,
+    val showTimeline: Boolean = true,
+    // Null means auto: Minimal for bare <= 4-stop lists without notes/photos, Full otherwise
+    val timelineMode: NoteeMapTimelineMode? = if (showTimeline) null else NoteeMapTimelineMode.Off,
     val showRoute: Boolean,
     val showVisited: Boolean,
     val showGraticule: Boolean,
@@ -108,6 +113,17 @@ data class NoteeMapUiState(
     // All resolved photos across stops in order, exposed to LocalNoteeLargeViewer
     val allViewerFiles: List<NoteeAttachedFile>
         get() = steps.flatMap { step -> step.photos.filter { it.path.isNotEmpty() }.map { it.toAttachedFile() } }
+}
+
+internal fun effectiveMapTimelineMode(
+    explicit: NoteeMapTimelineMode?,
+    steps: List<NoteeMapStepUiState>,
+): NoteeMapTimelineMode = explicit ?: if (
+    steps.size > 4 || steps.any { it.photos.isNotEmpty() || it.stop.note.isNotBlank() }
+) {
+    NoteeMapTimelineMode.Full
+} else {
+    NoteeMapTimelineMode.Minimal
 }
 
 // Tuned archival editorial palette derived directly from Noteelus's active theme (Light, Graphite, Ink, Moka)

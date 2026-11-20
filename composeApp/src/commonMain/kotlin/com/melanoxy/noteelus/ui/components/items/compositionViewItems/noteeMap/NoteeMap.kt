@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.notee.MapPlaceIndex
 import com.melanoxy.noteelus.notee.NoteeMapPlaces
 import com.melanoxy.noteelus.notee.NoteeMapStop
+import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
@@ -120,7 +121,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 private val SplitThresholdWidth = 620.dp
-private val TimelineSideWidth = 248.dp
+private val TimelineSideWidth = 260.dp
 private val PlateHoverOutsetX = 12.dp
 private val PlateHoverOutsetY = 4.dp
 
@@ -388,9 +389,22 @@ private fun NoteeMapSurface(
         animationSpec = tween(durationMillis = 160),
     )
 
+    val resolvedTimelineMode = if (!uiState.showTimeline) {
+        NoteeMapTimelineMode.Off
+    } else {
+        effectiveMapTimelineMode(uiState.timelineMode, uiState.steps)
+    }
+
     val selectStop: (Int) -> Unit = { idx ->
         if (idx in stops.indices) {
-            onActiveIndexChange(idx, isFullscreen, false)
+            val step = uiState.steps[idx]
+            val hasDetails = step.stop.note.isNotBlank() || step.photos.isNotEmpty()
+            val openDetails = when {
+                isFullscreen -> true
+                resolvedTimelineMode == NoteeMapTimelineMode.Minimal && idx == activeIndex && hasDetails -> !cardOpen
+                else -> false
+            }
+            onActiveIndexChange(idx, openDetails, false)
             camera.focusStop(scope, stops[idx], is3d, onCommitView)
         }
     }
@@ -695,31 +709,31 @@ private fun NoteeMapSurface(
 
         val bodyModifier = if (isFullscreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth()
 
-        // Adaptive layout:
-        // - Side-by-side ONLY for bare short stop lists (<= 4 stops, no notes, no photos) on wide panes (>= 620dp) or fullscreen
-        // - Full-width alternating centered timeline whenever any step has a note, a photo, > 4 stops, or narrow width
-        val hasRichItinerary = uiState.steps.size > 4 || uiState.steps.any {
-            it.photos.isNotEmpty() || it.stop.note.isNotBlank()
-        }
-
+        // Timeline layout modes:
+        // - Off: map stage only
+        // - Minimal: sleek compact side-by-side list on wide panes (>= 620dp) or below on narrow panes
+        // - Full: full-width Neat Premium alternating centered timeline below the map (or side drawer in fullscreen)
         BoxWithConstraints(modifier = bodyModifier) {
-            val sideBySide = uiState.showTimeline && maxWidth >= SplitThresholdWidth && (isFullscreen || !hasRichItinerary)
+            val isMinimal = resolvedTimelineMode == NoteeMapTimelineMode.Minimal
+            val sideBySide = resolvedTimelineMode != NoteeMapTimelineMode.Off &&
+                maxWidth >= SplitThresholdWidth &&
+                (isFullscreen || isMinimal)
             val stageHeight = uiState.height.dp
             when {
-                !uiState.showTimeline -> {
+                resolvedTimelineMode == NoteeMapTimelineMode.Off -> {
                     stageContent(if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(stageHeight))
                 }
                 sideBySide -> {
                     val rowMod = if (isFullscreen) {
                         Modifier.fillMaxSize()
                     } else {
-                        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = stageHeight.coerceAtMost(340.dp))
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = stageHeight.coerceAtMost(360.dp))
                     }
                     Row(modifier = rowMod) {
                         stageContent(Modifier.weight(1f).fillMaxHeight())
                         VerticalDivider(thickness = 0.5.dp, color = palette.border.copy(alpha = palette.border.alpha * 0.65f))
                         val sideMod = if (isFullscreen) {
-                            Modifier.width(290.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                            Modifier.width(if (isMinimal) TimelineSideWidth else 290.dp).fillMaxHeight().verticalScroll(rememberScrollState())
                         } else {
                             Modifier.width(TimelineSideWidth)
                         }
@@ -728,7 +742,7 @@ private fun NoteeMapSurface(
                             steps = uiState.steps,
                             unit = uiState.unit,
                             activeIndex = activeIndex.coerceAtLeast(0),
-                            compactSide = !isFullscreen,
+                            compactSide = isMinimal || !isFullscreen,
                             showQuickActions = showHoverChrome,
                             canEdit = uiState.actions != null,
                             forPdf = forPdf,
@@ -759,7 +773,7 @@ private fun NoteeMapSurface(
                             steps = uiState.steps,
                             unit = uiState.unit,
                             activeIndex = activeIndex.coerceAtLeast(0),
-                            compactSide = false,
+                            compactSide = isMinimal,
                             showQuickActions = showHoverChrome,
                             canEdit = uiState.actions != null,
                             forPdf = forPdf,

@@ -69,6 +69,23 @@ enum class NoteeMapUnit(val token: String) {
     }
 }
 
+enum class NoteeMapTimelineMode(val token: String) {
+    Full("full"),
+    Minimal("minimal"),
+    Off("off");
+
+    val isVisible: Boolean get() = this != Off
+
+    companion object {
+        fun fromToken(value: String?): NoteeMapTimelineMode? = when (value?.trim()?.lowercase()) {
+            "off", "false", "0", "no", "none", "hidden" -> Off
+            "minimal", "compact", "side", "mini" -> Minimal
+            "full", "editorial", "cards", "on", "true", "1", "yes" -> Full
+            else -> null
+        }
+    }
+}
+
 data class NoteeMapPhotoRef(
     val alt: String,
     val dest: String,

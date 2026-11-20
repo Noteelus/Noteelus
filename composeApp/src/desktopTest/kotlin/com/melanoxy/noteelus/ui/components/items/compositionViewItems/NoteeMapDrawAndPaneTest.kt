@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.notee.NoteeMapPhotoRef
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
+import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.notee.NoteeMapTransport
 import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.NoteeMapView
@@ -175,6 +176,17 @@ class NoteeMapDrawAndPaneTest {
             app.waitUntil("timeline=off written") { "{timeline=off}" in app.editorText }
             app.waitUntil("timeline=off reflected in uiState") {
                 !app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showTimeline
+            }
+            app.ui { app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!.onTimelineMode(NoteeMapTimelineMode.Minimal) }
+            app.waitUntil("timeline=minimal written") { "timeline=minimal" in app.editorText }
+            app.waitUntil("timeline=minimal reflected in uiState") {
+                val m = app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState
+                m.timelineMode == NoteeMapTimelineMode.Minimal && m.settings?.timelineMode == NoteeMapTimelineMode.Minimal
+            }
+            app.ui { app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!.onTimelineMode(NoteeMapTimelineMode.Full) }
+            app.waitUntil("timeline=full written") { "timeline=full" in app.editorText }
+            app.waitUntil("timeline=full reflected in uiState") {
+                app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.timelineMode == NoteeMapTimelineMode.Full
             }
 
             // Shadow is ON by default; toggling off/on rewrites fence attribute cleanly
@@ -364,11 +376,13 @@ class NoteeMapDrawAndPaneTest {
                 val dark: Boolean,
                 val darkBg: DarkBackground = DarkBackground.Ink,
                 val accent: Color,
+                val timelineMode: NoteeMapTimelineMode? = null,
                 val expectAlternating: Boolean,
             )
             val specs = listOf(
                 TimelineSceneSpec("real-timeline-light", 820, 1080, dark = false, accent = Color(0xFFC85A44), expectAlternating = true),
                 TimelineSceneSpec("real-timeline-dark", 820, 1080, dark = true, darkBg = DarkBackground.Ink, accent = Color(0xFFFF876F), expectAlternating = true),
+                TimelineSceneSpec("real-timeline-minimal-dark", 860, 440, dark = true, darkBg = DarkBackground.Ink, accent = Color(0xFFFF876F), timelineMode = NoteeMapTimelineMode.Minimal, expectAlternating = false),
                 TimelineSceneSpec("real-timeline-narrow-light", 410, 1280, dark = false, accent = Color(0xFFC85A44), expectAlternating = false),
             )
 
@@ -382,6 +396,7 @@ class NoteeMapDrawAndPaneTest {
                     accentColor = spec.accent,
                     unit = NoteeMapUnit.Km,
                     showTimeline = true,
+                    timelineMode = spec.timelineMode,
                     showRoute = true,
                     showVisited = true,
                     showGraticule = true,

@@ -1026,7 +1026,10 @@
     <string name="composition_map_style_wireframe">Filaire</string>
     <string name="composition_map_unit">Unité</string>
     <string name="composition_map_color">Couleur d’accent</string>
-    <string name="composition_map_show_timeline">Frise verticale</string>
+    <string name="composition_map_show_timeline">Frise</string>
+    <string name="composition_map_timeline_full">Complète</string>
+    <string name="composition_map_timeline_minimal">Minimal</string>
+    <string name="composition_map_timeline_off">Masquée</string>
     <string name="composition_map_show_route">Relier le trajet</string>
     <string name="composition_map_show_visited">Souligner pays visités</string>
     <string name="composition_map_show_graticule">Grille / Graticule</string>
