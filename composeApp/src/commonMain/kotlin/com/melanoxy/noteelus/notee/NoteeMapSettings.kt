@@ -17,6 +17,8 @@ data class NoteeMapView(
     val lat: Float,
     val lon: Float,
     val zoom: Float,
+    val panX: Float = 0f,
+    val panY: Float = 0f,
 )
 
 fun normalizeNoteeMapView(view: NoteeMapView): NoteeMapView {
@@ -24,13 +26,20 @@ fun normalizeNoteeMapView(view: NoteeMapView): NoteeMapView {
     var normLon = ((view.lon + 180f) % 360f + 360f) % 360f - 180f
     if (normLon <= -180f) normLon += 360f
     val lon = ((normLon * 10f).roundToInt() / 10f).let { if (it == -0f || it == -180f) abs(it) else it }
-    val zoom = ((view.zoom.coerceIn(0.76f, 14.0f) * 100f).roundToInt() / 100f)
-    return NoteeMapView(lat = lat, lon = lon, zoom = zoom)
+    val zoom = ((view.zoom.coerceIn(0.50f, 14.0f) * 100f).roundToInt() / 100f)
+    val panX = ((view.panX.coerceIn(-0.85f, 0.85f) * 100f).roundToInt() / 100f).let { if (it == -0f) 0f else it }
+    val panY = ((view.panY.coerceIn(-0.85f, 0.85f) * 100f).roundToInt() / 100f).let { if (it == -0f) 0f else it }
+    return NoteeMapView(lat = lat, lon = lon, zoom = zoom, panX = panX, panY = panY)
 }
 
 fun formatNoteeMapView(view: NoteeMapView): String {
     val n = normalizeNoteeMapView(view)
-    return "${formatCompactFloat(n.lat, 1)},${formatCompactFloat(n.lon, 1)},${formatCompactFloat(n.zoom, 2)}"
+    val base = "${formatCompactFloat(n.lat, 1)},${formatCompactFloat(n.lon, 1)},${formatCompactFloat(n.zoom, 2)}"
+    return if (n.panX == 0f && n.panY == 0f) {
+        base
+    } else {
+        "$base,${formatCompactFloat(n.panX, 2)},${formatCompactFloat(n.panY, 2)}"
+    }
 }
 
 private fun formatCompactFloat(value: Float, decimals: Int): String {
@@ -91,11 +100,13 @@ private fun parseNoteeMapView(attributes: List<NoteeAttribute>): NoteeMapView? {
     val rawZoom = attributes.valueOf("zoom")?.text?.trimNoteeSpaces()?.toFloatOrNull()?.takeIf { it.isFinite() }
     if (rawView == null) return null
     val parts = rawView.split(',').map { it.trim() }
-    if (parts.size < 2 || parts.size > 3) return null
+    if (parts.size !in setOf(2, 3, 5)) return null
     val lat = parts[0].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
     val lon = parts[1].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
     val zoom = (parts.getOrNull(2)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: rawZoom ?: 1.04f)
-    return normalizeNoteeMapView(NoteeMapView(lat = lat, lon = lon, zoom = zoom))
+    val panX = if (parts.size == 5) parts[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null else 0f
+    val panY = if (parts.size == 5) parts[4].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null else 0f
+    return normalizeNoteeMapView(NoteeMapView(lat = lat, lon = lon, zoom = zoom, panX = panX, panY = panY))
 }
 
 // ---- FENCE LINE WRITERS ----

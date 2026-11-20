@@ -170,6 +170,12 @@ class NoteeMapFenceAndSettingsTest {
         var solo = "```map-3d Japon\n- Tokyo\n```"
         solo = solo.applying(noteeMapViewWrite(solo, NoteeMapView(35.7f, 139.7f, 3.0f)))
         assertTrue(solo.startsWith("```map-3d Japon {view=35.7,139.7,3}\n"), "Got: $solo")
+        solo = solo.applying(noteeMapViewWrite(solo, NoteeMapView(35.7f, 139.7f, 0.65f, panX = 0.24f, panY = -0.18f)))
+        assertTrue(solo.startsWith("```map-3d Japon {view=35.7,139.7,0.65,0.24,-0.18}\n"), "Got: $solo")
+        assertEquals(
+            NoteeMapView(35.7f, 139.7f, 0.65f, panX = 0.24f, panY = -0.18f),
+            readNoteeMapSettings(solo.lineSequence().first().removePrefix("```map-3d ").trim()).view,
+        )
         solo = solo.applying(noteeMapViewWrite(solo, null))
         assertTrue(solo.startsWith("```map-3d Japon\n"), "Braces should be stripped cleanly, got: $solo")
         assertEquals(NoteeMapView(35.7f, 139.7f, 2.5f), readNoteeMapSettings("Japon {view=35.7,139.7 zoom=2.5}").view)
