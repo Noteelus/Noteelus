@@ -56,18 +56,20 @@ class NoteeMapDrawAndPaneTest {
         val accent = Color(0xFFC85A44)
         val stepUis = stops.mapIndexed { i, s -> NoteeMapStepUiState(s, stats.cumulativeKm[i], stats.legKm[i], emptyList()) }
 
+        data class MapVariant(val kind: String, val style: NoteeMapStyle, val dark: Boolean, val shadow: Boolean = true)
         val variants = listOf(
-            Triple("3d", NoteeMapStyle.Dots, false),
-            Triple("3d", NoteeMapStyle.Dots, true),
-            Triple("3d", NoteeMapStyle.Wireframe, false),
-            Triple("2d", NoteeMapStyle.Dots, false),
-            Triple("2d", NoteeMapStyle.Dots, true),
+            MapVariant("3d", NoteeMapStyle.Dots, false),
+            MapVariant("3d", NoteeMapStyle.Dots, true),
+            MapVariant("3d", NoteeMapStyle.Wireframe, false),
+            MapVariant("2d", NoteeMapStyle.Dots, false, shadow = true),
+            MapVariant("2d", NoteeMapStyle.Dots, true, shadow = true),
+            MapVariant("2d", NoteeMapStyle.Dots, false, shadow = false),
         )
         val previewDir = System.getenv("NOTEE_MAP_PREVIEW_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
         previewDir?.mkdirs()
-        for ((kind, style, dark) in variants) {
+        for ((kind, style, dark, shadow) in variants) {
             val state = NoteeMapUiState(
-                itemKey = "map-$kind-$style-$dark",
+                itemKey = "map-$kind-$style-$dark-$shadow",
                 title = "Japon 2026",
                 kind = kind,
                 height = 420,
@@ -78,6 +80,7 @@ class NoteeMapDrawAndPaneTest {
                 showRoute = true,
                 showVisited = true,
                 showGraticule = true,
+                showShadow = shadow,
                 steps = stepUis,
                 stats = stats,
             )
@@ -94,7 +97,8 @@ class NoteeMapDrawAndPaneTest {
                 val img = scene.render(16_000_000L)
                 if (previewDir != null) {
                     val png = img.encodeToData(EncodedImageFormat.PNG)?.bytes
-                    if (png != null) File(previewDir, "real-$kind-${style.token}-${if (dark) "dark" else "light"}.png").writeBytes(png)
+                    val shadowSuffix = if (shadow) "" else "-noshadow"
+                    if (png != null) File(previewDir, "real-$kind-${style.token}-${if (dark) "dark" else "light"}$shadowSuffix.png").writeBytes(png)
                 }
                 val pixels = img.toComposeImageBitmap().toPixelMap()
                 val texts = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
@@ -156,6 +160,19 @@ class NoteeMapDrawAndPaneTest {
             app.waitUntil("timeline=off written") { "{timeline=off}" in app.editorText }
             app.waitUntil("timeline=off reflected in uiState") {
                 !app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showTimeline
+            }
+
+            // Shadow is ON by default; toggling off/on rewrites fence attribute cleanly
+            assertTrue(app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showShadow)
+            app.ui { app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!.onToggleShadow(false) }
+            app.waitUntil("shadow=off written") { "shadow=off" in app.editorText }
+            app.waitUntil("shadow=off reflected in uiState") {
+                !app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showShadow
+            }
+            app.ui { app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!.onToggleShadow(true) }
+            app.waitUntil("shadow=on written") { "shadow=on" in app.editorText }
+            app.waitUntil("shadow=on reflected in uiState") {
+                app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showShadow
             }
 
             // Add a stop via actions callback -> appends clean YAML stop & undo removes it

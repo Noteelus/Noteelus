@@ -144,6 +144,7 @@ import noteelus.composeapp.generated.resources.composition_map_search_placeholde
 import noteelus.composeapp.generated.resources.composition_map_settings
 import noteelus.composeapp.generated.resources.composition_map_show_graticule
 import noteelus.composeapp.generated.resources.composition_map_show_route
+import noteelus.composeapp.generated.resources.composition_map_show_shadow
 import noteelus.composeapp.generated.resources.composition_map_show_timeline
 import noteelus.composeapp.generated.resources.composition_map_show_visited
 import noteelus.composeapp.generated.resources.composition_map_source_local
@@ -713,6 +714,13 @@ private fun MapSettingsContent(settings: NoteeMapSettingsUiState, onEditData: ()
                     label = stringResource(Res.string.composition_map_show_graticule),
                     checked = settings.showGraticule,
                     onCheckedChange = settings.onToggleGraticule,
+                )
+            },
+            {
+                SettingsSwitchRow(
+                    label = stringResource(Res.string.composition_map_show_shadow),
+                    checked = settings.showShadow,
+                    onCheckedChange = settings.onToggleShadow,
                 )
             },
         )

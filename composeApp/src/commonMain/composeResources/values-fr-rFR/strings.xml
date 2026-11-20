@@ -1030,6 +1030,7 @@
     <string name="composition_map_show_route">Relier le trajet</string>
     <string name="composition_map_show_visited">Souligner pays visités</string>
     <string name="composition_map_show_graticule">Grille / Graticule</string>
+    <string name="composition_map_show_shadow">Ombres des continents</string>
     <string name="composition_map_unresolved_place">Lieu introuvable : %1$s</string>
     <string name="composition_map_edit">Modifier</string>
     <string name="editor_map_add_step">Ajouter une étape</string>

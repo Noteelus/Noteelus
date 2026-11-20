@@ -125,10 +125,12 @@ class NoteeMapFenceAndSettingsTest {
         block = block.applying(noteeMapStyleWrite(block, NoteeMapStyle.Wireframe))
         block = block.applying(noteeMapColorWrite(block, "blue"))
         block = block.applying(noteeMapUnitWrite(block, NoteeMapUnit.Mi))
+        assertTrue(readNoteeMapSettings("Japon 2026").showShadow) // true by default
         block = block.applying(noteeMapFlagWrite(block, "timeline", false))
         block = block.applying(noteeMapFlagWrite(block, "route", false))
         block = block.applying(noteeMapFlagWrite(block, "visited", false))
         block = block.applying(noteeMapFlagWrite(block, "graticule", false))
+        block = block.applying(noteeMapFlagWrite(block, "shadow", false))
 
         val fenceLine = block.lineSequence().first().removePrefix("```map-2d ").trim()
         assertEquals("Asie 2026", noteeMapTitleOf(fenceLine))
@@ -141,6 +143,8 @@ class NoteeMapFenceAndSettingsTest {
         assertFalse(settings.showRoute)
         assertFalse(settings.showVisited)
         assertFalse(settings.showGraticule)
+        assertFalse(settings.showShadow)
+        assertFalse(readNoteeMapSettings("Asie {ombre=off}").showShadow)
 
         // Updating an existing key replaces it in place rather than duplicating it
         block = block.applying(noteeMapHeightWrite(block, 400))
