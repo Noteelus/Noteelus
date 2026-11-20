@@ -1,6 +1,9 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <line x1="210" y1="306" x2="814" y2="306" stroke="#475569" stroke-width="3" stroke-opacity="0.10" stroke-linecap="round"/>
-  <line x1="210" y1="444" x2="814" y2="444" stroke="#475569" stroke-width="3" stroke-opacity="0.10" stroke-linecap="round"/>
-  <line x1="210" y1="582" x2="814" y2="582" stroke="#475569" stroke-width="3" stroke-opacity="0.10" stroke-linecap="round"/>
-  <line x1="210" y1="720" x2="814" y2="720" stroke="#475569" stroke-width="3" stroke-opacity="0.10" stroke-linecap="round"/>
+  <line x1="0" y1="156" x2="1024" y2="156" stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round"/>
+  <line x1="0" y1="298" x2="1024" y2="298" stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round"/>
+  <line x1="0" y1="440" x2="1024" y2="440" stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round"/>
+  <line x1="0" y1="582" x2="1024" y2="582" stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round"/>
+  <line x1="0" y1="724" x2="1024" y2="724" stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round"/>
+  <line x1="0" y1="866" x2="1024" y2="866" stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round"/>
+  <line x1="204" y1="0" x2="204" y2="1024" stroke="#E0533C" stroke-width="4.5" stroke-opacity="0.22"/>
 </svg>
