@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import java.io.File
 import org.jetbrains.skia.EncodedImageFormat
 import androidx.compose.ui.semantics.SemanticsNode
@@ -202,6 +205,73 @@ class NoteeMapDrawAndPaneTest {
             assertFalse("Séoul" in app.editorText)
         } finally {
             app.close()
+        }
+    }
+
+    @Test
+    fun hoverControlsHideCompletelyWhenMouseLeavesEvenAfterClickingAStop() = runBlocking {
+        NoteeMapWorldData.load()
+        val stops = listOf(
+            NoteeMapStop("Paris", 48.8566, 2.3522, iso = "FR", date = "2026-04-02", bodyLineIndex = 0),
+            NoteeMapStop("Kyoto", 35.0116, 135.7681, iso = "JP", date = "2026-04-07", bodyLineIndex = 1),
+        )
+        val stats = computeNoteeMapStats(stops)
+        val state = NoteeMapUiState(
+            itemKey = "map-hover-test",
+            title = "Japon 2026",
+            kind = "2d",
+            height = 360,
+            style = NoteeMapStyle.Dots,
+            accentColor = Color(0xFF4779B5),
+            unit = NoteeMapUnit.Km,
+            showTimeline = true,
+            showRoute = true,
+            showVisited = true,
+            showGraticule = true,
+            steps = stops.mapIndexed { i, s -> NoteeMapStepUiState(s, stats.cumulativeKm[i], stats.legKm[i], emptyList()) },
+            stats = stats,
+        )
+        val scene = ImageComposeScene(width = 860, height = 520) {
+            NoteeTheme(themeMode = ThemeMode.Dark) {
+                Box(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                    NoteeMap(uiState = state)
+                }
+            }
+        }
+        try {
+            var clock = 0L
+            fun advanceFrames(count: Int) {
+                repeat(count) {
+                    clock += 16_000_000L
+                    scene.render(clock)
+                }
+            }
+            fun visibleTexts(): List<String> = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
+
+            scene.render(0L)
+            advanceFrames(2)
+            // At rest: zero hover chrome
+            assertFalse("+" in visibleTexts(), "Zoom '+' should be hidden at rest: ${visibleTexts()}")
+            assertFalse("3D" in visibleTexts(), "Mode bar should be hidden at rest: ${visibleTexts()}")
+
+            // Hover over the map -> controls appear
+            scene.sendPointerEvent(PointerEventType.Move, Offset(300f, 200f), type = PointerType.Mouse)
+            advanceFrames(15)
+            assertTrue("+" in visibleTexts(), "Zoom '+' should appear on hover: ${visibleTexts()}")
+            assertTrue("3D" in visibleTexts(), "Mode bar should appear on hover: ${visibleTexts()}")
+
+            // Click a stop row -> move pointer completely outside the map -> controls must disappear completely
+            scene.sendPointerEvent(PointerEventType.Move, Offset(700f, 95f), type = PointerType.Mouse)
+            scene.sendPointerEvent(PointerEventType.Press, Offset(700f, 95f), type = PointerType.Mouse)
+            scene.sendPointerEvent(PointerEventType.Release, Offset(700f, 95f), type = PointerType.Mouse)
+            advanceFrames(2)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(855f, 510f), type = PointerType.Mouse)
+            scene.sendPointerEvent(PointerEventType.Exit, Offset(855f, 510f), type = PointerType.Mouse)
+            advanceFrames(20)
+            assertFalse("+" in visibleTexts(), "Zoom '+' must vanish after mouse Exit: ${visibleTexts()}")
+            assertFalse("3D" in visibleTexts(), "Mode bar must vanish after mouse Exit: ${visibleTexts()}")
+        } finally {
+            scene.close()
         }
     }
 }
