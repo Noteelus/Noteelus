@@ -1,26 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Noteelus app icon for macOS (Option B: white paper squircle with faint ruled lines and floating coral-over-blue #) -->
+<!-- Noteelus app icon for macOS (Option 2: white notebook squircle with full-bleed rules, coral margin, and bold #) -->
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="paperGradMac" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#FFFFFF"/>
       <stop offset="100%" stop-color="#EAEEF4"/>
     </linearGradient>
+    <clipPath id="squircleClip">
+      <rect x="0" y="0" width="1024" height="1024" rx="230"/>
+    </clipPath>
     <filter id="hashDropMac" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
       <feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#1E293B" flood-opacity="0.16"/>
     </filter>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#paperGradMac)"/>
-  <g transform="translate(100 100) scale(0.8046875)">
-    <g stroke="#475569" stroke-width="3" stroke-opacity="0.10" stroke-linecap="round">
-      <line x1="210" y1="306" x2="814" y2="306"/>
-      <line x1="210" y1="444" x2="814" y2="444"/>
-      <line x1="210" y1="582" x2="814" y2="582"/>
-      <line x1="210" y1="720" x2="814" y2="720"/>
+  <g transform="translate(100 100) scale(0.8046875)" clip-path="url(#squircleClip)">
+    <g stroke="#475569" stroke-width="4" stroke-opacity="0.13" stroke-linecap="round">
+      <line x1="0" y1="156" x2="1024" y2="156"/>
+      <line x1="0" y1="298" x2="1024" y2="298"/>
+      <line x1="0" y1="440" x2="1024" y2="440"/>
+      <line x1="0" y1="582" x2="1024" y2="582"/>
+      <line x1="0" y1="724" x2="1024" y2="724"/>
+      <line x1="0" y1="866" x2="1024" y2="866"/>
     </g>
+    <line x1="204" y1="0" x2="204" y2="1024" stroke="#E0533C" stroke-width="4.5" stroke-opacity="0.22"/>
     <g filter="url(#hashDropMac)">
-      <g transform="translate(158 158) scale(29.5)" fill="none" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round">
-        <path transform="translate(1.05 1.15)" stroke="#1985F6" d="M5 9H19M5 15H19M11 4L7 20M17 4L13 20"/>
+      <g transform="translate(3.72 1.70) scale(40.5)" fill="none" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round">
+        <path transform="translate(1.10 1.20)" stroke="#1985F6" d="M5 9H19M5 15H19M11 4L7 20M17 4L13 20"/>
         <path stroke="#FF8169" d="M5 9H19M5 15H19M11 4L7 20M17 4L13 20"/>
       </g>
     </g>
