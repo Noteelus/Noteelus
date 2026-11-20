@@ -70,6 +70,7 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
+            freeCompilerArgs.add("-Xbackend-threads=0")
         }
         androidResources {
             enable = true
@@ -86,7 +87,11 @@ kotlin {
         }
     }
     
-    jvm("desktop")
+    jvm("desktop") {
+        compilerOptions {
+            freeCompilerArgs.add("-Xbackend-threads=0")
+        }
+    }
     
     sourceSets {
         val desktopMain = getByName("desktopMain")
@@ -169,8 +174,10 @@ kotlin {
 }
 
 // Each test class in a JVM of its own: what a class leaves behind, like the uncaught coroutine
-// exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one
+// exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one.
+// Cap at 4 parallel JVMs so Skia/Swing UI tests stay responsive while running ~3-4x faster
 tasks.named<Test>("desktopTest") {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 3).coerceIn(1, 4)
     forkEvery = 1
     // A test that builds the app's real graph must never reach the owner's Drive with the sign-in
     // kept in his keychain (di/AppModules.desktop.kt)
@@ -348,7 +355,7 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractProguardT
             runner.exec.javaexec {
                 classpath(proguardJars)
                 mainClass.set("proguard.ProGuard")
-                maxHeapSize = heap.orNull ?: "3g"
+                maxHeapSize = heap.orNull ?: "4g"
                 args("@${rootConfiguration.get().asFile.absolutePath}")
             }
         }
