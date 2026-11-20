@@ -132,11 +132,16 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
+import androidx.compose.runtime.collectAsState
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
 
 
 @Composable
@@ -146,6 +151,7 @@ fun CompositionScreen(
     scrollSync: ScrollSync? = null,
     // A finger's pane: the phone's, or a test's that draws it (as a parameter or through LocalPaneIsTouch)
     isTouch: Boolean = LocalPaneIsTouch.current ?: !platformIsDesktop(),
+    paneLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.paneLineSpacingFlow?.collectAsState()?.value ?: EDITOR_LINE_SPACING_DEFAULT,
 ) {
 
     val scrollState = rememberKeptLazyListState("pane")
@@ -548,6 +554,7 @@ fun CompositionScreen(
             LocalPaneSearch provides searchBarEditorUiState,
             // What the pictures' controls read, in a note that can change as in one that cannot
             LocalPaneIsTouch provides isTouch,
+            LocalPaneLineSpacing provides paneLineSpacing,
         ) {
 
             // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.
@@ -785,14 +792,20 @@ private fun NoteeCompositionItemContent(
             uiState = item.uiState
         )
 
-        is CompositionItem.Graph -> PaneGraph(item = item, onEditInEditor = onEditInEditor)
+        is CompositionItem.Graph -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            PaneGraph(item = item, onEditInEditor = onEditInEditor)
+        }
 
-        is CompositionItem.Map -> PaneMap(item = item, onEditInEditor = onEditInEditor)
+        is CompositionItem.Map -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            PaneMap(item = item, onEditInEditor = onEditInEditor)
+        }
 
-        is CompositionItem.Variable -> NoteeVariable(
-            modifier = Modifier,
-            uiState = item.uiState
-        )
+        is CompositionItem.Variable -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            NoteeVariable(
+                modifier = Modifier,
+                uiState = item.uiState
+            )
+        }
 
         // What a section or a frame holds is shown as the pane shows it
         is CompositionItem.Details -> {
@@ -829,10 +842,12 @@ private fun NoteeCompositionItemContent(
             }
         }
 
-        is CompositionItem.Api -> NoteeApi(
-            modifier = Modifier,
-            uiState = item.uiState
-        )
+        is CompositionItem.Api -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            NoteeApi(
+                modifier = Modifier,
+                uiState = item.uiState
+            )
+        }
 
         is CompositionItem.Frame -> NoteeFrame(
             modifier = Modifier,
@@ -858,16 +873,20 @@ private fun NoteeCompositionItemContent(
             menuKey = item.key,
         )
 
-        is CompositionItem.Attachment -> NoteeAttachment(
-            modifier = Modifier,
-            uiState = item.uiState,
-            itemKey = item.key,
-        )
+        is CompositionItem.Attachment -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            NoteeAttachment(
+                modifier = Modifier,
+                uiState = item.uiState,
+                itemKey = item.key,
+            )
+        }
 
-        is CompositionItem.NoteLink -> NoteeNoteLink(
-            modifier = Modifier,
-            uiState = item.uiState
-        )
+        is CompositionItem.NoteLink -> CompositionLocalProvider(LocalPaneLineSpacing provides EDITOR_LINE_SPACING_DEFAULT) {
+            NoteeNoteLink(
+                modifier = Modifier,
+                uiState = item.uiState
+            )
+        }
 
         is CompositionItem.Banner -> NoteeBanner(
             modifier = Modifier,

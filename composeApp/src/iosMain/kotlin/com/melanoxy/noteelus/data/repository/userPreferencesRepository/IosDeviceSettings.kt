@@ -13,4 +13,8 @@ class IosDeviceSettings : DeviceSettings {
     override fun int(key: String): Int? = if (defaults.objectForKey(key) != null) defaults.integerForKey(key).toInt() else null
 
     override fun setInt(key: String, value: Int) = defaults.setInteger(value.toLong(), forKey = key)
+
+    override fun float(key: String): Float? = if (defaults.objectForKey(key) != null) defaults.floatForKey(key) else null
+
+    override fun setFloat(key: String, value: Float) = defaults.setFloat(value, forKey = key)
 }

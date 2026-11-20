@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CompactPaneWidth
+import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 
 @Composable
@@ -25,6 +26,7 @@ fun NoteeTitle(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val baseStyle = NoteeStyle()
+    val lineSpacing = LocalPaneLineSpacing.current
     val baseSize = uiState.size.textSizeInSp
 
     BoxWithConstraints(modifier = modifier) {
@@ -44,7 +46,7 @@ fun NoteeTitle(
                     text = uiState.title,
                     style = baseStyle.copy(
                         fontSize = candidate,
-                        lineHeight = candidate * 1.2,
+                        lineHeight = candidate * 1.2 * lineSpacing,
                         fontWeight = FontWeight.Bold
                     ),
                     constraints = Constraints(maxWidth = constraints.maxWidth)
@@ -58,7 +60,7 @@ fun NoteeTitle(
         val isSmallest = uiState.level >= SMALLEST_TITLE_LEVEL
         val style = baseStyle.copy(
             fontSize = fontSize,
-            lineHeight = fontSize * 1.2,
+            lineHeight = fontSize * 1.2 * lineSpacing,
             fontWeight = if (isSmallest) FontWeight.SemiBold else FontWeight.Bold,
             color = if (isSmallest) Notee.colors.textMuted else Color.Unspecified,
             letterSpacing = if (isSmallest) SmallestTitleLetterSpacing else TextUnit.Unspecified,

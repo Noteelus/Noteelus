@@ -530,7 +530,8 @@
 
     <!-- RÉGLAGES V2: ÉDITEUR -->
     <string name="settings_editor_font">Editor font</string>
-    <string name="settings_editor_line_spacing">Line spacing</string>
+    <string name="settings_editor_line_spacing">Editor line spacing</string>
+    <string name="settings_pretty_line_spacing">Pretty view line spacing</string>
     <string name="settings_editor_sample">First line of sample\nSecond line of sample</string>
 <!-- RÉGLAGES V2: LANGUAGE AND APPEARANCE -->
     <string name="settings_language">Language</string>

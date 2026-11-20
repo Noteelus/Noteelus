@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
+import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -37,6 +38,7 @@ fun NoteeCode(
     editing: NoteeShownEditing? = null,
     menuKey: String? = null,
 ) {
+    val lineSpacing = LocalPaneLineSpacing.current
 
     if (editing != null) {
         // Typed in as plain text, in the same box and font as at rest
@@ -45,7 +47,7 @@ fun NoteeCode(
                 .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                 .padding(MediumPadding),
             text = code,
-            style = EditorStyle().copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
+            style = EditorStyle(lineSpacing = lineSpacing).copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
             editing = editing,
             menuKey = menuKey,
         )
@@ -72,7 +74,7 @@ fun NoteeCode(
                         .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                         .padding(MediumPadding),
                     text = displayed,
-                    style = EditorStyle().copy(
+                    style = EditorStyle(lineSpacing = lineSpacing).copy(
                         color = Notee.colors.text,
                         fontWeight = FontWeight.Normal
                     )

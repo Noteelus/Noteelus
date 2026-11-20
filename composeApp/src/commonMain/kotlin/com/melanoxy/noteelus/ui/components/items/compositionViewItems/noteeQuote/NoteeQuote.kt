@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.LocalPaneLineSpacing
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -67,7 +68,7 @@ fun NoteeQuote(
                 color = Notee.colors.text,
                 fontSize = MediumTitleTextSize,
                 textAlign = TextAlign.Start,
-                lineHeight = MediumTitleTextSize * 1.2,
+                lineHeight = MediumTitleTextSize * 1.2 * LocalPaneLineSpacing.current,
                 fontWeight = FontWeight.SemiBold,
                 fontStyle = FontStyle.Italic
             )
