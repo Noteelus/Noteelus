@@ -114,6 +114,10 @@ class ShowcaseCaptureTest {
         File(repoRoot, "composeApp/src/commonMain/composeResources/files/demo")
     }
 
+    private val showcaseFilesDir: File by lazy {
+        File(repoRoot, "composeApp/src/desktopTest/resources/showcase")
+    }
+
     @BeforeTest
     fun setupLocale() {
         if (shouldRun()) {
@@ -143,7 +147,7 @@ class ShowcaseCaptureTest {
         | Live | 120 | 165 {bg=red} | =plan - spent |
         | **Total** | =sum(expenses.plan) | =sum(expenses.spent) | =sum(expenses.diff) |
 
-        Remaining: **${'$'}remaining USD** — ready for the weekend.
+        Remaining: **${'$'}remaining USD** · ready for the weekend.
         ::var-hide{remaining=${'$'}{budget - sum(expenses.spent)}}
 
         ```graph-bar Planned vs Spent ($) {height=175 colors=blue,orange}
@@ -156,18 +160,18 @@ class ShowcaseCaptureTest {
     private val welcomeNote = """
         # Welcome to Noteelus
 
-        Write in **plain Markdown**, get live formulas, interactive charts, offline 3D maps and encrypted vaults — without leaving your device.
+        Write naturally and organize daily plans, live budgets, offline travel maps, and locked folders on your own device.
 
-        > [!tip] Everything stays plain text
-        > Edit Markdown on the left; watch tables calculate, fields respond and charts redraw in real time.
+        > [!tip] Quiet & local by default
+        > Edit your note on the left and see tables, checklists, and charts update as you type.
 
         - [x] Spaces for Personal, Work & Travel
-        - [x] Offline 3D globe & 2D blueprint maps
-        - [ ] Lock sensitive notes in an encrypted vault
+        - [x] Offline 3D globe & 2D travel maps
+        - [ ] Lock sensitive notes in a private folder
     """.trimIndent()
 
     private val atlasRoadmapNote = """
-        # Project Atlas — Q4 Track
+        # Project Atlas · Q4 Track
 
         ::var[Release status]{status="In review" options="Planned","In review","Shipped"}
         ::var[Completion (%)]{progress=74}
@@ -188,9 +192,9 @@ class ShowcaseCaptureTest {
     """.trimIndent()
 
     private val japanTripNote = """
-        # Japan & Korea — Spring
+        # Japan & Korea · Spring
 
-        Two weeks across Tokyo, Hakone, Kyoto and Seoul — routes, dates and offline coastlines baked straight into the note.
+        Two weeks across Tokyo, Hakone, Kyoto and Seoul with routes, dates, and offline maps saved right inside the note.
 
         ```map-3d Japan 2026 {height=410 style=dots color=orange unit=km view=36.0,136.5,1.25}
         - Paris | 48.8566, 2.3522 | FR | 2026-04-01 | flight | Evening departure from CDG
@@ -473,19 +477,24 @@ class ShowcaseCaptureTest {
         }
 
         // Left editorial column
-        drawNoteelusMark(g, 76f, 84f, 68f)
+        val iconFile = File(repoRoot, "site/assets/icon-256.png")
+        if (iconFile.isFile) {
+            g.drawImage(ImageIO.read(iconFile), 76, 82, 72, 72, null)
+        } else {
+            drawNoteelusMark(g, 76f, 84f, 68f)
+        }
         g.font = Font("SansSerif", Font.BOLD, 34)
         g.color = AwtColor(0x1C, 0x1C, 0x1E)
         g.drawString("Noteelus", 162, 130)
 
-        g.font = Font("SansSerif", Font.BOLD, 46)
-        g.drawString("Write in plain text.", 76, 232)
-        g.drawString("See it come alive.", 76, 288)
+        g.font = Font("SansSerif", Font.BOLD, 40)
+        g.drawString("Notes, plans & trips.", 76, 228)
+        g.drawString("All in one calm place.", 76, 278)
 
-        g.font = Font("SansSerif", Font.PLAIN, 22)
+        g.font = Font("SansSerif", Font.PLAIN, 21)
         g.color = AwtColor(0x55, 0x58, 0x63)
-        g.drawString("Spaces, live formulas, offline 3D maps", 76, 354)
-        g.drawString("& encrypted vaults. No account, no server.", 76, 386)
+        g.drawString("Smart notes, offline travel maps,", 76, 344)
+        g.drawString("Spaces & private locked folders.", 76, 374)
 
         // Platform pills
         val badges = listOf("macOS", "Windows", "Android")
@@ -508,9 +517,9 @@ class ShowcaseCaptureTest {
         g.drawString("noteelus.github.io", 76, 548)
 
         // Right cropped app window preview (shows Explorer + Markdown + Pretty View cleanly)
-        val targetW = 635
+        val targetW = 612
         val targetH = (framedHero.height.toDouble() / framedHero.width * targetW).roundToInt()
-        g.drawImage(framedHero, 540, 108, targetW, targetH, null)
+        g.drawImage(framedHero, 560, 114, targetW, targetH, null)
 
         g.dispose()
         return out
@@ -642,7 +651,7 @@ class ShowcaseCaptureTest {
                 scene.stepFrames(15, 24L)
 
                 val raw = decodePng(scene.pngAtTheClock())
-                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus — Personal")
+                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus · Personal")
                 savePng(framed, File(outRoot, "hero-window.png"))
                 savePng(makeReadmeStudioHero(framed), File(outRoot, "readme-hero.png"))
                 savePng(makeOgCard(framed), File(outRoot, "og.png"))
@@ -699,7 +708,7 @@ class ShowcaseCaptureTest {
             var frameIdx = 0
             fun TestScene.snap(repeat: Int = 1) {
                 val raw = decodePng(pngAtTheClock())
-                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus — Spaces", backdropColor = AwtColor(0xEC, 0xF0, 0xF6), padX = 40, padTop = 30, padBottom = 42)
+                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus · Spaces", backdropColor = AwtColor(0xEC, 0xF0, 0xF6), padX = 40, padTop = 30, padBottom = 42)
                 repeat(repeat) {
                     savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
                     frameIdx++
@@ -786,7 +795,7 @@ class ShowcaseCaptureTest {
             var frameIdx = 0
             fun TestScene.snap(repeat: Int = 1) {
                 val raw = decodePng(pngAtTheClock())
-                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus — Split View", backdropColor = AwtColor(0xEE, 0xF1, 0xF6), padX = 40, padTop = 30, padBottom = 42)
+                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus · Split View", backdropColor = AwtColor(0xEE, 0xF1, 0xF6), padX = 40, padTop = 30, padBottom = 42)
                 repeat(repeat) {
                     savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
                     frameIdx++
@@ -915,7 +924,7 @@ class ShowcaseCaptureTest {
             fun snap(isDark: Boolean, repeat: Int = 1) {
                 val raw = decodePng(scene.pngAtTheClock())
                 val bg = if (isDark) AwtColor(0x10, 0x14, 0x1B) else AwtColor(0xEE, 0xF1, 0xF6)
-                val framed = frameMacWindow(raw, isDark = isDark, title = "Noteelus — Offline Maps", backdropColor = bg, padX = 40, padTop = 30, padBottom = 42)
+                val framed = frameMacWindow(raw, isDark = isDark, title = "Noteelus · Travel Maps", backdropColor = bg, padX = 40, padTop = 30, padBottom = 42)
                 repeat(repeat) {
                     savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
                     frameIdx++
@@ -934,7 +943,7 @@ class ShowcaseCaptureTest {
                 )
                 scene.stepFrames(3, 24L)
                 if (i == 24) {
-                    val still3d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = false, title = "Noteelus — 3D Journey Map")
+                    val still3d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = false, title = "Noteelus · 3D Travel Map")
                     savePng(still3d, File(outRoot, "comp-map-3d.png"))
                 }
                 snap(isDark = false, repeat = if (i == 31) 10 else 1)
@@ -959,7 +968,7 @@ class ShowcaseCaptureTest {
                 )
                 scene.stepFrames(3, 24L)
                 if (i == 18) {
-                    val still2d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = true, title = "Noteelus — 2D Blueprint")
+                    val still2d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = true, title = "Noteelus · 2D Map")
                     savePng(still2d, File(outRoot, "comp-map-2d.png"))
                 }
                 snap(isDark = true, repeat = if (i == 29) 10 else 1)
@@ -980,9 +989,9 @@ class ShowcaseCaptureTest {
             val repo = app.noteRepository
             val vault = checkNotNull(app.vault)
             val s1 = repo.ensureDefaultSpace("Personal").id
-            val work = repo.createContainer("Projects", ContainerColor.Blue)
-            val docs = repo.createFolder(FolderEntity(name = "Specs", containerId = work))
-            val specId = repo.createNote(NotePlace.Folder(docs), "Architecture", "# Architecture\n\nEncrypted containers use XChaCha20-Poly1305 with a recovery key shown once.", "v-arch")
+            val travel = repo.createContainer("Travel", ContainerColor.Blue)
+            val docs = repo.createFolder(FolderEntity(name = "Documents", containerId = travel))
+            val specId = repo.createNote(NotePlace.Folder(docs), "Trip & Papers", "# Trip & Papers\n\nKeep passports, booking references, and personal notes safely locked on your device.", "v-arch")
 
             val finance = repo.createContainer("Finance", ContainerColor.Green)
             repo.createNote(NotePlace.Container(finance), "Tax Filing", "# Tax Filing\n\nAll receipts verified.", Uuid.random().toString())
@@ -995,7 +1004,7 @@ class ShowcaseCaptureTest {
 
             val lockedEntity = checkNotNull(repo.getContainerById(secretId).first())
             app.userPreferencesRepository.setActiveSpaceId(s1)
-            app.userPreferencesRepository.setExplorerOpenFolderIds(setOf(docs), setOf(work, finance))
+            app.userPreferencesRepository.setExplorerOpenFolderIds(setOf(docs), setOf(travel, finance))
             app.userPreferencesRepository.setLastOpenNoteId(specId)
             repo.noteEditorSession.openNote(specId)
             app.settle()
@@ -1006,7 +1015,7 @@ class ShowcaseCaptureTest {
                 app.waitUntil("vault note ready", 15_000) {
                     scene.clockMillis += 16
                     scene.renderFrame()
-                    scene.texts.any { "Architecture" in it.first }
+                    scene.texts.any { "Trip & Papers" in it.first }
                 }
                 app.ui { app.noteeManager.setExplorerOpen(true) }
                 scene.stepFrames(40, 24L)
@@ -1017,63 +1026,33 @@ class ShowcaseCaptureTest {
                     scene.textFields.isNotEmpty()
                 }
                 scene.stepFrames(20, 24L)
-                val vaultImg = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = true, title = "Noteelus — Encrypted Vault")
+                val vaultImg = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = true, title = "Noteelus · Private Lock")
                 savePng(vaultImg, File(outRoot, "comp-vault.png"))
             }
         } finally {
             app.close()
         }
 
-        // B. Unified Files Gallery (English, Light mode, real demo images)
+        // B. Unified Files Gallery (English, Light mode, real CC0 images, GIF, and video poster)
         val tmpDir = Files.createTempDirectory("showcase-gallery").toFile()
         try {
             var ts = 1_763_000_000_000L
-            fun copyDemo(name: String, notes: Int, legend: String, sealed: Boolean = false): GalleryFile {
+            fun copyFrom(dir: File, srcName: String, displayName: String, notes: Int, legend: String, sealed: Boolean = false): GalleryFile {
                 ts -= 3_600_000
-                val target = File(tmpDir, "${Uuid.random()}.${name.substringAfterLast('.')}")
-                File(demoFilesDir, name).copyTo(target, overwrite = true)
+                val target = File(tmpDir, "${Uuid.random()}.${displayName.substringAfterLast('.')}")
+                File(dir, srcName).copyTo(target, overwrite = true)
                 return GalleryFile(
                     storedName = target.name,
                     path = target.path,
                     kind = galleryKindOf(target.name),
-                    name = name,
+                    name = displayName,
                     description = null,
                     legends = listOf(legend),
                     size = target.length(),
                     noteCount = notes,
                     addedAtMillis = ts,
                     isSealed = sealed,
-                    notes = List(notes) { i -> GalleryNote(i + 1L, listOf("Lisbon Weekend", "Apple Tart", "Project Atlas", "Japan & Korea")[i % 4]) },
-                )
-            }
-
-            fun makePosterImg(cTop: AwtColor, cBot: AwtColor, accent: AwtColor): BufferedImage {
-                val img = BufferedImage(1000, 700, BufferedImage.TYPE_INT_RGB)
-                val g = img.createGraphics()
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-                g.paint = GradientPaint(0f, 0f, cTop, 0f, 700f, cBot)
-                g.fillRect(0, 0, 1000, 700)
-                g.color = accent
-                g.fill(Ellipse2D.Float(640f, 150f, 160f, 160f))
-                g.color = AwtColor(0x2A, 0x3D, 0x34)
-                g.fill(Path2D.Float().apply {
-                    moveTo(0.0, 520.0)
-                    curveTo(260.0, 380.0, 540.0, 580.0, 1000.0, 440.0)
-                    lineTo(1000.0, 700.0); lineTo(0.0, 700.0); closePath()
-                })
-                g.dispose()
-                return img
-            }
-
-            fun synthPic(name: String, cTop: AwtColor, cBot: AwtColor, accent: AwtColor, notes: Int, legend: String): GalleryFile {
-                ts -= 3_600_000
-                val f = File(tmpDir, "${Uuid.random()}.jpg")
-                ImageIO.write(makePosterImg(cTop, cBot, accent), "jpg", f)
-                return GalleryFile(
-                    storedName = f.name, path = f.path, kind = galleryKindOf(f.name),
-                    name = name, description = null, legends = listOf(legend),
-                    size = f.length(), noteCount = notes, addedAtMillis = ts, isSealed = false,
-                    notes = List(notes) { i -> GalleryNote(i + 10L, listOf("November Budget", "Lisbon Weekend", "Project Atlas")[i % 3]) },
+                    notes = List(notes) { i -> GalleryNote(i + 1L, listOf("Lisbon Weekend", "Apple Tart", "Japan & Korea", "November Budget")[i % 4]) },
                 )
             }
 
@@ -1084,26 +1063,28 @@ class ShowcaseCaptureTest {
                     storedName = stored, path = File(tmpDir, stored).path, kind = galleryKindOf(stored),
                     name = name, description = null, legends = listOf(legend),
                     size = sizeBytes, noteCount = notes, addedAtMillis = ts, isSealed = false,
-                    notes = listOf(GalleryNote(20L, "Project Atlas")),
+                    notes = listOf(GalleryNote(20L, "Daily Notes")),
                 )
             }
 
+            val videoPosterImg = ImageIO.read(File(showcaseFilesDir, "video-poster.jpg")).toComposeImageBitmap()
+
             val galleryFiles = listOf(
-                copyDemo("lisbonne.png", 3, "Lisbon sunset over the Tagus"),
-                synthPic("alpine-pass.jpg", AwtColor(0x4E, 0x79, 0xA7), AwtColor(0xF2, 0xC1, 0x8D), AwtColor(0xFF, 0xD2, 0x75), 2, "Gotthard morning"),
-                synthMedia("prototype-scroll.mp4", 18_400_000, 2, "Checkout micro-interaction"),
-                copyDemo("tarte.png", 2, "Caramelized apple tart"),
-                copyDemo("tram.gif", 1, "Tram 28 passing Alfama"),
-                copyDemo("reservation-hotel.pdf", 4, "Alfama booking confirmation"),
-                synthPic("kyoto-dawn.jpg", AwtColor(0x2F, 0x45, 0x62), AwtColor(0xE8, 0x9C, 0x84), AwtColor(0xFF, 0x7E, 0x67), 3, "Fushimi Inari trail"),
-                synthMedia("design-sync.m4a", 2_450_000, 1, "Weekly voice memo"),
-                copyDemo("tram.png", 2, "Yellow tram illustration"),
+                copyFrom(demoFilesDir, "lisbonne.png", "lisbon-sunset.png", 3, "Lisbon sunset over the Tagus"),
+                copyFrom(showcaseFilesDir, "alpine-lake.jpg", "alpine-lake.jpg", 2, "Alpine lake morning"),
+                copyFrom(demoFilesDir, "chargement.mp4", "ocean-waves.mp4", 2, "Ocean waves clip"),
+                copyFrom(demoFilesDir, "tarte.png", "apple-tart.png", 2, "Caramelized apple tart"),
+                copyFrom(demoFilesDir, "tram.gif", "yellow-tram.gif", 1, "Yellow tram arriving at station"),
+                copyFrom(demoFilesDir, "reservation-hotel.pdf", "hotel-booking.pdf", 4, "Alfama booking confirmation"),
+                copyFrom(showcaseFilesDir, "kyoto-torii.jpg", "kyoto-torii.jpg", 3, "Fushimi Inari trail"),
+                synthMedia("voice-memo.m4a", 2_450_000, 1, "Weekly voice memo"),
+                copyFrom(demoFilesDir, "tram.png", "tram-28-lisbon.png", 2, "Tram 28 in Lisbon"),
             )
 
             val state = NoteFilesGalleryState(
                 load = { GallerySide.Library(galleryFiles) },
-                legend = MutableStateFlow("2026 Archive"),
-                poster = { _, _ -> VideoPoster(makePosterImg(AwtColor(0x2F, 0x55, 0x87), AwtColor(0xE5, 0xAE, 0x7A), AwtColor(0xFF, 0xC8, 0x57)).toComposeImageBitmap(), 1000, 700, 42_000) },
+                legend = MutableStateFlow("All Files"),
+                poster = { _, _ -> VideoPoster(videoPosterImg, 640, 360, 3_000) },
             )
             val library = GalleryLibrary(onGoToNote = {}, openNote = GalleryLibrary.OpenNote(null))
 
@@ -1126,7 +1107,7 @@ class ShowcaseCaptureTest {
                 state.toggle(galleryFiles[0])
                 state.toggle(galleryFiles[5])
                 scene.stepFrames(20, 30L)
-                val framed = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = false, title = "Noteelus — Files Library")
+                val framed = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = false, title = "Noteelus · Files Gallery")
                 savePng(framed, File(outRoot, "comp-files-gallery.png"))
             }
         } finally {
@@ -1201,7 +1182,7 @@ class ShowcaseCaptureTest {
             val row = idx / 2
             val cx = startX + col * (cellW + gap)
             val cy = startY + row * (cellH + gap)
-            val card = frameMacWindow(img, isDark = spec.mode == ThemeMode.Dark, title = "Noteelus — ${spec.label}", padX = 16, padTop = 10, padBottom = 18)
+            val card = frameMacWindow(img, isDark = spec.mode == ThemeMode.Dark, title = "Noteelus · ${spec.label}", padX = 16, padTop = 10, padBottom = 18)
             g.drawImage(card, cx, cy, cellW, cellH, null)
         }
         g.dispose()

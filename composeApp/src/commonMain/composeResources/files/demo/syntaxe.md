@@ -248,7 +248,7 @@ Des images sur une même ligne forment une galerie :
 
 ## Vidéo
 
-![Une barre de chargement](81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4){w=50% align=center}
+![Une courte vidéo](81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4){w=50% align=center}
 
 ## Fichier joint
 

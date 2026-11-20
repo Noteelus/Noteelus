@@ -41,11 +41,11 @@ y: progression.prévu
 y: progression.réel
 ```
 
-## La maquette du chargement
+## Aperçu vidéo
 
-L'animation validée par le client, à reprendre telle quelle :
+Une courte vidéo de repérage, intégrée directement dans la note :
 
-![La barre de chargement](81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4){w=60% align=center}
+![Aperçu vidéo](81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4){w=60% align=center}
 
 :::details[Les décisions déjà prises]
 

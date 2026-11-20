@@ -1,47 +1,63 @@
-/* Noteelus site behaviors: Light/Dark theme, 4-tab hero deck, interactive Markdown sandbox, map switcher, OS release loader. */
+/* Noteelus site behaviors: Light/Dark theme, 4-tab preview deck, map switcher, OS release loader. */
 (function () {
   var REPO = "Noteelus/noteelus.github.io";
   var FALLBACK_RELEASES = "https://github.com/" + REPO + "/releases/latest";
 
-  // 1. Light Paper / Dark Ink Theme
-  function applyTheme(theme) {
+  function detectSystemTheme() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function applyTheme(theme, persist) {
     var root = document.documentElement;
     if (theme === "dark") {
       root.setAttribute("data-theme", "dark");
     } else {
       root.removeAttribute("data-theme");
     }
-    try { localStorage.setItem("noteelus_theme", theme); } catch (_) {}
+    if (persist) {
+      try { localStorage.setItem("noteelus_theme", theme); } catch (_) {}
+    }
+    var lang = root.lang || "en";
+    var d = window.NoteelusI18n && window.NoteelusI18n.dict && (window.NoteelusI18n.dict[lang] || window.NoteelusI18n.dict.en);
     document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
       btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+      var nextTxt = d ? (theme === "dark" ? d["theme.light"] : d["theme.dark"]) : (theme === "dark" ? "Light" : "Dark");
+      btn.setAttribute("aria-label", nextTxt);
       var lbl = btn.querySelector("[data-theme-label]");
-      if (lbl) {
-        var lang = root.lang === "fr" ? "fr" : "en";
-        lbl.textContent = theme === "dark"
-          ? (lang === "fr" ? "Clair" : "Light")
-          : (lang === "fr" ? "Sombre" : "Dark");
-      }
+      if (lbl) lbl.textContent = nextTxt;
     });
   }
 
-  var initialTheme = "light";
+  var initialTheme = detectSystemTheme();
   try {
     var savedTheme = localStorage.getItem("noteelus_theme");
     if (savedTheme === "dark" || savedTheme === "light") initialTheme = savedTheme;
   } catch (_) {}
-  applyTheme(initialTheme);
+  applyTheme(initialTheme, false);
+
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    var onOsTheme = function (e) {
+      var saved = null;
+      try { saved = localStorage.getItem("noteelus_theme"); } catch (_) {}
+      if (saved !== "dark" && saved !== "light") {
+        applyTheme(e.matches ? "dark" : "light", false);
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onOsTheme);
+  }
 
   document.addEventListener("DOMContentLoaded", function () {
-    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light", false);
 
     document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        applyTheme(next);
+        applyTheme(next, true);
       });
     });
 
-    // 2. Hero 4-Tab Showcase Deck
+    // Hero 4-Tab Showcase Deck
     var reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     var deckTabs = document.querySelectorAll("[data-deck-tab]");
     var deckPanels = document.querySelectorAll("[data-deck-panel]");
@@ -67,56 +83,7 @@
       t.addEventListener("click", function () { selectDeck(t.getAttribute("data-deck-tab")); });
     });
 
-    // 3. Chapter 01 Interactive "Plain Text -> Living Sheet" Sandbox
-    var inBudget = document.getElementById("sb-budget");
-    var inFood = document.getElementById("sb-food");
-    if (inBudget && inFood) {
-      function updateSandbox() {
-        var budget = Math.max(500, Math.min(9999, parseInt(inBudget.value, 10) || 2200));
-        var food = Math.max(0, Math.min(2500, parseInt(inFood.value, 10) || 0));
-        var rentPlan = 1150, rentSpent = 1150;
-        var foodPlan = 420;
-        var livePlan = 120, liveSpent = 165;
-
-        var foodDiff = foodPlan - food;
-        var totalPlan = rentPlan + foodPlan + livePlan; // 1690
-        var totalSpent = rentSpent + food + liveSpent;
-        var totalDiff = totalPlan - totalSpent;
-        var remaining = budget - totalSpent;
-
-        var set = function (id, txt) {
-          var el = document.getElementById(id);
-          if (el) el.textContent = txt;
-        };
-
-        set("sb-code-total", String(totalSpent));
-        set("sb-code-rem", String(remaining));
-        set("sb-code-rem2", String(remaining));
-        set("sb-tbl-food", String(food));
-        set("sb-tbl-food-diff", String(foodDiff));
-        set("sb-tbl-total-spent", String(totalSpent));
-        set("sb-tbl-total-diff", String(totalDiff));
-        set("sb-out-rem", remaining + " USD");
-
-        var foodCell = document.getElementById("sb-tbl-food");
-        if (foodCell) foodCell.className = food > foodPlan ? "cell-warn" : "";
-
-        // Update live SVG bar heights (max Y scale = 1400, plot height = 66)
-        var maxVal = 1400;
-        var barH = function (val) { return Math.max(4, Math.min(66, Math.round((val / maxVal) * 66))); };
-        var barFoodSpent = document.getElementById("sb-bar-food-spent");
-        if (barFoodSpent) {
-          var h = barH(food);
-          barFoodSpent.setAttribute("height", String(h));
-          barFoodSpent.setAttribute("y", String(72 - h));
-        }
-      }
-      inBudget.addEventListener("input", updateSandbox);
-      inFood.addEventListener("input", updateSandbox);
-      updateSandbox();
-    }
-
-    // 4. Chapter 02 Blueprint Map Mode Switcher
+    // Travel Maps Mode Switcher
     var mapBtns = document.querySelectorAll("[data-map-mode]");
     var mapViews = document.querySelectorAll("[data-map-view]");
     mapBtns.forEach(function (btn) {
@@ -139,7 +106,7 @@
       });
     });
 
-    // 5. Lazy Video Playback via IntersectionObserver
+    // Lazy Video Playback via IntersectionObserver
     var videos = document.querySelectorAll("video");
     videos.forEach(function (v) {
       if (v.poster) v.style.backgroundImage = "url(" + v.poster + ")";
@@ -160,7 +127,7 @@
       videos.forEach(function (v) { io.observe(v); });
     }
 
-    // 6. Download Matrix OS detection & GitHub Releases loader
+    // Download Page OS Detection & GitHub Releases Loader
     var osCards = document.querySelectorAll("[data-os-card]");
     if (osCards.length) {
       var ua = (navigator.userAgent || "").toLowerCase();
@@ -171,7 +138,7 @@
         card.classList.toggle("is-detected", card.getAttribute("data-os-card") === os);
       });
 
-      var osNames = { mac: "macOS (Apple Silicon .pkg)", win: "Windows 10/11 (.exe)", android: "Android (.apk)" };
+      var osNames = { mac: "macOS (.pkg)", win: "Windows (.exe)", android: "Android (.apk)" };
       var osLabelEl = document.getElementById("detected-os-name");
       if (osLabelEl) osLabelEl.textContent = osNames[os];
 
