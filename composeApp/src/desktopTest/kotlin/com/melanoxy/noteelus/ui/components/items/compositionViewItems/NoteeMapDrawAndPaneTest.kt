@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
 import com.melanoxy.noteelus.notee.NoteeMapTransport
 import com.melanoxy.noteelus.notee.NoteeMapUnit
+import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
@@ -173,6 +174,18 @@ class NoteeMapDrawAndPaneTest {
             app.waitUntil("shadow=on written") { "shadow=on" in app.editorText }
             app.waitUntil("shadow=on reflected in uiState") {
                 app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.showShadow
+            }
+
+            // Camera position & zoom persist in the note fence header, survive re-parsing, and clear cleanly
+            app.ui { app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!.onView(NoteeMapView(35.7f, 139.7f, 2.6f), null) }
+            app.waitUntil("view written to fence") { "view=35.7,139.7,2.6" in app.editorText }
+            app.waitUntil("savedView reflected in uiState") {
+                app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.savedView == NoteeMapView(35.7f, 139.7f, 2.6f)
+            }
+            app.ui { app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!.onView(null, null) }
+            app.waitUntil("view cleared from fence") { "view=" !in app.editorText }
+            app.waitUntil("savedView cleared in uiState") {
+                app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.savedView == null
             }
 
             // Add a stop via actions callback -> appends clean YAML stop & undo removes it

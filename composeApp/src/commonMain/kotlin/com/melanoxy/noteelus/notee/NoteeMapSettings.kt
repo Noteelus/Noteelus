@@ -1,16 +1,49 @@
 package com.melanoxy.noteelus.notee
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // Settings on the fence line of a ```map / ```map-3d / ```map-2d block:
-//   ```map-3d Japon 2026 {height=440 style=dots color=orange unit=km timeline=on route=on visited=on graticule=on}
-// Follows the exact surgical NoteeEdit philosophy of NoteeGraphSettings.kt so every panel control
-// or step edit rewrites only its own piece of the note and integrates seamlessly with Annuler.
+//   ```map-3d Japon 2026 {height=440 style=dots color=orange unit=km timeline=on route=on visited=on graticule=on shadow=on view=35.2,135.8,2.4}
+// Follows the exact surgical NoteeEdit philosophy of NoteeGraphSettings.kt so every panel control,
+// camera move, or step edit rewrites only its own piece of the note and integrates seamlessly with Annuler.
 
 const val NOTEE_MAP_HEIGHT = 440
 val NOTEE_MAP_HEIGHTS = 280..680
 val NOTEE_MAP_KINDS = listOf("3d", "2d")
 val NOTEE_MAP_COLORS = NOTEE_GRAPH_COLORS
+
+data class NoteeMapView(
+    val lat: Float,
+    val lon: Float,
+    val zoom: Float,
+)
+
+fun normalizeNoteeMapView(view: NoteeMapView): NoteeMapView {
+    val lat = ((view.lat.coerceIn(-72f, 72f) * 10f).roundToInt() / 10f).let { if (it == -0f) 0f else it }
+    var normLon = ((view.lon + 180f) % 360f + 360f) % 360f - 180f
+    if (normLon <= -180f) normLon += 360f
+    val lon = ((normLon * 10f).roundToInt() / 10f).let { if (it == -0f || it == -180f) abs(it) else it }
+    val zoom = ((view.zoom.coerceIn(0.76f, 14.0f) * 100f).roundToInt() / 100f)
+    return NoteeMapView(lat = lat, lon = lon, zoom = zoom)
+}
+
+fun formatNoteeMapView(view: NoteeMapView): String {
+    val n = normalizeNoteeMapView(view)
+    return "${formatCompactFloat(n.lat, 1)},${formatCompactFloat(n.lon, 1)},${formatCompactFloat(n.zoom, 2)}"
+}
+
+private fun formatCompactFloat(value: Float, decimals: Int): String {
+    val factor = if (decimals == 1) 10 else 100
+    val scaled = (value * factor).roundToInt()
+    val sign = if (scaled < 0) "-" else ""
+    val mag = abs(scaled)
+    val whole = mag / factor
+    val frac = mag % factor
+    if (frac == 0) return "$sign$whole"
+    val fracStr = frac.toString().padStart(decimals, '0').trimEnd('0')
+    return "$sign$whole.$fracStr"
+}
 
 data class NoteeMapSettings(
     val height: Int = NOTEE_MAP_HEIGHT,
@@ -22,6 +55,7 @@ data class NoteeMapSettings(
     val showVisited: Boolean = true,
     val showGraticule: Boolean = true,
     val showShadow: Boolean = true,
+    val view: NoteeMapView? = null,
 )
 
 fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
@@ -37,6 +71,7 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
     val showVisited = attributes.boolOf("visited", default = true)
     val showGraticule = attributes.boolOf("graticule", default = true)
     val showShadow = attributes.boolOfAny(listOf("shadow", "shadows", "ombre"), default = true)
+    val view = parseNoteeMapView(attributes)
     return NoteeMapSettings(
         height = height,
         style = style,
@@ -47,7 +82,20 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
         showVisited = showVisited,
         showGraticule = showGraticule,
         showShadow = showShadow,
+        view = view,
     )
+}
+
+private fun parseNoteeMapView(attributes: List<NoteeAttribute>): NoteeMapView? {
+    val rawView = attributes.valueOf("view")?.text?.trimNoteeSpaces()
+    val rawZoom = attributes.valueOf("zoom")?.text?.trimNoteeSpaces()?.toFloatOrNull()?.takeIf { it.isFinite() }
+    if (rawView == null) return null
+    val parts = rawView.split(',').map { it.trim() }
+    if (parts.size < 2 || parts.size > 3) return null
+    val lat = parts[0].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
+    val lon = parts[1].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
+    val zoom = (parts.getOrNull(2)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: rawZoom ?: 1.04f)
+    return normalizeNoteeMapView(NoteeMapView(lat = lat, lon = lon, zoom = zoom))
 }
 
 // ---- FENCE LINE WRITERS ----
@@ -102,6 +150,15 @@ fun noteeMapFlagWrite(fenceBlock: String, name: String, enabled: Boolean): List<
             else -> false
         }
     }
+}
+
+fun noteeMapViewWrite(fenceBlock: String, view: NoteeMapView?): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    if (view == null) {
+        return mapSettingRemove(fence, "view") { it.view == null }
+    }
+    val normalized = normalizeNoteeMapView(view)
+    return mapSettingWrite(fence, "view", formatNoteeMapView(normalized)) { it.view == normalized }
 }
 
 // ---- BODY STEP WRITERS (add, update, delete, reorder, photos) ----
@@ -283,6 +340,35 @@ private fun mapSettingWrite(
         else -> NoteeEdit(fence.contentEnd, fence.contentEnd, " {$name=$value}")
     }
     if (current?.typed == value) return null
+    return listOf(edit).checked(fence) { isRead(it.settings) && it.kind == fence.kind && it.title == fence.title }
+}
+
+private fun mapSettingRemove(
+    fence: MapFenceLine,
+    name: String,
+    isRead: (NoteeMapSettings) -> Boolean,
+): List<NoteeEdit>? {
+    val open = fence.settingsOpen ?: return null
+    val attrs = fence.attributes ?: return null
+    val target = attrs.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return null
+    val attrEnd = target.value?.end ?: (target.start + target.name.length)
+    val close = fence.contentEnd - 1
+
+    val edit = if (attrs.size == 1) {
+        NoteeEdit(fence.titleEnd, fence.contentEnd, "")
+    } else {
+        var afterSpaces = attrEnd
+        while (afterSpaces < close && fence.line[afterSpaces].isNoteeSpace()) afterSpaces++
+        if (afterSpaces < close) {
+            // Another attribute follows: remove this attribute and the trailing spaces before the next one
+            NoteeEdit(target.start, afterSpaces, "")
+        } else {
+            // Last attribute before '}': also trim preceding spaces after the previous attribute
+            var beforeSpaces = target.start
+            while (beforeSpaces > open + 1 && fence.line[beforeSpaces - 1].isNoteeSpace()) beforeSpaces--
+            NoteeEdit(beforeSpaces, attrEnd, "")
+        }
+    }
     return listOf(edit).checked(fence) { isRead(it.settings) && it.kind == fence.kind && it.title == fence.title }
 }
 

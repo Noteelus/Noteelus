@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.notee.NoteeMapStats
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
 import com.melanoxy.noteelus.notee.NoteeMapUnit
+import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
 import com.melanoxy.noteelus.ui.theme.NoteeColors
@@ -61,6 +62,7 @@ data class NoteeMapSettingsUiState(
     val onToggleVisited: (Boolean) -> Unit,
     val onToggleGraticule: (Boolean) -> Unit,
     val onToggleShadow: (Boolean) -> Unit = {},
+    val onView: (view: NoteeMapView?, burst: Any?) -> Unit = { _, _ -> },
 )
 
 @Immutable
@@ -95,6 +97,7 @@ data class NoteeMapUiState(
     val showVisited: Boolean,
     val showGraticule: Boolean,
     val showShadow: Boolean = true,
+    val savedView: NoteeMapView? = null,
     val steps: List<NoteeMapStepUiState>,
     val stats: NoteeMapStats,
     val unresolvedNames: List<String> = emptyList(),

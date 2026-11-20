@@ -151,6 +151,28 @@ class NoteeMapFenceAndSettingsTest {
         assertEquals(1, Regex("height=").findAll(block).count())
         assertEquals(400, readNoteeMapSettings(block.lineSequence().first().removePrefix("```map-2d ").trim()).height)
         assertNull(noteeMapHeightWrite(block, 400)) // idempotent
+
+        // Camera view persistence: write, update in place, and remove cleanly
+        assertNull(readNoteeMapSettings("Asie 2026").view)
+        block = block.applying(noteeMapViewWrite(block, NoteeMapView(35.24f, 135.78f, 2.41f)))
+        val withView = block.lineSequence().first().removePrefix("```map-2d ").trim()
+        assertTrue("view=35.2,135.8,2.41" in withView, "Unexpected fence line: $withView")
+        assertEquals(NoteeMapView(35.2f, 135.8f, 2.41f), readNoteeMapSettings(withView).view)
+        assertNull(noteeMapViewWrite(block, NoteeMapView(35.21f, 135.79f, 2.412f))) // idempotent after rounding
+
+        block = block.applying(noteeMapViewWrite(block, null))
+        val cleared = block.lineSequence().first().removePrefix("```map-2d ").trim()
+        assertFalse("view=" in cleared, "view= should be removed: $cleared")
+        assertNull(readNoteeMapSettings(cleared).view)
+        assertEquals(400, readNoteeMapSettings(cleared).height)
+
+        // Removing the sole attribute inside {} removes the braces cleanly
+        var solo = "```map-3d Japon\n- Tokyo\n```"
+        solo = solo.applying(noteeMapViewWrite(solo, NoteeMapView(35.7f, 139.7f, 3.0f)))
+        assertTrue(solo.startsWith("```map-3d Japon {view=35.7,139.7,3}\n"), "Got: $solo")
+        solo = solo.applying(noteeMapViewWrite(solo, null))
+        assertTrue(solo.startsWith("```map-3d Japon\n"), "Braces should be stripped cleanly, got: $solo")
+        assertEquals(NoteeMapView(35.7f, 139.7f, 2.5f), readNoteeMapSettings("Japon {view=35.7,139.7 zoom=2.5}").view)
     }
 
     @Test

@@ -549,7 +549,7 @@ private fun keyChoices(trigger: NoteeSuggestionTrigger): List<NoteeSuggestion> {
         // The first name=value of a ::var is its field, the user's own name: a setting comes after
         NoteeConstruct.Field -> if (trigger.hasAField) listOf(NOTEE_FIELD_OPTIONS to "$NOTEE_FIELD_OPTIONS=") else emptyList()
         NoteeConstruct.Section -> listOf(NOTEE_SECTION_OPEN to NOTEE_SECTION_OPEN)
-        NoteeConstruct.Map -> listOf("style", "color", "unit", "height", "timeline", "route", "visited", "graticule", "shadow").map { it to "$it=" }
+        NoteeConstruct.Map -> listOf("style", "color", "unit", "height", "timeline", "route", "visited", "graticule", "shadow", "view").map { it to "$it=" }
         null -> emptyList()
     }
     return keys.filter { it.first !in trigger.keysWritten }.map { (key, insert) -> NoteeSuggestion(key, insert, kind = NoteeSuggestionKind.Key) }

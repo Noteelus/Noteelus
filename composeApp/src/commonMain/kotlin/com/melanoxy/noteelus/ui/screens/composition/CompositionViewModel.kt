@@ -232,6 +232,7 @@ import com.melanoxy.noteelus.notee.noteeMapAddStopWrite
 import com.melanoxy.noteelus.notee.noteeMapColorWrite
 import com.melanoxy.noteelus.notee.noteeMapDeleteStopWrite
 import com.melanoxy.noteelus.notee.noteeMapFlagWrite
+import com.melanoxy.noteelus.notee.noteeMapViewWrite
 import com.melanoxy.noteelus.notee.noteeMapHeightWrite
 import com.melanoxy.noteelus.notee.noteeMapKindOf
 import com.melanoxy.noteelus.notee.noteeMapKindWrite
@@ -1738,6 +1739,7 @@ class CompositionViewModel(
             showVisited = settings.showVisited,
             showGraticule = settings.showGraticule,
             showShadow = settings.showShadow,
+            savedView = settings.view,
             steps = steps,
             stats = parsed.stats,
             unresolvedNames = parsed.unresolved.map { it.name },
@@ -1765,6 +1767,7 @@ class CompositionViewModel(
                     onToggleVisited = calls.of1(key, "map visited") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "visited", on) } },
                     onToggleGraticule = calls.of1(key, "map graticule") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "graticule", on) } },
                     onToggleShadow = calls.of1(key, "map shadow") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "shadow", on) } },
+                    onView = calls.of2(key, "map view") { view, burst -> write(EditKind.Step, burst) { fence -> noteeMapViewWrite(fence, view) } },
                 )
             },
             actions = bodyWriter?.let { write ->
