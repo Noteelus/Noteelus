@@ -5,6 +5,8 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -14,11 +16,16 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.unit.dp
+import java.awt.GradientPaint
+import java.awt.image.BufferedImage
 import java.io.File
+import javax.imageio.ImageIO
 import org.jetbrains.skia.EncodedImageFormat
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.notee.NoteeMapPhotoRef
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
 import com.melanoxy.noteelus.notee.NoteeMapTransport
@@ -27,13 +34,17 @@ import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapPhotoUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test
@@ -107,8 +118,8 @@ class NoteeMapDrawAndPaneTest {
                 val pixels = img.toComposeImageBitmap().toPixelMap()
                 val texts = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
                 assertTrue("Japon 2026" in texts, "Header title missing for $kind/$style/$dark: $texts")
-                assertTrue(texts.any { "PARIS" in it }, "Timeline stop PARIS missing: $texts")
-                assertTrue(texts.any { "KYOTO" in it }, "Timeline stop KYOTO missing: $texts")
+                assertTrue(texts.any { "Paris" in it }, "Timeline stop Paris missing: $texts")
+                assertTrue(texts.any { "Kyoto" in it }, "Timeline stop Kyoto missing: $texts")
                 // Verify accent route / pin / progress ink was actually rendered on Canvas
                 var accentPixels = 0
                 for (y in 0 until pixels.height step 2) {
@@ -272,6 +283,165 @@ class NoteeMapDrawAndPaneTest {
             assertFalse("3D" in visibleTexts(), "Mode bar must vanish after mouse Exit: ${visibleTexts()}")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun rendersAlternatingNeatPremiumTimelineWithCenteredDotsAndPhotos() = runBlocking {
+        NoteeMapWorldData.load()
+        val tempPhoto = File.createTempFile("noteelus-map-test-", ".png")
+        try {
+            val imgBuf = BufferedImage(480, 320, BufferedImage.TYPE_INT_ARGB)
+            val g = imgBuf.createGraphics()
+            g.paint = GradientPaint(0f, 0f, java.awt.Color(72, 54, 98), 0f, 320f, java.awt.Color(232, 138, 86))
+            g.fillRect(0, 0, 480, 320)
+            g.color = java.awt.Color(253, 218, 146)
+            g.fillOval(295, 135, 92, 92)
+            g.color = java.awt.Color(44, 62, 96)
+            g.fillRect(0, 245, 480, 75)
+            g.dispose()
+            ImageIO.write(imgBuf, "png", tempPhoto)
+
+            val stops = listOf(
+                NoteeMapStop(
+                    name = "Baixa",
+                    lat = 38.7117,
+                    lon = -9.1367,
+                    iso = "PT",
+                    date = "2026-03-14",
+                    transport = NoteeMapTransport.Walk,
+                    note = "Arrivée en fin d'après-midi, dépôt des sacs près de la place du Commerce puis première promenade au bord du Tage.",
+                    bodyLineIndex = 0,
+                ),
+                NoteeMapStop(
+                    name = "Miradouro de Santa Luzia",
+                    lat = 38.7118,
+                    lon = -9.1304,
+                    iso = "PT",
+                    date = "2026-03-14",
+                    transport = NoteeMapTransport.Walk,
+                    note = "Coucher de soleil face au pont du 25-Avril, au-dessus des toits en terre cuite de l'Alfama.",
+                    photos = listOf(NoteeMapPhotoRef(alt = "Coucher de soleil sur l'Alfama", dest = tempPhoto.name)),
+                    bodyLineIndex = 1,
+                ),
+                NoteeMapStop(
+                    name = "Belém",
+                    lat = 38.6916,
+                    lon = -9.2160,
+                    iso = "PT",
+                    date = "2026-03-15",
+                    transport = NoteeMapTransport.Land,
+                    note = "Matinée au monastère des Hiéronymites puis halte obligée pour des pastéis de nata encore tièdes.",
+                    photos = listOf(NoteeMapPhotoRef(alt = "Pastéis de Belém", dest = tempPhoto.name)),
+                    bodyLineIndex = 2,
+                ),
+                NoteeMapStop(
+                    name = "Sintra",
+                    lat = 38.7979,
+                    lon = -9.3906,
+                    iso = "PT",
+                    date = "2026-03-16",
+                    transport = NoteeMapTransport.Land,
+                    note = "Excursion de la dernière journée dans les jardins et palais de la colline avant le retour vers l'aéroport.",
+                    bodyLineIndex = 3,
+                ),
+            )
+            val stats = computeNoteeMapStats(stops)
+            val stepUis = stops.mapIndexed { i, s ->
+                val photos = s.photos.mapIndexed { pi, ref ->
+                    NoteeMapPhotoUiState(alt = ref.alt, dest = ref.dest, path = tempPhoto.absolutePath, viewerIndex = i + pi)
+                }
+                NoteeMapStepUiState(s, stats.cumulativeKm[i], stats.legKm[i], photos)
+            }
+
+            val previewDir = System.getenv("NOTEE_MAP_PREVIEW_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+            previewDir?.mkdirs()
+
+            data class TimelineSceneSpec(
+                val name: String,
+                val width: Int,
+                val height: Int,
+                val dark: Boolean,
+                val darkBg: DarkBackground = DarkBackground.Ink,
+                val accent: Color,
+                val expectAlternating: Boolean,
+            )
+            val specs = listOf(
+                TimelineSceneSpec("real-timeline-light", 820, 1080, dark = false, accent = Color(0xFFC85A44), expectAlternating = true),
+                TimelineSceneSpec("real-timeline-dark", 820, 1080, dark = true, darkBg = DarkBackground.Ink, accent = Color(0xFFFF876F), expectAlternating = true),
+                TimelineSceneSpec("real-timeline-narrow-light", 410, 1280, dark = false, accent = Color(0xFFC85A44), expectAlternating = false),
+            )
+
+            for (spec in specs) {
+                val state = NoteeMapUiState(
+                    itemKey = "timeline-${spec.name}",
+                    title = "Week-end à Lisbonne",
+                    kind = "2d",
+                    height = 240,
+                    style = NoteeMapStyle.Dots,
+                    accentColor = spec.accent,
+                    unit = NoteeMapUnit.Km,
+                    showTimeline = true,
+                    showRoute = true,
+                    showVisited = true,
+                    showGraticule = true,
+                    steps = stepUis,
+                    stats = stats,
+                )
+                val scene = ImageComposeScene(width = spec.width, height = spec.height) {
+                    CompositionLocalProvider(LocalAppLocale provides "fr-FR") {
+                        NoteeTheme(
+                            themeMode = if (spec.dark) ThemeMode.Dark else ThemeMode.Light,
+                            darkBackground = spec.darkBg,
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 24.dp, vertical = 16.dp)) {
+                                NoteeMap(uiState = state)
+                            }
+                        }
+                    }
+                }
+                try {
+                    scene.render(0L)
+                    delay(140)
+                    scene.render(16_000_000L)
+                    val img = scene.render(32_000_000L)
+                    if (previewDir != null) {
+                        val png = img.encodeToData(EncodedImageFormat.PNG)?.bytes
+                        if (png != null) File(previewDir, "${spec.name}.png").writeBytes(png)
+                    }
+                    val texts = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
+                    assertTrue("Week-end à Lisbonne" in texts, "Title missing in ${spec.name}: $texts")
+                    assertTrue("Baixa" in texts, "Natural-case 'Baixa' missing in ${spec.name}: $texts")
+                    assertTrue("Belém" in texts, "Natural-case 'Belém' missing in ${spec.name}: $texts")
+                    assertTrue("Sintra" in texts, "Natural-case 'Sintra' missing in ${spec.name}: $texts")
+                    assertTrue(texts.any { "14 mars" in it }, "Natural French date '14 mars' missing in ${spec.name}: $texts")
+                    assertFalse(texts.any { it == "BAIXA" || it == "BELÉM" }, "Uppercase AI slop must not appear: $texts")
+
+                    if (spec.expectAlternating) {
+                        // Verify spine & dots are horizontally centered at exact x = width / 2 in the timeline area
+                        val pixels = img.toComposeImageBitmap().toPixelMap()
+                        val centerX = spec.width / 2
+                        var centerAccentRows = 0
+                        var offCenterAccentHits = 0
+                        for (y in 320 until (spec.height - 40)) {
+                            val midMatch = (-1..1).any { dx ->
+                                val c = pixels[centerX + dx, y]
+                                (c.red - c.blue) > 0.14f && c.red > 0.35f
+                            }
+                            if (midMatch) centerAccentRows++
+                            val cSide = pixels[centerX + 18, y]
+                            val sideMatch = (cSide.red - cSide.blue) > 0.18f && cSide.red > 0.45f
+                            if (sideMatch) offCenterAccentHits++
+                        }
+                        assertTrue(centerAccentRows > 200, "Expected continuous centered accent spine & dots at x=$centerX in ${spec.name}, got $centerAccentRows")
+                        assertTrue(offCenterAccentHits == 0, "Spine/dots should be cleanly centered at x=$centerX, not shifted +18px (hits=$offCenterAccentHits)")
+                    }
+                } finally {
+                    scene.close()
+                }
+            }
+        } finally {
+            tempPhoto.delete()
         }
     }
 }
