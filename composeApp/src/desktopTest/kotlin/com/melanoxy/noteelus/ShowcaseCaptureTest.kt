@@ -1,0 +1,1283 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
+package com.melanoxy.noteelus
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.GalleryFile
+import com.melanoxy.noteelus.data.services.GalleryNote
+import com.melanoxy.noteelus.data.services.GallerySide
+import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.data.services.galleryKindOf
+import com.melanoxy.noteelus.notee.NoteeMapStop
+import com.melanoxy.noteelus.notee.NoteeMapStyle
+import com.melanoxy.noteelus.notee.NoteeMapTransport
+import com.melanoxy.noteelus.notee.NoteeMapUnit
+import com.melanoxy.noteelus.notee.NoteeMapView
+import com.melanoxy.noteelus.notee.NoteeMapWorldData
+import com.melanoxy.noteelus.notee.computeNoteeMapStats
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileActionBar
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
+import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.EncodedImageFormat
+import java.awt.AlphaComposite
+import java.awt.BasicStroke
+import java.awt.Font
+import java.awt.GradientPaint
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import java.awt.geom.Ellipse2D
+import java.awt.geom.Path2D
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.nio.file.Files
+import java.util.Locale
+import javax.imageio.ImageIO
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.uuid.Uuid
+import java.awt.Color as AwtColor
+
+/**
+ * Generates authentic Retina screenshots and animation frame sequences from Noteelus's live Compose UI
+ * for the public showcase site (`https://noteelus.github.io/`) and GitHub README.
+ *
+ * Gated behind `NOTEELUS_CAPTURE_SHOWCASE=1` so normal `./gradlew :composeApp:desktopTest` runs
+ * finish immediately without touching disk.
+ */
+class ShowcaseCaptureTest {
+
+    private val previousLocale = Locale.getDefault()
+
+    private fun shouldRun(): Boolean = System.getenv("NOTEELUS_CAPTURE_SHOWCASE") == "1"
+
+    private val repoRoot: File by lazy {
+        val cwd = File(".").canonicalFile
+        if (cwd.name == "composeApp") cwd.parentFile else cwd
+    }
+
+    private val outRoot: File by lazy {
+        File(repoRoot, "build/showcase-raw").apply { mkdirs() }
+    }
+
+    private val demoFilesDir: File by lazy {
+        File(repoRoot, "composeApp/src/commonMain/composeResources/files/demo")
+    }
+
+    @BeforeTest
+    fun setupLocale() {
+        if (shouldRun()) {
+            Locale.setDefault(Locale.US)
+        }
+    }
+
+    @AfterTest
+    fun restoreLocale() {
+        if (shouldRun()) {
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    // ---- SAMPLE NOTES (ENGLISH SHOWCASE) ----
+
+    private fun budgetNote(groceriesSpent: String = "378", income: String = "2200"): String = """
+        # November Budget
+
+        ::var[Monthly budget ($)]{budget=$income}
+
+        Table: Expenses
+        | Item | Plan | Spent | Diff |
+        |:-----|-----:|------:|-----:|
+        | Rent | 1150 | 1150 | =plan - spent |
+        | Food | 420 | $groceriesSpent | =plan - spent |
+        | Live | 120 | 165 {bg=red} | =plan - spent |
+        | **Total** | =sum(expenses.plan) | =sum(expenses.spent) | =sum(expenses.diff) |
+
+        Remaining: **${'$'}remaining USD** — ready for the weekend.
+        ::var-hide{remaining=${'$'}{budget - sum(expenses.spent)}}
+
+        ```graph-bar Planned vs Spent ($) {height=175 colors=blue,orange}
+        x: expenses.item
+        y: expenses.plan
+        y: expenses.spent
+        ```
+    """.trimIndent()
+
+    private val welcomeNote = """
+        # Welcome to Noteelus
+
+        Write in **plain Markdown**, get live formulas, interactive charts, offline 3D maps and encrypted vaults — without leaving your device.
+
+        > [!tip] Everything stays plain text
+        > Edit Markdown on the left; watch tables calculate, fields respond and charts redraw in real time.
+
+        - [x] Spaces for Personal, Work & Travel
+        - [x] Offline 3D globe & 2D blueprint maps
+        - [ ] Lock sensitive notes in an encrypted vault
+    """.trimIndent()
+
+    private val atlasRoadmapNote = """
+        # Project Atlas — Q4 Track
+
+        ::var[Release status]{status="In review" options="Planned","In review","Shipped"}
+        ::var[Completion (%)]{progress=74}
+
+        Table: Milestones
+        | Workstream | Planned (d) | Done (d) | Left (d) | State |
+        |:-----------|------------:|---------:|---------:|:-----:|
+        | Design | 12 | 12 | =planned - done | Done {bg=green} |
+        | Sync Engine | 22 | 19 | =planned - done | Active {bg=blue} |
+        | Checkout | 14 | 7 | =planned - done | Delay {bg=red} |
+        | **Total** | =sum(milestones.planned) | =sum(milestones.done) | =sum(milestones.left) | |
+
+        ```graph-bar Effort by Workstream (days) {height=210 colors=blue,orange}
+        x: milestones.workstream
+        y: milestones.planned
+        y: milestones.done
+        ```
+    """.trimIndent()
+
+    private val japanTripNote = """
+        # Japan & Korea — Spring
+
+        Two weeks across Tokyo, Hakone, Kyoto and Seoul — routes, dates and offline coastlines baked straight into the note.
+
+        ```map-3d Japan 2026 {height=410 style=dots color=orange unit=km view=36.0,136.5,1.25}
+        - Paris | 48.8566, 2.3522 | FR | 2026-04-01 | flight | Evening departure from CDG
+        - Tokyo | 35.6762, 139.6503 | JP | 2026-04-02 | land | Yanaka walk & blossoms
+        - Hakone | 35.2324, 139.1069 | JP | 2026-04-05 | land | Ryokan facing Mt. Fuji
+        - Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Fushimi Inari at sunrise
+        - Seoul | 37.5665, 126.9780 | KR | 2026-04-12 | flight | Bukchon Hanok village
+        ```
+    """.trimIndent()
+
+    private val lisbonNote = """
+        # Lisbon, March 12–15
+
+        Three sunny days riding tram 28 along the Tagus, custard tarts in Belém and tiled alleys in Alfama.
+
+        ::var[Departure]{flight="Thu Mar 12 · 07:05"}
+        ::var[Travelers]{guests=2}
+
+        - [x] Book Alfama guesthouse
+        - [x] Load 24h transit card
+        - [ ] Sunset at Miradouro da Senhora do Monte
+
+        > [!tip] Offline ready
+        > Every note, image and map works on the plane with zero connection.
+    """.trimIndent()
+
+    // ---- HELPERS ----
+
+    private fun textStartsWith(prefix: String): (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(prefix) } == true ||
+            node.config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith(prefix) == true
+    }
+
+    private fun TestScene.stepFrames(count: Int, stepMs: Long = 16L) {
+        repeat(count) {
+            clockMillis += stepMs
+            renderFrame()
+        }
+    }
+
+    private suspend fun EditorTestApp.configureEnglish(
+        themeMode: ThemeMode = ThemeMode.Light,
+        darkBackground: DarkBackground = DarkBackground.Graphite,
+    ) {
+        userPreferencesRepository.setLanguage(AppLanguage.English)
+        userPreferencesRepository.setThemeMode(themeMode)
+        userPreferencesRepository.setDarkBackground(darkBackground)
+        userPreferencesRepository.setLayout(LayoutMode.Advanced, com.melanoxy.noteelus.data.local.domain.model.DesktopLayout())
+        appearanceState.publish(
+            if (themeMode == ThemeMode.Dark) darkNoteeColors(darkBackground) else lightNoteeColors()
+        )
+    }
+
+    private fun decodePng(bytes: ByteArray): BufferedImage = ImageIO.read(ByteArrayInputStream(bytes))
+
+    /**
+     * Composites a captured Compose window inside a crisp native-looking macOS window frame
+     * (rounded corners, subtle 32px-equivalent header bar with traffic lights + title, soft ambient shadow).
+     */
+    private fun frameMacWindow(
+        content: BufferedImage,
+        isDark: Boolean,
+        title: String = "Noteelus",
+        backdropColor: AwtColor? = null,
+        padX: Int = 56,
+        padTop: Int = 44,
+        padBottom: Int = 68,
+    ): BufferedImage {
+        val scale = (content.width / 1160.0).coerceIn(1.0, 2.2)
+        val barH = (32 * scale).roundToInt()
+        val corner = (14 * scale).toFloat()
+        val winW = content.width
+        val winH = content.height + barH
+        val outW = winW + padX * 2
+        val outH = winH + padTop + padBottom
+
+        val type = if (backdropColor != null) BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB
+        val out = BufferedImage(outW, outH, type)
+        val g = out.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+
+        if (backdropColor != null) {
+            g.color = backdropColor
+            g.fillRect(0, 0, outW, outH)
+        }
+
+        val x0 = padX.toFloat()
+        val y0 = padTop.toFloat()
+
+        // Multi-layered ambient macOS shadow
+        val shadowLayers = listOf(
+            Triple(26 * scale, 16 * scale, if (isDark) 0.26f else 0.11f),
+            Triple(12 * scale, 6 * scale, if (isDark) 0.16f else 0.07f),
+            Triple(4 * scale, 2 * scale, if (isDark) 0.10f else 0.05f),
+        )
+        for ((spread, yOff, alpha) in shadowLayers) {
+            val s = spread.toFloat()
+            val yo = yOff.toFloat()
+            for (step in 10 downTo 1) {
+                val frac = step / 10f
+                val grow = s * frac
+                val a = (alpha / 10f) * (1.25f - frac * 0.65f)
+                g.color = AwtColor(18, 22, 30, (a * 255).roundToInt().coerceIn(0, 255))
+                g.fill(
+                    RoundRectangle2D.Float(
+                        x0 - grow * 0.5f,
+                        y0 + yo * frac - grow * 0.35f,
+                        winW + grow,
+                        winH + grow,
+                        corner + grow * 0.5f,
+                        corner + grow * 0.5f,
+                    )
+                )
+            }
+        }
+
+        // Clip window body to rounded macOS corners
+        val windowShape = RoundRectangle2D.Float(x0, y0, winW.toFloat(), winH.toFloat(), corner, corner)
+        val prevClip = g.clip
+        g.clip = windowShape
+
+        // Titlebar fill
+        g.color = if (isDark) AwtColor(0x23, 0x25, 0x2A) else AwtColor(0xF5, 0xF5, 0xF7)
+        g.fillRect(padX, padTop, winW, barH)
+
+        // Subtle divider below titlebar
+        g.color = if (isDark) AwtColor(255, 255, 255, 20) else AwtColor(0, 0, 0, 18)
+        g.fillRect(padX, padTop + barH - 1, winW, 1)
+
+        // Draw Compose scene below titlebar
+        g.drawImage(content, padX, padTop + barH, null)
+
+        // Traffic lights (top-left)
+        val dotD = (11.5 * scale).toFloat()
+        val dotGap = (8.0 * scale).toFloat()
+        val dotX = x0 + (15 * scale).toFloat()
+        val dotY = y0 + (barH - dotD) / 2f
+        val lights = listOf(AwtColor(0xFF5F57), AwtColor(0xFEBC2E), AwtColor(0x28C840))
+        lights.forEachIndexed { idx, c ->
+            g.color = c
+            g.fill(Ellipse2D.Float(dotX + idx * (dotD + dotGap), dotY, dotD, dotD))
+        }
+
+        // Centered window title
+        val fontSize = (12.5 * scale).roundToInt()
+        g.font = Font("SansSerif", Font.BOLD, fontSize)
+        val fm = g.fontMetrics
+        val tw = fm.stringWidth(title)
+        g.color = if (isDark) AwtColor(232, 234, 240, 180) else AwtColor(48, 50, 56, 175)
+        g.drawString(title, (x0 + (winW - tw) / 2f).roundToInt(), (y0 + (barH + fm.ascent - fm.descent) / 2f).roundToInt())
+
+        g.clip = prevClip
+
+        // Crisp 1px window border
+        g.stroke = BasicStroke(1.2f)
+        g.color = if (isDark) AwtColor(255, 255, 255, 36) else AwtColor(0, 0, 0, 26)
+        g.draw(windowShape)
+
+        g.dispose()
+        return out
+    }
+
+    /**
+     * Draws a soft studio backdrop (`1920x1160`) with archival paper warmth + subtle coral/blue glow
+     * and places the framed hero window cleanly centered on top for GitHub README.
+     */
+    private fun makeReadmeStudioHero(framedWindow: BufferedImage): BufferedImage {
+        val outW = 1920
+        val outH = 1180
+        val out = BufferedImage(outW, outH, BufferedImage.TYPE_INT_RGB)
+        val g = out.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+
+        // Subtle warm paper gradient
+        g.paint = GradientPaint(0f, 0f, AwtColor(0xF6, 0xF3, 0xED), outW.toFloat(), outH.toFloat(), AwtColor(0xEA, 0xED, 0xF3))
+        g.fillRect(0, 0, outW, outH)
+
+        // Soft ambient coral & sky-blue corner glows
+        drawSoftGlow(g, outW * 0.16f, outH * 0.2f, 540f, AwtColor(0xFF, 0x81, 0x69, 34))
+        drawSoftGlow(g, outW * 0.84f, outH * 0.8f, 620f, AwtColor(0x19, 0x85, 0xF6, 26))
+
+        // Subtle blueprint dots
+        g.color = AwtColor(31, 45, 64, 18)
+        for (gx in 32 until outW step 36) {
+            for (gy in 32 until outH step 36) {
+                g.fillRect(gx, gy, 2, 2)
+            }
+        }
+
+        // Fit framed window inside with generous margin
+        val maxW = outW - 96
+        val maxH = outH - 72
+        val ratio = minOf(maxW.toDouble() / framedWindow.width, maxH.toDouble() / framedWindow.height)
+        val drawW = (framedWindow.width * ratio).roundToInt()
+        val drawH = (framedWindow.height * ratio).roundToInt()
+        val dx = (outW - drawW) / 2
+        val dy = (outH - drawH) / 2
+        g.drawImage(framedWindow, dx, dy, drawW, drawH, null)
+        g.dispose()
+        return out
+    }
+
+    private fun drawSoftGlow(g: Graphics2D, cx: Float, cy: Float, radius: Float, color: AwtColor) {
+        val steps = 16
+        for (i in steps downTo 1) {
+            val r = radius * (i / steps.toFloat())
+            val alpha = ((color.alpha / steps.toFloat()) * (1f - (i - 1) / steps.toFloat())).roundToInt().coerceIn(0, 255)
+            g.color = AwtColor(color.red, color.green, color.blue, alpha)
+            g.fill(Ellipse2D.Float(cx - r, cy - r, r * 2f, r * 2f))
+        }
+    }
+
+    private fun drawNoteelusMark(g: Graphics2D, x: Float, y: Float, size: Float) {
+        // Dark rounded square icon matching branding/icon-square.svg
+        val r = size * (185f / 824f)
+        g.color = AwtColor(0x31, 0x31, 0x31)
+        g.fill(RoundRectangle2D.Float(x, y, size, size, r, r))
+
+        // Tilted paper sheet inside
+        val savedTx = g.transform
+        val cx = x + size * 0.5f
+        val cy = y + size * 0.5f
+        g.rotate(Math.toRadians(-8.0), cx.toDouble(), cy.toDouble())
+        val pw = size * (76f / 120f)
+        val ph = size * (88f / 120f)
+        val px = x + size * (22f / 120f)
+        val py = y + size * (16f / 120f)
+        val pr = size * (9f / 120f)
+        g.color = AwtColor(0x1C, 0x1C, 0x1E)
+        g.fill(RoundRectangle2D.Float(px + size * 0.025f, py + size * 0.03f, pw, ph, pr, pr))
+        g.color = AwtColor(0xF1, 0xF1, 0xF3)
+        g.fill(RoundRectangle2D.Float(px, py, pw, ph, pr, pr))
+        g.transform = savedTx
+
+        // Coral hashtag with blue offset shadow (24x24 scaled)
+        val hashScale = (size / 120f) * 3f
+        val hx = x + size * (24f / 120f)
+        val hy = y + size * (24f / 120f)
+        val sw = 2.4f * hashScale
+        g.stroke = BasicStroke(sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        fun drawHash(ox: Float, oy: Float, col: AwtColor) {
+            g.color = col
+            fun lx(v: Float) = hx + (v + ox) * hashScale
+            fun ly(v: Float) = hy + (v + oy) * hashScale
+            g.drawLine(lx(5f).roundToInt(), ly(9f).roundToInt(), lx(19f).roundToInt(), ly(9f).roundToInt())
+            g.drawLine(lx(5f).roundToInt(), ly(15f).roundToInt(), lx(19f).roundToInt(), ly(15f).roundToInt())
+            g.drawLine(lx(11f).roundToInt(), ly(4f).roundToInt(), lx(7f).roundToInt(), ly(20f).roundToInt())
+            g.drawLine(lx(17f).roundToInt(), ly(4f).roundToInt(), lx(13f).roundToInt(), ly(20f).roundToInt())
+        }
+        drawHash(1.1f, 1.2f, AwtColor(0x19, 0x85, 0xF6))
+        drawHash(0f, 0f, AwtColor(0xFF, 0x81, 0x69))
+    }
+
+    private fun makeOgCard(framedHero: BufferedImage): BufferedImage {
+        val w = 1200
+        val h = 630
+        val out = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+        val g = out.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+
+        g.paint = GradientPaint(0f, 0f, AwtColor(0xF8, 0xF7, 0xF3), w.toFloat(), h.toFloat(), AwtColor(0xEB, 0xEE, 0xF4))
+        g.fillRect(0, 0, w, h)
+        drawSoftGlow(g, 190f, 130f, 360f, AwtColor(0xFF, 0x81, 0x69, 36))
+        drawSoftGlow(g, 1020f, 490f, 400f, AwtColor(0x19, 0x85, 0xF6, 26))
+
+        // Subtle grid dots
+        g.color = AwtColor(31, 45, 64, 16)
+        for (gx in 24 until w step 28) {
+            for (gy in 24 until h step 28) {
+                g.fillRect(gx, gy, 2, 2)
+            }
+        }
+
+        // Left editorial column
+        drawNoteelusMark(g, 76f, 84f, 68f)
+        g.font = Font("SansSerif", Font.BOLD, 34)
+        g.color = AwtColor(0x1C, 0x1C, 0x1E)
+        g.drawString("Noteelus", 162, 130)
+
+        g.font = Font("SansSerif", Font.BOLD, 46)
+        g.drawString("Write in plain text.", 76, 232)
+        g.drawString("See it come alive.", 76, 288)
+
+        g.font = Font("SansSerif", Font.PLAIN, 22)
+        g.color = AwtColor(0x55, 0x58, 0x63)
+        g.drawString("Spaces, live formulas, offline 3D maps", 76, 354)
+        g.drawString("& encrypted vaults. No account, no server.", 76, 386)
+
+        // Platform pills
+        val badges = listOf("macOS", "Windows", "Android")
+        var bx = 76
+        g.font = Font("SansSerif", Font.BOLD, 16)
+        for (badge in badges) {
+            val bw = g.fontMetrics.stringWidth(badge) + 28
+            g.color = AwtColor(255, 255, 255, 220)
+            g.fill(RoundRectangle2D.Float(bx.toFloat(), 444f, bw.toFloat(), 36f, 18f, 18f))
+            g.color = AwtColor(28, 28, 30, 32)
+            g.stroke = BasicStroke(1.2f)
+            g.draw(RoundRectangle2D.Float(bx.toFloat(), 444f, bw.toFloat(), 36f, 18f, 18f))
+            g.color = AwtColor(0x1C, 0x1C, 0x1E)
+            g.drawString(badge, bx + 14, 468)
+            bx += bw + 12
+        }
+
+        g.font = Font("SansSerif", Font.PLAIN, 17)
+        g.color = AwtColor(0xD9, 0x50, 0x38)
+        g.drawString("noteelus.github.io", 76, 548)
+
+        // Right cropped app window preview (shows Explorer + Markdown + Pretty View cleanly)
+        val targetW = 635
+        val targetH = (framedHero.height.toDouble() / framedHero.width * targetW).roundToInt()
+        g.drawImage(framedHero, 540, 108, targetW, targetH, null)
+
+        g.dispose()
+        return out
+    }
+
+    private fun framePhoneWindow(screenImg: BufferedImage, backdrop: AwtColor = AwtColor(0xEE, 0xF2, 0xF7)): BufferedImage {
+        val scale = screenImg.width / 390.0
+        val bezel = (14 * scale).roundToInt()
+        val phoneW = screenImg.width + bezel * 2
+        val phoneH = screenImg.height + bezel * 2
+        val pad = (44 * scale).roundToInt()
+        val outW = phoneW + pad * 2
+        val outH = phoneH + pad * 2
+
+        val out = BufferedImage(outW, outH, BufferedImage.TYPE_INT_RGB)
+        val g = out.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.color = backdrop
+        g.fillRect(0, 0, outW, outH)
+
+        val outerR = (44 * scale).toFloat()
+        val innerR = (32 * scale).toFloat()
+        val x0 = pad.toFloat()
+        val y0 = pad.toFloat()
+
+        // Drop shadow
+        for (step in 8 downTo 1) {
+            val grow = (26 * scale * (step / 8f)).toFloat()
+            val alpha = (140 / 8f * (1.2f - step / 16f)).roundToInt().coerceIn(0, 255)
+            g.color = AwtColor(20, 24, 34, alpha / 4)
+            g.fill(RoundRectangle2D.Float(x0 - grow * 0.45f, y0 + grow * 0.4f, phoneW + grow, phoneH + grow, outerR + grow * 0.4f, outerR + grow * 0.4f))
+        }
+
+        // Titanium dark frame
+        g.color = AwtColor(0x1E, 0x20, 0x24)
+        g.fill(RoundRectangle2D.Float(x0, y0, phoneW.toFloat(), phoneH.toFloat(), outerR, outerR))
+        g.stroke = BasicStroke((2.2 * scale).toFloat())
+        g.color = AwtColor(255, 255, 255, 42)
+        g.draw(RoundRectangle2D.Float(x0 + 1f, y0 + 1f, phoneW - 2f, phoneH - 2f, outerR, outerR))
+
+        // Inner OLED screen clip
+        val prevClip = g.clip
+        val screenShape = RoundRectangle2D.Float(x0 + bezel, y0 + bezel, screenImg.width.toFloat(), screenImg.height.toFloat(), innerR, innerR)
+        g.clip = screenShape
+        g.drawImage(screenImg, pad + bezel, pad + bezel, null)
+
+        // Subtle phone status bar (9:41 + dynamic pill + signal/battery)
+        val pillW = (92 * scale).toFloat()
+        val pillH = (22 * scale).toFloat()
+        g.color = AwtColor(0x14, 0x15, 0x18)
+        g.fill(RoundRectangle2D.Float(x0 + (phoneW - pillW) / 2f, y0 + bezel + (10 * scale).toFloat(), pillW, pillH, pillH, pillH))
+
+        g.font = Font("SansSerif", Font.BOLD, (13 * scale).roundToInt())
+        g.color = AwtColor(0x1C, 0x1C, 0x1E)
+        g.drawString("9:41", x0 + bezel + (26 * scale).toFloat(), y0 + bezel + (26 * scale).toFloat())
+
+        // Battery outline + fill on top right
+        val batX = x0 + bezel + screenImg.width - (46 * scale).toFloat()
+        val batY = y0 + bezel + (16 * scale).toFloat()
+        g.stroke = BasicStroke((1.5 * scale).toFloat())
+        g.draw(RoundRectangle2D.Float(batX, batY, (22 * scale).toFloat(), (11 * scale).toFloat(), (3 * scale).toFloat(), (3 * scale).toFloat()))
+        g.fill(RoundRectangle2D.Float(batX + (2 * scale).toFloat(), batY + (2 * scale).toFloat(), (16 * scale).toFloat(), (7 * scale).toFloat(), (1.5 * scale).toFloat(), (1.5 * scale).toFloat()))
+
+        g.clip = prevClip
+        g.dispose()
+        return out
+    }
+
+    private fun savePng(img: BufferedImage, file: File) {
+        file.parentFile?.mkdirs()
+        ImageIO.write(img, "png", file)
+    }
+
+    // ---- 1. HERO WINDOW + README STUDIO HERO + OG CARD ----
+
+    @Test
+    fun captureHeroAndReadme() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        NoteeMapWorldData.load()
+        val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+        try {
+            app.configureEnglish(ThemeMode.Light)
+            val repo = app.noteRepository
+            val vault = checkNotNull(app.vault)
+
+            val s1 = repo.ensureDefaultSpace("Personal").id
+            val life = repo.createContainer("Life", ContainerColor.Coral)
+            val daily = repo.createFolder(FolderEntity(name = "Daily", containerId = life))
+            repo.createNote(NotePlace.Folder(daily), "Welcome", welcomeNote, "hero-welcome")
+            val budgetId = repo.createNote(NotePlace.Folder(daily), "November Budget", budgetNote(), "hero-budget", isFavorite = true)
+            repo.createNote(NotePlace.Folder(daily), "Lisbon Weekend", lisbonNote, "hero-lisbon")
+
+            val vaultId = repo.createContainer("Private Vault", ContainerColor.Violet)
+            repo.createNote(NotePlace.Container(vaultId), "Passports & Keys", "# Secrets", Uuid.random().toString())
+            vault.encrypt(vaultId, "vault-pass-1".toCharArray())
+            vault.lock(vaultId)
+
+            val s2 = repo.createSpace("Work", AccentColor.Blue, "pro@studio.io")
+            repo.selectSpace(s2, reopenLastNote = false)
+            val clients = repo.createContainer("Clients", ContainerColor.Blue)
+            val atlas = repo.createFolder(FolderEntity(name = "Atlas App", containerId = clients))
+            repo.createNote(NotePlace.Folder(atlas), "Project Atlas", atlasRoadmapNote, "hero-atlas")
+
+            val s3 = repo.createSpace("Travel", AccentColor.Violet)
+            repo.selectSpace(s3, reopenLastNote = false)
+            val trips = repo.createContainer("2026 Trips", ContainerColor.Violet)
+            val asia = repo.createFolder(FolderEntity(name = "Asia", containerId = trips))
+            repo.createNote(NotePlace.Folder(asia), "Japan & Korea", japanTripNote, "hero-japan")
+
+            repo.selectSpace(s1, reopenLastNote = false)
+            app.userPreferencesRepository.setActiveSpaceId(s1)
+            app.userPreferencesRepository.setExplorerOpenFolderIds(setOf(daily), setOf(life))
+            app.userPreferencesRepository.setLastOpenNoteId(budgetId)
+            repo.noteEditorSession.openNote(budgetId)
+            app.settle()
+
+            TestScene(width = 2480, height = 1480, density = 2f) {
+                App(AppConfiguration(1240.dp, 740.dp))
+            }.use { scene ->
+                app.waitUntil("hero budget renders", 15_000) {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.texts.any { "November Budget" in it.first }
+                }
+                app.ui { app.noteeManager.setExplorerOpen(true) }
+                scene.stepFrames(45, 24L)
+                app.settle()
+                scene.stepFrames(15, 24L)
+
+                val raw = decodePng(scene.pngAtTheClock())
+                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus — Personal")
+                savePng(framed, File(outRoot, "hero-window.png"))
+                savePng(makeReadmeStudioHero(framed), File(outRoot, "readme-hero.png"))
+                savePng(makeOgCard(framed), File(outRoot, "og.png"))
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    // ---- 2. SPACES ANIMATED SEQUENCE (PERSONAL -> WORK -> TRAVEL -> PERSONAL) ----
+
+    @Test
+    fun captureSpacesSequence() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        NoteeMapWorldData.load()
+        val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+        try {
+            app.configureEnglish(ThemeMode.Light)
+            val repo = app.noteRepository
+            val vault = checkNotNull(app.vault)
+
+            val s1 = repo.ensureDefaultSpace("Personal").id
+            val life = repo.createContainer("Life", ContainerColor.Coral)
+            val daily = repo.createFolder(FolderEntity(name = "Daily", containerId = life))
+            val budgetId = repo.createNote(NotePlace.Folder(daily), "November Budget", budgetNote(), "sp-budget", isFavorite = true)
+            repo.createNote(NotePlace.Folder(daily), "Welcome", welcomeNote, "sp-welcome")
+            val secretBox = repo.createContainer("Private Vault", ContainerColor.Violet)
+            repo.createNote(NotePlace.Container(secretBox), "Keys", "# Keys", Uuid.random().toString())
+            vault.encrypt(secretBox, "vault-pass-1".toCharArray())
+            vault.lock(secretBox)
+
+            val s2 = repo.createSpace("Work", AccentColor.Blue, "pro@studio.io")
+            repo.selectSpace(s2, reopenLastNote = false)
+            val clients = repo.createContainer("Clients", ContainerColor.Blue)
+            val atlas = repo.createFolder(FolderEntity(name = "Atlas App", containerId = clients))
+            val atlasId = repo.createNote(NotePlace.Folder(atlas), "Project Atlas", atlasRoadmapNote, "sp-atlas", isFavorite = true)
+            repo.createNote(NotePlace.Container(clients), "Q4 Brief", "# Q4 Brief\n\nClient kickoff notes.", "sp-brief")
+
+            val s3 = repo.createSpace("Travel", AccentColor.Violet)
+            repo.selectSpace(s3, reopenLastNote = false)
+            val trips = repo.createContainer("2026 Trips", ContainerColor.Violet)
+            val asia = repo.createFolder(FolderEntity(name = "Routes", containerId = trips))
+            val japanId = repo.createNote(NotePlace.Folder(asia), "Japan & Korea", japanTripNote, "sp-japan", isFavorite = true)
+            repo.createNote(NotePlace.Folder(asia), "Lisbon Weekend", lisbonNote, "sp-lisbon")
+
+            repo.selectSpace(s1, reopenLastNote = false)
+            app.userPreferencesRepository.setActiveSpaceId(s1)
+            app.userPreferencesRepository.setExplorerOpenFolderIds(setOf(daily, atlas, asia), setOf(life, clients, trips))
+            app.userPreferencesRepository.setLastOpenNoteId(budgetId)
+            repo.noteEditorSession.openNote(budgetId)
+            app.settle()
+
+            val framesDir = File(outRoot, "frames/spaces").apply { mkdirs() }
+            var frameIdx = 0
+            fun TestScene.snap(repeat: Int = 1) {
+                val raw = decodePng(pngAtTheClock())
+                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus — Spaces", backdropColor = AwtColor(0xEC, 0xF0, 0xF6), padX = 40, padTop = 30, padBottom = 42)
+                repeat(repeat) {
+                    savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
+                    frameIdx++
+                }
+            }
+
+            TestScene(width = 1740, height = 1050, density = 1.5f) {
+                App(AppConfiguration(1160.dp, 700.dp))
+            }.use { scene ->
+                app.waitUntil("spaces Space 1 ready", 15_000) {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.texts.any { "November Budget" in it.first }
+                }
+                app.ui { app.noteeManager.setExplorerOpen(true) }
+                scene.stepFrames(38, 24L)
+                scene.snap(repeat = 14)
+
+                // Switch to Space 2 (Work · Blue)
+                app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(s2, atlasId)) }
+                app.waitUntil("Space 2 open", 10_000) {
+                    scene.clockMillis += 20
+                    scene.renderFrame()
+                    scene.texts.any { "Project Atlas" in it.first }
+                }
+                repeat(10) {
+                    scene.clockMillis += 40
+                    scene.renderFrame()
+                    scene.snap()
+                }
+                scene.snap(repeat = 14)
+
+                // Switch to Space 3 (Travel · Violet + 3D Map)
+                app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(s3, japanId)) }
+                app.waitUntil("Space 3 open", 10_000) {
+                    scene.clockMillis += 20
+                    scene.renderFrame()
+                    scene.texts.any { "Japan 2026" in it.first }
+                }
+                repeat(12) {
+                    scene.clockMillis += 40
+                    scene.renderFrame()
+                    scene.snap()
+                }
+                scene.snap(repeat = 16)
+
+                // Switch back to Space 1 (Personal) for clean loop
+                app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(s1, budgetId)) }
+                app.waitUntil("Back to Space 1", 10_000) {
+                    scene.clockMillis += 20
+                    scene.renderFrame()
+                    scene.texts.any { "November Budget" in it.first }
+                }
+                repeat(8) {
+                    scene.clockMillis += 40
+                    scene.renderFrame()
+                    scene.snap()
+                }
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    // ---- 3. LIVE SPLIT VIEW + FORMULAS & CHARTS + CLEAN PANE FOLD ----
+
+    @Test
+    fun captureSplitLiveSequence() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+        try {
+            app.configureEnglish(ThemeMode.Light)
+            val repo = app.noteRepository
+            val s1 = repo.ensureDefaultSpace("Personal").id
+            val folder = repo.createFolder(FolderEntity(name = "Finance"))
+            val initialText = budgetNote(groceriesSpent = "378", income = "2200")
+            val noteId = repo.createNote(NotePlace.Folder(folder), "November Budget", initialText, "split-budget")
+            app.userPreferencesRepository.setActiveSpaceId(s1)
+            app.userPreferencesRepository.setLastOpenNoteId(noteId)
+            repo.noteEditorSession.openNote(noteId)
+            app.settle()
+
+            val framesDir = File(outRoot, "frames/split").apply { mkdirs() }
+            var frameIdx = 0
+            fun TestScene.snap(repeat: Int = 1) {
+                val raw = decodePng(pngAtTheClock())
+                val framed = frameMacWindow(raw, isDark = false, title = "Noteelus — Split View", backdropColor = AwtColor(0xEE, 0xF1, 0xF6), padX = 40, padTop = 30, padBottom = 42)
+                repeat(repeat) {
+                    savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
+                    frameIdx++
+                }
+            }
+
+            TestScene(width = 1740, height = 1050, density = 1.5f) {
+                App(AppConfiguration(1160.dp, 700.dp))
+            }.use { scene ->
+                app.waitUntil("split note rendered", 15_000) {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.texts.any { "November Budget" in it.first } && scene.texts.any { "Planned vs Spent" in it.first }
+                }
+                app.ui { app.noteeManager.setExplorerOpen(false) }
+                scene.stepFrames(25, 24L)
+                scene.snap(repeat = 14)
+
+                // Live edit food cost: 378 -> 240 -> 540 and watch table diff & bar chart react immediately
+                val edits = listOf("310", "240", "490", "540", "378")
+                for (spent in edits) {
+                    app.ui {
+                        app.noteRepository.noteEditorSession.edit(app.bufferId) {
+                            it.copy(text = budgetNote(groceriesSpent = spent, income = if (spent == "540") "2650" else "2200"))
+                        }
+                    }
+                    app.settle()
+                    repeat(5) {
+                        scene.clockMillis += 40
+                        scene.renderFrame()
+                        scene.snap()
+                    }
+                    scene.snap(repeat = 3)
+                }
+
+                // Smoothly fold editor into clean Pretty-only reading mode, hold, then unfold back to Split View
+                app.ui { app.noteeManager.setFirstScreenToFold(true) }
+                repeat(14) {
+                    scene.clockMillis += 36
+                    scene.renderFrame()
+                    scene.snap()
+                }
+                scene.snap(repeat = 12)
+                app.ui { app.noteeManager.setFirstScreenToFold(false) }
+                repeat(14) {
+                    scene.clockMillis += 36
+                    scene.renderFrame()
+                    scene.snap()
+                }
+                scene.snap(repeat = 6)
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    // ---- 4. OFFLINE 3D GLOBE & 2D BLUEPRINT JOURNEY MAPS ----
+
+    @Test
+    fun captureMapsAndStills() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        NoteeMapWorldData.load()
+
+        val japanStops = listOf(
+            NoteeMapStop("Paris", 48.8566, 2.3522, iso = "FR", date = "2026-04-01", transport = NoteeMapTransport.Flight, note = "CDG evening flight", bodyLineIndex = 0),
+            NoteeMapStop("Tokyo", 35.6762, 139.6503, iso = "JP", date = "2026-04-02", transport = NoteeMapTransport.Land, note = "Yanaka & blossoms", bodyLineIndex = 1),
+            NoteeMapStop("Hakone", 35.2324, 139.1069, iso = "JP", date = "2026-04-05", transport = NoteeMapTransport.Land, note = "Ryokan facing Fuji", bodyLineIndex = 2),
+            NoteeMapStop("Kyoto", 35.0116, 135.7681, iso = "JP", date = "2026-04-07", transport = NoteeMapTransport.Land, note = "Fushimi Inari dawn", bodyLineIndex = 3),
+            NoteeMapStop("Seoul", 37.5665, 126.9780, iso = "KR", date = "2026-04-12", transport = NoteeMapTransport.Flight, note = "Bukchon Hanok", bodyLineIndex = 4),
+        )
+        val japanStats = computeNoteeMapStats(japanStops)
+        val japanStepUis = japanStops.mapIndexed { i, s -> NoteeMapStepUiState(s, japanStats.cumulativeKm[i], japanStats.legKm[i], emptyList()) }
+
+        val europeStops = listOf(
+            NoteeMapStop("Paris", 48.8566, 2.3522, iso = "FR", date = "2026-06-02", transport = NoteeMapTransport.Land, note = "Gare de Lyon TGV", bodyLineIndex = 0),
+            NoteeMapStop("Zurich", 47.3769, 8.5417, iso = "CH", date = "2026-06-03", transport = NoteeMapTransport.Land, note = "Lake promenade", bodyLineIndex = 1),
+            NoteeMapStop("Milan", 45.4642, 9.1900, iso = "IT", date = "2026-06-05", transport = NoteeMapTransport.Land, note = "Gotthard pass", bodyLineIndex = 2),
+            NoteeMapStop("Rome", 41.9028, 12.4964, iso = "IT", date = "2026-06-08", transport = NoteeMapTransport.Land, note = "Forum golden hour", bodyLineIndex = 3),
+            NoteeMapStop("Barcelona", 41.3874, 2.1686, iso = "ES", date = "2026-06-13", transport = NoteeMapTransport.Boat, note = "Overnight ferry", bodyLineIndex = 4),
+        )
+        val europeStats = computeNoteeMapStats(europeStops)
+        val europeStepUis = europeStops.mapIndexed { i, s -> NoteeMapStepUiState(s, europeStats.cumulativeKm[i], europeStats.legKm[i], emptyList()) }
+
+        val uiKind = mutableStateOf("3d")
+        val uiDark = mutableStateOf(false)
+        val uiTitle = mutableStateOf("Japan & Korea 2026")
+        val uiSteps = mutableStateOf(japanStepUis)
+        val uiStats = mutableStateOf(japanStats)
+        val uiView = mutableStateOf<NoteeMapView?>(NoteeMapView(lat = 26f, lon = 42f, zoom = 1.06f))
+
+        val framesDir = File(outRoot, "frames/maps").apply { mkdirs() }
+        var frameIdx = 0
+
+        TestScene(width = 1650, height = 980, density = 1.5f) {
+            val isDark = uiDark.value
+            val kind = uiKind.value
+            val view = uiView.value
+            NoteeTheme(
+                themeMode = if (isDark) ThemeMode.Dark else ThemeMode.Light,
+                darkBackground = DarkBackground.Ink,
+                accent = AccentColor.Coral,
+            ) {
+                Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 36.dp, vertical = 28.dp)) {
+                    NoteeMap(
+                        uiState = NoteeMapUiState(
+                            itemKey = "showcase-map-$kind-$isDark",
+                            title = uiTitle.value,
+                            kind = kind,
+                            height = 480,
+                            style = NoteeMapStyle.Dots,
+                            accentColor = Color(0xFFFF8169),
+                            unit = NoteeMapUnit.Km,
+                            showTimeline = true,
+                            showRoute = true,
+                            showVisited = true,
+                            showGraticule = true,
+                            showShadow = true,
+                            savedView = view,
+                            steps = uiSteps.value,
+                            stats = uiStats.value,
+                        ),
+                    )
+                }
+            }
+        }.use { scene ->
+            fun snap(isDark: Boolean, repeat: Int = 1) {
+                val raw = decodePng(scene.pngAtTheClock())
+                val bg = if (isDark) AwtColor(0x10, 0x14, 0x1B) else AwtColor(0xEE, 0xF1, 0xF6)
+                val framed = frameMacWindow(raw, isDark = isDark, title = "Noteelus — Offline Maps", backdropColor = bg, padX = 40, padTop = 30, padBottom = 42)
+                repeat(repeat) {
+                    savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
+                    frameIdx++
+                }
+            }
+
+            // Warm initial 3D globe state & save high-res Light 3D still
+            scene.stepFrames(20, 24L)
+            for (i in 0 until 32) {
+                val t = i / 31f
+                val smooth = (1f - cos(t * Math.PI.toFloat())) * 0.5f
+                uiView.value = NoteeMapView(
+                    lat = 26f + 10f * smooth,
+                    lon = 42f + 95f * smooth,
+                    zoom = 1.06f + 0.34f * sin(t * Math.PI.toFloat() * 0.7f),
+                )
+                scene.stepFrames(3, 24L)
+                if (i == 24) {
+                    val still3d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = false, title = "Noteelus — 3D Journey Map")
+                    savePng(still3d, File(outRoot, "comp-map-3d.png"))
+                }
+                snap(isDark = false, repeat = if (i == 31) 10 else 1)
+            }
+
+            // Switch cleanly to 2D Architectural Blueprint (Dark Ink mode) on Europe Rail
+            uiDark.value = true
+            uiKind.value = "2d"
+            uiTitle.value = "Europe Rail 2026"
+            uiSteps.value = europeStepUis
+            uiStats.value = europeStats
+            uiView.value = NoteeMapView(lat = 45.2f, lon = 5.5f, zoom = 3.1f)
+            scene.stepFrames(24, 24L)
+
+            for (i in 0 until 30) {
+                val t = i / 29f
+                val smooth = (1f - cos(t * Math.PI.toFloat())) * 0.5f
+                uiView.value = NoteeMapView(
+                    lat = 45.2f - 2.0f * smooth,
+                    lon = 5.5f + 3.2f * smooth,
+                    zoom = 3.1f + 0.9f * smooth,
+                )
+                scene.stepFrames(3, 24L)
+                if (i == 18) {
+                    val still2d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = true, title = "Noteelus — 2D Blueprint")
+                    savePng(still2d, File(outRoot, "comp-map-2d.png"))
+                }
+                snap(isDark = true, repeat = if (i == 29) 10 else 1)
+            }
+        }
+    }
+
+    // ---- 5. ENCRYPTED VAULT & UNIFIED FILES GALLERY ----
+
+    @Test
+    fun captureVaultAndGallery() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        // A. Encrypted Vault (Dark Graphite App + Locked container + real Unlock dialog)
+        val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+        try {
+            app.configureEnglish(ThemeMode.Dark, DarkBackground.Graphite)
+            val repo = app.noteRepository
+            val vault = checkNotNull(app.vault)
+            val s1 = repo.ensureDefaultSpace("Personal").id
+            val work = repo.createContainer("Projects", ContainerColor.Blue)
+            val docs = repo.createFolder(FolderEntity(name = "Specs", containerId = work))
+            val specId = repo.createNote(NotePlace.Folder(docs), "Architecture", "# Architecture\n\nEncrypted containers use XChaCha20-Poly1305 with a recovery key shown once.", "v-arch")
+
+            val finance = repo.createContainer("Finance", ContainerColor.Green)
+            repo.createNote(NotePlace.Container(finance), "Tax Filing", "# Tax Filing\n\nAll receipts verified.", Uuid.random().toString())
+            vault.encrypt(finance, "vault-pass-1".toCharArray())
+
+            val secretId = repo.createContainer("Private Vault", ContainerColor.Violet)
+            repo.createNote(NotePlace.Container(secretId), "Hidden Note", "# Secret", Uuid.random().toString())
+            vault.encrypt(secretId, "vault-pass-1".toCharArray())
+            vault.lock(secretId)
+
+            val lockedEntity = checkNotNull(repo.getContainerById(secretId).first())
+            app.userPreferencesRepository.setActiveSpaceId(s1)
+            app.userPreferencesRepository.setExplorerOpenFolderIds(setOf(docs), setOf(work, finance))
+            app.userPreferencesRepository.setLastOpenNoteId(specId)
+            repo.noteEditorSession.openNote(specId)
+            app.settle()
+
+            TestScene(width = 1920, height = 1240, density = 2f) {
+                App(AppConfiguration(960.dp, 620.dp))
+            }.use { scene ->
+                app.waitUntil("vault note ready", 15_000) {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.texts.any { "Architecture" in it.first }
+                }
+                app.ui { app.noteeManager.setExplorerOpen(true) }
+                scene.stepFrames(40, 24L)
+                app.containerDialogs?.unlock(lockedEntity)
+                app.waitUntil("unlock dialog shown", 10_000) {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.textFields.isNotEmpty()
+                }
+                scene.stepFrames(20, 24L)
+                val vaultImg = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = true, title = "Noteelus — Encrypted Vault")
+                savePng(vaultImg, File(outRoot, "comp-vault.png"))
+            }
+        } finally {
+            app.close()
+        }
+
+        // B. Unified Files Gallery (English, Light mode, real demo images)
+        val tmpDir = Files.createTempDirectory("showcase-gallery").toFile()
+        try {
+            var ts = 1_763_000_000_000L
+            fun copyDemo(name: String, notes: Int, legend: String, sealed: Boolean = false): GalleryFile {
+                ts -= 3_600_000
+                val target = File(tmpDir, "${Uuid.random()}.${name.substringAfterLast('.')}")
+                File(demoFilesDir, name).copyTo(target, overwrite = true)
+                return GalleryFile(
+                    storedName = target.name,
+                    path = target.path,
+                    kind = galleryKindOf(target.name),
+                    name = name,
+                    description = null,
+                    legends = listOf(legend),
+                    size = target.length(),
+                    noteCount = notes,
+                    addedAtMillis = ts,
+                    isSealed = sealed,
+                    notes = List(notes) { i -> GalleryNote(i + 1L, listOf("Lisbon Weekend", "Apple Tart", "Project Atlas", "Japan & Korea")[i % 4]) },
+                )
+            }
+
+            fun makePosterImg(cTop: AwtColor, cBot: AwtColor, accent: AwtColor): BufferedImage {
+                val img = BufferedImage(1000, 700, BufferedImage.TYPE_INT_RGB)
+                val g = img.createGraphics()
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                g.paint = GradientPaint(0f, 0f, cTop, 0f, 700f, cBot)
+                g.fillRect(0, 0, 1000, 700)
+                g.color = accent
+                g.fill(Ellipse2D.Float(640f, 150f, 160f, 160f))
+                g.color = AwtColor(0x2A, 0x3D, 0x34)
+                g.fill(Path2D.Float().apply {
+                    moveTo(0.0, 520.0)
+                    curveTo(260.0, 380.0, 540.0, 580.0, 1000.0, 440.0)
+                    lineTo(1000.0, 700.0); lineTo(0.0, 700.0); closePath()
+                })
+                g.dispose()
+                return img
+            }
+
+            fun synthPic(name: String, cTop: AwtColor, cBot: AwtColor, accent: AwtColor, notes: Int, legend: String): GalleryFile {
+                ts -= 3_600_000
+                val f = File(tmpDir, "${Uuid.random()}.jpg")
+                ImageIO.write(makePosterImg(cTop, cBot, accent), "jpg", f)
+                return GalleryFile(
+                    storedName = f.name, path = f.path, kind = galleryKindOf(f.name),
+                    name = name, description = null, legends = listOf(legend),
+                    size = f.length(), noteCount = notes, addedAtMillis = ts, isSealed = false,
+                    notes = List(notes) { i -> GalleryNote(i + 10L, listOf("November Budget", "Lisbon Weekend", "Project Atlas")[i % 3]) },
+                )
+            }
+
+            fun synthMedia(name: String, sizeBytes: Long, notes: Int, legend: String): GalleryFile {
+                ts -= 3_600_000
+                val stored = "${Uuid.random()}.${name.substringAfterLast('.')}"
+                return GalleryFile(
+                    storedName = stored, path = File(tmpDir, stored).path, kind = galleryKindOf(stored),
+                    name = name, description = null, legends = listOf(legend),
+                    size = sizeBytes, noteCount = notes, addedAtMillis = ts, isSealed = false,
+                    notes = listOf(GalleryNote(20L, "Project Atlas")),
+                )
+            }
+
+            val galleryFiles = listOf(
+                copyDemo("lisbonne.png", 3, "Lisbon sunset over the Tagus"),
+                synthPic("alpine-pass.jpg", AwtColor(0x4E, 0x79, 0xA7), AwtColor(0xF2, 0xC1, 0x8D), AwtColor(0xFF, 0xD2, 0x75), 2, "Gotthard morning"),
+                synthMedia("prototype-scroll.mp4", 18_400_000, 2, "Checkout micro-interaction"),
+                copyDemo("tarte.png", 2, "Caramelized apple tart"),
+                copyDemo("tram.gif", 1, "Tram 28 passing Alfama"),
+                copyDemo("reservation-hotel.pdf", 4, "Alfama booking confirmation"),
+                synthPic("kyoto-dawn.jpg", AwtColor(0x2F, 0x45, 0x62), AwtColor(0xE8, 0x9C, 0x84), AwtColor(0xFF, 0x7E, 0x67), 3, "Fushimi Inari trail"),
+                synthMedia("design-sync.m4a", 2_450_000, 1, "Weekly voice memo"),
+                copyDemo("tram.png", 2, "Yellow tram illustration"),
+            )
+
+            val state = NoteFilesGalleryState(
+                load = { GallerySide.Library(galleryFiles) },
+                legend = MutableStateFlow("2026 Archive"),
+                poster = { _, _ -> VideoPoster(makePosterImg(AwtColor(0x2F, 0x55, 0x87), AwtColor(0xE5, 0xAE, 0x7A), AwtColor(0xFF, 0xC8, 0x57)).toComposeImageBitmap(), 1000, 700, 42_000) },
+            )
+            val library = GalleryLibrary(onGoToNote = {}, openNote = GalleryLibrary.OpenNote(null))
+
+            TestScene(width = 1920, height = 1280, density = 2f) {
+                CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(960.dp, 640.dp)) {
+                    NoteeTheme(themeMode = ThemeMode.Light) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                            NoteFilesGalleryDialog(
+                                state = remember { state },
+                                onBack = {}, onClose = {}, onAdd = {}, onNewFiles = {},
+                                hasAPointer = true,
+                                takesKeysAtOnce = true,
+                                library = library,
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                scene.stepFrames(24, 30L)
+                state.toggle(galleryFiles[0])
+                state.toggle(galleryFiles[5])
+                scene.stepFrames(20, 30L)
+                val framed = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = false, title = "Noteelus — Files Library")
+                savePng(framed, File(outRoot, "comp-files-gallery.png"))
+            }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    // ---- 6. FOUR THEMES GRID + MOBILE PHONE VIEW ----
+
+    @Test
+    fun captureThemesAndMobile() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        // A. 4 Themes Collage (Light, Graphite, Ink, Moka)
+        data class ThemeSpec(val label: String, val mode: ThemeMode, val darkBg: DarkBackground, val accent: AccentColor)
+        val specs = listOf(
+            ThemeSpec("Light", ThemeMode.Light, DarkBackground.Graphite, AccentColor.Coral),
+            ThemeSpec("Graphite", ThemeMode.Dark, DarkBackground.Graphite, AccentColor.Blue),
+            ThemeSpec("Ink", ThemeMode.Dark, DarkBackground.Ink, AccentColor.Violet),
+            ThemeSpec("Moka", ThemeMode.Dark, DarkBackground.Moka, AccentColor.Gold),
+        )
+        val themeShots = mutableListOf<Pair<ThemeSpec, BufferedImage>>()
+        for (spec in specs) {
+            val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+            try {
+                app.configureEnglish(spec.mode, spec.darkBg)
+                val repo = app.noteRepository
+                val sId = repo.ensureDefaultSpace("Studio").id
+                repo.setSpaceAccentColor(sId, spec.accent)
+                val folder = repo.createFolder(FolderEntity(name = "Notes"))
+                val noteId = repo.createNote(NotePlace.Folder(folder), "November Budget", budgetNote(), "th-${spec.label}")
+                app.userPreferencesRepository.setActiveSpaceId(sId)
+                app.userPreferencesRepository.setLastOpenNoteId(noteId)
+                repo.noteEditorSession.openNote(noteId)
+                app.settle()
+
+                TestScene(width = 1360, height = 880, density = 2f) {
+                    App(AppConfiguration(680.dp, 440.dp))
+                }.use { scene ->
+                    app.waitUntil("theme ${spec.label} ready", 15_000) {
+                        scene.clockMillis += 16
+                        scene.renderFrame()
+                        scene.texts.any { "November Budget" in it.first }
+                    }
+                    app.ui { app.noteeManager.setExplorerOpen(false) }
+                    scene.stepFrames(24, 24L)
+                    themeShots += spec to decodePng(scene.pngAtTheClock())
+                }
+            } finally {
+                app.close()
+            }
+        }
+
+        // Assemble clean 2x2 grid (`1680x1120`)
+        val gridW = 1680
+        val gridH = 1120
+        val grid = BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_RGB)
+        val g = grid.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.color = AwtColor(0xEE, 0xF0, 0xF5)
+        g.fillRect(0, 0, gridW, gridH)
+
+        val cellW = 768
+        val cellH = 496
+        val gap = 44
+        val startX = (gridW - (cellW * 2 + gap)) / 2
+        val startY = (gridH - (cellH * 2 + gap)) / 2
+        themeShots.forEachIndexed { idx, (spec, img) ->
+            val col = idx % 2
+            val row = idx / 2
+            val cx = startX + col * (cellW + gap)
+            val cy = startY + row * (cellH + gap)
+            val card = frameMacWindow(img, isDark = spec.mode == ThemeMode.Dark, title = "Noteelus — ${spec.label}", padX = 16, padTop = 10, padBottom = 18)
+            g.drawImage(card, cx, cy, cellW, cellH, null)
+        }
+        g.dispose()
+        savePng(grid, File(outRoot, "comp-themes.png"))
+
+        // B. Mobile View (390x780 @ 2x density)
+        val tmpMobDir = Files.createTempDirectory("showcase-mobile").toFile()
+        val mApp = EditorTestApp(autosaveDebounceMillis = 60_000)
+        try {
+            mApp.configureEnglish(ThemeMode.Light)
+            mApp.fileStorageManager.folder = tmpMobDir.path
+            val repo = mApp.noteRepository
+            val lisbonBytes = File(demoFilesDir, "lisbonne.png").readBytes()
+            val imgUuid = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+            File(tmpMobDir, imgUuid).writeBytes(lisbonBytes)
+            mApp.fileStorageManager.files["${tmpMobDir.path}/$imgUuid"] = lisbonBytes
+
+            val mobileNote = """
+                # Lisbon, March 12–15
+
+                ![Lisbon sunset]($imgUuid){w=100%}
+
+                ::var[Departure]{flight="Thu Mar 12 · 07:05"}
+                ::var[Travelers]{guests=2}
+
+                - [x] Book Alfama guesthouse
+                - [x] Load 24h transit card
+                - [ ] Sunset at Miradouro
+            """.trimIndent()
+
+            val s1 = repo.ensureDefaultSpace("Personal").id
+            val folder = repo.createFolder(FolderEntity(name = "Trips"))
+            val noteId = repo.createNote(NotePlace.Folder(folder), "Lisbon, March 12–15", mobileNote, "mob-lisbon")
+            mApp.userPreferencesRepository.setActiveSpaceId(s1)
+            repo.noteEditorSession.openNote(noteId)
+            mApp.settle()
+
+            TestScene(width = 780, height = 1520, density = 2f) {
+                CompositionLocalProvider(
+                    LocalAppConfiguration provides AppConfiguration(390.dp, 760.dp),
+                    LocalPaneIsTouch provides true,
+                ) {
+                    NoteeTheme(themeMode = ThemeMode.Light) {
+                        Column(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                            Box(Modifier.fillMaxWidth().height(38.dp).background(Notee.colors.cardBg))
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                CompositionScreen(
+                                    compositionUiState = mApp.compositionViewModel.compositionUiState.copy(
+                                        windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+                                        noteHeader = null,
+                                    ),
+                                    isTouch = true,
+                                )
+                            }
+                            MobileActionBar(
+                                modifier = Modifier.fillMaxWidth().height(54.dp),
+                                actionBarUiState = mApp.sharedComponentViewModel.actionBarUiState,
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                mApp.waitUntil("mobile lisbon renders", 15_000) {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.texts.any { "Lisbon, March 12" in it.first }
+                }
+                scene.stepFrames(40, 28L)
+                mApp.settle()
+                scene.stepFrames(15, 24L)
+                val phoneFramed = framePhoneWindow(decodePng(scene.pngAtTheClock()))
+                savePng(phoneFramed, File(outRoot, "comp-mobile.png"))
+            }
+        } finally {
+            mApp.close()
+            tmpMobDir.deleteRecursively()
+        }
+    }
+}
