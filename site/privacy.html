@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noteelus — Privacy Policy</title>
+<link rel="canonical" href="https://noteelus.github.io/privacy.html">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png">
+<link rel="apple-touch-icon" href="/assets/icon-256.png">
+<link rel="stylesheet" href="/assets/site.css?v=1">
+</head>
+<body>
+
+<header class="bar">
+  <a class="bar-home" href="/" aria-label="Noteelus home">
+    <img src="/assets/icon-64.png" width="28" height="28" alt="">
+    <span class="wm" role="img" aria-label="Noteelus"></span>
+  </a>
+  <span class="bar-end">
+    <a class="gh" href="https://github.com/noteelus/noteelus.github.io" aria-label="Noteelus on GitHub" title="Noteelus on GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+    <a class="button small" href="/download/">Download</a>
+  </span>
+</header>
+
+<main class="prose">
+  <h1>Privacy Policy</h1>
+  <p class="updated">Last updated: November 20, 2026</p>
+
+  <h2>Developer and contact</h2>
+  <p>
+    Noteelus is made by an independent developer, GitHub user <a href="https://github.com/MattAzerty">MattAzerty</a>.
+    Contact: open an issue at <a href="https://github.com/noteelus/noteelus.github.io/issues">github.com/noteelus/noteelus.github.io/issues</a>
+    or write to <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>.
+  </p>
+
+  <h2>Local storage and zero data collection</h2>
+  <p>
+    Notes and attachments are stored on the user's own device, in the app's private storage.
+    There is no Noteelus account and no Noteelus server. The developer receives no data: no analytics, no ads, no tracking, no telemetry. Crash logs stay on the device.
+  </p>
+
+  <h2>Optional Google Drive sync</h2>
+  <p>
+    If the user chooses to connect their Google account (or multiple Google accounts across Spaces), the app uses Google sign-in (OAuth) with the scope <code>https://www.googleapis.com/auth/drive.file</code> only.
+    That scope lets the app see and change only the files and folders it created or opened itself, never the rest of the user's Google Drive.
+  </p>
+  <p>
+    The app creates a "Noteelus" folder in the user's own Google Drive and keeps the notes there as files.
+    Data travels directly between the user's device and Google; it never goes through a server of the developer. Sign-in tokens stay locally on the device.
+  </p>
+  <p>
+    The user can disconnect in the app at any time and can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+    Deleting the app deletes its local data; files already in the user's Drive stay there until the user deletes them.
+  </p>
+  <p>
+    Noteelus's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
+  </p>
+
+  <h2>Encrypted containers</h2>
+  <p>
+    Encrypted containers seal note titles, bodies, folders and attached files client-side with authenticated encryption before storage and before optional upload to Google Drive. Neither Google nor the developer holds your container passwords or recovery keys.
+  </p>
+
+  <h2>Optional online lookups inside notes</h2>
+  <p>
+    Offline map rendering uses embedded Natural Earth coastlines and places bundled inside the app. Only if a user explicitly runs an online place search inside a map block or adds a user-configured <code>::api</code> block does the app contact the requested endpoint directly from the device.
+  </p>
+
+  <h2>Export and share</h2>
+  <p>
+    Export and share (a note as <code>.md</code>, <code>.png</code> or <code>.pdf</code>, a folder or Space as a <code>.zip</code>, text through the system share sheet) happen only when the user asks, to the destination the user chooses.
+  </p>
+
+  <h2>Children</h2>
+  <p>
+    The app is not directed to children under 13.
+  </p>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    This privacy policy may change, and updates are posted on this site with a revised date.
+  </p>
+</main>
+
+<footer class="end end-simple">
+  <nav class="foot-links">
+    <a href="/">Home</a>
+    <a href="/download/">Download</a>
+    <a href="/release-notes/">Release Notes</a>
+    <a href="/terms.html">Terms</a>
+    <a href="https://github.com/noteelus/noteelus.github.io/issues">GitHub Issues</a>
+  </nav>
+  <p class="fine">© 2026 Noteelus · MattAzerty</p>
+</footer>
+
+</body>
+</html>

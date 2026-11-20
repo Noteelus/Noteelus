@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noteelus — Write in plain text. See it come alive.</title>
+<meta name="description" content="Noteelus is a local-first note workspace for Mac, Windows and Android with Spaces, live Markdown formulas, charts, offline 3D maps and encrypted vaults. No account, no server.">
+<link rel="canonical" href="https://noteelus.github.io/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png">
+<link rel="apple-touch-icon" href="/assets/icon-256.png">
+<meta name="theme-color" content="#E8EEF6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Noteelus — Write in plain text. See it come alive.">
+<meta property="og:description" content="Spaces, live formulas, offline 3D journey maps & encrypted vaults for Mac, Windows and Android. No account, no server.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png">
+<meta property="og:url" content="https://noteelus.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Noteelus — Write in plain text. See it come alive.">
+<meta name="twitter:description" content="Spaces, live formulas, offline 3D journey maps & encrypted vaults for Mac, Windows and Android. No account, no server.">
+<meta name="twitter:image" content="https://noteelus.github.io/assets/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Noteelus",
+  "applicationCategory": "ProductivityApplication",
+  "operatingSystem": "macOS, Windows, Android",
+  "description": "Local-first note workspace with Spaces, live Markdown formulas, charts, offline 3D/2D maps, and encrypted vaults.",
+  "url": "https://noteelus.github.io/",
+  "downloadUrl": "https://noteelus.github.io/download/",
+  "image": "https://noteelus.github.io/assets/icon-512.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "MattAzerty", "url": "https://github.com/MattAzerty" },
+  "sameAs": ["https://github.com/noteelus/noteelus.github.io"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is Noteelus free, and does it require an account?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes, Noteelus is completely free and has no Noteelus account at all. Everything stays locally on your device." }
+    },
+    {
+      "@type": "Question",
+      "name": "How does Google Drive sync work?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Sync is optional. Noteelus uses only the non-sensitive drive.file scope, seeing only the Noteelus folder it creates. You can bind separate Google accounts to separate Spaces." }
+    },
+    {
+      "@type": "Question",
+      "name": "How secure are Encrypted Containers?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Each encrypted container uses strong client-side authenticated encryption with its own password and a one-time recovery key. Titles, bodies and files stay encrypted locally and on Drive." }
+    },
+    {
+      "@type": "Question",
+      "name": "Which platforms are supported?",
+      "acceptedAnswer": { "@type": "Answer", "text": "macOS (Apple Silicon), Windows 10/11 (64-bit), and Android. iPhone and iPad support is coming soon." }
+    }
+  ]
+}
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=1">
+</head>
+<body>
+
+<header class="hero">
+  <nav class="nav" aria-label="Primary">
+    <a class="nav-home" href="/" aria-label="Noteelus home">
+      <img src="/assets/icon-64.png" width="30" height="30" alt="">
+      <span class="wm" role="img" aria-label="Noteelus"></span>
+    </a>
+    <span class="nav-links">
+      <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#why" data-i18n="nav.why">Why Noteelus</a>
+      <a href="#questions" data-i18n="nav.questions">Questions</a>
+      <a href="/release-notes/" data-i18n="nav.releases">Release Notes</a>
+    </span>
+    <span class="nav-end">
+      <span class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+      </span>
+      <a class="nav-gh" href="https://github.com/noteelus/noteelus.github.io" data-i18n="nav.github">GitHub</a>
+      <a class="button small" href="/download/" data-i18n="nav.download">Download</a>
+    </span>
+  </nav>
+
+  <div class="hero-text">
+    <span class="hero-pill">
+      <span class="hero-dots" aria-hidden="true">
+        <i style="background:#FF876F"></i>
+        <i style="background:#5A90CC"></i>
+        <i style="background:#A594F0"></i>
+      </span>
+      <span data-i18n="hero.pill">Mac · Windows · Android · iOS soon</span>
+    </span>
+    <h1 class="tag" data-i18n-html="hero.title">Write in plain text.<br>See it come alive.</h1>
+    <p class="sub" data-i18n="hero.sub">The local-first note workspace for Mac, Windows and Android. Spaces, live formulas, offline 3D maps and encrypted vaults — no account, no server.</p>
+    <div class="actions">
+      <a class="button" href="/download/" data-i18n="hero.cta">Download Noteelus</a>
+      <a class="text-link" href="https://github.com/noteelus/noteelus.github.io" data-i18n="hero.gh">View on GitHub</a>
+    </div>
+  </div>
+
+  <div class="hero-frame">
+    <img src="/assets/hero-window.png" srcset="/assets/hero-window.png 1x, /assets/hero-window@2x.png 2x" width="1600" height="984" alt="Noteelus workspace showing Spaces sidebar, Markdown editor with live inline formula previews, calculated Expenses table and bar chart">
+  </div>
+</header>
+
+<main>
+  <section class="intro" id="features">
+    <p class="label" data-i18n="intro.label">Introducing Noteelus</p>
+    <p class="statement">Plain-text notes that stay readable anywhere, paired with live formulas, charts, offline travel maps and encrypted vaults — kept on your own devices.</p>
+  </section>
+
+  <section class="feature">
+    <h2 data-i18n="spaces.title">Spaces keep work, life and travel apart.</h2>
+    <p class="lede" data-i18n="spaces.lede">Each Space carries its own folders, accent color and optional Google Drive account. Switch in one swipe.</p>
+    <div class="stage">
+      <video src="/assets/clips/spaces.mp4" poster="/assets/clips/spaces.jpg" muted loop playsinline preload="metadata" aria-label="Switching across Personal, Work and Travel Spaces in Noteelus, updating the tree, accent color and active note."></video>
+    </div>
+  </section>
+
+  <section class="trio">
+    <figure class="feat">
+      <div class="feat-vis">
+        <img src="/assets/comp-map-3d.jpg" width="1400" height="860" loading="lazy" alt="Noteelus 3D dotted globe showing an itinerary from Paris to Tokyo, Hakone, Kyoto and Seoul.">
+      </div>
+      <figcaption>
+        <b data-i18n="trio.map.title">Offline 3D &amp; 2D Journey Maps</b>
+        <span data-i18n="trio.map.desc">Natural Earth coastlines, 7,467 built-in places, EXIF GPS photos and printable editorial plates — zero API key required.</span>
+      </figcaption>
+    </figure>
+
+    <figure class="feat">
+      <div class="feat-vis dark">
+        <img src="/assets/comp-vault.jpg" width="1400" height="920" loading="lazy" alt="Noteelus Dark Graphite view showing a locked encrypted container with padlock and unlock password dialog.">
+      </div>
+      <figcaption>
+        <b data-i18n="trio.vault.title">Encrypted Vault Containers</b>
+        <span data-i18n="trio.vault.desc">Seal any container with its own password and one-time recovery key. Titles, text and files stay encrypted locally and on Drive.</span>
+      </figcaption>
+    </figure>
+
+    <figure class="feat">
+      <div class="feat-vis coral">
+        <img src="/assets/comp-themes.jpg" width="1400" height="933" loading="lazy" alt="Four Noteelus themes side by side: Light, Dark Graphite, Dark Ink and Dark Moka.">
+      </div>
+      <figcaption>
+        <b data-i18n="trio.themes.title">Four Handcrafted Themes</b>
+        <span data-i18n="trio.themes.desc">Choose clean Light or three calibrated dark palettes — Graphite, Ink and Moka — paired with five Space accents.</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="feature">
+    <h2 data-i18n="essentials.title">The essentials, done properly.</h2>
+    <div class="bento">
+      <figure class="tile w4">
+        <div class="vis">
+          <video src="/assets/clips/split-live.mp4" poster="/assets/clips/split-live.jpg" muted loop playsinline preload="none" aria-label="Editing a budget table in Noteelus Split View while calculated totals, remaining variable and bar chart update in real time."></video>
+        </div>
+        <figcaption>
+          <b data-i18n="bento.split.title">Live Split View, Formulas &amp; Charts</b>
+          <span data-i18n="bento.split.desc">Edit Markdown on the left; watch tables calculate, fields respond and charts redraw instantly on the right.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="tile w2">
+        <div class="vis paper contain">
+          <img src="/assets/comp-files-gallery.jpg" width="1400" height="950" loading="lazy" alt="Noteelus unified Files gallery showing images, GIF, video, audio and PDF attachments filterable by type.">
+        </div>
+        <figcaption>
+          <b data-i18n="bento.files.title">Unified Files Gallery</b>
+          <span data-i18n="bento.files.desc">Every image, GIF, video, audio clip and PDF across your notes in one gallery — filter by type and reuse without copying.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="tile w3">
+        <div class="vis dark">
+          <video src="/assets/clips/maps.mp4" poster="/assets/clips/maps.jpg" muted loop playsinline preload="none" aria-label="Switching from a rotating 3D dotted globe in Light mode to a 2D architectural blueprint map of Europe in Dark Ink mode."></video>
+        </div>
+        <figcaption>
+          <b data-i18n="bento.maps.title">3D Globe &amp; 2D Blueprint</b>
+          <span data-i18n="bento.maps.desc">Flip any itinerary between a dotted 3D globe and an architectural 2D blueprint in one click, 100% offline.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="tile w3">
+        <div class="vis paper contain">
+          <img src="/assets/comp-mobile.jpg" width="840" height="1540" loading="lazy" alt="Noteelus running on mobile with Lisbon travel itinerary, interactive fields, checkboxes and signature bottom bar.">
+        </div>
+        <figcaption>
+          <b data-i18n="bento.mobile.title">Mac, Windows &amp; Android</b>
+          <span data-i18n="bento.mobile.desc">One shared Kotlin Multiplatform engine across desktop and phone, synced straight through your own Google Drive.</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <ul class="specs">
+      <li><b data-i18n="spec.1.title">1-click PDF &amp; PNG export</b><span data-i18n="spec.1.desc">Clean print-ready pages from any note</span></li>
+      <li><b data-i18n="spec.2.title">Daily local backups</b><span data-i18n="spec.2.desc">Automatic ZIP snapshots to your folder</span></li>
+      <li><b data-i18n="spec.3.title">Direct block editing</b><span data-i18n="spec.3.desc">Drag blocks, toggle checkboxes &amp; edit tables live</span></li>
+      <li><b data-i18n="spec.4.title">English &amp; Français</b><span data-i18n="spec.4.desc">Instant switch in Settings, zero restart</span></li>
+    </ul>
+  </section>
+
+  <section class="weight">
+    <div>
+      <h2 data-i18n="weight.title">Local-first. Never locked in.</h2>
+      <p class="lede" data-i18n="weight.lede">Your notes live in standard SQLite &amp; plain Markdown syntax on your own hardware — never trapped behind a subscription or cloud vendor.</p>
+      <p class="note" data-i18n="weight.note">Zero Noteelus servers. Zero accounts. Works offline forever.</p>
+    </div>
+    <ul class="pillars">
+      <li><span class="n" data-i18n="weight.p1.name">Noteelus Servers</span><span class="track"><span class="fill" style="--w:4%"></span></span><span class="val" data-i18n="weight.p1.val">0</span></li>
+      <li><span class="n" data-i18n="weight.p2.name">Trackers &amp; Analytics</span><span class="track"><span class="fill" style="--w:4%"></span></span><span class="val" data-i18n="weight.p2.val">0</span></li>
+      <li><span class="n" data-i18n="weight.p3.name">Offline Features</span><span class="track"><span class="fill blue" style="--w:100%"></span></span><span class="val" data-i18n="weight.p3.val">100%</span></li>
+      <li><span class="n" data-i18n="weight.p4.name">Export Formats</span><span class="track"><span class="fill" style="--w:84%"></span></span><span class="val" data-i18n="weight.p4.val">MD · ZIP · PDF · PNG</span></li>
+    </ul>
+  </section>
+
+  <section class="duo">
+    <div>
+      <h2 data-i18n="duo.1.title">Plain text, forever portable</h2>
+      <p data-i18n="duo.1.p">Every note exports cleanly as standard Markdown (.md), folder archives (.zip), images or PDFs. Even if you move away years from now, every word stays yours.</p>
+    </div>
+    <div>
+      <h2 data-i18n="duo.2.title">Private by design</h2>
+      <p data-i18n="duo.2.p">No Noteelus account, no telemetry, no crash upload. Optional Google Drive sync speaks directly from your device to your own Drive using only the non-sensitive drive.file scope.</p>
+      <p><a href="/privacy.html" data-i18n="duo.2.link">Read the Privacy Policy</a></p>
+    </div>
+  </section>
+
+  <section class="story" id="why">
+    <div class="letter">
+      <h2 data-i18n="story.title">Why Noteelus</h2>
+      <p data-i18n="story.p1">I wanted one fast, quiet place for everything I write — travel itineraries with real maps, household budgets with working formulas, project specs and private notes — without paying a monthly rent for my own thoughts.</p>
+      <p data-i18n="story.p2">Most Markdown apps force you to choose between fragile plugins, cloud lock-in, or mobile apps that feel like afterthoughts. So I built Noteelus from scratch in Kotlin Multiplatform: one codebase running natively on Mac, Windows, Android and soon iOS.</p>
+      <p data-i18n="story.p3">Nothing depends on a server of mine. Your vault stays sealed with your keys, your backups stay in your folders, and if you connect Google Drive, data travels strictly between your devices and your Drive.</p>
+      <p class="sign">Mathieu (<a href="https://github.com/MattAzerty">MattAzerty</a>)</p>
+      <div class="beta-box" data-i18n-html="story.beta"><b>In active beta.</b> Found a bug or have an idea? <a href="https://github.com/noteelus/noteelus.github.io/issues" target="_blank" rel="noopener">Open an issue on GitHub</a> or email <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>.</div>
+    </div>
+
+    <div class="faq" id="questions">
+      <h2 data-i18n="faq.title">Questions</h2>
+      <details>
+        <summary data-i18n="faq.1.q">Is Noteelus free, and does it require an account?</summary>
+        <p data-i18n="faq.1.a">Yes, Noteelus is completely free and has no Noteelus account at all. Open it and start writing immediately — everything stays locally on your device.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.2.q">How does Google Drive sync work?</summary>
+        <p data-i18n="faq.2.a">Sync is optional. If you connect your Google account, Noteelus requests only the non-sensitive drive.file permission, meaning it can see and sync only the "Noteelus" folder it created — never the rest of your Google Drive. You can bind separate Google accounts to different Spaces.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.3.q">How secure are Encrypted Containers?</summary>
+        <p data-i18n="faq.3.a">Each encrypted container uses strong client-side authenticated encryption with its own password and a one-time recovery key. Note titles, bodies and attachments stay encrypted locally when locked and inside Google Drive. If you lose both the password and recovery key, nobody — including the developer — can recover those notes.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.4.q">Which platforms are supported?</summary>
+        <p data-i18n="faq.4.a">macOS (Apple Silicon .pkg), Windows (64-bit .exe installer) and Android (.apk). An iPhone &amp; iPad build shares the same core and is coming next.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.5.q">Why do macOS or Windows show a security prompt during beta?</summary>
+        <p data-i18n="faq.5.a">While Noteelus is in independent beta, installers are not yet notarized through paid Apple/Microsoft developer certificates. Our Download page includes clear two-step instructions for macOS Gatekeeper and Windows SmartScreen.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.6.q">Can I export all my notes anytime?</summary>
+        <p data-i18n="faq.6.a">Yes. Export any note as .md, .png or .pdf, export any Space or folder as a .zip archive, or enable daily automatic backups to a local folder of your choice.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="pitch sky-card">
+    <h2 data-i18n="cta.title">Your notes belong to you.</h2>
+    <p data-i18n="cta.sub">Free for Mac, Windows and Android. Zero tracking, offline-first.</p>
+    <div class="actions">
+      <a class="button" href="/download/" data-i18n="hero.cta">Download Noteelus</a>
+      <a class="text-link" href="https://github.com/noteelus/noteelus.github.io" data-i18n="hero.gh">View on GitHub</a>
+    </div>
+    <p class="fine" data-i18n="cta.fine">macOS Apple Silicon · Windows 10/11 · Android 8+</p>
+  </section>
+
+  <footer class="end">
+    <div class="foot-brand">
+      <a class="foot-home" href="/" aria-label="Noteelus home">
+        <img src="/assets/icon-64.png" width="28" height="28" alt="">
+        <span class="wm" role="img" aria-label="Noteelus"></span>
+      </a>
+      <p data-i18n="foot.desc">Local-first notes with live formulas, maps &amp; vaults.</p>
+    </div>
+    <div>
+      <p class="foot-h" data-i18n="foot.col1">Noteelus</p>
+      <a href="/download/" data-i18n="nav.download">Download</a>
+      <a href="/release-notes/" data-i18n="nav.releases">Release Notes</a>
+      <a href="#questions" data-i18n="nav.questions">Questions</a>
+    </div>
+    <div>
+      <p class="foot-h" data-i18n="foot.col2">Project</p>
+      <a href="https://github.com/noteelus/noteelus.github.io/releases" data-i18n="foot.releases">GitHub Releases</a>
+      <a href="/privacy.html" data-i18n="foot.privacy">Privacy Policy</a>
+      <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+      <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Open-Source Notices</a>
+    </div>
+    <div>
+      <p class="foot-h" data-i18n="foot.col3">Contact</p>
+      <a href="https://github.com/noteelus/noteelus.github.io/issues" data-i18n="foot.issue">Report a bug</a>
+      <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+    </div>
+    <p class="fine">© 2026 Noteelus · MattAzerty</p>
+  </footer>
+</main>
+
+<script src="/assets/i18n.js?v=1"></script>
+<script src="/assets/site.js?v=1"></script>
+</body>
+</html>

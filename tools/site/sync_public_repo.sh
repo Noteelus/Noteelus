@@ -1,0 +1,55 @@
+#!/bin/bash
+# Syncs the curated public site/ folder from this private repo into a clean checkout of
+# https://github.com/noteelus/noteelus.github.io (preserving .git history and excluding nothing needed).
+#
+# Usage:
+#   tools/site/sync_public_repo.sh --dry-run    preview changes without pushing
+#   tools/site/sync_public_repo.sh              sync, commit, and push to noteelus/noteelus.github.io
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+PUBLIC_REPO="${PUBLIC_REPO:-https://github.com/noteelus/noteelus.github.io.git}"
+SITE_SRC="site"
+DRY_RUN=false
+if [ "${1:-}" = "--dry-run" ]; then
+    DRY_RUN=true
+fi
+
+[ -d "$SITE_SRC" ] || { echo "Missing $SITE_SRC directory"; exit 1; }
+
+# Rebuild release notes HTML cleanly from site/CHANGELOG.md before syncing
+python3 "$SITE_SRC/scripts/build_release_notes.py"
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+echo "Cloning $PUBLIC_REPO ..."
+if ! git clone --depth 1 "$PUBLIC_REPO" "$WORK/public" 2>/dev/null; then
+    echo "Could not clone $PUBLIC_REPO."
+    echo "Ensure the public repository exists on GitHub first (see docs/PUBLISHING_NOTEELUS_GITHUB_IO.md)."
+    exit 1
+fi
+
+# Mirror site/ into the cloned public repo while preserving .git
+rsync -av --delete --exclude '.git' --exclude '.DS_Store' "$SITE_SRC"/ "$WORK/public"/
+
+cd "$WORK/public"
+git status --short
+
+if [ -z "$(git status --porcelain)" ]; then
+    echo "Public site is already up to date."
+    exit 0
+fi
+
+if $DRY_RUN; then
+    echo ""
+    echo "[dry-run] Diff stat:"
+    git diff --stat
+    echo "[dry-run] Nothing was pushed."
+    exit 0
+fi
+
+git add -A
+git commit -m "chore(site): sync Noteelus website and showcase assets"
+git push origin main
+echo "Successfully pushed to $PUBLIC_REPO"
