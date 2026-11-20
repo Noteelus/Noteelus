@@ -29,5 +29,5 @@ Encrypted containers, unified Files gallery, and four calibrated themes.
 ### New
 - **Encrypted Vault Containers**: Seal any container client-side with its own password and one-time recovery key. Titles, contents, and attachments stay encrypted locally and on Google Drive.
 - **Unified Files Gallery**: Browse every picture, GIF, video, audio clip, and PDF across your notes in one filterable grid and reuse attachments without duplicating files.
-- **Light & Three Dark Themes**: Choose Light or three dark palettes — Graphite, Ink, and Moka — plus five Space accent colors.
+- **Light & Three Dark Themes**: Choose Light or three dark palettes (Graphite, Ink, and Moka) plus five Space accent colors.
 - **Programmable Markdown & Charts**: Live `::var` fields, table formulas (`=sum(...)`, `=planned - spent`), cross-note values, and embedded `graph`, `graph-bar`, and `graph-pie` charts.
