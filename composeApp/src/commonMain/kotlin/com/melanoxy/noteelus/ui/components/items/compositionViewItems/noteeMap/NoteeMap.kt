@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -46,11 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
@@ -92,7 +88,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -122,8 +117,6 @@ import kotlin.time.TimeSource
 
 private val SplitThresholdWidth = 620.dp
 private val TimelineSideWidth = 260.dp
-private val PlateHoverOutsetX = 12.dp
-private val PlateHoverOutsetY = 4.dp
 
 @Composable
 fun NoteeMap(
@@ -380,14 +373,6 @@ private fun NoteeMapSurface(
         targetValue = if (showHoverChrome) 1f else 0f,
         animationSpec = tween(durationMillis = 160),
     )
-    val hoverGround by animateColorAsState(
-        targetValue = if (!forPdf && !isFullscreen && (isMouseHovered || hasActiveOverlay)) Notee.colors.insetBgSoft else Color.Transparent,
-        animationSpec = tween(durationMillis = 160),
-    )
-    val hairlineAlpha by animateFloatAsState(
-        targetValue = if (!forPdf && !isFullscreen && (isMouseHovered || hasActiveOverlay)) 0f else 1f,
-        animationSpec = tween(durationMillis = 160),
-    )
 
     val resolvedTimelineMode = if (!uiState.showTimeline) {
         NoteeMapTimelineMode.Off
@@ -415,26 +400,14 @@ private fun NoteeMapSurface(
         }
     }
 
-    // Frameless printed editorial plate: sits directly on page background with thin typographic
-    // hairlines (like NoteeGraph), revealing a subtle hover ground + translucent micro-bar only
-    // when the pointer hovers in-app.
+    // Frameless printed editorial plate: sits calmly on page background with steady typographic
+    // hairlines (zero full-plate hover color flash), revealing only the floating micro-toolbar
+    // and zoom controls when hovered in-app.
     Column(
         modifier = modifier
             .fillMaxWidth()
             .then(
                 if (forPdf || isFullscreen) Modifier else Modifier
-                    .drawBehind {
-                        if (hoverGround.alpha > 0f) {
-                            val ox = PlateHoverOutsetX.toPx()
-                            val oy = PlateHoverOutsetY.toPx()
-                            drawRoundRect(
-                                color = hoverGround,
-                                topLeft = Offset(-ox, -oy),
-                                size = Size(size.width + 2f * ox, size.height + 2f * oy),
-                                cornerRadius = CornerRadius(CornerShapeInSize.toPx()),
-                            )
-                        }
-                    }
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -468,7 +441,7 @@ private fun NoteeMapSurface(
             ),
     ) {
         if (!isFullscreen) {
-            HorizontalDivider(thickness = 0.75.dp, color = palette.border.copy(alpha = palette.border.alpha * hairlineAlpha))
+            HorizontalDivider(thickness = 0.75.dp, color = palette.border)
         }
 
         // Single clean editorial header (title left, quiet monospace meta-stats right)
@@ -743,7 +716,7 @@ private fun NoteeMapSurface(
                             unit = uiState.unit,
                             activeIndex = activeIndex.coerceAtLeast(0),
                             compactSide = isMinimal || !isFullscreen,
-                            showQuickActions = showHoverChrome,
+                            showQuickActions = touchControlsVisible,
                             canEdit = uiState.actions != null,
                             forPdf = forPdf,
                             isFrench = isFrench,
@@ -774,7 +747,7 @@ private fun NoteeMapSurface(
                             unit = uiState.unit,
                             activeIndex = activeIndex.coerceAtLeast(0),
                             compactSide = isMinimal,
-                            showQuickActions = showHoverChrome,
+                            showQuickActions = touchControlsVisible,
                             canEdit = uiState.actions != null,
                             forPdf = forPdf,
                             isFrench = isFrench,
@@ -791,7 +764,7 @@ private fun NoteeMapSurface(
 
         if (!isFullscreen) {
             Spacer(Modifier.height(6.dp))
-            HorizontalDivider(thickness = 0.75.dp, color = palette.border.copy(alpha = palette.border.alpha * hairlineAlpha))
+            HorizontalDivider(thickness = 0.75.dp, color = palette.border)
         }
     }
 }
