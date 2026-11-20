@@ -175,6 +175,10 @@ internal class NoteeShownTextEditor(
     // The reading of the note the last write was made on
     private var editingAtLastWrite: NoteeShownEditing? = null
 
+    init {
+        editing.focus?.let { startAt(it.caret, it.selectsAll, it.fromEnd) }
+    }
+
     // A click put the caret there, out of any value it falls in
     fun startAt(offset: Int, selectsAll: Boolean = false, fromEnd: Boolean = false) {
         catchUp()
@@ -478,7 +482,7 @@ internal class NoteeShownTextEditor(
             return true
         }
         val onKey = editing.onKey ?: return false
-        if (!onKey(NoteeShownKey.Enter, expected, committed.selection.min, committed.text, ::onKeyWrote)) return false
+        if (!onKey(NoteeShownKey.Enter, expected, committed.selection.max, committed.text, ::onKeyWrote)) return false
         burst = null
         return true
     }

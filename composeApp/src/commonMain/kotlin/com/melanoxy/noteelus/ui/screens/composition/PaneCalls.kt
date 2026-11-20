@@ -95,6 +95,12 @@ internal class PaneItemsKept {
 
     fun generationOf(key: String): Int = generations[key] ?: 0
 
+    // An item whose field wrote into the note on the main thread: even if that write is undone
+    // before a build reads it, the next build gives the field a new reading so it takes the note back
+    fun touched(key: String) {
+        shown = shown - key
+    }
+
     // The items of this build, each one equal to the one shown on its key replaced by it, whose
     // functions then call those of this build. A section or a frame is kept when everything in it is
     fun keep(items: List<CompositionItem>, calls: PaneCalls): List<CompositionItem> {

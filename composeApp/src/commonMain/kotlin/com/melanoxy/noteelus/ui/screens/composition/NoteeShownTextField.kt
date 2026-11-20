@@ -125,13 +125,11 @@ internal fun NoteeShownTextField(
     val closeMenu: () -> Unit = if (menuKey != null) ({ menuScope?.menus?.close() }) else closeItemMenu
 
     // Each new reading of the note, once
-    val read = remember { arrayOfNulls<Any>(2) }
-    SideEffect {
-        if (read[0] !== text || read[1] !== editing) {
-            read[0] = text
-            read[1] = editing
-            editor.onRead(text, editing.blockNow(), editing)
-        }
+    val read = remember { arrayOf<Any?>(text, editing) }
+    if (read[0] !== text || read[1] !== editing) {
+        read[0] = text
+        read[1] = editing
+        editor.onRead(text, editing.blockNow(), editing)
     }
 
     // The item Enter opened, or the one a Backspace went back to, takes the focus where it asks

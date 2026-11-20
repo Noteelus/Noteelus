@@ -335,6 +335,25 @@ fun noteeParagraphAfter(note: String, lineEnd: Int): Pair<NoteeEdit, Int> {
     return NoteeEdit(lineEnd, lineEnd, lineEndText + lineEndText + below) to lineEnd + 2 * lineEndText.length
 }
 
+// An empty line added above the line that starts at lineStart, with a blank line above it where a
+// line holds something right there (4.2), so that one empty line shows above it
+fun noteeEmptyLineBefore(note: String, lineStart: Int): NoteeEdit {
+    val lineEndText = noteeLineEndOf(note)
+    val isUnderSomething = lineStart > noteeFirstLineStart(note) && !isBlankLineBefore(note, lineStart)
+    return NoteeEdit(lineStart, lineStart, if (isUnderSomething) lineEndText + lineEndText else lineEndText)
+}
+
+// The shown empty line right above the line that starts at lineStart taken out, or null when no
+// empty line shows above it (the first blank line under a block is the usual gap, 4.2)
+fun noteeEmptyLineBeforeRemoved(note: String, lineStart: Int): NoteeEdit? {
+    if (lineStart <= noteeFirstLineStart(note) || !isBlankLineBefore(note, lineStart)) return null
+    val prevEnd = lineEndBefore(note, lineStart)
+    var prevStart = prevEnd
+    while (prevStart > 0 && note[prevStart - 1] != '\n' && note[prevStart - 1] != '\r') prevStart--
+    if (prevStart > noteeFirstLineStart(note) && !isBlankLineBefore(note, prevStart)) return null
+    return noteeEmptyLineRemoved(note, prevStart)
+}
+
 // Whether the line before the one that starts at lineStart is blank
 private fun isBlankLineBefore(note: String, lineStart: Int): Boolean {
     val end = lineEndBefore(note, lineStart)
@@ -369,6 +388,31 @@ fun noteeItemAddedAfter(block: String, index: Int, lineEnd: String): Pair<NoteeE
     val line = block.substring(item.start, indent) + (number ?: block[indent].toString()) + " " + (if (item.box != null) "[ ] " else "")
     val edit = NoteeEdit(end, end, lineEnd + line)
     return edit.takeIf { isAListOf(block.withEdit(edit), list.items.size + 1) }?.let { it to end + lineEnd.length }
+}
+
+// A new empty item above the item at index of the list block, as Enter at the start of its text
+// writes: the same indent and mark, its number while the item takes the next one, and an empty box
+// when it has a box
+fun noteeItemAddedBefore(block: String, index: Int, lineEnd: String): NoteeEdit? {
+    val list = noteeListOf(block) ?: return null
+    val item = list.items.getOrNull(index) ?: return null
+    var indent = item.start
+    while (block[indent].isNoteeSpace()) indent++
+    val prefix = block.substring(item.start, indent)
+    val edit = if (item.number != null) {
+        val next = item.number.dropLast(1).toInt() + 1
+        if (next > 999) return null
+        val box = if (item.box != null) "[ ] " else ""
+        NoteeEdit(
+            item.start,
+            indent + item.number.length,
+            "$prefix${item.number} $box$lineEnd$prefix$next${item.number.last()}",
+        )
+    } else {
+        val line = "$prefix${block[indent]} " + (if (item.box != null) "[ ] " else "")
+        NoteeEdit(item.start, item.start, line + lineEnd)
+    }
+    return edit.takeIf { isAListOf(block.withEdit(edit), list.items.size + 1) }
 }
 
 // The item at index of the list block taken out, its lines and the line end before them. Not the

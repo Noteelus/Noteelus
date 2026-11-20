@@ -108,7 +108,10 @@ import com.melanoxy.noteelus.notee.noteePictureKeyEdit
 import com.melanoxy.noteelus.notee.noteePictureKeyRemoval
 import com.melanoxy.noteelus.notee.noteePictureReset
 import com.melanoxy.noteelus.notee.noteeGalleryOrderEdits
+import com.melanoxy.noteelus.notee.noteeEmptyLineBefore
+import com.melanoxy.noteelus.notee.noteeEmptyLineBeforeRemoved
 import com.melanoxy.noteelus.notee.noteeItemAddedAfter
+import com.melanoxy.noteelus.notee.noteeItemAddedBefore
 import com.melanoxy.noteelus.notee.noteeItemIndented
 import com.melanoxy.noteelus.notee.noteeItemJoinedToTheOneAbove
 import com.melanoxy.noteelus.notee.noteeItemRemoved
@@ -1390,9 +1393,9 @@ class CompositionViewModel(
                         // when its opener says {open}. Any other container is of a newer version
                         is NoteeBlock.Container -> if (block.name.substringBefore('-') in NOTEE_CONTAINER_DIRECTIVES) {
                             val section = "$note:${sectionRank++}"
-                            // Its title is on its opener's line, and Enter there writes nothing
+                            // Its title is on its opener's line: Enter at its start moves the section down, elsewhere it writes nothing
                             val opener = noteePaneBlockOf(text, block.start, block.start)
-                            val titleEditing = editing(key, NoteePaneText.DetailsLabel, opener, onKey = { shownKey, _, _, _, _ -> shownKey == NoteeShownKey.Enter })
+                            val titleEditing = editing(key, NoteePaneText.DetailsLabel, opener, onKey = detailsTitleKeys(bufferId))
                             CompositionItem.Details(
                                 key = key,
                                 title = if (titleEditing != null) noteePaneTextOf(NoteePaneText.DetailsLabel, opener.text, ::editable)?.takeIf { it.isNotEmpty() }
@@ -2486,6 +2489,7 @@ class CompositionViewModel(
     ) = NoteeShownEditing(
         block = block,
         write = calls.of7(owner, "$key/write") { expected, base, baseShown, from, to, typed, burst ->
+            itemsKept.touched(owner)
             paneTextWriter.write(bufferId, kind, expected, base, baseShown, from, to, typed, burst, shown::of, styled)
         },
         isInNote = calls.of1(owner, "$key/in note") { lines ->
@@ -2728,8 +2732,43 @@ class CompositionViewModel(
         }
     }
 
-    // Enter in a title ends it: a new paragraph under it, a blank line between them
-    private fun titleKeys(bufferId: Long): NoteeShownKeys = keys@{ key, block, _, _, _ ->
+    // Enter at the start of a block's title moves the block down a line, and Backspace there takes
+    // the empty line above it out
+    private fun moveBlockWithEmptyLineAbove(
+        bufferId: Long,
+        key: NoteeShownKey,
+        block: NoteePaneBlock,
+        caret: Int,
+        shown: String,
+        wrote: (NoteePaneBlock) -> Unit,
+    ): Boolean = when {
+        key == NoteeShownKey.Enter && caret == 0 && shown.isNotEmpty() -> {
+            writeAtBlock(bufferId, block) { note, current ->
+                noteeEmptyLineBefore(note, block.start).also { edit ->
+                    wrote(NoteePaneBlock(block.start + edit.text.length, current))
+                }
+            }
+            true
+        }
+        key == NoteeShownKey.BackspaceAtStart -> {
+            val note = noteEditorSession.editorStateFlow.value.textFieldValue.text
+            if (currentBlockOf(note, block, owned = null) == null || noteeEmptyLineBeforeRemoved(note, block.start) == null) false
+            else {
+                writeAtBlock(bufferId, block) { now, current ->
+                    noteeEmptyLineBeforeRemoved(now, block.start)?.also { edit ->
+                        wrote(NoteePaneBlock(block.start - (edit.end - edit.start), current))
+                    }
+                }
+                true
+            }
+        }
+        else -> false
+    }
+
+    // Enter at the start of a title moves it down a line; elsewhere in a title it ends it: a new
+    // paragraph under it, a blank line between them
+    private fun titleKeys(bufferId: Long): NoteeShownKeys = keys@{ key, block, caret, shown, wrote ->
+        if (block != null && moveBlockWithEmptyLineAbove(bufferId, key, block, caret, shown, wrote)) return@keys true
         if (key != NoteeShownKey.Enter) return@keys false
         if (block == null) return@keys true
         val paragraph = newParagraphKey(bufferId)
@@ -2739,6 +2778,11 @@ class CompositionViewModel(
             edit
         }
         true
+    }
+
+    private fun detailsTitleKeys(bufferId: Long): NoteeShownKeys = keys@{ key, block, caret, shown, wrote ->
+        if (block != null && moveBlockWithEmptyLineAbove(bufferId, key, block, caret, shown, wrote)) return@keys true
+        key == NoteeShownKey.Enter
     }
 
     // Enter on an empty last line of a quote, or of a callout's lines, takes the line out and ends the
@@ -2759,8 +2803,10 @@ class CompositionViewModel(
         true
     }
 
-    // Enter in a callout's title opens a new first line of its text, which takes the focus
-    private fun calloutTitleKeys(bufferId: Long, bodyKey: String): NoteeShownKeys = keys@{ key, block, _, _, _ ->
+    // Enter at the start of a callout's title moves the callout down a line; elsewhere in a callout's
+    // title it opens a new first line of its text, which takes the focus
+    private fun calloutTitleKeys(bufferId: Long, bodyKey: String): NoteeShownKeys = keys@{ key, block, caret, shown, wrote ->
+        if (block != null && moveBlockWithEmptyLineAbove(bufferId, key, block, caret, shown, wrote)) return@keys true
         if (key != NoteeShownKey.Enter) return@keys false
         if (block == null) return@keys true
         writeAtBlock(bufferId, block) { note, current ->
@@ -2772,11 +2818,13 @@ class CompositionViewModel(
         true
     }
 
-    // The keys of the item at index of a list: Enter writes a new item under it; on an empty item it
-    // leaves one level, as Shift+Tab, or on an item of the first level ends the list; Backspace at the
-    // start of an empty item takes its line out; Tab and Shift+Tab indent it. The focus goes to the
-    // new item, stays on the one lifted, or goes to the one above or the paragraph that ends the list
-    private fun itemKeys(bufferId: Long, listKey: String, index: Int): NoteeShownKeys = keys@{ key, block, _, shown, wrote ->
+    // The keys of the item at index of a list: Enter at the start of its text writes an empty item
+    // above it so that the whole line follows down; elsewhere it writes a new item under it; on an
+    // empty item it leaves one level, as Shift+Tab, or on an item of the first level ends the list;
+    // Backspace at the start of an empty item takes its line out; Tab and Shift+Tab indent it. The
+    // focus goes to the new item, stays on the one lifted or moved down, or goes to the one above or
+    // the paragraph that ends the list
+    private fun itemKeys(bufferId: Long, listKey: String, index: Int): NoteeShownKeys = keys@{ key, block, caret, shown, wrote ->
         if (block == null) return@keys key != NoteeShownKey.BackspaceAtStart
         val isEmpty = isNoteeItemEmpty(block.text, index)
         // The item keeps the focus, and its field the list as written
@@ -2786,6 +2834,10 @@ class CompositionViewModel(
             NoteeShownKey.Enter -> if (isEmpty) {
                 val isNested = (noteeListOf(block.text)?.items?.getOrNull(index)?.level ?: 0) > 0
                 if (!isNested || indent(isDeeper = false) == null) endListAt(bufferId, block, index)
+            } else if (caret == 0) writeAtBlock(bufferId, block) { note, current ->
+                val edit = noteeItemAddedBefore(current, index, noteeLineEndOf(note)) ?: return@writeAtBlock null
+                pendingFocus = PendingFocus("$listKey#${index + 1}", NoteeFocusRequest(0))
+                NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
             } else writeAtBlock(bufferId, block) { note, current ->
                 val (edit, _) = noteeItemAddedAfter(current, index, noteeLineEndOf(note)) ?: return@writeAtBlock null
                 pendingFocus = PendingFocus("$listKey#${index + 1}", NoteeFocusRequest(0))

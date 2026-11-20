@@ -106,6 +106,26 @@ class NoteePaneTextsTest {
     }
 
     @Test
+    fun enterAtTheStartOfAnItemWritesAnEmptyItemAboveItAndMovesItDown() {
+        assertEquals("- [ ] \n- [x] pain", "- [x] pain".with(noteeItemAddedBefore("- [x] pain", 0, "\n")))
+        assertEquals("1. \n2. a\n3. b", "1. a\n3. b".with(noteeItemAddedBefore("1. a\n3. b", 0, "\n")))
+        assertEquals("1. a\n2. \n3. b", "1. a\n2. b".with(noteeItemAddedBefore("1. a\n2. b", 1, "\n")))
+        assertEquals("* a\r\n  * \r\n  * b", "* a\r\n  * b".with(noteeItemAddedBefore("* a\r\n  * b", 1, "\r\n")))
+        assertEquals("1) \n2) a", "1) a".with(noteeItemAddedBefore("1) a", 0, "\n")))
+    }
+
+    @Test
+    fun enterAtTheStartOfATitleAddsAnEmptyLineAboveItAndBackspaceTakesItOut() {
+        assertEquals("\n# T", "# T".with(noteeEmptyLineBefore("# T", 0)))
+        assertEquals("Avant\n\n\n# T", "Avant\n\n# T".with(noteeEmptyLineBefore("Avant\n\n# T", 7)))
+        assertEquals("Avant\n\n\n# T", "Avant\n# T".with(noteeEmptyLineBefore("Avant\n# T", 6)))
+        assertEquals("# T", "\n# T".with(noteeEmptyLineBeforeRemoved("\n# T", 1)))
+        assertEquals("Avant\n\n# T", "Avant\n\n\n# T".with(noteeEmptyLineBeforeRemoved("Avant\n\n\n# T", 8)))
+        assertNull(noteeEmptyLineBeforeRemoved("Avant\n\n# T", 7))
+        assertNull(noteeEmptyLineBeforeRemoved("# T", 0))
+    }
+
+    @Test
     fun anEmptyItemGoesWithItsLineEnd() {
         assertEquals("- a\n- b", "- a\n- \n- b".with(noteeItemRemoved("- a\n- \n- b", 1)))
         assertNull(noteeItemRemoved("- \n- b", 0))

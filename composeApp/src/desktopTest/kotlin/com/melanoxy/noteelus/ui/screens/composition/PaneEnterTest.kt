@@ -257,11 +257,26 @@ class PaneEnterTest {
                     }
                     is TitleTyped, is ItemTyped -> {
                         val (afterEnter, afterZ) = when (typed) {
-                            is TitleTyped -> note.replaceFirst("# Idées en vrac\n", "# Idées en vrac\n\n\n") to note.replaceFirst("# Idées en vrac\n", "# Idées en vrac\n\nZ\n")
+                            is TitleTyped -> if (caret == 0) {
+                                "\n$note" to "\n" + note.replaceFirst("# Idées en vrac\n", "# ZIdées en vrac\n")
+                            } else {
+                                note.replaceFirst("# Idées en vrac\n", "# Idées en vrac\n\n\n") to note.replaceFirst("# Idées en vrac\n", "# Idées en vrac\n\nZ\n")
+                            }
                             is ItemTyped -> {
                                 val indent = lines(note)[typed.line].takeWhile { it == ' ' }
-                                lines(note).apply { add(typed.line + 1, "$indent- ") }.joinToString("\n") to
-                                    lines(note).apply { add(typed.line + 1, "$indent- Z") }.joinToString("\n")
+                                if (caret == 0) {
+                                    val oldLine = lines(note)[typed.line]
+                                    val body = oldLine.removePrefix("$indent- ")
+                                    val withZBody = noteeSourceEditOf(body, 0, 0, "Z")!!.let { body.replaceRange(it.start, it.end, it.text) }
+                                    lines(note).apply { add(typed.line, "$indent- ") }.joinToString("\n") to
+                                        lines(note).apply {
+                                            set(typed.line, "$indent- $withZBody")
+                                            add(typed.line, "$indent- ")
+                                        }.joinToString("\n")
+                                } else {
+                                    lines(note).apply { add(typed.line + 1, "$indent- ") }.joinToString("\n") to
+                                        lines(note).apply { add(typed.line + 1, "$indent- Z") }.joinToString("\n")
+                                }
                             }
                         }
                         if (written != afterEnter) {
@@ -270,14 +285,23 @@ class PaneEnterTest {
                             clickIn(shown, atTheEnd = false)
                             continue
                         }
-                        until({ "$what: the new text has the caret, the field shows '${field?.let(::show)}'" }) { field == "" }
+                        val expectedField = if (caret == 0) shown else ""
+                        until({ "$what: the text has the caret, the field shows '${field?.let(::show)}'" }) {
+                            app.compositionViewModel.compositionUiState.paneBuiltText() == afterEnter &&
+                                field == expectedField &&
+                                scene!!.focusedFieldSelection == TextRange(0)
+                        }
                         scene!!.typeText("Z")
-                        if (app.editorText != afterZ) problems += "$what then Z wrote '${show(app.editorText)}'"
+                        try {
+                            until({ "$what: Z" }) { app.editorText == afterZ }
+                        } catch (e: AssertionError) {
+                            problems += "$what then Z wrote '${show(app.editorText)}'"
+                        }
                     }
                 }
                 undoTo(note)
-                if (typed !is ParagraphTyped) clickIn(shown, atTheEnd = false)
-                else until({ "$what: the paragraph shows its text again, it shows '${show(field ?: "")}'" }) { field == shown }
+                if (typed !is ParagraphTyped && !(typed is TitleTyped && caret == 0)) clickIn(shown, atTheEnd = false)
+                else until({ "$what: the text shows its text again, it shows '${show(field ?: "")}'" }) { field == shown }
             }
         }
         println("PaneEnterTest $mode: $carets carets in ${System.currentTimeMillis() - started} ms")
