@@ -36,8 +36,12 @@ object DemoContent {
         storage: FileStorageManager,
         read: suspend (String) -> ByteArray = { Res.readBytes(it) },
     ): Outcome = mutex.withLock {
-        val there = noteRepository.getNotesByUuidsFlow(DEMO_NOTES.map { it.uuid }).first()
-        if (there.isNotEmpty()) return@withLock Outcome.AlreadyThere(inTrash = there.all { it.deletedAt != null })
+        val uuids = DEMO_NOTES.map { it.uuid }
+        val there = noteRepository.getNotesByUuidsFlow(uuids).first()
+        val locked = noteRepository.getLockedUuidsFlow(uuids).first()
+        if (there.isNotEmpty() || locked.isNotEmpty()) {
+            return@withLock Outcome.AlreadyThere(inTrash = locked.isEmpty() && there.all { it.deletedAt != null })
+        }
 
         // Everything is read before anything is written: a file missing from the build writes nothing
         val texts = DEMO_NOTES.associate { it.uuid to read("$DEMO_FOLDER/${it.file}").decodeToString() }
@@ -53,15 +57,15 @@ object DemoContent {
             if (note == DEMO_WELCOME) welcomeNoteId = id
         }
         DEMO_CONTAINERS.forEach { container ->
-            val containerId = noteRepository.createContainer(container.name, container.color, demoPlaceUuid(container.name))
+            val containerId = createDemoContainer(noteRepository, container)
             container.folders.forEach { folder ->
-                val folderId = noteRepository.createFolder(FolderEntity(name = folder.name, containerId = containerId, uuid = demoPlaceUuid(folder.name)))
+                val folderId = createDemoFolder(noteRepository, folder.name, containerId)
                 folder.notes.forEach { write(it, NotePlace.Folder(folderId)) }
             }
             container.notes.forEach { write(it, NotePlace.Container(containerId)) }
         }
         DEMO_ROOT_FOLDERS.forEach { folder ->
-            val folderId = noteRepository.createFolder(FolderEntity(name = folder.name, uuid = demoPlaceUuid(folder.name)))
+            val folderId = createDemoFolder(noteRepository, folder.name, containerId = null)
             folder.notes.forEach { write(it, NotePlace.Folder(folderId)) }
         }
         Outcome.Created(
@@ -93,6 +97,33 @@ object DemoContent {
         if (outcome !is Outcome.Created) return false
         noteRepository.noteEditorSession.openNote(outcome.welcomeNoteId)
         return true
+    }
+
+    // Uses the deterministic demo UUID on a clean DB so two devices syncing via Drive merge into
+    // one tree; falls back to a fresh random UUID when an older container/folder row (empty, in
+    // another Space, or still sitting in the Trash with a user note) already holds that UUID.
+    private suspend fun createDemoContainer(noteRepository: NoteRepository, container: DemoContainer): Long {
+        val preferred = try {
+            noteRepository.createContainer(container.name, container.color, demoPlaceUuid(container.name))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            -1L
+        }
+        if (preferred > 0L) return preferred
+        return noteRepository.createContainer(container.name, container.color)
+    }
+
+    private suspend fun createDemoFolder(noteRepository: NoteRepository, name: String, containerId: Long?): Long {
+        val preferred = try {
+            noteRepository.createFolder(FolderEntity(name = name, containerId = containerId, uuid = demoPlaceUuid(name)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            -1L
+        }
+        if (preferred > 0L) return preferred
+        return noteRepository.createFolder(FolderEntity(name = name, containerId = containerId))
     }
 }
 

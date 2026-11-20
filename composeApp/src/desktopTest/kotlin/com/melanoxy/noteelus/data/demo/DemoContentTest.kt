@@ -125,6 +125,24 @@ class DemoContentTest {
         assertEquals(DEMO_NOTES.size, app.noteRepository.getNotesTreeFlow().first().allNotes.size)
     }
 
+    // Even when an earlier Exemples container or one of its folders survived (e.g. left empty after
+    // deleting the demo notes, or kept in the Trash by a user note), recreating the demo succeeds by
+    // falling back to fresh UUIDs instead of colliding on container/folder unique UUID constraints.
+    @Test
+    fun recreatingSucceedsWhenAnEarlierDemoContainerOrFolderRowSurvives() = runBlocking {
+        val oldContainerId = app.noteRepository.createContainer("Exemples", ContainerColor.Coral, demoPlaceUuid("Exemples"))
+        app.noteRepository.createFolder(
+            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(
+                name = "Voyages",
+                containerId = oldContainerId,
+                uuid = demoPlaceUuid("Voyages"),
+            ),
+        )
+        val outcome = create()
+        assertTrue(outcome is DemoContent.Outcome.Created, "Expected Created despite surviving place UUIDs, got $outcome")
+        assertEquals(DEMO_NOTES.size, app.noteRepository.getNotesTreeFlow().first().allNotes.size)
+    }
+
     @Test
     fun theLinksBetweenDemoNotesFindTheirNotes() = runBlocking {
         create()
