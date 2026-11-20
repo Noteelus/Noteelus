@@ -49,6 +49,7 @@ data class NoteeMapSettingsUiState(
     val showRoute: Boolean,
     val showVisited: Boolean,
     val showGraticule: Boolean,
+    val showShadow: Boolean = true,
     val onKind: (String) -> Unit,
     val onTitle: (String) -> Unit,
     val onHeight: (height: Int, burst: Any) -> Unit,
@@ -59,6 +60,7 @@ data class NoteeMapSettingsUiState(
     val onToggleRoute: (Boolean) -> Unit,
     val onToggleVisited: (Boolean) -> Unit,
     val onToggleGraticule: (Boolean) -> Unit,
+    val onToggleShadow: (Boolean) -> Unit = {},
 )
 
 @Immutable
@@ -92,6 +94,7 @@ data class NoteeMapUiState(
     val showRoute: Boolean,
     val showVisited: Boolean,
     val showGraticule: Boolean,
+    val showShadow: Boolean = true,
     val steps: List<NoteeMapStepUiState>,
     val stats: NoteeMapStats,
     val unresolvedNames: List<String> = emptyList(),
@@ -150,8 +153,8 @@ internal fun mapPaletteOf(colors: NoteeColors, accent: Color): NoteeMapPalette {
             oceanDeep = Color(0xFFECE9E0),
             sphereHighlight = Color(0xFFFCFCFD),
             landWash = Color(0xFF313131).copy(alpha = 0.038f),
-            landFill = Color(0xFFECEAE3),
-            paperShadow = Color(0xFF313131).copy(alpha = 0.16f),
+            landFill = Color(0xFFF3F2ED),
+            paperShadow = Color(0xFF28241E).copy(alpha = 0.14f),
             coast = Color(0xFF313131).copy(alpha = 0.42f),
             grid = Color(0xFF313131).copy(alpha = 0.065f),
             gridTick = Color(0xFF313131).copy(alpha = 0.22f),

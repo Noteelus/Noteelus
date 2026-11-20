@@ -411,6 +411,7 @@ private fun NoteeMapSurface(
                     showRoute = uiState.showRoute,
                     showVisited = uiState.showVisited,
                     showGraticule = uiState.showGraticule,
+                    showShadow = uiState.showShadow,
                     cardVisible = cardOpen && activeIndex in uiState.steps.indices,
                     placingMode = placingMode,
                     interactive = !forPdf,
@@ -471,7 +472,7 @@ private fun NoteeMapSurface(
                     }
 
                     // Hover-only translucent unified micro-bar (TopEnd) + discreet horizontal zoom strip (BottomStart)
-                    if (chromeAlpha > 0.01f) {
+                    if (chromeAlpha > 0.01f || hasActiveOverlay) {
                         HoverMicroToolbar(
                             is3d = is3d,
                             isFullscreen = isFullscreen,

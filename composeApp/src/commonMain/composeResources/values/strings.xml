@@ -1035,6 +1035,7 @@
     <string name="composition_map_show_route">Connect route</string>
     <string name="composition_map_show_visited">Highlight visited countries</string>
     <string name="composition_map_show_graticule">Grid / Graticule</string>
+    <string name="composition_map_show_shadow">Continent shadows</string>
     <string name="composition_map_unresolved_place">Unknown place: %1$s</string>
     <string name="composition_map_edit">Edit</string>
     <string name="editor_map_add_step">Add step</string>

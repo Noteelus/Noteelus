@@ -1737,6 +1737,7 @@ class CompositionViewModel(
             showRoute = settings.showRoute,
             showVisited = settings.showVisited,
             showGraticule = settings.showGraticule,
+            showShadow = settings.showShadow,
             steps = steps,
             stats = parsed.stats,
             unresolvedNames = parsed.unresolved.map { it.name },
@@ -1752,6 +1753,7 @@ class CompositionViewModel(
                     showRoute = settings.showRoute,
                     showVisited = settings.showVisited,
                     showGraticule = settings.showGraticule,
+                    showShadow = settings.showShadow,
                     onKind = calls.of1(key, "map kind") { newKind -> write(EditKind.Step, null) { fence -> noteeMapKindWrite(fence, newKind) } },
                     onTitle = calls.of1(key, "map title") { typed -> write(EditKind.FieldKeys, null) { fence -> noteeMapTitleWrite(fence, typed) } },
                     onHeight = calls.of2(key, "map height") { height, burst -> write(EditKind.Step, burst) { fence -> noteeMapHeightWrite(fence, height) } },
@@ -1762,6 +1764,7 @@ class CompositionViewModel(
                     onToggleRoute = calls.of1(key, "map route") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "route", on) } },
                     onToggleVisited = calls.of1(key, "map visited") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "visited", on) } },
                     onToggleGraticule = calls.of1(key, "map graticule") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "graticule", on) } },
+                    onToggleShadow = calls.of1(key, "map shadow") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "shadow", on) } },
                 )
             },
             actions = bodyWriter?.let { write ->

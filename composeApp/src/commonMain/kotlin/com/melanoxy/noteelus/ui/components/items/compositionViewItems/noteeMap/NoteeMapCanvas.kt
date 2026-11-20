@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -217,6 +218,7 @@ internal fun NoteeMapCanvas(
     showRoute: Boolean,
     showVisited: Boolean,
     showGraticule: Boolean,
+    showShadow: Boolean = true,
     cardVisible: Boolean,
     placingMode: Boolean,
     interactive: Boolean,
@@ -337,6 +339,7 @@ internal fun NoteeMapCanvas(
                 showRoute = showRoute,
                 showVisited = showVisited,
                 showGraticule = showGraticule,
+                showShadow = showShadow,
                 cardVisible = cardVisible,
                 visitedIsos = visitedIsos,
                 visitedCountryIndices = visitedCountryIndices,
@@ -355,6 +358,7 @@ internal fun NoteeMapCanvas(
                 showRoute = showRoute,
                 showVisited = showVisited,
                 showGraticule = showGraticule,
+                showShadow = showShadow,
                 cardVisible = cardVisible,
                 visitedIsos = visitedIsos,
                 camLon = camera.lon2d.value,
@@ -378,6 +382,7 @@ private fun DrawScope.drawGlobe3D(
     showRoute: Boolean,
     showVisited: Boolean,
     showGraticule: Boolean,
+    showShadow: Boolean = true,
     cardVisible: Boolean,
     visitedIsos: Set<String>,
     visitedCountryIndices: Set<Int>,
@@ -479,11 +484,13 @@ private fun DrawScope.drawGlobe3D(
 
         // Subtle base landmass silhouette at world scale + full cut-paper relief shadow/fill/coast as reliefBlend rises
         if (reliefBlend > 0.02f) {
-            val shDx = (2.8f * reliefBlend).dp.toPx()
-            val shDy = (3.4f * reliefBlend).dp.toPx()
-            val shadowCol = palette.paperShadow.copy(alpha = palette.paperShadow.alpha * 0.52f * reliefBlend)
-            for (ring in atlas.landRings) {
-                drawProjected3DRing(ring.subdivided, cx + shDx, cy + shDy, radius, yaw, pitch, shadowCol, null, 0f)
+            if (showShadow) {
+                val shDx = (2.8f * reliefBlend).dp.toPx()
+                val shDy = (3.4f * reliefBlend).dp.toPx()
+                val shadowCol = palette.paperShadow.copy(alpha = palette.paperShadow.alpha * 0.52f * reliefBlend)
+                for (ring in atlas.landRings) {
+                    drawProjected3DRing(ring.subdivided, cx + shDx, cy + shDy, radius, yaw, pitch, shadowCol, null, 0f)
+                }
             }
             val landCol = palette.landFill.copy(alpha = reliefBlend)
             val coastCol = palette.coast.copy(alpha = palette.coast.alpha * reliefBlend)
@@ -665,6 +672,7 @@ private fun DrawScope.drawBlueprint2D(
     showRoute: Boolean,
     showVisited: Boolean,
     showGraticule: Boolean,
+    showShadow: Boolean = true,
     cardVisible: Boolean,
     visitedIsos: Set<String>,
     camLon: Float,
@@ -730,9 +738,38 @@ private fun DrawScope.drawBlueprint2D(
         }
     }
 
-    // 2. Subtle visited-country wash ONLY (zero cluttered internal borders for non-visited countries)
+    // 2. Build visible outer Natural Earth 50m landmass paths once
+    val landPaths = ArrayList<Path>(atlas.landRings.size)
+    for (ring in atlas.landRings) {
+        for (ox in offsets) {
+            val xMin = w * 0.5f + (ring.minLon - camLon) * DEG.toFloat() * scale + ox
+            val xMax = w * 0.5f + (ring.maxLon - camLon) * DEG.toFloat() * scale + ox
+            if (xMax < -36f || xMin > w + 36f) continue
+            landPaths += buildSmooth2DPath(ring.raw, w, h, camLon, camMercY, scale, ox)
+        }
+    }
+
+    // 2a. Optional architectural cut-paper drop-shadow under all landmasses BEFORE land fill
+    // (drawn first so shadows cast cleanly into the ocean and never bleed across landmasses)
+    if (showShadow && landPaths.isNotEmpty()) {
+        val lift = 0.90f + (zoom - 1f).coerceIn(0f, 5f) * 0.14f
+        val outerShadow = palette.paperShadow.copy(alpha = palette.paperShadow.alpha * 0.45f)
+        val innerShadow = palette.paperShadow.copy(alpha = palette.paperShadow.alpha * 0.92f)
+        translate(left = (4.2f * lift).dp.toPx(), top = (5.0f * lift).dp.toPx()) {
+            for (path in landPaths) drawPath(path, outerShadow)
+        }
+        translate(left = (2.0f * lift).dp.toPx(), top = (2.4f * lift).dp.toPx()) {
+            for (path in landPaths) drawPath(path, innerShadow)
+        }
+    }
+
+    // 2b. Clean landmass fill (opaque cardstock when shadow is active; airy wash when flat)
+    val landFillCol = if (showShadow) palette.landFill else palette.landWash
+    for (path in landPaths) drawPath(path, landFillCol)
+
+    // 3. Subtle visited-country wash ON TOP of land fill (zero cluttered internal borders for non-visited countries)
     if (showVisited && visitedIsos.isNotEmpty()) {
-        val visFill = palette.accent.copy(alpha = if (palette.isDark) 0.11f else 0.085f)
+        val visFill = palette.accent.copy(alpha = if (palette.isDark) 0.16f else 0.12f)
         for (country in atlas.countries) {
             if (country.iso !in visitedIsos) continue
             for (ring in country.rings) {
@@ -747,18 +784,9 @@ private fun DrawScope.drawBlueprint2D(
         }
     }
 
-    // 3. Smooth high-res Natural Earth 50m outer coastlines ONLY
+    // 4. Smooth high-res Natural Earth 50m outer coastlines ONLY
     val coastStroke = Stroke(width = 0.9.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round)
-    for (ring in atlas.landRings) {
-        for (ox in offsets) {
-            val xMin = w * 0.5f + (ring.minLon - camLon) * DEG.toFloat() * scale + ox
-            val xMax = w * 0.5f + (ring.maxLon - camLon) * DEG.toFloat() * scale + ox
-            if (xMax < -24f || xMin > w + 24f) continue
-            val path = buildSmooth2DPath(ring.raw, w, h, camLon, camMercY, scale, ox)
-            drawPath(path, palette.landWash)
-            drawPath(path, palette.coast, style = coastStroke)
-        }
-    }
+    for (path in landPaths) drawPath(path, palette.coast, style = coastStroke)
 
     // 4. Flowing smooth curved routes (ZERO angular polyline kinks)
     if (showRoute && stops.size > 1) {

@@ -21,6 +21,7 @@ data class NoteeMapSettings(
     val showRoute: Boolean = true,
     val showVisited: Boolean = true,
     val showGraticule: Boolean = true,
+    val showShadow: Boolean = true,
 )
 
 fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
@@ -35,6 +36,7 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
     val showRoute = attributes.boolOf("route", default = true)
     val showVisited = attributes.boolOf("visited", default = true)
     val showGraticule = attributes.boolOf("graticule", default = true)
+    val showShadow = attributes.boolOfAny(listOf("shadow", "shadows", "ombre"), default = true)
     return NoteeMapSettings(
         height = height,
         style = style,
@@ -44,6 +46,7 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
         showRoute = showRoute,
         showVisited = showVisited,
         showGraticule = showGraticule,
+        showShadow = showShadow,
     )
 }
 
@@ -95,6 +98,7 @@ fun noteeMapFlagWrite(fenceBlock: String, name: String, enabled: Boolean): List<
             "route" -> s.showRoute == enabled
             "visited" -> s.showVisited == enabled
             "graticule" -> s.showGraticule == enabled
+            "shadow" -> s.showShadow == enabled
             else -> false
         }
     }
@@ -338,3 +342,15 @@ private fun List<NoteeAttribute>.boolOf(name: String, default: Boolean): Boolean
         "off", "false", "0", "no" -> false
         else -> default
     }
+
+private fun List<NoteeAttribute>.boolOfAny(names: List<String>, default: Boolean): Boolean {
+    for (name in names) {
+        val raw = valueOf(name)?.text?.trimNoteeSpaces()?.lowercase() ?: continue
+        return when (raw) {
+            "on", "true", "1", "yes" -> true
+            "off", "false", "0", "no" -> false
+            else -> default
+        }
+    }
+    return default
+}
