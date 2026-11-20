@@ -1,30 +1,70 @@
 # Carnet de voyage : Japon & Corée
 
-Deux semaines entre Tokyo, Kyoto et Séoul : le trajet complet sur le globe 3D, puis le détail du parcours en train sur la carte 2D. Cliquez sur une étape — sur la carte ou dans la frise à droite — pour voir sa fiche, ses notes et ses photos, ou touchez **+ Étape** pour ajouter un lieu ou importer une photo géolocalisée (EXIF).
+Deux semaines entre Tokyo, Kyoto et Séoul : le trajet complet sur le globe 3D, puis le détail du parcours en train sur la carte 2D. Survolez la carte pour afficher la barre discrète (**3D | 2D**, **+ Étape**, réglages, plein écran) ou cliquez sur une étape pour la centrer et la modifier.
 
 ## L'itinéraire complet
 
-```map-3d Japon & Corée 2026 {height=440 style=dots color=orange unit=km}
-- Paris | 48.8566, 2.3522 | FR | 2026-04-02 | flight | Départ CDG, vol de nuit vers Haneda
-- Tokyo | 35.6762, 139.6503 | JP | 2026-04-03 | land | Shibuya, Yanaka et les premiers cerisiers
-- Hakone | 35.2324, 139.1069 | JP | 2026-04-05 | land | Ryokan, onsen et vue sur le mont Fuji
-- Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Fushimi Inari à l'aube, balade à Gion
-- Hiroshima | 34.3853, 132.4553 | JP | 2026-04-10 | boat | Traversée en ferry vers l'île de Miyajima
-- Séoul | 37.5665, 126.9780 | KR | 2026-04-12 | flight | Bukchon Hanok, marché de Gwangjang et Seongsu
+```map-3d Japon & Corée 2026 {height=380 style=dots color=orange unit=km}
+- Paris
+  date: 2026-04-02
+  mode: flight
+  Départ CDG, vol de nuit vers Haneda.
+
+- Tokyo
+  date: 2026-04-03
+  mode: land
+  Shibuya, Yanaka et les premiers cerisiers.
+
+- Hakone
+  date: 2026-04-05
+  mode: land
+  coords: 35.2324, 139.1069
+  Ryokan, onsen et vue sur le mont Fuji.
+
+- Kyoto
+  date: 2026-04-07
+  mode: land
+  Fushimi Inari à l'aube, balade à Gion.
+
+- Hiroshima
+  date: 2026-04-10
+  mode: boat
+  Traversée en ferry vers l'île de Miyajima.
+
+- Séoul
+  date: 2026-04-12
+  mode: flight
+  Bukchon Hanok, marché de Gwangjang et Seongsu.
 ```
 
-> [!tip] Changer de vue en un clic
-> Utilisez la pastille **3D | 2D** en haut à gauche pour basculer entre le globe et la carte plane, ou l'icône réglages en haut à droite pour passer en style **Filaire**, changer la couleur d'accent ou masquer la frise.
+> [!tip] Planche imprimable & zoom fluide
+> Au repos comme à l'export PDF, aucun bouton ne surcharge la page. Survolez la carte pour passer en **2D**, zoomer sur un pays (le globe en points fond alors automatiquement en relief papier net) ou ajouter une étape.
 
 ## Le tronçon en Shinkansen (vue 2D)
 
 La même syntaxe avec `map-2d` ouvre directement la carte Blueprint, cadrée sur la région du trajet :
 
-```map-2d Parcours rail au Japon {height=340 color=blue timeline=off}
-- Tokyo | 35.6762, 139.6503 | JP | 2026-04-03 | land | Gare de Tokyo
-- Hakone | 35.2324, 139.1069 | JP | 2026-04-05 | land | Odawara → téléphérique
-- Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Shinkansen Nozomi (2 h 10)
-- Hiroshima | 34.3853, 132.4553 | JP | 2026-04-10 | land | Parc du Mémorial
+```map-2d Parcours rail au Japon {height=320 color=blue timeline=off}
+- Tokyo
+  date: 2026-04-03
+  mode: land
+  Gare de Tokyo
+
+- Hakone
+  date: 2026-04-05
+  mode: land
+  coords: 35.2324, 139.1069
+  Odawara → téléphérique
+
+- Kyoto
+  date: 2026-04-07
+  mode: land
+  Shinkansen Nozomi (2 h 10)
+
+- Hiroshima
+  date: 2026-04-10
+  mode: land
+  Parc du Mémorial
 ```
 
 ---

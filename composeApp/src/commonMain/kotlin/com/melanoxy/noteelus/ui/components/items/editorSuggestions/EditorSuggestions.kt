@@ -118,6 +118,10 @@ import noteelus.composeapp.generated.resources.editor_suggestion_field
 import noteelus.composeapp.generated.resources.editor_suggestion_graph
 import noteelus.composeapp.generated.resources.editor_suggestion_highlight
 import noteelus.composeapp.generated.resources.editor_suggestion_map
+import noteelus.composeapp.generated.resources.editor_suggestion_map_key
+import noteelus.composeapp.generated.resources.editor_suggestion_map_mode
+import noteelus.composeapp.generated.resources.editor_suggestion_map_place
+import noteelus.composeapp.generated.resources.editor_suggestion_map_setting
 import noteelus.composeapp.generated.resources.editor_suggestion_key_align
 import noteelus.composeapp.generated.resources.editor_suggestion_key_crop
 import noteelus.composeapp.generated.resources.editor_suggestion_key_open
@@ -427,6 +431,9 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.CollapsedSection, Res.string.editor_suggestion_section)
     NoteeSuggestionKind.Graph -> ChoiceLook(ToolbarIconPack.ChartDots, Res.string.editor_suggestion_graph)
     NoteeSuggestionKind.Map -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map)
+    NoteeSuggestionKind.MapPlace -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map_place)
+    NoteeSuggestionKind.MapKey -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map_key)
+    NoteeSuggestionKind.MapTransport -> ChoiceLook(ToolbarIconPack.World, Res.string.editor_suggestion_map_mode)
     NoteeSuggestionKind.Language -> ChoiceLook(ToolbarIconPack.Prompt, Res.string.editor_suggestion_code)
     NoteeSuggestionKind.Colour -> ChoiceLook(
         ToolbarIconPack.InnerShadowBottomLeft, Res.string.editor_suggestion_colour,
@@ -443,6 +450,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
         icon = when (suggestions.suggestions.trigger.construct) {
             NoteeConstruct.Picture, NoteeConstruct.Video -> ToolbarIconPack.Polaroid
             NoteeConstruct.Section -> ToolbarIconPack.CollapsedSection
+            NoteeConstruct.Map -> ToolbarIconPack.World
             NoteeConstruct.Field, null -> ToolbarIconPack.Variable
         },
         hint = when (choice.label) {
@@ -453,7 +461,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
             NOTEE_PICTURE_RATIO -> Res.string.editor_suggestion_key_ratio
             NOTEE_FIELD_OPTIONS -> Res.string.editor_suggestion_key_options
             NOTEE_SECTION_OPEN -> Res.string.editor_suggestion_key_open
-            else -> null
+            else -> if (suggestions.suggestions.trigger.construct == NoteeConstruct.Map) Res.string.editor_suggestion_map_setting else null
         },
     )
 }

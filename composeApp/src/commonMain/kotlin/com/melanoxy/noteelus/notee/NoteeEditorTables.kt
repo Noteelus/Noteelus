@@ -794,6 +794,17 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
             for (pad in shownTable.pads) pads += NoteeShownPad(table.start + pad.at, pad.before, pad.after, pad.marks)
             for (cut in shownTable.hidden) hidden += NoteeHiddenText(table.start + cut.from, table.start + cut.to, table.start + cut.landsAt)
         }
+        // Virtual alignment for indented key: value lines inside ```map blocks (in monospace mode)
+        if (maxColumns > 0 && "```" in text) {
+            val existingAt = pads.mapTo(HashSet()) { it.at }
+            for (pad in noteeMapKeyPadsOf(text)) {
+                if (pad.at !in existingAt) {
+                    pads += pad
+                    existingAt += pad.at
+                }
+            }
+            pads.sortBy { it.at }
+        }
         // The results outside the tables lined up, after their formula, and the names of the folds
         if (layout.loose.isNotEmpty()) {
             val loose = NoteePadsBuilder()
@@ -877,4 +888,55 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
             lastShown = null
         }
     }
+}
+
+// Virtually aligns indented YAML key: value lines inside closed ```map blocks so values line up
+// vertically in the monospace editor without adding spaces to the saved note text.
+private fun noteeMapKeyPadsOf(text: String): List<NoteeShownPad> {
+    val lines = EditorLines(text)
+    val pads = ArrayList<NoteeShownPad>()
+    var line = 0
+    while (line < lines.count) {
+        val fence = lines.fenceLength(line)
+        if (fence > 0 && lines.longestCloserBelow(line) >= fence) {
+            var closing = line + 1
+            while (lines.closerLength(closing) < fence) closing++
+            val header = text.substring(lines.start(line) + fence, lines.end(line)).trimStart { it == ' ' || it == '\t' }
+            val lang = header.takeWhile { it != ' ' && it != '\t' && it != '\r' }
+            if (noteeMapKindOf(lang) != null) {
+                // Collect indented key: lines in this map fence and align their value column
+                val entries = ArrayList<Pair<Int, Int>>() // (offset after colon+1 space, key length)
+                var maxKeyLen = 0
+                for (b in line + 1 until closing) {
+                    val s = lines.start(b)
+                    val e = lines.end(b)
+                    if (s >= e) continue
+                    val raw = text.substring(s, e)
+                    if (!isMapIndentedLine(raw)) continue
+                    var p = s
+                    while (p < e && (text[p] == ' ' || text[p] == '\t')) p++
+                    val colon = text.indexOf(':', p)
+                    if (colon !in (p + 1) until e) continue
+                    val key = text.substring(p, colon).trim().lowercase()
+                    if (key !in NOTEE_MAP_YAML_KEYS) continue
+                    val keyLen = colon - p
+                    if (keyLen > maxKeyLen) maxKeyLen = keyLen
+                    val padAt = if (colon + 1 < e && text[colon + 1] == ' ') colon + 2 else colon + 1
+                    entries += padAt to keyLen
+                }
+                if (entries.size >= 2) {
+                    for ((padAt, keyLen) in entries) {
+                        val extra = maxKeyLen - keyLen
+                        if (extra > 0) {
+                            pads += NoteeShownPad(at = padAt, before = "", after = " ".repeat(extra))
+                        }
+                    }
+                }
+            }
+            line = closing + 1
+        } else {
+            line++
+        }
+    }
+    return pads
 }

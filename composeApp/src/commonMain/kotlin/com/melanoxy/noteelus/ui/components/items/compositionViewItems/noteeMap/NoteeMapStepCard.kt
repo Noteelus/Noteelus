@@ -95,6 +95,7 @@ internal fun NoteeMapStepCard(
     actions: NoteeMapActions?,
     palette: NoteeMapPalette,
     onClose: () -> Unit,
+    startInEditMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val stop = stepUi.stop
@@ -102,7 +103,7 @@ internal fun NoteeMapStepCard(
     val viewer = LocalNoteeLargeViewer.current
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(10.dp)
-    var editing by remember(stop.bodyLineIndex, stop.name) { mutableStateOf(false) }
+    var editing by remember(stop.bodyLineIndex, stop.name, startInEditMode) { mutableStateOf(startInEditMode && actions != null) }
 
     val photoPicker = rememberFilePickerLauncher(
         type = PickerType.Image,

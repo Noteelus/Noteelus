@@ -18,13 +18,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -185,9 +185,9 @@ internal class NoteeMapCameraState {
         scope.launch {
             val spec = tween<Float>(240, easing = FastOutSlowInEasing)
             if (is3d) {
-                zoom3d.animateTo((zoom3d.value * factor).coerceIn(0.76f, 2.35f), spec)
+                zoom3d.animateTo((zoom3d.value * factor).coerceIn(0.76f, 5.5f), spec)
             } else {
-                zoom2d.animateTo((zoom2d.value * factor).coerceIn(1.0f, 12.0f), spec)
+                zoom2d.animateTo((zoom2d.value * factor).coerceIn(1.0f, 14.0f), spec)
             }
         }
     }
@@ -328,7 +328,6 @@ internal fun NoteeMapCanvas(
 
     Canvas(modifier = modifier.fillMaxSize().clipToBounds().then(gestureModifier)) {
         camera.lastCanvasSize = size
-        drawRect(palette.ocean)
         if (is3d) {
             drawGlobe3D(
                 atlas = atlas,
@@ -426,13 +425,19 @@ private fun DrawScope.drawGlobe3D(
             center = center,
         )
 
-        // Ultra-fine graticule
+        // Ultra-fine adaptive graticule (refines automatically when zooming into a country)
         if (showGraticule) {
-            val gridStroke = 0.75.dp.toPx()
-            for (lat in -60..60 step 30) {
+            val gridStroke = 0.7.dp.toPx()
+            val step = when {
+                zoom >= 3.2f -> 5
+                zoom >= 1.7f -> 15
+                else -> 30
+            }
+            val sampleStep = if (zoom >= 2.2f) 2 else 5
+            for (lat in -60..60 step step) {
                 val path = Path()
                 var pen = false
-                for (lon in -180..180 step 5) {
+                for (lon in -180..180 step sampleStep) {
                     val p = project3D(lat.toFloat(), lon.toFloat(), yaw, pitch)
                     if (p.z > 0.01f) {
                         val sx = cx + p.x * radius
@@ -442,10 +447,10 @@ private fun DrawScope.drawGlobe3D(
                 }
                 drawPath(path, palette.grid, style = Stroke(gridStroke))
             }
-            for (lon in -180 until 180 step 30) {
+            for (lon in -180 until 180 step step) {
                 val path = Path()
                 var pen = false
-                for (lat in -84..84 step 5) {
+                for (lat in -84..84 step sampleStep) {
                     val p = project3D(lat.toFloat(), lon.toFloat(), yaw, pitch)
                     if (p.z > 0.01f) {
                         val sx = cx + p.x * radius
@@ -457,36 +462,64 @@ private fun DrawScope.drawGlobe3D(
             }
         }
 
-        if (style3d == NoteeMapStyle.Dots) {
-            // Crisp uniform Fibonacci dot-matrix (default!)
+        // Option 3 Hybrid 3D:
+        // - style3d == Dots: dot-matrix globe over quiet land silhouette at world scale, smoothly
+        //   crossfading into architectural cut-paper relief + fine coastlines when zooming into a country!
+        // - style3d == Wireframe: architectural cut-paper relief + crisp coastlines at every zoom level.
+        val reliefBlend = if (style3d == NoteeMapStyle.Wireframe) {
+            1f
+        } else {
+            ((zoom - 1.35f) / 1.15f).coerceIn(0f, 1f)
+        }
+        val dotsBlend = if (style3d == NoteeMapStyle.Dots) {
+            (1f - reliefBlend * 1.15f).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+        // Subtle base landmass silhouette at world scale + full cut-paper relief shadow/fill/coast as reliefBlend rises
+        if (reliefBlend > 0.02f) {
+            val shDx = (2.8f * reliefBlend).dp.toPx()
+            val shDy = (3.4f * reliefBlend).dp.toPx()
+            val shadowCol = palette.paperShadow.copy(alpha = palette.paperShadow.alpha * 0.52f * reliefBlend)
+            for (ring in atlas.landRings) {
+                drawProjected3DRing(ring.subdivided, cx + shDx, cy + shDy, radius, yaw, pitch, shadowCol, null, 0f)
+            }
+            val landCol = palette.landFill.copy(alpha = reliefBlend)
+            val coastCol = palette.coast.copy(alpha = palette.coast.alpha * reliefBlend)
+            val coastW = (0.75.dp + 0.15.dp * reliefBlend).toPx()
+            for (ring in atlas.landRings) {
+                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, landCol, coastCol, coastW)
+            }
+            if (showVisited && visitedIsos.isNotEmpty()) {
+                val visFill = palette.accent.copy(alpha = (if (palette.isDark) 0.24f else 0.20f) * reliefBlend)
+                for (country in atlas.countries) {
+                    if (country.iso !in visitedIsos) continue
+                    for (ring in country.rings) {
+                        drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, visFill, null, 0f)
+                    }
+                }
+            }
+        } else {
+            // Very soft land tint underneath world dots so continents hold cohesive presence
+            for (ring in atlas.landRings) {
+                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, palette.landWash, null, 0f)
+            }
+        }
+
+        if (dotsBlend > 0.02f) {
             val dotR = (radius / 148f).coerceIn(1.0.dp.toPx(), 1.8.dp.toPx())
-            val visColor = palette.accent.copy(alpha = if (palette.isDark) 0.82f else 0.74f)
+            val visColor = palette.accent.copy(alpha = (if (palette.isDark) 0.85f else 0.78f) * dotsBlend)
+            val baseColor = palette.dotBase.copy(alpha = palette.dotBase.alpha * dotsBlend)
             for (dot in atlas.dots) {
                 val p = project3D(dot.lat, dot.lon, yaw, pitch)
                 if (p.z <= 0.03f) continue
                 val fade = (p.z * 2.3f).coerceIn(0f, 1f)
                 val isVis = showVisited && dot.countryIndex in visitedCountryIndices
                 val alpha = 0.35f + 0.65f * fade
-                val col = if (isVis) visColor.copy(alpha = visColor.alpha * alpha) else palette.dotBase.copy(alpha = palette.dotBase.alpha * alpha)
-                val r = dotR * (if (isVis) 1.14f else 1.0f) * (0.72f + 0.30f * fade)
+                val col = if (isVis) visColor.copy(alpha = visColor.alpha * alpha) else baseColor.copy(alpha = baseColor.alpha * alpha)
+                val r = dotR * (if (isVis) 1.16f else 1.0f) * (0.72f + 0.30f * fade)
                 drawCircle(color = col, radius = r, center = Offset(cx + p.x * radius, cy - p.y * radius))
-            }
-        } else {
-            // Pure Wireframe 3D: visited country soft tint + smooth outer coastlines ONLY
-            if (showVisited && visitedIsos.isNotEmpty()) {
-                val visFill = palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.10f)
-                val visStroke = palette.accent.copy(alpha = 0.52f)
-                val visStrokeW = 0.9.dp.toPx()
-                for (country in atlas.countries) {
-                    if (country.iso !in visitedIsos) continue
-                    for (ring in country.rings) {
-                        drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, visFill, visStroke, visStrokeW)
-                    }
-                }
-            }
-            val coastW = 0.8.dp.toPx()
-            for (ring in atlas.landRings) {
-                drawProjected3DRing(ring.subdivided, cx, cy, radius, yaw, pitch, palette.landWash, palette.coast, coastW)
             }
         }
 
@@ -573,22 +606,16 @@ private fun DrawScope.drawGlobe3D(
         }
     }
 
-    // 3D Pins
+    // 3D Pins + non-overlapping editorial leader labels
+    val visiblePins = ArrayList<ProjectedPin>(stops.size)
     stops.forEachIndexed { idx, s ->
         val p = project3D(s.lat.toFloat(), s.lon.toFloat(), yaw, pitch)
         if (p.z <= 0.04f) return@forEachIndexed
         val pt = Offset(cx + p.x * radius, cy - p.y * radius)
         drawGeoPin(pt, idx, activeIndex, palette, alpha = (p.z * 3.0f).coerceIn(0f, 1f))
+        if (p.z > 0.08f) visiblePins += ProjectedPin(idx, s.name, pt)
     }
-
-    stops.getOrNull(activeIndex)?.let { active ->
-        val p = project3D(active.lat.toFloat(), active.lon.toFloat(), yaw, pitch)
-        if (p.z > 0.06f) {
-            val pt = Offset(cx + p.x * radius, cy - p.y * radius)
-            val label = "${(activeIndex + 1).toString().padStart(2, '0')} ${active.name.uppercase()}"
-            drawPinTag(pt, label, cardVisible, palette, textMeasurer, monoFont)
-        }
-    }
+    drawEditorialStopLabels(visiblePins, activeIndex, cardVisible, palette, textMeasurer, monoFont)
 }
 
 private fun DrawScope.drawProjected3DRing(
@@ -783,17 +810,16 @@ private fun DrawScope.drawBlueprint2D(
         }
     }
 
-    // 5. Minimal geometric pins + active callout
+    // 5. Minimal geometric pins + non-overlapping editorial leader labels
+    val visiblePins = ArrayList<ProjectedPin>(stops.size)
     stops.forEachIndexed { idx, s ->
         val pt = project2D(s.lat.toFloat(), s.lon.toFloat(), w, h, camLon, camLat, zoom)
         drawGeoPin(pt, idx, activeIndex, palette, alpha = 1f)
+        if (pt.x in 8f..(w - 8f) && pt.y in 8f..(h - 8f)) {
+            visiblePins += ProjectedPin(idx, s.name, pt)
+        }
     }
-
-    stops.getOrNull(activeIndex)?.let { active ->
-        val pt = project2D(active.lat.toFloat(), active.lon.toFloat(), w, h, camLon, camLat, zoom)
-        val label = "${(activeIndex + 1).toString().padStart(2, '0')} ${active.name.uppercase()}"
-        drawPinTag(pt, label, cardVisible, palette, textMeasurer, monoFont)
-    }
+    drawEditorialStopLabels(visiblePins, activeIndex, cardVisible, palette, textMeasurer, monoFont)
 }
 
 private fun buildSmooth2DPath(
@@ -839,60 +865,134 @@ private fun DrawScope.drawGeoPin(
     val isPast = idx <= activeIndex
     when {
         isActive -> {
-            drawCircle(palette.accent.copy(alpha = 0.14f * alpha), radius = 10.5.dp.toPx(), center = pt)
-            drawCircle(palette.accent.copy(alpha = 0.54f * alpha), radius = 10.5.dp.toPx(), center = pt, style = Stroke(0.95.dp.toPx()))
-            drawCircle(palette.accent.copy(alpha = alpha), radius = 4.6.dp.toPx(), center = pt)
-            drawCircle(palette.ocean.copy(alpha = alpha), radius = 4.6.dp.toPx(), center = pt, style = Stroke(1.6.dp.toPx()))
+            drawCircle(palette.accent.copy(alpha = 0.14f * alpha), radius = 10.dp.toPx(), center = pt)
+            drawCircle(palette.accent.copy(alpha = 0.54f * alpha), radius = 10.dp.toPx(), center = pt, style = Stroke(0.95.dp.toPx()))
+            drawCircle(palette.accent.copy(alpha = alpha), radius = 4.4.dp.toPx(), center = pt)
+            drawCircle(palette.pageBg.copy(alpha = alpha), radius = 4.4.dp.toPx(), center = pt, style = Stroke(1.5.dp.toPx()))
         }
         isPast -> {
-            drawCircle(palette.accent.copy(alpha = alpha), radius = 3.6.dp.toPx(), center = pt)
-            drawCircle(palette.ocean.copy(alpha = alpha), radius = 3.6.dp.toPx(), center = pt, style = Stroke(1.3.dp.toPx()))
+            drawCircle(palette.accent.copy(alpha = alpha), radius = 3.5.dp.toPx(), center = pt)
+            drawCircle(palette.pageBg.copy(alpha = alpha), radius = 3.5.dp.toPx(), center = pt, style = Stroke(1.3.dp.toPx()))
         }
         else -> {
-            drawCircle(palette.ocean.copy(alpha = alpha), radius = 3.4.dp.toPx(), center = pt)
-            drawCircle(palette.textMuted.copy(alpha = alpha), radius = 3.4.dp.toPx(), center = pt, style = Stroke(1.4.dp.toPx()))
+            drawCircle(palette.pageBg.copy(alpha = alpha), radius = 3.3.dp.toPx(), center = pt)
+            drawCircle(palette.textMuted.copy(alpha = alpha), radius = 3.3.dp.toPx(), center = pt, style = Stroke(1.4.dp.toPx()))
         }
     }
 }
 
-private fun DrawScope.drawPinTag(
-    pt: Offset,
-    text: String,
+private data class ProjectedPin(
+    val index: Int,
+    val name: String,
+    val pt: Offset,
+)
+
+// Editorial hairline leader callouts: active stop first, then start/end, then intermediate stops
+// placed along clean angled leader stems with automatic rectangle collision avoidance so city labels
+// never overlap on country zoom or compact maps.
+private fun DrawScope.drawEditorialStopLabels(
+    pins: List<ProjectedPin>,
+    activeIndex: Int,
     cardVisible: Boolean,
     palette: NoteeMapPalette,
     textMeasurer: TextMeasurer,
     monoFont: androidx.compose.ui.text.font.FontFamily,
 ) {
-    val cardLeft = size.width - 310.dp.toPx()
-    val cardTop = size.height - 210.dp.toPx()
-    if (cardVisible && pt.x > cardLeft && pt.y > cardTop) return
+    if (pins.isEmpty()) return
+    val margin = 10.dp.toPx()
+    val cardLeft = size.width - 306.dp.toPx()
+    val cardTop = size.height - 208.dp.toPx()
 
-    val style = TextStyle(
-        fontFamily = monoFont,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.4.sp,
-        color = palette.text,
+    // Order by visual priority: active stop -> first -> last -> remaining stops
+    val ordered = pins.sortedBy { pin ->
+        when (pin.index) {
+            activeIndex -> 0
+            0 -> 1
+            pins.maxOf { it.index } -> 2
+            else -> 3 + pin.index
+        }
+    }
+
+    // Reserve pin dot footprints so labels never cover another stop marker
+    val occupied = ArrayList<androidx.compose.ui.geometry.Rect>(pins.size * 2)
+    val pinPad = 9.dp.toPx()
+    for (pin in pins) {
+        occupied += androidx.compose.ui.geometry.Rect(
+            pin.pt.x - pinPad,
+            pin.pt.y - pinPad,
+            pin.pt.x + pinPad,
+            pin.pt.y + pinPad,
+        )
+    }
+
+    val candidates = listOf(
+        Triple(16f, -18f, 12f),  // top-right
+        Triple(-16f, -18f, -12f), // top-left
+        Triple(16f, 18f, 12f),   // bottom-right
+        Triple(-16f, 18f, -12f), // bottom-left
+        Triple(24f, -30f, 14f),  // higher right
+        Triple(-24f, -30f, -14f), // higher left
+        Triple(24f, 30f, 14f),   // lower right
+        Triple(-24f, 30f, -14f), // lower left
     )
-    val measured = textMeasurer.measure(text, style)
-    val padX = 7.dp.toPx()
-    val bw = measured.size.width + padX * 2f
-    val bh = 20.dp.toPx()
-    val gap = 13.dp.toPx()
-    val flipLeft = pt.x + gap + bw > size.width - 14.dp.toPx() ||
-        (cardVisible && pt.x + gap + bw > size.width - 300.dp.toPx() && pt.y > size.height - 225.dp.toPx())
-    val tx = (if (flipLeft) pt.x - gap - bw else pt.x + gap).coerceIn(8.dp.toPx(), (size.width - bw - 8.dp.toPx()).coerceAtLeast(8.dp.toPx()))
-    val ty = (pt.y - 24.dp.toPx()).coerceIn(46.dp.toPx(), (size.height - bh - 12.dp.toPx()).coerceAtLeast(46.dp.toPx()))
 
-    // Leader line
-    val startLead = Offset(if (flipLeft) pt.x - 5.dp.toPx() else pt.x + 5.dp.toPx(), pt.y - 5.dp.toPx())
-    val endLead = Offset(if (flipLeft) tx + bw else tx, ty + bh * 0.5f)
-    drawLine(palette.accent.copy(alpha = 0.55f), startLead, endLead, 0.85.dp.toPx())
+    val labelGap = 4.dp.toPx()
+    val strokeW = 0.85.dp.toPx()
+    val padBox = 3.dp.toPx()
 
-    val radius = CornerRadius(5.dp.toPx())
-    drawRoundRect(palette.pillBg, Offset(tx, ty), Size(bw, bh), radius)
-    drawRoundRect(palette.accent.copy(alpha = 0.42f), Offset(tx, ty), Size(bw, bh), radius, style = Stroke(0.85.dp.toPx()))
-    drawText(measured, topLeft = Offset(tx + padX, ty + (bh - measured.size.height) * 0.5f))
+    for (pin in ordered) {
+        val isActive = pin.index == activeIndex
+        val label = pin.name.uppercase()
+        val style = TextStyle(
+            fontFamily = monoFont,
+            fontSize = if (isActive) 9.5.sp else 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.55.sp,
+            color = if (isActive) palette.accent else palette.text.copy(alpha = 0.88f),
+            shadow = Shadow(
+                color = palette.ocean.copy(alpha = 0.90f),
+                offset = Offset.Zero,
+                blurRadius = 6f,
+            ),
+        )
+        val measured = textMeasurer.measure(label, style)
+        val tw = measured.size.width.toFloat()
+        val th = measured.size.height.toFloat()
+
+        var chosen: Pair<Offset, Pair<Offset, Offset>>? = null // textTopLeft to (elbow, tailEnd)
+        var chosenRect: androidx.compose.ui.geometry.Rect? = null
+
+        for ((dxDp, dyDp, tailDp) in candidates) {
+            val elbow = Offset(pin.pt.x + dxDp.dp.toPx(), pin.pt.y + dyDp.dp.toPx())
+            val tailEnd = Offset(elbow.x + tailDp.dp.toPx(), elbow.y)
+            val textX = if (tailDp >= 0f) tailEnd.x + labelGap else tailEnd.x - labelGap - tw
+            val textY = tailEnd.y - th * 0.5f
+            val rect = androidx.compose.ui.geometry.Rect(
+                textX - padBox,
+                textY - padBox,
+                textX + tw + padBox,
+                textY + th + padBox,
+            )
+            if (rect.left < margin || rect.right > size.width - margin || rect.top < margin || rect.bottom > size.height - margin) continue
+            if (cardVisible && rect.right > cardLeft && rect.bottom > cardTop) continue
+            val collides = occupied.any { it.overlaps(rect) }
+            if (!collides) {
+                chosen = Offset(textX, textY) to (elbow to tailEnd)
+                chosenRect = rect
+                break
+            }
+        }
+
+        if (chosen != null && chosenRect != null) {
+            val (textPos, stem) = chosen
+            val (elbow, tailEnd) = stem
+            val stemColor = if (isActive) palette.accent.copy(alpha = 0.72f) else palette.textMuted.copy(alpha = 0.42f)
+            drawLine(stemColor, pin.pt, elbow, strokeW)
+            drawLine(stemColor, elbow, tailEnd, strokeW)
+            drawText(measured, topLeft = textPos)
+            occupied += chosenRect
+        }
+    }
 }
 
 // ---- MATH HELPERS ----

@@ -163,4 +163,45 @@ class NoteeEditorHighlightTest {
         val text = "il y a 12 pommes à 3,50 € en 2026"
         for (n in listOf("12", "3,50", "2026")) assertEquals(syntax.plain, colourOf(text, n))
     }
+
+    @Test
+    fun mapBlockHighlightsHeaderAttrsYamlKeysValuesAndMarkdownInline() {
+        val text = """
+            Texte **gras**, *italique*, ~~barré~~ et [guide](https://japan.travel).
+            ```map-3d Japon 2026 {style=dots color=coral}
+            - Tokyo
+              date: 2026-04-02
+              mode: flight
+              coords: 35.6762, 139.6503
+              pays: JP
+              ![Shibuya](0a1b2c3d-4e5f-6789-abcd-ef0123456789.jpg)
+            ```
+        """.trimIndent()
+
+        // Calm Markdown inline markers are muted; label/url use url tint
+        assertEquals(colors.textMuted, colourOf(text, "**"))
+        assertEquals(syntax.plain, colourOf(text, "gras"))
+        assertEquals(colors.textMuted, colourOf(text, "~~"))
+        assertEquals(syntax.source, colourOf(text, "guide"))
+        assertEquals(syntax.source, colourOf(text, "https://japan.travel"))
+
+        // Fence header separates bold title and colored {attrs}
+        assertEquals(colors.accent, colourOf(text, "map-3d"))
+        assertEquals(colors.text, colourOf(text, "Japon 2026"))
+        assertEquals(syntax.attrName, colourOf(text, "style"))
+        assertEquals(syntax.attrName, colourOf(text, "color"))
+
+        // Light YAML map step fields
+        assertEquals(syntax.tag, colourOf(text, "-", text.indexOf("- Tokyo")))
+        assertEquals(colors.text, colourOf(text, "Tokyo"))
+        assertEquals(syntax.attrName, colourOf(text, "date:"))
+        assertEquals(syntax.attrValue, colourOf(text, "2026-04-02"))
+        assertEquals(syntax.attrName, colourOf(text, "mode:"))
+        assertEquals(syntax.keyword, colourOf(text, "flight"))
+        assertEquals(syntax.attrName, colourOf(text, "coords:"))
+        assertEquals(colors.textMuted, colourOf(text, "35.6762, 139.6503"))
+        assertEquals(syntax.attrName, colourOf(text, "pays:"))
+        assertEquals(syntax.string, colourOf(text, "JP"))
+        assertEquals(colors.textMuted, colourOf(text, "0a1b2c3d-4e5f-6789-abcd-ef0123456789.jpg"))
+    }
 }

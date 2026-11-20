@@ -3,7 +3,11 @@ package com.melanoxy.noteelus.ui.components.codeDetector.utils
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import com.melanoxy.noteelus.notee.NOTEE_MAP_YAML_KEYS
+import com.melanoxy.noteelus.notee.NoteeMapTransport
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 
@@ -21,11 +25,16 @@ private class Styles(c: NoteeColors, t: CodeTheme) {
     val number = SpanStyle(color = t.colors.attrValue)
     val string = SpanStyle(color = t.colors.string)
     val url = SpanStyle(color = t.colors.source)
+    val linkLabel = SpanStyle(color = t.colors.source, textDecoration = TextDecoration.Underline)
     val muted = SpanStyle(color = c.textMuted)
     val mark = SpanStyle(color = t.colors.tag) // pipes, list and quote marks
     val directive = SpanStyle(color = t.colors.type)
     val keyword = SpanStyle(color = t.colors.keyword)
     val method = SpanStyle(color = t.colors.keyword, fontWeight = FontWeight.Bold)
+    val bold = SpanStyle(fontWeight = FontWeight.Bold)
+    val italic = SpanStyle(fontStyle = FontStyle.Italic)
+    val strike = SpanStyle(color = c.textMuted, textDecoration = TextDecoration.LineThrough)
+    val inlineCode = SpanStyle(background = c.textMuted.copy(alpha = if (c.isDark) 0.16f else 0.10f))
 }
 
 private class Run(val text: String, val s: Styles) {
@@ -105,8 +114,23 @@ private fun fence(run: Run, starts: List<Int>, ends: IntArray, open: Int, close:
     run.span(s.kind, p, e)
     var q = e
     while (q < to && t[q] == ' ') q++
-    run.span(s.title, q, to)
     val kind = t.substring(p, e).lowercase()
+    val hasAttrsHeader = kind == "map" || kind == "map-3d" || kind == "map-2d" || kind == "graph" || kind.startsWith("graph-")
+    if (hasAttrsHeader && q < to) {
+        var headerEnd = to
+        while (headerEnd > q && (t[headerEnd - 1] == ' ' || t[headerEnd - 1] == '\r')) headerEnd--
+        val brace = if (headerEnd > q && t[headerEnd - 1] == '}') t.lastIndexOf('{', headerEnd - 1) else -1
+        if (brace in q until headerEnd) {
+            var titleEnd = brace
+            while (titleEnd > q && t[titleEnd - 1] == ' ') titleEnd--
+            run.span(s.title, q, titleEnd)
+            attrs(run, brace, headerEnd, false)
+        } else {
+            run.span(s.title, q, to)
+        }
+    } else {
+        run.span(s.title, q, to)
+    }
     if (close < starts.size) run.span(s.fence, starts[close], starts[close] + ticks)
     when {
         kind == "graph" || kind.startsWith("graph-") ->
@@ -137,24 +161,81 @@ private fun graphLine(run: Run, from: Int, to: Int) {
     formula(run, q + 1, to)
 }
 
+private val MAP_DATE_RE = Regex("""^\d{4}-\d{2}-\d{2}$""")
+private val MAP_COORD_RE = Regex("""^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$""")
+private val MAP_ISO_RE = Regex("""^[A-Z]{2}$""")
+
 private fun mapLine(run: Run, from: Int, to: Int) {
     val t = run.text
+    val s = run.s
     var p = from
     while (p < to && (t[p] == ' ' || t[p] == '\t')) p++
     if (p >= to) return
-    if ((t[p] == '-' || t[p] == '*') && p + 1 < to && t[p + 1] == ' ') {
-        run.span(run.s.fence, p, p + 1)
+
+    val indented = p > from
+    if (indented) {
+        // Light YAML indented line: key: value, ![alt](file), or note prose
+        val colon = t.indexOf(':', p)
+        if (colon in (p + 1) until to) {
+            val key = t.substring(p, colon).trim().lowercase()
+            if (key in NOTEE_MAP_YAML_KEYS) {
+                run.span(s.key, p, colon + 1)
+                var v = colon + 1
+                while (v < to && (t[v] == ' ' || t[v] == '\t')) v++
+                var ve = to
+                while (ve > v && (t[ve - 1] == ' ' || t[ve - 1] == '\r')) ve--
+                if (ve > v) {
+                    when (key) {
+                        "date" -> run.span(s.number, v, ve)
+                        "mode", "transport" -> run.span(s.keyword, v, ve)
+                        "coords", "coord", "gps", "latlon" -> run.span(s.muted, v, ve)
+                        "pays", "country", "iso" -> run.span(s.string, v, ve)
+                        else -> inline(run, v, ve)
+                    }
+                }
+                return
+            }
+        }
+        inline(run, p, to)
+        return
+    }
+
+    // Top-level step header: "- Tokyo" or legacy "- Tokyo | 35.68, 139.65 | JP | 2026-04-02 | flight | Note | ![alt](f)"
+    if ((t[p] == '-' || t[p] == '*' || t[p] == '•') && p + 1 < to && t[p + 1] == ' ') {
+        run.span(s.mark, p, p + 1)
         p += 2
     }
     var firstPipe = p
     while (firstPipe < to && !(t[firstPipe] == '|' && (firstPipe == from || t[firstPipe - 1] != '\\'))) firstPipe++
-    if (firstPipe > p) run.span(run.s.title, p, firstPipe)
-    var i = firstPipe
-    while (i < to) {
-        if (t[i] == '|' && (i == from || t[i - 1] != '\\')) {
-            run.span(run.s.fence, i, i + 1)
+    var nameEnd = firstPipe
+    while (nameEnd > p && (t[nameEnd - 1] == ' ' || t[nameEnd - 1] == '\r')) nameEnd--
+    if (nameEnd > p) run.span(s.title, p, nameEnd)
+    if (firstPipe >= to) return
+
+    // Legacy single-line pipe fields colored semantically
+    var segStart = firstPipe
+    while (segStart < to) {
+        if (t[segStart] == '|') {
+            run.span(s.muted, segStart, segStart + 1)
+            segStart++
         }
-        i++
+        var segEnd = segStart
+        while (segEnd < to && !(t[segEnd] == '|' && (segEnd == from || t[segEnd - 1] != '\\'))) segEnd++
+        var a = segStart
+        while (a < segEnd && (t[a] == ' ' || t[a] == '\t')) a++
+        var b = segEnd
+        while (b > a && (t[b - 1] == ' ' || t[b - 1] == '\t' || t[b - 1] == '\r')) b--
+        if (b > a) {
+            val token = t.substring(a, b)
+            when {
+                MAP_COORD_RE.matches(token) -> run.span(s.muted, a, b)
+                MAP_DATE_RE.matches(token) -> run.span(s.number, a, b)
+                MAP_ISO_RE.matches(token) -> run.span(s.string, a, b)
+                NoteeMapTransport.fromToken(token) != null -> run.span(s.keyword, a, b)
+                else -> inline(run, a, b)
+            }
+        }
+        segStart = segEnd
     }
 }
 
@@ -452,7 +533,7 @@ private fun isUuid(w: String): Boolean {
     return true
 }
 
-// Values, addresses, attachments, inline directives; the rest stays as typed
+// Values, addresses, attachments, inline directives, and calm Markdown emphasis/links/code
 private fun inline(run: Run, from: Int, to: Int) {
     val t = run.text
     val s = run.s
@@ -463,7 +544,47 @@ private fun inline(run: Run, from: Int, to: Int) {
             c == '\\' -> p += 2
             c == '`' -> {
                 val e = t.indexOf('`', p + 1)
-                p = if (e in p + 1 until to) e + 1 else p + 1
+                if (e in p + 2 until to) {
+                    run.span(s.muted, p, p + 1)
+                    run.span(s.inlineCode, p + 1, e)
+                    run.span(s.muted, e, e + 1)
+                    p = e + 1
+                } else {
+                    p = if (e in p + 1 until to) e + 1 else p + 1
+                }
+            }
+            c == '*' && p + 1 < to && t[p + 1] == '*' -> {
+                val close = findClosingMarker(t, p + 2, to, "**")
+                if (close > p + 2) {
+                    run.span(s.muted, p, p + 2)
+                    run.span(s.bold, p + 2, close)
+                    inline(run, p + 2, close)
+                    run.span(s.muted, close, close + 2)
+                    p = close + 2
+                } else p += 2
+            }
+            c == '*' -> {
+                val close = findClosingSingleStar(t, p + 1, to)
+                if (close > p + 1) {
+                    run.span(s.muted, p, p + 1)
+                    run.span(s.italic, p + 1, close)
+                    inline(run, p + 1, close)
+                    run.span(s.muted, close, close + 1)
+                    p = close + 1
+                } else p++
+            }
+            c == '~' && p + 1 < to && t[p + 1] == '~' -> {
+                val close = findClosingMarker(t, p + 2, to, "~~")
+                if (close > p + 2) {
+                    run.span(s.muted, p, p + 2)
+                    run.span(s.strike, p + 2, close)
+                    run.span(s.muted, close, close + 2)
+                    p = close + 2
+                } else p += 2
+            }
+            c == '[' -> {
+                val next = markdownLink(run, p, to)
+                if (next > p) p = next else p++
             }
             c == '$' -> {
                 if (p + 1 < to && t[p + 1] == '{') {
@@ -496,6 +617,58 @@ private fun inline(run: Run, from: Int, to: Int) {
             else -> p++
         }
     }
+}
+
+private fun findClosingMarker(t: String, start: Int, to: Int, marker: String): Int {
+    if (start >= to || t[start].isWhitespace()) return -1
+    var i = start
+    while (i + marker.length <= to) {
+        if (t[i] == '\\') { i += 2; continue }
+        if (t[i] == '`') {
+            val end = t.indexOf('`', i + 1)
+            i = if (end in i + 1 until to) end + 1 else i + 1
+            continue
+        }
+        if (t.startsWith(marker, i) && !t[i - 1].isWhitespace()) return i
+        i++
+    }
+    return -1
+}
+
+private fun findClosingSingleStar(t: String, start: Int, to: Int): Int {
+    if (start >= to || t[start].isWhitespace() || t[start] == '*') return -1
+    var i = start
+    while (i < to) {
+        if (t[i] == '\\') { i += 2; continue }
+        if (t[i] == '`') {
+            val end = t.indexOf('`', i + 1)
+            i = if (end in i + 1 until to) end + 1 else i + 1
+            continue
+        }
+        if (t[i] == '*') {
+            if (i + 1 < to && t[i + 1] == '*') { i += 2; continue }
+            if (!t[i - 1].isWhitespace()) return i
+        }
+        i++
+    }
+    return -1
+}
+
+// [label](url): brackets muted, label underlined in url tint, target in url tint (or muted if UUID)
+private fun markdownLink(run: Run, p: Int, to: Int): Int {
+    val t = run.text
+    val s = run.s
+    val close = t.indexOf("](", p + 1).let { if (it < 0 || it >= to) -1 else it }
+    if (close < 0 || close == p + 1) return p
+    val end = t.indexOf(')', close + 2).let { if (it < 0 || it >= to) -1 else it }
+    if (end < 0) return p
+    run.span(s.muted, p, p + 1)
+    run.span(s.linkLabel, p + 1, close)
+    run.span(s.muted, close, close + 2)
+    val dest = t.substring(close + 2, end)
+    run.span(if (isUuid(dest)) s.muted else s.url, close + 2, end)
+    run.span(s.muted, end, end + 1)
+    return end + 1
 }
 
 private fun isUrlStart(t: String, p: Int): Boolean {
