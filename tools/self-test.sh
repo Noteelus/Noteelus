@@ -35,7 +35,7 @@ fi
 
 # NOTEELUS_GRADLE_ARGS is split on its spaces on purpose: "--max-workers=3 --offline" is two arguments
 # shellcheck disable=SC2086
-JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable ${NOTEELUS_GRADLE_ARGS:-}
+JAVA_HOME="$jdk" ./gradlew -Dorg.gradle.java.home="$jdk" :composeApp:createReleaseDistributable ${NOTEELUS_GRADLE_ARGS:-}
 # Signed as the installed app is, so that the Keychain knows every build as the same program
 tools/signing/sign-mac.sh composeApp/build/compose/binaries/main-release/app/Noteelus.app
 

@@ -41,7 +41,7 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
     [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
     # The shrunk app checks itself first: one whose self-test fails is not packaged
     tools/self-test.sh
-    JAVA_HOME="$jdk" ./gradlew :composeApp:packageReleasePkg
+    JAVA_HOME="$jdk" ./gradlew -Dorg.gradle.java.home="$jdk" :composeApp:packageReleasePkg
     # Gradle's .pkg holds an app it signed ad hoc. The same installer is put together again
     # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
     # own scripts, pictures and settings: jpackage would sign ad hoc again
