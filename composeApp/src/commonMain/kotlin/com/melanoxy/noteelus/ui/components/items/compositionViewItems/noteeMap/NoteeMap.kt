@@ -92,7 +92,6 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -697,10 +696,10 @@ private fun NoteeMapSurface(
         val bodyModifier = if (isFullscreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth()
 
         // Adaptive layout:
-        // - Side-by-side ONLY when compact (<= 5 short stops, no photos) on wide panes (>= 620dp) or fullscreen
-        // - Full-width vertical editorial plate whenever steps include photos, detailed notes, > 5 stops, or narrow width
-        val hasRichItinerary = uiState.steps.size > 5 || uiState.steps.any {
-            it.photos.isNotEmpty() || it.stop.note.length > 72 || '\n' in it.stop.note
+        // - Side-by-side ONLY for bare short stop lists (<= 4 stops, no notes, no photos) on wide panes (>= 620dp) or fullscreen
+        // - Full-width alternating centered timeline whenever any step has a note, a photo, > 4 stops, or narrow width
+        val hasRichItinerary = uiState.steps.size > 4 || uiState.steps.any {
+            it.photos.isNotEmpty() || it.stop.note.isNotBlank()
         }
 
         BoxWithConstraints(modifier = bodyModifier) {
@@ -797,8 +796,7 @@ private fun MapHeaderStrip(
     countriesOpen: Boolean,
     onCountriesOpenChange: (Boolean) -> Unit,
 ) {
-    val monoFont = EditorFontFamily()
-    val unitLabel = if (unit == NoteeMapUnit.Mi) "MI" else "KM"
+    val unitLabel = if (unit == NoteeMapUnit.Mi) "mi" else "km"
 
     Row(
         modifier = Modifier
@@ -810,7 +808,12 @@ private fun MapHeaderStrip(
         if (title.isNotBlank()) {
             Text(
                 text = title,
-                style = NoteeStyle().copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = palette.text),
+                style = NoteeStyle().copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.25).sp,
+                    color = palette.text,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp),
@@ -820,15 +823,15 @@ private fun MapHeaderStrip(
         }
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            StatReadout(formatMapDistance(stats.totalKm, unit), unitLabel, palette, monoFont)
-            StatSeparator(palette, monoFont)
-            StatReadout(stopCount.toString(), stringResource(Res.string.composition_map_stat_stops), palette, monoFont)
+            StatReadout(formatMapDistance(stats.totalKm, unit), unitLabel, palette)
+            StatSeparator(palette)
+            StatReadout(stopCount.toString(), stringResource(Res.string.composition_map_stat_stops), palette)
 
             if (stats.visitedCountryIsos.isNotEmpty()) {
-                StatSeparator(palette, monoFont)
+                StatSeparator(palette)
                 Box {
                     val clickableCountries = !forPdf
                     Row(
@@ -847,11 +850,20 @@ private fun MapHeaderStrip(
                     ) {
                         Text(
                             text = stats.visitedCountryIsos.size.toString(),
-                            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = palette.accent),
+                            style = NoteeStyle().copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                                color = palette.accent,
+                            ),
                         )
                         Text(
                             text = stringResource(Res.string.composition_map_stat_countries),
-                            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 9.5.sp, letterSpacing = 0.6.sp, color = palette.textMuted),
+                            style = NoteeStyle().copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = palette.textMuted,
+                            ),
                         )
                     }
                     NoteeMapCountriesPopover(
@@ -866,8 +878,8 @@ private fun MapHeaderStrip(
             }
 
             stats.durationDays?.let { days ->
-                StatSeparator(palette, monoFont)
-                StatReadout(days.toString(), stringResource(Res.string.composition_map_stat_days), palette, monoFont)
+                StatSeparator(palette)
+                StatReadout(days.toString(), stringResource(Res.string.composition_map_stat_days), palette)
             }
         }
     }
@@ -878,7 +890,6 @@ private fun StatReadout(
     value: String,
     label: String,
     palette: NoteeMapPalette,
-    monoFont: androidx.compose.ui.text.font.FontFamily,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -887,20 +898,29 @@ private fun StatReadout(
     ) {
         Text(
             text = value,
-            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = palette.text),
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+                color = palette.text,
+            ),
         )
         Text(
             text = label,
-            style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 9.5.sp, letterSpacing = 0.6.sp, color = palette.textMuted),
+            style = NoteeStyle().copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Normal,
+                color = palette.textMuted,
+            ),
         )
     }
 }
 
 @Composable
-private fun StatSeparator(palette: NoteeMapPalette, monoFont: androidx.compose.ui.text.font.FontFamily) {
+private fun StatSeparator(palette: NoteeMapPalette) {
     Text(
         text = "·",
-        style = NoteeStyle().copy(fontFamily = monoFont, fontSize = 10.5.sp, color = palette.textHint),
+        style = NoteeStyle().copy(fontSize = 11.5.sp, color = palette.textHint.copy(alpha = 0.55f)),
     )
 }
 
@@ -924,7 +944,6 @@ private fun HoverMicroToolbar(
     modifier: Modifier = Modifier,
 ) {
     val barShape = RoundedCornerShape(8.dp)
-    val monoFont = EditorFontFamily()
 
     Row(
         modifier = modifier
@@ -936,8 +955,8 @@ private fun HoverMicroToolbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        ModeChip(stringResource(Res.string.composition_map_mode_3d), is3d, palette, monoFont, onSelect3d)
-        ModeChip(stringResource(Res.string.composition_map_mode_2d), !is3d, palette, monoFont, onSelect2d)
+        ModeChip(stringResource(Res.string.composition_map_mode_3d), is3d, palette, onSelect3d)
+        ModeChip(stringResource(Res.string.composition_map_mode_2d), !is3d, palette, onSelect2d)
 
         if (canAddStep) {
             VerticalDivider(Modifier.height(13.dp).padding(horizontal = 3.dp), thickness = 0.65.dp, color = palette.border)
@@ -991,7 +1010,6 @@ private fun ModeChip(
     label: String,
     active: Boolean,
     palette: NoteeMapPalette,
-    monoFont: androidx.compose.ui.text.font.FontFamily,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(5.dp)
@@ -1008,10 +1026,8 @@ private fun ModeChip(
         Text(
             text = label,
             style = NoteeStyle().copy(
-                fontFamily = monoFont,
-                fontSize = 10.sp,
+                fontSize = 10.5.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                letterSpacing = 0.45.sp,
                 color = if (active) palette.accent else palette.textMuted,
             ),
         )

@@ -982,9 +982,9 @@
     <string name="composition_map_zoom_in">Zoomer</string>
     <string name="composition_map_zoom_out">Dézoomer</string>
     <string name="composition_map_recenter">Recentrer</string>
-    <string name="composition_map_stat_stops">ÉTAPES</string>
-    <string name="composition_map_stat_countries">PAYS</string>
-    <string name="composition_map_stat_days">JOURS</string>
+    <string name="composition_map_stat_stops">étapes</string>
+    <string name="composition_map_stat_countries">pays</string>
+    <string name="composition_map_stat_days">jours</string>
     <string name="composition_map_visited_countries">Pays traversés</string>
     <string name="composition_map_departure">Départ</string>
     <string name="composition_map_days_short">%1$d jours</string>

@@ -987,9 +987,9 @@
     <string name="composition_map_zoom_in">Zoom in</string>
     <string name="composition_map_zoom_out">Zoom out</string>
     <string name="composition_map_recenter">Recenter</string>
-    <string name="composition_map_stat_stops">STOPS</string>
-    <string name="composition_map_stat_countries">COUNTRIES</string>
-    <string name="composition_map_stat_days">DAYS</string>
+    <string name="composition_map_stat_stops">stops</string>
+    <string name="composition_map_stat_countries">countries</string>
+    <string name="composition_map_stat_days">days</string>
     <string name="composition_map_visited_countries">Visited countries</string>
     <string name="composition_map_departure">Start</string>
     <string name="composition_map_days_short">%1$d days</string>

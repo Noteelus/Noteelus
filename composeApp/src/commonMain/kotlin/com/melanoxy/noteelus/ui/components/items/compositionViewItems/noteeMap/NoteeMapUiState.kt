@@ -135,6 +135,12 @@ internal data class NoteeMapPalette(
     val spine: Color,
     val dotBase: Color,
     val accent: Color,
+    val timelineCardBg: Color,
+    val timelineCardHoverBg: Color,
+    val timelineCardBorder: Color,
+    val timelineCardBorderActive: Color,
+    val timelineCardTopSheen: Color,
+    val photoRing: Color,
 )
 
 internal fun mapAccentColorOf(name: String, isDark: Boolean): Color {
@@ -169,9 +175,15 @@ internal fun mapPaletteOf(colors: NoteeColors, accent: Color): NoteeMapPalette {
             text = colors.text,
             textMuted = colors.textMuted,
             textHint = colors.textHint,
-            spine = Color(0xFF313131).copy(alpha = 0.18f),
+            spine = Color(0xFF18181B).copy(alpha = 0.13f),
             dotBase = Color(0xFF313131).copy(alpha = 0.30f),
             accent = accent,
+            timelineCardBg = Color(0xFFFFFFFF),
+            timelineCardHoverBg = Color(0xFFFAFAFB),
+            timelineCardBorder = Color(0xFF18181B).copy(alpha = 0.09f),
+            timelineCardBorderActive = Color(0xFF18181B).copy(alpha = 0.16f),
+            timelineCardTopSheen = Color.Transparent,
+            photoRing = Color(0xFF101216).copy(alpha = 0.085f),
         )
     }
     // Derive subtle variations automatically across Graphite, Ink, and Moka dark themes
@@ -198,9 +210,15 @@ internal fun mapPaletteOf(colors: NoteeColors, accent: Color): NoteeMapPalette {
             text = colors.text,
             textMuted = colors.textMuted,
             textHint = colors.textHint,
-            spine = Color(0xFFE3E7EE).copy(alpha = 0.17f),
+            spine = Color.White.copy(alpha = 0.13f),
             dotBase = Color(0xFFE8ECF4).copy(alpha = 0.34f),
             accent = accent,
+            timelineCardBg = Color(0xFF222935),
+            timelineCardHoverBg = Color(0xFF262E3C),
+            timelineCardBorder = Color.White.copy(alpha = 0.08f),
+            timelineCardBorderActive = Color.White.copy(alpha = 0.14f),
+            timelineCardTopSheen = Color.White.copy(alpha = 0.045f),
+            photoRing = Color.White.copy(alpha = 0.09f),
         )
         isMoka -> NoteeMapPalette(
             isDark = true,
@@ -222,9 +240,15 @@ internal fun mapPaletteOf(colors: NoteeColors, accent: Color): NoteeMapPalette {
             text = colors.text,
             textMuted = colors.textMuted,
             textHint = colors.textHint,
-            spine = Color(0xFFECE6E1).copy(alpha = 0.17f),
+            spine = Color(0xFFECE6E1).copy(alpha = 0.13f),
             dotBase = Color(0xFFECE6E1).copy(alpha = 0.32f),
             accent = accent,
+            timelineCardBg = Color(0xFF2D2825),
+            timelineCardHoverBg = Color(0xFF332D29),
+            timelineCardBorder = Color(0xFFECE6E1).copy(alpha = 0.085f),
+            timelineCardBorderActive = Color(0xFFECE6E1).copy(alpha = 0.15f),
+            timelineCardTopSheen = Color(0xFFFFF8F2).copy(alpha = 0.045f),
+            photoRing = Color(0xFFECE6E1).copy(alpha = 0.09f),
         )
         else -> NoteeMapPalette( // Graphite default dark
             isDark = true,
@@ -246,9 +270,15 @@ internal fun mapPaletteOf(colors: NoteeColors, accent: Color): NoteeMapPalette {
             text = colors.text,
             textMuted = colors.textMuted,
             textHint = colors.textHint,
-            spine = Color(0xFFE6E6E8).copy(alpha = 0.17f),
+            spine = Color.White.copy(alpha = 0.13f),
             dotBase = Color(0xFFE8ECF4).copy(alpha = 0.34f),
             accent = accent,
+            timelineCardBg = Color(0xFF2D2E34),
+            timelineCardHoverBg = Color(0xFF33353C),
+            timelineCardBorder = Color.White.copy(alpha = 0.08f),
+            timelineCardBorderActive = Color.White.copy(alpha = 0.14f),
+            timelineCardTopSheen = Color.White.copy(alpha = 0.045f),
+            photoRing = Color.White.copy(alpha = 0.09f),
         )
     }
 }
