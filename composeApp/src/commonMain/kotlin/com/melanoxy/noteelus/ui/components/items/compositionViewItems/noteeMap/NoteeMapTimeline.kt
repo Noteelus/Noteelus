@@ -11,16 +11,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -337,6 +336,7 @@ private fun AlternatingTimelineRow(
                 onDelete = onDelete,
                 inlinePhotos = emptyList(),
                 itemKey = itemKey,
+                minCardHeight = if (hasPhotos) PhotoCardMinHeight else 54.dp,
             )
         },
         opposite = {
@@ -529,8 +529,8 @@ private fun NarrowTimelineRow(
     )
 }
 
-// Clean compact side-by-side row (used only for bare 2-4 stop lists without notes or photos)
-@OptIn(ExperimentalLayoutApi::class)
+// Clean compact side-by-side row (Minimal timeline mode): fixed 2-line height so hovering
+// floats quick actions over the bottom-right corner with zero vertical layout shift.
 @Composable
 private fun CompactSideTimelineRow(
     index: Int,
@@ -559,6 +559,7 @@ private fun CompactSideTimelineRow(
     val dateLabel = formatMapDateShort(stop.date, isFrench)
     val metaLabel = stepDistanceAndTransport(index, stepUi, unit)
     val rowShape = RoundedCornerShape(8.dp)
+    val showQuickBar = canEdit && actions != null && (isHovered || (isActive && showQuickActions))
 
     LeftSpineRowLayout(
         isLast = isLast,
@@ -586,17 +587,11 @@ private fun CompactSideTimelineRow(
             )
         },
         content = {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(rowShape)
-                    .background(
-                        when {
-                            !forPdf && isHovered -> palette.timelineCardHoverBg
-                            isActive -> palette.timelineCardBg
-                            else -> Color.Transparent
-                        },
-                    )
+                    .background(if (isActive) palette.timelineCardBg else Color.Transparent)
                     .then(
                         if (isActive || (!forPdf && isHovered)) {
                             Modifier.border(
@@ -605,59 +600,68 @@ private fun CompactSideTimelineRow(
                                 shape = rowShape,
                             )
                         } else Modifier,
-                    )
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stop.name,
+                            style = NoteeStyle().copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.15).sp,
+                                color = if (isActive) palette.accent else palette.text,
+                                lineHeight = 16.sp,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (dateLabel.isNotEmpty()) {
+                            Text(
+                                text = dateLabel,
+                                style = NoteeStyle().copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                    color = palette.textMuted,
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                        }
+                    }
                     Text(
-                        text = stop.name,
+                        text = metaLabel,
                         style = NoteeStyle().copy(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.15).sp,
-                            color = if (isActive) palette.accent else palette.text,
-                            lineHeight = 16.sp,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontFeatureSettings = "tnum",
+                            color = palette.textMuted.copy(alpha = 0.80f),
+                            lineHeight = 14.sp,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (dateLabel.isNotEmpty()) {
-                        Text(
-                            text = dateLabel,
-                            style = NoteeStyle().copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum",
-                                color = palette.textMuted,
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                    }
                 }
-                Text(
-                    text = metaLabel,
-                    style = NoteeStyle().copy(
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        fontFeatureSettings = "tnum",
-                        color = palette.textMuted.copy(alpha = 0.80f),
-                        lineHeight = 14.sp,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (canEdit && actions != null && (isHovered || (isActive && showQuickActions))) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.Start,
+
+                // Overlaid via matchParentSize so hovering never shifts row height or dots
+                if (showQuickBar && actions != null) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(end = 6.dp, bottom = 5.dp),
+                        contentAlignment = Alignment.BottomEnd,
                     ) {
                         InlineStepQuickActions(
                             stop = stop,
@@ -819,7 +823,7 @@ private fun TimelineSpineCanvas(
 
 // Neat Premium tactile narrative card: crisp hairline border, subtle elevation in Light,
 // top specular sheen in Dark, and a 2.5dp spine-facing vertical accent bar when active.
-@OptIn(ExperimentalLayoutApi::class)
+// Quick actions overlay via matchParentSize so hovering never shifts card height, photos, or dots.
 @Composable
 private fun StepNarrativeCard(
     stop: NoteeMapStop,
@@ -844,16 +848,14 @@ private fun StepNarrativeCard(
     inlinePhotos: List<NoteeMapPhotoUiState>,
     itemKey: String,
     compactPadding: Boolean = false,
+    minCardHeight: Dp = 0.dp,
 ) {
     val cardShape = RoundedCornerShape(CardCornerRadius)
     val showQuickBar = canEdit && actions != null && (isHovered || (isActive && showQuickActions))
     val showFooterMeta = showMetaInsideCard && metaLabel.isNotEmpty()
-    val hasFooter = showFooterMeta || showQuickBar
+    val borderColor = if (isActive || (!forPdf && isHovered)) palette.timelineCardBorderActive else palette.timelineCardBorder
 
-    val cardBg = if (!forPdf && isHovered) palette.timelineCardHoverBg else palette.timelineCardBg
-    val borderColor = if (isActive) palette.timelineCardBorderActive else palette.timelineCardBorder
-
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -867,7 +869,7 @@ private fun StepNarrativeCard(
                 } else Modifier,
             )
             .clip(cardShape)
-            .background(cardBg)
+            .background(palette.timelineCardBg)
             .border(1.dp, borderColor, cardShape)
             .drawWithContent {
                 drawContent()
@@ -901,115 +903,124 @@ private fun StepNarrativeCard(
                 if (forPdf) Modifier else Modifier
                     .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onSelect)
                     .pointerHoverIcon(PointerIcon.Hand),
-            )
-            .padding(
-                horizontal = if (compactPadding) 14.dp else 17.dp,
-                vertical = if (compactPadding) 12.dp else 14.dp,
             ),
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stop.name,
-                    style = NoteeStyle().copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.2).sp,
-                        color = if (isActive) palette.accent else palette.text,
-                        lineHeight = 18.sp,
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (showMetaInsideCard && dateLabel.isNotEmpty()) {
+        // Resting content column — zero hover-dependent children so measured height never changes
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minCardHeight)
+                .padding(
+                    horizontal = if (compactPadding) 14.dp else 17.dp,
+                    vertical = if (compactPadding) 12.dp else 14.dp,
+                ),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = dateLabel,
+                        text = stop.name,
                         style = NoteeStyle().copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum",
-                            color = palette.textMuted,
-                            lineHeight = 15.sp,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp,
+                            color = if (isActive) palette.accent else palette.text,
+                            lineHeight = 18.sp,
                         ),
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(start = 10.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (showMetaInsideCard && dateLabel.isNotEmpty()) {
+                        Text(
+                            text = dateLabel,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                                color = palette.textMuted,
+                                lineHeight = 15.sp,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
+                }
+
+                if (stop.note.isNotBlank()) {
+                    Text(
+                        text = stop.note,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = palette.textMuted,
+                            lineHeight = 19.sp,
+                        ),
+                    )
+                }
+
+                if (inlinePhotos.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    StepPhotoFrame(
+                        itemKey = itemKey,
+                        photos = inlinePhotos,
+                        palette = palette,
+                        forPdf = forPdf,
+                        onFallbackClick = onSelect,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(136.dp),
                     )
                 }
             }
 
-            if (stop.note.isNotBlank()) {
+            if (showFooterMeta) {
                 Text(
-                    text = stop.note,
+                    text = metaLabel,
                     style = NoteeStyle().copy(
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = palette.textMuted,
-                        lineHeight = 19.sp,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                        color = palette.textMuted.copy(alpha = 0.80f),
+                        lineHeight = 15.sp,
                     ),
-                )
-            }
-
-            if (inlinePhotos.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                StepPhotoFrame(
-                    itemKey = itemKey,
-                    photos = inlinePhotos,
-                    palette = palette,
-                    forPdf = forPdf,
-                    onFallbackClick = onSelect,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(136.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp),
                 )
             }
         }
 
-        if (hasFooter) {
-            FlowRow(
+        // Hover/touch quick actions float cleanly via matchParentSize — zero layout shift
+        if (showQuickBar && actions != null) {
+            val actionsAlignment = if (showMetaInsideCard) Alignment.BottomEnd else Alignment.TopEnd
+            val actionsPadding = if (showMetaInsideCard) {
+                PaddingValues(end = 10.dp, bottom = 9.dp)
+            } else {
+                PaddingValues(end = 10.dp, top = 10.dp)
+            }
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .matchParentSize()
+                    .padding(actionsPadding),
+                contentAlignment = actionsAlignment,
             ) {
-                if (showFooterMeta) {
-                    Text(
-                        text = metaLabel,
-                        style = NoteeStyle().copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum",
-                            color = palette.textMuted.copy(alpha = 0.80f),
-                            lineHeight = 15.sp,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                } else {
-                    Spacer(Modifier.width(1.dp))
-                }
-
-                if (showQuickBar && actions != null) {
-                    InlineStepQuickActions(
-                        stop = stop,
-                        actions = actions,
-                        palette = palette,
-                        canMoveUp = onMoveUp != null && stepCount > 1,
-                        canMoveDown = onMoveDown != null && stepCount > 1,
-                        onEdit = onEdit,
-                        onMoveUp = onMoveUp,
-                        onMoveDown = onMoveDown,
-                        onDelete = onDelete,
-                    )
-                }
+                InlineStepQuickActions(
+                    stop = stop,
+                    actions = actions,
+                    palette = palette,
+                    canMoveUp = onMoveUp != null && stepCount > 1,
+                    canMoveDown = onMoveDown != null && stepCount > 1,
+                    onEdit = onEdit,
+                    onMoveUp = onMoveUp,
+                    onMoveDown = onMoveDown,
+                    onDelete = onDelete,
+                )
             }
         }
     }
@@ -1288,6 +1299,7 @@ private fun InlineStepQuickActions(
 
     Row(
         modifier = Modifier
+            .shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f))
             .clip(shape)
             .background(palette.pillBg)
             .border(0.75.dp, palette.timelineCardBorderActive, shape)

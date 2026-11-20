@@ -25,6 +25,8 @@ import org.jetbrains.skia.EncodedImageFormat
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.notee.NoteeMapPhotoRef
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
@@ -35,6 +37,7 @@ import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapActions
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapPhotoUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
@@ -457,6 +460,129 @@ class NoteeMapDrawAndPaneTest {
             }
         } finally {
             tempPhoto.delete()
+        }
+    }
+
+    @Test
+    fun hoveringMapAndTimelineRowsCausesZeroLayoutShiftAndZeroBackgroundFlash() = runBlocking {
+        NoteeMapWorldData.load()
+        val stops = listOf(
+            NoteeMapStop("Paris", 48.8566, 2.3522, iso = "FR", date = "2026-03-12", transport = NoteeMapTransport.Flight, note = "Vol matinal vers Lisbonne", bodyLineIndex = 0),
+            NoteeMapStop("Lisbonne", 38.7223, -9.1393, iso = "PT", date = "2026-03-12", transport = NoteeMapTransport.Land, note = "Alfama, Belém et le tram 28", bodyLineIndex = 1),
+            NoteeMapStop("Sintra", 38.7979, -9.3906, iso = "PT", date = "2026-03-14", transport = NoteeMapTransport.Land, note = "Palais de Pena et jardins", bodyLineIndex = 2),
+            NoteeMapStop("Cascais", 38.6979, -9.4215, iso = "PT", date = "2026-03-15", transport = NoteeMapTransport.Land, note = "Front de mer avant le retour", bodyLineIndex = 3),
+        )
+        val stats = computeNoteeMapStats(stops)
+        val stepUis = stops.mapIndexed { i, s -> NoteeMapStepUiState(s, stats.cumulativeKm[i], stats.legKm[i], emptyList()) }
+        val noopActions = NoteeMapActions(
+            onAddStop = {},
+            onUpdateStop = { _, _ -> },
+            onDeleteStop = {},
+            onReorderStop = { _, _ -> },
+            onStorePhoto = { _, _ -> null },
+            onSearchOnline = { _, _ -> emptyList() },
+        )
+
+        fun boundsByLabel(node: SemanticsNode, out: MutableMap<String, Float>) {
+            val txt = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+            if (txt in setOf("Paris", "Lisbonne", "Sintra", "Cascais")) {
+                out[txt] = node.boundsInRoot.top
+            }
+            node.children.forEach { boundsByLabel(it, out) }
+        }
+
+        fun nodeCenter(node: SemanticsNode, target: String): Offset? {
+            val txt = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+            if (txt == target) return node.boundsInRoot.center
+            node.children.forEach { child -> nodeCenter(child, target)?.let { return it } }
+            return null
+        }
+
+        val previewDir = System.getenv("NOTEE_MAP_PREVIEW_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+        previewDir?.mkdirs()
+
+        for (mode in listOf(NoteeMapTimelineMode.Full, NoteeMapTimelineMode.Minimal)) {
+            val state = NoteeMapUiState(
+                itemKey = "hover-stable-$mode",
+                title = "Escapade au Portugal",
+                kind = "2d",
+                height = 240,
+                style = NoteeMapStyle.Dots,
+                accentColor = Color(0xFFC85A44),
+                unit = NoteeMapUnit.Km,
+                showTimeline = true,
+                timelineMode = mode,
+                showRoute = true,
+                showVisited = true,
+                showGraticule = true,
+                steps = stepUis,
+                stats = stats,
+                actions = noopActions,
+            )
+            val scene = ImageComposeScene(width = 860, height = 820) {
+                CompositionLocalProvider(
+                    LocalAppConfiguration provides AppConfiguration(860.dp, 820.dp),
+                    LocalAppLocale provides "fr-FR",
+                ) {
+                    NoteeTheme(themeMode = ThemeMode.Light) {
+                        Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 24.dp, vertical = 16.dp)) {
+                            NoteeMap(uiState = state)
+                        }
+                    }
+                }
+            }
+            try {
+                var clock = 0L
+                fun renderNext(stepsCount: Int = 1): org.jetbrains.skia.Image {
+                    var last = scene.render(clock)
+                    repeat(stepsCount) {
+                        clock += 16_000_000L
+                        last = scene.render(clock)
+                    }
+                    return last
+                }
+                fun stopTops(): Map<String, Float> {
+                    val m = linkedMapOf<String, Float>()
+                    scene.semanticsOwners.forEach { boundsByLabel(it.unmergedRootSemanticsNode, m) }
+                    return m
+                }
+                fun visibleTexts(): List<String> = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
+
+                val restImg = renderNext(4)
+                val restTops = stopTops()
+                assertEquals(4, restTops.size, "Expected all 4 stops in $mode: $restTops")
+                assertFalse("Modifier" in visibleTexts(), "Quick actions must stay hidden at rest in $mode")
+
+                // Sample plate background pixel in the header margin (x=300, y=30) to ensure ZERO hover color flash
+                val restPixels = restImg.toComposeImageBitmap().toPixelMap()
+                val restHeaderBg = restPixels[300, 30]
+
+                // Hover map canvas -> toolbar appears, NO background color flash mid-transition or settled, NO row shift
+                scene.sendPointerEvent(PointerEventType.Move, Offset(240f, 160f), type = PointerType.Mouse)
+                val midHoverImg = renderNext(5) // ~80ms mid-animation
+                val midHeaderBg = midHoverImg.toComposeImageBitmap().toPixelMap()[300, 30]
+                assertEquals(restHeaderBg, midHeaderBg, "Map plate background must NOT flash mid-hover in $mode")
+                val settledHoverImg = renderNext(12)
+                val settledHeaderBg = settledHoverImg.toComposeImageBitmap().toPixelMap()[300, 30]
+                assertEquals(restHeaderBg, settledHeaderBg, "Map plate background must NOT change color on hover in $mode")
+                assertEquals(restTops, stopTops(), "Hovering map canvas must NOT shift any timeline row in $mode")
+                assertFalse("Modifier" in visibleTexts(), "Hovering map canvas must NOT pop quick actions on active step in $mode")
+
+                // Hover each stop one by one: quick actions MUST appear cleanly with EXACT 0.0f layout shift
+                for (name in listOf("Paris", "Lisbonne", "Sintra", "Cascais")) {
+                    val pos = scene.semanticsOwners.firstNotNullOf { nodeCenter(it.unmergedRootSemanticsNode, name) }
+                    scene.sendPointerEvent(PointerEventType.Move, pos, type = PointerType.Mouse)
+                    val hoveredImg = renderNext(4)
+                    assertEquals(restTops, stopTops(), "Hovering '$name' caused vertical layout shift in $mode! rest=$restTops now=${stopTops()}")
+                    assertTrue("Modifier" in visibleTexts(), "Hovering '$name' should reveal overlaid quick actions in $mode")
+                    if (previewDir != null && name == "Paris") {
+                        val png = hoveredImg.encodeToData(EncodedImageFormat.PNG)?.bytes
+                        if (png != null) File(previewDir, "real-hover-${mode.token}.png").writeBytes(png)
+                    }
+                }
+            } finally {
+                scene.close()
+            }
         }
     }
 }
