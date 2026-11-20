@@ -31,7 +31,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isAltPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
@@ -50,6 +56,8 @@ import com.melanoxy.noteelus.notee.haversineDistanceKm
 import com.melanoxy.noteelus.notee.normalizeNoteeMapView
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -71,10 +79,12 @@ private const val DEG = PI / 180.0
 
 @Stable
 internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
-    // 3D orthographic globe camera
+    // 3D orthographic globe camera (rotation + Z depth zoom + X/Y canvas offset)
     val yaw = Animatable(if (initialView != null) normDeg(-initialView.lon) else -20f)
     val pitch = Animatable(if (initialView != null) initialView.lat.coerceIn(-72f, 72f) else 24f)
-    val zoom3d = Animatable(if (initialView != null) initialView.zoom.coerceIn(0.76f, 5.5f) else 1.04f)
+    val zoom3d = Animatable(if (initialView != null) initialView.zoom.coerceIn(0.50f, 6.5f) else 1.04f)
+    val panX = Animatable(initialView?.panX?.coerceIn(-0.85f, 0.85f) ?: 0f)
+    val panY = Animatable(initialView?.panY?.coerceIn(-0.85f, 0.85f) ?: 0f)
 
     // 2D Mercator Blueprint camera
     val lon2d = Animatable(if (initialView != null) normDeg(initialView.lon) else 10f)
@@ -85,6 +95,7 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
     var initialized by mutableStateOf(initialView != null)
     // Tracks the last view persisted by this widget so the fence-echo doesn't snap-jitter an active drag
     var lastWrittenView: NoteeMapView? = initialView
+    private var scrollCommitJob: Job? = null
 
     fun currentView(is3d: Boolean): NoteeMapView = if (is3d) {
         normalizeNoteeMapView(
@@ -92,6 +103,8 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
                 lat = pitch.value,
                 lon = normDeg(-yaw.value),
                 zoom = zoom3d.value,
+                panX = panX.value,
+                panY = panY.value,
             ),
         )
     } else {
@@ -107,7 +120,9 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
     suspend fun applySavedView(view: NoteeMapView) {
         yaw.snapTo(normDeg(-view.lon))
         pitch.snapTo(view.lat.coerceIn(-72f, 72f))
-        zoom3d.snapTo(view.zoom.coerceIn(0.76f, 5.5f))
+        zoom3d.snapTo(view.zoom.coerceIn(0.50f, 6.5f))
+        panX.snapTo(view.panX.coerceIn(-0.85f, 0.85f))
+        panY.snapTo(view.panY.coerceIn(-0.85f, 0.85f))
         lon2d.snapTo(normDeg(view.lon))
         lat2d.snapTo(view.lat.coerceIn(-68f, 68f))
         zoom2d.snapTo(view.zoom.coerceIn(1.0f, 14.0f))
@@ -176,6 +191,8 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
             yaw.snapTo(targetYaw)
             pitch.snapTo(targetPitch)
             zoom3d.snapTo(1.04f)
+            panX.snapTo(0f)
+            panY.snapTo(0f)
             lon2d.snapTo(targetLon2d)
             lat2d.snapTo(targetLat2d)
             zoom2d.snapTo(targetZ2d)
@@ -189,6 +206,8 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
                 }
                 launch { pitch.animateTo(targetPitch, spec) }
                 launch { zoom3d.animateTo(1.04f, spec) }
+                launch { panX.animateTo(0f, spec) }
+                launch { panY.animateTo(0f, spec) }
                 launch { lon2d.animateTo(targetLon2d, spec) }
                 launch { lat2d.animateTo(targetLat2d, spec) }
                 launch { zoom2d.animateTo(targetZ2d, spec) }
@@ -210,7 +229,13 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
                 val targetPitch = (stop.lat.toFloat() * 0.85f).coerceIn(-55f, 55f)
                 onCommitView(
                     normalizeNoteeMapView(
-                        NoteeMapView(lat = targetPitch, lon = normDeg(-targetYaw), zoom = zoom3d.value),
+                        NoteeMapView(
+                            lat = targetPitch,
+                            lon = normDeg(-targetYaw),
+                            zoom = zoom3d.value,
+                            panX = panX.value,
+                            panY = panY.value,
+                        ),
                     ),
                 )
                 launch {
@@ -241,10 +266,16 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
         scope.launch {
             val spec = tween<Float>(240, easing = FastOutSlowInEasing)
             if (is3d) {
-                val targetZoom = (zoom3d.value * factor).coerceIn(0.76f, 5.5f)
+                val targetZoom = (zoom3d.value * factor).coerceIn(0.50f, 6.5f)
                 onCommitView(
                     normalizeNoteeMapView(
-                        NoteeMapView(lat = pitch.value, lon = normDeg(-yaw.value), zoom = targetZoom),
+                        NoteeMapView(
+                            lat = pitch.value,
+                            lon = normDeg(-yaw.value),
+                            zoom = targetZoom,
+                            panX = panX.value,
+                            panY = panY.value,
+                        ),
                     ),
                 )
                 zoom3d.animateTo(targetZoom, spec)
@@ -257,6 +288,26 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
                 )
                 zoom2d.animateTo(targetZoom, spec)
             }
+        }
+    }
+
+    fun zoomInstant(
+        scope: CoroutineScope,
+        factor: Float,
+        is3d: Boolean,
+        onCommitView: (NoteeMapView?) -> Unit = {},
+    ) {
+        scope.launch {
+            if (is3d) {
+                zoom3d.snapTo((zoom3d.value * factor).coerceIn(0.50f, 6.5f))
+            } else {
+                zoom2d.snapTo((zoom2d.value * factor).coerceIn(1.0f, 14.0f))
+            }
+        }
+        scrollCommitJob?.cancel()
+        scrollCommitJob = scope.launch {
+            delay(320)
+            onCommitView(currentView(is3d))
         }
     }
 
@@ -297,6 +348,7 @@ internal fun NoteeMapCanvas(
     showShadow: Boolean = true,
     cardVisible: Boolean,
     placingMode: Boolean,
+    panMode3d: Boolean = false,
     interactive: Boolean,
     palette: NoteeMapPalette,
     camera: NoteeMapCameraState,
@@ -319,9 +371,11 @@ internal fun NoteeMapCanvas(
     val latestStops by rememberUpdatedState(stops)
     val latestIs3d by rememberUpdatedState(is3d)
     val latestPlacing by rememberUpdatedState(placingMode)
+    val latestPanMode3d by rememberUpdatedState(panMode3d)
     val latestOnSelect by rememberUpdatedState(onSelectStop)
     val latestOnPlace by rememberUpdatedState(onPlaceAt)
     val latestOnCommitView by rememberUpdatedState(onCommitView)
+    var altDragActive by remember { mutableStateOf(false) }
 
     // Initial auto-fit once atlas / stops appear (skipped when a saved view= is present)
     LaunchedEffect(stops.size, stops.firstOrNull()?.lat, stops.lastOrNull()?.lon) {
@@ -335,14 +389,67 @@ internal fun NoteeMapCanvas(
     } else {
         Modifier
             .pointerHoverIcon(if (placingMode) PointerIcon.Crosshair else PointerIcon.Hand)
+            // Option/Alt + Drag or Middle-button Drag translates the 3D globe in X/Y;
+            // Cmd/Ctrl + Scroll (incl. macOS trackpad pinch) smoothly zooms in Z without trapping page scroll.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    var middlePrev: Offset? = null
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val first = event.changes.firstOrNull() ?: continue
+                        when (event.type) {
+                            PointerEventType.Press -> {
+                                altDragActive = event.keyboardModifiers.isAltPressed
+                                if (latestIs3d && event.buttons.isTertiaryPressed) {
+                                    middlePrev = first.position
+                                    first.consume()
+                                }
+                            }
+                            PointerEventType.Move -> {
+                                val prev = middlePrev
+                                if (latestIs3d && prev != null && event.buttons.isTertiaryPressed) {
+                                    val delta = first.position - prev
+                                    middlePrev = first.position
+                                    first.consume()
+                                    val w = size.width.toFloat().coerceAtLeast(1f)
+                                    val h = size.height.toFloat().coerceAtLeast(1f)
+                                    scope.launch {
+                                        camera.panX.snapTo((camera.panX.value + delta.x / w).coerceIn(-0.85f, 0.85f))
+                                        camera.panY.snapTo((camera.panY.value + delta.y / h).coerceIn(-0.85f, 0.85f))
+                                    }
+                                }
+                            }
+                            PointerEventType.Release -> {
+                                altDragActive = false
+                                if (middlePrev != null) {
+                                    middlePrev = null
+                                    scope.launch { latestOnCommitView(camera.currentView(latestIs3d)) }
+                                }
+                            }
+                            PointerEventType.Scroll -> {
+                                if (event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed) {
+                                    val dy = first.scrollDelta.y
+                                    if (dy != 0f) {
+                                        first.consume()
+                                        val factor = (1f - dy * 0.14f).coerceIn(0.72f, 1.38f)
+                                        camera.zoomInstant(scope, factor, latestIs3d, latestOnCommitView)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures { tap ->
                     val w = size.width.toFloat()
                     val h = size.height.toFloat()
+                    val cx3d = w * (0.5f + camera.panX.value)
+                    val cy3d = h * (0.5f + camera.panY.value)
                     if (latestPlacing) {
                         val coord = if (latestIs3d) {
                             val r = min(w, h) * 0.415f * camera.zoom3d.value
-                            unproject3D(tap.x, tap.y, w * 0.5f, h * 0.5f, r, camera.yaw.value, camera.pitch.value)
+                            unproject3D(tap.x, tap.y, cx3d, cy3d, r, camera.yaw.value, camera.pitch.value)
                         } else {
                             unproject2D(tap.x, tap.y, w, h, camera.lon2d.value, camera.lat2d.value, camera.zoom2d.value)
                         }
@@ -360,7 +467,7 @@ internal fun NoteeMapCanvas(
                             val p = project3D(s.lat.toFloat(), s.lon.toFloat(), camera.yaw.value, camera.pitch.value)
                             if (p.z <= 0.04f) return@forEachIndexed
                             val r = min(w, h) * 0.415f * camera.zoom3d.value
-                            Offset(w * 0.5f + p.x * r, h * 0.5f - p.y * r)
+                            Offset(cx3d + p.x * r, cy3d - p.y * r)
                         } else {
                             project2D(s.lat.toFloat(), s.lon.toFloat(), w, h, camera.lon2d.value, camera.lat2d.value, camera.zoom2d.value)
                         }
@@ -381,14 +488,22 @@ internal fun NoteeMapCanvas(
                         scope.launch {
                             camera.yaw.stop()
                             camera.pitch.stop()
+                            camera.panX.stop()
+                            camera.panY.stop()
                             camera.lon2d.stop()
                             camera.lat2d.stop()
                         }
                     },
                     onDrag = { change, drag ->
                         change.consume()
+                        val doPan3d = latestIs3d && (latestPanMode3d || altDragActive)
                         scope.launch {
-                            if (latestIs3d) {
+                            if (doPan3d) {
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val h = size.height.toFloat().coerceAtLeast(1f)
+                                camera.panX.snapTo((camera.panX.value + drag.x / w).coerceIn(-0.85f, 0.85f))
+                                camera.panY.snapTo((camera.panY.value + drag.y / h).coerceIn(-0.85f, 0.85f))
+                            } else if (latestIs3d) {
                                 val sens = 0.28f / camera.zoom3d.value
                                 camera.yaw.snapTo(normDeg(camera.yaw.value + drag.x * sens))
                                 camera.pitch.snapTo((camera.pitch.value + drag.y * sens * 0.8f).coerceIn(-72f, 72f))
@@ -434,6 +549,8 @@ internal fun NoteeMapCanvas(
                 yaw = camera.yaw.value,
                 pitch = camera.pitch.value,
                 zoom = camera.zoom3d.value,
+                panX = camera.panX.value,
+                panY = camera.panY.value,
                 palette = palette,
                 textMeasurer = textMeasurer,
                 monoFont = monoFont,
@@ -477,12 +594,14 @@ private fun DrawScope.drawGlobe3D(
     yaw: Float,
     pitch: Float,
     zoom: Float,
+    panX: Float = 0f,
+    panY: Float = 0f,
     palette: NoteeMapPalette,
     textMeasurer: TextMeasurer,
     monoFont: androidx.compose.ui.text.font.FontFamily,
 ) {
-    val cx = size.width * 0.5f
-    val cy = size.height * 0.5f
+    val cx = size.width * (0.5f + panX)
+    val cy = size.height * (0.5f + panY)
     val radius = min(size.width, size.height) * 0.415f * zoom
     val center = Offset(cx, cy)
 

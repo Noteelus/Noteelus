@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -103,6 +105,7 @@ import noteelus.composeapp.generated.resources.composition_map_custom_point
 import noteelus.composeapp.generated.resources.composition_map_fullscreen
 import noteelus.composeapp.generated.resources.composition_map_mode_2d
 import noteelus.composeapp.generated.resources.composition_map_mode_3d
+import noteelus.composeapp.generated.resources.composition_map_move_globe
 import noteelus.composeapp.generated.resources.composition_map_place_banner
 import noteelus.composeapp.generated.resources.composition_map_recenter
 import noteelus.composeapp.generated.resources.composition_map_settings
@@ -347,6 +350,7 @@ private fun NoteeMapSurface(
     var addOpen by remember { mutableStateOf(false) }
     var countriesOpen by remember { mutableStateOf(false) }
     var placingMode by remember { mutableStateOf(false) }
+    var panMode3d by remember(is3d) { mutableStateOf(false) }
     var isMouseHovered by remember { mutableStateOf(false) }
     var touchControlsVisible by remember { mutableStateOf(false) }
     val customPointLabel = stringResource(Res.string.composition_map_custom_point)
@@ -506,6 +510,7 @@ private fun NoteeMapSurface(
                     showShadow = uiState.showShadow,
                     cardVisible = cardOpen && activeIndex in uiState.steps.indices,
                     placingMode = placingMode,
+                    panMode3d = panMode3d && is3d && !placingMode,
                     interactive = !forPdf,
                     palette = palette,
                     camera = camera,
@@ -619,7 +624,7 @@ private fun NoteeMapSurface(
                                 .alpha(chromeAlpha),
                         )
 
-                        // Bottom-left discreet horizontal zoom & recenter strip (hover-only)
+                        // Bottom-left discreet horizontal pan (3D), zoom (Z) & recenter strip (hover-only)
                         val zoomShape = RoundedCornerShape(7.dp)
                         Row(
                             modifier = Modifier
@@ -632,6 +637,19 @@ private fun NoteeMapSurface(
                                 .border(0.65.dp, palette.border, zoomShape),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            if (is3d) {
+                                val moveDesc = stringResource(Res.string.composition_map_move_globe)
+                                MoveGlobeMiniBtn(
+                                    active = panMode3d,
+                                    a11yLabel = moveDesc,
+                                    palette = palette,
+                                    onClick = {
+                                        placingMode = false
+                                        panMode3d = !panMode3d
+                                    },
+                                )
+                                VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
+                            }
                             val zoomInDesc = stringResource(Res.string.composition_map_zoom_in)
                             ZoomMiniBtn("+", zoomInDesc, palette) { camera.zoomBy(scope, 1.38f, is3d, onCommitView) }
                             VerticalDivider(Modifier.height(16.dp), thickness = 0.5.dp, color = palette.border)
@@ -643,6 +661,7 @@ private fun NoteeMapSurface(
                                 modifier = Modifier
                                     .size(width = 26.dp, height = 24.dp)
                                     .clickable(role = Role.Button) {
+                                        panMode3d = false
                                         camera.recenterOrWorld(scope, stops, activeIndex.coerceAtLeast(0), cardOpen, is3d, onCommitView)
                                     }
                                     .pointerHoverIcon(PointerIcon.Hand)
@@ -1015,6 +1034,50 @@ private fun MicroBarIconBtn(
         contentAlignment = Alignment.Center,
     ) {
         content()
+    }
+}
+
+@Composable
+private fun MoveGlobeMiniBtn(
+    active: Boolean,
+    a11yLabel: String,
+    palette: NoteeMapPalette,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(width = 26.dp, height = 24.dp)
+            .background(if (active) palette.accent.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .semantics {
+                contentDescription = a11yLabel
+                selected = active
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val tint = if (active) palette.accent else palette.textMuted
+        Canvas(modifier = Modifier.size(12.dp)) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.5f
+            val sw = 1.25.dp.toPx()
+            val head = 2.2.dp.toPx()
+            val pad = 1.dp.toPx()
+            // Horizontal & vertical cross axes
+            drawLine(tint, Offset(pad, cy), Offset(w - pad, cy), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(cx, pad), Offset(cx, h - pad), sw, cap = StrokeCap.Round)
+            // 4 crisp arrowheads
+            drawLine(tint, Offset(cx - head, pad + head), Offset(cx, pad), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(cx + head, pad + head), Offset(cx, pad), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(cx - head, h - pad - head), Offset(cx, h - pad), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(cx + head, h - pad - head), Offset(cx, h - pad), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(pad + head, cy - head), Offset(pad, cy), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(pad + head, cy + head), Offset(pad, cy), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(w - pad - head, cy - head), Offset(w - pad, cy), sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(w - pad - head, cy + head), Offset(w - pad, cy), sw, cap = StrokeCap.Round)
+        }
     }
 }
 
