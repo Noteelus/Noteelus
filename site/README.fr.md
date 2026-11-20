@@ -1,86 +1,103 @@
-<p align="center">
-  <a href="https://noteelus.github.io/?lang=fr"><img src="assets/readme-hero.jpg" width="960" alt="Noteelus — Écrivez en texte brut, voyez-le prendre vie. Vue scindée avec Espaces, éditeur Markdown, formules, graphiques et conteneur chiffré."></a>
-</p>
+<h1>
+  <img src="assets/icon-64.png" width="32" height="32" align="absmiddle" alt="Icône Noteelus">&nbsp;
+  Noteelus
+</h1>
 
-<p align="center">
-  <a href="https://noteelus.github.io/download/?lang=fr"><b>Télécharger pour Mac, Windows &amp; Android</b></a> ·
-  <a href="https://github.com/noteelus/noteelus.github.io/releases/latest"><b>GitHub Releases</b></a><br>
-  <sub>Gratuit, local-first, sans compte ni traceur. <a href="https://noteelus.github.io/?lang=fr">noteelus.github.io</a> · <a href="README.md">English</a></sub>
-</p>
+**Le texte brut qui calcule, cartographie &amp; scelle.**  
+Un carnet Markdown *local-first* en Kotlin Multiplatform pour **macOS**, **Windows** et **Android** (iPhone &amp; iPad à suivre).
 
-<p align="center">
-  Des notes Markdown en texte brut enrichies de formules dynamiques, graphiques, cartes de voyage 3D/2D hors-ligne et coffres chiffrés côté client — conçu en Kotlin Multiplatform pour macOS, Windows, Android (et bientôt iOS).
-</p>
+[Site web](https://noteelus.github.io/?lang=fr) · [Télécharger la bêta](https://noteelus.github.io/download/?lang=fr) · [Notes de version](https://noteelus.github.io/release-notes/?lang=fr) · [English](README.md)
+
+![Espace de travail Noteelus en vue scindée avec Espaces, éditeur Markdown, formules et graphique](assets/readme-hero.jpg)
 
 ---
 
-## Pourquoi Noteelus
+## Cinq principes clés
 
-Je voulais un espace rapide et apaisé pour tout ce que j'écris — carnets de voyage avec de vraies cartes, budgets avec formules automatiques, suivis de projet et notes sensibles — sans payer d'abonnement mensuel ni confier mes écrits à un serveur tiers.
+1. **Texte brut, zéro enfermement** — Des notes Markdown lisibles partout avec formules en direct (`::var`, `=sum(...)`), sections pliables et cases interactives.
+2. **Cartographie de voyage hors-ligne** — Globes 3D en trame de points (`map-3d`) et cartes Blueprint 2D (`map-2d`) propulsés par Natural Earth et 7 467 lieux embarqués.
+3. **Espaces à la Arc** — Séparez *Personnel*, *Travail* et *Voyages* avec arborescences dédiées, accents et comptes Google Drive distincts en option.
+4. **Conteneurs chiffrés côté client** — Verrouillez vos dossiers sensibles avec mot de passe dédié et clé de secours affichée une seule fois.
+5. **Local-first par défaut** — Sans compte Noteelus, sans serveur Noteelus, sans télémétrie, avec sauvegardes ZIP locales et exports PDF/PNG/Markdown.
 
-Trop d'outils imposent un choix entre des plugins fragiles, l'enfermement cloud ou une application mobile au rabais. Noteelus repose sur un cœur unique Kotlin Multiplatform : syntaxe Markdown claire sur votre appareil, rendu instantané côte à côte, et synchronisation optionnelle directement via votre propre Google Drive.
+---
 
-## En images
+## 10 lignes de Markdown Noteelus
 
-<p align="center">
-  <img src="assets/gifs/spaces.gif" width="960" alt="Changement entre les Espaces Personnel, Travail et Voyages dans Noteelus — mise à jour de l'arborescence, de l'accent et de la note ouverte.">
-</p>
+Tapez du Markdown simple à gauche ; Noteelus évalue les champs, colonnes calculées et graphiques en temps réel à droite :
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="assets/gifs/split-live.gif" alt="Vue scindée en direct : édition Markdown avec recalcul immédiat des tableaux, formules et graphiques"><br>
-      <b>Vue scindée en direct, formules &amp; graphiques.</b> Tapez le Markdown à gauche : les tableaux calculent, les champs <code>::var</code> réagissent et les graphiques se redessinent à droite.
-    </td>
-    <td width="50%">
-      <img src="assets/gifs/maps.gif" alt="Globe 3D en points et carte architecturale Blueprint 2D générés hors-ligne dans une note"><br>
-      <b>Cartes de voyage 3D &amp; 2D hors-ligne.</b> Tracez vos étapes sur un globe 3D ou une carte Blueprint 2D grâce aux côtes Natural Earth et 7 467 lieux embarqués.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="assets/comp-vault.jpg" alt="Thème sombre Graphite avec conteneur chiffré verrouillé et boîte de déverrouillage"><br>
-      <b>Conteneurs chiffrés.</b> Verrouillez un conteneur avec son mot de passe et sa clé de secours unique : titres, textes et pièces jointes restent chiffrés localement et sur Drive.
-    </td>
-    <td width="50%">
-      <img src="assets/comp-files-gallery.jpg" alt="Galerie unifiée des fichiers regroupant images, GIF, vidéos, sons et PDF avec filtres"><br>
-      <b>Galerie unifiée des fichiers.</b> Images, GIF, vidéos, sons et PDF rassemblés au même endroit — filtrez par type et réutilisez sans dupliquer.
-    </td>
-  </tr>
-</table>
+```markdown
+# Budget de novembre
 
-<p align="center"><sub>Pour voir les vidéos fluides et les captures haute définition : <a href="https://noteelus.github.io/?lang=fr">noteelus.github.io</a>.</sub></p>
+::var[Budget mensuel (€)]{budget=2200}
 
-## Fonctionnalités
+Table: Dépenses
+| Poste | Prévu | Dépensé | Écart |
+|:------|------:|--------:|------:|
+| Loyer | 1150 | 1150 | =prévu - dépensé |
+| Courses | 420 | 378 | =prévu - dépensé |
+| Loisirs | 120 | 165 {bg=red} | =prévu - dépensé |
+| **Total** | =sum(dépenses.prévu) | =sum(dépenses.dépensé) | =sum(dépenses.écart) |
 
-| Fonction | Détails |
-|---|---|
-| **Espaces (Spaces)** | Séparez **Personnel**, **Travail** et **Voyages** avec chacun son arborescence, sa couleur d'accent et son compte Google Drive optionnel. |
-| **Markdown programmable** | Markdown standard + champs `::var`, formules de tableau (`=sum(...)`, `=prévu - dépensé`), pastilles colorées (`{bg=red}`) et variables inter-notes. |
-| **Graphiques intégrés** | Blocs ` ```graph `, ` ```graph-bar ` et ` ```graph-pie ` branchés sur vos tableaux, recalculés à la frappe. |
-| **Cartes 3D & 2D hors-ligne** | Globe 3D en trame de points/filaire (`map-3d`) et carte Blueprint 2D (`map-2d`), lecture EXIF GPS des photos et planche imprimable. |
-| **Conteneurs chiffrés** | Chiffrement authentifié côté client par conteneur avec mot de passe dédié et clé de secours affichée une seule fois. |
-| **Galerie unifiée des fichiers** | Joignez photos, GIF, vidéos, mémos vocaux et PDF ; retrouvez dans quelles notes ils apparaissent et réutilisez-les sans copie. |
-| **Édition directe** | Déplacez les blocs à la poignée, cochez les cases, pliez les sections et modifiez les cellules directement dans le panneau rendu. |
-| **Exports & Sauvegardes** | Export **`.md`**, **`.png`**, **`.pdf`**, archives **`.zip`** de dossiers ou d'Espaces, et sauvegarde locale quotidienne automatique. |
-| **Quatre thèmes** | Mode **Clair** + trois palettes sombres calibrées (**Graphite**, **Ink**, **Moka**) et cinq accents. |
-| **Bilingue** | Interface complète en **Français** et **English**, bascule instantanée dans les Réglages. |
+Reste : **$reste €** ::var-hide{reste=${budget - sum(dépenses.dépensé)}}
+```
 
-## Vie privée & connexions réseau
+![Vue scindée Noteelus recalculant tableau et graphique à la frappe](assets/gifs/split-live.gif)
 
-Noteelus n'a **ni compte Noteelus, ni serveur Noteelus, ni traceur, ni télémétrie**. Tout fonctionne 100 % hors-ligne par défaut.
+---
 
-| Connexion | Quand ? | Rôle |
-|---|---|---|
-| **Aucune** | Usage hors-ligne normal | Notes, formules, graphiques, cartes, exports et coffres chiffrés tournent intégralement sur votre appareil. |
-| **Google Drive (`drive.file`)** | Uniquement si vous connectez Google dans *Réglages → Google Drive* | Synchronise uniquement le dossier `Noteelus` créé par l'app. Les conteneurs chiffrés partent scellés de votre appareil. |
-| **Photon (OpenStreetMap)** | Uniquement lors d'une recherche manuelle en ligne dans une carte | Résout un lieu absent des 7 467 villes embarquées. |
-| **Blocs `::api` personnels** | Uniquement si vous écrivez un appel d'API dans une note | Interroge l'URL que vous avez choisie depuis votre appareil. |
+## Cartes de voyage 3D &amp; 2D hors-ligne
 
-Liens légaux : [Politique de confidentialité](https://noteelus.github.io/privacy.html) · [Conditions d'utilisation](https://noteelus.github.io/terms.html)
+Intégrez ` ```map-3d ` ou ` ```map-2d ` dans n'importe quelle note. Les photos importées extraient coordonnées GPS et dates EXIF en local, et le cadrage choisi est conservé dans l'en-tête (`view=lat,lon,zoom`).
 
-## Signaler un bug
+![Passage du globe 3D clair à la carte Blueprint 2D en mode Ink sombre](assets/gifs/maps.gif)
 
-- [Ouvrir une issue GitHub](https://github.com/noteelus/noteelus.github.io/issues)
+---
+
+## Espaces &amp; Galerie unifiée
+
+Passez instantanément entre **Personnel**, **Travail** et **Voyages**, et retrouvez images, GIF, vidéos, mémos vocaux et PDF au même endroit sans dupliquer vos fichiers.
+
+![Changement entre les Espaces Personnel, Travail et Voyages dans Noteelus](assets/gifs/spaces.gif)
+
+![Galerie unifiée des fichiers avec filtres par type et liens vers les notes](assets/comp-files-gallery.jpg)
+
+---
+
+## Coffres chiffrés &amp; Quatre thèmes
+
+Scellez un conteneur avec son propre mot de passe et sa clé de secours unique : titres, notes et fichiers restent chiffrés localement et sur Drive. Choisissez entre **Clair**, **Graphite**, **Ink** et **Moka**.
+
+![Conteneur chiffré verrouillé et boîte de déverrouillage dans Noteelus](assets/comp-vault.jpg)
+
+![Noteelus dans les thèmes Clair, Graphite, Ink et Moka](assets/comp-themes.jpg)
+
+---
+
+## Plateformes prises en charge
+
+| Plateforme | Paquet | Statut bêta | Premier lancement |
+|---|---|---|---|
+| **macOS** (Apple Silicon) | `.pkg` | Disponible | Si Gatekeeper alerte : **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**. |
+| **Windows 10 / 11** (64 bits) | `.exe` | Disponible | Si SmartScreen apparaît : **Informations complémentaires → Exécuter quand même**. |
+| **Android 8+** | `.apk` | Disponible | Depuis les Releases ou depuis l'app bureau (*Réglages → Installer sur mon téléphone*). |
+| **iOS / iPadOS** | App Store / TestFlight | En cours | Partage le même cœur Kotlin Multiplatform. |
+
+---
+
+## Réseau &amp; Confidentialité {#privacy}
+
+Noteelus ne contient **ni traceur, ni télémétrie, ni serveur Noteelus** :
+
+- **100 % hors-ligne par défaut** : notes, formules, cartes, exports et conteneurs chiffrés tournent localement.
+- **Synchro Google Drive optionnelle** : utilise uniquement le scope limité `drive.file` sur le seul dossier `Noteelus` créé par l'app. Les conteneurs scellés partent déjà chiffrés.
+- **Recherche en ligne / blocs `::api`** : uniquement sur action explicite dans une note.
+
+Voir la [Politique de confidentialité](https://noteelus.github.io/privacy.html), les [Conditions d'utilisation](https://noteelus.github.io/terms.html) et les [Licences open-source](THIRD_PARTY_NOTICES.md).
+
+---
+
+## Contact &amp; Bugs
+
+- [Ouvrir une issue GitHub](https://github.com/Noteelus/noteelus.github.io/issues)
 - Email : [noteelus-support@googlegroups.com](mailto:noteelus-support@googlegroups.com)
-- Licences open-source : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

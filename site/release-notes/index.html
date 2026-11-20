@@ -4,54 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Noteelus Release Notes</title>
-<meta name="description" content="What is new in each version of Noteelus for macOS, Windows and Android.">
+<meta name="description" content="Milestone changelog for Noteelus across macOS, Windows and Android.">
 <link rel="canonical" href="https://noteelus.github.io/release-notes/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png">
 <link rel="apple-touch-icon" href="/assets/icon-256.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Noteelus Release Notes">
-<meta property="og:description" content="Every milestone shipped in Noteelus for macOS, Windows and Android.">
+<meta property="og:description" content="Milestone changelog for Noteelus across macOS, Windows and Android.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png">
-<meta property="og:url" content="https://noteelus.github.io/release-notes/">
-<link rel="stylesheet" href="/assets/site.css?v=1">
+<link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body>
-<header class="bar">
-  <a class="bar-home" href="/" aria-label="Noteelus home">
-    <img src="/assets/icon-64.png" width="28" height="28" alt="">
-    <span class="wm" role="img" aria-label="Noteelus"></span>
-  </a>
-  <span class="bar-end">
-    <span class="lang-switch" role="group" aria-label="Language">
-      <button type="button" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
-    </span>
-    <a class="gh" href="https://github.com/noteelus/noteelus.github.io" aria-label="Noteelus on GitHub" title="Noteelus on GitHub">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand-lockup" href="/">
+      <img src="/assets/icon-64.png" width="28" height="28" alt="">
+      <span>Noteelus</span>
     </a>
-    <a class="button small" href="/download/" data-i18n="nav.download">Download</a>
-  </span>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="/#ch-syntax" data-i18n="nav.syntax">Syntax</a>
+      <a href="/#ch-maps" data-i18n="nav.maps">Maps</a>
+      <a href="/#ch-spaces" data-i18n="nav.spaces">Spaces</a>
+      <a href="/release-notes/" aria-current="page" data-i18n="nav.releases">Releases</a>
+    </nav>
+    <div class="nav-tools">
+      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" title="Toggle Dark Ink / Light Paper">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+        <span data-theme-label>Dark</span>
+      </button>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+      </div>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
 </header>
-<main class="log">
-  <h1 data-i18n="rn.title">Release Notes</h1>
-  <p class="lede" data-i18n="rn.lede">Every milestone shipped in Noteelus — new features, refinements and fixes.</p>
-  <article class="rel" id="v1.0.43"><header><h2><a href="#v1.0.43">1.0.43</a></h2><time datetime="2026-11-20">November 20, 2026</time></header><div class="notes"><p class="summary">Offline journey maps gain persistent camera positions and cut-paper shadows, plus crisp editor spacing and demo itineraries.</p><h3>New</h3><ul><li><strong>Map camera persistence</strong>: Your zoom level and framing inside <code>map-3d</code> and <code>map-2d</code> blocks are now remembered directly in the note header (<code>view=...</code>), keeping exports and reopening faithful.</li><li><strong>Cut-paper 2D map relief</strong>: Visited countries in the 2D Blueprint view now cast a crisp optional cut-paper shadow (<code>shadow=on|off</code>).</li><li><strong>Independent line spacing</strong>: Set separate line spacing for the raw Markdown editor and the Pretty reading pane in Settings.</li><li><strong>3D &amp; 2D travel map widget</strong>: Draw interactive globes (<code>map-3d</code>) and architectural blueprints (<code>map-2d</code>) 100% offline using embedded Natural Earth coastlines and 7,467 built-in cities, with EXIF GPS photo parsing.</li></ul></div></article>
-  <article class="rel" id="v1.0.35"><header><h2><a href="#v1.0.35">1.0.35</a></h2><time datetime="2026-11-18">November 18, 2026</time></header><div class="notes"><p class="summary">Arc-style Spaces, multi-account Google Drive sync, and unified Google Drive settings.</p><h3>New</h3><ul><li><strong>Spaces</strong>: Group containers and folders into dedicated Spaces (Personal, Work, Travel), each with its own accent color, Space header banner, and swipe/rail switcher.</li><li><strong>Multi-account Google Drive sync</strong>: Bind distinct Google accounts to individual Spaces and export whole Spaces or folders as <code>.zip</code> archives.</li><li><strong>Unified Drive card</strong>: Cleaner Google Drive status, frameless quota bar, and quick account switcher in Settings.</li><li><strong>Whole-note selection</strong>: <code>Cmd/Ctrl+A</code> and <code>Shift+Click</code> selection across blocks in Pretty view and Editor.</li></ul></div></article>
-  <article class="rel" id="v1.0.22"><header><h2><a href="#v1.0.22">1.0.22</a></h2><time datetime="2026-11-15">November 15, 2026</time></header><div class="notes"><p class="summary">Encrypted containers, unified Files gallery, and four calibrated themes.</p><h3>New</h3><ul><li><strong>Encrypted Vault Containers</strong>: Seal any container client-side with its own password and one-time recovery key. Titles, contents, and attachments stay encrypted locally and on Google Drive.</li><li><strong>Unified Files Gallery</strong>: Browse every picture, GIF, video, audio clip, and PDF across your notes in one filterable grid and reuse attachments without duplicating files.</li><li><strong>Light &amp; Three Dark Themes</strong>: Choose Light or three dark palettes — Graphite, Ink, and Moka — plus five Space accent colors.</li><li><strong>Programmable Markdown &amp; Charts</strong>: Live <code>::var</code> fields, table formulas (<code>=sum(...)</code>, <code>=planned - spent</code>), cross-note values, and embedded <code>graph</code>, <code>graph-bar</code>, and <code>graph-pie</code> charts.</li></ul></div></article>
+
+<main class="wrap">
+  <section class="page-head">
+    <span class="mono" style="font-size:12px;color:var(--coral);font-weight:600">CHANGELOG</span>
+    <h1 data-i18n="rn.h1">Release Notes</h1>
+    <p data-i18n="rn.sub">Milestone history of Noteelus across desktop and mobile.</p>
+    <nav class="jump-pills" aria-label="Versions"><a href="#v1.0.43">v1.0.43</a> <a href="#v1.0.35">v1.0.35</a> <a href="#v1.0.22">v1.0.22</a></nav>
+  </section>
+
+  <section class="timeline">
+    <article class="rel-item" id="v1.0.43"><div class="rel-item-head"><h2><a href="#v1.0.43">v1.0.43</a></h2><time datetime="2026-11-20">Nov 20, 2026</time></div><p class="summary">Offline journey maps gain persistent camera positions and cut-paper shadows, plus crisp editor spacing and demo itineraries.</p><h3>New</h3><ul><li><strong>Map camera persistence</strong>: Your zoom level and framing inside <code>map-3d</code> and <code>map-2d</code> blocks are now remembered directly in the note header (<code>view=...</code>), keeping exports and reopening faithful.</li><li><strong>Cut-paper 2D map relief</strong>: Visited countries in the 2D Blueprint view now cast a crisp optional cut-paper shadow (<code>shadow=on|off</code>).</li><li><strong>Independent line spacing</strong>: Set separate line spacing for the raw Markdown editor and the Pretty reading pane in Settings.</li><li><strong>3D &amp; 2D travel map widget</strong>: Draw interactive globes (<code>map-3d</code>) and architectural blueprints (<code>map-2d</code>) 100% offline using embedded Natural Earth coastlines and 7,467 built-in cities, with EXIF GPS photo parsing.</li></ul></article>
+    <article class="rel-item" id="v1.0.35"><div class="rel-item-head"><h2><a href="#v1.0.35">v1.0.35</a></h2><time datetime="2026-11-18">Nov 18, 2026</time></div><p class="summary">Arc-style Spaces, multi-account Google Drive sync, and unified Google Drive settings.</p><h3>New</h3><ul><li><strong>Spaces</strong>: Group containers and folders into dedicated Spaces (Personal, Work, Travel), each with its own accent color, Space header banner, and swipe/rail switcher.</li><li><strong>Multi-account Google Drive sync</strong>: Bind distinct Google accounts to individual Spaces and export whole Spaces or folders as <code>.zip</code> archives.</li><li><strong>Unified Drive card</strong>: Cleaner Google Drive status, frameless quota bar, and quick account switcher in Settings.</li><li><strong>Whole-note selection</strong>: <code>Cmd/Ctrl+A</code> and <code>Shift+Click</code> selection across blocks in Pretty view and Editor.</li></ul></article>
+    <article class="rel-item" id="v1.0.22"><div class="rel-item-head"><h2><a href="#v1.0.22">v1.0.22</a></h2><time datetime="2026-11-15">Nov 15, 2026</time></div><p class="summary">Encrypted containers, unified Files gallery, and four calibrated themes.</p><h3>New</h3><ul><li><strong>Encrypted Vault Containers</strong>: Seal any container client-side with its own password and one-time recovery key. Titles, contents, and attachments stay encrypted locally and on Google Drive.</li><li><strong>Unified Files Gallery</strong>: Browse every picture, GIF, video, audio clip, and PDF across your notes in one filterable grid and reuse attachments without duplicating files.</li><li><strong>Light &amp; Three Dark Themes</strong>: Choose Light or three dark palettes — Graphite, Ink, and Moka — plus five Space accent colors.</li><li><strong>Programmable Markdown &amp; Charts</strong>: Live <code>::var</code> fields, table formulas (<code>=sum(...)</code>, <code>=planned - spent</code>), cross-note values, and embedded <code>graph</code>, <code>graph-bar</code>, and <code>graph-pie</code> charts.</li></ul></article>
+  </section>
 </main>
-<footer class="end end-simple">
-  <nav class="foot-links">
+
+<footer class="wrap colophon">
+  <div>
+    <a class="brand-lockup" href="/">
+      <img src="/assets/icon-64.png" width="26" height="26" alt="">
+      <span>Noteelus</span>
+    </a>
+    <p class="colophon-note">Plain-text Markdown notes with live formulas, offline cartography &amp; encrypted vaults.</p>
+  </div>
+  <div>
+    <h4>Product</h4>
     <a href="/">Home</a>
     <a href="/download/" data-i18n="nav.download">Download</a>
-    <a href="https://github.com/noteelus/noteelus.github.io">GitHub</a>
-    <a href="/privacy.html" data-i18n="foot.privacy">Privacy Policy</a>
-    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
-    <a href="https://github.com/noteelus/noteelus.github.io/issues" data-i18n="foot.issue">Report a bug</a>
-  </nav>
-  <p class="fine">© 2026 Noteelus · MattAzerty</p>
+  </div>
+  <div>
+    <h4>Legal &amp; Source</h4>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="/privacy.html">Privacy Policy</a>
+    <a href="/terms.html">Terms of Use</a>
+  </div>
+  <div>
+    <h4>Support</h4>
+    <a href="https://github.com/Noteelus/noteelus.github.io/issues">Report a bug</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </div>
+  <p class="colophon-copy">© 2026 Noteelus · Independent software by MattAzerty.</p>
 </footer>
-<script src="/assets/i18n.js?v=1"></script>
-<script src="/assets/site.js?v=1"></script>
+
+<script src="/assets/i18n.js?v=2"></script>
+<script src="/assets/site.js?v=2"></script>
 </body>
 </html>
