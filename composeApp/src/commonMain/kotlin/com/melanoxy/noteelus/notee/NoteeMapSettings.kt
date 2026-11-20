@@ -59,13 +59,16 @@ data class NoteeMapSettings(
     val style: NoteeMapStyle = NoteeMapStyle.Dots,
     val color: String = "orange",
     val unit: NoteeMapUnit = NoteeMapUnit.Km,
-    val showTimeline: Boolean = true,
+    // Null when omitted in fence header: auto-picks Minimal for bare short lists and Full for rich itineraries
+    val timelineMode: NoteeMapTimelineMode? = null,
     val showRoute: Boolean = true,
     val showVisited: Boolean = true,
     val showGraticule: Boolean = true,
     val showShadow: Boolean = true,
     val view: NoteeMapView? = null,
-)
+) {
+    val showTimeline: Boolean get() = timelineMode != NoteeMapTimelineMode.Off
+}
 
 fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
     val attributes = mapSettingsOf(fenceTitle) ?: return NoteeMapSettings()
@@ -75,7 +78,7 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
     val color = attributes.valueOf("color")?.text?.trimNoteeSpaces()?.lowercase()
         ?.takeIf { it in NOTEE_MAP_COLORS } ?: "orange"
     val unit = NoteeMapUnit.fromToken(attributes.valueOf("unit")?.text)
-    val showTimeline = attributes.boolOf("timeline", default = true)
+    val timelineMode = NoteeMapTimelineMode.fromToken(attributes.valueOf("timeline")?.text)
     val showRoute = attributes.boolOf("route", default = true)
     val showVisited = attributes.boolOf("visited", default = true)
     val showGraticule = attributes.boolOf("graticule", default = true)
@@ -86,7 +89,7 @@ fun readNoteeMapSettings(fenceTitle: String): NoteeMapSettings {
         style = style,
         color = color,
         unit = unit,
-        showTimeline = showTimeline,
+        timelineMode = timelineMode,
         showRoute = showRoute,
         showVisited = showVisited,
         showGraticule = showGraticule,
@@ -146,6 +149,11 @@ fun noteeMapColorWrite(fenceBlock: String, color: String): List<NoteeEdit>? {
 fun noteeMapUnitWrite(fenceBlock: String, unit: NoteeMapUnit): List<NoteeEdit>? {
     val fence = mapFenceLineOf(fenceBlock) ?: return null
     return mapSettingWrite(fence, "unit", unit.token) { it.unit == unit }
+}
+
+fun noteeMapTimelineWrite(fenceBlock: String, mode: NoteeMapTimelineMode): List<NoteeEdit>? {
+    val fence = mapFenceLineOf(fenceBlock) ?: return null
+    return mapSettingWrite(fence, "timeline", mode.token) { it.timelineMode == mode }
 }
 
 fun noteeMapFlagWrite(fenceBlock: String, name: String, enabled: Boolean): List<NoteeEdit>? {

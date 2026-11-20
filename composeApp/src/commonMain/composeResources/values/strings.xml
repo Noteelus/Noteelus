@@ -1031,7 +1031,10 @@
     <string name="composition_map_style_wireframe">Wireframe</string>
     <string name="composition_map_unit">Unit</string>
     <string name="composition_map_color">Accent colour</string>
-    <string name="composition_map_show_timeline">Vertical timeline</string>
+    <string name="composition_map_show_timeline">Timeline</string>
+    <string name="composition_map_timeline_full">Full</string>
+    <string name="composition_map_timeline_minimal">Minimal</string>
+    <string name="composition_map_timeline_off">Off</string>
     <string name="composition_map_show_route">Connect route</string>
     <string name="composition_map_show_visited">Highlight visited countries</string>
     <string name="composition_map_show_graticule">Grid / Graticule</string>

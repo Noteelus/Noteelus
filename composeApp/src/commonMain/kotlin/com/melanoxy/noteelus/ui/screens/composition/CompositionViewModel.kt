@@ -241,6 +241,7 @@ import com.melanoxy.noteelus.notee.noteeMapKindOf
 import com.melanoxy.noteelus.notee.noteeMapKindWrite
 import com.melanoxy.noteelus.notee.noteeMapReorderStopWrite
 import com.melanoxy.noteelus.notee.noteeMapStyleWrite
+import com.melanoxy.noteelus.notee.noteeMapTimelineWrite
 import com.melanoxy.noteelus.notee.noteeMapTitleOf
 import com.melanoxy.noteelus.notee.noteeMapTitleWrite
 import com.melanoxy.noteelus.notee.noteeMapUnitWrite
@@ -255,6 +256,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.N
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.StoredMapPhoto
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.effectiveMapTimelineMode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.mapAccentColorOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
@@ -1738,6 +1740,7 @@ class CompositionViewModel(
             accentColor = accent,
             unit = settings.unit,
             showTimeline = settings.showTimeline,
+            timelineMode = settings.timelineMode,
             showRoute = settings.showRoute,
             showVisited = settings.showVisited,
             showGraticule = settings.showGraticule,
@@ -1755,6 +1758,7 @@ class CompositionViewModel(
                     colorName = settings.color,
                     unit = settings.unit,
                     showTimeline = settings.showTimeline,
+                    timelineMode = effectiveMapTimelineMode(settings.timelineMode, steps),
                     showRoute = settings.showRoute,
                     showVisited = settings.showVisited,
                     showGraticule = settings.showGraticule,
@@ -1766,6 +1770,7 @@ class CompositionViewModel(
                     onColor = calls.of1(key, "map color") { color -> write(EditKind.Step, null) { fence -> noteeMapColorWrite(fence, color) } },
                     onUnit = calls.of1(key, "map unit") { unit -> write(EditKind.Step, null) { fence -> noteeMapUnitWrite(fence, unit) } },
                     onToggleTimeline = calls.of1(key, "map timeline") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "timeline", on) } },
+                    onTimelineMode = calls.of1(key, "map timeline mode") { mode -> write(EditKind.Step, null) { fence -> noteeMapTimelineWrite(fence, mode) } },
                     onToggleRoute = calls.of1(key, "map route") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "route", on) } },
                     onToggleVisited = calls.of1(key, "map visited") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "visited", on) } },
                     onToggleGraticule = calls.of1(key, "map graticule") { on -> write(EditKind.Step, null) { fence -> noteeMapFlagWrite(fence, "graticule", on) } },

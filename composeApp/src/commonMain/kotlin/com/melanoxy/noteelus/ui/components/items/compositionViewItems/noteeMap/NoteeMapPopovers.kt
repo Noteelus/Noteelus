@@ -86,6 +86,7 @@ import com.melanoxy.noteelus.notee.NOTEE_MAP_KINDS
 import com.melanoxy.noteelus.notee.NoteeMapPhotoRef
 import com.melanoxy.noteelus.notee.NoteeMapStop
 import com.melanoxy.noteelus.notee.NoteeMapStyle
+import com.melanoxy.noteelus.notee.NoteeMapTimelineMode
 import com.melanoxy.noteelus.notee.NoteeMapUnit
 import com.melanoxy.noteelus.notee.WorldAtlas
 import com.melanoxy.noteelus.notee.haversineDistanceKm
@@ -152,6 +153,9 @@ import noteelus.composeapp.generated.resources.composition_map_source_online
 import noteelus.composeapp.generated.resources.composition_map_style_3d
 import noteelus.composeapp.generated.resources.composition_map_style_dots
 import noteelus.composeapp.generated.resources.composition_map_style_wireframe
+import noteelus.composeapp.generated.resources.composition_map_timeline_full
+import noteelus.composeapp.generated.resources.composition_map_timeline_minimal
+import noteelus.composeapp.generated.resources.composition_map_timeline_off
 import noteelus.composeapp.generated.resources.composition_map_unit
 import noteelus.composeapp.generated.resources.composition_map_visited_countries
 import org.jetbrains.compose.resources.stringResource
@@ -689,11 +693,22 @@ private fun MapSettingsContent(settings: NoteeMapSettingsUiState, onEditData: ()
 
         SettingsCard(
             {
-                SettingsSwitchRow(
-                    label = stringResource(Res.string.composition_map_show_timeline),
-                    checked = settings.showTimeline,
-                    onCheckedChange = settings.onToggleTimeline,
+                val timelineModes = listOf(
+                    NoteeMapTimelineMode.Full,
+                    NoteeMapTimelineMode.Minimal,
+                    NoteeMapTimelineMode.Off,
                 )
+                SettingsRow(label = stringResource(Res.string.composition_map_show_timeline), below = {
+                    SettingsSegmented(
+                        options = listOf(
+                            stringResource(Res.string.composition_map_timeline_full),
+                            stringResource(Res.string.composition_map_timeline_minimal),
+                            stringResource(Res.string.composition_map_timeline_off),
+                        ),
+                        selectedIndex = timelineModes.indexOf(settings.timelineMode).coerceAtLeast(0),
+                        onSelect = { idx -> settings.onTimelineMode(timelineModes[idx]) },
+                    )
+                })
             },
             {
                 SettingsSwitchRow(
