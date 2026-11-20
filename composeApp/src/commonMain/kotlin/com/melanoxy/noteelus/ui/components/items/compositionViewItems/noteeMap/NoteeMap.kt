@@ -6,9 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,8 +56,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -93,6 +94,7 @@ import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_map_add_step
@@ -345,23 +347,41 @@ private fun NoteeMapSurface(
     var addOpen by remember { mutableStateOf(false) }
     var countriesOpen by remember { mutableStateOf(false) }
     var placingMode by remember { mutableStateOf(false) }
+    var isMouseHovered by remember { mutableStateOf(false) }
     var touchControlsVisible by remember { mutableStateOf(false) }
     val customPointLabel = stringResource(Res.string.composition_map_custom_point)
 
-    val plateInteraction = remember { MutableInteractionSource() }
-    val isHovered by plateInteraction.collectIsHoveredAsState()
     val hasActiveOverlay = addOpen || isSettingsOpen || placingMode || cardOpen || countriesOpen
-    val showHoverChrome = !forPdf && (isFullscreen || isHovered || touchControlsVisible || hasActiveOverlay)
+
+    // Reset hover when a focusable popup closes so controls never stick if the cursor moved away while it was open
+    var wasOverlayOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(hasActiveOverlay) {
+        if (wasOverlayOpen && !hasActiveOverlay) {
+            isMouseHovered = false
+            touchControlsVisible = false
+        }
+        wasOverlayOpen = hasActiveOverlay
+    }
+
+    // On touch devices, auto-hide tap-revealed controls after a short idle pause
+    LaunchedEffect(touchControlsVisible, hasActiveOverlay) {
+        if (touchControlsVisible && !hasActiveOverlay) {
+            delay(4000)
+            touchControlsVisible = false
+        }
+    }
+
+    val showHoverChrome = !forPdf && (isFullscreen || isMouseHovered || touchControlsVisible || hasActiveOverlay)
     val chromeAlpha by animateFloatAsState(
         targetValue = if (showHoverChrome) 1f else 0f,
         animationSpec = tween(durationMillis = 160),
     )
     val hoverGround by animateColorAsState(
-        targetValue = if (!forPdf && !isFullscreen && (isHovered || hasActiveOverlay)) Notee.colors.insetBgSoft else Color.Transparent,
+        targetValue = if (!forPdf && !isFullscreen && (isMouseHovered || hasActiveOverlay)) Notee.colors.insetBgSoft else Color.Transparent,
         animationSpec = tween(durationMillis = 160),
     )
     val hairlineAlpha by animateFloatAsState(
-        targetValue = if (!forPdf && !isFullscreen && (isHovered || hasActiveOverlay)) 0f else 1f,
+        targetValue = if (!forPdf && !isFullscreen && (isMouseHovered || hasActiveOverlay)) 0f else 1f,
         animationSpec = tween(durationMillis = 160),
     )
 
@@ -369,7 +389,6 @@ private fun NoteeMapSurface(
         if (idx in stops.indices) {
             onActiveIndexChange(idx, isFullscreen, false)
             camera.focusStop(scope, stops[idx], is3d, onCommitView)
-            if (!forPdf) touchControlsVisible = true
         }
     }
     val editStop: (Int) -> Unit = { idx ->
@@ -399,7 +418,36 @@ private fun NoteeMapSurface(
                             )
                         }
                     }
-                    .hoverable(plateInteraction),
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val first = event.changes.firstOrNull() ?: continue
+                                when (first.type) {
+                                    PointerType.Mouse -> when (event.type) {
+                                        PointerEventType.Enter, PointerEventType.Move -> {
+                                            val pos = first.position
+                                            isMouseHovered = pos.x in 0f..size.width.toFloat() && pos.y in 0f..size.height.toFloat()
+                                            if (touchControlsVisible) touchControlsVisible = false
+                                        }
+                                        PointerEventType.Exit -> {
+                                            isMouseHovered = false
+                                            touchControlsVisible = false
+                                        }
+                                        PointerEventType.Release -> {
+                                            val pos = first.position
+                                            if (pos.x !in 0f..size.width.toFloat() || pos.y !in 0f..size.height.toFloat()) {
+                                                isMouseHovered = false
+                                            }
+                                        }
+                                    }
+                                    PointerType.Touch -> if (event.type == PointerEventType.Press) {
+                                        touchControlsVisible = true
+                                    }
+                                }
+                            }
+                        }
+                    },
             ),
     ) {
         if (!isFullscreen) {
