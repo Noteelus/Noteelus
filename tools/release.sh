@@ -46,6 +46,9 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
     # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
     # own scripts, pictures and settings: jpackage would sign ad hoc again
     app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
+    cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
     tools/signing/sign-mac.sh "$app"
     work=$(mktemp -d)
     pkgutil --expand-full "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "$work/gradle"

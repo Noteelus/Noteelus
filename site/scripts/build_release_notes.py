@@ -155,7 +155,7 @@ def build_html(versions) -> str:
     <a href="https://github.com/Noteelus/noteelus.github.io/issues">Report a bug</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
   </div>
-  <p class="colophon-copy">© 2026 Noteelus · Independent software by MattAzerty.</p>
+  <p class="colophon-copy">© 2026 Noteelus · Independent local-first software.</p>
 </footer>
 
 <script src="/assets/i18n.js?v=2"></script>
