@@ -439,4 +439,23 @@ class ScrollSyncTest {
         assertEquals(lineOf("# Bloc 7"), editorTopLine())
         assertNearThePaneTop("Bloc 1")
     }
+
+    @Test
+    fun bothEditorAndPaneScrollbarsScrollAndLeadTheOtherView() = runBlocking {
+        openTheNote()
+        assertEquals(1, editorTopLine())
+
+        // Clicking the editor's scrollbar track below the thumb scrolls the editor down and the pane follows
+        val editorScroller = scrollerOf(isEditor = true)
+        screen.clickAt(half - 7f, editorScroller.bottom - 40f)
+        letItMove()
+        val editorLineAfterEditorScrollbar = editorTopLine()
+        assertTrue(editorLineAfterEditorScrollbar > 1, "Editor scrollbar click should scroll the editor down (top line = $editorLineAfterEditorScrollbar)")
+
+        // Clicking the pane's scrollbar track near the top scrolls the pane back up and the editor follows
+        val paneScroller = scrollerOf(isEditor = false)
+        screen.clickAt(800f - 11f, paneScroller.top + 10f)
+        letItMove()
+        assertTrue(editorTopLine() < editorLineAfterEditorScrollbar, "Pane scrollbar click should scroll the pane up and lead the editor")
+    }
 }

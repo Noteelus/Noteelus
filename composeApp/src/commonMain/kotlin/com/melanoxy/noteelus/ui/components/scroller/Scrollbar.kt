@@ -64,9 +64,9 @@ internal fun Scrollbar(
 
     val coroutineScope = rememberCoroutineScope()
     val sliderAdapter = remember(
-        adapter, containerSize, minimalHeight, reverseLayout, isVertical, coroutineScope
+        adapter, minimalHeight, reverseLayout, isVertical, coroutineScope
     ) {
-        SliderAdapter(adapter, containerSize, minimalHeight, reverseLayout, isVertical, coroutineScope)
+        SliderAdapter(adapter, { containerSize }, minimalHeight, reverseLayout, isVertical, coroutineScope)
     }
 
     val scrollThickness = with(LocalDensity.current) { style.thickness.toPx() }
@@ -90,7 +90,9 @@ internal fun Scrollbar(
         animationSpec = TweenSpec(durationMillis = style.hoverDurationMillis)
     )
 
-    val isVisible = sliderAdapter.thumbSize < containerSize
+    val isVisible by remember(sliderAdapter) {
+        derivedStateOf { containerSize > 0 && sliderAdapter.thumbSize < containerSize }
+    }
 
     Box(
         modifier = modifier
@@ -99,38 +101,57 @@ internal fun Scrollbar(
                 clip = true
                 shape = style.trackStyle.shape
             }
-            .drawBehind { drawRect(if (isVisible) trackColor else Color.Transparent) },
+            .drawBehind {
+                val visible = containerSize > 0 && sliderAdapter.thumbSize < containerSize
+                drawRect(if (visible) trackColor else Color.Transparent)
+            },
     )
 
     Layout(
         content = {
             Box(
                 modifier = Modifier
-                    .scrollbarDrag(
-                        interactionSource = interactionSource,
-                        draggedInteraction = dragInteraction,
-                        sliderAdapter = sliderAdapter,
-                        enableDragAnywhere = false,
+                    .then(
+                        if (isVisible) {
+                            Modifier.scrollbarDrag(
+                                interactionSource = interactionSource,
+                                draggedInteraction = dragInteraction,
+                                sliderAdapter = sliderAdapter,
+                                enableDragAnywhere = false,
+                            )
+                        } else {
+                            Modifier
+                        }
                     )
                     .graphicsLayer {
                         clip = true
                         shape = style.thumbStyle.shape
                     }
-                    .drawBehind { drawRect(if (isVisible) thumbColor else Color.Transparent) },
+                    .drawBehind {
+                        val visible = containerSize > 0 && sliderAdapter.thumbSize < containerSize
+                        drawRect(if (visible) thumbColor else Color.Transparent)
+                    },
             )
         },
         modifier = modifier
-            .hoverable(interactionSource = interactionSource)
             .then(
-                if (enablePressToScroll) {
-                    Modifier.scrollOnPressTrack(isVertical, reverseLayout, sliderAdapter)
+                if (isVisible) {
+                    Modifier
+                        .hoverable(interactionSource = interactionSource)
+                        .then(
+                            if (enablePressToScroll) {
+                                Modifier.scrollOnPressTrack(isVertical, reverseLayout, sliderAdapter)
+                            } else {
+                                Modifier.scrollbarDrag(
+                                    interactionSource = interactionSource,
+                                    draggedInteraction = dragInteraction,
+                                    sliderAdapter = sliderAdapter,
+                                    enableDragAnywhere = true,
+                                )
+                            }
+                        )
                 } else {
-                    Modifier.scrollbarDrag(
-                        interactionSource = interactionSource,
-                        draggedInteraction = dragInteraction,
-                        sliderAdapter = sliderAdapter,
-                        enableDragAnywhere = true,
-                    )
+                    Modifier
                 }
             ),
         measurePolicy = measurePolicy,
@@ -144,7 +165,8 @@ private fun verticalMeasurePolicy(
 ): MeasurePolicy {
     return MeasurePolicy { measurables, constraints ->
         setContainerSize(constraints.maxHeight)
-        val pixelRange = sliderAdapter.thumbPixelRange
+        val isVisible = sliderAdapter.thumbSize < constraints.maxHeight
+        val pixelRange = if (isVisible) sliderAdapter.thumbPixelRange else 0 until 0
         val placeable = measurables.first().measure(
             Constraints.fixed(
                 width = constraints.constrainWidth(scrollThickness),
