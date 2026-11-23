@@ -58,6 +58,7 @@ fun ExplorerBonsaiStyle(
     clipboard: ExplorerClipboard? = null,
     selection: Set<String> = emptySet(),
     isTouch: Boolean = false,
+    openNoteId: Long? = null,
     onHoverNewNote: ((ExplorerElement) -> Unit)? = null,
     onHoverMenu: ((Node<ExplorerElement>) -> Unit)? = null,
 ): BonsaiStyle<ExplorerElement> {
@@ -116,9 +117,22 @@ fun ExplorerBonsaiStyle(
         selectedNoteTextStyle,
         countTextStyle,
         dateTextStyle,
+        openNoteId,
         onHoverNewNote,
         onHoverMenu,
     ) {
+        fun isOpenNote(node: Node<ExplorerElement>): Boolean =
+            openNoteId != null && (node.content as? NoteElement)?.id == openNoteId
+
+        fun isVisuallyHighlighted(node: Node<ExplorerElement>): Boolean {
+            val content = node.content
+            return if (content is NoteElement) {
+                if (openNoteId != null) content.id == openNoteId else node.isSelected
+            } else {
+                node.isSelected
+            }
+        }
+
         BonsaiStyle(
             toggleIcon = { togglePainter },
             toggleIconSize = 13.dp,
@@ -168,15 +182,17 @@ fun ExplorerBonsaiStyle(
             nodeIconTint = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> containerSwatchOf(content.containerEntity.color)
-                    else -> if ((node.isSelected && selection.isEmpty()) || content.key in selection) accent else null
+                    else -> if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) accent else null
                 }
             },
             nodeSelectedAsRing = { node -> selection.isNotEmpty() && node.content.key !in selection },
+            nodeIsHighlighted = { node -> isVisuallyHighlighted(node) },
+            nodeShowsAccentBar = { node -> isOpenNote(node) || (openNoteId == null && node.isSelected) },
             nodeNameStyleFor = { node ->
                 when (node.content) {
                     is ContainerElement -> containerTextStyle
                     is FolderElement -> folderTextStyle
-                    is NoteElement -> if (node.isSelected) selectedNoteTextStyle else noteTextStyle
+                    is NoteElement -> if (isVisuallyHighlighted(node)) selectedNoteTextStyle else noteTextStyle
                 }
             },
             nodeNameColor = { node ->

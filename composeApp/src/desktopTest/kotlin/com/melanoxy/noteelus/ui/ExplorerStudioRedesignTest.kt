@@ -40,6 +40,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -243,15 +244,8 @@ class ExplorerStudioRedesignTest {
                         screen.clockMillis += 16
                         screen.renderFrame()
                     }
-                    // Highlight the open note inside the explorer so its selection style renders clearly
-                    val targetRow = screen.texts.first {
-                        it.first == "Carnet de voyage : Japon & Corée" && it.second.left < 600f
-                    }.second
-                    screen.clickAt(targetRow.center.x, targetRow.center.y)
-                    repeat(6) {
-                        screen.clockMillis += 200
-                        screen.renderFrame()
-                    }
+                    // japonId is already open in the session: verify it is visible and rendered as active without clicking it
+                    assertTrue(screen.texts.any { it.first == "Carnet de voyage : Japon & Corée" && it.second.left < 600f })
                     val pngBytes = screen.pngAtTheClock()
                     assertTrue(pngBytes.isNotEmpty())
                     val fullImage = ImageIO.read(ByteArrayInputStream(pngBytes))
@@ -261,6 +255,72 @@ class ExplorerStudioRedesignTest {
             } finally {
                 app.close()
             }
+        }
+    }
+
+    @Test
+    fun openNoteIsHighlightedInExplorerWithoutClickingIt(): Unit = runBlocking {
+        val app = EditorTestApp()
+        try {
+            app.userPreferencesRepository.setThemeMode(ThemeMode.Light)
+            app.noteRepository.ensureDefaultSpace("Personnel")
+            val containerId = app.noteRepository.createContainer("Inbox", ContainerColor.Coral)
+            val alphaId = app.noteRepository.createNote(NotePlace.Container(containerId), "AlphaNote", "one", Uuid.random().toString())
+            val betaId = app.noteRepository.createNote(NotePlace.Container(containerId), "BetaNote", "two", Uuid.random().toString())
+            app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = emptySet(), containerIds = setOf(containerId))
+            app.noteRepository.noteEditorSession.openNote(betaId)
+
+            TestScene(width = 900, height = 600) {
+                App(AppConfiguration(900.dp, 600.dp))
+            }.use { screen ->
+                app.waitUntil("menu button ready") {
+                    screen.boundsOf {
+                        it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Ouvrir ou fermer l'explorateur") == true
+                    } != null
+                }
+                screen.clickOn {
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Ouvrir ou fermer l'explorateur") == true
+                }
+                app.waitUntil("both notes appear in explorer") {
+                    screen.clockMillis += 16
+                    screen.renderFrame()
+                    screen.texts.any { it.first == "AlphaNote" && it.second.left < 350f } &&
+                        screen.texts.any { it.first == "BetaNote" && it.second.left < 350f }
+                }
+                repeat(45) {
+                    screen.clockMillis += 16
+                    screen.renderFrame()
+                }
+
+                fun rowBounds(title: String) = screen.texts.first { it.first == title && it.second.left < 350f }.second
+                fun hasAccentLeftOf(title: String): Boolean {
+                    val b = rowBounds(title)
+                    val y = b.center.y.toInt()
+                    return (8 until b.left.toInt()).any { x ->
+                        val c = screen.colorAt(x, y)
+                        c.red - c.blue > 0.2f
+                    }
+                }
+                fun rowBgColor(title: String) = rowBounds(title).let { b ->
+                    screen.colorAt((b.right + 20f).toInt(), b.center.y.toInt())
+                }
+
+                app.waitUntil("BetaNote is highlighted at launch without clicking") {
+                    screen.renderFrame()
+                    hasAccentLeftOf("BetaNote") && !hasAccentLeftOf("AlphaNote") &&
+                        rowBgColor("BetaNote") != rowBgColor("AlphaNote")
+                }
+                assertNotEquals(rowBgColor("BetaNote"), rowBgColor("AlphaNote"))
+
+                app.noteRepository.noteEditorSession.openNote(alphaId)
+                app.waitUntil("highlight moves when open note switches to AlphaNote") {
+                    screen.renderFrame()
+                    hasAccentLeftOf("AlphaNote") && !hasAccentLeftOf("BetaNote") &&
+                        rowBgColor("AlphaNote") != rowBgColor("BetaNote")
+                }
+            }
+        } finally {
+            app.close()
         }
     }
 }

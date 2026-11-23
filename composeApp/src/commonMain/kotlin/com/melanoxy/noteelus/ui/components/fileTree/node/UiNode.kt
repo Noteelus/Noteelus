@@ -130,8 +130,9 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
 
     val selectedBg = style.nodeSelectedBackgroundColor
     val accentBar = style.nodeSelectedAccentBarColor
+    val isHighlighted = style.nodeIsHighlighted(node)
     val selectionMod = when {
-        !node.isSelected -> {
+        !isHighlighted -> {
             if (isHovered && style.nodeHoverBackgroundColor != Color.Transparent) {
                 Modifier.background(style.nodeHoverBackgroundColor, style.nodeShape).clip(style.nodeShape)
             } else {
@@ -146,7 +147,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
                 .background(selectedBg, style.nodeShape)
                 .clip(style.nodeShape)
                 .then(
-                    if (accentBar != null) Modifier.drawBehind {
+                    if (accentBar != null && style.nodeShowsAccentBar(node)) Modifier.drawBehind {
                         val barW = 2.5.dp.toPx()
                         val vInset = 5.dp.toPx().coerceAtMost(size.height / 4f)
                         val x = 2.dp.toPx()

@@ -100,6 +100,8 @@ data class BonsaiStyle<T>(
     // The highlighted row drawn as a ring of its colour instead of filled, as the open note left
     // out of a selection of several rows
     val nodeSelectedAsRing: (Node<T>) -> Boolean = { false },
+    val nodeIsHighlighted: (Node<T>) -> Boolean = { it.isSelected },
+    val nodeShowsAccentBar: (Node<T>) -> Boolean = { true },
     val nodeRowHeight: Dp = 30.dp,
     val nodeSelectedAccentBarColor: Color? = null,
     val nodeHoverBackgroundColor: Color = Color.Transparent,
