@@ -114,8 +114,16 @@ class ScrollSync {
     internal var handKind by mutableStateOf<HandKind?>(null)
     internal var caretAtHand = 0
     internal var textVersionAtHand = 0
+    internal var editorScrollAtHand: Int? = null
+    internal var paneFirstIndexAtHand: Int? = null
+    internal var paneFirstOffsetAtHand: Int? = null
 
     internal fun onHand(side: SyncSide, kind: HandKind, isAStart: Boolean = true) {
+        if (hand != side) {
+            editorScrollAtHand = editorScroll?.value
+            paneFirstIndexAtHand = paneList?.firstVisibleItemIndex
+            paneFirstOffsetAtHand = paneList?.firstVisibleItemScrollOffset
+        }
         if (isAStart && (kind == HandKind.Press || kind == HandKind.Key)) {
             caretAtHand = editorCaret
             textVersionAtHand = editorTextVersion
@@ -214,6 +222,19 @@ fun Modifier.leadsTheScroll(sync: ScrollSync?, side: SyncSide): Modifier = if (s
         }
     }
 
+// Marks a press or drag on a view's scrollbar as a scroll gesture so the other view follows it
+fun Modifier.leadsTheScrollbar(sync: ScrollSync?, side: SyncSide): Modifier = if (sync == null) this else this
+    .pointerInput(sync, side) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                if (event.type == PointerEventType.Press || event.type == PointerEventType.Move && event.changes.any { it.pressed }) {
+                    sync.onHand(side, HandKind.Drag)
+                }
+            }
+        }
+    }
+
 // What the follow looks at. Only the leader's place is in it: the follower moving under the sync
 // changes nothing here, so it can neither start a follow nor stop the one that moves it
 private data class SyncStep(
@@ -301,9 +322,11 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
     val isBuilt = now.sources !== before.sources
     when (now.hand) {
         SyncSide.Editor -> {
-            // The view the hand has just come into has not scrolled: its place is new to the step, not
-            // to the eye. A click in the editor then moved the pane to the editor's top (14 November)
-            val isScrolled = before.hand == SyncSide.Editor && now.editorScroll != before.editorScroll
+            // The view the hand has just come into has not scrolled unless its offset moved from where
+            // it was when the hand entered it (e.g. a click on the scrollbar track). A click in the text
+            // that neither moves the caret nor scrolls the editor leaves the pane where it is
+            val previousScroll = if (before.hand == SyncSide.Editor) before.editorScroll else editorScrollAtHand
+            val isScrolled = now.editorScroll != previousScroll
             val isCaretMoved = now.caret != before.caret || now.textVersion != before.textVersion
             val isLaidOut = now.editorLayoutVersion != before.editorLayoutVersion
             // A press that moved the caret is a click in the text; one that did not is the scrollbar
@@ -318,8 +341,9 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
         SyncSide.Pane -> {
             // A click or a key in the pane leaves the editor where it is
             val isScrollLed = now.handKind == HandKind.Wheel || now.handKind == HandKind.Drag
-            val isScrolled = before.hand == SyncSide.Pane &&
-                (now.paneFirstIndex != before.paneFirstIndex || now.paneFirstOffset != before.paneFirstOffset)
+            val previousFirstIndex = if (before.hand == SyncSide.Pane) before.paneFirstIndex else paneFirstIndexAtHand
+            val previousFirstOffset = if (before.hand == SyncSide.Pane) before.paneFirstOffset else paneFirstOffsetAtHand
+            val isScrolled = now.paneFirstIndex != previousFirstIndex || now.paneFirstOffset != previousFirstOffset
             if (isScrollLed && (isScrolled || now.editorLayoutVersion != before.editorLayoutVersion)) editorFollowsPane(animate = true)
         }
         null -> Unit

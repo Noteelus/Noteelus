@@ -10,12 +10,23 @@ import kotlin.math.roundToInt
 
 class SliderAdapter(
     val adapter: ScrollbarAdapter,
-    private val trackSize: Int,
+    private val trackSizeProvider: () -> Int,
     private val minHeight: Float,
     private val reverseLayout: Boolean,
     private val isVertical: Boolean,
     private val coroutineScope: CoroutineScope
 ) {
+    constructor(
+        adapter: ScrollbarAdapter,
+        trackSize: Int,
+        minHeight: Float,
+        reverseLayout: Boolean,
+        isVertical: Boolean,
+        coroutineScope: CoroutineScope,
+    ) : this(adapter, { trackSize }, minHeight, reverseLayout, isVertical, coroutineScope)
+
+    internal val trackSize: Int
+        get() = trackSizeProvider()
 
     private val contentSize get() = adapter.contentSize
     private val visiblePart: Double

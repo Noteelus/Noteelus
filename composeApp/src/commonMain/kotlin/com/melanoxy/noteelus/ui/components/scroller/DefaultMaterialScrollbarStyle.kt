@@ -11,12 +11,12 @@ import com.melanoxy.noteelus.ui.theme.Notee
 fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
     return ScrollbarStyle(
         minimalHeight = 52.dp,
-        thickness = 8.dp,
+        thickness = 6.dp,
         hoverDurationMillis = 300,
         thumbStyle = ThumbStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.2f),
-            hoverColor = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.5f),
+            unhoverColor = Notee.colors.text.copy(alpha = 0.22f),
+            hoverColor = Notee.colors.text.copy(alpha = 0.50f),
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),

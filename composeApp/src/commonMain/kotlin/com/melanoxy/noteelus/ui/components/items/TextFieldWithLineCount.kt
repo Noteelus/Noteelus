@@ -90,7 +90,6 @@ import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
-import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAlpha
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import androidx.compose.runtime.collectAsState
@@ -187,7 +186,6 @@ fun TextFieldWithLineCount(
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
 
     val interactionSource = remember { MutableInteractionSource() }
-    val scrollbarAlpha = rememberScrollbarAlpha(scrollState, interactionSource)
 
     val (lineCount, setLineCount) = remember { mutableStateOf(0) }
     // The screen line each line of the note starts on: a line wrapped over several screen lines has
@@ -812,10 +810,7 @@ fun TextFieldWithLineCount(
         VerticalScrollbar(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .fillMaxHeight()
-                .graphicsLayer {
-                    alpha = scrollbarAlpha.value
-                },
+                .fillMaxHeight(),
             adapter = rememberScrollbarAdapter(
                 scrollState = scrollState
             ),

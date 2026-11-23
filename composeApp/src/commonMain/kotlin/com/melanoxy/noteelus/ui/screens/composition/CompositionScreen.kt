@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -120,9 +121,13 @@ import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.ui.components.items.lock.KeptScroll
 import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptLazyListState
+import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
+import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
+import com.melanoxy.noteelus.ui.components.scroller.leadsTheScrollbar
+import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -164,13 +169,6 @@ fun CompositionScreen(
     // that the pane composes nothing more for it
     remember(compositionUiState) { LargeViewerLocks(compositionUiState, largeViewer, paneSelection) }
     val interactionSource = remember { MutableInteractionSource() }
-    val scrollbarAlpha = remember { Animatable(0f) }
-    var isScrollInProgress by remember { mutableStateOf(false) }
-
-    LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.isScrollInProgress }.distinctUntilChanged()
-            .collect { isScrollInProgress = it }
-    }
 
     // Another note opens at its top, not where the previous one was scrolled. The first note shown
     // keeps the place kept across the app lock, and so does the same note: its buffer is the same.
@@ -246,20 +244,6 @@ fun CompositionScreen(
                 if (target == null) scrollState.scrollToItem(0) else launch { restoreIfItsItemsAreThere(compositionUiState.compositionItemListStateFlow.value) }
             }
             previous = built.bufferId
-        }
-    }
-
-    val isDragging by interactionSource.collectIsDraggedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-
-    LaunchedEffect(isDragging, isHovered, isScrollInProgress) {
-        launch {
-            if (isDragging || isHovered || isScrollInProgress) {
-                scrollbarAlpha.animateTo(1f)
-            } else {
-                delay(1000L)
-                scrollbarAlpha.animateTo(0f)
-            }
         }
     }
 
@@ -556,13 +540,15 @@ fun CompositionScreen(
             LocalPaneIsTouch provides isTouch,
             LocalPaneLineSpacing provides paneLineSpacing,
         ) {
-
-            // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.
-            // Only once a gap's menu was asked for, and not in a note of a newer Notee
-            if (canMoveBlocks && paneBlocks.hasGapMenu) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
-            LazyColumn(
-                state = scrollState,
-                modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
+            Box(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.
+                // Only once a gap's menu was asked for, and not in a note of a newer Notee
+                if (canMoveBlocks && paneBlocks.hasGapMenu) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
+                LazyColumn(
+                    state = scrollState,
+                    modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
                     .pointerInput(paneSelection) {
                         val slop = viewConfiguration.touchSlop
                         awaitPointerEventScope {
@@ -683,9 +669,23 @@ fun CompositionScreen(
                         )
                     }
                 }
-            }
-            // Nothing is written into a note of a newer Notee
+                }
+                // Nothing is written into a note of a newer Notee
 
+                VerticalScrollbar(
+                    modifier = Modifier
+                        .padding(top = DefaultPadding, bottom = DefaultPadding, end = DefaultPadding)
+                        .align(Alignment.TopEnd)
+                        .fillMaxHeight()
+                        .leadsTheScrollbar(scrollSync, SyncSide.Pane),
+                    adapter = rememberScrollbarAdapter(
+                        scrollState = scrollState
+                    ),
+                    interactionSource = interactionSource,
+                    style = DefaultMaterialScrollbarStyle(),
+                    enablePressToScroll = true,
+                )
+            }
         }
 
 
