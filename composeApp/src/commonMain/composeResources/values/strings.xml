@@ -562,7 +562,7 @@
     <string name="settings_auto_backup_folder">Folder: %1$s</string>
     <string name="settings_auto_backup_no_folder">No folder chosen</string>
     <string name="settings_auto_backup_choose">Choose…</string>
-    <string name="settings_auto_backup_where_ios">In Files › On My iPhone › Noteelus › Sauvegardes</string>
+    <string name="settings_auto_backup_where_ios">In Files › On My iPhone › Noteelus › Backups</string>
     <string name="settings_auto_backup_where_android">In Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Last: %1$s</string>
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>

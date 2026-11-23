@@ -22,7 +22,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 // The folder of « Noteelus » that holds the files of the notes, by their stored names
-const val DRIVE_ATTACHMENTS_NAME = "Pièces jointes"
+const val DRIVE_ATTACHMENTS_NAME = "Attachments"
+internal const val LEGACY_DRIVE_ATTACHMENTS_NAME = "Pièces jointes"
 
 // So many files go across at once: a large video never holds back the others for long
 private const val FILES_AT_ONCE = 3
@@ -81,7 +82,7 @@ internal class DriveAttachments(
     private val first = MutableStateFlow<Set<String>>(emptySet())
 
     // Set by each sync of the notes, taken by the pass of the files that follows it: only that one,
-    // which has every note Drive held, takes a file out of « Pièces jointes » or looks for one in
+    // which has every note Drive held, takes a file out of « Attachments » or looks for one in
     // Drive's Corbeille. A pass the pane asks for, or one that looks again for a file, does neither
     private val notesJustSynced = MutableStateFlow(false)
 
@@ -98,7 +99,7 @@ internal class DriveAttachments(
     // The sealed files of the encrypted containers, by listing (§6): a sealed file cannot be found
     // by reading notes while locked. Each one here and not in its container's folder on Drive goes
     // up, each one there and not here comes down, locked or not, as bytes no key opens; one goes on
-    // Drive only with its container's folder, deleted for good. The plain copy in « Pièces jointes »
+    // Drive only with its container's folder, deleted for good. The plain copy in « Attachments »
     // of a file sealed on Drive now, that no plain note here names, is deleted for good: the one
     // exception to « sync never deletes a file »
     private suspend fun syncSealedFiles() {
@@ -305,8 +306,16 @@ internal class DriveAttachments(
         false
     }
 
-    private suspend fun attachmentsFolder(rootId: String): String =
-        (drive.findAttachmentsFolder(rootId) ?: drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS))).id
+    private suspend fun attachmentsFolder(rootId: String): String {
+        val existing = drive.findAttachmentsFolder(rootId)
+        if (existing != null) {
+            if (existing.name == LEGACY_DRIVE_ATTACHMENTS_NAME) {
+                drive.rename(existing.id, DRIVE_ATTACHMENTS_NAME)
+            }
+            return existing.id
+        }
+        return drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS)).id
+    }
 
     // A download that fails says so in the pane and is tried again at the next pass. One cut by the
     // network stops the pass: the files left wait for the next one. One that came at another size

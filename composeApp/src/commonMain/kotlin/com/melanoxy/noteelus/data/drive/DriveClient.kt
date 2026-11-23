@@ -162,13 +162,14 @@ class DriveClient(
         return usage to quota.limit?.toLongOrNull()
     }
 
-    // Every container, folder and note sync made, in the Corbeille or not, all pages, those of the
-    // encrypted containers too (their key files, folders and notes, not their files): a device sees
-    // a container turn sealed in the very listing it reads its plain notes from. modifiedAfter only
+    // Every space, container, folder, note and the attachments folder sync made, in the Corbeille or not,
+    // all pages, those of the encrypted containers too (their key files, folders and notes, not their files):
+    // a device sees a container turn sealed in the very listing it reads its plain notes from. modifiedAfter only
     // lists what changed since: a deletion does not show there
     suspend fun listItems(modifiedAfter: Instant? = null): List<DriveFile> {
         val kinds = listOf(
             DRIVE_KIND_SPACE,
+            DRIVE_KIND_ATTACHMENTS,
             DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
             DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
         ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }

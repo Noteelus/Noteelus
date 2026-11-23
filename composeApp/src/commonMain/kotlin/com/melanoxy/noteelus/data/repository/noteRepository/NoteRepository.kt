@@ -42,7 +42,7 @@ interface NoteRepository {
     val activeSpaceIdFlow: StateFlow<Long?> get() = MutableStateFlow(null)
     val activeSpaceFlow: Flow<SpaceEntity?> get() = flowOf(null)
     fun getSpacesTreeFlow(): Flow<SpacesTree> =
-        getNotesTreeFlow().map { SpacesTree(listOf(SpaceBranch(SpaceEntity(id = 1, name = "Personnel", uuid = DEFAULT_SPACE_UUID), it)), 1L) }
+        getNotesTreeFlow().map { SpacesTree(listOf(SpaceBranch(SpaceEntity(id = 1, name = "Personal", uuid = DEFAULT_SPACE_UUID), it)), 1L) }
     fun getSpaceNoteCountFlow(spaceId: Long): Flow<Int> = flowOf(0)
     suspend fun ensureDefaultSpace(defaultName: String, preferredSpaceId: Long? = null, reopenLastNote: Boolean = false): SpaceEntity =
         SpaceEntity(id = 1, name = defaultName, uuid = DEFAULT_SPACE_UUID)
