@@ -126,6 +126,9 @@ fun ExplorerBonsaiStyle(
             return if (openNoteId != null) content.id == openNoteId else node.isSelected
         }
 
+        fun selectionColorOf(node: Node<ExplorerElement>): Color =
+            node.content.container?.let { containerSwatchOf(it.color) } ?: accent
+
         BonsaiStyle(
             toggleIcon = { togglePainter },
             toggleIconSize = 13.dp,
@@ -140,6 +143,7 @@ fun ExplorerBonsaiStyle(
             nodeNameStartPadding = 6.dp,
             nodeSelectedBackgroundColor = colors.menuLit,
             nodeSelectedAccentBarColor = accent,
+            nodeSelectedAccentBarColorFor = { node -> selectionColorOf(node) },
             nodeHoverBackgroundColor = rowHoverBg,
             nodeIconSize = 15.dp,
             nodeIconSizeFor = { node -> if (node.content is ContainerElement) 13.dp else 15.dp },
@@ -175,7 +179,9 @@ fun ExplorerBonsaiStyle(
             nodeIconTint = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> containerSwatchOf(content.containerEntity.color)
-                    else -> if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) accent else null
+                    else -> if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) {
+                        selectionColorOf(node)
+                    } else null
                 }
             },
             nodeSelectedAsRing = { node -> selection.isNotEmpty() && node.content.key !in selection },

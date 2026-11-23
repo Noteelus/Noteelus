@@ -191,7 +191,7 @@ class ExplorerStudioRedesignTest {
                     lock(cypherId)
                 }
 
-                val exemplesId = app.noteRepository.createContainer("Exemples", ContainerColor.Coral)
+                val exemplesId = app.noteRepository.createContainer("Exemples", ContainerColor.Green)
                 val startId = app.noteRepository.createFolder(FolderEntity(name = "Démarrer ici", containerId = exemplesId))
                 app.noteRepository.createNote(NotePlace.Folder(startId), "Bienvenue", "texte", Uuid.random().toString())
                 val maisonId = app.noteRepository.createFolder(FolderEntity(name = "Maison", containerId = exemplesId))
@@ -263,7 +263,12 @@ class ExplorerStudioRedesignTest {
             val folderId = app.noteRepository.createFolder(FolderEntity(name = "Travail", containerId = containerId))
             val alphaId = app.noteRepository.createNote(NotePlace.Folder(folderId), "AlphaNote", "one", Uuid.random().toString())
             val betaId = app.noteRepository.createNote(NotePlace.Folder(folderId), "BetaNote", "two", Uuid.random().toString())
-            app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = setOf(folderId), containerIds = setOf(containerId))
+            val rootFolderId = app.noteRepository.createFolder(FolderEntity(name = "HorsConteneur", containerId = null))
+            val rootNoteId = app.noteRepository.createNote(NotePlace.Folder(rootFolderId), "RootNote", "outside", Uuid.random().toString())
+            app.userPreferencesRepository.setExplorerOpenFolderIds(
+                folderIds = setOf(folderId, rootFolderId),
+                containerIds = setOf(containerId),
+            )
             app.noteRepository.noteEditorSession.openNote(betaId)
 
             TestScene(width = 900, height = 600) {
@@ -277,12 +282,14 @@ class ExplorerStudioRedesignTest {
                 screen.clickOn {
                     it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Ouvrir ou fermer l'explorateur") == true
                 }
-                app.waitUntil("both notes appear in explorer") {
+                app.waitUntil("all notes appear in explorer") {
                     screen.clockMillis += 16
                     screen.renderFrame()
                     screen.texts.any { it.first == "Travail" && it.second.left < 350f } &&
                         screen.texts.any { it.first == "AlphaNote" && it.second.left < 350f } &&
-                        screen.texts.any { it.first == "BetaNote" && it.second.left < 350f }
+                        screen.texts.any { it.first == "BetaNote" && it.second.left < 350f } &&
+                        screen.texts.any { it.first == "HorsConteneur" && it.second.left < 350f } &&
+                        screen.texts.any { it.first == "RootNote" && it.second.left < 350f }
                 }
                 repeat(45) {
                     screen.clockMillis += 16
@@ -290,7 +297,28 @@ class ExplorerStudioRedesignTest {
                 }
 
                 fun rowBounds(title: String) = screen.texts.first { it.first == title && it.second.left < 350f }.second
-                fun hasAccentLeftOf(title: String): Boolean {
+                val alphaBounds = rowBounds("AlphaNote")
+                val containerBarRightX = (8 until alphaBounds.left.toInt()).last { x ->
+                    val c = screen.colorAt(x, alphaBounds.center.y.toInt())
+                    c.blue - c.red > 0.15f
+                }
+                fun hasBlueBarLeftOf(title: String): Boolean {
+                    val b = rowBounds(title)
+                    val y = b.center.y.toInt()
+                    return (8..containerBarRightX).any { x ->
+                        val c = screen.colorAt(x, y)
+                        c.blue - c.red > 0.15f
+                    }
+                }
+                fun hasBlueSelectionLeftOf(title: String): Boolean {
+                    val b = rowBounds(title)
+                    val y = b.center.y.toInt()
+                    return ((containerBarRightX + 3) until b.left.toInt()).any { x ->
+                        val c = screen.colorAt(x, y)
+                        c.blue - c.red > 0.15f
+                    }
+                }
+                fun hasCoralLeftOf(title: String): Boolean {
                     val b = rowBounds(title)
                     val y = b.center.y.toInt()
                     return (8 until b.left.toInt()).any { x ->
@@ -298,21 +326,14 @@ class ExplorerStudioRedesignTest {
                         c.red - c.blue > 0.2f
                     }
                 }
-                fun hasBlueBarLeftOf(title: String): Boolean {
-                    val b = rowBounds(title)
-                    val y = b.center.y.toInt()
-                    return (8 until b.left.toInt()).any { x ->
-                        val c = screen.colorAt(x, y)
-                        c.blue - c.red > 0.15f
-                    }
-                }
                 fun rowBgColor(title: String) = rowBounds(title).let { b ->
                     screen.colorAt((b.right + 20f).toInt(), b.center.y.toInt())
                 }
 
-                app.waitUntil("BetaNote is highlighted at launch without clicking") {
+                app.waitUntil("BetaNote uses Blue container selection at launch without clicking") {
                     screen.renderFrame()
-                    hasAccentLeftOf("BetaNote") && !hasAccentLeftOf("AlphaNote") &&
+                    hasBlueSelectionLeftOf("BetaNote") && !hasCoralLeftOf("BetaNote") &&
+                        !hasBlueSelectionLeftOf("AlphaNote") &&
                         rowBgColor("BetaNote") != rowBgColor("AlphaNote")
                 }
                 assertTrue(hasBlueBarLeftOf("Travail"), "Container vertical bar must run down Travail")
@@ -338,16 +359,26 @@ class ExplorerStudioRedesignTest {
                     screen.clockMillis += 200
                     screen.renderFrame()
                 }
-                assertFalse(hasAccentLeftOf("Travail"), "Folder row must never get accent highlight on click")
+                assertFalse(hasBlueSelectionLeftOf("Travail"), "Folder row must never get container selection highlight on click")
+                assertFalse(hasCoralLeftOf("Travail"), "Folder row must never get accent highlight on click")
                 assertEquals(rowBgColor("AlphaNote"), rowBgColor("Travail"), "Folder row must stay unhighlighted")
-                assertTrue(hasAccentLeftOf("BetaNote"))
+                assertTrue(hasBlueSelectionLeftOf("BetaNote"))
 
                 app.noteRepository.noteEditorSession.openNote(alphaId)
                 app.waitUntil("highlight moves when open note switches to AlphaNote") {
                     screen.renderFrame()
-                    hasAccentLeftOf("AlphaNote") && !hasAccentLeftOf("BetaNote") &&
+                    hasBlueSelectionLeftOf("AlphaNote") && !hasCoralLeftOf("AlphaNote") &&
+                        !hasBlueSelectionLeftOf("BetaNote") &&
                         hasBlueBarLeftOf("BetaNote") &&
                         rowBgColor("AlphaNote") != rowBgColor("BetaNote")
+                }
+
+                app.noteRepository.noteEditorSession.openNote(rootNoteId)
+                app.waitUntil("RootNote outside container falls back to app coral accent") {
+                    screen.renderFrame()
+                    hasCoralLeftOf("RootNote") &&
+                        !hasBlueSelectionLeftOf("AlphaNote") &&
+                        rowBgColor("RootNote") != rowBgColor("AlphaNote")
                 }
             }
         } finally {

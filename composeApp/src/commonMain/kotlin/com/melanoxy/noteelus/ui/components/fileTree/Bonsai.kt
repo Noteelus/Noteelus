@@ -104,6 +104,7 @@ data class BonsaiStyle<T>(
     val nodeShowsAccentBar: (Node<T>) -> Boolean = { true },
     val nodeRowHeight: Dp = 30.dp,
     val nodeSelectedAccentBarColor: Color? = null,
+    val nodeSelectedAccentBarColorFor: (Node<T>) -> Color? = { nodeSelectedAccentBarColor },
     val nodeHoverBackgroundColor: Color = Color.Transparent,
     val nodeIconBadgeColor: (Node<T>) -> Color? = { null },
     val nodeIconSizeFor: (Node<T>) -> Dp = { nodeIconSize },
