@@ -1171,6 +1171,7 @@ fun BonsaiContent(
     val hoverMenu = remember {
         { node: Node<ExplorerElement> -> latestOpenMenuOf(node, null, false) }
     }
+    val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
 
     Bonsai(
         tree = tree,
@@ -1179,6 +1180,7 @@ fun BonsaiContent(
             clipboard = clipboard,
             selection = selection,
             isTouch = isTouch,
+            openNoteId = openNoteId,
             onHoverNewNote = hoverNewNote,
             onHoverMenu = hoverMenu,
         ),

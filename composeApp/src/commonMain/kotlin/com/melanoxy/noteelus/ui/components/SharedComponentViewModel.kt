@@ -337,6 +337,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, NoteCounts(0, 0, 0))
 
+    private val openNoteIdStateFlow: StateFlow<Long?> = noteEditorSession.editorStateFlow
+        .map { it.noteId }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, noteEditorSession.editorStateFlow.value.noteId)
+
     //handle event for this screen
     private val _twoPaneLayoutEventMutableSharedFlow = MutableSharedFlow<TwoPaneEvent>()
     private val twoPaneLayoutEventSharedFlow = _twoPaneLayoutEventMutableSharedFlow.asSharedFlow()
@@ -554,6 +559,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             onCloseSettings = ::closeSettings,
             isExplorerOpenStateFlow = noteeManager.isExplorerOpenStateFlow,
             onExplorerOpenChange = noteeManager::setExplorerOpen,
+            openNoteIdStateFlow = openNoteIdStateFlow,
             noteToRevealStateFlow = noteToRevealMutableStateFlow,
             onNoteRevealed = { noteToRevealMutableStateFlow.value = null },
             onToggleFavouritesOnly = {
