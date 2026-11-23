@@ -192,13 +192,16 @@ fun ExplorerBonsaiStyle(
                 val content = node.content
                 if (content is ContainerElement && content.isLocked) colors.textMuted else colors.text
             },
-            nodeBarColor = { null },
+            nodeBarColor = { node -> node.content.container?.let { containerSwatchOf(it.color) } },
             nodeShowsToggleSlot = { node -> node is BranchNode || node.content is ContainerElement },
             nodeStartPadding = { node ->
+                val inContainer = node.content.container != null
                 when {
                     node.depth == 0 -> 0.dp
+                    inContainer && node.content is FolderElement -> 0.dp
+                    inContainer && node.depth == 1 -> 6.dp
+                    inContainer -> 20.dp
                     node.content is FolderElement -> 18.dp
-                    node.depth == 1 && node.content.container != null -> 22.dp
                     node.depth == 1 -> 20.dp
                     else -> 38.dp
                 }

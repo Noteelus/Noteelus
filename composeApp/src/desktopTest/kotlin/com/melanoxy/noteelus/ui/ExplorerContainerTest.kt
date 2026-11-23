@@ -482,7 +482,7 @@ class ExplorerContainerTest {
                 bars = tree.nodes.map { style.nodeBarColor(it) }
                 tints = tree.nodes.map { style.nodeIconTint(it) }
             }
-            assertEquals(listOf(null, null, null, null, null, null), bars)
+            assertEquals(listOf(null, coral, coral, coral, null, null), bars)
             assertEquals(listOf(coral, null, null, null, null, null), tints)
 
             highlight(element(work))

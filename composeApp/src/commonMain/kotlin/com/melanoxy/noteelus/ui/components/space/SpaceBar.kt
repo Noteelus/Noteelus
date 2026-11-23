@@ -229,32 +229,65 @@ fun ExplorerSpaceHeader(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
+    val pillInteraction = remember { MutableInteractionSource() }
+    val pillHovered by pillInteraction.collectIsHoveredAsState()
+    val pillShape = RoundedCornerShape(6.dp)
+    val fontFamily = NoteeFontFamily()
+
     Column(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SpaceDotAndNumber(number = spaceIndex + 1, color = resolvedColor, isActive = true)
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    text = space.name,
-                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
-                )
-                space.driveAccountEmail?.let { email ->
+                Row(
+                    modifier = Modifier
+                        .clip(pillShape)
+                        .background(if (pillHovered) Notee.colors.menuLit else Color.Transparent)
+                        .hoverable(pillInteraction)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(
+                            interactionSource = pillInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { menuOpen = true },
+                        )
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SpaceDotAndNumber(number = spaceIndex + 1, color = resolvedColor, isActive = true)
+                    Spacer(Modifier.width(7.dp))
                     Text(
-                        text = " · $email",
-                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        text = space.name,
+                        style = NoteeStyle().copy(
+                            fontFamily = fontFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Notee.colors.text,
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
                     )
+                    space.driveAccountEmail?.let { email ->
+                        Text(
+                            text = " · $email",
+                            style = NoteeStyle().copy(
+                                fontFamily = fontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Notee.colors.textMuted,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
                 }
             }
             Box {
@@ -323,22 +356,24 @@ fun ExplorerSpaceStrip(
     val dockShape = RoundedCornerShape(if (isTouch) 12.dp else 10.dp)
     val pillFontSize = if (isTouch) 13.5.sp else 11.5.sp
 
-    // Centered floating Arc-style dock (Piste B), no full-width top border.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
+    // Centered floating Arc-style dock (Piste B) inside the bottom foot of the Space card.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+        Box(
             modifier = Modifier
-                .clip(dockShape)
-                .background(Notee.colors.insetBg, dockShape)
-                .horizontalScroll(rememberScrollState())
-                .padding(if (isTouch) 4.dp else 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
         ) {
+            Row(
+                modifier = Modifier
+                    .clip(dockShape)
+                    .background(Notee.colors.insetBg, dockShape)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(if (isTouch) 4.dp else 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
+            ) {
             spaces.forEachIndexed { index, space ->
                 val isActive = space.id == activeSpaceId
                 val isDropTarget = explorerDrag?.targetSpaceId == space.id
@@ -545,6 +580,7 @@ fun ExplorerSpaceStrip(
                     tint = Notee.colors.textMuted,
                 )
             }
+        }
         }
     }
 }

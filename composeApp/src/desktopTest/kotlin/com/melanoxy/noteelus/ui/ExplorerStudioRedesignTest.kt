@@ -23,10 +23,8 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_space_menu
 import noteelus.composeapp.generated.resources.action_item_new_note
-import noteelus.composeapp.generated.resources.explorer_menu_create
-import noteelus.composeapp.generated.resources.explorer_tool_collapse_all
-import noteelus.composeapp.generated.resources.explorer_tool_expand_all
 import noteelus.composeapp.generated.resources.explorer_tool_new_container
 import noteelus.composeapp.generated.resources.explorer_tool_new_folder
 import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
@@ -95,9 +93,10 @@ class ExplorerStudioRedesignTest {
     }
 
     @Test
-    fun plusHeaderMenuOffersQuickCreateAndTreeActions(): Unit = runBlocking {
+    fun explorerToolbarAndSpaceHeaderRenderExpectedControls(): Unit = runBlocking {
         val app = EditorTestApp()
         try {
+            app.noteRepository.ensureDefaultSpace("Personnel")
             TestScene(width = 360, height = 600) {
                 NoteeTheme {
                     Column(Modifier.fillMaxSize()) {
@@ -105,26 +104,22 @@ class ExplorerStudioRedesignTest {
                     }
                 }
             }.use { screen ->
-                val createLabel = getString(Res.string.explorer_menu_create)
-                app.waitUntil("plus button visible") {
-                    screen.renderFrame()
-                    screen.boundsOf {
-                        it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(createLabel) == true
-                    } != null
-                }
-                screen.clickOn {
-                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(createLabel) == true
-                }
-                app.waitUntil("quick create menu opens") { screen.popupCount == 1 }
-                val expected = listOf(
-                    getString(Res.string.action_item_new_note),
-                    getString(Res.string.explorer_tool_new_folder),
+                val expectedDescriptions = listOf(
                     getString(Res.string.explorer_tool_new_container),
+                    getString(Res.string.explorer_tool_new_folder),
+                    getString(Res.string.action_item_new_note),
                     getString(Res.string.explorer_tool_show_open_note),
-                    getString(Res.string.explorer_tool_expand_all),
-                    getString(Res.string.explorer_tool_collapse_all),
+                    getString(Res.string.a11y_space_menu),
                 )
-                assertEquals(expected, screen.popupTexts.map { it.first })
+                app.waitUntil("toolbar icons and space header menu render") {
+                    screen.renderFrame()
+                    expectedDescriptions.all { desc ->
+                        screen.boundsOf {
+                            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true
+                        } != null
+                    }
+                }
+                assertTrue(screen.texts.any { it.first == "Personnel" })
             }
         } finally {
             app.close()
@@ -264,7 +259,7 @@ class ExplorerStudioRedesignTest {
         try {
             app.userPreferencesRepository.setThemeMode(ThemeMode.Light)
             app.noteRepository.ensureDefaultSpace("Personnel")
-            val containerId = app.noteRepository.createContainer("Inbox", ContainerColor.Coral)
+            val containerId = app.noteRepository.createContainer("Inbox", ContainerColor.Blue)
             val folderId = app.noteRepository.createFolder(FolderEntity(name = "Travail", containerId = containerId))
             val alphaId = app.noteRepository.createNote(NotePlace.Folder(folderId), "AlphaNote", "one", Uuid.random().toString())
             val betaId = app.noteRepository.createNote(NotePlace.Folder(folderId), "BetaNote", "two", Uuid.random().toString())
@@ -303,6 +298,14 @@ class ExplorerStudioRedesignTest {
                         c.red - c.blue > 0.2f
                     }
                 }
+                fun hasBlueBarLeftOf(title: String): Boolean {
+                    val b = rowBounds(title)
+                    val y = b.center.y.toInt()
+                    return (8 until b.left.toInt()).any { x ->
+                        val c = screen.colorAt(x, y)
+                        c.blue - c.red > 0.15f
+                    }
+                }
                 fun rowBgColor(title: String) = rowBounds(title).let { b ->
                     screen.colorAt((b.right + 20f).toInt(), b.center.y.toInt())
                 }
@@ -312,6 +315,9 @@ class ExplorerStudioRedesignTest {
                     hasAccentLeftOf("BetaNote") && !hasAccentLeftOf("AlphaNote") &&
                         rowBgColor("BetaNote") != rowBgColor("AlphaNote")
                 }
+                assertTrue(hasBlueBarLeftOf("Travail"), "Container vertical bar must run down Travail")
+                assertTrue(hasBlueBarLeftOf("AlphaNote"), "Container vertical bar must run down AlphaNote")
+                assertTrue(hasBlueBarLeftOf("BetaNote"), "Container vertical bar must run down BetaNote")
                 assertNotEquals(rowBgColor("BetaNote"), rowBgColor("AlphaNote"))
 
                 // Collapse and re-expand Travail so Bonsai selects the folder row; only the active note
@@ -340,6 +346,7 @@ class ExplorerStudioRedesignTest {
                 app.waitUntil("highlight moves when open note switches to AlphaNote") {
                     screen.renderFrame()
                     hasAccentLeftOf("AlphaNote") && !hasAccentLeftOf("BetaNote") &&
+                        hasBlueBarLeftOf("BetaNote") &&
                         rowBgColor("AlphaNote") != rowBgColor("BetaNote")
                 }
             }
