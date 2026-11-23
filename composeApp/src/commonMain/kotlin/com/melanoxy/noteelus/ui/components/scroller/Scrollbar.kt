@@ -6,6 +6,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,10 +49,11 @@ internal fun Scrollbar(
     val dragInteraction = remember { mutableStateOf<DragInteraction.Start?>(null) }
     var containerSize by remember { mutableIntStateOf(0) }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     val isHighlighted by remember {
         derivedStateOf {
-            isHovered || dragInteraction.value is DragInteraction.Start
+            isHovered || isPressed || dragInteraction.value is DragInteraction.Start
         }
     }
 

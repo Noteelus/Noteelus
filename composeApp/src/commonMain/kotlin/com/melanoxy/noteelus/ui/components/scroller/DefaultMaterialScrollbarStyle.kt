@@ -13,11 +13,11 @@ fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
         minimalHeight = 44.dp,
         thickness = 6.dp,
         hitThickness = 12.dp,
-        hoverDurationMillis = 200,
+        hoverDurationMillis = 150,
         thumbStyle = ThumbStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = Notee.colors.text.copy(alpha = 0.22f),
-            hoverColor = Notee.colors.text.copy(alpha = 0.50f),
+            unhoverColor = Notee.colors.text.copy(alpha = 0.28f),
+            hoverColor = Notee.colors.accent,
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),

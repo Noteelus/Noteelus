@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,6 +99,9 @@ internal fun Modifier.scrollbarGestures(
                 val initialDirection = directionTowards(axisPos)
                 if (initialDirection == 0) return@awaitEachGesture
 
+                val pressInteraction = PressInteraction.Press(down.position)
+                currentInteractionSource.tryEmit(pressInteraction)
+                var released = false
                 var pointerAxis = axisPos
                 adapter.scrollByPage(initialDirection)
                 val repeatJob = coroutineScope.launch {
@@ -115,6 +119,7 @@ internal fun Modifier.scrollbarGestures(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             change.consume()
+                            released = true
                             break
                         }
                         pointerAxis = if (vertical) change.position.y else change.position.x
@@ -122,6 +127,10 @@ internal fun Modifier.scrollbarGestures(
                     }
                 } finally {
                     repeatJob.cancel()
+                    currentInteractionSource.tryEmit(
+                        if (released) PressInteraction.Release(pressInteraction)
+                        else PressInteraction.Cancel(pressInteraction)
+                    )
                 }
             }
         }
