@@ -11,18 +11,23 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.writeToFile
 
-// The phone's Documents/Sauvegardes, which Files shows in On my iPhone › Noteelus (Info.plist sets
+// The phone's Documents/Backups, which Files shows in On My iPhone › Noteelus (Info.plist sets
 // UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace). The database lives elsewhere
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 class IosBackupFolder : BackupFolder {
     override val isChosenByTheUser = false
 
     private fun directory(): String? {
-        val documents = NSFileManager.defaultManager.URLForDirectory(
+        val fileManager = NSFileManager.defaultManager
+        val documents = fileManager.URLForDirectory(
             directory = NSDocumentDirectory, inDomain = NSUserDomainMask, appropriateForURL = null, create = true, error = null,
         )?.path ?: return null
-        val path = "$documents/Sauvegardes"
-        NSFileManager.defaultManager.createDirectoryAtPath(path, withIntermediateDirectories = true, attributes = null, error = null)
+        val path = "$documents/Backups"
+        val legacyPath = "$documents/Sauvegardes"
+        if (!fileManager.fileExistsAtPath(path) && fileManager.fileExistsAtPath(legacyPath)) {
+            fileManager.moveItemAtPath(legacyPath, toPath = path, error = null)
+        }
+        fileManager.createDirectoryAtPath(path, withIntermediateDirectories = true, attributes = null, error = null)
         return path
     }
 

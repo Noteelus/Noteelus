@@ -240,6 +240,7 @@ internal class DriveSyncEngine(
         val rootId = root()
         // The whole listing before anything is written: a deletion is only ever read from all of it
         var files = drive.listItems()
+        migrateLegacyAttachmentsFolderName(rootId, files)
         val remoteSpacesBefore = files.filter {
             it.appProperties[DRIVE_KIND] == DRIVE_KIND_SPACE && it.appProperties[FOLDER_GONE] != "1" && rootId in it.parents
         }
@@ -376,6 +377,19 @@ internal class DriveSyncEngine(
             SPACE_COLOR to spaceColorName(space.accentColor),
             SPACE_POSITION to space.position.toString(),
         ) + (if (space.deletedAt != null) mapOf(FOLDER_DELETED to "1") else emptyMap())
+
+    // One-time in-place rename of the legacy French attachments folder (« Pièces jointes » -> « Attachments »)
+    // while leaving any custom user-chosen folder name untouched.
+    private suspend fun migrateLegacyAttachmentsFolderName(rootId: String, files: List<DriveFile>) {
+        files.filter {
+            it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENTS &&
+                rootId in it.parents &&
+                !it.trashed &&
+                it.name == LEGACY_DRIVE_ATTACHMENTS_NAME
+        }.forEach { folder ->
+            drive.rename(folder.id, DRIVE_ATTACHMENTS_NAME)
+        }
+    }
 
     // One-time in-place reparenting of legacy v10 containers/root folders directly under « Noteelus »
     // into the primary account's default Space folder, preserving every Drive file id.

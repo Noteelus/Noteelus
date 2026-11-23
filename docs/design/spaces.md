@@ -83,7 +83,7 @@ Even when Spaces are synced to different Google Drive accounts, **the app knows 
   - When moving a **folder** or **note** into another Space, it lands at the Space root (or inside a target container if moved via picker). Moving a **container** updates `ContainerEntity.spaceId` (and keeps its colour, encryption, folders, and notes intact).
 - **Cross-Drive transfer handling:**
   - If the source and target Spaces belong to **different Google Drive accounts**:
-    - **Attachments:** Every attachment referenced by the moved/copied note(s) is automatically queued for upload to the target Space's `Noteelus/Pièces jointes/` Drive folder (via its `DocumentFileEntity` / local file). On a **move**, the source Drive's clean-up pass removes unreferenced files on the source Drive just as it already does when notes are deleted.
+    - **Attachments:** Every attachment referenced by the moved/copied note(s) is automatically queued for upload to the target Space's `Noteelus/Attachments/` Drive folder (via its `DocumentFileEntity` / local file). On a **move**, the source Drive's clean-up pass removes unreferenced files on the source Drive just as it already does when notes are deleted.
     - **`::note[...]` links warning:** Before executing a cross-Drive move/copy of notes containing `::note[...]` links to notes that stay on the source account (or vice versa), a lightweight non-blocking confirmation warns: *« Des liens ::note pointent vers un autre compte Google Drive et ne fonctionneront pas sur un appareil où ce compte n'est pas connecté. »* (Move anyway / Cancel).
     - **Encrypted containers:** An encrypted container moved/copied across Drives keeps its local ciphered blobs and `ContainerKeyEntity`; its sealed pieces upload to the destination Drive while `SealedDrivePass` cleans up the source Drive on a move.
 
@@ -103,7 +103,7 @@ Even when Spaces are synced to different Google Drive accounts, **the app knows 
 
 ### 5.2 Drive Folder Layout (`Noteelus/<Space>/...`)
 - Inside **each** Google Drive account's `Noteelus/` root folder (`DRIVE_ROOT_NAME`):
-  - **`Noteelus/Pièces jointes/`** stays shared at the root of that Drive account's `Noteelus/` folder (unchanged attachment deduplication within an account).
+  - **`Noteelus/Attachments/`** stays shared at the root of that Drive account's `Noteelus/` folder (unchanged attachment deduplication within an account).
   - Each Space synced to that account is a **real Drive folder directly under `Noteelus/`**:
     `Noteelus/<Nom du Space>/` with `appProperties`:
     - `uuid`: `SpaceEntity.uuid`
@@ -116,7 +116,7 @@ Even when Spaces are synced to different Google Drive accounts, **the app knows 
     - Root folders (not in a container) sit inside the Space folder: `Noteelus/<Space>/<Dossier>/<Note>.md`.
 - **Automatic v10 Drive root migration:**
   - When a synced v11 client runs its first Drive sync against a Drive `Noteelus/` folder that contains legacy v10 top-level containers or folders directly under `Noteelus/` (without a Space parent), it creates/matches the default Space folder (`Personnel` / `Personal`) under `Noteelus/` and **reparents** (`files.update(addParents = spaceFolderId, removeParents = noteelusRootId)`) those existing Drive container/folder IDs into it in-place without re-uploading or duplicating files!
-  - Existing `Pièces jointes/` stays directly under `Noteelus/` untouched.
+  - Existing `Attachments/` (migrated in-place from legacy `Pièces jointes/`) stays directly under `Noteelus/`.
 
 ### 5.3 Cross-Device Discovery (Zero Trace Between Accounts)
 - **Strict privacy between accounts:** Account A's Drive never stores emails, UUIDs, or names of Account B's Spaces.
@@ -128,7 +128,7 @@ Even when Spaces are synced to different Google Drive accounts, **the app knows 
 - Triggered from `Réglages > Google Drive` (next to that secondary account) or from the Space settings when it is the last Space on that account:
 - Opens a confirmation dialog with two explicit options:
   1. **Retirer de cet appareil (Recommandé / par défaut):** Signs out/revokes that secondary account on this device and removes its Spaces, containers, folders, notes, and local sync rows from the local database (**and cleans orphaned attachment files**), leaving **all files intact on that Google Drive** so another device keeps them safely.
-  2. **Supprimer aussi sur ce Google Drive (action destructive):** Unchecked checkbox / explicit secondary destructive step (requiring confirmation) that deletes/trashes the `Noteelus/` Space folders and `Pièces jointes/` on that Google Drive account *before* removing them locally and signing out.
+  2. **Supprimer aussi sur ce Google Drive (action destructive):** Unchecked checkbox / explicit secondary destructive step (requiring confirmation) that deletes/trashes the `Noteelus/` Space folders and `Attachments/` on that Google Drive account *before* removing them locally and signing out.
 
 ### 5.5 Auth, Keychain & Multi-Account Sync Orchestration
 - **Keychain / Token storage (`DriveAuth` -> `MultiDriveAuth`):**
