@@ -66,7 +66,6 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerSearchAndSortRow
-import com.melanoxy.noteelus.ui.components.fileTree.ExplorerStudioHeader
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.notePlace
@@ -585,19 +584,9 @@ fun ExplorerContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Notee.colors.cardBg)
+            .background(Notee.colors.windowBg)
             .padding(bottom = if (platformIsDesktop()) SmallPadding else 0.dp),
     ) {
-        ExplorerStudioHeader(
-            space = activeSpace,
-            defaultAccent = defaultAccent,
-            canDelete = spaces.size > 1,
-            primaryDriveEmail = primaryDriveEmail,
-            secondaryDriveEmails = secondaryDriveEmails,
-            isTouch = isTouch,
-            onAction = actionBarUiState.onActionClick,
-        )
-
         ExplorerSearchAndSortRow(
             searchQuery = searchQuery,
             onSearchQueryChange = { newQuery ->
@@ -614,34 +603,74 @@ fun ExplorerContent(
                 actionBarUiState.onToggleFavouritesOnly()
             },
             isTouch = isTouch,
+            modifier = Modifier.padding(top = 2.dp),
         )
+
+        ResponsiveToolbar(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            responsiveToolbarStyle = ResponsiveToolbarStyle(
+                iconSize = if (platformIsDesktop()) SmallIconSize else IconSize,
+                iconTint = Notee.colors.icon,
+                spacerTint = MaterialTheme.colorScheme.outline,
+                backgroundIconColor = Notee.colors.controlRestBg,
+                iconTintAccent = Notee.colors.accent,
+                backgroundIconAccentColor = Notee.colors.selectedBg,
+                toolbarPadding = SmallPadding,
+                backgroundToolbarColor = Color.Transparent,
+                scrollbarStyle = DefaultToolbarScrollbarStyle().copy(
+                    thumbStyle = ThumbStyle(
+                        shape = RoundedCornerShape(4.dp),
+                        unhoverColor = Notee.colors.accent,
+                        hoverColor = Notee.colors.accent,
+                    )
+                )
+            ),
+            contentAlignment = Alignment.CenterEnd,
+            items = actionBarUiState.explorerToolItem,
+        )
+
+        val spaceCardShape = RoundedCornerShape(10.dp)
+        val cardModifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = if (isPicking) ExplorerSelectionBarRoom else 0.dp)
+            .let {
+                if (platformIsDesktop()) {
+                    it.clip(spaceCardShape)
+                        .background(Notee.colors.cardBg, spaceCardShape)
+                        .border(1.dp, Notee.colors.border, spaceCardShape)
+                } else {
+                    it.background(Notee.colors.cardBg)
+                }
+            }
 
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(bottom = if (isPicking) ExplorerSelectionBarRoom else 0.dp),
+                .padding(top = 4.dp),
         ) {
             if (spaces.isEmpty()) {
-                BonsaiContent(
-                    modifier = Modifier,
-                    tree = explorerTree,
-                    actionBarUiState = actionBarUiState,
-                    listState = listState,
-                    focusTheEditor = focusTheEditor,
-                    showDates = sortMode == SortMode.Date,
-                    drag = sharedDrag,
-                )
-                if (isFiltered && displayedElements.isEmpty()) {
-                    Text(
-                        text = stringResource(
-                            if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
-                        ),
-                        modifier = Modifier.padding(MediumPadding),
-                        style = NoteeStyle(),
-                        color = Notee.colors.textMuted,
-                        maxLines = 1,
+                Box(modifier = cardModifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    BonsaiContent(
+                        modifier = Modifier,
+                        tree = explorerTree,
+                        actionBarUiState = actionBarUiState,
+                        listState = listState,
+                        focusTheEditor = focusTheEditor,
+                        showDates = sortMode == SortMode.Date,
+                        drag = sharedDrag,
                     )
+                    if (isFiltered && displayedElements.isEmpty()) {
+                        Text(
+                            text = stringResource(
+                                if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
+                            ),
+                            modifier = Modifier.padding(MediumPadding),
+                            style = NoteeStyle(),
+                            color = Notee.colors.textMuted,
+                            maxLines = 1,
+                        )
+                    }
                 }
             } else {
                 val activeSpaceEntity = activeSpace!!
@@ -651,8 +680,22 @@ fun ExplorerContent(
                 }
                 var resyncPagerRequest by remember { mutableStateOf(0) }
 
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(cardModifier) {
+                    ExplorerSpaceHeader(
+                        space = activeSpaceEntity,
+                        spaceIndex = activeSpaceIndex,
+                        defaultAccent = defaultAccent,
+                        canDelete = spaces.size > 1,
+                        primaryDriveEmail = primaryDriveEmail,
+                        secondaryDriveEmails = secondaryDriveEmails,
+                        onRename = { actionBarUiState.onActionClick(ActionBarAction.RenameSpace(activeSpaceEntity.id)) },
+                        onSetAccentColor = { actionBarUiState.onActionClick(ActionBarAction.SetSpaceAccentColor(activeSpaceEntity.id, it)) },
+                        onSetDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.SetSpaceDriveAccount(activeSpaceEntity.id, it)) },
+                        onAddSecondaryDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.AddSecondaryDriveAccountForSpace(activeSpaceEntity.id)) },
+                        onDownloadZip = { actionBarUiState.onActionClick(ActionBarAction.DownloadSpaceZip(activeSpaceEntity.id)) },
+                        onDelete = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(activeSpaceEntity.id)) },
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                         val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
                             it.space.id != activeSpaceEntity.id && !it.tree.isEmpty()
                         }

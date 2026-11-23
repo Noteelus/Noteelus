@@ -147,7 +147,7 @@ fun DesktopActionBar(
         bottomEnd = CornerShapeMinSize,
         bottomStart = if (isMac) CornerShapeMaxSize - DefaultPadding else CornerShapeMinSize,
     )
-    val barBg = if (isToggled) Notee.colors.cardBg else MaterialTheme.colorScheme.tertiaryContainer
+    val barBg = if (isToggled) Notee.colors.windowBg else MaterialTheme.colorScheme.tertiaryContainer
     Column(
         modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
             .shadow(elevation = DefaultElevation, shape = barShape)

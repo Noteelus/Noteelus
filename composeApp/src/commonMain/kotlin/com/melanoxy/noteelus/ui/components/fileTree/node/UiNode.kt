@@ -54,16 +54,18 @@ internal fun <T> BonsaiScope<T>.Node(
     index: Int = 0,
 ) {
     val topGap = style.nodeTopSpacing(index, node)
+    val barColor = style.nodeBarColor(node)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .then(if (style.fillRowWidth) Modifier.fillMaxWidth() else Modifier)
             .then(if (topGap > 0.dp) Modifier.padding(top = topGap) else Modifier)
-            .then(style.nodeBarColor(node)?.let { Modifier.containerBar(it, style.nodeIconSize / 2) } ?: Modifier)
-            .padding(vertical = 1.dp)
             // Only below 1: alpha adds a layer, which could change the pixels of every other row
             .then(style.nodeAlpha(node).let { if (it < 1f) Modifier.alpha(it) else Modifier })
+            .then(barColor?.let { Modifier.containerBar(it, 13.dp) } ?: Modifier)
+            .padding(vertical = 1.dp)
     ) {
+        if (barColor != null) Spacer(Modifier.width(18.dp))
         NodeContent(node, if (style.fillRowWidth) Modifier.weight(1f) else Modifier)
     }
 }
