@@ -60,20 +60,12 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.space.spaceMenuEntries
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
@@ -82,21 +74,14 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_search_clear
 import noteelus.composeapp.generated.resources.a11y_space_menu
-import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.explorer_favourites_only
-import noteelus.composeapp.generated.resources.explorer_menu_create
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
-import noteelus.composeapp.generated.resources.explorer_tool_collapse_all
-import noteelus.composeapp.generated.resources.explorer_tool_expand_all
-import noteelus.composeapp.generated.resources.explorer_tool_new_container
-import noteelus.composeapp.generated.resources.explorer_tool_new_folder
-import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import org.jetbrains.compose.resources.stringResource
 
 // Slim Studio C header: active Space pill (with dot + name + optional secondary Drive email) on
-// the left, '+' quick-create & tree menu and '···' Space options on the right.
+// the left and '···' Space options on the right.
 @Composable
 fun ExplorerStudioHeader(
     space: SpaceEntity?,
@@ -107,9 +92,13 @@ fun ExplorerStudioHeader(
     isTouch: Boolean,
     onAction: (ActionBarAction) -> Unit,
 ) {
-    var createMenuOpen by remember { mutableStateOf(false) }
+    if (space == null) return
     var spaceMenuOpen by remember { mutableStateOf(false) }
     val fontFamily = NoteeFontFamily()
+    val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
+    val pillInteraction = remember { MutableInteractionSource() }
+    val pillHovered by pillInteraction.collectIsHoveredAsState()
+    val pillShape = RoundedCornerShape(6.dp)
 
     Row(
         modifier = Modifier
@@ -118,138 +107,77 @@ fun ExplorerStudioHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (space != null) {
-                val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
-                val pillInteraction = remember { MutableInteractionSource() }
-                val pillHovered by pillInteraction.collectIsHoveredAsState()
-                val pillShape = RoundedCornerShape(6.dp)
-                Row(
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .background(if (pillHovered) Notee.colors.menuLit else Color.Transparent)
-                        .hoverable(pillInteraction)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(
-                            interactionSource = pillInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { spaceMenuOpen = true },
-                        )
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(resolvedColor))
-                    Spacer(Modifier.width(6.dp))
+            Row(
+                modifier = Modifier
+                    .clip(pillShape)
+                    .background(if (pillHovered) Notee.colors.menuLit else Color.Transparent)
+                    .hoverable(pillInteraction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = pillInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { spaceMenuOpen = true },
+                    )
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(resolvedColor))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = space.name,
+                    style = TextStyle(
+                        fontFamily = fontFamily,
+                        fontSize = if (isTouch) 14.sp else 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Notee.colors.text,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
+                )
+                space.driveAccountEmail?.let { email ->
                     Text(
-                        text = space.name,
+                        text = " · $email",
                         style = TextStyle(
                             fontFamily = fontFamily,
-                            fontSize = if (isTouch) 14.sp else 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Notee.colors.text,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.textMuted,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    space.driveAccountEmail?.let { email ->
-                        Text(
-                            text = " · $email",
-                            style = TextStyle(
-                                fontFamily = fontFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Notee.colors.textMuted,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
                 }
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Box {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Plus,
-                    onClick = { createMenuOpen = true },
-                    tooltip = Res.string.explorer_menu_create,
-                    size = if (isTouch) 34.dp else 24.dp,
-                    iconSize = if (isTouch) 18.dp else 14.5.dp,
-                    tint = Notee.colors.text,
-                )
-                NoteeMenu(
-                    expanded = createMenuOpen,
-                    onDismissRequest = { createMenuOpen = false },
-                    entries = listOf(
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.action_item_new_note),
-                            icon = NoteeIconPack.FilePlus2,
-                            onClick = { onAction(ActionBarAction.CreateNewNote) },
-                        ),
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.explorer_tool_new_folder),
-                            icon = ActionbarIconPack.FolderPlus,
-                            onClick = { onAction(ActionBarAction.CreateNewFolder) },
-                        ),
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.explorer_tool_new_container),
-                            icon = ActionbarIconPack.BoxPlus,
-                            onClick = { onAction(ActionBarAction.CreateNewContainer) },
-                        ),
-                        NoteeMenuEntry.Divider,
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.explorer_tool_show_open_note),
-                            icon = ActionbarIconPack.Focus2,
-                            onClick = { onAction(ActionBarAction.FocusSelectedExplorerElementOnExplorer) },
-                        ),
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.explorer_tool_expand_all),
-                            icon = ActionbarIconPack.Selector,
-                            onClick = { onAction(ActionBarAction.ExpandAllExplorerItems) },
-                        ),
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.explorer_tool_collapse_all),
-                            icon = ActionbarIconPack.SelectorInverted,
-                            onClick = { onAction(ActionBarAction.CollapseAllExplorerItems) },
-                        ),
-                    ),
-                )
-            }
-
-            if (space != null) {
-                Box {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.Dots,
-                        onClick = { spaceMenuOpen = true },
-                        tooltip = Res.string.a11y_space_menu,
-                        size = if (isTouch) 34.dp else 24.dp,
-                        iconSize = if (isTouch) 18.dp else 14.dp,
-                        tint = Notee.colors.textMuted,
-                    )
-                    NoteeMenu(
-                        expanded = spaceMenuOpen,
-                        onDismissRequest = { spaceMenuOpen = false },
-                        entries = spaceMenuEntries(
-                            space = space,
-                            canDelete = canDelete,
-                            primaryDriveEmail = primaryDriveEmail,
-                            secondaryDriveEmails = secondaryDriveEmails,
-                            onRename = { onAction(ActionBarAction.RenameSpace(space.id)) },
-                            onSetAccentColor = { onAction(ActionBarAction.SetSpaceAccentColor(space.id, it)) },
-                            onSetDriveAccount = { onAction(ActionBarAction.SetSpaceDriveAccount(space.id, it)) },
-                            onAddSecondaryDriveAccount = { onAction(ActionBarAction.AddSecondaryDriveAccountForSpace(space.id)) },
-                            onDownloadZip = { onAction(ActionBarAction.DownloadSpaceZip(space.id)) },
-                            onDelete = { onAction(ActionBarAction.DeleteSpace(space.id)) },
-                        ),
-                    )
-                }
-            }
+        Box {
+            NoteeIconButton(
+                icon = ActionbarIconPack.Dots,
+                onClick = { spaceMenuOpen = true },
+                tooltip = Res.string.a11y_space_menu,
+                size = if (isTouch) 34.dp else 24.dp,
+                iconSize = if (isTouch) 18.dp else 14.dp,
+                tint = Notee.colors.textMuted,
+            )
+            NoteeMenu(
+                expanded = spaceMenuOpen,
+                onDismissRequest = { spaceMenuOpen = false },
+                entries = spaceMenuEntries(
+                    space = space,
+                    canDelete = canDelete,
+                    primaryDriveEmail = primaryDriveEmail,
+                    secondaryDriveEmails = secondaryDriveEmails,
+                    onRename = { onAction(ActionBarAction.RenameSpace(space.id)) },
+                    onSetAccentColor = { onAction(ActionBarAction.SetSpaceAccentColor(space.id, it)) },
+                    onSetDriveAccount = { onAction(ActionBarAction.SetSpaceDriveAccount(space.id, it)) },
+                    onAddSecondaryDriveAccount = { onAction(ActionBarAction.AddSecondaryDriveAccountForSpace(space.id)) },
+                    onDownloadZip = { onAction(ActionBarAction.DownloadSpaceZip(space.id)) },
+                    onDelete = { onAction(ActionBarAction.DeleteSpace(space.id)) },
+                ),
+            )
         }
     }
 }
