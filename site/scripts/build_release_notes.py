@@ -81,8 +81,8 @@ def build_html(versions) -> str:
 <title>Noteelus Release Notes</title>
 <meta name="description" content="Recent updates and improvements in Noteelus across desktop and mobile.">
 <link rel="canonical" href="https://noteelus.github.io/release-notes/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png">
-<link rel="apple-touch-icon" href="/assets/icon-256.png">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Noteelus Release Notes">
@@ -91,24 +91,17 @@ def build_html(versions) -> str:
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand-lockup" href="/">
-      <img src="/assets/icon-64.png" width="28" height="28" alt="">
+    <a class="brand" href="/">
+      <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
       <span>Noteelus</span>
     </a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="/#features" data-i18n="nav.features">Features</a>
-      <a href="/#maps" data-i18n="nav.maps">Maps</a>
-      <a href="/#spaces" data-i18n="nav.spaces">Spaces</a>
-      <a href="/#privacy" data-i18n="nav.privacy">Privacy</a>
-      <a href="/release-notes/" aria-current="page" data-i18n="nav.updates">Updates</a>
-    </nav>
-    <div class="nav-tools">
+    <div class="tools">
       <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
         <span data-theme-label>Dark</span>
@@ -137,47 +130,31 @@ def build_html(versions) -> str:
 
 <main class="wrap">
   <section class="page-head">
-    <p class="eyebrow" data-i18n="rn.tag">Updates</p>
     <h1 data-i18n="rn.h1">Release Notes</h1>
     <p data-i18n="rn.sub">Recent improvements across desktop and mobile.</p>
     <nav class="jump-pills" aria-label="Versions">{jump_pills}</nav>
   </section>
 
-  <section class="timeline">
+  <section class="releases-list">
     {timeline_html}
   </section>
 </main>
 
-<footer class="wrap colophon">
-  <div>
-    <a class="brand-lockup" href="/">
-      <img src="/assets/icon-64.png" width="26" height="26" alt="">
-      <span>Noteelus</span>
-    </a>
-    <p class="colophon-note" data-i18n="foot.note">A calm, private home for your notes, plans, and trips.</p>
-  </div>
-  <div>
-    <h4 data-i18n="foot.prod">Product</h4>
-    <a href="/" data-i18n="foot.home">Home</a>
+<footer class="site-footer">
+  <nav class="foot-links">
     <a href="/download/" data-i18n="nav.download">Download</a>
-  </div>
-  <div>
-    <h4 data-i18n="foot.legal">Legal &amp; Source</h4>
-    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
     <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
     <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
     <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
-  </div>
-  <div>
-    <h4 data-i18n="foot.supp">Support</h4>
-    <a href="https://github.com/Noteelus/noteelus.github.io/issues" data-i18n="foot.bug">Report a bug</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
     <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
-  </div>
-  <p class="colophon-copy">© 2026 Noteelus</p>
+  </nav>
+  <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=4"></script>
-<script src="/assets/site.js?v=4"></script>
+<script src="/assets/i18n.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
 </body>
 </html>
 """

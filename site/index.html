@@ -6,8 +6,8 @@
 <title>Noteelus · Your notes, plans, and trips, all in one place.</title>
 <meta name="description" content="Write everyday notes, track budgets, map your travels offline, and lock private folders across macOS, Windows, and Android. Free and no account needed.">
 <link rel="canonical" href="https://noteelus.github.io/">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png">
-<link rel="apple-touch-icon" href="/assets/icon-256.png">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <meta name="theme-color" content="#FAF9F5">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Noteelus">
@@ -29,55 +29,25 @@
   "description": "Private, offline notebook for notes, budgets, travel maps, and locked folders across desktop and phone.",
   "url": "https://noteelus.github.io/",
   "downloadUrl": "https://noteelus.github.io/download/",
-  "image": "https://noteelus.github.io/assets/icon-512.png",
+  "image": "https://noteelus.github.io/assets/icon-512.png?v=3",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "author": { "@type": "Organization", "name": "Noteelus", "url": "https://noteelus.github.io/" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Is Noteelus free?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Noteelus is completely free, with no subscription, no ads, and no account required." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does it work offline?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Your notes, photos, budgets, and travel maps all work without an internet connection." }
-    },
-    {
-      "@type": "Question",
-      "name": "What if I forget a locked folder's password?",
-      "acceptedAnswer": { "@type": "Answer", "text": "You can unlock it with the recovery key shown when you create the lock. Nobody else has access to your private folders." }
-    }
-  ]
 }
 </script>
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand-lockup" href="/">
-      <img src="/assets/icon-64.png" width="28" height="28" alt="">
+    <a class="brand" href="/">
+      <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
       <span>Noteelus</span>
     </a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#features" data-i18n="nav.features">Features</a>
-      <a href="#maps" data-i18n="nav.maps">Maps</a>
-      <a href="#spaces" data-i18n="nav.spaces">Spaces</a>
-      <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
-      <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    </nav>
-    <div class="nav-tools">
+    <div class="tools">
       <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
         <span data-theme-label>Dark</span>
@@ -105,229 +75,162 @@
 </header>
 
 <main>
-  <section class="hero-consumer">
+  <section class="hero">
     <div class="wrap">
-      <p class="hero-platforms" data-i18n="hero.platforms">macOS · Windows · Android · iPhone coming soon</p>
-      <h1 class="hero-h1" data-i18n-html="hero.title">Your notes, plans, and trips, <em>all in one place</em>.</h1>
-      <p class="hero-sub" data-i18n="hero.sub">Write everyday notes, track budgets, map your travels, and lock private folders. Free, offline, and no account needed.</p>
-      <div class="hero-actions">
-        <a class="btn coral" href="/download/" data-i18n="hero.cta">Download Free</a>
+      <img class="emblem" src="/assets/icon-256.png?v=3" width="56" height="56" alt="Noteelus app icon">
+      <h1 data-i18n-html="hero.title">Your notes, plans, and trips, <em>all in one place</em>.</h1>
+      <p class="lede" data-i18n="hero.sub">Write everyday notes, track budgets, map your travels, and lock private folders. Free, offline, and no account needed.</p>
+      <p class="platforms-line" data-i18n="hero.platforms">macOS · Windows · Android · iPhone coming soon</p>
+      <div class="actions">
+        <a class="btn" href="/download/" data-i18n="hero.cta">Download Free</a>
         <a class="btn outline" href="#features" data-i18n="hero.explore">Explore features</a>
       </div>
 
-      <div class="deck">
-        <div class="deck-tabs" role="tablist" aria-label="App preview">
-          <button type="button" class="deck-tab" role="tab" data-deck-tab="t1" aria-selected="true" data-i18n="deck.t1">Notes &amp; Budgets</button>
-          <button type="button" class="deck-tab" role="tab" data-deck-tab="t2" aria-selected="false" data-i18n="deck.t2">Travel Maps</button>
-          <button type="button" class="deck-tab" role="tab" data-deck-tab="t3" aria-selected="false" data-i18n="deck.t3">Spaces</button>
-          <button type="button" class="deck-tab" role="tab" data-deck-tab="t4" aria-selected="false" data-i18n="deck.t4">Private Lock</button>
-        </div>
-
-        <div class="deck-stage">
-          <div class="deck-panel" data-deck-panel="t1">
-            <img src="/assets/hero-window.png" srcset="/assets/hero-window.png 1x, /assets/hero-window@2x.png 2x" width="1600" height="984" alt="Noteelus app window showing folders, a monthly budget note, totals, and a chart side by side.">
-            <p class="deck-caption" data-i18n="deck.c1">Write naturally on the left and watch your clean page update on the right.</p>
-          </div>
-          <div class="deck-panel" data-deck-panel="t2" hidden>
-            <img src="/assets/comp-map-3d.jpg" width="1400" height="860" alt="Interactive 3D travel globe inside a Noteelus note showing a trip through Tokyo, Hakone, Kyoto, and Seoul.">
-            <p class="deck-caption" data-i18n="deck.c2">Pin your trips on an interactive 3D globe or clean 2D map, completely offline.</p>
-          </div>
-          <div class="deck-panel" data-deck-panel="t3" hidden>
-            <video src="/assets/clips/spaces.mp4" poster="/assets/clips/spaces.jpg" muted loop playsinline preload="metadata" aria-label="Switching between Personal, Work, and Travel Spaces in Noteelus."></video>
-            <p class="deck-caption" data-i18n="deck.c3">Keep Personal, Work, and Travel neatly separated with their own colors.</p>
-          </div>
-          <div class="deck-panel" data-deck-panel="t4" hidden>
-            <img src="/assets/comp-vault.jpg" width="1400" height="920" alt="Password prompt protecting a locked private folder in Noteelus.">
-            <p class="deck-caption" data-i18n="deck.c4">Protect sensitive folders with a password that only you know.</p>
-          </div>
-        </div>
+      <div class="frame hero-shot">
+        <img src="/assets/hero-window.png" srcset="/assets/hero-window.png 1x, /assets/hero-window@2x.png 2x" width="1600" height="984" fetchpriority="high" alt="Noteelus app window showing folders, a monthly budget note, totals, and a chart side by side.">
       </div>
     </div>
   </section>
 
-  <!-- SECTION 1: SMART NOTES & BUDGETS -->
-  <section class="chapter" id="features">
+  <section class="showcase" id="features">
     <div class="wrap">
-      <div class="feature-row">
-        <div class="feature-copy">
-          <p class="eyebrow" data-i18n="f1.eyebrow">Smart notes</p>
-          <h2 class="section-title" data-i18n="f1.title">Notes that add up for you.</h2>
-          <p class="section-lede" data-i18n="f1.lede">Plan a monthly budget, adjust a recipe, or track a project. Change a number and your totals and charts update on the spot, without juggling spreadsheets.</p>
-          <ul class="feature-points">
-            <li data-i18n="f1.p1">Interactive checklists, tables, and charts</li>
-            <li data-i18n="f1.p2">Automatic totals that update as you type</li>
-            <li data-i18n="f1.p3">Save any note as a clean PDF or image</li>
-          </ul>
+      <div class="row">
+        <div class="row-copy">
+          <h2 data-i18n="f1.title">Notes that add up for you.</h2>
+          <p data-i18n="f1.lede">Plan a monthly budget, adjust a recipe, or track a project. Change a number and your totals and charts update on the spot, without juggling spreadsheets.</p>
         </div>
-        <div class="feature-media media-frame">
+        <div class="row-media frame">
           <video src="/assets/clips/split-live.mp4" poster="/assets/clips/split-live.jpg" muted loop playsinline preload="none" aria-label="Noteelus automatically recalculating totals and updating charts as numbers change."></video>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- SECTION 2: OFFLINE TRAVEL MAPS -->
-  <section class="maps-band" id="maps">
-    <div class="wrap">
-      <p class="eyebrow" data-i18n="maps.eyebrow">Travel maps</p>
-      <h2 class="section-title" data-i18n="maps.title">Map your trips, even without internet.</h2>
-      <p class="section-lede" data-i18n="maps.lede">Turn your itinerary into a spinning 3D globe or a clean 2D route map. Attach your trip photos and check every stop on a plane with zero connection.</p>
-
-      <div class="map-controls">
-        <div class="seg-group" role="tablist" aria-label="Map view">
-          <button type="button" role="tab" data-map-mode="motion" aria-selected="true" data-i18n="maps.m.preview">Preview</button>
-          <button type="button" role="tab" data-map-mode="3d" aria-selected="false" data-i18n="maps.m.3d">3D Globe</button>
-          <button type="button" role="tab" data-map-mode="2d" aria-selected="false" data-i18n="maps.m.2d">2D Map</button>
+      <div class="row is-reverse" id="maps">
+        <div class="row-copy">
+          <h2 data-i18n="maps.title">Map your trips, even without internet.</h2>
+          <p data-i18n="maps.lede">Turn your itinerary into a spinning 3D globe or a clean 2D route map. Attach your trip photos and check every stop on a plane with zero connection.</p>
+        </div>
+        <div class="row-media frame">
+          <div class="card-bar">
+            <span class="dot-row" aria-hidden="true">
+              <i style="background:#FF8169"></i>
+              <i style="background:#5A90CC"></i>
+              <i style="background:#A594F0"></i>
+            </span>
+            <div class="view-tabs" role="tablist" aria-label="Map view">
+              <button type="button" role="tab" data-map-mode="motion" aria-selected="true" data-i18n="maps.m.preview">Preview</button>
+              <button type="button" role="tab" data-map-mode="3d" aria-selected="false" data-i18n="maps.m.3d">3D Globe</button>
+              <button type="button" role="tab" data-map-mode="2d" aria-selected="false" data-i18n="maps.m.2d">2D Map</button>
+            </div>
+          </div>
+          <div class="map-stage">
+            <div data-map-view="motion">
+              <video src="/assets/clips/maps.mp4" poster="/assets/clips/maps.jpg" muted loop playsinline preload="none" aria-label="Previewing a 3D travel globe and a 2D route map in Noteelus."></video>
+            </div>
+            <div data-map-view="3d" hidden>
+              <img src="/assets/comp-map-3d.jpg" width="1400" height="860" loading="lazy" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul.">
+            </div>
+            <div data-map-view="2d" hidden>
+              <img src="/assets/comp-map-2d.jpg" width="1400" height="860" loading="lazy" alt="2D travel route map showing Paris, Zurich, Milan, Rome, and Barcelona.">
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="blueprint-stage">
-        <div data-map-view="motion">
-          <video src="/assets/clips/maps.mp4" poster="/assets/clips/maps.jpg" muted loop playsinline preload="none" aria-label="Previewing a 3D travel globe and a 2D route map in Noteelus."></video>
+      <div class="row" id="spaces">
+        <div class="row-copy">
+          <h2 data-i18n="sp.title">Separate Spaces for every part of your life.</h2>
+          <p data-i18n="sp.lede">Keep Personal, Work, and Travel apart with their own folders and accent colors. Hop between them in a single click.</p>
         </div>
-        <div data-map-view="3d" hidden>
-          <img src="/assets/comp-map-3d.jpg" width="1400" height="860" loading="lazy" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul.">
-        </div>
-        <div data-map-view="2d" hidden>
-          <img src="/assets/comp-map-2d.jpg" width="1400" height="860" loading="lazy" alt="2D travel route map showing Paris, Zurich, Milan, Rome, and Barcelona.">
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 3: SPACES & UNIFIED GALLERY (ZIG-ZAG) -->
-  <section class="chapter" id="spaces">
-    <div class="wrap">
-      <div class="feature-row">
-        <div class="feature-copy">
-          <p class="eyebrow" data-i18n="sp.eyebrow">Spaces</p>
-          <h2 class="section-title" data-i18n="sp.title">Separate Spaces for every part of your life.</h2>
-          <p class="section-lede" data-i18n="sp.lede">Keep Personal, Work, and Travel apart with their own folders and accent colors. Hop between them in a single click.</p>
-          <ul class="feature-points">
-            <li data-i18n="sp.p1">One calm home for personal notes, projects, and trips</li>
-            <li data-i18n="sp.p2">Switch Spaces instantly without losing your place</li>
-          </ul>
-        </div>
-        <div class="feature-media media-frame">
+        <div class="row-media frame">
           <video src="/assets/clips/spaces.mp4" poster="/assets/clips/spaces.jpg" muted loop playsinline preload="none" aria-label="Switching across Personal, Work, and Travel Spaces in Noteelus."></video>
         </div>
       </div>
 
-      <div class="feature-row is-reverse">
-        <div class="feature-copy">
-          <p class="eyebrow" data-i18n="gal.eyebrow">Files gallery</p>
-          <h2 class="section-title" data-i18n="gal.title">Every photo, video, and PDF in one gallery.</h2>
-          <p class="section-lede" data-i18n="gal.lede">Browse every picture, GIF, video clip, voice memo, and document across your notes in one place, and reuse them anytime.</p>
-          <ul class="feature-points">
-            <li data-i18n="gal.p1">Filter by photos, videos, GIFs, sounds, or PDFs</li>
-            <li data-i18n="gal.p2">See which notes use each file at a glance</li>
-          </ul>
+      <div class="row is-reverse">
+        <div class="row-copy">
+          <h2 data-i18n="gal.title">Every photo, video, and PDF in one gallery.</h2>
+          <p data-i18n="gal.lede">Browse every picture, GIF, video clip, voice memo, and document across your notes in one place, and reuse them anytime.</p>
         </div>
-        <div class="feature-media media-frame">
+        <div class="row-media frame">
           <img src="/assets/comp-files-gallery.jpg" width="1400" height="950" loading="lazy" alt="Noteelus Files gallery showing real travel photos, a recipe picture, a tram GIF, a video clip, a voice memo, and a PDF.">
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- SECTION 4: PRIVACY & PASSWORD LOCKED FOLDERS -->
-  <section class="chapter" id="privacy">
-    <div class="wrap">
-      <div class="feature-row is-reverse">
-        <div class="feature-copy">
-          <p class="eyebrow" data-i18n="priv.eyebrow">Privacy</p>
-          <h2 class="section-title" data-i18n="priv.title">Private by default. Lock what matters.</h2>
-          <p class="section-lede" data-i18n="priv.lede">No account to sign up for, no servers reading your notes. Everything stays on your device, and you can lock any sensitive folder with your own password.</p>
-          <div class="trust-list">
-            <div class="trust-item">
-              <h3 data-i18n="priv.t1.h">Saved on your device</h3>
-              <p data-i18n="priv.t1.p">Works completely offline, with automatic local backups saved whenever you want.</p>
-            </div>
-            <div class="trust-item">
-              <h3 data-i18n="priv.t2.h">Password-locked folders</h3>
-              <p data-i18n="priv.t2.p">Sensitive folders stay locked behind your password until you choose to open them.</p>
-            </div>
-            <div class="trust-item">
-              <h3 data-i18n="priv.t3.h">Optional Google Drive sync</h3>
-              <p data-i18n="priv.t3.p">Keep your computer and phone in sync directly through your own Google Drive.</p>
-            </div>
-          </div>
+      <div class="row" id="privacy">
+        <div class="row-copy">
+          <h2 data-i18n="priv.title">Private by default. Lock what matters.</h2>
+          <p data-i18n="priv.lede">No account to sign up for, no servers reading your notes. Everything stays on your device, and you can lock any sensitive folder with your own password.</p>
+          <a class="quiet-link" href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
         </div>
-        <div class="feature-media media-frame">
+        <div class="row-media frame">
           <img src="/assets/comp-vault.jpg" width="1400" height="920" loading="lazy" alt="Locked private folder and password dialog in Noteelus.">
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 5: THEMES, PHONE COMPANION & SIMPLE FAQ -->
-  <section class="chapter" id="devices">
+  <section class="section-block" id="devices">
     <div class="wrap">
-      <div class="section-center-head">
-        <p class="eyebrow" data-i18n="dev.eyebrow">Desktop &amp; Phone</p>
-        <h2 class="section-title" data-i18n="dev.title">Calm on any screen, day or night.</h2>
-        <p class="section-lede" data-i18n="dev.lede">Enjoy the same clean reading and editing experience across macOS, Windows, and Android, in light paper or cozy dark themes.</p>
+      <div class="section-head">
+        <h2 data-i18n="dev.title">Calm on any screen, day or night.</h2>
+        <p data-i18n="dev.lede">Enjoy the same clean reading and editing experience across macOS, Windows, and Android, in light paper or cozy dark themes.</p>
       </div>
 
-      <div class="themes-duo">
-        <figure class="showcase-card" style="margin:0">
+      <div class="duo">
+        <figure class="duo-card">
           <img src="/assets/comp-themes.jpg" width="1400" height="933" loading="lazy" alt="Noteelus in Light, Graphite, Ink, and Moka color themes.">
           <figcaption><b data-i18n="dev.t.title">Four soothing themes</b><span data-i18n="dev.t.desc">Warm white paper for daytime, plus Graphite, Ink, and Moka for the evening.</span></figcaption>
         </figure>
-        <figure class="showcase-card phone-card" style="margin:0">
+        <figure class="duo-card phone">
           <img src="/assets/comp-mobile.jpg" width="840" height="1540" loading="lazy" alt="Noteelus on a smartphone displaying a Lisbon trip note with a sunset photo and checklist.">
           <figcaption><b data-i18n="dev.m.title">Made for desktop and phone</b><span data-i18n="dev.m.desc">Comfortable side-by-side editing on Mac and Windows, pocket reading on Android. iPhone coming soon.</span></figcaption>
         </figure>
       </div>
 
-      <div class="qa-grid" id="questions">
-        <div class="qa-card"><h3 data-i18n="qa.1.q">Is Noteelus free?</h3><p data-i18n="qa.1.a">Yes. Noteelus is completely free, with no subscription, no ads, and no account required.</p></div>
-        <div class="qa-card"><h3 data-i18n="qa.2.q">Does it work offline?</h3><p data-i18n="qa.2.a">Yes. Your notes, photos, budgets, and travel maps all work without an internet connection.</p></div>
-        <div class="qa-card"><h3 data-i18n="qa.3.q">Can I sync between my computer and phone?</h3><p data-i18n="qa.3.a">Yes. If you choose to connect Google Drive, your notes sync directly through your own Drive folder.</p></div>
-        <div class="qa-card"><h3 data-i18n="qa.4.q">What if I forget a locked folder's password?</h3><p data-i18n="qa.4.a">You can unlock it with the recovery key shown when you create the lock. Nobody else has access to your private folders.</p></div>
+      <div class="qa-list" id="questions">
+        <details>
+          <summary data-i18n="qa.1.q">Is Noteelus free?</summary>
+          <p data-i18n="qa.1.a">Yes. Noteelus is completely free, with no subscription, no ads, and no account required.</p>
+        </details>
+        <details>
+          <summary data-i18n="qa.2.q">Does it work offline?</summary>
+          <p data-i18n="qa.2.a">Yes. Your notes, photos, budgets, and travel maps all work without an internet connection.</p>
+        </details>
+        <details>
+          <summary data-i18n="qa.3.q">Can I sync between my computer and phone?</summary>
+          <p data-i18n="qa.3.a">Yes. If you choose to connect Google Drive, your notes sync directly through your own Drive folder.</p>
+        </details>
+        <details>
+          <summary data-i18n="qa.4.q">What if I forget a locked folder's password?</summary>
+          <p data-i18n="qa.4.a">You can unlock it with the recovery key shown when you create the lock. Nobody else has access to your private folders.</p>
+        </details>
       </div>
     </div>
   </section>
 
-  <section class="closing-band">
+  <section class="closing">
     <div class="wrap">
       <h2 data-i18n="close.title">Ready for a calmer notebook?</h2>
       <p data-i18n="close.sub">Free for macOS, Windows, and Android.</p>
-      <a class="btn coral" href="/download/" data-i18n="close.cta">Download Noteelus</a>
+      <a class="btn" href="/download/" data-i18n="close.cta">Download Noteelus</a>
     </div>
   </section>
-
-  <footer class="wrap colophon">
-    <div>
-      <a class="brand-lockup" href="/">
-        <img src="/assets/icon-64.png" width="26" height="26" alt="">
-        <span>Noteelus</span>
-      </a>
-      <p class="colophon-note" data-i18n="foot.note">A calm, private home for your notes, plans, and trips.</p>
-    </div>
-    <div>
-      <h4 data-i18n="foot.prod">Product</h4>
-      <a href="/download/" data-i18n="nav.download">Download</a>
-      <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-      <a href="#features" data-i18n="nav.features">Features</a>
-    </div>
-    <div>
-      <h4 data-i18n="foot.legal">Legal &amp; Source</h4>
-      <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
-      <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
-      <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
-      <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
-    </div>
-    <div>
-      <h4 data-i18n="foot.supp">Support</h4>
-      <a href="https://github.com/Noteelus/noteelus.github.io/issues" data-i18n="foot.bug">Report a bug</a>
-      <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
-    </div>
-    <p class="colophon-copy">© 2026 Noteelus</p>
-  </footer>
 </main>
 
-<script src="/assets/i18n.js?v=4"></script>
-<script src="/assets/site.js?v=4"></script>
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
 </body>
 </html>
