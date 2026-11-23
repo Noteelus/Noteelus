@@ -127,7 +127,6 @@ import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -541,7 +540,7 @@ fun CompositionScreen(
             LocalPaneLineSpacing provides paneLineSpacing,
         ) {
             Box(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
                 // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.
                 // Only once a gap's menu was asked for, and not in a note of a newer Notee
@@ -678,8 +677,11 @@ fun CompositionScreen(
                         .align(Alignment.TopEnd)
                         .fillMaxHeight()
                         .leadsTheScrollbar(scrollSync, SyncSide.Pane),
-                    adapter = rememberScrollbarAdapter(
-                        scrollState = scrollState
+                    adapter = rememberPaneScrollbarAdapter(
+                        scrollState = scrollState,
+                        items = shownItems,
+                        bufferId = activeBufferId,
+                        lineSpacing = paneLineSpacing,
                     ),
                     interactionSource = interactionSource,
                     style = DefaultMaterialScrollbarStyle(),

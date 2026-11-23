@@ -7,45 +7,126 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-internal fun Modifier.scrollbarDrag(
+/**
+ * Unified pointer handler attached to the stationary scrollbar track.
+ *
+ * - Pressing on the thumb starts an anchored drag in stationary track coordinates so the thumb
+ *   stays locked to the pointer without delta drift or coordinate feedback from moving the thumb.
+ * - Pressing on the track outside the thumb either pages toward the pointer ([enablePressToScroll])
+ *   or jumps the thumb center to the pointer and drags immediately.
+ */
+internal fun Modifier.scrollbarGestures(
+    isVertical: Boolean,
+    reverseLayout: Boolean,
+    enablePressToScroll: Boolean,
     interactionSource: MutableInteractionSource,
     draggedInteraction: MutableState<DragInteraction.Start?>,
     sliderAdapter: SliderAdapter,
-    enableDragAnywhere: Boolean = false,
 ): Modifier = composed {
+    val currentIsVertical by rememberUpdatedState(isVertical)
+    val currentReverseLayout by rememberUpdatedState(reverseLayout)
+    val currentEnablePressToScroll by rememberUpdatedState(enablePressToScroll)
     val currentInteractionSource by rememberUpdatedState(interactionSource)
     val currentDraggedInteraction by rememberUpdatedState(draggedInteraction)
     val currentSliderAdapter by rememberUpdatedState(sliderAdapter)
+    val coroutineScope = rememberCoroutineScope()
 
     pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val interaction = DragInteraction.Start()
-            currentInteractionSource.tryEmit(interaction)
-            val alreadyDragging = currentDraggedInteraction.value != null
-            currentDraggedInteraction.value = interaction
-            currentSliderAdapter.onDragStarted()
-            val isSuccess = drag(down.id) { change ->
-                if (!alreadyDragging && enableDragAnywhere) {
-                    currentSliderAdapter.onDragRaw(change.position)
+            val adapter = currentSliderAdapter
+            if (!adapter.isScrollable) return@awaitEachGesture
+
+            val vertical = currentIsVertical
+            val axisPos = if (vertical) down.position.y else down.position.x
+            val range = adapter.thumbPixelRange
+            val inThumb = axisPos >= range.first.toFloat() && axisPos <= (range.last + 1).toFloat()
+
+            if (inThumb || !currentEnablePressToScroll) {
+                down.consume()
+                val interaction = DragInteraction.Start()
+                currentInteractionSource.tryEmit(interaction)
+                currentDraggedInteraction.value = interaction
+
+                val grabOffset: Double
+                if (inThumb) {
+                    grabOffset = axisPos.toDouble() - adapter.position
+                    adapter.onDragStarted()
                 } else {
-                    currentSliderAdapter.onDragDelta(change.positionChange())
+                    grabOffset = adapter.thumbSize / 2.0
+                    adapter.onDragStarted()
+                    adapter.setThumbPosition(axisPos.toDouble() - grabOffset)
                 }
-                change.consume()
-            }
-            val finishInteraction = if (isSuccess) {
-                DragInteraction.Stop(interaction)
+
+                var isSuccess = false
+                try {
+                    isSuccess = drag(down.id) { change ->
+                        val pos = if (vertical) change.position.y else change.position.x
+                        adapter.setThumbPosition(pos.toDouble() - grabOffset)
+                        change.consume()
+                    }
+                } finally {
+                    adapter.onDragEnded()
+                    val finishInteraction = if (isSuccess) {
+                        DragInteraction.Stop(interaction)
+                    } else {
+                        DragInteraction.Cancel(interaction)
+                    }
+                    currentInteractionSource.tryEmit(finishInteraction)
+                    currentDraggedInteraction.value = null
+                }
             } else {
-                DragInteraction.Cancel(interaction)
+                down.consume()
+                val reverse = currentReverseLayout
+                fun directionTowards(pointerAxis: Float): Int {
+                    val r = adapter.thumbPixelRange
+                    return when {
+                        pointerAxis < r.first -> if (reverse) 1 else -1
+                        pointerAxis > r.last -> if (reverse) -1 else 1
+                        else -> 0
+                    }
+                }
+
+                val initialDirection = directionTowards(axisPos)
+                if (initialDirection == 0) return@awaitEachGesture
+
+                var pointerAxis = axisPos
+                adapter.scrollByPage(initialDirection)
+                val repeatJob = coroutineScope.launch {
+                    delay(DelayBeforeSecondScrollOnTrackPress)
+                    while (true) {
+                        if (directionTowards(pointerAxis) == initialDirection) {
+                            adapter.scrollByPage(initialDirection)
+                        }
+                        delay(DelayBetweenScrollsOnTrackPress)
+                    }
+                }
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        pointerAxis = if (vertical) change.position.y else change.position.x
+                        change.consume()
+                    }
+                } finally {
+                    repeatJob.cancel()
+                }
             }
-            currentInteractionSource.tryEmit(finishInteraction)
-            currentDraggedInteraction.value = null
         }
     }
 }
+
+private const val DelayBeforeSecondScrollOnTrackPress: Long = 300L
+private const val DelayBetweenScrollsOnTrackPress: Long = 100L
