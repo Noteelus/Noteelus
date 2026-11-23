@@ -4,32 +4,74 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · Noteelus</title>
-<link rel="icon" type="image/png" href="/assets/favicon-64.png">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
+
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand-lockup" href="/"><img src="/assets/icon-64.png" width="28" height="28" alt=""><span>Noteelus</span></a>
-    <div class="nav-tools">
-      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg><span data-theme-label>Dark</span></button>
+    <a class="brand" href="/">
+      <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+      <span>Noteelus</span>
+    </a>
+    <div class="tools">
+      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+        <span data-theme-label>Dark</span>
+      </button>
+      <div class="lang-menu" data-lang-menu>
+        <button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language">
+          <svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg>
+          <span class="lang-name-full" data-lang-full>English</span>
+          <span class="lang-name-short" data-lang-short>EN</span>
+          <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+        </button>
+        <div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden>
+          <button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        </div>
+      </div>
       <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
   </div>
 </header>
-<main class="wrap" style="padding:88px 24px;text-align:center">
-  <p class="eyebrow">404</p>
-  <h1 style="font-family:var(--serif);font-size:40px;margin:8px 0 12px">Page not found.</h1>
-  <p style="color:var(--muted);margin:0 0 28px">This page isn't here. Return home or go to downloads.</p>
-  <div style="display:flex;justify-content:center;gap:12px">
-    <a class="btn coral" href="/">Back to Home</a>
-    <a class="btn outline" href="/download/">Download</a>
-  </div>
+
+<main class="wrap" style="display:flex;align-items:center;justify-content:center;padding:56px 24px">
+  <section style="text-align:center;max-width:520px">
+    <p class="platforms-line" style="margin:0 0 10px">404</p>
+    <h1 style="font-family:var(--serif);font-size:clamp(32px,4.5vw,42px);font-weight:600;margin:0 0 12px;letter-spacing:-0.02em">Page not found.</h1>
+    <p class="lede" style="margin:0 auto">This page isn't here. Return home or go to downloads.</p>
+    <div class="actions">
+      <a class="btn" href="/">Back to Home</a>
+      <a class="btn outline" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </section>
 </main>
-<script src="/assets/i18n.js?v=4"></script>
-<script src="/assets/site.js?v=4"></script>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
 </body>
 </html>

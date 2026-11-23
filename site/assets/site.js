@@ -1,4 +1,4 @@
-/* Noteelus site behaviors: Light/Dark theme, 4-tab preview deck, map switcher, OS release loader. */
+/* Noteelus site behaviors: Light/Dark theme, map view switcher, lazy clips, OS release loader. */
 (function () {
   var REPO = "Noteelus/noteelus.github.io";
   var FALLBACK_RELEASES = "https://github.com/" + REPO + "/releases/latest";
@@ -9,11 +9,8 @@
 
   function applyTheme(theme, persist) {
     var root = document.documentElement;
-    if (theme === "dark") {
-      root.setAttribute("data-theme", "dark");
-    } else {
-      root.removeAttribute("data-theme");
-    }
+    if (theme === "dark") root.setAttribute("data-theme", "dark");
+    else root.removeAttribute("data-theme");
     if (persist) {
       try { localStorage.setItem("noteelus_theme", theme); } catch (_) {}
     }
@@ -57,33 +54,8 @@
       });
     });
 
-    // Hero 4-Tab Showcase Deck
-    var reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var deckTabs = document.querySelectorAll("[data-deck-tab]");
-    var deckPanels = document.querySelectorAll("[data-deck-panel]");
-    function selectDeck(id) {
-      deckTabs.forEach(function (t) {
-        t.setAttribute("aria-selected", t.getAttribute("data-deck-tab") === id ? "true" : "false");
-      });
-      deckPanels.forEach(function (p) {
-        var match = p.getAttribute("data-deck-panel") === id;
-        p.hidden = !match;
-        var v = p.querySelector("video");
-        if (v) {
-          if (match && !reduceMotion) {
-            var playP = v.play();
-            if (playP && playP.catch) playP.catch(function () {});
-          } else {
-            v.pause();
-          }
-        }
-      });
-    }
-    deckTabs.forEach(function (t) {
-      t.addEventListener("click", function () { selectDeck(t.getAttribute("data-deck-tab")); });
-    });
-
-    // Travel Maps Mode Switcher
+    // Travel Maps View Switcher (Preview / 3D / 2D)
+    var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var mapBtns = document.querySelectorAll("[data-map-mode]");
     var mapViews = document.querySelectorAll("[data-map-view]");
     mapBtns.forEach(function (btn) {

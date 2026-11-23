@@ -5,29 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Noteelus · Privacy Policy</title>
 <link rel="canonical" href="https://noteelus.github.io/privacy.html">
-<link rel="icon" type="image/png" href="/assets/favicon-64.png">
-<link rel="apple-touch-icon" href="/assets/icon-256.png">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand-lockup" href="/">
-      <img src="/assets/icon-64.png" width="28" height="28" alt="">
+    <a class="brand" href="/">
+      <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
       <span>Noteelus</span>
     </a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="/#features" data-i18n="nav.features">Features</a>
-      <a href="/#maps" data-i18n="nav.maps">Maps</a>
-      <a href="/#spaces" data-i18n="nav.spaces">Spaces</a>
-      <a href="/#privacy" data-i18n="nav.privacy">Privacy</a>
-      <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
-    </nav>
-    <div class="nav-tools">
+    <div class="tools">
       <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
         <span data-theme-label>Dark</span>
@@ -54,77 +47,78 @@
   </div>
 </header>
 
-<main class="prose">
-  <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: November 20, 2026</p>
+<main class="prose-wrap">
+  <article class="prose">
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: November 20, 2026</p>
 
-  <h2>Developer and contact</h2>
-  <p>
-    Noteelus is an independent software project.
-    Contact: open an issue at <a href="https://github.com/Noteelus/noteelus.github.io/issues">github.com/Noteelus/noteelus.github.io/issues</a>
-    or write to <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>.
-  </p>
+    <h2>Developer and contact</h2>
+    <p>
+      Noteelus is an independent software project.
+      Contact: open an issue at <a href="https://github.com/Noteelus/noteelus.github.io/issues">github.com/Noteelus/noteelus.github.io/issues</a>
+      or write to <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>.
+    </p>
 
-  <h2>Local storage and zero data collection</h2>
-  <p>
-    Notes and attachments are stored on the user's own device, in the app's private storage.
-    There is no Noteelus account and no Noteelus server. The developer receives no data: no analytics, no ads, no tracking, no telemetry. Crash logs stay on the device.
-  </p>
+    <h2>Local storage and zero data collection</h2>
+    <p>
+      Notes and attachments are stored on the user's own device, in the app's private storage.
+      There is no Noteelus account and no Noteelus server. The developer receives no data: no analytics, no ads, no tracking, no telemetry. Crash logs stay on the device.
+    </p>
 
-  <h2>Optional Google Drive sync</h2>
-  <p>
-    If the user chooses to connect their Google account (or multiple Google accounts across Spaces), the app uses Google sign-in (OAuth) with the scope <code>https://www.googleapis.com/auth/drive.file</code> only.
-    That scope lets the app see and change only the files and folders it created or opened itself, never the rest of the user's Google Drive.
-  </p>
-  <p>
-    The app creates a "Noteelus" folder in the user's own Google Drive and keeps the notes there as files.
-    Data travels directly between the user's device and Google; it never goes through a server of the developer. Sign-in tokens stay locally on the device.
-  </p>
-  <p>
-    The user can disconnect in the app at any time and can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
-    Deleting the app deletes its local data; files already in the user's Drive stay there until the user deletes them.
-  </p>
-  <p>
-    Noteelus's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
-  </p>
+    <h2>Optional Google Drive sync</h2>
+    <p>
+      If the user chooses to connect their Google account (or multiple Google accounts across Spaces), the app uses Google sign-in (OAuth) with the scope <code>https://www.googleapis.com/auth/drive.file</code> only.
+      That scope lets the app see and change only the files and folders it created or opened itself, never the rest of the user's Google Drive.
+    </p>
+    <p>
+      The app creates a "Noteelus" folder in the user's own Google Drive and keeps the notes there as files.
+      Data travels directly between the user's device and Google; it never goes through a server of the developer. Sign-in tokens stay locally on the device.
+    </p>
+    <p>
+      The user can disconnect in the app at any time and can also revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+      Deleting the app deletes its local data; files already in the user's Drive stay there until the user deletes them.
+    </p>
+    <p>
+      Noteelus's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
+    </p>
 
-  <h2>Encrypted containers</h2>
-  <p>
-    Encrypted containers seal note titles, bodies, folders and attached files client-side with authenticated encryption before storage and before optional upload to Google Drive. Neither Google nor the developer holds your container passwords or recovery keys.
-  </p>
+    <h2>Encrypted containers</h2>
+    <p>
+      Encrypted containers seal note titles, bodies, folders and attached files client-side with authenticated encryption before storage and before optional upload to Google Drive. Neither Google nor the developer holds your container passwords or recovery keys.
+    </p>
 
-  <h2>Optional online lookups inside notes</h2>
-  <p>
-    Offline map rendering uses embedded Natural Earth coastlines and places bundled inside the app. Only if a user explicitly runs an online place search inside a map block or adds a user-configured <code>::api</code> block does the app contact the requested endpoint directly from the device.
-  </p>
+    <h2>Optional online lookups inside notes</h2>
+    <p>
+      Offline map rendering uses embedded Natural Earth coastlines and places bundled inside the app. Only if a user explicitly runs an online place search inside a map block or adds a user-configured <code>::api</code> block does the app contact the requested endpoint directly from the device.
+    </p>
 
-  <h2>Export and share</h2>
-  <p>
-    Export and share (a note as <code>.md</code>, <code>.png</code> or <code>.pdf</code>, a folder or Space as a <code>.zip</code>, text through the system share sheet) happen only when the user asks, to the destination the user chooses.
-  </p>
+    <h2>Export and share</h2>
+    <p>
+      Export and share (a note as <code>.md</code>, <code>.png</code> or <code>.pdf</code>, a folder or Space as a <code>.zip</code>, text through the system share sheet) happen only when the user asks, to the destination the user chooses.
+    </p>
 
-  <h2>Children</h2>
-  <p>The app is not directed to children under 13.</p>
+    <h2>Children</h2>
+    <p>The app is not directed to children under 13.</p>
 
-  <h2>Changes to this policy</h2>
-  <p>This privacy policy may change, and updates are posted on this site with a revised date.</p>
+    <h2>Changes to this policy</h2>
+    <p>This privacy policy may change, and updates are posted on this site with a revised date.</p>
+  </article>
 </main>
 
-<footer class="wrap colophon">
-  <div>
-    <a class="brand-lockup" href="/">
-      <img src="/assets/icon-64.png" width="26" height="26" alt="">
-      <span>Noteelus</span>
-    </a>
-    <p class="colophon-note" data-i18n="foot.note">A calm, private home for your notes, plans, and trips.</p>
-  </div>
-  <div><h4 data-i18n="foot.prod">Product</h4><a href="/" data-i18n="foot.home">Home</a><a href="/download/" data-i18n="nav.download">Download</a><a href="/release-notes/" data-i18n="nav.updates">Updates</a></div>
-  <div><h4 data-i18n="foot.legal">Legal &amp; Source</h4><a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a><a href="/terms.html" data-i18n="foot.terms">Terms of Use</a><a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a></div>
-  <div><h4 data-i18n="foot.supp">Support</h4><a href="https://github.com/Noteelus/noteelus.github.io/issues" data-i18n="foot.bug">Report a bug</a><a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a></div>
-  <p class="colophon-copy">© 2026 Noteelus</p>
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="/THIRD_PARTY_NOTICES.md" data-i18n="foot.notices">Third-Party Notices</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=4"></script>
-<script src="/assets/site.js?v=4"></script>
+<script src="/assets/i18n.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
 </body>
 </html>
