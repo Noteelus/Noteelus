@@ -5,12 +5,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,6 +125,7 @@ import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScrollbar
+import com.melanoxy.noteelus.ui.components.scroller.rememberAutoHideScrollbarAlpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -671,11 +670,19 @@ fun CompositionScreen(
                 }
                 // Nothing is written into a note of a newer Notee
 
+                val scrollbarAlpha = rememberAutoHideScrollbarAlpha(
+                    scrollPosition = { scrollState.firstVisibleItemIndex to scrollState.firstVisibleItemScrollOffset },
+                    isScrollInProgress = { scrollState.isScrollInProgress },
+                    interactionSource = interactionSource,
+                    resetKey = activeBufferId,
+                )
+
                 VerticalScrollbar(
                     modifier = Modifier
                         .padding(top = DefaultPadding, bottom = DefaultPadding, end = DefaultPadding)
                         .align(Alignment.TopEnd)
                         .fillMaxHeight()
+                        .graphicsLayer { alpha = scrollbarAlpha.value }
                         .leadsTheScrollbar(scrollSync, SyncSide.Pane),
                     adapter = rememberPaneScrollbarAdapter(
                         scrollState = scrollState,
