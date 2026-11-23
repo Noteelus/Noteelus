@@ -125,6 +125,20 @@ class FakeDrive(private val idPrefix: String = "file") {
         file.modifiedTime = now()
     }
 
+    // What an external client (such as a Google Drive MCP AI agent) does when editing an existing
+    // Noteelus-owned file on Drive: content, revision, version and modifiedTime advance, while
+    // Noteelus's private appProperties stay untouched.
+    fun editExternally(file: File, newContent: String) {
+        file.content = newContent
+        file.revision++
+        file.version++
+        file.modifiedTime = now()
+    }
+
+    fun agentFile(kind: String): File? = files.values
+        .filter { it.appProperties[DRIVE_KIND] == kind && !isTrashed(it) }
+        .minWithOrNull(compareBy<File> { it.createdTime }.thenBy { it.id })
+
     fun deleteForGoodByHand(file: File) {
         childrenOf(file).forEach { deleteForGoodByHand(it) }
         files.remove(file.id)
@@ -307,7 +321,10 @@ class FakeDrive(private val idPrefix: String = "file") {
         put("name", file.name)
         put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("trashed", isTrashed(file))
-        if (!file.isFolder) put("headRevisionId", "rev-${file.id}-${file.revision}")
+        if (!file.isFolder) {
+            put("headRevisionId", "rev-${file.id}-${file.revision}")
+            put("md5Checksum", md5Hex(file.bytes ?: file.content.encodeToByteArray()))
+        }
         put("version", file.version.toString())
         file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
         put("modifiedTime", file.modifiedTime.toString())

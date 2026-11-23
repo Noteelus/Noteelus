@@ -60,6 +60,14 @@ const val DRIVE_KIND_ATTACHMENTS = "attachments" // the folder of « Noteelus »
 const val DRIVE_KIND_ATTACHMENT = "attachment"
 const val DRIVE_UUID = "uuid"
 const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
+const val NOTE_CONTENT_MD5 = "contentMd5" // MD5 of the last content Noteelus wrote, to detect external Drive edits
+
+// AI agent entry-point files maintained at the root of each synced « Noteelus » folder
+const val DRIVE_KIND_AGENT_GUIDE = "agent-guide" // AGENTS.md
+const val DRIVE_KIND_AGENT_INBOX = "agent-inbox" // INBOX.md
+const val DRIVE_KIND_AGENT_INDEX = "agent-index" // INDEX.md
+const val DRIVE_AGENT_DOC_VERSION = "docVersion"
+const val DRIVE_AGENT_CONTENT_MD5 = "contentMd5"
 
 // An encrypted container on Drive (docs/design/encrypted-containers.md, §6): a folder of « Noteelus »
 // whose name and colour are readable, everything in it a flat file named by its uuid. Kinds and uuids
@@ -96,6 +104,8 @@ data class DriveFile(
     // Drive's `version`: changes with any change, its name, place, trash and properties too. A plain
     // note's title is its name, which leaves the revision as it was (the review of K5)
     val version: String = "",
+    // Drive's MD5 hex checksum of file content bytes, empty for folders or when absent
+    val md5Checksum: String = "",
 )
 
 // What a call to Drive can end with, never with a url, a token or a text in it
@@ -172,6 +182,7 @@ class DriveClient(
             DRIVE_KIND_ATTACHMENTS,
             DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
             DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
+            DRIVE_KIND_AGENT_GUIDE, DRIVE_KIND_AGENT_INBOX, DRIVE_KIND_AGENT_INDEX,
         ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
         return list(if (modifiedAfter == null) kinds else "$kinds and modifiedTime > '$modifiedAfter'")
     }
@@ -541,6 +552,7 @@ private data class FileJson(
         appProperties = appProperties,
         size = size?.toLongOrNull(),
         version = version.orEmpty(),
+        md5Checksum = md5Checksum.orEmpty(),
     )
 }
 
