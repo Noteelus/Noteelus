@@ -6,58 +6,64 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.unit.times
 import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.theme.Notee
 
 @Composable
 internal fun <T> BonsaiScope<T>.Node(
-    node: Node<T>
+    node: Node<T>,
+    index: Int = 0,
 ) {
+    val topGap = style.nodeTopSpacing(index, node)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .then(if (style.fillRowWidth) Modifier.fillMaxWidth() else Modifier)
+            .then(if (topGap > 0.dp) Modifier.padding(top = topGap) else Modifier)
             .then(style.nodeBarColor(node)?.let { Modifier.containerBar(it, style.nodeIconSize / 2) } ?: Modifier)
             .padding(vertical = 1.dp)
-            .padding(start = node.depth * style.toggleIconSize)
             // Only below 1: alpha adds a layer, which could change the pixels of every other row
             .then(style.nodeAlpha(node).let { if (it < 1f) Modifier.alpha(it) else Modifier })
     ) {
-        ToggleIcon(node)
         NodeContent(node, if (style.fillRowWidth) Modifier.weight(1f) else Modifier)
     }
 }
@@ -67,26 +73,32 @@ private fun <T> BonsaiScope<T>.ToggleIcon(
     node: Node<T>
 ) {
     val toggleIcon = style.toggleIcon(node) ?: return
+    val slotSize = maxOf(style.toggleIconSize, 18.dp)
 
     if (node is BranchNode) {
         val rotationDegrees by animateFloatAsState(
             if (node.isExpanded) style.toggleIconRotationDegrees else 0f
         )
 
-        Image(
-            painter = toggleIcon,
-            contentDescription = if (node.isExpanded) style.toggleCollapseDescription else style.toggleExpandDescription,
-            colorFilter = style.toggleIconColorFilter,
+        Box(
             modifier = Modifier
+                .size(slotSize)
                 .clip(style.toggleShape)
                 .clickable { expandableManager.toggleExpansion(node) }
-                .size(style.nodeIconSize)
-                .requiredSize(style.toggleIconSize)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .rotate(rotationDegrees)
-        )
-    } else {
-        Spacer(Modifier.size(style.nodeIconSize))
+                .pointerHoverIcon(PointerIcon.Hand),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = toggleIcon,
+                contentDescription = if (node.isExpanded) style.toggleCollapseDescription else style.toggleExpandDescription,
+                colorFilter = style.toggleIconColorFilter,
+                modifier = Modifier
+                    .size(style.toggleIconSize)
+                    .rotate(rotationDegrees)
+            )
+        }
+    } else if (style.nodeShowsToggleSlot(node)) {
+        Spacer(Modifier.size(slotSize))
     }
 }
 
@@ -113,24 +125,68 @@ private fun <T> BonsaiScope<T>.NodeContent(
 private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
     // Read when the click comes: the handler is new at each composition, the input is not restarted
     val onContextMenu by rememberUpdatedState(onContextMenu)
+    val hoverInteraction = remember { MutableInteractionSource() }
+    val isHovered by hoverInteraction.collectIsHoveredAsState()
+
+    val selectedBg = style.nodeSelectedBackgroundColor
+    val accentBar = style.nodeSelectedAccentBarColor
+    val selectionMod = when {
+        !node.isSelected -> {
+            if (isHovered && style.nodeHoverBackgroundColor != Color.Transparent) {
+                Modifier.background(style.nodeHoverBackgroundColor, style.nodeShape).clip(style.nodeShape)
+            } else {
+                Modifier.clip(style.nodeShape)
+            }
+        }
+        style.nodeSelectedAsRing(node) -> {
+            Modifier.border(1.dp, accentBar ?: selectedBg, style.nodeShape).clip(style.nodeShape)
+        }
+        else -> {
+            Modifier
+                .background(selectedBg, style.nodeShape)
+                .clip(style.nodeShape)
+                .then(
+                    if (accentBar != null) Modifier.drawBehind {
+                        val barW = 2.5.dp.toPx()
+                        val vInset = 5.dp.toPx().coerceAtMost(size.height / 4f)
+                        val x = 2.dp.toPx()
+                        drawRoundRect(
+                            color = accentBar,
+                            topLeft = Offset(x, vInset),
+                            size = Size(barW, (size.height - vInset * 2f).coerceAtLeast(2f)),
+                            cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                        )
+                    } else Modifier
+                )
+        }
+    }
+
+    val startIndent = style.nodeStartPadding?.invoke(node) ?: (node.depth * style.toggleIconSize)
+    val showsToggle = node is BranchNode || style.nodeShowsToggleSlot(node)
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .then(rowModifier?.invoke(node) ?: Modifier)
             .onSecondaryPress(node) { position -> onContextMenu?.invoke(node, position) }
-            .run {
-                if (node.isSelected.not()) clip(style.nodeShape)
-                else if (style.nodeSelectedAsRing(node)) border(1.5.dp, style.nodeSelectedBackgroundColor, style.nodeShape).clip(style.nodeShape)
-                else background(style.nodeSelectedBackgroundColor, style.nodeShape)
-            }
+            .hoverable(hoverInteraction)
+            .then(selectionMod)
             .then(clickableNode(node))
+            .requiredHeight(style.nodeRowHeight)
             .padding(style.nodePadding)
-            .requiredHeight(style.nodeIconSize)
     ) {
+        if (startIndent > 0.dp) Spacer(Modifier.width(startIndent))
+        if (showsToggle) {
+            ToggleIcon(node)
+            Spacer(Modifier.width(2.dp))
+        }
         with(node) {
             iconComponent(node)
-            nameComponent(node)
+            Box(if (style.fillRowWidth) Modifier.weight(1f) else Modifier) {
+                nameComponent(node)
+            }
         }
+        style.nodeTrailing?.invoke(this, node, isHovered)
     }
 }
 
@@ -168,29 +224,49 @@ private fun <T> BonsaiScope<T>.clickableNode(
 
 @Composable
 internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
-    val (icon, colorFilter) = if (node is BranchNode && node.isExpanded) {
+    val (icon, _) = if (node is BranchNode && node.isExpanded) {
         style.nodeExpandedIcon(node) to style.nodeExpandedIconColorFilter
     } else {
         style.nodeCollapsedIcon(node) to style.nodeCollapsedIconColorFilter
     }
 
     if (icon != null) {
-        Icon(
-            painter = icon,
-            modifier = Modifier.size(style.nodeIconSize).padding(end = style.nodeNameStartPadding),
-            //colorFilter = colorFilter,
-            contentDescription = style.nodeIconDescription(node),
-            tint = style.nodeIconTint(node) ?: LocalContentColor.current,
-        )
+        val badgeColor = style.nodeIconBadgeColor(node)
+        val iconSize = style.nodeIconSizeFor(node)
+        val tint = style.nodeIconTint(node) ?: Notee.colors.textMuted
+        if (badgeColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = icon,
+                    modifier = Modifier.size(iconSize),
+                    contentDescription = style.nodeIconDescription(node),
+                    tint = tint,
+                )
+            }
+        } else {
+            Icon(
+                painter = icon,
+                modifier = Modifier.size(iconSize),
+                contentDescription = style.nodeIconDescription(node),
+                tint = tint,
+            )
+        }
     }
 }
 
 @Composable
 internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
     // A long name is cut by an ellipsis at the explorer's edge, at a phone's width too
+    val nameColor = style.nodeNameColor(node) ?: Notee.colors.text
     BasicText(
         text = node.name,
-        style = style.nameStyleOf(node).copy(color = Notee.colors.textDefault),
+        style = style.nameStyleOf(node).copy(color = nameColor),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,

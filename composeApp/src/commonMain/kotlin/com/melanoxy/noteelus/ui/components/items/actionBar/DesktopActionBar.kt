@@ -34,7 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
+import noteelus.composeapp.generated.resources.a11y_icon_settings
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
@@ -116,16 +120,21 @@ fun DesktopActionBar(
     )
 
     val actionBarExpansionSize = animateDpAsState(
-        targetValue = if (isToggled) 300.dp else 0.dp, animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow
-        ), label = ""
+        targetValue = if (isToggled) 300.dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 850f,
+            visibilityThreshold = 0.5.dp,
+        ),
+        label = "",
     )
 
     val spaceContentAlpha = animateFloatAsState(
-        targetValue = if (isToggled) 1f else 0f, animationSpec = tween(
-            durationMillis = 300, // Adjust duration as needed
-            delayMillis = 100     // Add a 100ms delay
-        )
+        targetValue = if (isToggled) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 150,
+            delayMillis = 20,
+        ),
     )
 
 
@@ -138,10 +147,12 @@ fun DesktopActionBar(
         bottomEnd = CornerShapeMinSize,
         bottomStart = if (isMac) CornerShapeMaxSize - DefaultPadding else CornerShapeMinSize,
     )
+    val barBg = if (isToggled) Notee.colors.cardBg else MaterialTheme.colorScheme.tertiaryContainer
     Column(
         modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
             .shadow(elevation = DefaultElevation, shape = barShape)
-            .background(MaterialTheme.colorScheme.tertiaryContainer, barShape),
+            .background(barBg, barShape)
+            .then(if (isToggled) Modifier.border(0.5.dp, Notee.colors.border, barShape) else Modifier),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -164,14 +175,12 @@ fun DesktopActionBar(
                 horizontalArrangement = if (isToggled) Arrangement.SpaceBetween else Arrangement.Center,
             ) {
 
-                Column(
-                    modifier = Modifier.width(IntrinsicSize.Min),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MediumPadding),
                 ) {
-
                     // The icon follows the panel, not its own clicks: the three bars while it is closed,
-                    // the cross while it is open. Counting clicks, it started on the bars with a panel
-                    // the launch had opened as it was left, and showed the reverse from then on (the
-                    // owner, 13 November); Réglages and « Afficher dans l'explorateur » open it too
+                    // the cross while it is open.
                     AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
                         iconColor = Notee.colors.icon,
                         animationType = AnimationType.CLICK,
@@ -186,33 +195,32 @@ fun DesktopActionBar(
                         })
 
                     if (isToggled) {
-                        HorizontalDivider(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.outline,
-                            thickness = 2.dp
+                        Text(
+                            text = "Noteelus",
+                            style = NoteeStyle().copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Notee.colors.textMuted,
+                            ),
                         )
                     }
                 }
 
-                if (isToggled) Text(
-                    modifier = Modifier,
-                    text = "Noteelus",
-                    style = NoteeStyle(),
-                    fontWeight = FontWeight.SemiBold
-                )
-
                 if (isToggled) {
+                    val settingsLabel = stringResource(Res.string.a11y_icon_settings)
                     val gear = @Composable {
-                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
-                            iconColor = MaterialTheme.colorScheme.outline,
-                            animationType = AnimationType.HOVER,
-                            withReverseAnimation = false,
-                            modifier = Modifier.size(IconSize),
-                            // The gear goes from the explorer to Réglages and back, the panel staying open
+                        NoteeIconButton(
+                            icon = ActionbarIconPack.Settings,
                             onClick = {
                                 if (isSettingsOpen) actionBarUiState.onCloseSettings()
                                 else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                            })
+                            },
+                            tooltip = Res.string.a11y_icon_settings,
+                            label = settingsLabel,
+                            size = 26.dp,
+                            iconSize = 16.dp,
+                            tint = Notee.colors.textMuted,
+                        )
                     }
                     // Windows and Linux have no title band of the app's own: the padlock and the
                     // pin sit beside the gear there. The Mac has them in its band
@@ -258,9 +266,11 @@ fun DesktopActionBar(
                 Column(
                     modifier = Modifier.fillMaxHeight()
                         .padding(horizontal = if (isToggled) DefaultPadding else 0.dp)
-                        // The width outside the fade's layer: the bar's column asks for its
-                        // intrinsic width, which the width node answers alone
-                        .widthReadWhenMeasured { actionBarExpansionSize.value }.alphaReadWhenDrawn { spaceContentAlpha.value }
+                        .clipToBounds()
+                        // Measure the explorer once at 300.dp while revealing 0..300.dp so it never
+                        // re-layouts at intermediate widths during the opening/closing spring.
+                        .revealWidthReadWhenMeasured(fixedChildWidth = 300.dp) { actionBarExpansionSize.value }
+                        .alphaReadWhenDrawn { spaceContentAlpha.value }
                 ) {
 
                     if (isToggled) {
@@ -270,11 +280,10 @@ fun DesktopActionBar(
 
                 }
 
-                // The owner's reference line: the explorer's divider takes the same style
                 if (isToggled) VerticalDivider(
                     modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
-                    color = Notee.colors.divider,
-                    thickness = 2.dp
+                    color = Notee.colors.border,
+                    thickness = 0.5.dp
                 )
 
 
@@ -388,22 +397,34 @@ private fun Modifier.alphaReadWhenDrawn(alpha: () -> Float): Modifier = graphics
 // Modifier.size and Modifier.width, their value read when the bar is measured
 private fun Modifier.sizeReadWhenMeasured(size: () -> Dp): Modifier = this then ReadWhenMeasuredElement(size, size)
 
-private fun Modifier.widthReadWhenMeasured(width: () -> Dp): Modifier = this then ReadWhenMeasuredElement(width, null)
+private fun Modifier.revealWidthReadWhenMeasured(fixedChildWidth: Dp, width: () -> Dp): Modifier =
+    this then ReadWhenMeasuredElement(width, null, fixedChildWidth)
 
-private class ReadWhenMeasuredElement(val width: () -> Dp, val height: (() -> Dp)?) : ModifierNodeElement<ReadWhenMeasuredNode>() {
-    override fun create() = ReadWhenMeasuredNode(width, height)
+private class ReadWhenMeasuredElement(
+    val width: () -> Dp,
+    val height: (() -> Dp)?,
+    val fixedChildWidth: Dp? = null,
+) : ModifierNodeElement<ReadWhenMeasuredNode>() {
+    override fun create() = ReadWhenMeasuredNode(width, height, fixedChildWidth)
     override fun update(node: ReadWhenMeasuredNode) {
         node.width = width
         node.height = height
+        node.fixedChildWidth = fixedChildWidth
         node.invalidateMeasurement()
     }
-    override fun equals(other: Any?) = other is ReadWhenMeasuredElement && other.width === width && other.height === height
-    override fun hashCode() = 31 * width.hashCode() + height.hashCode()
+    override fun equals(other: Any?) = other is ReadWhenMeasuredElement &&
+        other.width === width && other.height === height && other.fixedChildWidth == fixedChildWidth
+    override fun hashCode() = (31 * width.hashCode() + height.hashCode()) * 31 + (fixedChildWidth?.hashCode() ?: 0)
 }
 
 // As Compose's own size node: a fixed width (and height), within the constraints the bar is given,
-// and the same for the intrinsic sizes the bar's column asks for
-private class ReadWhenMeasuredNode(var width: () -> Dp, var height: (() -> Dp)?) : Modifier.Node(), LayoutModifierNode {
+// and the same for the intrinsic sizes the bar's column asks for. When fixedChildWidth is set, the
+// child is always measured at that target width while the reported layout width animates 0..target.
+private class ReadWhenMeasuredNode(
+    var width: () -> Dp,
+    var height: (() -> Dp)?,
+    var fixedChildWidth: Dp? = null,
+) : Modifier.Node(), LayoutModifierNode {
 
     // Within the constraints given, as Modifier.size does it: a spring read at a frame whose clock
     // went back (a test's picture) can be far out of them, past what Constraints can hold
@@ -422,14 +443,28 @@ private class ReadWhenMeasuredNode(var width: () -> Dp, var height: (() -> Dp)?)
     }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val placeable = measurable.measure(target(constraints))
-        return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+        val layoutConstraints = target(constraints)
+        val childFixedW = fixedChildWidth?.roundToPx()?.coerceIn(0, LARGEST)
+        val childConstraints = if (childFixedW != null) {
+            layoutConstraints.copy(minWidth = childFixedW, maxWidth = childFixedW)
+        } else {
+            layoutConstraints
+        }
+        val placeable = measurable.measure(childConstraints)
+        return layout(layoutConstraints.maxWidth, placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            placeable.placeRelative(0, 0)
+        }
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = width().roundToPx().coerceAtLeast(0)
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = width().roundToPx().coerceAtLeast(0)
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
-        height?.invoke()?.roundToPx()?.coerceAtLeast(0) ?: measurable.minIntrinsicHeight(this@ReadWhenMeasuredNode.width().roundToPx().coerceAtLeast(0))
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
-        height?.invoke()?.roundToPx()?.coerceAtLeast(0) ?: measurable.maxIntrinsicHeight(this@ReadWhenMeasuredNode.width().roundToPx().coerceAtLeast(0))
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val childW = fixedChildWidth?.roundToPx()?.coerceIn(0, LARGEST) ?: this@ReadWhenMeasuredNode.width().roundToPx().coerceAtLeast(0)
+        return height?.invoke()?.roundToPx()?.coerceAtLeast(0) ?: measurable.minIntrinsicHeight(childW)
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val childW = fixedChildWidth?.roundToPx()?.coerceIn(0, LARGEST) ?: this@ReadWhenMeasuredNode.width().roundToPx().coerceAtLeast(0)
+        return height?.invoke()?.roundToPx()?.coerceAtLeast(0) ?: measurable.maxIntrinsicHeight(childW)
+    }
 }

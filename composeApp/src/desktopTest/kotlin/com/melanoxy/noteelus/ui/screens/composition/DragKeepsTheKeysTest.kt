@@ -225,7 +225,10 @@ class DragKeepsTheKeysTest {
         // The folder opened, its note's row under it, left of the editor
         val folder = boundsOf("Folder")
         screen.clickAt(folder.center.x, folder.center.y)
-        app.waitUntil("the note's row shows") { screen.renderFrame(); screen.texts.count { it.first == "Note" } == 2 }
+        app.waitUntil("the note's row shows") {
+            screen.renderFrame()
+            screen.texts.any { it.first == "Note" && it.second.left < folder.right + 100f }
+        }
         app.settle()
         intoTheEditor()
         val row = screen.texts.filter { it.first == "Note" }.minBy { it.second.left }.second

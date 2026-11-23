@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.explorer_menu_create
 import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
@@ -53,9 +54,18 @@ class ExplorerFocusTest {
     }
 
     private suspend fun clickFocusButton() {
-        val label = getString(Res.string.explorer_tool_show_open_note)
+        val createLabel = getString(Res.string.explorer_menu_create)
         screen.clickOn {
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(createLabel) == true
+        }
+        val focusLabel = getString(Res.string.explorer_tool_show_open_note)
+        app.waitUntil("the focus menu item is open") {
+            screen.boundsOf {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == focusLabel } == true
+            } != null
+        }
+        screen.clickOn {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == focusLabel } == true
         }
     }
 

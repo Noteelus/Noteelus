@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -316,21 +317,27 @@ fun ExplorerSpaceStrip(
     var menuForSpaceId by remember { mutableStateOf<Long?>(null) }
     var menuOffset by remember { mutableStateOf<Offset?>(null) }
 
-    val pillHeight = if (isTouch) 44.dp else 28.dp
-    val pillMinWidth = if (isTouch) 44.dp else 30.dp
-    val pillCorner = if (isTouch) 10.dp else 7.dp
+    val pillHeight = if (isTouch) 38.dp else 24.dp
+    val pillCorner = if (isTouch) 9.dp else 7.dp
     val pillShape = RoundedCornerShape(pillCorner)
-    val pillFontSize = if (isTouch) 14.sp else 12.sp
+    val dockShape = RoundedCornerShape(if (isTouch) 12.dp else 10.dp)
+    val pillFontSize = if (isTouch) 13.5.sp else 11.5.sp
 
-    Column(Modifier.fillMaxWidth()) {
-        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+    // Centered floating Arc-style dock (Piste B), no full-width top border.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .clip(dockShape)
+                .background(Notee.colors.insetBg, dockShape)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(if (isTouch) 4.dp else 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 8.dp else 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
         ) {
             spaces.forEachIndexed { index, space ->
                 val isActive = space.id == activeSpaceId
@@ -341,18 +348,13 @@ fun ExplorerSpaceStrip(
                 val hovered by interactionSource.collectIsHoveredAsState()
                 val bg by animateColorAsState(
                     targetValue = when {
-                        isActive -> resolvedColor
-                        isDropTarget -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.28f else 0.22f)
-                        hovered -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.22f else 0.16f)
-                        else -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.16f else 0.12f)
+                        isActive -> Notee.colors.cardBg
+                        isDropTarget -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.26f else 0.20f)
+                        hovered -> Notee.colors.menuLit
+                        else -> Color.Transparent
                     },
                     animationSpec = tween(110),
                 )
-                val borderColor = when {
-                    isActive -> Color.Transparent
-                    isDropTarget -> resolvedColor
-                    else -> resolvedColor.copy(alpha = 0.55f)
-                }
                 val switchLabel = stringResource(Res.string.a11y_space_switch, space.name)
 
                 DisposableEffect(space.id, explorerDrag) {
@@ -371,19 +373,23 @@ fun ExplorerSpaceStrip(
                             pillBounds[space.id] = coords.boundsInRoot()
                             explorerDrag?.spacePills?.set(space.id, coords)
                         }
-                        .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
                         .height(pillHeight),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
                             .height(pillHeight)
-                            .clip(pillShape)
-                            .background(bg)
                             .then(
-                                if (!isActive) Modifier.border(1.dp, borderColor, pillShape)
-                                else Modifier
+                                if (isActive && !Notee.colors.isDark) Modifier.shadow(1.dp, pillShape) else Modifier
+                            )
+                            .clip(pillShape)
+                            .background(bg, pillShape)
+                            .then(
+                                when {
+                                    isDropTarget -> Modifier.border(1.dp, resolvedColor, pillShape)
+                                    isActive -> Modifier.border(0.5.dp, Notee.colors.border, pillShape)
+                                    else -> Modifier
+                                }
                             )
                             .hoverable(interactionSource)
                             .pointerHoverIcon(PointerIcon.Hand)
@@ -453,16 +459,23 @@ fun ExplorerSpaceStrip(
                                     menuForSpaceId = space.id
                                 },
                             )
-                            .padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(horizontal = if (isTouch) 11.dp else 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
+                        Box(
+                            Modifier
+                                .size(if (isTouch) 7.dp else 6.dp)
+                                .clip(CircleShape)
+                                .background(if (isActive) resolvedColor else resolvedColor.copy(alpha = 0.72f))
+                        )
                         Text(
                             text = (index + 1).toString(),
                             style = NoteeStyle().copy(
                                 fontFamily = NoteeFontFamily(),
                                 fontSize = pillFontSize,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isActive) Notee.colors.onAccent else resolvedColor,
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isActive) Notee.colors.text else Notee.colors.textMuted,
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -473,8 +486,8 @@ fun ExplorerSpaceStrip(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-2).dp)
-                                .size(6.dp)
+                                .offset(x = 1.dp, y = (-1).dp)
+                                .size(5.5.dp)
                                 .clip(CircleShape)
                                 .background(resolvedColor)
                                 .border(1.dp, Notee.colors.cardBg, CircleShape),
@@ -501,21 +514,19 @@ fun ExplorerSpaceStrip(
                 }
             }
 
-            // New Space button (+), matching rounded square badge dimensions
+            // Borderless '+' button inside the dock, tinted softly on hover.
             val addInteraction = remember { MutableInteractionSource() }
             val addHovered by addInteraction.collectIsHoveredAsState()
             val addBg by animateColorAsState(
-                targetValue = if (addHovered) Notee.colors.menuLit else Notee.colors.controlRestBg,
+                targetValue = if (addHovered) Notee.colors.menuLit else Color.Transparent,
                 animationSpec = tween(110),
             )
             val addLabel = stringResource(Res.string.a11y_space_new)
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = pillMinWidth, minHeight = pillHeight)
-                    .height(pillHeight)
+                    .size(pillHeight)
                     .clip(pillShape)
-                    .background(addBg)
-                    .border(0.5.dp, Notee.colors.border, pillShape)
+                    .background(addBg, pillShape)
                     .hoverable(addInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(
@@ -530,7 +541,7 @@ fun ExplorerSpaceStrip(
                 Icon(
                     imageVector = ActionbarIconPack.Plus,
                     contentDescription = null,
-                    modifier = Modifier.size(if (isTouch) 18.dp else 14.dp),
+                    modifier = Modifier.size(if (isTouch) 17.dp else 13.dp),
                     tint = Notee.colors.textMuted,
                 )
             }

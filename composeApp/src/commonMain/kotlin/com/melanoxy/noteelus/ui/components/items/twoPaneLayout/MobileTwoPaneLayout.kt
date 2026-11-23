@@ -219,11 +219,6 @@ internal fun ActionBarDrawerContent(
                             }
                         },
                 )
-                HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = SmallPadding),
-                    color = MaterialTheme.colorScheme.outline,
-                    thickness = 2.dp,
-                )
             }
 
             Text(

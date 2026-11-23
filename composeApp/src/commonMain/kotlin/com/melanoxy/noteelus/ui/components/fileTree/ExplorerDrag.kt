@@ -482,7 +482,7 @@ internal fun BoxScope.ExplorerDragOverlay(drag: ExplorerDrag, scope: BonsaiScope
             .border(0.5.dp, Notee.colors.menuBorder, shape)
             .padding(style.nodePadding)
             .padding(end = 4.dp)
-            .requiredHeight(style.nodeIconSize)
+            .requiredHeight(maxOf(style.nodeIconSize, 22.dp))
     ) {
         node.iconComponent.invoke(scope, node)
         node.nameComponent.invoke(scope, node)
