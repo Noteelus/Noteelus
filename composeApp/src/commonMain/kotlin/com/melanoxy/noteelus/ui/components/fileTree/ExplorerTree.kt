@@ -121,16 +121,9 @@ fun ExplorerBonsaiStyle(
         onHoverNewNote,
         onHoverMenu,
     ) {
-        fun isOpenNote(node: Node<ExplorerElement>): Boolean =
-            openNoteId != null && (node.content as? NoteElement)?.id == openNoteId
-
         fun isVisuallyHighlighted(node: Node<ExplorerElement>): Boolean {
-            val content = node.content
-            return if (content is NoteElement) {
-                if (openNoteId != null) content.id == openNoteId else node.isSelected
-            } else {
-                node.isSelected
-            }
+            val content = node.content as? NoteElement ?: return false
+            return if (openNoteId != null) content.id == openNoteId else node.isSelected
         }
 
         BonsaiStyle(
@@ -187,7 +180,7 @@ fun ExplorerBonsaiStyle(
             },
             nodeSelectedAsRing = { node -> selection.isNotEmpty() && node.content.key !in selection },
             nodeIsHighlighted = { node -> isVisuallyHighlighted(node) },
-            nodeShowsAccentBar = { node -> isOpenNote(node) || (openNoteId == null && node.isSelected) },
+            nodeShowsAccentBar = { true },
             nodeNameStyleFor = { node ->
                 when (node.content) {
                     is ContainerElement -> containerTextStyle

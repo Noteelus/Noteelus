@@ -265,9 +265,10 @@ class ExplorerStudioRedesignTest {
             app.userPreferencesRepository.setThemeMode(ThemeMode.Light)
             app.noteRepository.ensureDefaultSpace("Personnel")
             val containerId = app.noteRepository.createContainer("Inbox", ContainerColor.Coral)
-            val alphaId = app.noteRepository.createNote(NotePlace.Container(containerId), "AlphaNote", "one", Uuid.random().toString())
-            val betaId = app.noteRepository.createNote(NotePlace.Container(containerId), "BetaNote", "two", Uuid.random().toString())
-            app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = emptySet(), containerIds = setOf(containerId))
+            val folderId = app.noteRepository.createFolder(FolderEntity(name = "Travail", containerId = containerId))
+            val alphaId = app.noteRepository.createNote(NotePlace.Folder(folderId), "AlphaNote", "one", Uuid.random().toString())
+            val betaId = app.noteRepository.createNote(NotePlace.Folder(folderId), "BetaNote", "two", Uuid.random().toString())
+            app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = setOf(folderId), containerIds = setOf(containerId))
             app.noteRepository.noteEditorSession.openNote(betaId)
 
             TestScene(width = 900, height = 600) {
@@ -284,7 +285,8 @@ class ExplorerStudioRedesignTest {
                 app.waitUntil("both notes appear in explorer") {
                     screen.clockMillis += 16
                     screen.renderFrame()
-                    screen.texts.any { it.first == "AlphaNote" && it.second.left < 350f } &&
+                    screen.texts.any { it.first == "Travail" && it.second.left < 350f } &&
+                        screen.texts.any { it.first == "AlphaNote" && it.second.left < 350f } &&
                         screen.texts.any { it.first == "BetaNote" && it.second.left < 350f }
                 }
                 repeat(45) {
@@ -311,6 +313,28 @@ class ExplorerStudioRedesignTest {
                         rowBgColor("BetaNote") != rowBgColor("AlphaNote")
                 }
                 assertNotEquals(rowBgColor("BetaNote"), rowBgColor("AlphaNote"))
+
+                // Collapse and re-expand Travail so Bonsai selects the folder row; only the active note
+                // should stay visually highlighted (no double selection on folder/container).
+                val travailCenter = rowBounds("Travail").center
+                screen.clickAt(travailCenter.x, travailCenter.y)
+                app.waitUntil("Travail collapsed") {
+                    screen.renderFrame()
+                    screen.texts.none { it.first == "BetaNote" && it.second.left < 350f }
+                }
+                screen.clickAt(travailCenter.x, travailCenter.y)
+                app.waitUntil("Travail expanded") {
+                    screen.renderFrame()
+                    screen.texts.any { it.first == "BetaNote" && it.second.left < 350f }
+                }
+                screen.hoverAt(5f, 5f)
+                repeat(5) {
+                    screen.clockMillis += 200
+                    screen.renderFrame()
+                }
+                assertFalse(hasAccentLeftOf("Travail"), "Folder row must never get accent highlight on click")
+                assertEquals(rowBgColor("AlphaNote"), rowBgColor("Travail"), "Folder row must stay unhighlighted")
+                assertTrue(hasAccentLeftOf("BetaNote"))
 
                 app.noteRepository.noteEditorSession.openNote(alphaId)
                 app.waitUntil("highlight moves when open note switches to AlphaNote") {
