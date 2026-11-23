@@ -10,9 +10,10 @@ import com.melanoxy.noteelus.ui.theme.Notee
 @Composable
 fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
     return ScrollbarStyle(
-        minimalHeight = 52.dp,
+        minimalHeight = 44.dp,
         thickness = 6.dp,
-        hoverDurationMillis = 300,
+        hitThickness = 12.dp,
+        hoverDurationMillis = 200,
         thumbStyle = ThumbStyle(
             shape = RoundedCornerShape(4.dp),
             unhoverColor = Notee.colors.text.copy(alpha = 0.22f),

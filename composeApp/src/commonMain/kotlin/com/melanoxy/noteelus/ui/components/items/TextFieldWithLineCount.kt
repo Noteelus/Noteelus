@@ -181,6 +181,8 @@ fun TextFieldWithLineCount(
     namesOf: (suspend (String) -> List<NoteeDefinedName>)? = null,
     // Writes a full Undo step when a menu or key edits the note as a unit
     onStep: (((TextFieldValue) -> TextFieldValue) -> Unit)? = null,
+    // Optional modifier appended to the editor's vertical scrollbar (e.g. ScrollSync)
+    scrollbarModifier: Modifier = Modifier,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -504,7 +506,7 @@ fun TextFieldWithLineCount(
     ) {
         Box(
             modifier = Modifier
-                .padding(end = DefaultPadding)
+                .padding(end = MediumPadding + DefaultPadding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
         ) {
@@ -810,7 +812,8 @@ fun TextFieldWithLineCount(
         VerticalScrollbar(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .then(scrollbarModifier),
             adapter = rememberScrollbarAdapter(
                 scrollState = scrollState
             ),

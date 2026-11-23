@@ -227,7 +227,7 @@ fun Modifier.leadsTheScrollbar(sync: ScrollSync?, side: SyncSide): Modifier = if
     .pointerInput(sync, side) {
         awaitPointerEventScope {
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Main)
+                val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.type == PointerEventType.Press || event.type == PointerEventType.Move && event.changes.any { it.pressed }) {
                     sync.onHand(side, HandKind.Drag)
                 }
@@ -335,7 +335,7 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
             if (isCaretLed) {
                 if (isCaretMoved || isScrolled || isBuilt || isLaidOut) caretIntoPane()
             } else if (isScrolled || isBuilt || isLaidOut) {
-                paneFollowsEditor(animate = true)
+                paneFollowsEditor(animate = now.handKind != HandKind.Drag)
             }
         }
         SyncSide.Pane -> {
@@ -344,7 +344,7 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
             val previousFirstIndex = if (before.hand == SyncSide.Pane) before.paneFirstIndex else paneFirstIndexAtHand
             val previousFirstOffset = if (before.hand == SyncSide.Pane) before.paneFirstOffset else paneFirstOffsetAtHand
             val isScrolled = now.paneFirstIndex != previousFirstIndex || now.paneFirstOffset != previousFirstOffset
-            if (isScrollLed && (isScrolled || now.editorLayoutVersion != before.editorLayoutVersion)) editorFollowsPane(animate = true)
+            if (isScrollLed && (isScrolled || now.editorLayoutVersion != before.editorLayoutVersion)) editorFollowsPane(animate = now.handKind != HandKind.Drag)
         }
         null -> Unit
     }

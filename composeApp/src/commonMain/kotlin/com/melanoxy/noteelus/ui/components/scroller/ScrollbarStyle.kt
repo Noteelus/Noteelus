@@ -16,6 +16,7 @@ data class ScrollbarStyle(
     val hoverDurationMillis: Int,
     val thumbStyle: ThumbStyle,
     val trackStyle: TrackStyle,
+    val hitThickness: Dp = thickness,
 )
 
 /**

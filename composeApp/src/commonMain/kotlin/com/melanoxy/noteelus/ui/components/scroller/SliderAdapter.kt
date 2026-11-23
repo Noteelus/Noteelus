@@ -1,12 +1,22 @@
 package com.melanoxy.noteelus.ui.components.scroller
 
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
+
+/**
+ * Optional hooks for [ScrollbarAdapter] implementations (e.g. variable-height lazy lists)
+ * that freeze size estimates while the user is actively dragging the scrollbar thumb.
+ */
+internal interface DraggableScrollbarAdapter {
+    fun onDragStarted()
+    fun onDragEnded()
+}
 
 class SliderAdapter(
     val adapter: ScrollbarAdapter,
@@ -29,31 +39,62 @@ class SliderAdapter(
         get() = trackSizeProvider()
 
     private val contentSize get() = adapter.contentSize
+
     private val visiblePart: Double
         get() {
             val contentSize = contentSize
-            return if (contentSize == 0.0)
+            return if (contentSize <= 0.0) {
                 1.0
-            else
-                (adapter.viewportSize / contentSize).coerceAtMost(1.0)
+            } else {
+                (adapter.viewportSize / contentSize).coerceIn(0.0, 1.0)
+            }
         }
 
     val thumbSize: Double
-        get() = (trackSize * visiblePart).coerceAtLeast(minHeight.toDouble())
+        get() {
+            val track = trackSize.toDouble()
+            if (track <= 0.0) return 0.0
+            if (adapter.maxScrollOffset <= 0.5) return track
+            val minThumb = minHeight.toDouble().coerceAtMost(track)
+            return (track * visiblePart).coerceIn(minThumb, track)
+        }
 
+    val isScrollable: Boolean
+        get() {
+            val track = trackSize.toDouble()
+            return track > 0.0 && adapter.maxScrollOffset > 0.5 && thumbSize < track - 0.5
+        }
+
+    internal val extraScrollbarSpace: Double
+        get() = (trackSize.toDouble() - thumbSize).coerceAtLeast(0.0)
 
     private val scrollScale: Double
         get() {
-            val extraScrollbarSpace = trackSize - thumbSize
-            val extraContentSpace = adapter.maxScrollOffset  // == contentSize - viewportSize
-            return if (extraContentSpace == 0.0) 1.0 else extraScrollbarSpace / extraContentSpace
+            val extraContentSpace = adapter.maxScrollOffset
+            return if (extraContentSpace <= 0.0) 1.0 else extraScrollbarSpace / extraContentSpace
         }
 
     private val rawPosition: Double
-        get() = scrollScale * adapter.scrollOffset
+        get() {
+            val maxOffset = adapter.maxScrollOffset
+            if (maxOffset <= 0.0) return 0.0
+            val clampedOffset = adapter.scrollOffset.coerceIn(0.0, maxOffset)
+            return scrollScale * clampedOffset
+        }
+
+    private val computedPosition: Double
+        get() {
+            val pos = if (reverseLayout) extraScrollbarSpace - rawPosition else rawPosition
+            return pos.coerceIn(0.0, extraScrollbarSpace)
+        }
+
+    private var dragThumbPosition by mutableStateOf<Double?>(null)
+    private var pendingTargetPosition: Double? = null
+    private var dragJob: Job? = null
+    private var dragGeneration = 0
 
     val position: Double
-        get() = if (reverseLayout) trackSize - thumbSize - rawPosition else rawPosition
+        get() = dragThumbPosition?.coerceIn(0.0, extraScrollbarSpace) ?: computedPosition
 
     val thumbCenter: Double
         get() = position + (thumbSize / 2.0)
@@ -62,76 +103,76 @@ class SliderAdapter(
 
     val thumbPixelRange: IntRange
         get() {
-            val start = position.roundToInt()
-            val endExclusive = start + thumbSize.roundToInt()
-
-            return (start until endExclusive)
+            val track = trackSize
+            if (track <= 0) return 0 until 0
+            val size = thumbSize.roundToInt().coerceIn(0, track)
+            val maxStart = (track - size).coerceAtLeast(0)
+            val start = position.roundToInt().coerceIn(0, maxStart)
+            return start until (start + size)
         }
 
-
-            // How much of the current drag was ignored because we've reached the end of the scrollbar area
-    private var unscrolledDragDistance = 0.0
-
-    /** Called when the thumb dragging starts */
+    /** Called when the thumb dragging starts. */
     fun onDragStarted() {
-        unscrolledDragDistance = 0.0
+        dragGeneration++
+        (adapter as? DraggableScrollbarAdapter)?.onDragStarted()
+        dragThumbPosition = computedPosition
     }
 
-    private suspend fun setPosition(value: Double) {
-        val rawPosition = if (reverseLayout) {
-            trackSize - thumbSize - value
+    /**
+     * Moves the thumb to [targetThumbTop] in track coordinates and conflates scrolling so fast
+     * mouse movement never builds up a coroutine backlog.
+     */
+    fun setThumbPosition(targetThumbTop: Double) {
+        val clamped = targetThumbTop.coerceIn(0.0, extraScrollbarSpace)
+        dragThumbPosition = clamped
+        pendingTargetPosition = clamped
+        if (dragJob?.isActive != true) {
+            dragJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                while (true) {
+                    val next = pendingTargetPosition ?: break
+                    pendingTargetPosition = null
+                    scrollToThumbPosition(next)
+                }
+            }
+        }
+    }
+
+    /** Called when dragging stops or is cancelled. */
+    fun onDragEnded() {
+        val gen = dragGeneration
+        val activeJob = dragJob
+        if (activeJob?.isActive == true) {
+            coroutineScope.launch {
+                activeJob.join()
+                if (dragGeneration == gen) {
+                    dragThumbPosition = null
+                    (adapter as? DraggableScrollbarAdapter)?.onDragEnded()
+                }
+            }
         } else {
-            value
-        }
-        adapter.scrollTo(rawPosition / scrollScale)
-    }
-
-    private val dragMutex = Mutex()
-
-    /** Called on every movement while dragging the thumb */
-    fun onDragDelta(offset: Offset) {
-        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            // Mutex is used to ensure that all earlier drag deltas were applied
-            // before calculating a new raw position
-            dragMutex.withLock {
-                val dragDelta = if (isVertical) offset.y else offset.x
-                val maxScrollPosition = adapter.maxScrollOffset * scrollScale
-                val currentPosition = position
-                val targetPosition =
-                    (currentPosition + dragDelta + unscrolledDragDistance).coerceIn(
-                        0.0,
-                        maxScrollPosition
-                    )
-                val sliderDelta = targetPosition - currentPosition
-
-                // Have to add to position for smooth content scroll if the items are of different size
-                val newPos = position + sliderDelta
-                setPosition(newPos)
-                unscrolledDragDistance += dragDelta - sliderDelta
-            }
+            dragThumbPosition = null
+            (adapter as? DraggableScrollbarAdapter)?.onDragEnded()
         }
     }
 
-    /** Called on every movement while dragging the thumb */
-    fun onDragRaw(raw: Offset) {
+    /** Scrolls one viewport page towards [direction] (-1 for up/start, +1 for down/end). */
+    fun scrollByPage(direction: Int) {
+        if (direction == 0) return
         coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            // Mutex is used to ensure that all earlier drag deltas were applied
-            // before calculating a new raw position
-            dragMutex.withLock {
-                val maxScrollPosition = adapter.maxScrollOffset * scrollScale
-                val currentPosition = position
-                val targetPosition =
-                    ((if (isVertical) raw.y else raw.x).toDouble() - thumbSize / 2.0).coerceIn(
-                        0.0,
-                        maxScrollPosition
-                    )
-                val sliderDelta = targetPosition - currentPosition
-
-                // Have to add to position for smooth content scroll if the items are of different size
-                val newPos = position + sliderDelta
-                setPosition(newPos)
-            }
+            val maxOffset = adapter.maxScrollOffset
+            if (maxOffset <= 0.0) return@launch
+            val target = (adapter.scrollOffset + direction * adapter.viewportSize).coerceIn(0.0, maxOffset)
+            adapter.scrollTo(target)
         }
+    }
+
+    private suspend fun scrollToThumbPosition(thumbPos: Double) {
+        val maxOffset = adapter.maxScrollOffset
+        if (maxOffset <= 0.0) return
+        val extra = extraScrollbarSpace
+        val rawPos = if (reverseLayout) extra - thumbPos else thumbPos
+        val fraction = if (extra <= 0.0) 0.0 else (rawPos / extra).coerceIn(0.0, 1.0)
+        adapter.scrollTo(fraction * maxOffset)
     }
 }
 

@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedEditor
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
+import com.melanoxy.noteelus.ui.components.scroller.leadsTheScrollbar
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,6 +175,7 @@ fun EditorScreen(
             fileNames = names,
             namesOf = editorUiState.suggestionNamesOf,
             onStep = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
+            scrollbarModifier = Modifier.leadsTheScrollbar(scrollSync, SyncSide.Editor),
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----

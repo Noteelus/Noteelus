@@ -7,18 +7,22 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
@@ -42,16 +46,7 @@ internal fun Scrollbar(
     modifier: Modifier = Modifier,
 ) {
     val dragInteraction = remember { mutableStateOf<DragInteraction.Start?>(null) }
-    DisposableEffect(interactionSource) {
-        onDispose {
-            dragInteraction.value?.let { interaction ->
-                interactionSource.tryEmit(DragInteraction.Cancel(interaction))
-                dragInteraction.value = null
-            }
-        }
-    }
-
-    var containerSize by remember { mutableStateOf(0) }
+    var containerSize by remember { mutableIntStateOf(0) }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
     val isHighlighted by remember {
@@ -60,7 +55,10 @@ internal fun Scrollbar(
         }
     }
 
-    val minimalHeight = with(LocalDensity.current) { style.minimalHeight.toPx() }
+    val density = LocalDensity.current
+    val minimalHeight = with(density) { style.minimalHeight.toPx() }
+    val visualThicknessPx = with(density) { style.thickness.toPx() }.roundToInt().coerceAtLeast(1)
+    val hitThicknessPx = with(density) { style.hitThickness.toPx() }.roundToInt().coerceAtLeast(visualThicknessPx)
 
     val coroutineScope = rememberCoroutineScope()
     val sliderAdapter = remember(
@@ -69,14 +67,23 @@ internal fun Scrollbar(
         SliderAdapter(adapter, { containerSize }, minimalHeight, reverseLayout, isVertical, coroutineScope)
     }
 
-    val scrollThickness = with(LocalDensity.current) { style.thickness.toPx() }
+    DisposableEffect(interactionSource, sliderAdapter) {
+        onDispose {
+            dragInteraction.value?.let { interaction ->
+                sliderAdapter.onDragEnded()
+                interactionSource.tryEmit(DragInteraction.Cancel(interaction))
+                dragInteraction.value = null
+            }
+        }
+    }
+
     val measurePolicy = if (isVertical) {
-        remember(sliderAdapter, scrollThickness) {
-            verticalMeasurePolicy(sliderAdapter, { containerSize = it }, scrollThickness.roundToInt())
+        remember(sliderAdapter, visualThicknessPx, hitThicknessPx) {
+            verticalMeasurePolicy(sliderAdapter, { containerSize = it }, visualThicknessPx, hitThicknessPx)
         }
     } else {
-        remember(sliderAdapter, scrollThickness) {
-            horizontalMeasurePolicy(sliderAdapter, { containerSize = it }, scrollThickness.roundToInt())
+        remember(sliderAdapter, visualThicknessPx, hitThicknessPx) {
+            horizontalMeasurePolicy(sliderAdapter, { containerSize = it }, visualThicknessPx, hitThicknessPx)
         }
     }
 
@@ -90,65 +97,53 @@ internal fun Scrollbar(
         animationSpec = TweenSpec(durationMillis = style.hoverDurationMillis)
     )
 
-    val isVisible by remember(sliderAdapter) {
-        derivedStateOf { containerSize > 0 && sliderAdapter.thumbSize < containerSize }
+    val isInteractive by remember(sliderAdapter) {
+        derivedStateOf { sliderAdapter.isScrollable || dragInteraction.value != null }
     }
-
-    Box(
-        modifier = modifier
-            .width(style.thickness)
-            .graphicsLayer {
-                clip = true
-                shape = style.trackStyle.shape
-            }
-            .drawBehind {
-                val visible = containerSize > 0 && sliderAdapter.thumbSize < containerSize
-                drawRect(if (visible) trackColor else Color.Transparent)
-            },
-    )
 
     Layout(
         content = {
             Box(
                 modifier = Modifier
-                    .then(
-                        if (isVisible) {
-                            Modifier.scrollbarDrag(
-                                interactionSource = interactionSource,
-                                draggedInteraction = dragInteraction,
-                                sliderAdapter = sliderAdapter,
-                                enableDragAnywhere = false,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    )
                     .graphicsLayer {
                         clip = true
                         shape = style.thumbStyle.shape
                     }
                     .drawBehind {
-                        val visible = containerSize > 0 && sliderAdapter.thumbSize < containerSize
-                        drawRect(if (visible) thumbColor else Color.Transparent)
+                        if (sliderAdapter.isScrollable) {
+                            drawRect(thumbColor)
+                        }
                     },
             )
         },
         modifier = modifier
+            .drawBehind {
+                if (sliderAdapter.isScrollable && trackColor.alpha > 0f) {
+                    val trackWidth = if (isVertical) visualThicknessPx.toFloat().coerceAtMost(size.width) else size.width
+                    val trackHeight = if (isVertical) size.height else visualThicknessPx.toFloat().coerceAtMost(size.height)
+                    val offsetX = if (isVertical) size.width - trackWidth else 0f
+                    val offsetY = if (isVertical) 0f else size.height - trackHeight
+                    val outline = style.trackStyle.shape.createOutline(
+                        size = Size(trackWidth, trackHeight),
+                        layoutDirection = layoutDirection,
+                        density = this,
+                    )
+                    translate(left = offsetX, top = offsetY) {
+                        drawOutline(outline = outline, color = trackColor)
+                    }
+                }
+            }
             .then(
-                if (isVisible) {
+                if (isInteractive) {
                     Modifier
                         .hoverable(interactionSource = interactionSource)
-                        .then(
-                            if (enablePressToScroll) {
-                                Modifier.scrollOnPressTrack(isVertical, reverseLayout, sliderAdapter)
-                            } else {
-                                Modifier.scrollbarDrag(
-                                    interactionSource = interactionSource,
-                                    draggedInteraction = dragInteraction,
-                                    sliderAdapter = sliderAdapter,
-                                    enableDragAnywhere = true,
-                                )
-                            }
+                        .scrollbarGestures(
+                            isVertical = isVertical,
+                            reverseLayout = reverseLayout,
+                            enablePressToScroll = enablePressToScroll,
+                            interactionSource = interactionSource,
+                            draggedInteraction = dragInteraction,
+                            sliderAdapter = sliderAdapter,
                         )
                 } else {
                     Modifier
@@ -161,24 +156,27 @@ internal fun Scrollbar(
 private fun verticalMeasurePolicy(
     sliderAdapter: SliderAdapter,
     setContainerSize: (Int) -> Unit,
-    scrollThickness: Int,
+    visualThickness: Int,
+    hitThickness: Int,
 ): MeasurePolicy {
     return MeasurePolicy { measurables, constraints ->
         setContainerSize(constraints.maxHeight)
-        val isVisible = sliderAdapter.thumbSize < constraints.maxHeight
+        val layoutWidth = constraints.constrainWidth(hitThickness)
+        val visualWidth = constraints.constrainWidth(visualThickness).coerceAtMost(layoutWidth)
+        val isVisible = sliderAdapter.isScrollable
         val pixelRange = if (isVisible) sliderAdapter.thumbPixelRange else 0 until 0
         val placeable = measurables.first().measure(
             Constraints.fixed(
-                width = constraints.constrainWidth(scrollThickness),
-                height = pixelRange.size,
+                width = visualWidth,
+                height = pixelRange.size.coerceAtLeast(0),
             )
         )
 
         layout(
-            width = placeable.width,
+            width = layoutWidth,
             height = constraints.maxHeight,
         ) {
-            placeable.place(0, pixelRange.first)
+            placeable.place(layoutWidth - visualWidth, pixelRange.first)
         }
     }
 }
@@ -186,26 +184,30 @@ private fun verticalMeasurePolicy(
 private fun horizontalMeasurePolicy(
     sliderAdapter: SliderAdapter,
     setContainerSize: (Int) -> Unit,
-    scrollThickness: Int,
+    visualThickness: Int,
+    hitThickness: Int,
 ): MeasurePolicy {
     return MeasurePolicy { measurables, constraints ->
         setContainerSize(constraints.maxWidth)
-        val pixelRange = sliderAdapter.thumbPixelRange
+        val layoutHeight = constraints.constrainHeight(hitThickness)
+        val visualHeight = constraints.constrainHeight(visualThickness).coerceAtMost(layoutHeight)
+        val isVisible = sliderAdapter.isScrollable
+        val pixelRange = if (isVisible) sliderAdapter.thumbPixelRange else 0 until 0
         val placeable = measurables.first().measure(
             Constraints.fixed(
-                width = pixelRange.size,
-                height = constraints.constrainHeight(scrollThickness),
+                width = pixelRange.size.coerceAtLeast(0),
+                height = visualHeight,
             )
         )
 
         layout(
             width = constraints.maxWidth,
-            height = placeable.height,
+            height = layoutHeight,
         ) {
-            placeable.place(pixelRange.first, 0)
+            placeable.place(pixelRange.first, layoutHeight - visualHeight)
         }
     }
 }
 
 private val IntRange.size: Int
-    get() = last + 1 - first
+    get() = (last + 1 - first).coerceAtLeast(0)
