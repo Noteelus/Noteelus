@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -72,18 +73,12 @@ class ExplorerSortTest {
         }
     }
 
-    private suspend fun clickMoveUp() {
-        val label = getString(Res.string.explorer_tool_move_up)
-        screen.clickOn {
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
-        }
+    private fun clickMoveUp() {
+        app.ui { actionBarUiState.onActionClick(ActionBarAction.MoveExplorerSelectedItemUp) }
     }
 
-    private suspend fun clickMoveDown() {
-        val label = getString(Res.string.explorer_tool_move_down)
-        screen.clickOn {
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
-        }
+    private fun clickMoveDown() {
+        app.ui { actionBarUiState.onActionClick(ActionBarAction.MoveExplorerSelectedItemDown) }
     }
 
     private fun clickRow(name: String) {

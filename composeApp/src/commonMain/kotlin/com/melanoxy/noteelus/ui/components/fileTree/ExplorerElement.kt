@@ -61,6 +61,15 @@ data class NoteElement(
 
 fun ExplorerElement.isLockedContainer(): Boolean = (this as? ContainerElement)?.isLocked == true
 
+fun ContainerElement.noteCount(): Int =
+    if (isLocked) 0 else children.sumOf { child ->
+        when (child) {
+            is NoteElement -> 1
+            is FolderElement -> child.children.size
+            is ContainerElement -> child.noteCount()
+        }
+    }
+
 // Folders keep their bare id, as the stored open set has them; a container's id gets a « c »
 fun containerKey(id: Long) = "c$id"
 fun folderKey(id: Long) = "$id"

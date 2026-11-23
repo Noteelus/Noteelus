@@ -5,13 +5,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -74,8 +75,8 @@ data class BonsaiStyle<T>(
     val toggleExpandDescription: String = "",
     val toggleCollapseDescription: String = "",
     val nodeIconSize: Dp = 24.dp,
-    val nodePadding: PaddingValues = PaddingValues(all = 4.dp),
-    val nodeShape: Shape = RoundedCornerShape(size = 4.dp),
+    val nodePadding: PaddingValues = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+    val nodeShape: Shape = RoundedCornerShape(size = 6.dp),
     val nodeSelectedBackgroundColor: Color = Color.LightGray.copy(alpha = .8f),
     val nodeCollapsedIcon: NodeIcon<T> = { null },
     val nodeCollapsedIconColorFilter: ColorFilter? = null, // todo replace to color
@@ -99,10 +100,23 @@ data class BonsaiStyle<T>(
     // The highlighted row drawn as a ring of its colour instead of filled, as the open note left
     // out of a selection of several rows
     val nodeSelectedAsRing: (Node<T>) -> Boolean = { false },
+    val nodeRowHeight: Dp = 30.dp,
+    val nodeSelectedAccentBarColor: Color? = null,
+    val nodeHoverBackgroundColor: Color = Color.Transparent,
+    val nodeIconBadgeColor: (Node<T>) -> Color? = { null },
+    val nodeIconSizeFor: (Node<T>) -> Dp = { nodeIconSize },
+    val nodeNameStyleFor: ((Node<T>) -> TextStyle)? = null,
+    val nodeNameColor: (Node<T>) -> Color? = { null },
+    val nodeStartPadding: (Node<T>) -> Dp? = { null },
+    val nodeTopSpacing: (index: Int, node: Node<T>) -> Dp = { _, _ -> 0.dp },
+    val nodeShowsToggleSlot: (Node<T>) -> Boolean = { true },
+    val nodeTrailing: (@Composable RowScope.(Node<T>, isHovered: Boolean) -> Unit)? = null,
 ) {
 
     fun nameStyleOf(node: Node<T>): TextStyle =
-        nodeNameFontWeight(node)?.let { nodeNameTextStyle.copy(fontWeight = it) } ?: nodeNameTextStyle
+        nodeNameStyleFor?.invoke(node)
+            ?: nodeNameFontWeight(node)?.let { nodeNameTextStyle.copy(fontWeight = it) }
+            ?: nodeNameTextStyle
 
     companion object {
         val DefaultNodeTextStyle: TextStyle = TextStyle(
@@ -153,8 +167,8 @@ fun <T> Bonsai(
                 if (style.useHorizontalScroll) horizontalScroll(rememberScrollState())
                 else this
             }) {
-                items(tree.nodes, { it.key }) { node ->
-                    Node(node)
+                itemsIndexed(tree.nodes, { _, node -> node.key }) { index, node ->
+                    Node(node, index)
                 }
             }
 

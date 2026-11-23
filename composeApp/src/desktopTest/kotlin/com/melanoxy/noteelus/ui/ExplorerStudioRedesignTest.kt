@@ -1,0 +1,266 @@
+package com.melanoxy.noteelus.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
+import noteelus.composeapp.generated.resources.explorer_menu_create
+import noteelus.composeapp.generated.resources.explorer_tool_collapse_all
+import noteelus.composeapp.generated.resources.explorer_tool_expand_all
+import noteelus.composeapp.generated.resources.explorer_tool_new_container
+import noteelus.composeapp.generated.resources.explorer_tool_new_folder
+import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
+import org.jetbrains.compose.resources.getString
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.Locale
+import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+class ExplorerStudioRedesignTest {
+
+    private val defaultLocale = Locale.getDefault()
+
+    @BeforeTest
+    fun setFrench() {
+        Locale.setDefault(Locale.FRANCE)
+    }
+
+    @AfterTest
+    fun restoreLocale() {
+        Locale.setDefault(defaultLocale)
+    }
+
+    @Test
+    fun containerNoteCountShowsForPlainContainersAndIsOmittedWhenLocked(): Unit = runBlocking {
+        val app = EditorTestApp(withVault = true)
+        try {
+            val plainId = app.noteRepository.createContainer("myNote", ContainerColor.Coral)
+            val folderId = app.noteRepository.createFolder(FolderEntity(name = "Voyages", containerId = plainId))
+            app.noteRepository.createNote(NotePlace.Folder(folderId), "Lisbonne", "day 1", Uuid.random().toString())
+            app.noteRepository.createNote(NotePlace.Folder(folderId), "Japon", "day 2", Uuid.random().toString())
+            app.noteRepository.createNote(NotePlace.Container(plainId), "Vrac", "note 3", Uuid.random().toString())
+
+            val lockedId = app.noteRepository.createContainer("cypher", ContainerColor.Grey)
+            app.noteRepository.createNote(NotePlace.Container(lockedId), "Secret", "hidden", Uuid.random().toString())
+            val vault = checkNotNull(app.vault)
+            vault.encrypt(lockedId, "pain-et-lait".toCharArray())
+            vault.lock(lockedId)
+
+            TestScene(width = 360, height = 600) {
+                NoteeTheme {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(app.sharedComponentViewModel.actionBarUiState)
+                    }
+                }
+            }.use { screen ->
+                app.waitUntil("containers and count render") {
+                    screen.renderFrame()
+                    screen.texts.any { it.first == "myNote" } &&
+                        screen.texts.any { it.first == "cypher" } &&
+                        screen.texts.any { it.first == "3" }
+                }
+                assertFalse(screen.texts.any { it.first == "0" })
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun plusHeaderMenuOffersQuickCreateAndTreeActions(): Unit = runBlocking {
+        val app = EditorTestApp()
+        try {
+            TestScene(width = 360, height = 600) {
+                NoteeTheme {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(app.sharedComponentViewModel.actionBarUiState)
+                    }
+                }
+            }.use { screen ->
+                val createLabel = getString(Res.string.explorer_menu_create)
+                app.waitUntil("plus button visible") {
+                    screen.renderFrame()
+                    screen.boundsOf {
+                        it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(createLabel) == true
+                    } != null
+                }
+                screen.clickOn {
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(createLabel) == true
+                }
+                app.waitUntil("quick create menu opens") { screen.popupCount == 1 }
+                val expected = listOf(
+                    getString(Res.string.action_item_new_note),
+                    getString(Res.string.explorer_tool_new_folder),
+                    getString(Res.string.explorer_tool_new_container),
+                    getString(Res.string.explorer_tool_show_open_note),
+                    getString(Res.string.explorer_tool_expand_all),
+                    getString(Res.string.explorer_tool_collapse_all),
+                )
+                assertEquals(expected, screen.popupTexts.map { it.first })
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun altArrowKeysMoveHighlightedElementUpAndDown(): Unit = runBlocking {
+        val app = EditorTestApp()
+        try {
+            val folderId = app.noteRepository.createFolder(FolderEntity(name = "Voyages"))
+            val firstId = app.noteRepository.createNote(NotePlace.Folder(folderId), "Un", "a", Uuid.random().toString())
+            val secondId = app.noteRepository.createNote(NotePlace.Folder(folderId), "Deux", "b", Uuid.random().toString())
+            app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = setOf(folderId), containerIds = emptySet())
+
+            lateinit var tree: Tree<ExplorerElement>
+            TestScene(width = 360, height = 600) {
+                NoteeTheme {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(app.sharedComponentViewModel.actionBarUiState) { tree = it }
+                    }
+                }
+            }.use { screen ->
+                app.waitUntil("notes rendered") {
+                    screen.renderFrame()
+                    screen.texts.any { it.first == "Deux" }
+                }
+                screen.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Deux" } == true }
+                app.waitUntil("Deux selected") {
+                    var selected: String? = null
+                    app.ui { selected = tree.selectedNodes.singleOrNull()?.name }
+                    selected == "Deux"
+                }
+
+                screen.pressKey(Key.DirectionUp, withAlt = true)
+                app.waitUntil("Deux moved above Un") {
+                    app.database.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().map { it.id } == listOf(secondId, firstId)
+                }
+
+                screen.pressKey(Key.DirectionDown, withAlt = true)
+                app.waitUntil("Deux moved back below Un") {
+                    app.database.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().map { it.id } == listOf(firstId, secondId)
+                }
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun renderRealLightAndDarkStudioExplorerPreviews(): Unit = runBlocking {
+        val outDir = File("build").apply { mkdirs() }
+        for ((name, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
+            val app = EditorTestApp(withVault = true)
+            try {
+                app.userPreferencesRepository.setThemeMode(mode)
+                app.userPreferencesRepository.setDarkBackground(DarkBackground.Graphite)
+                app.noteRepository.ensureDefaultSpace("Personnel")
+
+                val myNoteId = app.noteRepository.createContainer("myNote", ContainerColor.Coral)
+                app.noteRepository.createNote(NotePlace.Container(myNoteId), "Favoris web", "Liens utiles", Uuid.random().toString())
+                app.noteRepository.createNote(NotePlace.Container(myNoteId), "Idea Noteelus", "Studio C", Uuid.random().toString())
+                app.noteRepository.createNote(NotePlace.Container(myNoteId), "Tutoriel changement de joint", "Étapes", Uuid.random().toString())
+
+                val cypherId = app.noteRepository.createContainer("cypher", ContainerColor.Grey)
+                app.noteRepository.createNote(NotePlace.Container(cypherId), "Secrets", "chiffré", Uuid.random().toString())
+                checkNotNull(app.vault).apply {
+                    encrypt(cypherId, "pain-et-lait".toCharArray())
+                    lock(cypherId)
+                }
+
+                val exemplesId = app.noteRepository.createContainer("Exemples", ContainerColor.Coral)
+                val startId = app.noteRepository.createFolder(FolderEntity(name = "Démarrer ici", containerId = exemplesId))
+                app.noteRepository.createNote(NotePlace.Folder(startId), "Bienvenue", "texte", Uuid.random().toString())
+                val maisonId = app.noteRepository.createFolder(FolderEntity(name = "Maison", containerId = exemplesId))
+                app.noteRepository.createNote(NotePlace.Folder(maisonId), "Courses", "texte", Uuid.random().toString())
+                val voyagesId = app.noteRepository.createFolder(FolderEntity(name = "Voyages", containerId = exemplesId))
+                val lisbonneId = app.noteRepository.createNote(NotePlace.Folder(voyagesId), "Lisbonne : le programme", "Jour 1 : Alfama", Uuid.random().toString())
+                app.noteRepository.setFavorite(lisbonneId, true)
+                val japonId = app.noteRepository.createNote(
+                    NotePlace.Folder(voyagesId),
+                    "Carnet de voyage : Japon & Corée",
+                    "# Japon & Corée\n\nTokyo -> Kyoto en Shinkansen, puis Séoul.",
+                    Uuid.random().toString(),
+                )
+                app.noteRepository.createNote(NotePlace.Folder(voyagesId), "La valise", "Adaptateur type A", Uuid.random().toString())
+                app.noteRepository.createNote(NotePlace.Folder(voyagesId), "Budget du voyage", "Vols et hôtels", Uuid.random().toString())
+                val travailId = app.noteRepository.createFolder(FolderEntity(name = "Travail", containerId = exemplesId))
+                app.noteRepository.createNote(NotePlace.Folder(travailId), "Notes", "texte", Uuid.random().toString())
+                app.noteRepository.createNote(NotePlace.Container(exemplesId), "Idées en vrac", "texte", Uuid.random().toString())
+
+                app.userPreferencesRepository.setExplorerOpenFolderIds(
+                    folderIds = setOf(voyagesId),
+                    containerIds = setOf(myNoteId, exemplesId),
+                )
+                app.noteRepository.noteEditorSession.openNote(japonId)
+
+                TestScene(width = 1600, height = 1380, density = 2f) {
+                    App(AppConfiguration(800.dp, 690.dp))
+                }.use { screen ->
+                    app.waitUntil("menu button ready") {
+                        screen.boundsOf {
+                            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Ouvrir ou fermer l'explorateur") == true
+                        } != null
+                    }
+                    screen.clickOn {
+                        it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Ouvrir ou fermer l'explorateur") == true
+                    }
+                    app.waitUntil("explorer open with notes") {
+                        screen.clockMillis += 16
+                        screen.renderFrame()
+                        screen.texts.any { it.first == "Favoris web" && it.second.left < 600f } &&
+                            screen.texts.any { it.first == "Lisbonne : le programme" && it.second.left < 600f } &&
+                            screen.texts.any { it.first == "Carnet de voyage : Japon & Corée" && it.second.left < 600f }
+                    }
+                    repeat(45) {
+                        screen.clockMillis += 16
+                        screen.renderFrame()
+                    }
+                    // Highlight the open note inside the explorer so its selection style renders clearly
+                    val targetRow = screen.texts.first {
+                        it.first == "Carnet de voyage : Japon & Corée" && it.second.left < 600f
+                    }.second
+                    screen.clickAt(targetRow.center.x, targetRow.center.y)
+                    repeat(6) {
+                        screen.clockMillis += 200
+                        screen.renderFrame()
+                    }
+                    val pngBytes = screen.pngAtTheClock()
+                    assertTrue(pngBytes.isNotEmpty())
+                    val fullImage = ImageIO.read(ByteArrayInputStream(pngBytes))
+                    val cropped = fullImage.getSubimage(0, 0, minOf(820, fullImage.width), minOf(1380, fullImage.height))
+                    ImageIO.write(cropped, "png", File(outDir, "explorer-preview-$name.png"))
+                }
+            } finally {
+                app.close()
+            }
+        }
+    }
+}
