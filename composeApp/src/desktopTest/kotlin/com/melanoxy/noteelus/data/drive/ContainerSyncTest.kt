@@ -30,11 +30,12 @@ class ContainerSyncTest {
 
     private fun FakeDrive.noteFile(title: String) = noteFiles().single { it.name == noteFileName(title) }
 
-    // What a sync of the device asked Drive to change
+    // What a sync of the device asked Drive to change (excluding the auto-updated INDEX.md)
     private suspend fun SyncDevice.changesOfASync(): List<String> {
         drive.requests.clear()
         synced()
-        return drive.requests.filter { !it.startsWith("GET") }
+        val indexId = drive.agentFile(DRIVE_KIND_AGENT_INDEX)?.id
+        return drive.requests.filter { !it.startsWith("GET") && (indexId == null || !it.endsWith("/$indexId")) }
     }
 
     @Test

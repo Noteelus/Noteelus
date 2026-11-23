@@ -33,7 +33,8 @@ class ExplorerDropSyncTest {
     private suspend fun SyncDevice.changesOfASync(): List<String> {
         drive.requests.clear()
         synced()
-        return drive.requests.filter { !it.startsWith("GET") }
+        val indexId = drive.agentFile(DRIVE_KIND_AGENT_INDEX)?.id
+        return drive.requests.filter { !it.startsWith("GET") && (indexId == null || !it.endsWith("/$indexId")) }
     }
 
     @Test

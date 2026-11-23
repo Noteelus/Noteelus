@@ -57,6 +57,10 @@ internal fun noteeTableLineCells(line: String): List<Pair<Int, Int>> = NoteeBloc
 internal fun parseNoteeTableSlice(slice: String): NoteeBlock.Table? =
     NoteeBlockParser(slice).parse().lastOrNull() as? NoteeBlock.Table
 
+// Reads blocks for background schema extraction (e.g. Drive INDEX.md) without triggering noteeParseProbe
+internal fun parseNoteeBlocksUnprobed(text: String): List<NoteeBlock> =
+    NoteeBlockParser(text).parse()
+
 // Whether a line of the note starts at offset. The first line starts after the BOM some editors
 // save at the start of a text
 fun isNoteeLineStart(text: String, offset: Int): Boolean =

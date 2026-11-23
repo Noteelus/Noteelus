@@ -132,7 +132,20 @@ private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, delet
 private val DriveFile.uuid: String? get() = appProperties[DRIVE_UUID]
 
 private val DriveFile.editedAt: Long
-    get() = appProperties[NOTE_EDITED_AT]?.toLongOrNull() ?: modifiedTime.toEpochMilliseconds()
+    get() {
+        val appEdited = appProperties[NOTE_EDITED_AT]?.toLongOrNull()
+        val remoteModified = modifiedTime.toEpochMilliseconds()
+        val appMd5 = appProperties[NOTE_CONTENT_MD5]
+        if (appEdited != null) {
+            // An external client (e.g. Google Drive MCP) cannot update Noteelus's private appProperties:
+            // when Drive's md5Checksum no longer matches the last content Noteelus wrote, fall forward to modifiedTime.
+            if (appMd5 != null && md5Checksum.isNotEmpty() && !md5Checksum.equals(appMd5, ignoreCase = true)) {
+                return maxOf(appEdited, remoteModified)
+            }
+            return appEdited
+        }
+        return remoteModified
+    }
 
 private val DriveFile.isDeleted get() = trashed || appProperties[FOLDER_DELETED] == "1"
 
@@ -214,6 +227,7 @@ internal class DriveSyncEngine(
 ) {
     private val rawDao: DriveDao = (dao as? AccountDriveDao)?.raw ?: dao
     private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
+    private val agentPass = DriveAgentPass(drive, dao, rawDao, accountKey, session, clock)
 
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
@@ -278,6 +292,17 @@ internal class DriveSyncEngine(
             unsealing,
             spaceContext,
         )
+        // Remember which plain notes had uncommitted local edits before syncNotes() pushes them,
+        // so an INBOX.md `uuid:` update arriving in the same sync still triggers DriveConflict.
+        val basesBeforePlainSync = dao.noteSyncRows().associateBy { it.uuid }
+        val locallyModifiedNoteUuids = dao.allNotes()
+            .filter { local ->
+                local.uuid !in sealedHere.notes &&
+                    basesBeforePlainSync[local.uuid]?.let { base ->
+                        base.revision != NOTE_SYNC_UNKNOWN_BASE && local.state() != base.state()
+                    } == true
+            }
+            .mapTo(HashSet()) { it.uuid }
         // Each level before the one it holds, the deletions for good the other way round
         val createdContainers = syncContainers(rootId, tree, spaceContext)
         val containerFileIds = tree.containers.mapValues { it.value.id } + createdContainers
@@ -290,6 +315,22 @@ internal class DriveSyncEngine(
             finishSpaces(createdSpaces, remoteSpaceFiles, tree, goneFolders, goneContainers, files, sealedDeletedFolderIds)
         }
         dao.restoreFoldersOfLiveNotes(now())
+        val sealedContainersNow = (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet()
+        val sealedFoldersNow = (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet() + sealed?.crossings?.waitingFolders.orEmpty()
+        val sealedNotesNow = (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.waitingNotes.orEmpty()
+        val skipIndexWrite = sealed?.crossings?.let {
+            it.waitingNotes.isNotEmpty() || it.waitingFolders.isNotEmpty() || it.takenOut.value.isNotEmpty()
+        } == true || sealed?.keptOutOfDrive?.value?.isNotEmpty() == true
+        agentPass.sync(
+            rootId = rootId,
+            files = files,
+            spaceContext = spaceContext,
+            sealedContainers = sealedContainersNow,
+            sealedFolders = sealedFoldersNow,
+            sealedNotes = sealedNotesNow,
+            locallyModifiedNoteUuids = locallyModifiedNoteUuids,
+            skipIndexWrite = skipIndexWrite,
+        )
     }
 
     // Whether a row here differs from its sync row and would be sent by the next sync
@@ -1039,7 +1080,12 @@ internal class DriveSyncEngine(
     private suspend fun Pass.createNote(local: SyncedNoteRow) {
         val state = local.state()
         val parent = folderFileIds[state.folderUuid] ?: return // its folder is not on Drive yet
-        val properties = mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to local.uuid, NOTE_EDITED_AT to local.updatedInstant.toString())
+        val properties = mapOf(
+            DRIVE_KIND to DRIVE_KIND_NOTE,
+            DRIVE_UUID to local.uuid,
+            NOTE_EDITED_AT to local.updatedInstant.toString(),
+            NOTE_CONTENT_MD5 to md5Hex(state.content),
+        )
         val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
         made += file.id
         val created = state.copy(deleted = false)
@@ -1071,6 +1117,7 @@ internal class DriveSyncEngine(
         val parent = folderFileIds[target.folderUuid] ?: return
         if (target.content != driveState.content && drive.changedSinceTheListing(remote)) return
         val moved = target.folderUuid != driveState.folderUuid
+        val updatedContent = target.content.takeIf { it != driveState.content }
         touched += remote.id
         val file = drive.update(
             remote.id,
@@ -1078,8 +1125,11 @@ internal class DriveSyncEngine(
             trashed = target.deleted.takeIf { it != driveState.deleted },
             moveFrom = folderFileIds[driveState.folderUuid].takeIf { moved },
             moveTo = parent.takeIf { moved },
-            content = target.content.takeIf { it != driveState.content },
-            appProperties = mapOf(NOTE_EDITED_AT to editedAt.toString()),
+            content = updatedContent,
+            appProperties = buildMap {
+                put(NOTE_EDITED_AT, editedAt.toString())
+                if (updatedContent != null) put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
+            },
         )
         saveRow(uuid, file, target)
     }
