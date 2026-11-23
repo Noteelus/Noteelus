@@ -356,22 +356,24 @@ fun ExplorerSpaceStrip(
     val dockShape = RoundedCornerShape(if (isTouch) 12.dp else 10.dp)
     val pillFontSize = if (isTouch) 13.5.sp else 11.5.sp
 
-    // Centered floating Arc-style dock (Piste B), no full-width top border.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
+    // Centered floating Arc-style dock (Piste B) inside the bottom foot of the Space card.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+        Box(
             modifier = Modifier
-                .clip(dockShape)
-                .background(Notee.colors.insetBg, dockShape)
-                .horizontalScroll(rememberScrollState())
-                .padding(if (isTouch) 4.dp else 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
         ) {
+            Row(
+                modifier = Modifier
+                    .clip(dockShape)
+                    .background(Notee.colors.insetBg, dockShape)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(if (isTouch) 4.dp else 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
+            ) {
             spaces.forEachIndexed { index, space ->
                 val isActive = space.id == activeSpaceId
                 val isDropTarget = explorerDrag?.targetSpaceId == space.id
@@ -578,6 +580,7 @@ fun ExplorerSpaceStrip(
                     tint = Notee.colors.textMuted,
                 )
             }
+        }
         }
     }
 }

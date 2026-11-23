@@ -131,7 +131,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
     val isHovered by hoverInteraction.collectIsHoveredAsState()
 
     val selectedBg = style.nodeSelectedBackgroundColor
-    val accentBar = style.nodeSelectedAccentBarColor
+    val accentBar = style.nodeSelectedAccentBarColorFor(node)
     val isHighlighted = style.nodeIsHighlighted(node)
     val selectionMod = when {
         !isHighlighted -> {
