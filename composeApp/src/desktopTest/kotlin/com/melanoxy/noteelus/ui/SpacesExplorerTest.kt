@@ -2,12 +2,16 @@
 
 package com.melanoxy.noteelus.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -29,6 +33,7 @@ import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopActionBar
+import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceStrip
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
@@ -42,6 +47,7 @@ import noteelus.composeapp.generated.resources.a11y_space_menu
 import noteelus.composeapp.generated.resources.a11y_space_switcher
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -211,6 +217,117 @@ class SpacesExplorerTest {
             assertTrue(hasDotColor(space2Bounds) { it.blue - it.red > 0.15f }, "Space 2 switcher entry must show Blue dot before name")
         } finally {
             collapsedScene.close()
+        }
+    }
+
+    @Test
+    fun spaceChipIndicatorTranslatesSmoothlyBetweenSpaces() = runBlocking {
+        repository.ensureDefaultSpace("Personal")
+        repository.createSpace("Work", AccentColor.Blue, null)
+
+        val scene = TestScene(width = 320, height = 100) {
+            val spacesTree by viewModel.actionBarUiState.spacesTreeStateFlow.collectAsState()
+            val spaces = spacesTree.spaces.map { it.space }
+            NoteeTheme(ThemeMode.Light) {
+                if (spaces.size >= 2) {
+                    var activeSpaceId by remember { mutableStateOf(spaces[0].id) }
+                    Box(Modifier.width(240.dp).background(Notee.colors.cardBg)) {
+                        ExplorerSpaceStrip(
+                            spaces = spaces,
+                            activeSpaceId = activeSpaceId,
+                            defaultAccent = AccentColor.Coral,
+                            onSelectSpace = { activeSpaceId = it },
+                            onCreateSpace = {},
+                            onReorderSpaces = {},
+                            onRenameSpace = {},
+                            onSetAccentColor = { _, _ -> },
+                            onSetDriveAccount = { _, _ -> },
+                            onAddSecondaryDriveAccount = {},
+                            onDownloadSpaceZip = {},
+                            onDeleteSpace = {},
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            app.waitUntil("both space pills render") {
+                scene.clockMillis += 16
+                scene.renderFrame()
+                scene.texts.any { it.first == "1" } && scene.texts.any { it.first == "2" }
+            }
+            scene.renderFrame()
+
+            val chip1Bounds = scene.texts.first { it.first == "1" }.second
+            val chip2Bounds = scene.texts.first { it.first == "2" }.second
+            val sampleY = (chip1Bounds.top - 2f).toInt()
+
+            val activeCardColor = scene.colorAt(chip1Bounds.center.x.toInt(), sampleY)
+            val inactiveDockColor = scene.colorAt(chip2Bounds.center.x.toInt(), sampleY)
+            val activeLuma = activeCardColor.red + activeCardColor.green + activeCardColor.blue
+            val dockLuma = inactiveDockColor.red + inactiveDockColor.green + inactiveDockColor.blue
+            assertTrue(activeLuma > dockLuma + 0.04f, "Active card should be brighter than dock insetBg ($activeLuma vs $dockLuma)")
+            val threshold = (activeLuma + dockLuma) / 2f
+            fun isChipPixel(x: Int): Boolean {
+                val c = scene.colorAt(x, sampleY)
+                return (c.red + c.green + c.blue) >= threshold
+            }
+
+            // Stay strictly inside the insetBg dock (exclude the white cardBg outside the dock).
+            var chip1LeftEdge = chip1Bounds.center.x.toInt()
+            while (chip1LeftEdge > 0 && isChipPixel(chip1LeftEdge - 1)) chip1LeftEdge--
+            val scanLeft = (chip1LeftEdge - 1).coerceAtLeast(0)
+            val scanRight = (chip2Bounds.right + 7f).toInt().coerceAtMost(239)
+
+            fun chipCenterX(): Float {
+                var bestStart = -1
+                var bestEnd = -1
+                var runStart = -1
+                for (x in scanLeft..scanRight) {
+                    if (isChipPixel(x)) {
+                        if (runStart < 0) runStart = x
+                        if (bestStart < 0 || (x - runStart) > (bestEnd - bestStart)) {
+                            bestStart = runStart
+                            bestEnd = x
+                        }
+                    } else {
+                        runStart = -1
+                    }
+                }
+                assertTrue(bestStart >= 0, "Expected contiguous active chip pixels at y=$sampleY in $scanLeft..$scanRight")
+                return (bestStart + bestEnd) / 2f
+            }
+
+            val restX1 = chipCenterX()
+            val deltaX = chip2Bounds.center.x - chip1Bounds.center.x
+            val expectedRestX2 = restX1 + deltaX
+
+            scene.clickAt(chip2Bounds.center.x, chip2Bounds.center.y)
+            scene.clockMillis += 16
+            scene.renderFrame()
+            repeat(3) {
+                scene.clockMillis += 16
+                scene.renderFrame()
+            }
+
+            val midX = chipCenterX()
+            assertTrue(
+                midX > restX1 + 2f && midX < expectedRestX2 - 2f,
+                "Active Space chip should slide smoothly mid-flight between $restX1 and $expectedRestX2, was at $midX",
+            )
+
+            repeat(30) {
+                scene.clockMillis += 20
+                scene.renderFrame()
+            }
+
+            val settledX2 = chipCenterX()
+            assertTrue(
+                abs(settledX2 - expectedRestX2) < 3f,
+                "Active Space chip should settle cleanly on Space 2 near $expectedRestX2, was at $settledX2",
+            )
+        } finally {
+            scene.close()
         }
     }
 

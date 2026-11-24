@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.ui.components.space
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -31,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,6 +58,8 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,7 +95,9 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.accentColorOf
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_space_menu
 import noteelus.composeapp.generated.resources.a11y_space_new
@@ -354,7 +362,34 @@ fun ExplorerSpaceStrip(
     val pillCorner = if (isTouch) 9.dp else 7.dp
     val pillShape = RoundedCornerShape(pillCorner)
     val dockShape = RoundedCornerShape(if (isTouch) 12.dp else 10.dp)
+    val dockPadding = if (isTouch) 4.dp else 3.dp
     val pillFontSize = if (isTouch) 13.5.sp else 11.5.sp
+
+    val density = LocalDensity.current
+    val pillLocalRects = remember { mutableStateMapOf<Long, Pair<Float, Float>>() }
+    val indicatorX = remember { Animatable(0f) }
+    val indicatorWidth = remember { Animatable(0f) }
+    var indicatorInitialized by remember { mutableStateOf(false) }
+
+    val targetIndicatorRect = activeSpaceId?.let { pillLocalRects[it] }
+    LaunchedEffect(activeSpaceId, targetIndicatorRect) {
+        val (targetX, targetW) = targetIndicatorRect ?: return@LaunchedEffect
+        if (!indicatorInitialized) {
+            indicatorX.snapTo(targetX)
+            indicatorWidth.snapTo(targetW)
+            indicatorInitialized = true
+        } else {
+            val animSpec = spring<Float>(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 520f,
+                visibilityThreshold = 0.5f,
+            )
+            coroutineScope {
+                launch { indicatorX.animateTo(targetX, animSpec) }
+                launch { indicatorWidth.animateTo(targetW, animSpec) }
+            }
+        }
+    }
 
     // Centered floating Arc-style dock (Piste B) inside the bottom foot of the Space card.
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -365,67 +400,88 @@ fun ExplorerSpaceStrip(
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .clip(dockShape)
                     .background(Notee.colors.insetBg, dockShape)
                     .horizontalScroll(rememberScrollState())
-                    .padding(if (isTouch) 4.dp else 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
+                    .padding(dockPadding),
             ) {
-            spaces.forEachIndexed { index, space ->
-                val isActive = space.id == activeSpaceId
-                val isDropTarget = explorerDrag?.targetSpaceId == space.id
-                val hasFilterMatch = isFiltered && space.id in matchingSpaceIds
-                val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
-                val interactionSource = remember { MutableInteractionSource() }
-                val hovered by interactionSource.collectIsHoveredAsState()
-                val bg by animateColorAsState(
-                    targetValue = when {
-                        isActive -> Notee.colors.cardBg
-                        isDropTarget -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.26f else 0.20f)
-                        hovered -> Notee.colors.menuLit
-                        else -> Color.Transparent
-                    },
-                    animationSpec = tween(110),
-                )
-                val switchLabel = stringResource(Res.string.a11y_space_switch, space.name)
-
-                DisposableEffect(space.id, explorerDrag) {
-                    onDispose {
-                        pillBounds.remove(space.id)
-                        explorerDrag?.spacePills?.remove(space.id)
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            if (draggingSpaceId == space.id) IntOffset(dragDeltaX.roundToInt(), 0) else IntOffset.Zero
-                        }
-                        .onGloballyPositioned { coords ->
-                            pillBounds[space.id] = coords.boundsInRoot()
-                            explorerDrag?.spacePills?.set(space.id, coords)
-                        }
-                        .height(pillHeight),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
+                if (indicatorInitialized && indicatorWidth.value > 0f && draggingSpaceId == null) {
+                    Box(
                         modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
+                            .width(with(density) { indicatorWidth.value.toDp() })
                             .height(pillHeight)
                             .then(
-                                if (isActive && !Notee.colors.isDark) Modifier.shadow(1.dp, pillShape) else Modifier
+                                if (!Notee.colors.isDark) Modifier.shadow(1.dp, pillShape) else Modifier
                             )
-                            .clip(pillShape)
-                            .background(bg, pillShape)
-                            .then(
-                                when {
-                                    isDropTarget -> Modifier.border(1.dp, resolvedColor, pillShape)
-                                    isActive -> Modifier.border(0.5.dp, Notee.colors.border, pillShape)
-                                    else -> Modifier
+                            .background(Notee.colors.cardBg, pillShape)
+                            .border(0.5.dp, Notee.colors.border, pillShape),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isTouch) 6.dp else 4.dp),
+                ) {
+                    spaces.forEachIndexed { index, space ->
+                        val isActive = space.id == activeSpaceId
+                        val isDropTarget = explorerDrag?.targetSpaceId == space.id
+                        val hasFilterMatch = isFiltered && space.id in matchingSpaceIds
+                        val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val hovered by interactionSource.collectIsHoveredAsState()
+                        val showInlineCard = isActive && (draggingSpaceId != null || !indicatorInitialized)
+                        val bg by animateColorAsState(
+                            targetValue = when {
+                                showInlineCard -> Notee.colors.cardBg
+                                isDropTarget -> resolvedColor.copy(alpha = if (Notee.colors.isDark) 0.26f else 0.20f)
+                                hovered && !isActive -> Notee.colors.menuLit
+                                else -> Color.Transparent
+                            },
+                            animationSpec = tween(110),
+                        )
+                        val switchLabel = stringResource(Res.string.a11y_space_switch, space.name)
+
+                        DisposableEffect(space.id, explorerDrag) {
+                            onDispose {
+                                pillBounds.remove(space.id)
+                                pillLocalRects.remove(space.id)
+                                explorerDrag?.spacePills?.remove(space.id)
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .onPlaced { coords ->
+                                    pillLocalRects[space.id] = coords.positionInParent().x to coords.size.width.toFloat()
                                 }
-                            )
+                                .offset {
+                                    if (draggingSpaceId == space.id) IntOffset(dragDeltaX.roundToInt(), 0) else IntOffset.Zero
+                                }
+                                .onGloballyPositioned { coords ->
+                                    pillBounds[space.id] = coords.boundsInRoot()
+                                    explorerDrag?.spacePills?.set(space.id, coords)
+                                }
+                                .height(pillHeight),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .height(pillHeight)
+                                    .then(
+                                        if (showInlineCard && !Notee.colors.isDark) Modifier.shadow(1.dp, pillShape) else Modifier
+                                    )
+                                    .clip(pillShape)
+                                    .background(bg, pillShape)
+                                    .then(
+                                        when {
+                                            isDropTarget -> Modifier.border(1.dp, resolvedColor, pillShape)
+                                            showInlineCard -> Modifier.border(0.5.dp, Notee.colors.border, pillShape)
+                                            else -> Modifier
+                                        }
+                                    )
                             .hoverable(interactionSource)
                             .pointerHoverIcon(PointerIcon.Hand)
                             .semantics {
@@ -498,11 +554,19 @@ fun ExplorerSpaceStrip(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
+                        val dotColor by animateColorAsState(
+                            targetValue = if (isActive) resolvedColor else resolvedColor.copy(alpha = 0.72f),
+                            animationSpec = tween(160),
+                        )
+                        val textColor by animateColorAsState(
+                            targetValue = if (isActive) Notee.colors.text else Notee.colors.textMuted,
+                            animationSpec = tween(160),
+                        )
                         Box(
                             Modifier
                                 .size(if (isTouch) 7.dp else 6.dp)
                                 .clip(CircleShape)
-                                .background(if (isActive) resolvedColor else resolvedColor.copy(alpha = 0.72f))
+                                .background(dotColor)
                         )
                         Text(
                             text = (index + 1).toString(),
@@ -510,7 +574,7 @@ fun ExplorerSpaceStrip(
                                 fontFamily = NoteeFontFamily(),
                                 fontSize = pillFontSize,
                                 fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isActive) Notee.colors.text else Notee.colors.textMuted,
+                                color = textColor,
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -580,7 +644,8 @@ fun ExplorerSpaceStrip(
                     tint = Notee.colors.textMuted,
                 )
             }
-        }
+                }
+            }
         }
     }
 }
