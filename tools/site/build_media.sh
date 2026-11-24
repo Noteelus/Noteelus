@@ -40,19 +40,19 @@ encode_still() {
     fi
 }
 
-# Light stills (warm paper #F2F0EA backdrop)
-encode_still "comp-map-3d" "0xF2F0EA" 1400
-encode_still "comp-map-2d" "0xF2F0EA" 1400
-encode_still "comp-vault" "0xF2F0EA" 1400
-encode_still "comp-files-gallery" "0xF2F0EA" 1400
+# Flush Light stills (borderless edge-to-edge inside .frame, or studio cards with baked backdrop)
+encode_still "comp-map-3d" "" 1400
+encode_still "comp-map-2d" "" 1400
+encode_still "comp-vault" "" 1400
+encode_still "comp-files-gallery" "" 1400
 encode_still "comp-themes" "" 1400
 encode_still "comp-mobile" "" 840
 
-# Dark Ink stills (#161B23 backdrop)
-encode_still "comp-map-3d-dark" "0x161B23" 1400
-encode_still "comp-map-2d-dark" "0x161B23" 1400
-encode_still "comp-vault-dark" "0x161B23" 1400
-encode_still "comp-files-gallery-dark" "0x161B23" 1400
+# Flush Dark Ink stills
+encode_still "comp-map-3d-dark" "" 1400
+encode_still "comp-map-2d-dark" "" 1400
+encode_still "comp-vault-dark" "" 1400
+encode_still "comp-files-gallery-dark" "" 1400
 encode_still "comp-themes-dark" "" 1400
 encode_still "comp-mobile-dark" "" 840
 
@@ -85,10 +85,10 @@ encode_sequence() {
     fi
 }
 
-encode_sequence "spaces" "018" 12 true
-encode_sequence "spaces-dark" "018" 12 false
-encode_sequence "split" "028" 12 true
-encode_sequence "split-dark" "028" 12 false
+encode_sequence "spaces" "004" 12 true
+encode_sequence "spaces-dark" "004" 12 false
+encode_sequence "split" "004" 12 true
+encode_sequence "split-dark" "004" 12 false
 encode_sequence "maps" "024" 12 true
 encode_sequence "maps-dark" "024" 12 false
 
