@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +51,9 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
@@ -89,7 +93,7 @@ internal fun MobileTwoPaneLayout(
     actionBar: @Composable (ActionBarUiState) -> Unit,
     screenWidthDp: Dp,
     adaptToSoftKeyboard: Boolean,
-    barBackdrop: @Composable (DrawerState) -> Unit = {},
+    barBackdrop: @Composable (DrawerState, Int) -> Unit = { _, _ -> },
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
 ) {
@@ -147,27 +151,44 @@ internal fun MobileTwoPaneLayout(
             )
         },
         content = {
+            val floatingBarState = remember { PrettyViewFloatingBarState() }
+            val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
+            LaunchedEffect(index) {
+                if (index != 1) floatingBarState.collapse()
+            }
+
             Column(
                 modifier = Modifier.slidingIntoTheNavigationStrip(backdrop),
             ) {
-                val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
+                barBackdrop(drawerState, index)
 
-                SwitchPaneContent(
-                    modifier = Modifier.weight(1f),
-                    index = index,
-                    screenWidthDp = screenWidthDp,
-                    firstContent = firstContent,
-                    secondContent = secondContent,
-                    onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected,
-                )
+                CompositionLocalProvider(LocalPrettyViewFloatingBarState provides floatingBarState) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        SwitchPaneContent(
+                            modifier = Modifier.fillMaxSize(),
+                            index = index,
+                            screenWidthDp = screenWidthDp,
+                            firstContent = firstContent,
+                            secondContent = secondContent,
+                            onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected,
+                        )
 
-                // On its side with the keyboard up, the phone has no height to spare for it
-                if (!adaptToSoftKeyboard || !keyboardLeavesNoRoom()) Box(
+                        if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
+                            PrettyViewFloatingIslands(
+                                state = floatingBarState,
+                                actionBarUiState = actionBarUiState,
+                            )
+                        }
+                    }
+                }
+
+                // On its side with the keyboard up, the phone has no height to spare for it.
+                // Pretty view uses the floating islands above instead of this bottom slab.
+                if (index == 0 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
                 ) {
-                    barBackdrop(drawerState)
                     actionBar.invoke(actionBarUiState)
                 }
             }

@@ -5,7 +5,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +47,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,6 +87,8 @@ import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
 import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
@@ -262,6 +273,7 @@ fun CompositionScreen(
     val isEditorFolded by compositionUiState.isEditorFoldedStateFlow.collectAsStateWithLifecycle()
     val isStandalonePane = isTouch || isFullScreen || isEditorFolded
     val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
+    val floatingBarState = LocalPrettyViewFloatingBarState.current
 
 
     var isEditingTopBarTitle by remember { mutableStateOf(false) }
@@ -291,7 +303,7 @@ fun CompositionScreen(
                 } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
             .onFocusChanged { paneBlocks.cardHasFocus = it.hasFocus }
-            .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
+            .padding(top = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp)
             .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
         shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
         elevation = CardDefaults.cardElevation(
@@ -352,7 +364,11 @@ fun CompositionScreen(
         PaneBackLine(compositionUiState, isTouch = isTouch)
 
         val takesFallbackKeys = isStandalonePane || scrollSync == null
-        val isSearchBarVisible = if (takesFallbackKeys && searchBarEditorUiState != null) {
+        val hostedInFloatingIsland = isTouch && floatingBarState != null
+        val isSearchBarVisible = if (hostedInFloatingIsland) {
+            isSearchBarFocused = floatingBarState.islandMode == PrettyIslandMode.Search
+            isSearchBarFocused
+        } else if (takesFallbackKeys && searchBarEditorUiState != null) {
             val visible by searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
             AnimatedVisibility(visible) {
                 SearchBarEditor(
@@ -399,6 +415,9 @@ fun CompositionScreen(
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
         var isAutoEndParagraph by remember { mutableStateOf(false) }
         val activeBufferId = compositionItems.firstOrNull()?.key?.substringBefore(':')?.toLongOrNull() ?: builtBufferId
+        LaunchedEffect(activeBufferId, floatingBarState) {
+            floatingBarState?.resetForNote()
+        }
         PaneDragFocus(
             blocks = paneBlocks,
             takesFallbackKeys = takesFallbackKeys,
@@ -462,6 +481,29 @@ fun CompositionScreen(
                         endParagraph = null
                         isAutoEndParagraph = false
                     }
+                }
+            }
+        }
+        if (floatingBarState != null && isTouch) {
+            SideEffect {
+                floatingBarState.canInsertBlocks = canMoveBlocks
+                floatingBarState.searchBarUiState = searchBarEditorUiState
+                floatingBarState.onInsertBlock = { kind ->
+                    if (kind == PaneInsertKind.Text) openTheEndParagraph()
+                    else compositionUiState.onInsertBlock(lastBlockKey, kind)
+                }
+            }
+        }
+        val floatingScrollConnection = remember(floatingBarState, scrollState, isTouch) {
+            if (!isTouch || floatingBarState == null) null
+            else object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    floatingBarState.onScrollDelta(
+                        deltaY = available.y,
+                        isAtTop = !scrollState.canScrollBackward,
+                        isAtBottom = !scrollState.canScrollForward,
+                    )
+                    return Offset.Zero
                 }
             }
         }
@@ -546,7 +588,9 @@ fun CompositionScreen(
                 if (canMoveBlocks && paneBlocks.hasGapMenu) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
                 LazyColumn(
                     state = scrollState,
-                    modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
+                    modifier = Modifier.fillMaxSize()
+                        .let { if (floatingScrollConnection != null) it.nestedScroll(floatingScrollConnection) else it }
+                        .paneBlocksList(paneBlocks)
                     .pointerInput(paneSelection) {
                         val slop = viewConfiguration.touchSlop
                         awaitPointerEventScope {
@@ -626,7 +670,9 @@ fun CompositionScreen(
                         val layout = scrollState.layoutInfo
                         val isBelow = isBelowTheLastBlock()
                         if (isBelow) {
-                            if (isShift) {
+                            if (floatingBarState != null && floatingBarState.islandMode != PrettyIslandMode.Compact) {
+                                floatingBarState.collapse()
+                            } else if (isShift) {
                                 paneSelection.builtProvider()?.let { paneSelection.extendTo(PaneSelectionPoint(it.text.length)) }
                             } else {
                                 paneSelection.clear()
@@ -638,7 +684,9 @@ fun CompositionScreen(
                         val first = layout.visibleItemsInfo.firstOrNull()
                         val isAbove = !isBelow && first != null && first.index == 0 && down.position.y < topPadding + first.offset
                         if (isAbove && !up.isConsumed) {
-                            if (isShift) {
+                            if (floatingBarState != null && floatingBarState.islandMode != PrettyIslandMode.Compact) {
+                                floatingBarState.collapse()
+                            } else if (isShift) {
                                 paneSelection.extendTo(PaneSelectionPoint(0))
                             } else {
                                 paneSelection.clear()
@@ -649,7 +697,12 @@ fun CompositionScreen(
                 }
                 .let { if (isNoteEmpty && shownItems.isEmpty() && canMoveBlocks) it.pointerHoverIcon(PointerIcon.Text) else it },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
-                contentPadding = PaddingValues(start = BigPadding, top = listTopPadding, end = BigPadding, bottom = BigPadding)
+                contentPadding = PaddingValues(
+                    start = BigPadding,
+                    top = listTopPadding,
+                    end = BigPadding,
+                    bottom = if (isTouch && floatingBarState != null) 88.dp else BigPadding,
+                )
             ) {
 
                 itemsIndexed(items = shownItems, key = { _, item -> item.key }) { _, item ->
@@ -694,6 +747,33 @@ fun CompositionScreen(
                     style = DefaultMaterialScrollbarStyle(),
                     enablePressToScroll = true,
                 )
+
+                if (isTouch) {
+                    val showTopFade by remember(scrollState) {
+                        derivedStateOf {
+                            scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 8
+                        }
+                    }
+                    val fadeAlpha by animateFloatAsState(
+                        targetValue = if (showTopFade) 1f else 0f,
+                        label = "prettyTopScrollFade",
+                    )
+                    if (fadeAlpha > 0.01f) {
+                        val cardColor = Notee.colors.cardBg
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(20.dp)
+                                .graphicsLayer { alpha = fadeAlpha }
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(cardColor, cardColor.copy(alpha = 0f)),
+                                    ),
+                                ),
+                        )
+                    }
+                }
             }
         }
 

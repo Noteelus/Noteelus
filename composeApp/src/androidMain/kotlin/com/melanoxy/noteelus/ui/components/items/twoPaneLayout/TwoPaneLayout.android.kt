@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
+import com.melanoxy.noteelus.ui.theme.BehindTheStatusBar
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
@@ -42,7 +43,7 @@ actual fun TwoPaneLayout(
         actionBar = actionBar,
         screenWidthDp = LocalConfiguration.current.screenWidthDp.dp,
         adaptToSoftKeyboard = true,
-        barBackdrop = { BarBackdrop(it) },
+        barBackdrop = { drawerState, paneIndex -> BarBackdrop(drawerState, paneIndex) },
         beforeFilesIcon = {
             // Only when Drive has a problem, beside the way to Réglages
             DriveWarning(size = IconSize)
@@ -70,9 +71,17 @@ actual fun TwoPaneLayout(
 // what the system's icons are drawn over
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
-private fun BarBackdrop(drawerState: DrawerState) {
-    val bar = MaterialTheme.colorScheme.background
-    BehindTheNavigationBar(bar, iconsOver = if (drawerState.isOver()) Notee.colors.drawerBg else bar)
+private fun BarBackdrop(drawerState: DrawerState, paneIndex: Int) {
+    val isPrettyView = paneIndex == 1
+    val drawerOver = drawerState.isOver()
+    val bottomColor = if (isPrettyView) Notee.colors.cardBg else MaterialTheme.colorScheme.background
+    val topColor = when {
+        drawerOver -> Notee.colors.drawerBg
+        isPrettyView -> Notee.colors.cardBg
+        else -> Notee.colors.windowBg
+    }
+    BehindTheNavigationBar(bottomColor, iconsOver = if (drawerOver) Notee.colors.drawerBg else bottomColor)
+    BehindTheStatusBar(topColor)
 }
 
 // Open, opening or closing: the drawer is over the bottom bar

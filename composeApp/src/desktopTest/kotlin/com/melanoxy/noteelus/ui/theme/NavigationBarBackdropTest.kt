@@ -129,4 +129,35 @@ class NavigationBarBackdropTest {
     fun withoutAnActivityToProvideItAClaimDoesNothing() {
         TestScene { BehindTheNavigationBar(dark) }.use { it.renderFrame() }
     }
+
+    @Test
+    fun statusBarClaimsStayIndependentOfNavigationBarClaims() {
+        val backdrop = NavigationBarBackdrop(
+            insets = WindowInsets(bottom = 24.dp),
+            statusBars = WindowInsets(top = 24.dp),
+        )
+        var settingsOpen by mutableStateOf(false)
+        TestScene {
+            CompositionLocalProvider(LocalNavigationBarBackdrop provides backdrop) {
+                BehindTheNavigationBar(dark)
+                BehindTheStatusBar(light)
+                if (settingsOpen) {
+                    BehindTheNavigationBar(light, layer = 1)
+                    BehindTheStatusBar(dark, layer = 1)
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertTrue(backdrop.isDark(density, themeIsDark = false), "bottom bar stays dark")
+            assertFalse(backdrop.isCovered)
+            settingsOpen = true
+            scene.renderFrame()
+            assertTrue(backdrop.isCovered)
+            assertFalse(backdrop.isDark(density, themeIsDark = false))
+            settingsOpen = false
+            scene.renderFrame()
+            assertFalse(backdrop.isCovered)
+            assertTrue(backdrop.isDark(density, themeIsDark = false))
+        }
+    }
 }

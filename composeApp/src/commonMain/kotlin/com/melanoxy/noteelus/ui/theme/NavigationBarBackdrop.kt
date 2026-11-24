@@ -54,13 +54,19 @@ class NavigationBarBackdrop(
     private val insets: WindowInsets,
     private val tappable: WindowInsets = WindowInsets(0, 0, 0, 0),
     private val ime: WindowInsets = WindowInsets(0, 0, 0, 0),
+    private val statusBars: WindowInsets = WindowInsets(0, 0, 0, 0),
+    private val allowBarSlide: Boolean = true,
 ) {
 
     private val claims = mutableStateListOf<NavigationBarClaim>()
+    private val statusClaims = mutableStateListOf<NavigationBarClaim>()
 
     // What is laid over the others wins; on the same layer, the last
     private val top: NavigationBarClaim?
         get() = claims.withIndex().maxWithOrNull(compareBy({ it.value.layer }, { it.index }))?.value
+
+    private val topStatus: NavigationBarClaim?
+        get() = statusClaims.withIndex().maxWithOrNull(compareBy({ it.value.layer }, { it.index }))?.value
 
     // Whether a screen laid over the bottom bar (Réglages) holds the strip: the bar is hidden under it
     val isCovered: Boolean
@@ -68,9 +74,15 @@ class NavigationBarBackdrop(
 
     internal fun add(claim: NavigationBarClaim) { claims.add(claim) }
     internal fun remove(claim: NavigationBarClaim) { claims.remove(claim) }
+    internal fun addStatus(claim: NavigationBarClaim) { statusClaims.add(claim) }
+    internal fun removeStatus(claim: NavigationBarClaim) { statusClaims.remove(claim) }
 
     // Read while drawing: a change of the claims or of the insets draws again, nothing composes
     fun drawStrip(scope: DrawScope) = with(scope) {
+        topStatus?.color?.let { statusColor ->
+            val topHeight = statusBars.getTop(this).toFloat()
+            if (topHeight > 0f) drawRect(statusColor, topLeft = Offset.Zero, size = Size(size.width, topHeight))
+        }
         val color = top?.color ?: return@with
         val height = insets.getBottom(this).toFloat()
         if (height > 0f) drawRect(color, topLeft = Offset(0f, size.height - height), size = Size(size.width, height))
@@ -84,7 +96,7 @@ class NavigationBarBackdrop(
         if (isCovered) 0 else (insets.getBottom(density) - ime.getBottom(density)).coerceAtLeast(0)
 
     // How far the bottom bar may slide down into the strip now, in pixels (see barSlide)
-    internal fun slide(density: Density): Int = with(density) {
+    internal fun slide(density: Density): Int = if (!allowBarSlide) 0 else with(density) {
         barSlide(
             navigationBottom = insets.getBottom(density).toDp(),
             tappableBottom = tappable.getBottom(density).toDp(),
@@ -124,6 +136,21 @@ fun BehindTheNavigationBar(color: Color, layer: Int = 0, iconsOver: Color = colo
     DisposableEffect(backdrop, claim) {
         backdrop.add(claim)
         onDispose { backdrop.remove(claim) }
+    }
+}
+
+@Composable
+fun BehindTheStatusBar(color: Color, layer: Int = 0) {
+    val backdrop = LocalNavigationBarBackdrop.current ?: return
+    val claim = remember(backdrop) { NavigationBarClaim(layer, color) }
+    val shown = animateColorAsState(color, tween(FadeMillis), label = "statusBarBackdrop").value
+    SideEffect {
+        claim.color = shown
+        claim.goingTo = color
+    }
+    DisposableEffect(backdrop, claim) {
+        backdrop.addStatus(claim)
+        onDispose { backdrop.removeStatus(claim) }
     }
 }
 

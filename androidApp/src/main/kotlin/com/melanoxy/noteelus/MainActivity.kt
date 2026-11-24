@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -82,8 +83,9 @@ class MainActivity : FragmentActivity() {
             val navigationBars = WindowInsets.navigationBars
             val tappableElement = WindowInsets.tappableElement
             val ime = WindowInsets.ime
-            val navigationBarBackdrop = remember(navigationBars, tappableElement, ime) {
-                NavigationBarBackdrop(navigationBars, tappableElement, ime)
+            val statusBars = WindowInsets.statusBars
+            val navigationBarBackdrop = remember(navigationBars, tappableElement, ime, statusBars) {
+                NavigationBarBackdrop(navigationBars, tappableElement, ime, statusBars)
             }
 
             // A phone has a soft keyboard: the editor keeps its focus only while it is open.
