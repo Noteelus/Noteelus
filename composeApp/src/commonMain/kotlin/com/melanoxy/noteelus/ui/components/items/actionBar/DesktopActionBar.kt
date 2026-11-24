@@ -36,9 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
-import noteelus.composeapp.generated.resources.a11y_icon_settings
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
@@ -54,11 +51,9 @@ import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
@@ -175,9 +170,8 @@ fun DesktopActionBar(
                 horizontalArrangement = if (isToggled) Arrangement.SpaceBetween else Arrangement.Center,
             ) {
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+                Column(
+                    modifier = Modifier.width(IntrinsicSize.Min),
                 ) {
                     // The icon follows the panel, not its own clicks: the three bars while it is closed,
                     // the cross while it is open.
@@ -195,32 +189,32 @@ fun DesktopActionBar(
                         })
 
                     if (isToggled) {
-                        Text(
-                            text = "Noteelus",
-                            style = NoteeStyle().copy(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Notee.colors.textMuted,
-                            ),
+                        HorizontalDivider(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.outline,
+                            thickness = 2.dp
                         )
                     }
                 }
 
+                if (isToggled) Text(
+                    modifier = Modifier,
+                    text = "Noteelus",
+                    style = NoteeStyle(),
+                    fontWeight = FontWeight.SemiBold,
+                )
+
                 if (isToggled) {
-                    val settingsLabel = stringResource(Res.string.a11y_icon_settings)
                     val gear = @Composable {
-                        NoteeIconButton(
-                            icon = ActionbarIconPack.Settings,
+                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
+                            iconColor = MaterialTheme.colorScheme.outline,
+                            animationType = AnimationType.HOVER,
+                            withReverseAnimation = false,
+                            modifier = Modifier.size(IconSize),
                             onClick = {
                                 if (isSettingsOpen) actionBarUiState.onCloseSettings()
                                 else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                            },
-                            tooltip = Res.string.a11y_icon_settings,
-                            label = settingsLabel,
-                            size = 26.dp,
-                            iconSize = 16.dp,
-                            tint = Notee.colors.textMuted,
-                        )
+                            })
                     }
                     // Windows and Linux have no title band of the app's own: the padlock and the
                     // pin sit beside the gear there. The Mac has them in its band
