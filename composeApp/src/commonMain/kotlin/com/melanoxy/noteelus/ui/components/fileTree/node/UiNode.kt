@@ -59,10 +59,10 @@ internal fun <T> BonsaiScope<T>.Node(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .then(if (style.fillRowWidth) Modifier.fillMaxWidth() else Modifier)
-            .then(if (topGap > 0.dp) Modifier.padding(top = topGap) else Modifier)
             // Only below 1: alpha adds a layer, which could change the pixels of every other row
             .then(style.nodeAlpha(node).let { if (it < 1f) Modifier.alpha(it) else Modifier })
             .then(barColor?.let { Modifier.containerBar(it, 13.dp) } ?: Modifier)
+            .then(if (topGap > 0.dp) Modifier.padding(top = topGap) else Modifier)
             .padding(vertical = 1.dp)
     ) {
         if (barColor != null) Spacer(Modifier.width(18.dp))
@@ -175,7 +175,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
             .hoverable(hoverInteraction)
             .then(selectionMod)
             .then(clickableNode(node))
-            .requiredHeight(style.nodeRowHeight)
+            .requiredHeight(style.nodeRowHeightFor(node))
             .padding(style.nodePadding)
     ) {
         if (startIndent > 0.dp) Spacer(Modifier.width(startIndent))
@@ -236,7 +236,7 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
     if (icon != null) {
         val badgeColor = style.nodeIconBadgeColor(node)
         val iconSize = style.nodeIconSizeFor(node)
-        val tint = style.nodeIconTint(node) ?: Notee.colors.textMuted
+        val tint = style.nodeIconTint(node) ?: style.nodeDefaultIconTint(node) ?: Notee.colors.textMuted
         if (badgeColor != null) {
             Box(
                 modifier = Modifier
