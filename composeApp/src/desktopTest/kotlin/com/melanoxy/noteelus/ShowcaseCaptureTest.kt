@@ -140,21 +140,21 @@ class ShowcaseCaptureTest {
 
         ::var[Monthly budget ($)]{budget=$income}
 
-        Table: Expenses
-        | Item | Plan | Spent | Diff |
-        |:-----|-----:|------:|-----:|
-        | Rent | 1150 | 1150 | =plan - spent |
-        | Food | 420 | $groceriesSpent | =plan - spent |
-        | Live | 120 | 165 {bg=red} | =plan - spent |
-        | **Total** | =sum(expenses.plan) | =sum(expenses.spent) | =sum(expenses.diff) |
+        Table: Costs
+        | Item | Plan | Spent |
+        |:-----|-----:|------:|
+        | Rent | 1150 | 1150 |
+        | Food | 420 | $groceriesSpent |
+        | Live | 120 | 165 {bg=red} |
+        | **Total** | =sum(costs.plan) | =sum(costs.spent) |
 
-        Remaining: **${'$'}remaining USD** · ready for the weekend.
-        ::var-hide{remaining=${'$'}{budget - sum(expenses.spent)}}
+        Remaining: **${'$'}remaining USD** · on track for the month.
+        ::var-hide{remaining=${'$'}{budget - sum(costs.spent)}}
 
-        ```graph-bar Planned vs Spent ($) {height=175 colors=blue,orange}
-        x: expenses.item
-        y: expenses.plan
-        y: expenses.spent
+        ```graph-bar Planned vs Spent ($) {height=148 colors=blue,orange}
+        x: costs.item
+        y: costs.plan
+        y: costs.spent
         ```
     """.trimIndent()
 
@@ -172,23 +172,22 @@ class ShowcaseCaptureTest {
     """.trimIndent()
 
     private val atlasRoadmapNote = """
-        # Project Atlas · Q4 Track
+        # Project Atlas
 
         ::var[Release status]{status="In review" options="Planned","In review","Shipped"}
-        ::var[Completion (%)]{progress=74}
 
-        Table: Milestones
-        | Workstream | Planned (d) | Done (d) | Left (d) | State |
-        |:-----------|------------:|---------:|---------:|:-----:|
-        | Design | 12 | 12 | =planned - done | Done {bg=green} |
-        | Sync Engine | 22 | 19 | =planned - done | Active {bg=blue} |
-        | Checkout | 14 | 7 | =planned - done | Delay {bg=red} |
-        | **Total** | =sum(milestones.planned) | =sum(milestones.done) | =sum(milestones.left) | |
+        Table: Tasks
+        | Task | Plan | Done |
+        |:-----|-----:|-----:|
+        | Design | 12 | 12 {bg=green} |
+        | Sync | 22 | 19 |
+        | Billing | 14 | 7 {bg=red} |
+        | **Total** | =sum(tasks.plan) | =sum(tasks.done) |
 
-        ```graph-bar Effort by Workstream (days) {height=210 colors=blue,orange}
-        x: milestones.workstream
-        y: milestones.planned
-        y: milestones.done
+        ```graph-bar Progress (days) {height=145 colors=blue,orange}
+        x: tasks.task
+        y: tasks.plan
+        y: tasks.done
         ```
     """.trimIndent()
 
@@ -264,16 +263,18 @@ class ShowcaseCaptureTest {
         padX: Int = 56,
         padTop: Int = 44,
         padBottom: Int = 68,
+        roundCorners: Boolean = true,
     ): BufferedImage {
         val scale = (content.width / 1160.0).coerceIn(1.0, 2.2)
         val barH = (32 * scale).roundToInt()
-        val corner = (14 * scale).toFloat()
+        val corner = if (roundCorners) (14 * scale).toFloat() else 0f
         val winW = content.width
         val winH = content.height + barH
         val outW = winW + padX * 2
         val outH = winH + padTop + padBottom
+        val flush = padX == 0 && padTop == 0 && padBottom == 0 && !roundCorners
 
-        val type = if (backdropColor != null) BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB
+        val type = if (backdropColor != null || flush) BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB
         val out = BufferedImage(outW, outH, type)
         val g = out.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -289,37 +290,39 @@ class ShowcaseCaptureTest {
         val x0 = padX.toFloat()
         val y0 = padTop.toFloat()
 
-        // Multi-layered ambient macOS shadow
-        val shadowLayers = listOf(
-            Triple(26 * scale, 16 * scale, if (isDark) 0.26f else 0.11f),
-            Triple(12 * scale, 6 * scale, if (isDark) 0.16f else 0.07f),
-            Triple(4 * scale, 2 * scale, if (isDark) 0.10f else 0.05f),
-        )
-        for ((spread, yOff, alpha) in shadowLayers) {
-            val s = spread.toFloat()
-            val yo = yOff.toFloat()
-            for (step in 10 downTo 1) {
-                val frac = step / 10f
-                val grow = s * frac
-                val a = (alpha / 10f) * (1.25f - frac * 0.65f)
-                g.color = AwtColor(18, 22, 30, (a * 255).roundToInt().coerceIn(0, 255))
-                g.fill(
-                    RoundRectangle2D.Float(
-                        x0 - grow * 0.5f,
-                        y0 + yo * frac - grow * 0.35f,
-                        winW + grow,
-                        winH + grow,
-                        corner + grow * 0.5f,
-                        corner + grow * 0.5f,
+        if (!flush) {
+            // Multi-layered ambient macOS shadow
+            val shadowLayers = listOf(
+                Triple(26 * scale, 16 * scale, if (isDark) 0.26f else 0.11f),
+                Triple(12 * scale, 6 * scale, if (isDark) 0.16f else 0.07f),
+                Triple(4 * scale, 2 * scale, if (isDark) 0.10f else 0.05f),
+            )
+            for ((spread, yOff, alpha) in shadowLayers) {
+                val s = spread.toFloat()
+                val yo = yOff.toFloat()
+                for (step in 10 downTo 1) {
+                    val frac = step / 10f
+                    val grow = s * frac
+                    val a = (alpha / 10f) * (1.25f - frac * 0.65f)
+                    g.color = AwtColor(18, 22, 30, (a * 255).roundToInt().coerceIn(0, 255))
+                    g.fill(
+                        RoundRectangle2D.Float(
+                            x0 - grow * 0.5f,
+                            y0 + yo * frac - grow * 0.35f,
+                            winW + grow,
+                            winH + grow,
+                            corner + grow * 0.5f,
+                            corner + grow * 0.5f,
+                        )
                     )
-                )
+                }
             }
         }
 
-        // Clip window body to rounded macOS corners
+        // Clip window body to rounded macOS corners when framed
         val windowShape = RoundRectangle2D.Float(x0, y0, winW.toFloat(), winH.toFloat(), corner, corner)
         val prevClip = g.clip
-        g.clip = windowShape
+        if (!flush) g.clip = windowShape
 
         // Titlebar fill
         g.color = if (isDark) AwtColor(0x23, 0x25, 0x2A) else AwtColor(0xF5, 0xF5, 0xF7)
@@ -351,12 +354,13 @@ class ShowcaseCaptureTest {
         g.color = if (isDark) AwtColor(232, 234, 240, 180) else AwtColor(48, 50, 56, 175)
         g.drawString(title, (x0 + (winW - tw) / 2f).roundToInt(), (y0 + (barH + fm.ascent - fm.descent) / 2f).roundToInt())
 
-        g.clip = prevClip
-
-        // Crisp 1px window border
-        g.stroke = BasicStroke(1.2f)
-        g.color = if (isDark) AwtColor(255, 255, 255, 36) else AwtColor(0, 0, 0, 26)
-        g.draw(windowShape)
+        if (!flush) {
+            g.clip = prevClip
+            // Crisp 1px window border
+            g.stroke = BasicStroke(1.2f)
+            g.color = if (isDark) AwtColor(255, 255, 255, 36) else AwtColor(0, 0, 0, 26)
+            g.draw(windowShape)
+        }
 
         g.dispose()
         return out
@@ -610,7 +614,7 @@ class ShowcaseCaptureTest {
         suspend fun captureHeroVariant(themeMode: ThemeMode, darkBg: DarkBackground, title: String, suffix: String) {
             val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
             try {
-                app.configureEnglish(themeMode, darkBg, LayoutMode.Rendered)
+                app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
                 val vault = checkNotNull(app.vault)
 
@@ -644,23 +648,36 @@ class ShowcaseCaptureTest {
                 repo.noteEditorSession.openNote(budgetId)
                 app.settle()
 
-                TestScene(width = 2480, height = 1480, density = 2f) {
-                    App(AppConfiguration(1240.dp, 740.dp))
+                TestScene(width = 2440, height = 1440, density = 2f) {
+                    App(AppConfiguration(1220.dp, 720.dp))
                 }.use { scene ->
                     app.waitUntil("hero budget renders ($suffix)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
-                        scene.texts.any { "November Budget" in it.first }
+                        scene.texts.any { "November Budget" in it.first } && scene.texts.any { "Planned vs Spent" in it.first }
                     }
-                    app.ui { app.noteeManager.setExplorerOpen(false) }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(false)
+                        app.noteeManager.setFirstScreenToFold(false)
+                    }
                     scene.stepFrames(45, 24L)
                     app.settle()
                     scene.stepFrames(15, 24L)
 
                     val raw = decodePng(scene.pngAtTheClock())
-                    val framed = frameMacWindow(raw, isDark = themeMode == ThemeMode.Dark, title = title)
-                    savePng(framed, File(outRoot, "hero-window$suffix.png"))
+                    val flushHero = frameMacWindow(
+                        raw,
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = title,
+                        backdropColor = null,
+                        padX = 0,
+                        padTop = 0,
+                        padBottom = 0,
+                        roundCorners = false,
+                    )
+                    savePng(flushHero, File(outRoot, "hero-window$suffix.png"))
                     if (themeMode == ThemeMode.Light) {
+                        val framed = frameMacWindow(raw, isDark = false, title = title)
                         savePng(makeReadmeStudioHero(framed), File(outRoot, "readme-hero.png"))
                         savePng(makeOgCard(framed), File(outRoot, "og.png"))
                     }
@@ -670,8 +687,8 @@ class ShowcaseCaptureTest {
             }
         }
 
-        captureHeroVariant(ThemeMode.Light, DarkBackground.Graphite, "Noteelus · Personal", "")
-        captureHeroVariant(ThemeMode.Dark, DarkBackground.Ink, "Noteelus · Personal", "-dark")
+        captureHeroVariant(ThemeMode.Light, DarkBackground.Graphite, "Noteelus · November Budget", "")
+        captureHeroVariant(ThemeMode.Dark, DarkBackground.Ink, "Noteelus · November Budget", "-dark")
     }
 
     // ---- 2. SPACES ANIMATED SEQUENCE (PERSONAL -> WORK -> TRAVEL -> PERSONAL, LIGHT + DARK) ----
@@ -723,22 +740,34 @@ class ShowcaseCaptureTest {
                 var frameIdx = 0
                 fun TestScene.snap(repeat: Int = 1) {
                     val raw = decodePng(pngAtTheClock())
-                    val framed = frameMacWindow(raw, isDark = themeMode == ThemeMode.Dark, title = "Noteelus · Spaces", backdropColor = backdrop, padX = 40, padTop = 30, padBottom = 42)
+                    val framed = frameMacWindow(
+                        raw,
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = "Noteelus · Spaces",
+                        backdropColor = null,
+                        padX = 0,
+                        padTop = 0,
+                        padBottom = 0,
+                        roundCorners = false,
+                    )
                     repeat(repeat) {
                         savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
                         frameIdx++
                     }
                 }
 
-                TestScene(width = 1740, height = 1050, density = 1.5f) {
-                    App(AppConfiguration(1160.dp, 700.dp))
+                TestScene(width = 1830, height = 1080, density = 1.5f) {
+                    App(AppConfiguration(1220.dp, 720.dp))
                 }.use { scene ->
                     app.waitUntil("spaces Space 1 ready ($slug)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
                         scene.texts.any { "November Budget" in it.first }
                     }
-                    app.ui { app.noteeManager.setExplorerOpen(true) }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(true)
+                        app.noteeManager.setFirstScreenToFold(true)
+                    }
                     scene.stepFrames(38, 24L)
                     scene.snap(repeat = 14)
 
@@ -816,39 +845,40 @@ class ShowcaseCaptureTest {
                 var frameIdx = 0
                 fun TestScene.snap(repeat: Int = 1) {
                     val raw = decodePng(pngAtTheClock())
-                    val framed = frameMacWindow(raw, isDark = themeMode == ThemeMode.Dark, title = "Noteelus · Split View", backdropColor = backdrop, padX = 40, padTop = 30, padBottom = 42)
+                    val framed = frameMacWindow(
+                        raw,
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = "Noteelus · November Budget",
+                        backdropColor = null,
+                        padX = 0,
+                        padTop = 0,
+                        padBottom = 0,
+                        roundCorners = false,
+                    )
                     repeat(repeat) {
                         savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
                         frameIdx++
                     }
                 }
 
-                TestScene(width = 1740, height = 1050, density = 1.5f) {
-                    App(AppConfiguration(1160.dp, 700.dp))
+                TestScene(width = 1830, height = 1080, density = 1.5f) {
+                    App(AppConfiguration(1220.dp, 720.dp))
                 }.use { scene ->
                     app.waitUntil("split note rendered ($slug)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
                         scene.texts.any { "November Budget" in it.first } && scene.texts.any { "Planned vs Spent" in it.first }
                     }
-                    // Start in calm Pretty-only mode first, then reveal Split View + live calculations
+                    // Start in crisp Split View (matches poster), animate live edits, fold to calm Pretty reading mode, and unfold cleanly to loop
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
-                        app.noteeManager.setFirstScreenToFold(true)
+                        app.noteeManager.setFirstScreenToFold(false)
                     }
-                    scene.stepFrames(24, 24L)
-                    scene.snap(repeat = 10)
+                    scene.stepFrames(28, 24L)
+                    scene.snap(repeat = 12)
 
-                    app.ui { app.noteeManager.setFirstScreenToFold(false) }
-                    repeat(14) {
-                        scene.clockMillis += 36
-                        scene.renderFrame()
-                        scene.snap()
-                    }
-                    scene.snap(repeat = 6)
-
-                    // Live edit food cost and watch table diff & bar chart react immediately
-                    val edits = listOf("310", "240", "540", "378")
+                    // Live edit food cost and watch table totals & bar chart react immediately
+                    val edits = listOf("310", "540", "378")
                     for (spent in edits) {
                         app.ui {
                             app.noteRepository.noteEditorSession.edit(app.bufferId) {
@@ -856,22 +886,31 @@ class ShowcaseCaptureTest {
                             }
                         }
                         app.settle()
-                        repeat(5) {
+                        repeat(6) {
                             scene.clockMillis += 40
                             scene.renderFrame()
                             scene.snap()
                         }
-                        scene.snap(repeat = 3)
+                        scene.snap(repeat = 4)
                     }
 
-                    // Fold smoothly back to clean Pretty reading mode to close the loop
+                    // Fold smoothly to calm Simple/Pretty reading mode (slim rail + unfold handle)
                     app.ui { app.noteeManager.setFirstScreenToFold(true) }
                     repeat(14) {
                         scene.clockMillis += 36
                         scene.renderFrame()
                         scene.snap()
                     }
-                    scene.snap(repeat = 8)
+                    scene.snap(repeat = 14)
+
+                    // Unfold smoothly back to Split View to close the loop
+                    app.ui { app.noteeManager.setFirstScreenToFold(false) }
+                    repeat(14) {
+                        scene.clockMillis += 36
+                        scene.renderFrame()
+                        scene.snap()
+                    }
+                    scene.snap(repeat = 6)
                 }
             } finally {
                 app.close()
@@ -927,7 +966,7 @@ class ShowcaseCaptureTest {
                     darkBackground = DarkBackground.Ink,
                     accent = AccentColor.Coral,
                 ) {
-                    Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 36.dp, vertical = 28.dp)) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 28.dp, vertical = 22.dp)) {
                         NoteeMap(
                             uiState = NoteeMapUiState(
                                 itemKey = "showcase-map-$kind-$isDark",
@@ -953,9 +992,8 @@ class ShowcaseCaptureTest {
             }.use { scene ->
                 fun snap(repeat: Int = 1) {
                     val raw = decodePng(scene.pngAtTheClock())
-                    val framed = frameMacWindow(raw, isDark = isDark, title = "Noteelus · Travel Maps", backdropColor = backdrop, padX = 40, padTop = 30, padBottom = 42)
                     repeat(repeat) {
-                        savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
+                        savePng(raw, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
                         frameIdx++
                     }
                 }
@@ -972,8 +1010,7 @@ class ShowcaseCaptureTest {
                     )
                     scene.stepFrames(3, 24L)
                     if (i == 24) {
-                        val still3d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = isDark, title = "Noteelus · 3D Travel Map")
-                        savePng(still3d, File(outRoot, still3dName))
+                        savePng(decodePng(scene.pngAtTheClock()), File(outRoot, still3dName))
                     }
                     snap(repeat = if (i == 31) 10 else 1)
                 }
@@ -996,8 +1033,7 @@ class ShowcaseCaptureTest {
                     )
                     scene.stepFrames(3, 24L)
                     if (i == 18) {
-                        val still2d = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = isDark, title = "Noteelus · 2D Map")
-                        savePng(still2d, File(outRoot, still2dName))
+                        savePng(decodePng(scene.pngAtTheClock()), File(outRoot, still2dName))
                     }
                     snap(repeat = if (i == 29) 10 else 1)
                 }
@@ -1049,7 +1085,10 @@ class ShowcaseCaptureTest {
                         scene.renderFrame()
                         scene.texts.any { "Trip & Papers" in it.first }
                     }
-                    app.ui { app.noteeManager.setExplorerOpen(true) }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(true)
+                        app.noteeManager.setFirstScreenToFold(true)
+                    }
                     scene.stepFrames(40, 24L)
                     app.containerDialogs?.unlock(lockedEntity)
                     app.waitUntil("unlock dialog shown ($outName)", 10_000) {
@@ -1058,7 +1097,16 @@ class ShowcaseCaptureTest {
                         scene.textFields.isNotEmpty()
                     }
                     scene.stepFrames(20, 24L)
-                    val vaultImg = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = themeMode == ThemeMode.Dark, title = "Noteelus · Private Lock")
+                    val vaultImg = frameMacWindow(
+                        decodePng(scene.pngAtTheClock()),
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = "Noteelus · Private Lock",
+                        backdropColor = null,
+                        padX = 0,
+                        padTop = 0,
+                        padBottom = 0,
+                        roundCorners = false,
+                    )
                     savePng(vaultImg, File(outRoot, outName))
                 }
             } finally {
@@ -1143,7 +1191,16 @@ class ShowcaseCaptureTest {
                     state.toggle(galleryFiles[0])
                     state.toggle(galleryFiles[5])
                     scene.stepFrames(20, 30L)
-                    val framed = frameMacWindow(decodePng(scene.pngAtTheClock()), isDark = themeMode == ThemeMode.Dark, title = "Noteelus · Files Gallery")
+                    val framed = frameMacWindow(
+                        decodePng(scene.pngAtTheClock()),
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = "Noteelus · Files Gallery",
+                        backdropColor = null,
+                        padX = 0,
+                        padTop = 0,
+                        padBottom = 0,
+                        roundCorners = false,
+                    )
                     savePng(framed, File(outRoot, outName))
                 }
             } finally {
@@ -1155,27 +1212,25 @@ class ShowcaseCaptureTest {
         captureGalleryVariant("comp-files-gallery-dark.png", ThemeMode.Dark, DarkBackground.Ink)
     }
 
-    // ---- 6. FOUR THEMES GRID + MOBILE PHONE VIEW (LIGHT + DARK BACKDROPS) ----
+    // ---- 6. LIGHT PAPER & DARK INK THEMES + MOBILE PHONE VIEW (LIGHT + DARK BACKDROPS) ----
 
     @Test
     fun captureThemesAndMobile() = runBlocking {
         if (!shouldRun()) return@runBlocking
 
-        // A. 4 Themes Collage (Light, Graphite, Ink, Moka) on both Light Paper and Dark Ink backdrops
+        // A. Light Paper + Dark Ink 2-window comparison on Light Paper (#F2F0EA) and Dark Ink (#161B23) backdrops
         data class ThemeSpec(val label: String, val mode: ThemeMode, val darkBg: DarkBackground, val accent: AccentColor)
         val specs = listOf(
             ThemeSpec("Light", ThemeMode.Light, DarkBackground.Graphite, AccentColor.Coral),
-            ThemeSpec("Graphite", ThemeMode.Dark, DarkBackground.Graphite, AccentColor.Blue),
-            ThemeSpec("Ink", ThemeMode.Dark, DarkBackground.Ink, AccentColor.Violet),
-            ThemeSpec("Moka", ThemeMode.Dark, DarkBackground.Moka, AccentColor.Gold),
+            ThemeSpec("Dark · Ink", ThemeMode.Dark, DarkBackground.Ink, AccentColor.Coral),
         )
         val themeShots = mutableListOf<Pair<ThemeSpec, BufferedImage>>()
         for (spec in specs) {
             val app = EditorTestApp(autosaveDebounceMillis = 60_000)
             try {
-                app.configureEnglish(spec.mode, spec.darkBg)
+                app.configureEnglish(spec.mode, spec.darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
-                val sId = repo.ensureDefaultSpace("Studio").id
+                val sId = repo.ensureDefaultSpace("Personal").id
                 repo.setSpaceAccentColor(sId, spec.accent)
                 val folder = repo.createFolder(FolderEntity(name = "Notes"))
                 val noteId = repo.createNote(NotePlace.Folder(folder), "November Budget", budgetNote(), "th-${spec.label}")
@@ -1184,16 +1239,19 @@ class ShowcaseCaptureTest {
                 repo.noteEditorSession.openNote(noteId)
                 app.settle()
 
-                TestScene(width = 1360, height = 880, density = 2f) {
-                    App(AppConfiguration(680.dp, 440.dp))
+                TestScene(width = 1640, height = 1260, density = 2f) {
+                    App(AppConfiguration(820.dp, 630.dp))
                 }.use { scene ->
                     app.waitUntil("theme ${spec.label} ready", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
                         scene.texts.any { "November Budget" in it.first }
                     }
-                    app.ui { app.noteeManager.setExplorerOpen(false) }
-                    scene.stepFrames(24, 24L)
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(false)
+                        app.noteeManager.setFirstScreenToFold(true)
+                    }
+                    scene.stepFrames(28, 24L)
                     themeShots += spec to decodePng(scene.pngAtTheClock())
                 }
             } finally {
@@ -1201,7 +1259,7 @@ class ShowcaseCaptureTest {
             }
         }
 
-        fun renderThemesGrid(outName: String, backdrop: AwtColor) {
+        fun renderThemesPair(outName: String, backdrop: AwtColor) {
             val gridW = 1680
             val gridH = 1120
             val grid = BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_RGB)
@@ -1212,25 +1270,20 @@ class ShowcaseCaptureTest {
             g.color = backdrop
             g.fillRect(0, 0, gridW, gridH)
 
-            val cellW = 768
-            val cellH = 496
-            val gap = 44
-            val startX = (gridW - (cellW * 2 + gap)) / 2
-            val startY = (gridH - (cellH * 2 + gap)) / 2
-            themeShots.forEachIndexed { idx, (spec, img) ->
-                val col = idx % 2
-                val row = idx / 2
-                val cx = startX + col * (cellW + gap)
-                val cy = startY + row * (cellH + gap)
-                val card = frameMacWindow(img, isDark = spec.mode == ThemeMode.Dark, title = "Noteelus · ${spec.label}", padX = 16, padTop = 10, padBottom = 18)
-                g.drawImage(card, cx, cy, cellW, cellH, null)
-            }
+            val (lightSpec, lightImg) = themeShots[0]
+            val (darkSpec, darkImg) = themeShots[1]
+            val lightCard = frameMacWindow(lightImg, isDark = false, title = "Noteelus · ${lightSpec.label}", padX = 28, padTop = 20, padBottom = 34)
+            val darkCard = frameMacWindow(darkImg, isDark = true, title = "Noteelus · ${darkSpec.label}", padX = 28, padTop = 20, padBottom = 34)
+            val cardW = 980
+            val cardH = (lightCard.height.toDouble() / lightCard.width * cardW).roundToInt()
+            g.drawImage(lightCard, 36, 24, cardW, cardH, null)
+            g.drawImage(darkCard, gridW - cardW - 36, gridH - cardH - 24, cardW, cardH, null)
             g.dispose()
             savePng(grid, File(outRoot, outName))
         }
 
-        renderThemesGrid("comp-themes.png", AwtColor(0xF2, 0xF0, 0xEA))
-        renderThemesGrid("comp-themes-dark.png", AwtColor(0x16, 0x1B, 0x23))
+        renderThemesPair("comp-themes.png", AwtColor(0xF2, 0xF0, 0xEA))
+        renderThemesPair("comp-themes-dark.png", AwtColor(0x16, 0x1B, 0x23))
 
         // B. Mobile View (390x780 @ 2x density, Light + Dark Ink)
         suspend fun captureMobileVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground, backdrop: AwtColor, statusInk: AwtColor) {
@@ -1246,7 +1299,7 @@ class ShowcaseCaptureTest {
                 mApp.fileStorageManager.files["${tmpMobDir.path}/$imgUuid"] = lisbonBytes
 
                 val mobileNote = """
-                    # Lisbon, March 12–15
+                    # Lisbon Weekend
 
                     ![Lisbon sunset]($imgUuid){w=100%}
 
@@ -1260,7 +1313,7 @@ class ShowcaseCaptureTest {
 
                 val s1 = repo.ensureDefaultSpace("Personal").id
                 val folder = repo.createFolder(FolderEntity(name = "Trips"))
-                val noteId = repo.createNote(NotePlace.Folder(folder), "Lisbon, March 12–15", mobileNote, "mob-lisbon-$outName")
+                val noteId = repo.createNote(NotePlace.Folder(folder), "Lisbon Weekend", mobileNote, "mob-lisbon-$outName")
                 mApp.userPreferencesRepository.setActiveSpaceId(s1)
                 repo.noteEditorSession.openNote(noteId)
                 mApp.settle()
@@ -1293,7 +1346,7 @@ class ShowcaseCaptureTest {
                     mApp.waitUntil("mobile lisbon renders ($outName)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
-                        scene.texts.any { "Lisbon, March 12" in it.first }
+                        scene.texts.any { "Lisbon Weekend" in it.first }
                     }
                     scene.stepFrames(40, 28L)
                     mApp.settle()
