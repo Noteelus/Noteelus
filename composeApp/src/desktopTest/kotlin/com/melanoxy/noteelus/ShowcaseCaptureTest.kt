@@ -135,6 +135,35 @@ class ShowcaseCaptureTest {
 
     // ---- SAMPLE NOTES (ENGLISH SHOWCASE) ----
 
+    private fun heroLisbonNote(nights: Int = 3, sunsetDone: Boolean = false): String = """
+        # Lisbon Weekend
+
+        ![Lisbon sunset](lisbon-sunset.png) ![Tram 28](tram-28.png)
+
+        Tiled alleys in Alfama, yellow tram 28, and golden hour over the Tagus.
+
+        ::var-edit-int[Nights]{nights=$nights}
+
+        - [x] Morning pastéis de nata in Belém
+        - [x] Ride yellow tram 28 through Alfama
+        - [${if (sunsetDone) "x" else " "}] Sunset at Miradouro da Senhora do Monte
+
+        > [!tip] Weekend stay
+        > ${'$'}nights nights in Alfama · **${'$'}{nights * 115} €** total.
+    """.trimIndent()
+
+    private fun stageHeroPhotos(app: EditorTestApp): File {
+        val tmpDir = Files.createTempDirectory("showcase-hero-photos").toFile()
+        app.fileStorageManager.folder = tmpDir.path
+        val pairs = listOf("lisbonne.png" to "lisbon-sunset.png", "tram.png" to "tram-28.png")
+        for ((src, dst) in pairs) {
+            val bytes = File(demoFilesDir, src).readBytes()
+            File(tmpDir, dst).writeBytes(bytes)
+            app.fileStorageManager.files["${tmpDir.path}/$dst"] = bytes
+        }
+        return tmpDir
+    }
+
     private fun budgetNote(groceriesSpent: String = "378", income: String = "2200"): String = """
         # November Budget
 
@@ -613,6 +642,7 @@ class ShowcaseCaptureTest {
 
         suspend fun captureHeroVariant(themeMode: ThemeMode, darkBg: DarkBackground, title: String, suffix: String) {
             val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+            val tmpDir = stageHeroPhotos(app)
             try {
                 app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
@@ -622,8 +652,8 @@ class ShowcaseCaptureTest {
                 val life = repo.createContainer("Life", ContainerColor.Coral)
                 val daily = repo.createFolder(FolderEntity(name = "Daily", containerId = life))
                 repo.createNote(NotePlace.Folder(daily), "Welcome", welcomeNote, "hero-welcome$suffix")
-                val budgetId = repo.createNote(NotePlace.Folder(daily), "November Budget", budgetNote(), "hero-budget$suffix", isFavorite = true)
-                repo.createNote(NotePlace.Folder(daily), "Lisbon Weekend", lisbonNote, "hero-lisbon$suffix")
+                val heroId = repo.createNote(NotePlace.Folder(daily), "Lisbon Weekend", heroLisbonNote(nights = 3, sunsetDone = false), "hero-lisbon$suffix", isFavorite = true)
+                repo.createNote(NotePlace.Folder(daily), "November Budget", budgetNote(), "hero-budget$suffix")
 
                 val vaultId = repo.createContainer("Private Vault", ContainerColor.Violet)
                 repo.createNote(NotePlace.Container(vaultId), "Passports & Keys", "# Secrets", Uuid.random().toString())
@@ -644,17 +674,17 @@ class ShowcaseCaptureTest {
 
                 repo.selectSpace(s1, reopenLastNote = false)
                 app.userPreferencesRepository.setActiveSpaceId(s1)
-                app.userPreferencesRepository.setLastOpenNoteId(budgetId)
-                repo.noteEditorSession.openNote(budgetId)
+                app.userPreferencesRepository.setLastOpenNoteId(heroId)
+                repo.noteEditorSession.openNote(heroId)
                 app.settle()
 
                 TestScene(width = 2440, height = 1440, density = 2f) {
                     App(AppConfiguration(1220.dp, 720.dp))
                 }.use { scene ->
-                    app.waitUntil("hero budget renders ($suffix)", 15_000) {
+                    app.waitUntil("hero lisbon renders ($suffix)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
-                        scene.texts.any { "November Budget" in it.first } && scene.texts.any { "Planned vs Spent" in it.first }
+                        scene.texts.any { "Lisbon Weekend" in it.first } && scene.texts.any { "Weekend stay" in it.first }
                     }
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
@@ -684,11 +714,12 @@ class ShowcaseCaptureTest {
                 }
             } finally {
                 app.close()
+                tmpDir.deleteRecursively()
             }
         }
 
-        captureHeroVariant(ThemeMode.Light, DarkBackground.Graphite, "Noteelus · November Budget", "")
-        captureHeroVariant(ThemeMode.Dark, DarkBackground.Ink, "Noteelus · November Budget", "-dark")
+        captureHeroVariant(ThemeMode.Light, DarkBackground.Graphite, "Noteelus · Lisbon Weekend", "")
+        captureHeroVariant(ThemeMode.Dark, DarkBackground.Ink, "Noteelus · Lisbon Weekend", "-dark")
     }
 
     // ---- 2. SPACES ANIMATED SEQUENCE (PERSONAL -> WORK -> TRAVEL -> PERSONAL, LIGHT + DARK) ----
@@ -830,13 +861,14 @@ class ShowcaseCaptureTest {
 
         suspend fun captureSplitVariant(slug: String, themeMode: ThemeMode, darkBg: DarkBackground, backdrop: AwtColor) {
             val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+            val tmpDir = stageHeroPhotos(app)
             try {
                 app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
                 val s1 = repo.ensureDefaultSpace("Personal").id
-                val folder = repo.createFolder(FolderEntity(name = "Finance"))
-                val initialText = budgetNote(groceriesSpent = "378", income = "2200")
-                val noteId = repo.createNote(NotePlace.Folder(folder), "November Budget", initialText, "split-budget-$slug")
+                val folder = repo.createFolder(FolderEntity(name = "Trips"))
+                val initialText = heroLisbonNote(nights = 3, sunsetDone = false)
+                val noteId = repo.createNote(NotePlace.Folder(folder), "Lisbon Weekend", initialText, "split-lisbon-$slug")
                 app.userPreferencesRepository.setActiveSpaceId(s1)
                 app.userPreferencesRepository.setLastOpenNoteId(noteId)
                 repo.noteEditorSession.openNote(noteId)
@@ -849,7 +881,7 @@ class ShowcaseCaptureTest {
                     val framed = frameMacWindow(
                         raw,
                         isDark = themeMode == ThemeMode.Dark,
-                        title = "Noteelus · November Budget",
+                        title = "Noteelus · Lisbon Weekend",
                         backdropColor = null,
                         padX = 0,
                         padTop = 0,
@@ -862,15 +894,15 @@ class ShowcaseCaptureTest {
                     }
                 }
 
-                TestScene(width = 1830, height = 1080, density = 1.5f) {
-                    App(AppConfiguration(1220.dp, 720.dp))
+                TestScene(width = 1830, height = 1110, density = 1.5f) {
+                    App(AppConfiguration(1220.dp, 740.dp))
                 }.use { scene ->
                     app.waitUntil("split note rendered ($slug)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
-                        scene.texts.any { "November Budget" in it.first } && scene.texts.any { "Planned vs Spent" in it.first }
+                        scene.texts.any { "Lisbon Weekend" in it.first } && scene.texts.any { "Weekend stay" in it.first }
                     }
-                    // Start in crisp Split View (matches poster), animate live edits, fold to calm Pretty reading mode, and unfold cleanly to loop
+                    // Start in crisp Split View (matches poster), tick checklist + step nights, fold to calm Reading Mode, and unfold to loop
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
                         app.noteeManager.setFirstScreenToFold(false)
@@ -878,12 +910,14 @@ class ShowcaseCaptureTest {
                     scene.stepFrames(28, 24L)
                     scene.snap(repeat = 12)
 
-                    // Live edit food cost and watch table totals & bar chart react immediately
-                    val edits = listOf("310", "540", "378")
-                    for (spent in edits) {
+                    val edits = listOf(
+                        heroLisbonNote(nights = 3, sunsetDone = true),
+                        heroLisbonNote(nights = 4, sunsetDone = true),
+                    )
+                    for (txt in edits) {
                         app.ui {
                             app.noteRepository.noteEditorSession.edit(app.bufferId) {
-                                it.copy(text = budgetNote(groceriesSpent = spent, income = if (spent == "540") "2650" else "2200"))
+                                it.copy(text = txt)
                             }
                         }
                         app.settle()
@@ -892,19 +926,25 @@ class ShowcaseCaptureTest {
                             scene.renderFrame()
                             scene.snap()
                         }
-                        scene.snap(repeat = 4)
+                        scene.snap(repeat = 6)
                     }
 
-                    // Fold smoothly to calm Simple/Pretty reading mode (slim rail + unfold handle)
+                    // Fold smoothly to calm Reading Mode (photos, checklist & live stay summary without code)
                     app.ui { app.noteeManager.setFirstScreenToFold(true) }
                     repeat(14) {
                         scene.clockMillis += 36
                         scene.renderFrame()
                         scene.snap()
                     }
-                    scene.snap(repeat = 14)
+                    scene.snap(repeat = 16)
 
-                    // Unfold smoothly back to Split View to close the loop
+                    // Restore initial state and unfold back to Split View to close the loop
+                    app.ui {
+                        app.noteRepository.noteEditorSession.edit(app.bufferId) {
+                            it.copy(text = heroLisbonNote(nights = 3, sunsetDone = false))
+                        }
+                    }
+                    app.settle()
                     app.ui { app.noteeManager.setFirstScreenToFold(false) }
                     repeat(14) {
                         scene.clockMillis += 36
@@ -915,6 +955,7 @@ class ShowcaseCaptureTest {
                 }
             } finally {
                 app.close()
+                tmpDir.deleteRecursively()
             }
         }
 
@@ -1228,13 +1269,14 @@ class ShowcaseCaptureTest {
         val themeShots = mutableListOf<Pair<ThemeSpec, BufferedImage>>()
         for (spec in specs) {
             val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+            val tmpDir = stageHeroPhotos(app)
             try {
                 app.configureEnglish(spec.mode, spec.darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
                 val sId = repo.ensureDefaultSpace("Personal").id
                 repo.setSpaceAccentColor(sId, spec.accent)
-                val folder = repo.createFolder(FolderEntity(name = "Notes"))
-                val noteId = repo.createNote(NotePlace.Folder(folder), "November Budget", budgetNote(), "th-${spec.label}")
+                val folder = repo.createFolder(FolderEntity(name = "Trips"))
+                val noteId = repo.createNote(NotePlace.Folder(folder), "Lisbon Weekend", heroLisbonNote(nights = 3, sunsetDone = true), "th-${spec.label}")
                 app.userPreferencesRepository.setActiveSpaceId(sId)
                 app.userPreferencesRepository.setLastOpenNoteId(noteId)
                 repo.noteEditorSession.openNote(noteId)
@@ -1246,7 +1288,7 @@ class ShowcaseCaptureTest {
                     app.waitUntil("theme ${spec.label} ready", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
-                        scene.texts.any { "November Budget" in it.first }
+                        scene.texts.any { "Lisbon Weekend" in it.first }
                     }
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
@@ -1257,6 +1299,7 @@ class ShowcaseCaptureTest {
                 }
             } finally {
                 app.close()
+                tmpDir.deleteRecursively()
             }
         }
 
