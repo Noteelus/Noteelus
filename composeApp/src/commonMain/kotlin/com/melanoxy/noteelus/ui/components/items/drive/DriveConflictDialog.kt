@@ -1,19 +1,21 @@
 package com.melanoxy.noteelus.ui.components.items.drive
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,6 +35,9 @@ import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.ConflictSide
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Refresh
 import com.melanoxy.noteelus.ui.screens.settings.formatDriveDateTime
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
@@ -102,28 +110,45 @@ fun DriveConflictDialog(
         if (applyToAll && onDismissAll != null) onDismissAll() else onDismiss()
     }
 
-    AlertDialog(
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.Refresh,
+        dialogTitleResourceId = Res.string.drive_conflict_dialog_title,
+        dialogTextResourceId = null,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.drive_conflict_later,
         onDismissRequest = dismiss,
-        // The app's own dialog (NoteeDialogBox) has these corners and this background
-        shape = RoundedCornerShape(CornerShapeInSize),
-        containerColor = Notee.colors.dialogBg,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(Res.string.drive_conflict_dialog_title),
-                    style = NoteeStyle().copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
-                )
-                Text(
-                    text = conflict.thisDevice.title.ifBlank { stringResource(Res.string.drive_untitled) },
-                    style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
+        confirmTextResourceId = null,
+        onConfirmation = {},
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        maxWidth = 460.dp,
+        footerLeadingContent = if (canApplyToAll) {
+            {
+                RoundedCornerCheckbox(
+                    label = stringResource(Res.string.drive_conflict_apply_to_all, conflictsCount),
+                    isChecked = applyToAll,
+                    size = 18f,
+                    checkedColor = Notee.colors.accent,
+                    backgroundColor = Notee.colors.dialogBg,
+                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { applyToAll = it },
                 )
             }
-        },
-        text = {
+        } else null,
+        additionalContent = {
             Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Text(
+                    text = conflict.thisDevice.title.ifBlank { stringResource(Res.string.drive_untitled) },
+                    style = NoteeStyle().copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Notee.colors.text,
+                    ),
+                )
+
                 // Block 1: This device
                 ConflictSideBlock(
                     header = stringResource(Res.string.drive_conflict_this_device),
@@ -141,83 +166,90 @@ fun DriveConflictDialog(
                     isDeletedForGood = conflict.driveDeletedForGood,
                     showTitle = titlesDiffer,
                 )
-            }
-        },
-        confirmButton = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (canApplyToAll) {
-                    RoundedCornerCheckbox(
-                        label = stringResource(Res.string.drive_conflict_apply_to_all, conflictsCount),
-                        isChecked = applyToAll,
-                        size = 18f,
-                        checkedColor = Notee.colors.accent,
-                        backgroundColor = Notee.colors.dialogBg,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        onValueChange = { applyToAll = it },
-                    )
-                }
 
-                Button(
-                    onClick = { choose(ConflictChoice.MostRecent) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(CornerShapeInSize),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+                // Resolution actions
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.drive_conflict_keep_most_recent),
-                        style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onPrimary),
+                    ConflictActionRow(
+                        label = stringResource(Res.string.drive_conflict_keep_most_recent),
+                        isPrimary = true,
+                        onClick = { choose(ConflictChoice.MostRecent) },
                     )
-                }
-
-                Button(
-                    onClick = { choose(ConflictChoice.ThisDevice) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(CornerShapeInSize),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.drive_conflict_keep_this_device),
-                        style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onSecondary),
+                    ConflictActionRow(
+                        label = stringResource(Res.string.drive_conflict_keep_this_device),
+                        isPrimary = false,
+                        onClick = { choose(ConflictChoice.ThisDevice) },
                     )
-                }
-
-                Button(
-                    onClick = { choose(ConflictChoice.MergeByHand) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(CornerShapeInSize),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.drive_conflict_merge_by_hand),
-                        style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onSecondary),
-                    )
-                }
-
-                TextButton(
-                    onClick = dismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.drive_conflict_later),
-                        style = NoteeStyle().copy(color = Notee.colors.accent),
+                    ConflictActionRow(
+                        label = stringResource(Res.string.drive_conflict_merge_by_hand),
+                        isPrimary = false,
+                        onClick = { choose(ConflictChoice.MergeByHand) },
                     )
                 }
             }
         },
     )
+}
+
+@Composable
+private fun ConflictActionRow(
+    label: String,
+    isPrimary: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val bgColor = when {
+        isPrimary && isHovered -> Notee.colors.accent.copy(alpha = 0.14f)
+        isPrimary -> Notee.colors.accent.copy(alpha = 0.08f)
+        isHovered -> Notee.colors.menuLit
+        else -> Notee.colors.insetBgSoft
+    }
+    val borderColor = when {
+        isPrimary -> Notee.colors.accent.copy(alpha = if (isHovered) 0.7f else 0.45f)
+        isHovered -> Notee.colors.accent.copy(alpha = 0.45f)
+        else -> Notee.colors.border
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .hoverable(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 13.sp,
+                fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (isPrimary) Notee.colors.accent else Notee.colors.text,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "›",
+            style = NoteeStyle().copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                color = if (isPrimary) Notee.colors.accent else Notee.colors.textMuted,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -228,30 +260,42 @@ private fun ConflictSideBlock(
     isDeletedForGood: Boolean,
     showTitle: Boolean,
 ) {
+    val shape = RoundedCornerShape(CornerShapeInSize)
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Notee.colors.insetBgSoft)
+            .border(1.dp, Notee.colors.border, shape)
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = header,
-            style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = header,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+            )
+            if (side.changedAt != null) {
+                Text(
+                    text = stringResource(Res.string.drive_conflict_changed_at, formatDriveDateTime(side.changedAt)),
+                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                )
+            }
+        }
         if (showTitle) {
             Text(
                 text = side.title.ifBlank { stringResource(Res.string.drive_untitled) },
                 style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
             )
         }
-        if (side.changedAt != null) {
-            Text(
-                text = stringResource(Res.string.drive_conflict_changed_at, formatDriveDateTime(side.changedAt)),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
-            )
-        }
         if (side.inCorbeille) {
             Text(
                 text = stringResource(Res.string.drive_conflict_in_trash),
-                style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
             )
         }
         if (isDeletedForGood) {
@@ -259,16 +303,17 @@ private fun ConflictSideBlock(
                 text = stringResource(Res.string.drive_conflict_deleted_on_drive),
                 style = NoteeStyle().copy(
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error,
+                    color = Notee.colors.error,
                     fontWeight = FontWeight.Medium,
                 ),
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(top = 2.dp),
             )
         } else if (lines.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(CornerShapeInSize))
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(Notee.colors.insetBg)
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -276,7 +321,7 @@ private fun ConflictSideBlock(
                 lines.forEach { line ->
                     Text(
                         text = line,
-                        style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                        style = EditorStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

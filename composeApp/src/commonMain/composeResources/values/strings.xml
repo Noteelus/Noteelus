@@ -1061,4 +1061,7 @@
     <string name="editor_suggestion_map_key">step field</string>
     <string name="editor_suggestion_map_mode">transport</string>
     <string name="editor_suggestion_map_setting">map option</string>
+    <string name="a11y_dialog_close">Close dialog</string>
+    <string name="a11y_show_password">Show password</string>
+    <string name="a11y_hide_password">Hide password</string>
 </resources>

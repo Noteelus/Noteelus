@@ -1056,4 +1056,7 @@
     <string name="editor_suggestion_map_key">champ d’étape</string>
     <string name="editor_suggestion_map_mode">transport</string>
     <string name="editor_suggestion_map_setting">option carte</string>
+    <string name="a11y_dialog_close">Fermer la fenêtre</string>
+    <string name="a11y_show_password">Afficher le mot de passe</string>
+    <string name="a11y_hide_password">Masquer le mot de passe</string>
 </resources>

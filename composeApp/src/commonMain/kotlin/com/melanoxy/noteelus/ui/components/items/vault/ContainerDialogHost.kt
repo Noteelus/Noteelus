@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,8 +13,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
@@ -32,14 +36,14 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -47,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,6 +62,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.lock.AppLockState
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlinx.coroutines.flow.StateFlow
+import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -67,8 +71,8 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOff
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeKeysTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
@@ -194,36 +198,26 @@ private fun PasswordFields(
     }
     labels.forEachIndexed { index, label ->
         val isLast = index == labels.lastIndex
-        OutlinedTextField(
+        NoteeDialogTextField(
             value = values[index],
             // Never cut: a password is kept whole, its emoji too
             onValueChange = { values[index] = it; onChange() },
-            label = { Text(if (labelArgument != null) stringResource(label, labelArgument) else stringResource(label)) },
-            singleLine = true,
+            label = if (labelArgument != null) stringResource(label, labelArgument) else stringResource(label),
             enabled = isEnabled,
-            visualTransformation = PasswordVisualTransformation(),
+            isPassword = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
                 autoCorrectEnabled = false,
                 imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
             ),
             keyboardActions = KeyboardActions(onDone = { onDone() }),
-            colors = NoteeKeysTextFieldDefaults.colors(),
-            modifier = Modifier.fillMaxWidth()
-                .then(if (index == 0) Modifier.focusRequester(firstField) else Modifier)
-                .onPreviewKeyEvent { event ->
-                    if (isLast && event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
-                        onDone()
-                        true
-                    } else {
-                        false
-                    }
-                },
+            onEnter = if (isLast) onDone else null,
+            modifier = if (index == 0) Modifier.focusRequester(firstField) else Modifier,
         )
     }
 }
 
-// What went wrong, in the error's red, centred under the fields. Its room is kept whether it says
+// What went wrong, in the error's red, under the fields. Its room is kept whether it says
 // anything or not: a line that came and went moved the dialog's whole content by its height (the
 // Pixel pass, 14 November). room holds every text the line may show here; the tallest of them,
 // laid out at the dialog's width and not drawn, is the room kept, one line at least
@@ -235,12 +229,12 @@ private fun ErrorLine(text: String?, room: List<String> = emptyList()) {
             Text(
                 text = kept,
                 style = style,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 minLines = 1,
                 modifier = Modifier.fillMaxWidth().alpha(0f).clearAndSetSemantics {},
             )
         }
-        if (text != null) Text(text = text, style = style, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (text != null) Text(text = text, style = style, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -254,18 +248,32 @@ private fun NoteLine(text: String) {
     Text(
         text = text,
         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-        textAlign = TextAlign.Center,
+        textAlign = TextAlign.Start,
         modifier = Modifier.fillMaxWidth(),
     )
 }
 
-// « Utiliser la clé de secours », « Mot de passe oublié ? »: a text button in the accent, centred
+// « Utiliser la clé de secours », « Mot de passe oublié ? »: a compact link in the accent
 @Composable
 private fun SideLink(text: StringResource, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = Notee.colors.accent)) {
-            Text(stringResource(text), style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent))
-        }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (isHovered) Notee.colors.menuLit else Color.Transparent)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .hoverable(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(stringResource(text), style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent))
     }
 }
 
@@ -353,6 +361,7 @@ private fun newPasswordProblem(first: String, second: String): String? =
 private fun MessageDialog(dialogs: ContainerDialogs, icon: ImageVector, title: StringResource, container: ContainerEntity, message: String) {
     NoteeDialogBox(
         topCenterImageVector = icon,
+        headerIconTint = containerSwatchOf(container.color),
         dialogTitleResourceId = title,
         dialogTitleArgument = container.name,
         dialogTextResourceId = null,
@@ -363,7 +372,7 @@ private fun MessageDialog(dialogs: ContainerDialogs, icon: ImageVector, title: S
         onConfirmation = {},
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
-        additionalContent = { Text(message, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        additionalContent = { Text(message, textAlign = TextAlign.Start, style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted), modifier = Modifier.fillMaxWidth()) },
     )
 }
 
@@ -404,6 +413,7 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
     }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Lock,
+        headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.encrypt_title,
         dialogTitleArgument = dialog.container.name,
         dialogTextResourceId = Res.string.encrypt_text,
@@ -416,11 +426,11 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PasswordFields(listOf(Res.string.lock_password, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
                 ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
                 NoteLine(stringResource(Res.string.encrypt_rule) + " " + stringResource(Res.string.encrypt_old_backups))
-                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.CenterStart) {
                     RoundedCornerCheckbox(
                         label = stringResource(Res.string.encrypt_delete_old_backups),
                         isChecked = deleteBackups,
@@ -443,6 +453,7 @@ private fun RecoveryKeyStep(dialogs: ContainerDialogs, dialog: ContainerDialog.E
     var isKept by remember { mutableStateOf(false) }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.KeyIcon,
+        headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.recovery_title,
         dialogTextResourceId = Res.string.recovery_text,
         dialogTextArgument = dialog.container.name,
@@ -454,9 +465,9 @@ private fun RecoveryKeyStep(dialogs: ContainerDialogs, dialog: ContainerDialog.E
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.Start) {
                 RecoveryKeyBlock(shown)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start), modifier = Modifier.fillMaxWidth()) {
                     if (dialogs.clipboard != null) KeyAction(Res.string.recovery_copy) { dialogs.copyRecoveryKey(shown) }
                     KeyAction(Res.string.recovery_save) { scope.launch { dialogs.saveRecoveryKey(dialog.container, shown) } }
                     if (dialogs.printer != null) KeyAction(Res.string.recovery_print) { scope.launch { dialogs.printRecoveryKey(dialog.container, shown) } }
@@ -517,6 +528,7 @@ private fun EncryptProgress(dialogs: ContainerDialogs, dialog: ContainerDialog.E
         onStop = if (canStop && left != null && left > 0) ({ dialogs.stopTheFiles(dialog.container) }) else null,
         onDismiss = if (isCancellable && line != null) dialogs::dismiss else null,
         onDismissRequest = dialogs::dismiss,
+        headerIconTint = containerSwatchOf(dialog.container.color),
     )
 }
 
@@ -532,10 +544,12 @@ internal fun EncryptProgressBox(
     onStop: (() -> Unit)?,
     onDismiss: (() -> Unit)?,
     onDismissRequest: () -> Unit,
+    headerIconTint: Color? = null,
 ) {
     val filesLine = if (line == null && done != null && total != null && total > 0) stringResource(Res.string.encrypting_files, done, total) else null
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Lock,
+        headerIconTint = headerIconTint,
         dialogTitleResourceId = if (isSyncing) Res.string.encrypt_title else Res.string.encrypting,
         dialogTitleArgument = name,
         dialogTextResourceId = null,
@@ -588,6 +602,7 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
     }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Lock,
+        headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.unlock_title,
         dialogTitleArgument = dialog.container.name,
         dialogTextResourceId = null,
@@ -600,11 +615,13 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
         isConfirmEnabled = canConfirm() || isChecking,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
+        footerLeadingContent = {
+            SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, then = dialog.then) }
+        },
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
                 ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
-                SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, then = dialog.then) }
             }
         },
     )
@@ -668,6 +685,7 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
     }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.LockOpen,
+        headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.dialog_box_text_as_it_is,
         dialogTitleArgument = words.title,
         dialogTextResourceId = words.text?.let { Res.string.dialog_box_text_as_it_is },
@@ -680,12 +698,14 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
         isConfirmEnabled = canConfirm() || isChecking,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
+        footerLeadingContent = {
+            SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, atTheExit = dialog.then, exitScope = exitScopeOf(dialog.question)) }
+        },
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PasswordFields(listOf(Res.string.exit_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, labelArgument = dialog.container.name)
                 ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
                 words.note?.let { NoteLine(it) }
-                SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, atTheExit = dialog.then, exitScope = exitScopeOf(dialog.question)) }
             }
         },
     )
@@ -714,6 +734,7 @@ private fun MergeDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Merge
     if (dialog.isWorking) {
         return NoteeDialogBox(
             topCenterImageVector = ActionbarIconPack.KeyIcon,
+            headerIconTint = containerSwatchOf(dialog.container.color),
             dialogTitleResourceId = Res.string.merging,
             dialogTitleArgument = dialog.container.name,
             dialogTextResourceId = null,
@@ -772,6 +793,7 @@ private fun MergeDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Merge
     }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.KeyIcon,
+        headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.merge_title,
         dialogTitleArgument = dialog.container.name,
         dialogTextResourceId = Res.string.merge_text,
@@ -783,8 +805,11 @@ private fun MergeDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Merge
         isConfirmEnabled = canConfirm(),
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
+        footerLeadingContent = if (!useRecovery) {
+            { SideLink(Res.string.unlock_use_recovery) { useRecovery = true; values[1] = "" } }
+        } else null,
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val labels = listOfNotNull(Res.string.merge_this_device_password.takeIf { isLockedHere }, Res.string.merge_other_device_password.takeIf { !useRecovery })
                 if (labels.isNotEmpty()) {
                     // The fields shown, the first one focused; their values by what they ask for
@@ -804,9 +829,8 @@ private fun MergeDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Merge
                     if (seconds > 0) listOfNotNull(shownMessage, stringResource(Res.string.container_try_again_in, seconds.toString())).joinToString(" ") else shownMessage,
                     room = listOf(wrongPasswordRoom()),
                 )
-                if (!useRecovery) SideLink(Res.string.unlock_use_recovery) { useRecovery = true; values[1] = "" }
                 NoteLine(stringResource(Res.string.merge_old_key_line))
-                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.CenterStart) {
                     RoundedCornerCheckbox(
                         label = stringResource(Res.string.merge_understood),
                         isChecked = isUnderstood,
@@ -859,6 +883,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
         }
         NoteeDialogBox(
             topCenterImageVector = ActionbarIconPack.KeyIcon,
+            headerIconTint = containerSwatchOf(dialog.container.color),
             dialogTitleResourceId = Res.string.recovery_enter_title,
             dialogTitleArgument = dialog.container.name,
             dialogTextResourceId = null,
@@ -871,7 +896,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             additionalButtonTextResourceId = null,
             onAdditionalButtonClicked = {},
             additionalContent = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     RecoveryKeyField(typed, onChange = { typed = it; message = null }, onDone = ::confirm)
                     val shownMessage = message?.invoke()
                     val wait = stringResource(Res.string.container_try_again_in, "120")
@@ -939,6 +964,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
         }
         NoteeDialogBox(
             topCenterImageVector = ActionbarIconPack.KeyIcon,
+            headerIconTint = containerSwatchOf(dialog.container.color),
             dialogTitleResourceId = Res.string.recovery_enter_title,
             dialogTitleArgument = dialog.container.name,
             dialogTextResourceId = Res.string.recovery_new_password,
@@ -952,7 +978,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             additionalButtonTextResourceId = null,
             onAdditionalButtonClicked = {},
             additionalContent = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PasswordFields(listOf(Res.string.change_password_new, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
                     ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
                     NoteLine(stringResource(Res.string.encrypt_rule))
@@ -973,11 +999,10 @@ private fun RecoveryKeyField(value: TextFieldValue, onChange: (TextFieldValue) -
         } catch (_: IllegalStateException) {
         }
     }
-    OutlinedTextField(
+    NoteeDialogTextField(
         value = value,
         onValueChange = { onChange(groupedKey(it)) },
-        label = { Text(stringResource(Res.string.recovery_enter_label)) },
-        singleLine = true,
+        label = stringResource(Res.string.recovery_enter_label),
         textStyle = NoteeStyle().copy(fontFamily = FontFamily.Monospace, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
         // Shown as it is typed, but a password to the phone's keyboard: nothing of the key is
         // suggested, corrected or learned by it
@@ -988,15 +1013,8 @@ private fun RecoveryKeyField(value: TextFieldValue, onChange: (TextFieldValue) -
             imeAction = ImeAction.Done,
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        colors = NoteeKeysTextFieldDefaults.colors(),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { event ->
-            if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
-                onDone()
-                true
-            } else {
-                false
-            }
-        },
+        onEnter = onDone,
+        modifier = Modifier.focusRequester(focus),
     )
 }
 
@@ -1050,6 +1068,7 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
     }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.KeyIcon,
+        headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.change_password_title,
         dialogTitleArgument = dialog.container.name,
         dialogTextResourceId = null,
@@ -1062,8 +1081,11 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
         isConfirmEnabled = canConfirm() || isWorking,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
+        footerLeadingContent = {
+            SideLink(Res.string.change_password_forgot) { dialogs.useRecoveryKey(dialog.container, toChange = true) }
+        },
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PasswordFields(
                     listOf(Res.string.change_password_current, Res.string.change_password_new, Res.string.lock_confirm_password),
                     values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, isEnabled = !isWorking,
@@ -1073,7 +1095,6 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
                     room = listOf(wrongPasswordRoom(), stringResource(Res.string.lock_passwords_differ)),
                 )
                 NoteLine(stringResource(Res.string.encrypt_rule))
-                SideLink(Res.string.change_password_forgot) { dialogs.useRecoveryKey(dialog.container, toChange = true) }
             }
         },
     )

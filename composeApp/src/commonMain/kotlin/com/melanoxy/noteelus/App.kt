@@ -278,6 +278,7 @@ fun App(
 
                         },
                         confirmTextResourceId = it.confirmTextResourceId,
+                        isConfirmDestructive = it.isConfirmDestructive,
                         onConfirmation = {
                             coroutineScope.launch {
                                 it.onConfirmation()

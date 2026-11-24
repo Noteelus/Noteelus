@@ -1,12 +1,16 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,13 +20,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import com.melanoxy.noteelus.ui.theme.MediumPadding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeKeysTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
@@ -51,63 +62,109 @@ fun NoteeKeysDialog(uiState: NoteeKeysUiState) {
     var secret by remember { mutableStateOf("") }
     val canSave = isNoteeKeyName(name) && isNoteeKeyHost(host) && secret.isNotEmpty()
 
-    AlertDialog(
+    fun save() {
+        if (!canSave) return
+        uiState.onSave(name, host, secret)
+        secret = ""
+    }
+
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.Key,
+        dialogTitleResourceId = Res.string.composition_keys_title,
+        dialogTextResourceId = null,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.composition_keys_close,
         onDismissRequest = uiState.onDismiss,
-        containerColor = Notee.colors.cardBg,
-        title = { Text(text = stringResource(Res.string.composition_keys_title)) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        confirmTextResourceId = if (uiState.canKeepKeys) Res.string.composition_keys_save else null,
+        onConfirmation = ::save,
+        isConfirmEnabled = canSave,
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        maxWidth = 440.dp,
+        additionalContent = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 if (!uiState.canKeepKeys) {
                     Text(text = stringResource(Res.string.composition_keys_unavailable), style = hintStyle())
                     return@Column
                 }
-                if (uiState.keys.isEmpty()) Text(text = stringResource(Res.string.composition_keys_none), style = hintStyle())
-                uiState.keys.forEach { key ->
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            modifier = Modifier.weight(1f),
-                            text = stringResource(Res.string.composition_keys_sent_to, key.name, key.host),
-                            style = NoteeStyle().copy(color = Notee.colors.text, fontWeight = FontWeight.Normal)
-                        )
-                        TextButton(onClick = { uiState.onDelete(key.name) }) { Text(text = stringResource(Res.string.composition_keys_delete)) }
+                if (uiState.keys.isEmpty()) {
+                    Text(text = stringResource(Res.string.composition_keys_none), style = hintStyle())
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        uiState.keys.forEach { key ->
+                            val rowShape = RoundedCornerShape(CornerShapeInSize)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(Notee.colors.insetBg)
+                                    .border(1.dp, Notee.colors.border, rowShape)
+                                    .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    modifier = Modifier.weight(1f),
+                                    text = stringResource(Res.string.composition_keys_sent_to, key.name, key.host),
+                                    style = NoteeStyle().copy(
+                                        fontSize = 12.5.sp,
+                                        color = Notee.colors.text,
+                                        fontWeight = FontWeight.Normal,
+                                    ),
+                                )
+                                TextButton(
+                                    onClick = { uiState.onDelete(key.name) },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = Notee.colors.error),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.composition_keys_delete),
+                                        style = NoteeStyle().copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Notee.colors.error,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth().padding(top = MediumPadding),
-                    value = name, onValueChange = { name = it.trim() }, singleLine = true,
-                    label = { Text(text = stringResource(Res.string.composition_keys_name)) },
-                    colors = NoteeKeysTextFieldDefaults.colors()
+                NoteeDialogTextField(
+                    value = name,
+                    onValueChange = { name = it.trim() },
+                    label = stringResource(Res.string.composition_keys_name),
                 )
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = host, onValueChange = { host = it.trim().lowercase() }, singleLine = true,
-                    label = { Text(text = stringResource(Res.string.composition_keys_host)) },
-                    colors = NoteeKeysTextFieldDefaults.colors()
+                NoteeDialogTextField(
+                    value = host,
+                    onValueChange = { host = it.trim().lowercase() },
+                    label = stringResource(Res.string.composition_keys_host),
                 )
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = secret, onValueChange = { secret = it }, singleLine = true,
-                    label = { Text(text = stringResource(Res.string.composition_keys_key)) },
-                    visualTransformation = PasswordVisualTransformation(),
+                NoteeDialogTextField(
+                    value = secret,
+                    onValueChange = { secret = it },
+                    label = stringResource(Res.string.composition_keys_key),
+                    isPassword = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                    colors = NoteeKeysTextFieldDefaults.colors()
+                    onEnter = ::save,
                 )
-                if (isNoteeKeyHost(host)) Text(text = stringResource(Res.string.composition_keys_only_to, host), style = hintStyle())
-                if (uiState.saveFailed) Text(text = stringResource(Res.string.composition_keys_save_failed), style = hintStyle().copy(color = Notee.colors.error))
+                if (isNoteeKeyHost(host)) {
+                    Text(text = stringResource(Res.string.composition_keys_only_to, host), style = hintStyle())
+                }
+                if (uiState.saveFailed) {
+                    Text(
+                        text = stringResource(Res.string.composition_keys_save_failed),
+                        style = hintStyle().copy(color = Notee.colors.error),
+                    )
+                }
             }
         },
-        confirmButton = {
-            if (uiState.canKeepKeys) TextButton(
-                enabled = canSave,
-                onClick = {
-                    uiState.onSave(name, host, secret)
-                    secret = ""
-                }
-            ) { Text(text = stringResource(Res.string.composition_keys_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = uiState.onDismiss) { Text(text = stringResource(Res.string.composition_keys_close)) }
-        }
     )
 }
 

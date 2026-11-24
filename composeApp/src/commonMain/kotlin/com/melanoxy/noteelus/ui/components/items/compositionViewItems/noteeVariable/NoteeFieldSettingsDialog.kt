@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,11 +34,14 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.notee.NoteeFieldSettings
 import com.melanoxy.noteelus.notee.isNoteeFieldName
 import com.melanoxy.noteelus.notee.noteeValueFitsType
 import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
+import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
@@ -54,7 +55,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.yield
@@ -130,6 +130,7 @@ fun NoteeFieldSettingsDialog(
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.composition_field_settings_apply,
+        maxWidth = 460.dp,
         onConfirmation = {
             state.onValidate(current)
             onDismiss()
@@ -152,15 +153,12 @@ fun NoteeFieldSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(DefaultPadding),
                 ) {
-                    OutlinedTextField(
+                    NoteeDialogTextField(
                         value = name,
                         onValueChange = { name = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                         isError = !isNoteeFieldName(name),
-                        label = { Text(text = stringResource(Res.string.composition_field_settings_name)) },
-                        textStyle = NoteeStyle().copy(fontSize = MediumTextSize),
-                        colors = NoteeVariableTextFieldDefaults.colors(),
+                        label = stringResource(Res.string.composition_field_settings_name),
+                        textStyle = NoteeStyle().copy(fontSize = MediumTextSize, fontWeight = FontWeight.Normal),
                     )
 
                     // Rename warning when readers read the old name and the name changed
@@ -185,14 +183,11 @@ fun NoteeFieldSettingsDialog(
                 }
 
                 // Label field
-                OutlinedTextField(
+                NoteeDialogTextField(
                     value = label,
                     onValueChange = { label = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(text = stringResource(Res.string.composition_field_settings_label)) },
-                    textStyle = NoteeStyle().copy(fontSize = MediumTextSize),
-                    colors = NoteeVariableTextFieldDefaults.colors(),
+                    label = stringResource(Res.string.composition_field_settings_label),
+                    textStyle = NoteeStyle().copy(fontSize = MediumTextSize, fontWeight = FontWeight.Normal),
                 )
 
                 // Type dropdown
@@ -205,15 +200,18 @@ fun NoteeFieldSettingsDialog(
                         ?: FIELD_TYPE_DESCRIPTORS.first()
 
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
+                        NoteeDialogTextField(
                             value = stringResource(selectedDescriptor.labelRes),
                             onValueChange = {},
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
                             readOnly = true,
-                            label = { Text(text = stringResource(Res.string.composition_field_settings_type)) },
-                            textStyle = NoteeStyle().copy(fontSize = MediumTextSize),
-                            colors = NoteeVariableTextFieldDefaults.colors(),
+                            label = stringResource(Res.string.composition_field_settings_type),
+                            textStyle = NoteeStyle().copy(fontSize = MediumTextSize, fontWeight = FontWeight.Normal),
+                            trailingIcon = {
+                                Text(
+                                    text = "▾",
+                                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                                )
+                            },
                         )
                         Box(
                             modifier = Modifier
@@ -262,7 +260,7 @@ fun NoteeFieldSettingsDialog(
                             horizontalArrangement = Arrangement.spacedBy(DefaultPadding),
                         ) {
                             val isLastRow = index == options.lastIndex
-                            OutlinedTextField(
+                            NoteeDialogTextField(
                                 value = option,
                                 onValueChange = { newValue ->
                                     val updated = options.toMutableList()
@@ -272,9 +270,7 @@ fun NoteeFieldSettingsDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .then(if (isLastRow && focusNewRow) Modifier.focusRequester(newRowFocusRequester) else Modifier),
-                                singleLine = true,
-                                textStyle = NoteeStyle().copy(fontSize = MediumTextSize),
-                                colors = NoteeVariableTextFieldDefaults.colors(),
+                                textStyle = NoteeStyle().copy(fontSize = MediumTextSize, fontWeight = FontWeight.Normal),
                             )
 
                             // Move up button

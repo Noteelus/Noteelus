@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -54,6 +53,7 @@ import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ExternalLink
@@ -303,23 +303,19 @@ private fun PrimarySignOutConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.Logout,
+        dialogTitleResourceId = Res.string.drive_sign_out_confirm_title,
+        dialogTextResourceId = Res.string.drive_sign_out_confirm_message,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.drive_sign_out_confirm_title)) },
-        text = { Text(stringResource(Res.string.drive_sign_out_confirm_message), color = Notee.colors.text) },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(stringResource(Res.string.drive_sign_out))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.dialog_box_dismiss_button))
-            }
-        },
+        confirmTextResourceId = Res.string.drive_sign_out,
+        isConfirmDestructive = true,
+        onConfirmation = onConfirm,
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        additionalContent = null,
     )
 }
 
@@ -758,15 +754,22 @@ fun DisconnectSecondaryAccountDialog(
     onConfirm: (deleteOnDrive: Boolean) -> Unit,
 ) {
     var deleteOnDrive by remember(status.email) { mutableStateOf(false) }
-    AlertDialog(
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.Logout,
+        dialogTitleResourceId = Res.string.drive_secondary_disconnect_title,
+        dialogTitleArgument = status.email,
+        dialogTextResourceId = Res.string.drive_secondary_disconnect_message,
+        dialogTextArgument = status.email,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.drive_secondary_disconnect_title, status.email)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(Res.string.drive_secondary_disconnect_message, status.email),
-                    style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
-                )
+        confirmTextResourceId = Res.string.drive_secondary_disconnect,
+        isConfirmDestructive = deleteOnDrive,
+        onConfirmation = { onConfirm(deleteOnDrive) },
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        maxWidth = 440.dp,
+        additionalContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryDisconnectOptionCard(
                     title = stringResource(Res.string.drive_secondary_keep_on_drive),
                     detail = stringResource(Res.string.drive_secondary_keep_on_drive_detail, status.email),
@@ -783,22 +786,6 @@ fun DisconnectSecondaryAccountDialog(
                 )
             }
         },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(deleteOnDrive) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (deleteOnDrive) MaterialTheme.colorScheme.error else Notee.colors.accent,
-                    contentColor = if (deleteOnDrive) MaterialTheme.colorScheme.onError else Notee.colors.onAccent,
-                ),
-            ) {
-                Text(stringResource(Res.string.drive_secondary_disconnect))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.dialog_box_dismiss_button))
-            }
-        },
     )
 }
 
@@ -811,7 +798,7 @@ private fun SecondaryDisconnectOptionCard(
     onClick: () -> Unit,
 ) {
     val borderColor = when {
-        selected && destructive -> MaterialTheme.colorScheme.error
+        selected && destructive -> Notee.colors.error
         selected -> Notee.colors.accent
         else -> Notee.colors.border
     }
@@ -820,9 +807,10 @@ private fun SecondaryDisconnectOptionCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(Notee.colors.insetBg)
-            .border(width = if (selected) 1.dp else 0.5.dp, color = borderColor, shape = RoundedCornerShape(8.dp))
+            .border(width = if (selected) 1.5.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(8.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.Top,
     ) {
         RadioButton(
@@ -837,7 +825,7 @@ private fun SecondaryDisconnectOptionCard(
                 style = NoteeStyle().copy(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (destructive && selected) MaterialTheme.colorScheme.error else Notee.colors.text,
+                    color = if (destructive && selected) Notee.colors.error else Notee.colors.text,
                 ),
             )
             Text(

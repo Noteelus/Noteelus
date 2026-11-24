@@ -16,6 +16,7 @@ data class NoteeDialogBoxStateItem (
     val dismissTextResourceId:StringResource? = null,
     val onDismissRequest: suspend () -> Unit = {},
     val confirmTextResourceId:StringResource = Res.string.dialog_box_confirm_button,
+    val isConfirmDestructive: Boolean = false,
     val onConfirmation: suspend () -> Unit = {},
     val additionalButtonTextResourceId:StringResource? = null,
     val onAdditionalButtonClicked: suspend () -> Unit = {},
