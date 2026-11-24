@@ -1,6 +1,11 @@
 package com.melanoxy.noteelus.ui.components.fileTree.node
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,9 +26,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -37,16 +47,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltipLook
+import com.melanoxy.noteelus.ui.components.items.TooltipCard
+import com.melanoxy.noteelus.ui.components.items.TooltipPlacement
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.Notee
+import kotlinx.coroutines.delay
+
+private const val TruncatedNameTooltipDelayMillis = 350L
+private val LocalReportNameTruncated = compositionLocalOf<((Boolean) -> Unit)?> { null }
 
 @Composable
 internal fun <T> BonsaiScope<T>.Node(
@@ -130,6 +151,20 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
     val hoverInteraction = remember { MutableInteractionSource() }
     val isHovered by hoverInteraction.collectIsHoveredAsState()
 
+    var isNameTruncated by remember(node.key) { mutableStateOf(false) }
+    var isPointerOver by remember(node.key) { mutableStateOf(false) }
+    var isPointerPressed by remember(node.key) { mutableStateOf(false) }
+    val tooltipShown = remember(node.key) { MutableTransitionState(false) }
+    val reportTruncated = remember(node.key) { { truncated: Boolean -> isNameTruncated = truncated } }
+    LaunchedEffect(isNameTruncated, isPointerOver, isPointerPressed) {
+        if (isNameTruncated && isPointerOver && !isPointerPressed) {
+            delay(TruncatedNameTooltipDelayMillis)
+            tooltipShown.targetState = true
+        } else {
+            tooltipShown.targetState = false
+        }
+    }
+
     val selectedBg = style.nodeSelectedBackgroundColor
     val accentBar = style.nodeSelectedAccentBarColorFor(node)
     val isHighlighted = style.nodeIsHighlighted(node)
@@ -171,7 +206,10 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .then(rowModifier?.invoke(node) ?: Modifier)
-            .onSecondaryPress(node) { position -> onContextMenu?.invoke(node, position) }
+            .onSecondaryPress(node) { position ->
+                isPointerPressed = true
+                onContextMenu?.invoke(node, position)
+            }
             .hoverable(hoverInteraction)
             .then(selectionMod)
             .then(clickableNode(node))
@@ -183,13 +221,59 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
             ToggleIcon(node)
             Spacer(Modifier.width(2.dp))
         }
-        with(node) {
-            iconComponent(node)
-            Box(if (style.fillRowWidth) Modifier.weight(1f) else Modifier) {
-                nameComponent(node)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = (if (style.fillRowWidth) Modifier.weight(1f) else Modifier)
+                .pointerInput(node.key) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val isTouch = event.changes.firstOrNull()?.type == PointerType.Touch
+                            when (event.type) {
+                                PointerEventType.Enter -> if (!isTouch) isPointerOver = true
+                                PointerEventType.Move -> if (!isTouch && !isPointerPressed) isPointerOver = true
+                                PointerEventType.Exit -> {
+                                    isPointerOver = false
+                                    isPointerPressed = false
+                                }
+                                PointerEventType.Press -> isPointerPressed = true
+                                PointerEventType.Scroll -> isPointerOver = false
+                            }
+                        }
+                    }
+                },
+        ) {
+            with(node) {
+                iconComponent(node)
+                Box(if (style.fillRowWidth) Modifier.weight(1f) else Modifier) {
+                    CompositionLocalProvider(LocalReportNameTruncated provides reportTruncated) {
+                        nameComponent(node)
+                    }
+                    if (tooltipShown.currentState || tooltipShown.targetState) {
+                        TruncatedNameTooltip(tooltipShown, node.name)
+                    }
+                }
             }
         }
         style.nodeTrailing?.invoke(this, node, isHovered)
+    }
+}
+
+@Composable
+private fun TruncatedNameTooltip(visibleState: MutableTransitionState<Boolean>, name: String) {
+    val gap = with(LocalDensity.current) { NoteeTooltipLook.Gap.roundToPx() }
+    val margin = with(LocalDensity.current) { NoteeTooltipLook.WindowMargin.roundToPx() }
+    Popup(
+        popupPositionProvider = remember(gap, margin) { TooltipPlacement(gap, margin) },
+        properties = PopupProperties(focusable = false),
+    ) {
+        AnimatedVisibility(
+            visibleState = visibleState,
+            enter = fadeIn(tween(NoteeTooltipLook.FadeMillis)),
+            exit = fadeOut(tween(0)),
+        ) {
+            TooltipCard(label = name, shortcut = null)
+        }
     }
 }
 
@@ -267,12 +351,19 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
 internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
     // A long name is cut by an ellipsis at the explorer's edge, at a phone's width too
     val nameColor = style.nodeNameColor(node) ?: Notee.colors.text
+    val reportTruncated = LocalReportNameTruncated.current
     BasicText(
         text = node.name,
         style = style.nameStyleOf(node).copy(color = nameColor),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result ->
+            reportTruncated?.invoke(
+                result.hasVisualOverflow ||
+                    (result.lineCount > 0 && result.isLineEllipsized(result.lineCount - 1))
+            )
+        },
         modifier = Modifier.padding(start = style.nodeNameStartPadding)
     )
 }
