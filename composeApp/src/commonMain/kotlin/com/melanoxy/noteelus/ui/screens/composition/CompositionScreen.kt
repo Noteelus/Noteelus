@@ -272,6 +272,7 @@ fun CompositionScreen(
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isEditorFolded by compositionUiState.isEditorFoldedStateFlow.collectAsStateWithLifecycle()
     val isStandalonePane = isTouch || isFullScreen || isEditorFolded
+    val isDesktopChrome = platformIsDesktop() && !isTouch
     val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
     val floatingBarState = LocalPrettyViewFloatingBarState.current
 
@@ -303,18 +304,18 @@ fun CompositionScreen(
                 } else !isEditingTopBarTitle && event.isPasteKey() && compositionUiState.onPasteFiles()
             }
             .onFocusChanged { paneBlocks.cardHasFocus = it.hasFocus }
-            .padding(top = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp)
-            .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
-        shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
+            .padding(top = if (isDesktopChrome && !isFullScreen) DefaultPadding else 0.dp)
+            .padding(horizontal = if (isDesktopChrome && !isFullScreen) DefaultPadding else 0.dp),
+        shape = RoundedCornerShape(if (isDesktopChrome && !isFullScreen) CornerShapeInSize else 0.dp),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (platformIsDesktop() && !isFullScreen) DefaultElevation else 0.dp
+            defaultElevation = if (isDesktopChrome && !isFullScreen) DefaultElevation else 0.dp
         ),
         colors = CardDefaults.cardColors(
             containerColor = Notee.colors.cardBg
         )
     ) {
 
-        if (platformIsDesktop()) Column(
+        if (isDesktopChrome) Column(
             modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
                 elevation = if (isFullScreen) 0.dp else DefaultElevation,
             ).background(if (isFullScreen) Notee.colors.cardBg else Notee.colors.headerBg),
