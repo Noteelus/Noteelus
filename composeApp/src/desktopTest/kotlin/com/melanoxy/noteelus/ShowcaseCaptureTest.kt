@@ -706,6 +706,7 @@ class ShowcaseCaptureTest {
                 val vault = checkNotNull(app.vault)
 
                 val s1 = repo.ensureDefaultSpace("Personal").id
+                repo.setSpaceDriveAccount(s1, "alex@gmail.com")
                 val life = repo.createContainer("Life", ContainerColor.Coral)
                 val daily = repo.createFolder(FolderEntity(name = "Daily", containerId = life))
                 val budgetId = repo.createNote(NotePlace.Folder(daily), "November Budget", budgetNote(), "sp-budget-$slug", isFavorite = true)
