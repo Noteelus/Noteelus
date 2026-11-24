@@ -28,3 +28,4 @@
 - **UI & Icons:**
   - Before reusing an icon from `ActionbarIconPack` / `ToolbarIconPack` / `NoteeIconPack`, grep the codebase to verify it is not already assigned to another feature.
   - For new visual designs or custom icons, render a Light/Dark preview image first for user validation before packaging a release.
+  - Whenever visible app UI changes, check whether website visuals (`site/assets/` via `ShowcaseCaptureTest.kt` + `./tools/site/build_media.sh`, and `site/CHANGELOG.md`) should be updated too.
