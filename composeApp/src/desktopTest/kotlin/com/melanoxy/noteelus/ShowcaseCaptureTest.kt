@@ -46,7 +46,9 @@ import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
-import com.melanoxy.noteelus.ui.components.items.actionBar.MobileActionBar
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
@@ -1412,25 +1414,30 @@ class ShowcaseCaptureTest {
                 mApp.settle()
 
                 TestScene(width = 780, height = 1520, density = 2f) {
+                    val floatingBarState = remember { PrettyViewFloatingBarState() }
                     CompositionLocalProvider(
                         LocalAppConfiguration provides AppConfiguration(390.dp, 760.dp),
                         LocalPaneIsTouch provides true,
+                        LocalPrettyViewFloatingBarState provides floatingBarState,
                     ) {
                         NoteeTheme(themeMode = themeMode, darkBackground = darkBg) {
-                            Column(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
-                                Box(Modifier.fillMaxWidth().height(38.dp).background(Notee.colors.cardBg))
-                                Box(Modifier.weight(1f).fillMaxWidth()) {
-                                    CompositionScreen(
-                                        compositionUiState = mApp.compositionViewModel.compositionUiState.copy(
-                                            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
-                                            noteHeader = null,
-                                        ),
-                                        isTouch = true,
-                                    )
+                            Box(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                                Column(Modifier.fillMaxSize()) {
+                                    Box(Modifier.fillMaxWidth().height(38.dp).background(Notee.colors.cardBg))
+                                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                                        CompositionScreen(
+                                            compositionUiState = mApp.compositionViewModel.compositionUiState.copy(
+                                                windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+                                                noteHeader = null,
+                                            ),
+                                            isTouch = true,
+                                        )
+                                    }
                                 }
-                                MobileActionBar(
-                                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                                PrettyViewFloatingIslands(
+                                    state = floatingBarState,
                                     actionBarUiState = mApp.sharedComponentViewModel.actionBarUiState,
+                                    modifier = Modifier.fillMaxSize().padding(bottom = 12.dp),
                                 )
                             }
                         }
