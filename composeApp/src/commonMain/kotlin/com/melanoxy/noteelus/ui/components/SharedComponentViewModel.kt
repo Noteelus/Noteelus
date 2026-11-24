@@ -1083,6 +1083,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     dialogTextArgument = message,
                     dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                     confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    isConfirmDestructive = true,
                     onConfirmation = {
                         noteRepository.deleteSpace(spaceId)
                     },
@@ -1720,6 +1721,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                         else Res.string.dialog_box_text_delete_rows_holding,
                     dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                     confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    isConfirmDestructive = true,
                     onConfirmation = {
                         rows.forEach { row ->
                             when (row) {
@@ -1800,6 +1802,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     dialogTextResourceId = Res.string.delete_locked_text,
                     dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                     confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    isConfirmDestructive = true,
                     onConfirmation = {
                         noteRepository.deleteContainer(container.id)
                         afterDeletion()
@@ -1820,6 +1823,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     dialogTextArgument = text,
                     dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                     confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    isConfirmDestructive = true,
                     onConfirmation = {
                         noteRepository.deleteContainer(container.id)
                         afterDeletion()
@@ -1858,6 +1862,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 dialogTextArgument = explorerElement.name,
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                isConfirmDestructive = true,
                 onConfirmation = {
                     delete()
                     afterDeletion()

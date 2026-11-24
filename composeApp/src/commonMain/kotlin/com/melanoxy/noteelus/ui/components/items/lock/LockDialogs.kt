@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,25 +18,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeKeysTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
@@ -100,6 +93,7 @@ fun LockPasswordDialog(
     onDismiss: () -> Unit,
     onConfirm: suspend (List<String>) -> String?,
     footnote: String? = null,
+    isConfirmDestructive: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val values = remember { mutableStateListOf(*Array(labels.size) { "" }) }
@@ -147,38 +141,28 @@ fun LockPasswordDialog(
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
         confirmTextResourceId = confirmText,
+        isConfirmDestructive = isConfirmDestructive,
         onConfirmation = { confirm() },
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         isConfirmEnabled = canConfirm(),
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 labels.forEachIndexed { index, label ->
                     val isLast = index == labels.lastIndex
-                    OutlinedTextField(
+                    NoteeDialogTextField(
                         value = values[index],
                         onValueChange = { values[index] = it; error = null },
-                        label = { Text(stringResource(label)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        label = stringResource(label),
+                        isPassword = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
                             autoCorrectEnabled = false,
                             imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
                         ),
                         keyboardActions = KeyboardActions(onDone = { confirm() }),
-                        colors = NoteeKeysTextFieldDefaults.colors(),
-                        modifier = Modifier.fillMaxWidth()
-                            .then(if (index == 0) Modifier.focusRequester(firstField) else Modifier)
-                            // Enter in the last field confirms, as Done does on a phone
-                            .onPreviewKeyEvent { event ->
-                                if (isLast && event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
-                                    confirm()
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
+                        onEnter = if (isLast) ::confirm else null,
+                        modifier = if (index == 0) Modifier.focusRequester(firstField) else Modifier,
                     )
                 }
                 val reason = error ?: if (differ) stringResource(Res.string.lock_passwords_differ) else null
@@ -186,7 +170,7 @@ fun LockPasswordDialog(
                     Text(
                         text = reason,
                         style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -194,7 +178,7 @@ fun LockPasswordDialog(
                     Text(
                         text = footnote,
                         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

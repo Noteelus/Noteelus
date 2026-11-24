@@ -28,7 +28,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,13 +61,13 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.ResetOutcome
+import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeKeysTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -243,25 +242,15 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
                 }
             }
 
-            OutlinedTextField(
+            NoteeDialogTextField(
                 value = password,
                 onValueChange = { password = it; wasWrong = false },
-                label = { Text(stringResource(Res.string.lock_password)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                label = stringResource(Res.string.lock_password),
+                isPassword = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { tryToUnlock() }),
-                colors = NoteeKeysTextFieldDefaults.colors(),
-                modifier = Modifier.fillMaxWidth()
-                    .focusRequester(fieldFocus)
-                    .onPreviewKeyEvent { event ->
-                        if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
-                            tryToUnlock()
-                            true
-                        } else {
-                            false
-                        }
-                    },
+                onEnter = ::tryToUnlock,
+                modifier = Modifier.focusRequester(fieldFocus),
             )
             if (wasWrong) {
                 Text(

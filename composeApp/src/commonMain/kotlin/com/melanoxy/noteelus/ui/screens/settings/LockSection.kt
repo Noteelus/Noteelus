@@ -226,6 +226,7 @@ fun LockSettingsDialogHost(appLock: AppLock, dialog: LockSettingsDialog) {
             labels = listOf(Res.string.lock_current_password),
             confirmText = Res.string.lock_remove_button,
             lastTwoMustMatch = false,
+            isConfirmDestructive = true,
             onDismiss = close,
             onConfirm = { values ->
                 val result = appLock.removeLock(values[0])

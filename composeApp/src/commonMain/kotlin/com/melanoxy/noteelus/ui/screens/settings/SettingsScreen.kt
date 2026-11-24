@@ -24,7 +24,6 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -115,7 +114,9 @@ import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -819,58 +820,50 @@ fun SettingsScreen(
 
         // Confirm Delete Forever Dialog
         if (noteToDeleteForever != null) {
-            AlertDialog(
+            NoteeDialogBox(
+                topCenterImageVector = ActionbarIconPack.Trash,
+                dialogTitleResourceId = Res.string.settings_trash_confirm_delete_title,
+                dialogTextResourceId = Res.string.settings_trash_confirm_delete_message,
+                dialogTextArgument = null,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 onDismissRequest = { noteToDeleteForever = null },
-                title = { Text(stringResource(Res.string.settings_trash_confirm_delete_title)) },
-                text = { Text(stringResource(Res.string.settings_trash_confirm_delete_message), color = Notee.colors.text) },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val id = noteToDeleteForever?.noteId
-                            noteToDeleteForever = null
-                            if (id != null) {
-                                coroutineScope.launch {
-                                    noteRepository.deleteNoteForever(id)
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Text(stringResource(Res.string.dialog_box_confirm_delete))
+                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                isConfirmDestructive = true,
+                onConfirmation = {
+                    val id = noteToDeleteForever?.noteId
+                    noteToDeleteForever = null
+                    if (id != null) {
+                        coroutineScope.launch {
+                            noteRepository.deleteNoteForever(id)
+                        }
                     }
                 },
-                dismissButton = {
-                    TextButton(onClick = { noteToDeleteForever = null }) {
-                        Text(stringResource(Res.string.dialog_box_dismiss_button))
-                    }
-                }
+                additionalButtonTextResourceId = null,
+                onAdditionalButtonClicked = {},
+                additionalContent = null,
             )
         }
 
         // Confirm Empty Trash Dialog
         if (showEmptyTrashConfirmDialog) {
-            AlertDialog(
+            NoteeDialogBox(
+                topCenterImageVector = ActionbarIconPack.Trash,
+                dialogTitleResourceId = Res.string.settings_trash_confirm_empty_title,
+                dialogTextResourceId = Res.string.settings_trash_confirm_empty_message,
+                dialogTextArgument = null,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 onDismissRequest = { showEmptyTrashConfirmDialog = false },
-                title = { Text(stringResource(Res.string.settings_trash_confirm_empty_title)) },
-                text = { Text(stringResource(Res.string.settings_trash_confirm_empty_message), color = Notee.colors.text) },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showEmptyTrashConfirmDialog = false
-                            coroutineScope.launch {
-                                noteRepository.emptyTrash()
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Text(stringResource(Res.string.dialog_box_confirm_delete))
+                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                isConfirmDestructive = true,
+                onConfirmation = {
+                    showEmptyTrashConfirmDialog = false
+                    coroutineScope.launch {
+                        noteRepository.emptyTrash()
                     }
                 },
-                dismissButton = {
-                    TextButton(onClick = { showEmptyTrashConfirmDialog = false }) {
-                        Text(stringResource(Res.string.dialog_box_dismiss_button))
-                    }
-                }
+                additionalButtonTextResourceId = null,
+                onAdditionalButtonClicked = {},
+                additionalContent = null,
             )
         }
     }

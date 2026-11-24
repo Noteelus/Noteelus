@@ -1,0 +1,330 @@
+package com.melanoxy.noteelus.ui.components.items
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Eye
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.EyeOff
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_hide_password
+import noteelus.composeapp.generated.resources.a11y_show_password
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Swiss Sheet dialog input field with optional top label, crisp bordered box,
+ * subtle focus halo, and built-in password visibility toggle.
+ */
+@Composable
+fun NoteeDialogTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    isError: Boolean = false,
+    isPassword: Boolean = false,
+    singleLine: Boolean = true,
+    textStyle: TextStyle? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onEnter: (() -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    var passwordVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(value.isEmpty()) {
+        if (value.isEmpty()) passwordVisible = false
+    }
+
+    val effectiveStyle = (textStyle ?: NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Normal))
+        .copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
+    val visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None
+
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .enterKeyModifier(onEnter),
+        enabled = enabled,
+        readOnly = readOnly,
+        singleLine = singleLine,
+        textStyle = effectiveStyle,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(Notee.colors.accent),
+        visualTransformation = visualTransformation,
+        decorationBox = { innerTextField ->
+            DialogTextFieldFrame(
+                label = label,
+                placeholder = placeholder,
+                isEmpty = value.isEmpty(),
+                enabled = enabled,
+                isFocused = isFocused,
+                isError = isError,
+                isPassword = isPassword,
+                passwordVisible = passwordVisible,
+                onTogglePassword = { passwordVisible = !passwordVisible },
+                trailingIcon = trailingIcon,
+                innerTextField = innerTextField,
+            )
+        },
+    )
+}
+
+/**
+ * [TextFieldValue] overload of [NoteeDialogTextField] for cursor-preserving inputs such as formatted keys.
+ */
+@Composable
+fun NoteeDialogTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    isError: Boolean = false,
+    isPassword: Boolean = false,
+    singleLine: Boolean = true,
+    textStyle: TextStyle? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onEnter: (() -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    var passwordVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(value.text.isEmpty()) {
+        if (value.text.isEmpty()) passwordVisible = false
+    }
+
+    val effectiveStyle = (textStyle ?: NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Normal))
+        .copy(color = if (enabled) Notee.colors.text else Notee.colors.textMuted)
+    val visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None
+
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .enterKeyModifier(onEnter),
+        enabled = enabled,
+        readOnly = readOnly,
+        singleLine = singleLine,
+        textStyle = effectiveStyle,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(Notee.colors.accent),
+        visualTransformation = visualTransformation,
+        decorationBox = { innerTextField ->
+            DialogTextFieldFrame(
+                label = label,
+                placeholder = placeholder,
+                isEmpty = value.text.isEmpty(),
+                enabled = enabled,
+                isFocused = isFocused,
+                isError = isError,
+                isPassword = isPassword,
+                passwordVisible = passwordVisible,
+                onTogglePassword = { passwordVisible = !passwordVisible },
+                trailingIcon = trailingIcon,
+                innerTextField = innerTextField,
+            )
+        },
+    )
+}
+
+private fun Modifier.enterKeyModifier(onEnter: (() -> Unit)?): Modifier {
+    if (onEnter == null) return this
+    return onPreviewKeyEvent { event ->
+        val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
+        if (isEnter && !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+            if (event.type == KeyEventType.KeyDown) onEnter()
+            true
+        } else {
+            false
+        }
+    }
+}
+
+@Composable
+private fun DialogTextFieldFrame(
+    label: String?,
+    placeholder: String?,
+    isEmpty: Boolean,
+    enabled: Boolean,
+    isFocused: Boolean,
+    isError: Boolean,
+    isPassword: Boolean,
+    passwordVisible: Boolean,
+    onTogglePassword: () -> Unit,
+    trailingIcon: (@Composable () -> Unit)?,
+    innerTextField: @Composable () -> Unit,
+) {
+    val labelColor = when {
+        isError -> Notee.colors.error
+        Notee.colors.isDark -> Notee.colors.text
+        else -> Notee.colors.textSecondary
+    }
+    val borderColor = when {
+        isError -> Notee.colors.error
+        isFocused -> Notee.colors.accent
+        else -> Notee.colors.border
+    }
+    val haloColor = if (isError) Notee.colors.error.copy(alpha = 0.22f) else Notee.colors.accent.copy(alpha = 0.22f)
+    val boxBackground = if (enabled) Notee.colors.dialogBg else Notee.colors.insetBg
+    val shape = RoundedCornerShape(8.dp)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (label != null) {
+            Text(
+                text = label,
+                style = NoteeStyle().copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                ),
+            )
+            Spacer(Modifier.height(5.dp))
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 38.dp)
+                .then(
+                    if (isFocused || isError) {
+                        Modifier.drawBehind {
+                            val expand = 2.5.dp.toPx()
+                            val radius = 10.5.dp.toPx()
+                            drawRoundRect(
+                                color = haloColor,
+                                topLeft = Offset(-expand, -expand),
+                                size = Size(size.width + expand * 2f, size.height + expand * 2f),
+                                cornerRadius = CornerRadius(radius, radius),
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(shape)
+                .background(boxBackground)
+                .border(if (isFocused || isError) 1.5.dp else 1.dp, borderColor, shape)
+                .padding(start = 11.dp, end = if (isPassword || trailingIcon != null) 6.dp else 11.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (isEmpty && placeholder != null) {
+                    Text(
+                        text = placeholder,
+                        style = NoteeStyle().copy(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.textHint,
+                        ),
+                    )
+                }
+                innerTextField()
+            }
+            if (isPassword) {
+                val eyeInteraction = remember { MutableInteractionSource() }
+                val eyeHovered by eyeInteraction.collectIsHoveredAsState()
+                Box(
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (eyeHovered) Notee.colors.menuLit else Color.Transparent)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .hoverable(eyeInteraction)
+                        .clickable(
+                            interactionSource = eyeInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onTogglePassword,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (passwordVisible) ActionbarIconPack.EyeOff else ActionbarIconPack.Eye,
+                        contentDescription = stringResource(
+                            if (passwordVisible) Res.string.a11y_hide_password else Res.string.a11y_show_password
+                        ),
+                        tint = Notee.colors.textMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            } else if (trailingIcon != null) {
+                Box(modifier = Modifier.padding(start = 6.dp, end = 4.dp)) {
+                    trailingIcon()
+                }
+            }
+        }
+    }
+}
