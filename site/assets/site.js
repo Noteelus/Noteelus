@@ -1,10 +1,36 @@
-/* Noteelus site behaviors: Light/Dark theme, map view switcher, lazy clips, OS release loader. */
+/* Noteelus site behaviors: Light/Dark theme + adaptive media, map view switcher, lazy clips, OS release loader. */
 (function () {
   var REPO = "Noteelus/noteelus.github.io";
   var FALLBACK_RELEASES = "https://github.com/" + REPO + "/releases/latest";
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function detectSystemTheme() {
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function syncThemeVideos(theme) {
+    var isDark = theme === "dark";
+    document.querySelectorAll("video[data-src-light][data-src-dark]").forEach(function (v) {
+      var targetSrc = isDark ? v.getAttribute("data-src-dark") : v.getAttribute("data-src-light");
+      var targetPoster = isDark ? v.getAttribute("data-poster-dark") : v.getAttribute("data-poster-light");
+      if (targetPoster && v.getAttribute("poster") !== targetPoster) {
+        v.setAttribute("poster", targetPoster);
+        v.style.backgroundImage = "url(" + targetPoster + ")";
+      }
+      if (targetSrc && v.getAttribute("src") !== targetSrc) {
+        var wasPlaying = !v.paused;
+        v.setAttribute("src", targetSrc);
+        v.load();
+        if (!reduceMotion && !v.closest("[hidden]")) {
+          var rect = v.getBoundingClientRect();
+          var nearViewport = rect.height > 0 && rect.top < window.innerHeight * 1.35 && rect.bottom > -window.innerHeight * 0.35;
+          if (wasPlaying || nearViewport) {
+            var p = v.play();
+            if (p && p.catch) p.catch(function () {});
+          }
+        }
+      }
+    });
   }
 
   function applyTheme(theme, persist) {
@@ -23,6 +49,7 @@
       var lbl = btn.querySelector("[data-theme-label]");
       if (lbl) lbl.textContent = nextTxt;
     });
+    syncThemeVideos(theme);
   }
 
   var initialTheme = detectSystemTheme();
@@ -55,7 +82,6 @@
     });
 
     // Travel Maps View Switcher (Preview / 3D / 2D)
-    var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var mapBtns = document.querySelectorAll("[data-map-mode]");
     var mapViews = document.querySelectorAll("[data-map-view]");
     mapBtns.forEach(function (btn) {

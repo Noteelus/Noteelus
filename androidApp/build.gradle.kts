@@ -1,8 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
+
+val releaseKeystorePropsFile = file(
+    System.getenv("NOTEELUS_ANDROID_KEYSTORE_PROPS")
+        ?: "${System.getProperty("user.home")}/.noteelus/signing/android-keystore.properties"
+)
+val releaseKeystoreProps = Properties().apply {
+    if (releaseKeystorePropsFile.isFile) {
+        releaseKeystorePropsFile.inputStream().use(::load)
+    }
+}
+val releaseStoreFilePath = releaseKeystoreProps.getProperty("storeFile")?.trim().orEmpty()
+val hasReleaseKeystore = releaseStoreFilePath.isNotEmpty() && file(releaseStoreFilePath).isFile
 
 android {
     namespace = "com.melanoxy.noteelus"
@@ -12,8 +26,18 @@ android {
         applicationId = "com.melanoxy.noteelus"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 66
-        versionName = "1.0.65"
+        versionCode = 67
+        versionName = "1.0.66"
+    }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath)
+                storePassword = releaseKeystoreProps.getProperty("storePassword")
+                keyAlias = releaseKeystoreProps.getProperty("keyAlias")
+                keyPassword = releaseKeystoreProps.getProperty("keyPassword")
+            }
+        }
     }
     packaging {
         resources {
@@ -26,9 +50,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key for now: it is the key Google knows for the Drive sign-in.
-            // A key of its own comes when the app is published to others
-            signingConfig = signingConfigs.getByName("debug")
+            // Uses the local release keystore when provisioned (~/.noteelus/signing); falls back to debug otherwise
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
