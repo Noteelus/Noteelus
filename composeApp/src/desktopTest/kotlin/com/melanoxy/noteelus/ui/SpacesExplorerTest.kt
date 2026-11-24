@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -170,7 +172,8 @@ class SpacesExplorerTest {
         }
 
         // Verify collapsed DesktopActionBar DOES render Space switcher when >= 2 Spaces exist
-        val collapsedScene = TestScene(width = 240, height = 600, density = 1f) {
+        // and its menu displays each Space's color dot in front of its name.
+        val collapsedScene = TestScene(width = 360, height = 600, density = 1f) {
             NoteeTheme(themeMode = ThemeMode.Light) {
                 DesktopActionBar(
                     modifier = Modifier.fillMaxSize(),
@@ -185,6 +188,27 @@ class SpacesExplorerTest {
                 collapsedScene.boundsOf(described(switcherLabel)) != null
             }
             assertTrue(collapsedScene.texts.any { it.first == "1" })
+
+            collapsedScene.clickOn(described(switcherLabel))
+            app.waitUntil("switcher menu opens with both spaces") {
+                collapsedScene.clockMillis += 50
+                collapsedScene.renderFrame()
+                collapsedScene.popupCount == 1 &&
+                    collapsedScene.popupTexts.any { it.first.startsWith("1  Personal") } &&
+                    collapsedScene.popupTexts.any { it.first.startsWith("2  Work") }
+            }
+            collapsedScene.clockMillis += 1_000
+            collapsedScene.renderFrame()
+            val space1Bounds = collapsedScene.popupTexts.first { it.first.startsWith("1  Personal") }.second
+            val space2Bounds = collapsedScene.popupTexts.first { it.first.startsWith("2  Work") }.second
+            fun hasDotColor(bounds: Rect, matches: (Color) -> Boolean): Boolean {
+                val y = bounds.center.y.toInt()
+                return ((bounds.left.toInt() - 28).coerceAtLeast(0) until bounds.left.toInt()).any { x ->
+                    matches(collapsedScene.colorAt(x, y))
+                }
+            }
+            assertTrue(hasDotColor(space1Bounds) { it.red - it.blue > 0.2f }, "Space 1 switcher entry must show Coral dot before name")
+            assertTrue(hasDotColor(space2Bounds) { it.blue - it.red > 0.15f }, "Space 2 switcher entry must show Blue dot before name")
         } finally {
             collapsedScene.close()
         }

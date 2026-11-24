@@ -1058,6 +1058,7 @@ fun BonsaiContent(
 ) {
 
     val clipboard by actionBarUiState.explorerClipboardStateFlow.collectAsState()
+    val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
     val onAction = actionBarUiState.onActionClick
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
@@ -1282,6 +1283,7 @@ fun BonsaiContent(
                             encryption = vault?.let { ExplorerEncryption(it.isAvailable, it.state.value.filesPaused) },
                             spaces = spaces,
                             activeSpaceId = activeSpaceId,
+                            defaultAccent = defaultAccent,
                         )
                     },
                     at = shown.offset,
