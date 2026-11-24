@@ -6,19 +6,29 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_icon_menu
+import noteelus.composeapp.generated.resources.a11y_icon_settings
+import org.jetbrains.compose.resources.getString
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DesktopActionBarCornerTest {
@@ -69,6 +79,71 @@ class DesktopActionBarCornerTest {
             }
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun openHeaderMatchesMenuAndSettingsIconSizesWithAccentUnderline(): Unit = runBlocking {
+        val app = EditorTestApp()
+        val menuLabel = getString(Res.string.a11y_icon_menu)
+        val settingsLabel = getString(Res.string.a11y_icon_settings)
+        val scene = TestScene(width = 420, height = 500, density = 1f) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                Box(Modifier.fillMaxSize()) {
+                    DesktopActionBar(
+                        modifier = Modifier.fillMaxHeight(),
+                        isMac = true,
+                        actionBarUiState = ActionBarUiState(
+                            actionStateItems = listOf(
+                                ActionStateItem(ActionbarIconPack.Plus, null),
+                                ActionStateItem(FilesEntrySign, null, isAPlace = true),
+                            ),
+                            explorerToolItem = emptyList(),
+                            onActionClick = {},
+                            explorerEventSharedFlow = MutableSharedFlow(),
+                            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
+                            isExplorerOpenStateFlow = MutableStateFlow(true),
+                        ),
+                    )
+                }
+            }
+        }
+        try {
+            repeat(35) {
+                scene.clockMillis += 20
+                scene.renderFrame()
+            }
+
+            val menuBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(menuLabel) == true },
+                "Menu toggle icon should be present in open header",
+            )
+            val settingsBounds = assertNotNull(
+                scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(settingsLabel) == true },
+                "Settings gear icon should be present in open header",
+            )
+            assertTrue(
+                abs(menuBounds.width - settingsBounds.width) <= 1.5f &&
+                    abs(menuBounds.height - settingsBounds.height) <= 1.5f,
+                "Expected menu ($menuBounds) and settings ($settingsBounds) icons to share a similar size",
+            )
+
+            val titleBounds = scene.texts.first { it.first == "Noteelus" }.second
+            val headerCenterX = (menuBounds.left + settingsBounds.right) / 2f
+            assertTrue(
+                abs(titleBounds.center.x - headerCenterX) < 20f,
+                "Expected Noteelus title ($titleBounds) centered near $headerCenterX",
+            )
+
+            val sampleX = menuBounds.center.x.toInt()
+            val hasAccentUnderline = ((menuBounds.bottom.toInt() - 1)..(menuBounds.bottom.toInt() + 4)).any { y ->
+                val c = scene.colorAt(sampleX, y)
+                c.red - c.blue > 0.25f
+            }
+            assertTrue(hasAccentUnderline, "Expected accent underline directly below the menu close icon ($menuBounds)")
+        } finally {
+            scene.close()
+            app.close()
         }
     }
 }
