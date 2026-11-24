@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -80,16 +81,24 @@ internal fun PaneBackLine(state: CompositionUiState, isTouch: Boolean) {
     // The band's 6 dp inside the lit shape: the arrow starts where the note's text does
     Row(Modifier.fillMaxWidth().padding(start = BigPadding - 6.dp, end = BigPadding, top = if (isTouch) 4.dp else 6.dp)) {
         NoteeTooltip(labelResourceId = Res.string.composition_back_to_previous_note, shortcut = origin.keys) {
+            val pillShape = RoundedCornerShape(if (isTouch) 50 else 6)
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                    .background(iconButtonBackground(interactionSource))
+                    .clip(pillShape)
+                    .let {
+                        if (isTouch) {
+                            it.background(Notee.colors.insetBg)
+                                .border(0.5.dp, Notee.colors.menuBorder, pillShape)
+                        } else {
+                            it.background(iconButtonBackground(interactionSource))
+                        }
+                    }
                     .hoverable(interactionSource)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .semantics { contentDescription = back }
                     .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onBack)
-                    .heightIn(min = if (isTouch) 40.dp else 24.dp)
-                    .padding(start = 6.dp, end = 8.dp),
+                    .heightIn(min = if (isTouch) 36.dp else 24.dp)
+                    .padding(start = if (isTouch) 10.dp else 6.dp, end = if (isTouch) 12.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(

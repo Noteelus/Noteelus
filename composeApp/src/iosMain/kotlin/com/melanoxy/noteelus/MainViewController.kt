@@ -1,11 +1,18 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
+import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.ui.theme.NavigationBarBackdrop
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSApplicationSupportDirectory
@@ -36,7 +43,14 @@ fun MainViewController() = ComposeUIViewController(
     val heightDp = heightPoints.toFloat().dp
 
 
+    val navigationBars = WindowInsets.navigationBars
+    val statusBars = WindowInsets.statusBars
+    val backdrop = remember(navigationBars, statusBars) {
+        NavigationBarBackdrop(insets = navigationBars, statusBars = statusBars, allowBarSlide = false)
+    }
+
     // A phone has a soft keyboard: the editor keeps its focus only while it is open
+    CompositionLocalProvider(LocalNavigationBarBackdrop provides backdrop) {
     ProvideSoftKeyboard {
         App(
             appConfiguration = AppConfiguration(
@@ -44,5 +58,6 @@ fun MainViewController() = ComposeUIViewController(
                 screenHeightInDp = heightDp,
             )
         )
+    }
     }
 }

@@ -1,9 +1,16 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import androidx.compose.material.DrawerState
+import androidx.compose.material.DrawerValue
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
+import com.melanoxy.noteelus.ui.theme.BehindTheStatusBar
+import com.melanoxy.noteelus.ui.theme.Notee
 
 @Composable
 actual fun TwoPaneLayout(
@@ -23,5 +30,21 @@ actual fun TwoPaneLayout(
         actionBar = actionBar,
         screenWidthDp = LocalAppConfiguration.current.screenWidthInDp,
         adaptToSoftKeyboard = false,
+        barBackdrop = { drawerState, paneIndex -> IosBarBackdrop(drawerState, paneIndex) },
     )
+}
+
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+private fun IosBarBackdrop(drawerState: DrawerState, paneIndex: Int) {
+    val isPrettyView = paneIndex == 1
+    val drawerOver = drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
+    val bottomColor = if (isPrettyView) Notee.colors.cardBg else MaterialTheme.colorScheme.background
+    val topColor = when {
+        drawerOver -> Notee.colors.drawerBg
+        isPrettyView -> Notee.colors.cardBg
+        else -> Notee.colors.windowBg
+    }
+    BehindTheNavigationBar(bottomColor, iconsOver = if (drawerOver) Notee.colors.drawerBg else bottomColor)
+    BehindTheStatusBar(topColor)
 }
