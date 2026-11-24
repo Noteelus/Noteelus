@@ -953,12 +953,12 @@ class ShowcaseCaptureTest {
             val uiTitle = mutableStateOf("Japan & Korea 2026")
             val uiSteps = mutableStateOf(japanStepUis)
             val uiStats = mutableStateOf(japanStats)
-            val uiView = mutableStateOf<NoteeMapView?>(NoteeMapView(lat = 26f, lon = 42f, zoom = 1.06f))
+            val uiView = mutableStateOf<NoteeMapView?>(NoteeMapView(lat = 28f, lon = 48f, zoom = 0.96f))
 
             val framesDir = File(outRoot, "frames/$framesSlug").apply { mkdirs() }
             var frameIdx = 0
 
-            TestScene(width = 1650, height = 980, density = 1.5f) {
+            TestScene(width = 1520, height = 880, density = 2f) {
                 val kind = uiKind.value
                 val view = uiView.value
                 NoteeTheme(
@@ -966,13 +966,13 @@ class ShowcaseCaptureTest {
                     darkBackground = DarkBackground.Ink,
                     accent = AccentColor.Coral,
                 ) {
-                    Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 28.dp, vertical = 22.dp)) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.cardBg).padding(horizontal = 14.dp, vertical = 10.dp)) {
                         NoteeMap(
                             uiState = NoteeMapUiState(
                                 itemKey = "showcase-map-$kind-$isDark",
                                 title = uiTitle.value,
                                 kind = kind,
-                                height = 480,
+                                height = 376,
                                 style = NoteeMapStyle.Dots,
                                 accentColor = Color(0xFFFF8169),
                                 unit = NoteeMapUnit.Km,
@@ -1004,9 +1004,9 @@ class ShowcaseCaptureTest {
                     val t = i / 31f
                     val smooth = (1f - cos(t * Math.PI.toFloat())) * 0.5f
                     uiView.value = NoteeMapView(
-                        lat = 26f + 10f * smooth,
-                        lon = 42f + 95f * smooth,
-                        zoom = 1.06f + 0.34f * sin(t * Math.PI.toFloat() * 0.7f),
+                        lat = 28f + 7f * smooth,
+                        lon = 48f + 86f * smooth,
+                        zoom = 0.96f + 0.16f * sin(t * Math.PI.toFloat() * 0.7f),
                     )
                     scene.stepFrames(3, 24L)
                     if (i == 24) {
@@ -1020,16 +1020,16 @@ class ShowcaseCaptureTest {
                 uiTitle.value = "Europe Rail 2026"
                 uiSteps.value = europeStepUis
                 uiStats.value = europeStats
-                uiView.value = NoteeMapView(lat = 45.2f, lon = 5.5f, zoom = 3.1f)
+                uiView.value = NoteeMapView(lat = 45.0f, lon = 5.5f, zoom = 3.4f)
                 scene.stepFrames(24, 24L)
 
                 for (i in 0 until 30) {
                     val t = i / 29f
                     val smooth = (1f - cos(t * Math.PI.toFloat())) * 0.5f
                     uiView.value = NoteeMapView(
-                        lat = 45.2f - 2.0f * smooth,
-                        lon = 5.5f + 3.2f * smooth,
-                        zoom = 3.1f + 0.9f * smooth,
+                        lat = 45.0f - 1.2f * smooth,
+                        lon = 5.5f + 2.5f * smooth,
+                        zoom = 3.4f + 0.8f * smooth,
                     )
                     scene.stepFrames(3, 24L)
                     if (i == 18) {
