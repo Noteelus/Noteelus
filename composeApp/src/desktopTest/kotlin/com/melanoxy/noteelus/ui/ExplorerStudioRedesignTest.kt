@@ -444,4 +444,82 @@ class ExplorerStudioRedesignTest {
             app.close()
         }
     }
+
+    @Test
+    fun hoveringTruncatedNoteNameShowsFullNameTooltipOnlyWhenEllipsized(): Unit = runBlocking {
+        val app = EditorTestApp()
+        try {
+            val containerId = app.noteRepository.createContainer("Exemples", ContainerColor.Coral)
+            val folderId = app.noteRepository.createFolder(FolderEntity(name = "Maison", containerId = containerId))
+            val shortTitle = "Budget"
+            val longTitle = "Notes sur « Le Comte de Monte-Cristo » et ses personnages"
+            app.noteRepository.createNote(NotePlace.Folder(folderId), shortTitle, "body", Uuid.random().toString())
+            app.noteRepository.createNote(NotePlace.Folder(folderId), longTitle, "body", Uuid.random().toString())
+            app.userPreferencesRepository.setExplorerOpenFolderIds(
+                folderIds = setOf(folderId),
+                containerIds = setOf(containerId),
+            )
+
+            TestScene(width = 300, height = 600) {
+                NoteeTheme {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(app.sharedComponentViewModel.actionBarUiState)
+                    }
+                }
+            }.use { screen ->
+                app.waitUntil("both notes render") {
+                    screen.renderFrame()
+                    screen.texts.any { it.first == shortTitle } &&
+                        screen.texts.any { it.first == longTitle }
+                }
+                fun rowBounds(title: String) = screen.texts.first { it.first == title }.second
+
+                // Non-truncated note never triggers a tooltip
+                screen.hoverAt(rowBounds(shortTitle).center.x, rowBounds(shortTitle).center.y)
+                repeat(12) {
+                    Thread.sleep(50)
+                    screen.clockMillis += 60
+                    screen.renderFrame()
+                }
+                assertEquals(0, screen.popupCount, "Non-truncated note must not open a tooltip")
+
+                // Truncated note shows full title after hover delay
+                val longCenter = rowBounds(longTitle).center
+                screen.hoverAt(longCenter.x, longCenter.y)
+                app.waitUntil("full name tooltip appears for truncated note") {
+                    Thread.sleep(50)
+                    screen.clockMillis += 60
+                    screen.renderFrame()
+                    screen.popupCount == 1 && screen.popupTexts.any { it.first == longTitle }
+                }
+
+                // Clicking dismisses the tooltip immediately
+                screen.clickAt(longCenter.x, longCenter.y)
+                app.waitUntil("clicking dismisses tooltip") {
+                    screen.clockMillis += 16
+                    screen.renderFrame()
+                    screen.popupCount == 0
+                }
+
+                // Leaving and hovering back re-shows the tooltip, and right-clicking replaces it with context menu
+                screen.hoverAt(5f, 5f)
+                screen.renderFrame()
+                screen.hoverAt(longCenter.x, longCenter.y)
+                app.waitUntil("tooltip reappears before right-click") {
+                    Thread.sleep(50)
+                    screen.clockMillis += 60
+                    screen.renderFrame()
+                    screen.popupCount == 1 && screen.popupTexts.any { it.first == longTitle }
+                }
+                screen.rightClickAt(longCenter.x, longCenter.y)
+                app.waitUntil("right-click opens only the context menu without tooltip") {
+                    screen.clockMillis += 16
+                    screen.renderFrame()
+                    screen.popupCount == 1 && screen.popupTexts.none { it.first == longTitle }
+                }
+            }
+        } finally {
+            app.close()
+        }
+    }
 }
