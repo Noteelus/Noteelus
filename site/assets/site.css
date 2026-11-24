@@ -292,6 +292,9 @@ img, video { display: block; max-width: 100%; }
   height: auto;
   display: block;
 }
+.theme-dark { display: none !important; }
+[data-theme="dark"] .theme-light { display: none !important; }
+[data-theme="dark"] .theme-dark { display: block !important; }
 .hero-shot {
   margin: 40px auto 0;
   max-width: 920px;

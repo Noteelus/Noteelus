@@ -2,6 +2,16 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.66] - 2026-11-24
+
+First public beta release featuring the redesigned Liquid Glass app icon, Studio Explorer, improved travel map timelines, and smoother editor scrolling.
+
+### New
+- **New Liquid Glass app icon**: Refined edge-to-edge ruled notebook icon across macOS, Windows, Android, and iOS.
+- **Studio Explorer & animated Spaces**: Sharper container hierarchy with direct container icons, color dots in Space menus, full-name hover tooltips, and animated active Space chip.
+- **Travel map itinerary timelines**: Alternating centered timeline and Minimal timeline mode alongside Full and Off, with smoother map hover interaction.
+- **Refined scrolling & Google Drive layout**: Auto-hiding accent-colored scrollbars in Editor and Pretty view, English Drive attachment folder naming (`Attachments`), and AI agent Drive entry files (`AGENTS.md`, `INBOX.md`, `INDEX.md`).
+
 ## [1.0.43] - 2026-11-20
 
 Offline journey maps gain persistent camera positions and cut-paper shadows, plus crisp editor spacing and demo itineraries.

@@ -16,7 +16,7 @@
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=5">
+<link rel="stylesheet" href="/assets/site.css?v=6">
 </head>
 <body>
 
@@ -57,10 +57,11 @@
   <section class="page-head">
     <h1 data-i18n="rn.h1">Release Notes</h1>
     <p data-i18n="rn.sub">Recent improvements across desktop and mobile.</p>
-    <nav class="jump-pills" aria-label="Versions"><a href="#v1.0.43">v1.0.43</a> <a href="#v1.0.35">v1.0.35</a> <a href="#v1.0.22">v1.0.22</a></nav>
+    <nav class="jump-pills" aria-label="Versions"><a href="#v1.0.66">v1.0.66</a> <a href="#v1.0.43">v1.0.43</a> <a href="#v1.0.35">v1.0.35</a> <a href="#v1.0.22">v1.0.22</a></nav>
   </section>
 
   <section class="releases-list">
+    <article class="rel-item" id="v1.0.66"><div class="rel-item-head"><h2><a href="#v1.0.66">v1.0.66</a></h2><time datetime="2026-11-24">Nov 24, 2026</time></div><p class="summary">First public beta release featuring the redesigned Liquid Glass app icon, Studio Explorer, improved travel map timelines, and smoother editor scrolling.</p><h3>New</h3><ul><li><strong>New Liquid Glass app icon</strong>: Refined edge-to-edge ruled notebook icon across macOS, Windows, Android, and iOS.</li><li><strong>Studio Explorer &amp; animated Spaces</strong>: Sharper container hierarchy with direct container icons, color dots in Space menus, full-name hover tooltips, and animated active Space chip.</li><li><strong>Travel map itinerary timelines</strong>: Alternating centered timeline and Minimal timeline mode alongside Full and Off, with smoother map hover interaction.</li><li><strong>Refined scrolling &amp; Google Drive layout</strong>: Auto-hiding accent-colored scrollbars in Editor and Pretty view, English Drive attachment folder naming (<code>Attachments</code>), and AI agent Drive entry files (<code>AGENTS.md</code>, <code>INBOX.md</code>, <code>INDEX.md</code>).</li></ul></article>
     <article class="rel-item" id="v1.0.43"><div class="rel-item-head"><h2><a href="#v1.0.43">v1.0.43</a></h2><time datetime="2026-11-20">Nov 20, 2026</time></div><p class="summary">Offline journey maps gain persistent camera positions and cut-paper shadows, plus crisp editor spacing and demo itineraries.</p><h3>New</h3><ul><li><strong>Map camera persistence</strong>: Your zoom level and framing inside <code>map-3d</code> and <code>map-2d</code> blocks are now remembered directly in the note header (<code>view=...</code>), keeping exports and reopening faithful.</li><li><strong>Cut-paper 2D map relief</strong>: Visited countries in the 2D Blueprint view now cast a crisp optional cut-paper shadow (<code>shadow=on|off</code>).</li><li><strong>Independent line spacing</strong>: Set separate line spacing for the raw Markdown editor and the Pretty reading pane in Settings.</li><li><strong>3D &amp; 2D travel map widget</strong>: Draw interactive globes (<code>map-3d</code>) and architectural blueprints (<code>map-2d</code>) 100% offline using embedded Natural Earth coastlines and 7,467 built-in cities, with EXIF GPS photo parsing.</li></ul></article>
     <article class="rel-item" id="v1.0.35"><div class="rel-item-head"><h2><a href="#v1.0.35">v1.0.35</a></h2><time datetime="2026-11-18">Nov 18, 2026</time></div><p class="summary">Arc-style Spaces, multi-account Google Drive sync, and unified Google Drive settings.</p><h3>New</h3><ul><li><strong>Spaces</strong>: Group containers and folders into dedicated Spaces (Personal, Work, Travel), each with its own accent color, Space header banner, and swipe/rail switcher.</li><li><strong>Multi-account Google Drive sync</strong>: Bind distinct Google accounts to individual Spaces and export whole Spaces or folders as <code>.zip</code> archives.</li><li><strong>Unified Drive card</strong>: Cleaner Google Drive status, frameless quota bar, and quick account switcher in Settings.</li><li><strong>Whole-note selection</strong>: <code>Cmd/Ctrl+A</code> and <code>Shift+Click</code> selection across blocks in Pretty view and Editor.</li></ul></article>
     <article class="rel-item" id="v1.0.22"><div class="rel-item-head"><h2><a href="#v1.0.22">v1.0.22</a></h2><time datetime="2026-11-15">Nov 15, 2026</time></div><p class="summary">Encrypted containers, unified Files gallery, and four calibrated themes.</p><h3>New</h3><ul><li><strong>Encrypted Vault Containers</strong>: Seal any container client-side with its own password and one-time recovery key. Titles, contents, and attachments stay encrypted locally and on Google Drive.</li><li><strong>Unified Files Gallery</strong>: Browse every picture, GIF, video, audio clip, and PDF across your notes in one filterable grid and reuse attachments without duplicating files.</li><li><strong>Light &amp; Three Dark Themes</strong>: Choose Light or three dark palettes (Graphite, Ink, and Moka) plus five Space accent colors.</li><li><strong>Programmable Markdown &amp; Charts</strong>: Live <code>::var</code> fields, table formulas (<code>=sum(...)</code>, <code>=planned - spent</code>), cross-note values, and embedded <code>graph</code>, <code>graph-bar</code>, and <code>graph-pie</code> charts.</li></ul></article>
@@ -80,7 +81,7 @@
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=5"></script>
-<script src="/assets/site.js?v=5"></script>
+<script src="/assets/i18n.js?v=6"></script>
+<script src="/assets/site.js?v=6"></script>
 </body>
 </html>
