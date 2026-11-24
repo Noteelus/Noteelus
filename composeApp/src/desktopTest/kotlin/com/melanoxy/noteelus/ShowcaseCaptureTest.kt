@@ -858,23 +858,59 @@ class ShowcaseCaptureTest {
     @Test
     fun captureSplitLiveSequence() = runBlocking {
         if (!shouldRun()) return@runBlocking
+        NoteeMapWorldData.load()
 
         suspend fun captureSplitVariant(slug: String, themeMode: ThemeMode, darkBg: DarkBackground, backdrop: AwtColor) {
-            val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+            val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
             val tmpDir = stageHeroPhotos(app)
             try {
                 app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
+                val vault = checkNotNull(app.vault)
+
+                // Space 1: Personal (with trips, daily life & locked vault for Explorer reveal)
                 val s1 = repo.ensureDefaultSpace("Personal").id
-                val folder = repo.createFolder(FolderEntity(name = "Trips"))
+                repo.setSpaceDriveAccount(s1, "alex@gmail.com")
+                val trips = repo.createContainer("Trips", ContainerColor.Coral)
+                val europe = repo.createFolder(FolderEntity(name = "Europe", containerId = trips))
                 val initialText = heroLisbonNote(nights = 3, sunsetDone = false)
-                val noteId = repo.createNote(NotePlace.Folder(folder), "Lisbon Weekend", initialText, "split-lisbon-$slug")
+                val noteId = repo.createNote(NotePlace.Folder(europe), "Lisbon Weekend", initialText, "split-lisbon-$slug", isFavorite = true)
+                repo.createNote(NotePlace.Folder(europe), "Amalfi Coast", "# Amalfi Coast\n\nPositano cliffside walk & ferry times.", "split-amalfi-$slug")
+                repo.createNote(NotePlace.Container(trips), "Packing List", "# Packing List\n\n- [x] Passport\n- [x] Camera", "split-packing-$slug")
+
+                val life = repo.createContainer("Life", ContainerColor.Blue)
+                val daily = repo.createFolder(FolderEntity(name = "Daily", containerId = life))
+                repo.createNote(NotePlace.Folder(daily), "Welcome", welcomeNote, "split-welcome-$slug")
+                repo.createNote(NotePlace.Folder(daily), "Apple Tart", "# Apple Tart\n\nCaramelized apples & flaky pastry.", "split-tart-$slug")
+
+                val vaultId = repo.createContainer("Private Vault", ContainerColor.Violet)
+                repo.createNote(NotePlace.Container(vaultId), "Passports & Keys", "# Secrets", Uuid.random().toString())
+                vault.encrypt(vaultId, "vault-pass-1".toCharArray())
+                vault.lock(vaultId)
+
+                // Space 2: Work
+                val s2 = repo.createSpace("Work", AccentColor.Blue, "pro@studio.io")
+                repo.selectSpace(s2, reopenLastNote = false)
+                val studio = repo.createContainer("Studio", ContainerColor.Blue)
+                repo.createNote(NotePlace.Container(studio), "Design Notes", "# Design Notes\n\nTypography & spacing tokens.", "split-design-$slug")
+
+                // Space 3: Travel
+                val s3 = repo.createSpace("Travel", AccentColor.Violet)
+                repo.selectSpace(s3, reopenLastNote = false)
+                val trips2026 = repo.createContainer("2026 Trips", ContainerColor.Violet)
+                repo.createNote(NotePlace.Container(trips2026), "Japan & Korea", japanTripNote, "split-japan-$slug")
+
+                repo.selectSpace(s1, reopenLastNote = false)
                 app.userPreferencesRepository.setActiveSpaceId(s1)
+                app.userPreferencesRepository.setExplorerOpenFolderIds(setOf(europe, daily), setOf(trips, life))
                 app.userPreferencesRepository.setLastOpenNoteId(noteId)
                 repo.noteEditorSession.openNote(noteId)
                 app.settle()
 
-                val framesDir = File(outRoot, "frames/$slug").apply { mkdirs() }
+                val framesDir = File(outRoot, "frames/$slug").apply {
+                    deleteRecursively()
+                    mkdirs()
+                }
                 var frameIdx = 0
                 fun TestScene.snap(repeat: Int = 1) {
                     val raw = decodePng(pngAtTheClock())
@@ -902,7 +938,7 @@ class ShowcaseCaptureTest {
                         scene.renderFrame()
                         scene.texts.any { "Lisbon Weekend" in it.first } && scene.texts.any { "Weekend stay" in it.first }
                     }
-                    // Start in crisp Split View (matches poster), tick checklist + step nights, fold to calm Reading Mode, and unfold to loop
+                    // 1. Start in crisp Split View (matches poster), tick checklist + step nights
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
                         app.noteeManager.setFirstScreenToFold(false)
@@ -910,6 +946,7 @@ class ShowcaseCaptureTest {
                     scene.stepFrames(28, 24L)
                     scene.snap(repeat = 12)
 
+                    // 2. Two live edits
                     val edits = listOf(
                         heroLisbonNote(nights = 3, sunsetDone = true),
                         heroLisbonNote(nights = 4, sunsetDone = true),
@@ -929,23 +966,35 @@ class ShowcaseCaptureTest {
                         scene.snap(repeat = 6)
                     }
 
-                    // Fold smoothly to calm Reading Mode (photos, checklist & live stay summary without code)
+                    // 3. Fold smoothly to calm Reading Mode (photos, checklist & live stay summary without code)
                     app.ui { app.noteeManager.setFirstScreenToFold(true) }
                     repeat(14) {
                         scene.clockMillis += 36
                         scene.renderFrame()
                         scene.snap()
                     }
-                    scene.snap(repeat = 16)
+                    scene.snap(repeat = 10)
 
-                    // Restore initial state and unfold back to Split View to close the loop
+                    // 4. Open the left Explorer panel showing Spaces, folders, notes & locked vault
+                    app.ui { app.noteeManager.setExplorerOpen(true) }
+                    repeat(14) {
+                        scene.clockMillis += 36
+                        scene.renderFrame()
+                        scene.snap()
+                    }
+                    scene.snap(repeat = 20)
+
+                    // 5. Restore initial note, close Explorer, and unfold back to Split View to close the loop
                     app.ui {
                         app.noteRepository.noteEditorSession.edit(app.bufferId) {
                             it.copy(text = heroLisbonNote(nights = 3, sunsetDone = false))
                         }
                     }
                     app.settle()
-                    app.ui { app.noteeManager.setFirstScreenToFold(false) }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(false)
+                        app.noteeManager.setFirstScreenToFold(false)
+                    }
                     repeat(14) {
                         scene.clockMillis += 36
                         scene.renderFrame()
