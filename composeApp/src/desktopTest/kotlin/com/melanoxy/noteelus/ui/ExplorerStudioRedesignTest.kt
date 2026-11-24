@@ -14,7 +14,12 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.components.fileTree.BonsaiStyle
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -340,6 +345,14 @@ class ExplorerStudioRedesignTest {
                 assertTrue(hasBlueBarLeftOf("AlphaNote"), "Container vertical bar must run down AlphaNote")
                 assertTrue(hasBlueBarLeftOf("BetaNote"), "Container vertical bar must run down BetaNote")
                 assertNotEquals(rowBgColor("BetaNote"), rowBgColor("AlphaNote"))
+                assertTrue(
+                    rowBounds("AlphaNote").left > rowBounds("Travail").left + 6f,
+                    "Notes inside a folder must indent past the folder title",
+                )
+                assertTrue(
+                    rowBounds("RootNote").left > rowBounds("HorsConteneur").left + 6f,
+                    "Notes inside a root folder must indent past the folder title",
+                )
 
                 // Collapse and re-expand Travail so Bonsai selects the folder row; only the active note
                 // should stay visually highlighted (no double selection on folder/container).
@@ -379,6 +392,52 @@ class ExplorerStudioRedesignTest {
                     hasCoralLeftOf("RootNote") &&
                         !hasBlueSelectionLeftOf("AlphaNote") &&
                         rowBgColor("RootNote") != rowBgColor("AlphaNote")
+                }
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun explorerHierarchyStepsContainerFolderAndNote(): Unit = runBlocking {
+        val app = EditorTestApp()
+        try {
+            val containerId = app.noteRepository.createContainer("Inbox", ContainerColor.Blue)
+            val folderId = app.noteRepository.createFolder(FolderEntity(name = "Work", containerId = containerId))
+            app.noteRepository.createNote(NotePlace.Folder(folderId), "Spec", "body", Uuid.random().toString())
+            app.userPreferencesRepository.setExplorerOpenFolderIds(
+                folderIds = setOf(folderId),
+                containerIds = setOf(containerId),
+            )
+
+            lateinit var tree: Tree<ExplorerElement>
+            TestScene(width = 360, height = 600) {
+                NoteeTheme {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(app.sharedComponentViewModel.actionBarUiState) { tree = it }
+                    }
+                }
+            }.use { screen ->
+                app.waitUntil("container, folder, and note appear") {
+                    screen.renderFrame()
+                    var names = emptyList<String>()
+                    app.ui { names = tree.nodes.map { it.name } }
+                    names == listOf("Inbox", "Work", "Spec")
+                }
+
+                lateinit var style: BonsaiStyle<ExplorerElement>
+                TestScene { NoteeTheme { style = ExplorerBonsaiStyle() } }.use { app.settle() }
+
+                app.ui {
+                    val containerNode = tree.nodes.first { it.content is ContainerElement }
+                    val folderNode = tree.nodes.first { it.content is FolderElement }
+                    val noteNode = tree.nodes.first { it.content is NoteElement }
+                    assertTrue(style.nodeIconBadgeColor(containerNode) == null)
+                    assertTrue(style.nodeIconSizeFor(containerNode) > style.nodeIconSizeFor(folderNode))
+                    assertTrue(style.nodeIconSizeFor(folderNode) > style.nodeIconSizeFor(noteNode))
+                    assertTrue(style.nodeRowHeightFor(containerNode) > style.nodeRowHeightFor(folderNode))
+                    assertTrue(style.nodeRowHeightFor(folderNode) > style.nodeRowHeightFor(noteNode))
                 }
             }
         } finally {

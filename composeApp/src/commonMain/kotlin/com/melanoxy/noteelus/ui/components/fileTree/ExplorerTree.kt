@@ -50,8 +50,8 @@ import noteelus.composeapp.generated.resources.a11y_node_favourite
 import noteelus.composeapp.generated.resources.explorer_menu_new_note
 import org.jetbrains.compose.resources.stringResource
 
-// Studio C flat tree with Type B container badges + note counts, no vertical container lines,
-// Piste C neutral selection with far-left accent bar, and right-aligned favourite ribbons.
+// Studio C flat tree with direct large container icons, vertical container bars, clear 3-tier
+// Container > Folder > Note hierarchy, Piste C neutral selection, and right-aligned favourites.
 @Composable
 fun ExplorerBonsaiStyle(
     showDates: Boolean = false,
@@ -69,16 +69,19 @@ fun ExplorerBonsaiStyle(
 
     val fontFamily = NoteeFontFamily()
     val containerTextStyle = remember(fontFamily) {
-        TextStyle(fontFamily = fontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        TextStyle(fontFamily = fontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp)
+    }
+    val lockedContainerTextStyle = remember(fontFamily) {
+        TextStyle(fontFamily = fontFamily, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
     }
     val folderTextStyle = remember(fontFamily) {
-        TextStyle(fontFamily = fontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        TextStyle(fontFamily = fontFamily, fontSize = 12.8.sp, fontWeight = FontWeight.SemiBold)
     }
     val noteTextStyle = remember(fontFamily) {
-        TextStyle(fontFamily = fontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Normal)
+        TextStyle(fontFamily = fontFamily, fontSize = 12.sp, fontWeight = FontWeight.Normal)
     }
     val selectedNoteTextStyle = remember(fontFamily) {
-        TextStyle(fontFamily = fontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        TextStyle(fontFamily = fontFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
     val countTextStyle = remember(fontFamily) {
         TextStyle(fontFamily = fontFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -112,6 +115,7 @@ fun ExplorerBonsaiStyle(
         expand,
         collapse,
         containerTextStyle,
+        lockedContainerTextStyle,
         folderTextStyle,
         noteTextStyle,
         selectedNoteTextStyle,
@@ -137,7 +141,14 @@ fun ExplorerBonsaiStyle(
             toggleCollapseDescription = collapse,
             useHorizontalScroll = false,
             fillRowWidth = true,
-            nodeRowHeight = if (isTouch) 42.dp else 30.dp,
+            nodeRowHeight = if (isTouch) 40.dp else 28.dp,
+            nodeRowHeightFor = { node ->
+                when (node.content) {
+                    is ContainerElement -> if (isTouch) 46.dp else 34.dp
+                    is FolderElement -> if (isTouch) 42.dp else 29.dp
+                    is NoteElement -> if (isTouch) 38.dp else 27.dp
+                }
+            },
             nodePadding = PaddingValues(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
             nodeShape = RoundedCornerShape(6.dp),
             nodeNameStartPadding = 6.dp,
@@ -146,12 +157,14 @@ fun ExplorerBonsaiStyle(
             nodeSelectedAccentBarColorFor = { node -> selectionColorOf(node) },
             nodeHoverBackgroundColor = rowHoverBg,
             nodeIconSize = 15.dp,
-            nodeIconSizeFor = { node -> if (node.content is ContainerElement) 13.dp else 15.dp },
-            nodeIconBadgeColor = { node ->
-                (node.content as? ContainerElement)?.let {
-                    containerSwatchOf(it.containerEntity.color).copy(alpha = if (isDark) 0.20f else 0.14f)
+            nodeIconSizeFor = { node ->
+                when (node.content) {
+                    is ContainerElement -> 20.dp
+                    is FolderElement -> 15.5.dp
+                    is NoteElement -> 13.5.dp
                 }
             },
+            nodeIconBadgeColor = { null },
             nodeCollapsedIcon = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> when {
@@ -184,19 +197,29 @@ fun ExplorerBonsaiStyle(
                     } else null
                 }
             },
+            nodeDefaultIconTint = { node ->
+                when (node.content) {
+                    is ContainerElement -> null
+                    is FolderElement -> colors.text.copy(alpha = if (isDark) 0.78f else 0.72f)
+                    is NoteElement -> colors.textMuted.copy(alpha = if (isDark) 0.85f else 0.80f)
+                }
+            },
             nodeSelectedAsRing = { node -> selection.isNotEmpty() && node.content.key !in selection },
             nodeIsHighlighted = { node -> isVisuallyHighlighted(node) },
             nodeShowsAccentBar = { true },
             nodeNameStyleFor = { node ->
-                when (node.content) {
-                    is ContainerElement -> containerTextStyle
+                when (val content = node.content) {
+                    is ContainerElement -> if (content.isLocked) lockedContainerTextStyle else containerTextStyle
                     is FolderElement -> folderTextStyle
                     is NoteElement -> if (isVisuallyHighlighted(node)) selectedNoteTextStyle else noteTextStyle
                 }
             },
             nodeNameColor = { node ->
-                val content = node.content
-                if (content is ContainerElement && content.isLocked) colors.textMuted else colors.text
+                when (val content = node.content) {
+                    is ContainerElement -> if (content.isLocked) colors.textMuted else colors.text
+                    is FolderElement -> colors.text.copy(alpha = 0.92f)
+                    is NoteElement -> if (isVisuallyHighlighted(node)) colors.text else colors.text.copy(alpha = if (isDark) 0.76f else 0.78f)
+                }
             },
             nodeBarColor = { node -> node.content.container?.let { containerSwatchOf(it.color) } },
             nodeShowsToggleSlot = { node -> node is BranchNode || node.content is ContainerElement },
@@ -205,15 +228,21 @@ fun ExplorerBonsaiStyle(
                 when {
                     node.depth == 0 -> 0.dp
                     inContainer && node.content is FolderElement -> 0.dp
-                    inContainer && node.depth == 1 -> 6.dp
-                    inContainer -> 20.dp
+                    inContainer && node.depth == 1 -> 10.dp
+                    inContainer -> 32.dp
                     node.content is FolderElement -> 18.dp
-                    node.depth == 1 -> 20.dp
-                    else -> 38.dp
+                    node.depth == 1 -> 32.dp
+                    else -> 46.dp
                 }
             },
             nodeTopSpacing = { index, node ->
-                if (index > 0 && node.depth == 0 && node.content is ContainerElement) 8.dp else 0.dp
+                when {
+                    index == 0 -> 0.dp
+                    node.depth == 0 && node.content is ContainerElement -> 10.dp
+                    node.depth == 0 && node.content is FolderElement -> 6.dp
+                    node.content is FolderElement -> 2.dp
+                    else -> 0.dp
+                }
             },
             nodeTrailing = { node, isHovered ->
                 val content = node.content

@@ -93,6 +93,7 @@ data class BonsaiStyle<T>(
     val nodeAlpha: (Node<T>) -> Float = { 1f },
     // The row's icon in a colour of its own; null keeps the content colour
     val nodeIconTint: (Node<T>) -> Color? = { null },
+    val nodeDefaultIconTint: (Node<T>) -> Color? = { null },
     // A row whose name stands out, as a container's
     val nodeNameFontWeight: (Node<T>) -> FontWeight? = { null },
     // A thin bar of this colour down the row's left, as down all a container holds
@@ -103,6 +104,7 @@ data class BonsaiStyle<T>(
     val nodeIsHighlighted: (Node<T>) -> Boolean = { it.isSelected },
     val nodeShowsAccentBar: (Node<T>) -> Boolean = { true },
     val nodeRowHeight: Dp = 30.dp,
+    val nodeRowHeightFor: (Node<T>) -> Dp = { nodeRowHeight },
     val nodeSelectedAccentBarColor: Color? = null,
     val nodeSelectedAccentBarColorFor: (Node<T>) -> Color? = { nodeSelectedAccentBarColor },
     val nodeHoverBackgroundColor: Color = Color.Transparent,
