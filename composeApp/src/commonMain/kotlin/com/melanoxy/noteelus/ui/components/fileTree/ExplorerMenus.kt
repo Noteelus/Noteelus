@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -46,6 +47,7 @@ import noteelus.composeapp.generated.resources.tab_menu_remove_favourite
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import noteelus.composeapp.generated.resources.Res
@@ -73,6 +75,7 @@ private fun crossSpaceMenuEntries(
     element: ExplorerElement,
     spaces: List<SpaceEntity>,
     activeSpaceId: Long?,
+    defaultAccent: AccentColor = AccentColor.Coral,
     allowCopy: Boolean,
     onAction: (ActionBarAction) -> Unit,
 ): List<NoteeMenuEntry> {
@@ -85,7 +88,10 @@ private fun crossSpaceMenuEntries(
                 label = stringResource(Res.string.space_move_to),
                 icon = ActionbarIconPack.FolderDown,
                 entries = others.map { (idx, space) ->
-                    NoteeMenuEntry.Action("${idx + 1}  ${space.name}") {
+                    NoteeMenuEntry.Action(
+                        label = "${idx + 1}  ${space.name}",
+                        dotColor = accentColorOf(space.accentColor ?: defaultAccent),
+                    ) {
                         onAction(ActionBarAction.MoveElementToSpace(element, space.id))
                     }
                 },
@@ -97,7 +103,10 @@ private fun crossSpaceMenuEntries(
                     label = stringResource(Res.string.space_copy_to),
                     icon = ActionbarIconPack.Files,
                     entries = others.map { (idx, space) ->
-                        NoteeMenuEntry.Action("${idx + 1}  ${space.name}") {
+                        NoteeMenuEntry.Action(
+                            label = "${idx + 1}  ${space.name}",
+                            dotColor = accentColorOf(space.accentColor ?: defaultAccent),
+                        ) {
                             onAction(ActionBarAction.CopyElementToSpace(element, space.id))
                         }
                     },
@@ -153,12 +162,13 @@ fun explorerMenuEntries(
     encryption: ExplorerEncryption? = null,
     spaces: List<SpaceEntity> = emptyList(),
     activeSpaceId: Long? = null,
+    defaultAccent: AccentColor = AccentColor.Coral,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
         onAction(action)
     }
-    if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption, spaces, activeSpaceId)
+    if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption, spaces, activeSpaceId, defaultAccent)
     val rename = NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil, onClick = on(ActionBarAction.EditExplorerSelectedItem))
     val newNote = NoteeMenuEntry.Action(
         stringResource(Res.string.explorer_menu_new_note), NoteeIconPack.FilePlus2,
@@ -210,7 +220,7 @@ fun explorerMenuEntries(
             onClick = on(ActionBarAction.ContainerEncryption(element.containerEntity, EncryptionAction.Encrypt)),
         ),
     ) else emptyList()
-    val crossSpace = crossSpaceMenuEntries(element, spaces, activeSpaceId, allowCopy = true, onAction = onAction)
+    val crossSpace = crossSpaceMenuEntries(element, spaces, activeSpaceId, defaultAccent = defaultAccent, allowCopy = true, onAction = onAction)
     return own + NoteeMenuEntry.Divider + clipboard + crossSpace + select + encrypt + NoteeMenuEntry.Divider + delete
 }
 
@@ -226,6 +236,7 @@ private fun encryptedContainerMenuEntries(
     encryption: ExplorerEncryption?,
     spaces: List<SpaceEntity> = emptyList(),
     activeSpaceId: Long? = null,
+    defaultAccent: AccentColor = AccentColor.Coral,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -245,7 +256,7 @@ private fun encryptedContainerMenuEntries(
         stringResource(Res.string.explorer_tool_delete), ActionbarIconPack.Trash,
         isDestructive = true, onClick = on(ActionBarAction.DeleteExplorerSelectedItem),
     )
-    val moveContainer = crossSpaceMenuEntries(element, spaces, activeSpaceId, allowCopy = false, onAction = onAction)
+    val moveContainer = crossSpaceMenuEntries(element, spaces, activeSpaceId, defaultAccent = defaultAccent, allowCopy = false, onAction = onAction)
     if (element.isLocked) return listOf(
         NoteeMenuEntry.Action(stringResource(Res.string.container_unlock), ActionbarIconPack.LockOpen, onClick = encryption(EncryptionAction.Unlock)),
         NoteeMenuEntry.Divider,

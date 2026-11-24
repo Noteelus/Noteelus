@@ -630,6 +630,7 @@ fun CollapsedRailSpaceCard(
                 entries = buildList {
                     spaces.forEachIndexed { idx, space ->
                         val isCurrent = space.id == activeSpace.id
+                        val dotColor = accentColorOf(space.accentColor ?: defaultAccent)
                         val suffix = buildString {
                             space.driveAccountEmail?.let { append(" · ").append(it) }
                             if (isCurrent) append("  ✓")
@@ -637,6 +638,7 @@ fun CollapsedRailSpaceCard(
                         add(
                             NoteeMenuEntry.Action(
                                 label = "${idx + 1}  ${space.name}$suffix",
+                                dotColor = dotColor,
                                 onClick = { onSelectSpace(space.id) },
                             )
                         )

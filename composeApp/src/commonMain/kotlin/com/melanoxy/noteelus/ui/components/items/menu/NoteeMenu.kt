@@ -96,6 +96,7 @@ sealed interface NoteeMenuEntry {
         val isDestructive: Boolean = false,
         val isEnabled: Boolean = true,
         val iconTint: Color? = null,
+        val dotColor: Color? = null,
         val onClick: () -> Unit,
     ) : NoteeMenuEntry
 
@@ -319,8 +320,8 @@ private fun NoteeMenuPopup(
             openSubMenu = shown
         }
     }
-    // When one entry has an icon, the words of all of them start at the same place
-    val reservesIcon = entries.any { it.icon != null }
+    // When one entry has an icon or dot, the words of all of them start at the same place
+    val reservesIcon = entries.any { it.icon != null || (it as? NoteeMenuEntry.Action)?.dotColor != null }
 
     NoteeDropdownMenu(
         expanded = expanded,
@@ -347,6 +348,7 @@ private fun NoteeMenuPopup(
                     label = entry.label,
                     icon = entry.icon,
                     iconTint = entry.iconTint,
+                    dotColor = entry.dotColor,
                     isEnabled = entry.isEnabled,
                     shortcut = entry.shortcut,
                     isDestructive = entry.isDestructive,
@@ -567,12 +569,25 @@ private fun NoteeMenuButton(button: NoteeMenuEntry.Buttons.Button, side: Dp, onH
     }
 }
 
-// The icon at the left of an entry, or the room for one when another entry of the menu has one
+// The icon or colour dot at the left of an entry, or the room for one when another entry of the menu has one
 @Composable
-private fun MenuIconSlot(icon: ImageVector?, tint: Color, reserves: Boolean) {
+private fun MenuIconSlot(
+    icon: ImageVector?,
+    tint: Color,
+    reserves: Boolean,
+    dotColor: Color? = null,
+) {
     val sizes = LocalNoteeMenuSizes.current
     when {
         icon != null -> Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(sizes.iconSize))
+        dotColor != null -> Box(Modifier.size(sizes.iconSize), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(if (sizes.entryHeight >= NoteeMenuLook.TouchTarget) 8.dp else 7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
         reserves -> Spacer(Modifier.width(sizes.iconSize))
         else -> return
     }
@@ -593,6 +608,7 @@ internal fun NoteeMenuItem(
     label: String,
     icon: ImageVector? = null,
     iconTint: Color? = null,
+    dotColor: Color? = null,
     isEnabled: Boolean = true,
     shortcut: String? = null,
     isDestructive: Boolean = false,
@@ -675,7 +691,12 @@ internal fun NoteeMenuItem(
             if (isChecked != null) {
                 MenuIconSlot(if (isChecked) Icons.Filled.Check else null, if (isEnabled) colors.accent else disabled, reserves = true)
             } else {
-                MenuIconSlot(icon, iconColor, reservesIcon)
+                MenuIconSlot(
+                    icon = icon,
+                    tint = iconColor,
+                    reserves = reservesIcon,
+                    dotColor = dotColor?.copy(alpha = if (isEnabled) dotColor.alpha else dotColor.alpha * 0.38f),
+                )
             }
             Text(
                 text = label,
