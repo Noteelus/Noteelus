@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.noteeSharedBlocksOf
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -366,5 +367,113 @@ class PaneParagraphTest {
         scene.clickAt(bounds.right - 2, bounds.center.y)
         app.settle()
         assertNull(field)
+    }
+
+    @Test
+    fun enterAtStartOfFirstOrSecondParagraphNeverDuplicatesOrAddsExtraGap() = runBlocking {
+        for ((initial, target, expectedWritten, expectedPrefixAfterUnfocus) in listOf(
+            Quad("Hello", "Hello", "\nA\n\nBHello", "A"),
+            Quad("First\n\nSecond", "Second", "First\n\n\nA\n\nBSecond", "A"),
+        )) {
+            openNote(initial)
+            app.waitUntil("'$target' is drawn") { scene.texts.any { it.first == target } }
+            val bounds = scene.texts.first { it.first == target }.second
+            scene.clickAt(bounds.left + 1f, bounds.top + 4f)
+            waitForField(target)
+            scene.selectInFocusedField(0, 0)
+            scene.renderFrame()
+
+            scene.pressKey(Key.Enter)
+            scene.typeText("A")
+            scene.pressKey(Key.Enter)
+            scene.pressKey(Key.Enter)
+            scene.typeText("B")
+            app.waitForEditorText(expectedWritten)
+            app.settle()
+            scene.renderFrame()
+
+            assertEquals(1, scene.textFields.size)
+            assertEquals("\nA\n\nB$target", field)
+            assertEquals(0, scene.texts.count { it.first.contains("B$target") || it.first == target }, "Duplicate text drawn: ${scene.texts}")
+
+            if (initial == "First\n\nSecond") {
+                val firstBounds = scene.texts.first { it.first == "First" }.second
+                scene.clickAt(firstBounds.right - 1f, firstBounds.center.y)
+                waitForField("First")
+                app.waitUntil("pane splits into First, empty, A, BSecond") {
+                    paragraphs.map { it.text.text } == listOf("First", "", expectedPrefixAfterUnfocus, "BSecond")
+                }
+            }
+        }
+    }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+    @Test
+    fun enterAtStartOfParagraphInsideOpenDetailsSectionNeverDuplicates() = runBlocking {
+        openNote(":::details[S]{open}\n\nHello\n\n:::")
+        app.waitUntil("'Hello' is drawn") { scene.texts.any { it.first == "Hello" } }
+        val bounds = scene.texts.first { it.first == "Hello" }.second
+        scene.clickAt(bounds.left + 1f, bounds.top + 4f)
+        waitForField("Hello")
+        scene.selectInFocusedField(0, 0)
+        scene.renderFrame()
+
+        scene.pressKey(Key.Enter)
+        app.waitForEditorText(":::details[S]{open}\n\n\nHello\n\n:::")
+        app.settle()
+        scene.renderFrame()
+        assertEquals(1, scene.textFields.size)
+        assertEquals("\nHello", field)
+        assertEquals(0, scene.texts.count { it.first == "Hello" }, "Duplicate text drawn in details: ${scene.texts}")
+    }
+}
+
+class PaneParagraphSlowParseTest {
+
+    private val delayMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private val app = EditorTestApp(notePaneParser = { text ->
+        val pause = delayMs.get()
+        if (pause > 0L) Thread.sleep(pause)
+        noteeSharedBlocksOf(text)
+    })
+    private val platformUriHandler = object : UriHandler {
+        override fun openUri(uri: String) {}
+    }
+    private val scene = TestScene {
+        CompositionLocalProvider(LocalUriHandler provides platformUriHandler) {
+            NoteeTheme {
+                CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+            }
+        }
+    }
+
+    @AfterTest
+    fun close() {
+        scene.close()
+        app.close()
+    }
+
+    @Test
+    fun fastTypeAndUndoBeforeSlowParseCompletesRevertsFieldCleanly() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "abc")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("abc")
+        app.waitUntil("'abc' is drawn") { scene.texts.any { it.first == "abc" } }
+        val bounds = scene.texts.first { it.first == "abc" }.second
+        scene.clickAt(bounds.right - 2, bounds.bottom - 4)
+        app.waitUntil("field shows 'abc'") { scene.focusedFieldText == "abc" }
+
+        delayMs.set(250L)
+        scene.typeText("d")
+        app.waitForEditorText("abcd")
+        app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+        app.waitForEditorText("abc")
+        delayMs.set(0L)
+
+        app.waitUntil("field reverts to 'abc'") {
+            scene.renderFrame()
+            scene.focusedFieldText == "abc"
+        }
     }
 }

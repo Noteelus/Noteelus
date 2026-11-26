@@ -416,6 +416,7 @@ fun CompositionScreen(
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
         var isAutoEndParagraph by remember { mutableStateOf(false) }
         val activeBufferId = compositionItems.firstOrNull()?.key?.substringBefore(':')?.toLongOrNull() ?: builtBufferId
+        val latestActiveBufferId by rememberUpdatedState(activeBufferId)
         LaunchedEffect(activeBufferId, floatingBarState) {
             floatingBarState?.resetForNote()
         }
@@ -438,7 +439,7 @@ fun CompositionScreen(
         // The text a key sent the caret to, as the paragraph Enter opens under a box at the bottom of
         // the pane, or the line under it: an item out of view is not composed, and could not take the
         // focus. The list brings it in, under the last line shown, as an editor does at its bottom
-        LaunchedEffect(compositionItems, activeBufferId) {
+        LaunchedEffect(compositionItems, activeBufferId, isNoteEmpty) {
             val end = endParagraph
             if (end != null && (
                     compositionItems.any { it.key == end.key } ||
@@ -476,12 +477,19 @@ fun CompositionScreen(
         // The same function while the pane's state is, so that the menu there is not composed again
         val openTheEndParagraph = remember(compositionUiState) {
             {
-                if (endParagraph == null) {
+                val current = endParagraph
+                val currentBuffer = latestActiveBufferId
+                val isCurrentStale = current != null && currentBuffer != null && !current.key.startsWith("$currentBuffer:")
+                if (current == null || isCurrentStale) {
                     isAutoEndParagraph = false
-                    endParagraph = compositionUiState.newParagraphAtTheEnd {
-                        endParagraph = null
-                        isAutoEndParagraph = false
+                    var opened: CompositionItem.Text? = null
+                    opened = compositionUiState.newParagraphAtTheEnd {
+                        if (endParagraph === opened) {
+                            endParagraph = null
+                            isAutoEndParagraph = false
+                        }
                     }
+                    endParagraph = opened
                 }
             }
         }
@@ -537,16 +545,17 @@ fun CompositionScreen(
         // When a blank note opens in the standalone pane (or Pretty view takes over from the editor),
         // focus its first paragraph right away instead of drawing a fake cursor.
         var autoOpenedBlank by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
-        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty()) {
+        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty(), endParagraph) {
             val bufferId = builtBufferId?.takeIf { it >= 0 }
             if (!isStandalonePane || !isNoteEmpty || !canMoveBlocks || compositionItems.isNotEmpty() || bufferId == null) {
                 if (!isStandalonePane || !isNoteEmpty) autoOpenedBlank = null
                 return@LaunchedEffect
             }
             val target = bufferId to true
-            if (autoOpenedBlank != target && endParagraph == null) {
+            val hasCurrentEnd = endParagraph?.key?.startsWith("$bufferId:") == true
+            if (autoOpenedBlank != target && !hasCurrentEnd) {
                 openTheEndParagraph()
-                if (endParagraph != null) {
+                if (endParagraph?.key?.startsWith("$bufferId:") == true) {
                     isAutoEndParagraph = true
                     autoOpenedBlank = target
                 }

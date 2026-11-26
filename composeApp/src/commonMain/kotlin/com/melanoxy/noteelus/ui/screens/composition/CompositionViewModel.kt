@@ -1150,9 +1150,12 @@ class CompositionViewModel(
         // The paragraph that has the focus keeps its key, and the lines it holds, blank lines between
         // two paragraphs typed in it included, stay its own until it loses the focus
         val pinnedText = pinnedParagraph?.takeIf { it.key.startsWith("$bufferId:") }
-        val pinnedAt = pinnedText?.let { pinnedParagraphStart(blocks, text, it) }
-        val pinnedEnd = pinnedAt?.let { at ->
-            if (text.startsWith(pinnedText.text, at)) at + pinnedText.text.length else null
+        val pinnedSpan = pinnedText?.takeIf { !isTooNew && it.text.isNotEmpty() }?.let { findPinnedSpan(blocks, text, it) }
+        val pinnedAt = if (pinnedSpan != null) null else pinnedText?.let { pinnedParagraphStart(blocks, text, it) }
+        val pinnedEnd = if (pinnedAt != null && pinnedText != null && text.startsWith(pinnedText.text, pinnedAt)) {
+            pinnedAt + pinnedText.text.length
+        } else {
+            null
         }
         if (starts != null) {
             endParagraph = EndParagraph(bufferId, isTooNew, shown, colors)
@@ -1160,10 +1163,11 @@ class CompositionViewModel(
         // A paragraph with the focus that was emptied is an empty line: it stays, empty, where it was.
         // So does one whose lines are no longer anywhere and whose place is an empty line again, as
         // after Annuler of what was typed on an empty line: the caret stays on it
-        val emptiedAt = pinnedText?.takeIf { pin ->
+        val emptiedAt = if (pinnedSpan != null) null else pinnedText?.takeIf { pin ->
             (pin.text.isEmpty() || pinnedAt == null) && !isTooNew && pin.start <= text.length && isNoteeLineStart(text, pin.start) && isNoteeLineEnd(text, pin.start)
         }?.start
         var isEmptiedShown = false
+        var isPinnedShown = false
         // The text above the empty line being built that Backspace on it sends the caret to, if any
         var previousFocus: String? = null
         // The line the pane's keys sent the caret down to under the last block, in the open note
@@ -1201,6 +1205,15 @@ class CompositionViewModel(
                 )
             return CompositionItem.Text(key = key, text = AnnotatedString(""), editing = editing, isEmptyLine = true)
         }
+        fun emitEmptyLines(shownLines: List<Int>, group: String, isEndRun: Boolean): List<CompositionItem> =
+            shownLines.map { at ->
+                val rank = partsOfKind["empty"] ?: 0
+                partsOfKind["empty"] = rank + 1
+                emptyLine(at, group, rank).also {
+                    previousFocus = it.key
+                    if (isEndRun) endLines += it.key
+                }
+            }
         // The empty lines a run of blank lines shows (4.2): the lines the paragraph with the focus
         // holds are its own, and the run goes on under it. The emptied paragraph keeps its line
         fun emptyLinesOf(blank: NoteeBlock.Blank, isFirst: Boolean, isLast: Boolean, isInTheNote: Boolean, group: String): List<CompositionItem> {
@@ -1214,27 +1227,51 @@ class CompositionViewModel(
                 val isTheGap = shownLines.size == lines.size - 1 && emptiedAt == lines.first() && lines.size > 1
                 shownLines = if (isTheGap) lines.dropLast(1) else (shownLines + emptiedAt).sorted()
             }
-            return shownLines.map { at ->
-                val rank = partsOfKind["empty"] ?: 0
-                partsOfKind["empty"] = rank + 1
-                emptyLine(at, group, rank).also {
-                    previousFocus = it.key
-                    if (typedUntil != null) endLines += it.key
-                }
-            }
+            return emitEmptyLines(shownLines, group, isEndRun = typedUntil != null)
         }
         // A text of a block typed in in the pane, with its styles and the values it shows
         fun editable(source: String) = noteeEditableText(source, ::valueOf, colors)
         fun editing(key: String, kind: NoteePaneText, lines: NoteePaneBlock, onKey: NoteeShownKeys? = null, owner: String = key) =
             if (isTooNew || kind.linesOf(lines.text) == null) null
             else paneTextEditing(bufferId, key, kind, lines, shown, ::editable, calls, owner, onKey)
+        suspend fun pinnedSpanItems(span: PinnedSpan, scopeBlocks: List<NoteeBlock>, group: String): List<CompositionItem> {
+            isPinnedShown = true
+            val key = pinnedText!!.key
+            val raw = text.substring(span.start, span.end)
+            val source = PaneItemSource(span.start, span.end, group)
+            starts?.put(key, source)
+            val lines = noteePaneBlockOf(text, span.start, span.end)
+            val parts = try {
+                attachmentItemsOf(key, raw, fileStorageManager, ::styled, sealedIn)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (parts != null) return parts.map { part ->
+                starts?.put(part.key, source)
+                withActions(part, bufferId, lines.takeIf { !isTooNew }, calls)
+            }.also { items ->
+                val last = items.lastOrNull()
+                previousFocus = last?.let(::caretKeyOf) ?: previousFocus
+            }
+            val isExactSingleParagraph = scopeBlocks.any { it is NoteeBlock.Paragraph && it.start == span.start && it.end == span.end }
+            val item = CompositionItem.Text(
+                key = key,
+                text = noteeEditableText(raw, shown::of, colors),
+                editing = paragraphEditing(bufferId, key, lines, shown, colors, calls),
+                lineCount = if (isExactSingleParagraph) noteeLineCountOf(raw) else 0,
+            )
+            previousFocus = key
+            return listOf(item)
+        }
         // The :::details sections read so far
         var sectionRank = 0
 
         // The items of these parts, the empty lines that show among them. A container holds the items
         // of its own parts: the parser puts 8 containers at most one inside the other, so that this
         // calls itself 8 times deep at most
-        suspend fun itemsOf(blocks: List<NoteeBlock>, group: String = ""): List<CompositionItem> {
+        suspend fun itemsOf(blocks: List<NoteeBlock>, group: String = "", container: NoteeBlock.Container? = null): List<CompositionItem> {
 
             // The items of one part that is not a run of blank lines
             suspend fun itemsOfBlock(block: NoteeBlock, group: String): List<CompositionItem> {
@@ -1250,7 +1287,7 @@ class CompositionViewModel(
                 // Another table that comes to the rank of the pinned one takes a key of its own
                 val key = when {
                     isPinnedParagraph -> pinnedText!!.key
-                    kind == "paragraph" && (pinnedAt != null || emptiedAt != null) && natural == pinnedText?.key -> "$natural~"
+                    kind == "paragraph" && (pinnedSpan != null || pinnedAt != null || emptiedAt != null) && natural == pinnedText?.key -> "$natural~"
                     pinned == null || kind != "table" -> natural
                     rank == pinnedRank -> pinned.key
                     natural == pinned.key -> "$natural~"
@@ -1405,10 +1442,10 @@ class CompositionViewModel(
                                 titleEditing = titleEditing,
                                 isOpen = sections[section] ?: block.attributes.any { it.name.equals(NOTEE_SECTION_OPEN, ignoreCase = true) && it.value == null },
                                 onOpenChange = calls.of1(key, "open") { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
-                                items = itemsOf(block.blocks, group = key)
+                                items = itemsOf(block.blocks, group = key, container = block)
                             )
                         } else {
-                            frameItemOf(key = key, container = block, items = itemsOf(block.blocks, group = key))
+                            frameItemOf(key = key, container = block, items = itemsOf(block.blocks, group = key, container = block))
                         }
 
                         is NoteeBlock.ContainerCard -> CompositionItem.Error(
@@ -1492,9 +1529,42 @@ class CompositionViewModel(
             }
 
             previousFocus = null
+            val spanHere = pinnedSpan?.takeIf { it.container === container }
             return blocks.withIndex().flatMap { (index, block) ->
                 if (block is NoteeBlock.Blank) {
-                    emptyLinesOf(block, isFirst = index == 0, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), group)
+                    if (spanHere != null) {
+                        val all = noteeLineStartsIn(text, block)
+                        val hasInside = all.any { it in spanHere.start..spanHere.end }
+                        if (hasInside) {
+                            val before = all.filter { it < spanHere.start }
+                            val after = all.filter { it > spanHere.end }
+                            val out = ArrayList<CompositionItem>()
+                            if (before.isNotEmpty()) {
+                                val shownBefore = noteeShownEmptyLines(before, isFirst = index == 0, isLast = false, isInTheNote = group.isEmpty(), typedUntil = null)
+                                out += emitEmptyLines(shownBefore, group, isEndRun = false)
+                            }
+                            if (!isPinnedShown) {
+                                out += pinnedSpanItems(spanHere, blocks, group)
+                            }
+                            if (after.isNotEmpty()) {
+                                val typedUntil = endTypedUntil.takeIf { index == blocks.lastIndex && group.isEmpty() }
+                                val shownAfter = noteeShownEmptyLines(after, isFirst = false, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), typedUntil = typedUntil)
+                                out += emitEmptyLines(shownAfter, group, isEndRun = typedUntil != null)
+                            }
+                            out
+                        } else {
+                            emptyLinesOf(block, isFirst = index == 0, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), group)
+                        }
+                    } else {
+                        emptyLinesOf(block, isFirst = index == 0, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), group)
+                    }
+                } else if (spanHere != null && block is NoteeBlock.Paragraph && block.start >= spanHere.start && block.end <= spanHere.end) {
+                    partsOfKind["paragraph"] = (partsOfKind["paragraph"] ?: 0) + 1
+                    if (!isPinnedShown) {
+                        pinnedSpanItems(spanHere, blocks, group)
+                    } else {
+                        emptyList()
+                    }
                 } else {
                     // A table or a picture holds no caret: Backspace under it goes on to the text above
                     // it. Under an open section that is its last text; under a closed one, the text
@@ -2217,6 +2287,70 @@ class CompositionViewModel(
     // The paragraph that has the focus: its key, and the lines it holds in the note, from start
     private class PinnedParagraph(val key: String, val start: Int, val text: String)
 
+    private data class PinnedSpan(val start: Int, val end: Int, val container: NoteeBlock.Container?)
+
+    private data class PinnedScope(
+        val container: NoteeBlock.Container?,
+        val blocks: List<NoteeBlock>,
+        val start: Int,
+        val end: Int,
+    )
+
+    private fun findPinnedSpan(blocks: List<NoteeBlock>, text: String, pin: PinnedParagraph): PinnedSpan? {
+        if (pin.text.isEmpty()) return null
+        val scopes = ArrayList<PinnedScope>()
+        scopes += PinnedScope(container = null, blocks = blocks, start = 0, end = text.length)
+        fun collectContainers(list: List<NoteeBlock>) {
+            list.forEach { block ->
+                if (block is NoteeBlock.Container) {
+                    if (block.blocks.isNotEmpty()) {
+                        scopes += PinnedScope(
+                            container = block,
+                            blocks = block.blocks,
+                            start = block.blocks.first().start,
+                            end = block.blocks.last().end,
+                        )
+                    }
+                    collectContainers(block.blocks)
+                }
+            }
+        }
+        collectContainers(blocks)
+
+        fun validScopeAt(at: Int): PinnedSpan? {
+            if (at < 0 || at + pin.text.length > text.length) return null
+            if (currentBlockOf(text, NoteePaneBlock(at, pin.text), owned = null) == null) return null
+            val spanEnd = at + pin.text.length
+            val scope = scopes
+                .filter { at >= it.start && spanEnd <= it.end }
+                .minByOrNull { it.end - it.start }
+                ?: return null
+            for (b in scope.blocks) {
+                if (b is NoteeBlock.Blank) continue
+                if (b.end > at && b.start < spanEnd) {
+                    if (b !is NoteeBlock.Paragraph || b.start < at || b.end > spanEnd) return null
+                }
+            }
+            return PinnedSpan(at, spanEnd, scope.container)
+        }
+
+        validScopeAt(pin.start)?.let { return it }
+
+        var best: PinnedSpan? = null
+        var searchFrom = 0
+        while (searchFrom <= text.length - pin.text.length) {
+            val found = text.indexOf(pin.text, searchFrom)
+            if (found < 0) break
+            validScopeAt(found)?.let { candidate ->
+                if (best == null || abs(candidate.start - pin.start) < abs(best!!.start - pin.start)) {
+                    best = candidate
+                }
+            }
+            searchFrom = found + 1
+        }
+        return best
+    }
+
     @Volatile
     private var pinnedParagraph: PinnedParagraph? = null
 
@@ -2239,11 +2373,12 @@ class CompositionViewModel(
             }
         }
         collect(blocks)
+        // An emptied paragraph is no paragraph: the one now at its rank is another
+        if (pin.text.isEmpty()) return null
         paragraphs.firstOrNull { it.start == pin.start && pin.text.startsWith(text.substring(it.start, it.end)) }?.let { return it.start }
         paragraphs.filter { text.startsWith(pin.text, it.start) && pin.text.startsWith(text.substring(it.start, it.end)) }
             .minByOrNull { abs(it.start - pin.start) }?.let { return it.start }
-        // An emptied paragraph is no paragraph: the one now at its rank is another
-        if (pin.text.isEmpty()) return null
+        paragraphs.firstOrNull { it.start == pin.start }?.let { return it.start }
         val rank = pin.key.substringAfter(":paragraph:", "").toIntOrNull() ?: return null
         return paragraphs.getOrNull(rank)?.start
     }
@@ -2256,6 +2391,7 @@ class CompositionViewModel(
         NoteeShownEditing(
             block = block,
             write = calls.of7(key, "write") { expected, base, baseShown, from, to, typed, burst ->
+                itemsKept.touched(key)
                 val before = noteEditorSession.editorStateFlow.value
                 paragraphWriter.write(
                     bufferId, expected, base, baseShown, from, to, typed, burst, shown::of,
@@ -2277,6 +2413,7 @@ class CompositionViewModel(
             toolbar = NoteeShownToolbar(
                 bufferId = bufferId,
                 format = calls.of5(key, "format") { expected, shownText, selection, writesText, function ->
+                    itemsKept.touched(key)
                     paneTextWriter.format(
                         bufferId, kind = null, expected, shownText, selection, function, shown::of,
                         styled = { source -> noteeEditableText(source, shown::of, colors) },
@@ -2514,6 +2651,7 @@ class CompositionViewModel(
         toolbar = NoteeShownToolbar(
             bufferId = bufferId,
             format = calls.of5(owner, "$key/format") { expected, shownText, selection, writesText, function ->
+                itemsKept.touched(owner)
                 paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled, writesText = writesText)
             },
             insertAfter = calls.of2(owner, "$key/insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
@@ -2644,6 +2782,9 @@ class CompositionViewModel(
             NoteeShownKey.BackspaceAtStart -> writeOnAnEmptyLine(bufferId, block.start) { note ->
                 noteeEmptyLineRemoved(note, block.start)?.also { edit ->
                     if (above != null) pendingFocus = PendingFocus(above, NoteeFocusRequest(Int.MAX_VALUE))
+                    if (above != null && note.replaceRange(edit.start, edit.end, edit.text).isEmpty()) {
+                        pinnedParagraph = PinnedParagraph(above, 0, "")
+                    }
                     // Up onto the line above, which is still being typed when it is one of those lines
                     val typing = endTyping?.takeIf { it.bufferId == bufferId && block.start >= noteeEndBlankStart(note) }
                     if (typing != null) endTyping = typing.copy(until = edit.start, keys = if (above != null && above in endLineKeys) typing.keys + above else typing.keys)
