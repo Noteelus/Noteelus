@@ -23,7 +23,7 @@ fun noteeLineStartsIn(text: String, blank: NoteeBlock.Blank): List<Int> {
 // the note holds only blank lines). A container's opener and closer count as blocks, so that the
 // blank lines the toolbar writes inside a section show as the usual gap
 fun noteeShownEmptyLines(lineStarts: List<Int>, isFirst: Boolean, isLast: Boolean, isInTheNote: Boolean, typedUntil: Int? = null): List<Int> = when {
-    isInTheNote && isFirst && isLast -> lineStarts.dropLast(1)
+    isInTheNote && isFirst && isLast -> if (typedUntil != null) lineStarts.filterIndexed { index, at -> index < lineStarts.lastIndex || at <= typedUntil } else lineStarts.dropLast(1)
     isInTheNote && isFirst -> lineStarts
     else -> lineStarts.drop(1)
 }
