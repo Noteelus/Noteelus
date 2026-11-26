@@ -19,9 +19,10 @@ Depuis la racine du repo privé `Noteelus` :
 ```
 GitHub Actions (`.github/workflows/pages.yml`) mettra automatiquement en ligne le site complet, la page `/download/`, les `/release-notes/` et le README détaillé.
 
-### 2. Publier la première GitHub Release (Mac, Windows, Android)
+### 2. Publier la première GitHub Release (Mac Apple Silicon & Intel, Windows, Android)
 La page `https://noteelus.github.io/download/` détecte le système du visiteur et récupère automatiquement les liens depuis `Noteelus/noteelus.github.io/releases/latest` selon ces motifs de noms :
-- macOS : `*mac*.pkg`
+- macOS (Apple Silicon) : `*mac-apple-silicon*.pkg`
+- macOS (Intel) : `*mac-intel*.pkg`
 - Windows : `*windows*.exe`
 - Android : `*android*.apk`
 
@@ -33,6 +34,7 @@ La page `https://noteelus.github.io/download/` détecte le système du visiteur 
 VERSION=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.kts)
 gh release create "v$VERSION" \
   "dist/Noteelus-$VERSION-mac-apple-silicon.pkg" \
+  "dist/Noteelus-$VERSION-mac-intel.pkg" \
   "dist/Noteelus-$VERSION-windows.exe" \
   "dist/Noteelus-$VERSION-android.apk" \
   --repo Noteelus/noteelus.github.io \
