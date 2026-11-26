@@ -32,6 +32,16 @@ processor=$(file -b "$jdk/bin/java" | grep -o 'x86_64\|arm64' | head -1)
 if [ -f "$runtime/lib/libjli.dylib" ] && ! file -b "$runtime/lib/libjli.dylib" | grep -q "$processor"; then
     rm -rf "$runtime"
 fi
+for skiko_dylib in composeApp/build/compose/tmp/skiko/libskiko-*.dylib; do
+    if [ -f "$skiko_dylib" ] && ! file -b "$skiko_dylib" | grep -q "$processor"; then
+        rm -rf composeApp/build/compose/tmp/skiko
+    fi
+    break
+done
+app_launcher=composeApp/build/compose/binaries/main-release/app/Noteelus.app/Contents/MacOS/Noteelus
+if [ -f "$app_launcher" ] && ! file -b "$app_launcher" | grep -q "$processor"; then
+    rm -rf composeApp/build/compose/binaries/main-release/app/Noteelus.app
+fi
 
 # NOTEELUS_GRADLE_ARGS is split on its spaces on purpose: "--max-workers=3 --offline" is two arguments
 # shellcheck disable=SC2086

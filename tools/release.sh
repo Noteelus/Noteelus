@@ -1,16 +1,21 @@
 #!/bin/bash
-# Builds the installers into dist/, all three on the Mac: the .pkg, the Android .apk and the
-# Windows installer (tools/installer/build-windows.sh). The Mac app is signed with this Mac's own
-# identity (tools/signing/sign-mac.sh), not Apple's; nothing else is signed.
+# Builds the installers into dist/, all four on the Mac: both Mac .pkgs (Intel x86_64 and Apple
+# silicon arm64), the Android .apk and the Windows installer (tools/installer/build-windows.sh).
+# The Mac apps are signed with this Mac's own identity (tools/signing/sign-mac.sh), not Apple's;
+# nothing else is signed.
 #
-#   tools/release.sh              all three
-#   tools/release.sh mac          only the .pkg, once the shrunk app has passed its self-test: for Apple
-#                                 silicon, or for Intel Macs with NOTEELUS_JDK=<an Intel JDK 21> (needs Rosetta)
-#   tools/release.sh android      only the .apk (shrunk, signed with the debug key)
-#   tools/release.sh windows      only the Windows installer
+#   tools/release.sh                      all four (android, mac-intel, mac-apple-silicon, windows)
+#   tools/release.sh mac                  both Mac .pkgs (mac-intel then mac-apple-silicon), or just
+#                                         the targeted .pkg when NOTEELUS_JDK is explicitly set
+#   tools/release.sh mac-apple-silicon    only the Apple silicon .pkg (alias: mac-arm64)
+#   tools/release.sh mac-intel            only the Intel .pkg (alias: mac-x64; needs Rosetta)
+#   tools/release.sh android              only the .apk (shrunk, signed with the debug key)
+#   tools/release.sh windows              only the Windows installer
 #
-# The .apk is built first, whatever is asked for: the desktop app carries it to hand to a phone
+# The .apk is built first, whatever is asked for: the desktop apps carry it to hand to a phone
 # (composeApp's phoneApkResource), so a desktop installer made before it would say it has none.
+# When building multiple targets, mac-intel runs before mac-apple-silicon and windows so the Gradle
+# build folder ends up with native Apple silicon artifacts rather than macIntelSqliteNative.
 #
 # Always bump the app version before each new build so installers and installed copies cannot be
 # confused: packageVersion in composeApp/build.gradle.kts, versionCode/versionName in
@@ -20,6 +25,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 what="${1:-all}"
+case "$what" in
+    all|mac|mac-apple-silicon|mac-arm64|mac-intel|mac-x64|android|windows) ;;
+    *)
+        echo "Usage: $0 [all|mac|mac-apple-silicon|mac-intel|android|windows]"
+        exit 1
+        ;;
+esac
+
 version=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.kts)
 mkdir -p dist
 
@@ -37,19 +50,29 @@ elif ! ./gradlew :androidApp:assembleRelease; then
     echo "The Android app did not build: this desktop app carries no .apk, its guide « Installer sur mon téléphone » says so"
 fi
 
-if [ "$what" = all ] || [ "$what" = mac ]; then
-    [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
+build_mac_pkg() {
+    local target_jdk="$1"
+    local expected_arch="$2"
+    local suffix="$3"
+
     # The shrunk app checks itself first: one whose self-test fails is not packaged
-    tools/self-test.sh
-    JAVA_HOME="$jdk" ./gradlew -Dorg.gradle.java.home="$jdk" :composeApp:packageReleasePkg
+    NOTEELUS_JDK="$target_jdk" tools/self-test.sh
+    JAVA_HOME="$target_jdk" ./gradlew -Dorg.gradle.java.home="$target_jdk" :composeApp:packageReleasePkg
     # Gradle's .pkg holds an app it signed ad hoc. The same installer is put together again
     # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
     # own scripts, pictures and settings: jpackage would sign ad hoc again
-    app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
+    local app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
     cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
         || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
     tools/signing/sign-mac.sh "$app"
+
+    file -b "$app/Contents/MacOS/Noteelus" | grep -q "$expected_arch" || {
+        echo "Expected $expected_arch launcher in $app"; exit 1; }
+    file -b "$app/Contents/runtime/Contents/Home/lib/libjli.dylib" | grep -q "$expected_arch" || {
+        echo "Expected $expected_arch Java runtime in $app"; exit 1; }
+
+    local work
     work=$(mktemp -d)
     pkgutil --expand-full "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "$work/gradle"
     mkdir "$work/root" "$work/parts"
@@ -63,14 +86,31 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
     pkgbuild --root "$work/root" --component-plist "$work/component.plist" --install-location /Applications \
         --scripts "$work/gradle/Noteelus-app.pkg/Scripts" --identifier com.melanoxy.noteelus --version "$version" \
         "$work/parts/Noteelus-app.pkg" >/dev/null
-    # One installer per kind of Mac: the Java runtime inside is built for one processor
-    if file "$jdk/bin/java" | grep -q x86_64; then mac=mac-intel; else mac=mac-apple-silicon; fi
     # The installer's window shows the app's icon, not Java's mascot that jpackage puts there
     cp tools/installer/mac-installer-background.png "$work/gradle/Resources/Noteelus-background.png"
     cp tools/installer/mac-installer-background.png "$work/gradle/Resources/Noteelus-background-darkAqua.png"
     productbuild --distribution "$work/gradle/Distribution" --resources "$work/gradle/Resources" \
-        --package-path "$work/parts" "dist/Noteelus-$version-$mac.pkg" >/dev/null
-    rm -rf "$work"
+        --package-path "$work/parts" "dist/Noteelus-$version-$suffix.pkg" >/dev/null
+    rm -rf "$work" "$app"
+}
+
+if [ "$what" = mac ] && [ -n "${NOTEELUS_JDK:-}" ]; then
+    [ -n "$jdk" ] || { echo "NOTEELUS_JDK has no jpackage: $NOTEELUS_JDK"; exit 1; }
+    if file -b "$jdk/bin/java" | grep -q x86_64; then
+        build_mac_pkg "$jdk" x86_64 mac-intel
+    else
+        build_mac_pkg "$jdk" arm64 mac-apple-silicon
+    fi
+else
+    if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-intel ] || [ "$what" = mac-x64 ]; then
+        ensure_intel_jdk
+        build_mac_pkg "$intel_jdk" x86_64 mac-intel
+    fi
+
+    if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-apple-silicon ] || [ "$what" = mac-arm64 ]; then
+        [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
+        build_mac_pkg "$jdk" arm64 mac-apple-silicon
+    fi
 fi
 
 if [ "$what" = all ] || [ "$what" = windows ]; then
