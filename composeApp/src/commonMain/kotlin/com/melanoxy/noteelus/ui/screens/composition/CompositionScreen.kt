@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
@@ -325,12 +324,9 @@ fun CompositionScreen(
 
             val showNoteHeaderInBand = !isFullScreen || !LocalWindowTitleBarHostsMaximizedNoteHeader.current
             val headerController = compositionUiState.noteHeader?.takeIf { showNoteHeaderInBand }
-            val bandHover = remember { MutableInteractionSource() }
 
             Row(
-                modifier = Modifier.fillMaxSize().weight(1f).let {
-                    if (headerController != null) it.hoverable(bandHover) else it
-                },
+                modifier = Modifier.fillMaxSize().weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
 
@@ -339,7 +335,6 @@ fun CompositionScreen(
                 if (headerController != null) {
                     PaneNoteHeader(
                         controller = headerController,
-                        hoverSource = bandHover,
                         onEditingTitleChange = { isEditingTopBarTitle = it },
                         leadingContent = { PaneBackInTheBand(compositionUiState) },
                     )

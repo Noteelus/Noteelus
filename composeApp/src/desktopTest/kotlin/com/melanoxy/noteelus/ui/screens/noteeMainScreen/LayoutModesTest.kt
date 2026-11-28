@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_title
+import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
 import noteelus.composeapp.generated.resources.tab_bar_next_note
 import noteelus.composeapp.generated.resources.tab_bar_previous_note
@@ -288,7 +289,7 @@ class LayoutModesTest {
     }
 
     @Test
-    fun prettyTopBarHoversNavigationArrowsAndDoubleClickRenames() = runBlocking {
+    fun prettyTopBarNoteSwitcherDropdownAndDoubleClickRenames() = runBlocking {
         val (folder, notes) = app.folder("Dossier", "Première" to "contenu un", "Deuxième" to "contenu deux")
         val scene = launch(width = wideScene)
         app.waitUntil("the layout is read") { app.noteeManager.isLayoutRestored }
@@ -298,43 +299,61 @@ class LayoutModesTest {
 
         val previousDesc = getString(Res.string.tab_bar_previous_note)
         val nextDesc = getString(Res.string.tab_bar_next_note)
+        val switcherDesc = getString(Res.string.pane_header_switch_note)
         val titleMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
         }
         val titleFieldMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title_field"
         }
+        val switcherMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
+        }
 
-        // At rest, title shows on the left and nav arrows are hidden
+        // At rest, title shows on the left with the vertical chevron switcher on its right, and no < / > arrows
         val initialTitleBounds = checkNotNull(scene.boundsOf(titleMatcher)) { "no pretty top bar title" }
+        val initialSwitcherBounds = checkNotNull(scene.boundsOf(switcherMatcher)) { "no pretty top bar switcher" }
+        assertTrue(
+            initialSwitcherBounds.left >= initialTitleBounds.right - 1f,
+            "expected note switcher to the right of the note title (switcherLeft=${initialSwitcherBounds.left}, titleRight=${initialTitleBounds.right})",
+        )
+        assertTrue(scene.has(withDescription(switcherDesc)))
         assertFalse(scene.has(withDescription(previousDesc)))
         assertFalse(scene.has(withDescription(nextDesc)))
 
-        // Hovering near the title in Pretty top bar reveals < and > to the left of the note title
+        // Hovering near the title does not bring back < or > arrows
         scene.hoverAt(initialTitleBounds.center.x, initialTitleBounds.center.y)
-        app.waitUntil("hover arrows appear", 2_000) {
-            scene.has(withDescription(previousDesc)) && scene.has(withDescription(nextDesc))
-        }
         showTheAnimationsToTheEnd()
-        val prevBoundsOnFirst = checkNotNull(scene.boundsOf(withDescription(previousDesc)))
-        val nextBoundsOnFirst = checkNotNull(scene.boundsOf(withDescription(nextDesc)))
-        val hoveredTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
-        assertTrue(
-            nextBoundsOnFirst.right <= hoveredTitleBounds.left + 1f,
-            "expected nav chevrons to the left of the note title (nextRight=${nextBoundsOnFirst.right}, titleLeft=${hoveredTitleBounds.left})",
-        )
+        assertFalse(scene.has(withDescription(previousDesc)))
+        assertFalse(scene.has(withDescription(nextDesc)))
 
-        // Clicking > moves to the next note in the folder, clicking < comes back
-        scene.clickOn(withDescription(nextDesc))
+        // Clicking the vertical chevron opens the list of all available notes in the folder
+        scene.clickOn(switcherMatcher)
+        app.waitUntil("notes dropdown lists all sibling notes", 2_000) {
+            scene.popupTexts.map { it.first }.containsAll(listOf("Première", "Deuxième"))
+        }
+        val secondEntry = scene.popupTexts.first { it.first == "Deuxième" }.second.center
+        scene.clickAt(secondEntry.x, secondEntry.y)
         app.waitUntil("switches to second note", 2_000) {
             app.editorText == "contenu deux" &&
                 scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Deuxième" } == true && titleMatcher(it) }
         }
-        scene.clickOn(withDescription(previousDesc))
+        showTheAnimationsToTheEnd()
+        app.waitUntil("notes dropdown closes after selecting second note", 2_000) { scene.popupCount == 0 }
+
+        // Clicking the vertical chevron again switches back to the first note
+        scene.clickOn(switcherMatcher)
+        app.waitUntil("notes dropdown reopens", 2_000) {
+            scene.popupTexts.map { it.first }.containsAll(listOf("Première", "Deuxième"))
+        }
+        val firstEntry = scene.popupTexts.first { it.first == "Première" }.second.center
+        scene.clickAt(firstEntry.x, firstEntry.y)
         app.waitUntil("returns to first note", 2_000) {
             app.editorText == "contenu un" &&
                 scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Première" } == true && titleMatcher(it) }
         }
+        showTheAnimationsToTheEnd()
+        app.waitUntil("notes dropdown closes after selecting first note", 2_000) { scene.popupCount == 0 }
 
         // Double-clicking the title in Pretty top bar edits and renames the note
         val currentBounds = checkNotNull(scene.boundsOf(titleMatcher))
@@ -352,13 +371,11 @@ class LayoutModesTest {
                 }
         }
         val renamedTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
-        scene.hoverAt(renamedTitleBounds.center.x, renamedTitleBounds.center.y)
-        app.waitUntil("hover arrows reappear after rename", 2_000) {
-            scene.has(withDescription(previousDesc)) && scene.has(withDescription(nextDesc))
-        }
-        showTheAnimationsToTheEnd()
-        assertEquals(prevBoundsOnFirst.left, checkNotNull(scene.boundsOf(withDescription(previousDesc))).left, 0.5f)
-        assertEquals(nextBoundsOnFirst.left, checkNotNull(scene.boundsOf(withDescription(nextDesc))).left, 0.5f)
+        val switcherAfterRename = checkNotNull(scene.boundsOf(switcherMatcher))
+        assertTrue(
+            switcherAfterRename.left >= renamedTitleBounds.right - 1f,
+            "expected note switcher to stay to the right of renamed title (switcherLeft=${switcherAfterRename.left}, titleRight=${renamedTitleBounds.right})",
+        )
     }
 
     @Test
@@ -373,12 +390,15 @@ class LayoutModesTest {
         val titleMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
         }
-        val previousDesc = getString(Res.string.tab_bar_previous_note)
-        val nextDesc = getString(Res.string.tab_bar_next_note)
+        val switcherMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
+        }
         val maximizeLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
 
-        // In two-pane mode, the note title still lives in the composition pane's header
-        app.waitUntil("title is in composition header in two-pane mode") { scene.has(titleMatcher) }
+        // In two-pane mode, the note title and switcher still live in the composition pane's header
+        app.waitUntil("title and switcher are in composition header in two-pane mode") {
+            scene.has(titleMatcher) && scene.has(switcherMatcher)
+        }
         val advancedFirstBlockTop = checkNotNull(scene.boundsOf(rendered("Courses"))).top
 
         // Maximizing Pretty view moves responsibility for the title/nav to the window top bar: nothing inside the white pane
@@ -391,17 +411,15 @@ class LayoutModesTest {
             "maximized Pretty view should drop redundant top contentPadding (rendered=$renderedFirstBlockTop, advanced=$advancedFirstBlockTop)",
         )
         assertFalse(scene.has(titleMatcher), "white composition header must not duplicate title when maximized")
-        val paneLightBounds = checkNotNull(scene.boundsOf(maximizeLight))
-        scene.hoverAt(paneLightBounds.center.x + 20f, paneLightBounds.center.y)
-        showTheAnimationsToTheEnd()
-        assertFalse(scene.has(withDescription(previousDesc)))
-        assertFalse(scene.has(withDescription(nextDesc)))
+        assertFalse(scene.has(switcherMatcher), "white composition header must not duplicate switcher when maximized")
 
-        // Exiting maximized Pretty view brings the note title back to the composition header
+        // Exiting maximized Pretty view brings the note title and switcher back to the composition header
         scene.clickOn(maximizeLight)
         scene.waitForTheScreenOf(LayoutMode.Advanced)
         showTheAnimationsToTheEnd()
-        app.waitUntil("title returns to composition header when unmaximized") { scene.has(titleMatcher) }
+        app.waitUntil("title and switcher return to composition header when unmaximized") {
+            scene.has(titleMatcher) && scene.has(switcherMatcher)
+        }
     }
 
     private val wideScene = 1400

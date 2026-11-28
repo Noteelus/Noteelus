@@ -76,6 +76,12 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.ChevronRight: ImageVector
 
 private var chevronRight: ImageVector? = null
 
+// Tabler's « chevron-down », for the note switcher dropdown in the pane header
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.ChevronDown: ImageVector
+    get() = chevronDown ?: tablerOutline("ChevronDown", "M6 9l6 6l6 -6").also { chevronDown = it }
+
+private var chevronDown: ImageVector? = null
+
 // Tabler's « fingerprint »: the lock screen's button that asks the system again
 val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Fingerprint: ImageVector
     get() = fingerprint ?: tablerOutline(

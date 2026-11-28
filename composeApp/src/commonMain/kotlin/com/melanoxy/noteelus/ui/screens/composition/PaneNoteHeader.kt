@@ -1,23 +1,23 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -55,10 +56,11 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronDown
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -76,15 +78,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.file_name_untitled
+import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.snackbar_field_empty
-import noteelus.composeapp.generated.resources.tab_bar_next_note
-import noteelus.composeapp.generated.resources.tab_bar_previous_note
+import org.jetbrains.compose.resources.stringResource
 
 /** True when a host desktop window title bar displays the note title & navigation while Pretty view is maximized. */
 val LocalWindowTitleBarHostsMaximizedNoteHeader = compositionLocalOf { false }
 
 /**
- * Shared state and actions for the current note's title, folder/container sibling navigation, and inline rename.
+ * Shared state and actions for the current note's title, folder/container sibling note list, and inline rename.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PaneNoteHeaderController(
@@ -95,16 +98,19 @@ class PaneNoteHeaderController(
 ) {
     private val noteEditorSession = noteRepository.noteEditorSession
 
-    val noteTitleStateFlow: StateFlow<String?> = noteEditorSession.editorStateFlow
+    val currentNoteIdStateFlow: StateFlow<Long?> = noteEditorSession.editorStateFlow
         .map { it.noteId }
         .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.WhileSubscribed(), null)
+
+    val noteTitleStateFlow: StateFlow<String?> = currentNoteIdStateFlow
         .flatMapLatest { noteId ->
             if (noteId == null) flowOf(null)
             else noteRepository.getNoteById(noteId).map { it?.title?.takeIf(String::isNotBlank) }
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
-    private val notesInCurrentPlaceStateFlow: StateFlow<List<NoteEntity>> =
+    val notesInCurrentPlaceStateFlow: StateFlow<List<NoteEntity>> =
         noteRepository.openNoteSiblingsFlow(
             userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode } ?: flowOf(SortMode.Manual),
         ).stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
@@ -114,15 +120,10 @@ class PaneNoteHeaderController(
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 
-    fun moveCurrentNoteBy(delta: Int) {
-        val notes = notesInCurrentPlaceStateFlow.value
-        if (notes.size <= 1) return
-        val currentId = noteEditorSession.openNoteId ?: return
-        val index = notes.indexOfFirst { it.id == currentId }
-        if (index == -1) return
-        val nextId = notes[(index + delta + notes.size) % notes.size].id
+    fun openNote(noteId: Long) {
+        if (noteEditorSession.openNoteId == noteId) return
         scope.launch {
-            noteEditorSession.openNote(nextId)
+            noteEditorSession.openNote(noteId)
         }
     }
 
@@ -140,22 +141,22 @@ class PaneNoteHeaderController(
 }
 
 /**
- * Renders hover sibling navigation chevrons (`<` / `>`) to the left of the current note's title,
- * with double-click inline rename.
+ * Renders the current note's title (with double-click inline rename) and a vertical chevron
+ * button on its right that opens a dropdown listing all available sibling notes.
  */
 @Composable
 fun RowScope.PaneNoteHeader(
     controller: PaneNoteHeaderController,
-    hoverSource: MutableInteractionSource? = null,
     onEditingTitleChange: (Boolean) -> Unit = {},
     leadingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val noteTitle by controller.noteTitleStateFlow.collectAsState()
+    val currentNoteId by controller.currentNoteIdStateFlow.collectAsState()
+    val notes by controller.notesInCurrentPlaceStateFlow.collectAsState()
     val canNavigateNotes by controller.canNavigateNotesStateFlow.collectAsState()
-    val effectiveHover = hoverSource ?: remember { MutableInteractionSource() }
-    val isHovered by effectiveHover.collectIsHoveredAsState()
 
     var isEditingTitle by remember { mutableStateOf(false) }
+    var isNotesMenuOpen by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(TextFieldValue("")) }
 
     fun setEditing(editing: Boolean) {
@@ -163,49 +164,22 @@ fun RowScope.PaneNoteHeader(
         onEditingTitleChange(editing)
     }
 
-    LaunchedEffect(noteTitle) {
+    LaunchedEffect(noteTitle, currentNoteId) {
         setEditing(false)
+        isNotesMenuOpen = false
+    }
+    LaunchedEffect(canNavigateNotes) {
+        if (!canNavigateNotes) isNotesMenuOpen = false
     }
     DisposableEffect(Unit) {
         onDispose { onEditingTitleChange(false) }
     }
 
     Row(
-        modifier = Modifier.weight(1f).fillMaxHeight().let {
-            if (hoverSource == null) it.hoverable(effectiveHover) else it
-        },
+        modifier = Modifier.weight(1f).fillMaxHeight(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingContent()
-
-        val showNavChevrons = noteTitle != null && !isEditingTitle && isHovered && canNavigateNotes
-        AnimatedVisibility(
-            visible = showNavChevrons,
-            enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
-            exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
-        ) {
-            Row(
-                modifier = Modifier.padding(start = SmallPadding),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.ChevronLeft,
-                    onClick = { controller.moveCurrentNoteBy(-1) },
-                    tooltip = Res.string.tab_bar_previous_note,
-                    size = SmallIconSize,
-                    iconSize = 14.dp,
-                    canFocus = false,
-                )
-                NoteeIconButton(
-                    icon = ActionbarIconPack.ChevronRight,
-                    onClick = { controller.moveCurrentNoteBy(1) },
-                    tooltip = Res.string.tab_bar_next_note,
-                    size = SmallIconSize,
-                    iconSize = 14.dp,
-                    canFocus = false,
-                )
-            }
-        }
 
         noteTitle?.let { title ->
             if (isEditingTitle) {
@@ -274,16 +248,60 @@ fun RowScope.PaneNoteHeader(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onDoubleClick = {
+                                isNotesMenuOpen = false
                                 draft = TextFieldValue(title, TextRange(0, title.length))
                                 setEditing(true)
                             },
                             onClick = {},
                         )
                         .padding(
-                            start = if (showNavChevrons) SmallPadding else MediumPadding,
-                            end = MediumPadding,
+                            start = MediumPadding,
+                            end = if (canNavigateNotes) 2.dp else MediumPadding,
                         ),
                 )
+
+                if (canNavigateNotes) {
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (isNotesMenuOpen) 180f else 0f,
+                        animationSpec = tween(150),
+                        label = "paneNoteHeaderChevronRotation",
+                    )
+                    val switchNoteLabel = stringResource(Res.string.pane_header_switch_note)
+                    val untitledLabel = stringResource(Res.string.file_name_untitled)
+
+                    Box(modifier = Modifier.padding(end = SmallPadding)) {
+                        NoteeIconButtonBox(
+                            onClick = { isNotesMenuOpen = !isNotesMenuOpen },
+                            modifier = Modifier.semantics { testTag = "pretty_top_bar_note_switcher" },
+                            size = SmallIconSize,
+                            label = switchNoteLabel,
+                            tooltip = Res.string.pane_header_switch_note,
+                            isSelected = isNotesMenuOpen,
+                            canFocus = false,
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.ChevronDown,
+                                contentDescription = null,
+                                tint = Notee.colors.icon.copy(alpha = 0.55f),
+                                modifier = Modifier.size(14.dp).rotate(chevronRotation),
+                            )
+                        }
+
+                        NoteeMenu(
+                            expanded = isNotesMenuOpen,
+                            onDismissRequest = { isNotesMenuOpen = false },
+                            entries = notes.map { note ->
+                                val isCurrent = note.id == currentNoteId
+                                NoteeMenuEntry.Action(
+                                    label = note.title.ifBlank { untitledLabel },
+                                    icon = if (isCurrent) Icons.Filled.Check else null,
+                                    iconTint = if (isCurrent) Notee.colors.accent else null,
+                                    onClick = { controller.openNote(note.id) },
+                                )
+                            },
+                        )
+                    }
+                }
             }
         }
     }
