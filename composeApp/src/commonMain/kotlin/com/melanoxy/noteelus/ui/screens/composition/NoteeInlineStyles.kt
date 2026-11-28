@@ -201,8 +201,10 @@ internal fun NoteeInlineText(
             if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
             val at = if (latestShown.isEmpty()) 0 else layout?.getOffsetForPosition(up.position) ?: return@awaitEachGesture
             if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) return@awaitEachGesture
-            paneSelection?.clear()
-            latestOnTapAt?.invoke(at)
+            if (latestOnTapAt != null) {
+                paneSelection?.clear()
+                latestOnTapAt?.invoke(at)
+            }
         }
     }
 

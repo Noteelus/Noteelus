@@ -83,6 +83,20 @@ import androidx.compose.runtime.staticCompositionLocalOf
 // shows, its links working; a tap puts a caret where it fell, and the same text, in the same place
 // and the same look, becomes a field. What is typed is written into the note as it goes, and the
 // field shows what the note then shows. A paragraph in lot 6e; a title, an item or a quote in 6f
+internal class NoteeShownTextController {
+    internal val isEditingState = mutableStateOf(false)
+    val isEditing: Boolean get() = isEditingState.value
+
+    internal var startEditingAtWindowOffset: ((Offset?) -> Unit)? = null
+    internal var hasLinkAtWindowOffset: ((Offset) -> Boolean)? = null
+
+    fun startEditingAt(windowOffset: Offset? = null) {
+        startEditingAtWindowOffset?.invoke(windowOffset)
+    }
+
+    fun hasLinkAt(windowOffset: Offset): Boolean = hasLinkAtWindowOffset?.invoke(windowOffset) == true
+}
+
 @Composable
 internal fun NoteeShownTextField(
     text: AnnotatedString,
@@ -106,12 +120,21 @@ internal fun NoteeShownTextField(
     // out; for an item of a list, the item's rank, told only whether it is typed in
     paneRows: PaneRows? = null,
     paneRow: Int = 0,
+    activateOnSingleTap: Boolean = true,
+    controller: NoteeShownTextController? = null,
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.blockNow(), editing) }
     // A text drawn with the focus asked for it, as the paragraph Enter opened in place of the item
     // that goes in the same frame, is a field at once: it takes the focus in that frame, and no key
     // typed after it finds no text to go to
-    var isEditing by remember { mutableStateOf(startsFocused || editing.focus != null) }
+    val editingState = controller?.isEditingState ?: remember { mutableStateOf(startsFocused || editing.focus != null) }
+    if (controller != null && (startsFocused || editing.focus != null)) {
+        remember(controller) {
+            editingState.value = true
+            true
+        }
+    }
+    var isEditing by editingState
     // A long press on a text typed in selects its words, and moves no line
     SideEffect { paneRows?.setEditing(paneRow, isEditing) }
     val laysOutRows = paneRows?.takeIf { !it.isList }
@@ -256,6 +279,42 @@ internal fun NoteeShownTextField(
         { editor.editing.onKey?.invoke(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote) == true }
     }
 
+    if (controller != null) {
+        val latestText by rememberUpdatedState(text)
+        val latestEditing by rememberUpdatedState(editing)
+        val latestPlaceholder by rememberUpdatedState(placeholder)
+        SideEffect {
+            controller.startEditingAtWindowOffset = { windowPos ->
+                val rest = editor.restText(latestText, latestEditing)
+                val showsPlaceholder = rest.isBlank() && latestPlaceholder != null
+                val targetAt = if (showsPlaceholder) {
+                    rest.length
+                } else if (windowPos != null) {
+                    val placed = linkMenu.coordinates?.takeIf { it.isAttached }
+                    val laidOut = linkMenu.layout?.takeIf { it.layoutInput.text.text == rest.text }
+                    if (placed != null && laidOut != null) {
+                        laidOut.getOffsetForPosition(placed.windowToLocal(windowPos)).coerceIn(0, rest.length)
+                    } else {
+                        rest.length
+                    }
+                } else {
+                    rest.length
+                }
+                editor.startAt(targetAt)
+                pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+                isEditing = true
+                carets?.tapped(editor)
+            }
+            controller.hasLinkAtWindowOffset = { windowPos -> linkMenu.hasInteractiveAt(windowPos) }
+        }
+        DisposableEffect(controller) {
+            onDispose {
+                controller.startEditingAtWindowOffset = null
+                controller.hasLinkAtWindowOffset = null
+            }
+        }
+    }
+
     if (!isEditing) {
         val rest = editor.restText(text, editing)
         if (rest.isEmpty() && showsNothingWhenEmpty) return
@@ -266,7 +325,7 @@ internal fun NoteeShownTextField(
             modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey, joinAbove); laysOutRows?.placed(it) },
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
-            onTapAt = { at ->
+            onTapAt = if (!activateOnSingleTap) null else { at ->
                 val targetAt = if (showsPlaceholder) rest.length else at
                 editor.startAt(targetAt)
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
@@ -623,6 +682,22 @@ private class LinkMenuTarget {
             .firstOrNull { it.item is LinkAnnotation.Url && laidOut.getPathForRange(it.start, it.end).getBounds().contains(local) }
             ?: return null
         return TextRange(link.start, link.end)
+    }
+
+    fun hasInteractiveAt(at: Offset): Boolean {
+        if (text.isEmpty()) return false
+        val placed = coordinates?.takeIf { it.isAttached } ?: return false
+        val laidOut = layout?.takeIf { it.layoutInput.text.text == text.text } ?: return false
+        val local = placed.windowToLocal(at)
+        if (local.x < 0 || local.y < 0 || local.x > placed.size.width || local.y > placed.size.height) return false
+        val offset = laidOut.getOffsetForPosition(local)
+        val from = maxOf(0, offset - 1)
+        val to = offset + 1
+        return text.getLinkAnnotations(from, to).any {
+            laidOut.getPathForRange(it.start, it.end).getBounds().contains(local)
+        } || text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, from, to).any {
+            laidOut.getPathForRange(it.start, it.end).getBounds().contains(local)
+        }
     }
 }
 
