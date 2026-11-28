@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.tab_bar_next_note
 import noteelus.composeapp.generated.resources.tab_bar_previous_note
 import org.jetbrains.compose.resources.getString
@@ -238,18 +239,22 @@ class DesktopWindowTest {
 
     @Test
     fun theMacTitleBarHostsMaximizedNoteTitleNavAndRename() = runBlocking {
-        val (_, notes) = app.folder("Dossier", "Alpha" to "un", "Bravo" to "deux")
+        val (_, notes) = app.folder("Dossier", "Alpha" to "un", "Bravo" to "deux", "Charlie" to "trois")
         app.noteRepository.noteEditorSession.openNote(notes[0].id)
         app.settle()
 
         var locked by mutableStateOf(false)
         val previousDesc = getString(Res.string.tab_bar_previous_note)
         val nextDesc = getString(Res.string.tab_bar_next_note)
+        val switcherDesc = getString(Res.string.pane_header_switch_note)
         val titleMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
         }
         val titleFieldMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title_field"
+        }
+        val switcherMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
         }
         val descMatcher: (String) -> (SemanticsNode) -> Boolean = { desc ->
             { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true }
@@ -272,48 +277,57 @@ class DesktopWindowTest {
                 )
             }
         }.use { screen ->
-            app.waitUntil("title shows in MacTitleBar") { screen.boundsOf(titleMatcher) != null }
+            app.waitUntil("title and switcher show in MacTitleBar") {
+                screen.boundsOf(titleMatcher) != null && screen.boundsOf(switcherMatcher) != null
+            }
             val titleBounds = checkNotNull(screen.boundsOf(titleMatcher))
-            // Placed to the right of the 76.dp traffic-light spacer
+            val switcherBounds = checkNotNull(screen.boundsOf(switcherMatcher))
+            // Placed to the right of the 76.dp traffic-light spacer, with the vertical chevron switcher on the title's right
             assertTrue(titleBounds.left >= 76f, "expected title past traffic lights spacer, left=${titleBounds.left}")
+            assertTrue(
+                switcherBounds.left >= titleBounds.right - 1f,
+                "expected MacTitleBar note switcher to the right of title (switcherLeft=${switcherBounds.left}, titleRight=${titleBounds.right})",
+            )
+            assertTrue(screen.boundsOf(descMatcher(switcherDesc)) != null)
             assertNull(screen.boundsOf(descMatcher(previousDesc)))
             assertNull(screen.boundsOf(descMatcher(nextDesc)))
 
-            // Hover reveals sibling nav arrows to the left of the title and switches notes without shifting chevrons
+            // Hovering does not show left < or > arrows
             screen.hoverAt(titleBounds.center.x, titleBounds.center.y)
-            app.waitUntil("nav arrows appear on hover") {
-                screen.boundsOf(descMatcher(previousDesc)) != null && screen.boundsOf(descMatcher(nextDesc)) != null
+            app.settle()
+            screen.clockMillis += 5_000
+            app.settle()
+            assertNull(screen.boundsOf(descMatcher(previousDesc)))
+            assertNull(screen.boundsOf(descMatcher(nextDesc)))
+
+            // Clicking the switcher opens a list of all sibling notes and jumps directly to Charlie
+            screen.clickOn(switcherMatcher)
+            app.waitUntil("MacTitleBar switcher lists all sibling notes") {
+                screen.popupTexts.map { it.first }.containsAll(listOf("Alpha", "Bravo", "Charlie"))
+            }
+            val charlieEntry = screen.popupTexts.first { it.first == "Charlie" }.second.center
+            screen.clickAt(charlieEntry.x, charlieEntry.y)
+            app.waitUntil("switched to third note via MacTitleBar") {
+                app.noteRepository.noteEditorSession.editorStateFlow.value.noteId == notes[2].id &&
+                    screen.boundsOf {
+                        titleMatcher(it) && it.config.getOrNull(SemanticsProperties.Text) == listOf(AnnotatedString("Charlie"))
+                    } != null
             }
             app.settle()
             screen.clockMillis += 5_000
             app.settle()
-            val prevBoundsAlpha = checkNotNull(screen.boundsOf(descMatcher(previousDesc)))
-            val nextBoundsAlpha = checkNotNull(screen.boundsOf(descMatcher(nextDesc)))
-            val hoveredTitleBounds = checkNotNull(screen.boundsOf(titleMatcher))
-            assertTrue(prevBoundsAlpha.left >= 76f, "expected chevrons past traffic lights spacer, left=${prevBoundsAlpha.left}")
-            assertTrue(
-                nextBoundsAlpha.right <= hoveredTitleBounds.left + 1f,
-                "expected MacTitleBar nav chevrons to the left of title (nextRight=${nextBoundsAlpha.right}, titleLeft=${hoveredTitleBounds.left})",
-            )
-
-            screen.clickOn(descMatcher(nextDesc))
-            app.waitUntil("switched to second note via MacTitleBar") {
-                app.noteRepository.noteEditorSession.editorStateFlow.value.noteId == notes[1].id &&
-                    screen.boundsOf {
-                        titleMatcher(it) && it.config.getOrNull(SemanticsProperties.Text) == listOf(AnnotatedString("Bravo"))
-                    } != null
-            }
+            app.waitUntil("MacTitleBar switcher popup closes") { screen.popupCount == 0 }
 
             // Double-click inline rename in MacTitleBar
-            val bravoBounds = checkNotNull(screen.boundsOf(titleMatcher))
-            screen.clickAt(bravoBounds.center.x, bravoBounds.center.y)
+            val charlieBounds = checkNotNull(screen.boundsOf(titleMatcher))
+            screen.clickAt(charlieBounds.center.x, charlieBounds.center.y)
             Thread.sleep(80)
-            screen.clickAt(bravoBounds.center.x, bravoBounds.center.y)
+            screen.clickAt(charlieBounds.center.x, charlieBounds.center.y)
             app.waitUntil("inline rename field opens in MacTitleBar") { screen.boundsOf(titleFieldMatcher) != null }
             screen.typeText("Modifiée")
             screen.pressKey(Key.Enter)
             app.waitUntil("renamed note persists from MacTitleBar") {
-                app.noteRepository.getNoteById(notes[1].id).first()?.title == "Modifiée" &&
+                app.noteRepository.getNoteById(notes[2].id).first()?.title == "Modifiée" &&
                     screen.boundsOf {
                         titleMatcher(it) && it.config.getOrNull(SemanticsProperties.Text) == listOf(AnnotatedString("Modifiée"))
                     } != null
@@ -321,7 +335,40 @@ class DesktopWindowTest {
 
             // Locked state hides leftContent completely
             app.ui { locked = true }
-            app.waitUntil("MacTitleBar hides note header when locked") { screen.boundsOf(titleMatcher) == null }
+            app.waitUntil("MacTitleBar hides note header when locked") {
+                screen.boundsOf(titleMatcher) == null && screen.boundsOf(switcherMatcher) == null
+            }
+        }
+    }
+
+    @Test
+    fun thePaneNoteHeaderHidesSwitcherWhenOnlyOneNoteExists() = runBlocking {
+        val (_, notes) = app.folder("Seule", "Unique" to "texte")
+        app.noteRepository.noteEditorSession.openNote(notes[0].id)
+        app.settle()
+
+        val titleMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
+        }
+        val switcherMatcher = { node: SemanticsNode ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
+        }
+
+        TestScene(600, 120) {
+            NoteeTheme {
+                val scope = rememberCoroutineScope()
+                val controller = remember {
+                    PaneNoteHeaderController(app.noteRepository, app.userPreferencesRepository, app.noteeManager, scope)
+                }
+                MacTitleBar(
+                    isAlwaysOnTop = false,
+                    onTogglePin = {},
+                    leftContent = { PaneNoteHeader(controller) },
+                )
+            }
+        }.use { screen ->
+            app.waitUntil("single note title shows") { screen.boundsOf(titleMatcher) != null }
+            assertNull(screen.boundsOf(switcherMatcher), "switcher should stay hidden for a single-note folder")
         }
     }
 

@@ -744,6 +744,7 @@
 <!-- TAB BAR: PREVIOUS AND NEXT NOTE -->
     <string name="tab_bar_previous_note">Note précédente</string>
     <string name="tab_bar_next_note">Note suivante</string>
+    <string name="pane_header_switch_note">Changer de note</string>
 
 <!-- TAB BAR: A TAB'S MENU -->
     <string name="tab_menu_add_favourite">Ajouter aux favoris</string>
