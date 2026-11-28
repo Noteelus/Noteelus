@@ -60,10 +60,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_details_close
 import noteelus.composeapp.generated.resources.composition_details_open
@@ -72,6 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 
 // How deep a section is in other sections: a section inside another is drawn a little quieter
 private val LocalDetailsDepth = compositionLocalOf { 0 }
+private const val DetailsDoubleClickMaxMillis = 300L
 
 // A :::details section: a row with its title and an arrow, which a click opens or closes and a
 // double click on its title edits, then what it holds while it is open. A section with no title is
@@ -145,67 +142,62 @@ fun NoteeDetails(
                         }
                         .pointerInput(titleController, caretRightEdgePx) {
                             val doubleTapSlop = maxOf(viewConfiguration.touchSlop, 12.dp.toPx())
-                            coroutineScope {
-                                var pendingToggle: Job? = null
-                                var lastTapUptime = 0L
-                                var lastTapPos = Offset.Unspecified
-                                awaitEachGesture {
-                                    val down = awaitFirstDown()
-                                    val isSecondaryOrTertiary = currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed
-                                    val isMouseShift = down.type == PointerType.Mouse && currentEvent.keyboardModifiers.isShiftPressed
-                                    pendingToggle?.cancel()
-                                    pendingToggle = null
-                                    if (isSecondaryOrTertiary || isMouseShift) {
-                                        lastTapPos = Offset.Unspecified
-                                        return@awaitEachGesture
-                                    }
-                                    val isOnCaret = down.position.x < caretRightEdgePx
-                                    val up = waitForUpOrCancellation()
-                                    if (up == null) {
-                                        lastTapPos = Offset.Unspecified
-                                        return@awaitEachGesture
-                                    }
-                                    val isDragging = paneSelection?.isDraggingSelection == true
-                                    val isLongPress = up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
-                                    val movedPastSlop = (up.position - down.position).getDistance() >= viewConfiguration.touchSlop
-                                    if (isDragging || isLongPress || movedPastSlop) {
-                                        lastTapPos = Offset.Unspecified
-                                        return@awaitEachGesture
-                                    }
-                                    if (latestIsEditingTitle) {
-                                        lastTapPos = Offset.Unspecified
-                                        if (isOnCaret) {
-                                            focusManager.clearFocus()
-                                            latestOnOpenChange(!latestIsOpen)
-                                        }
-                                        return@awaitEachGesture
-                                    }
+                            val doubleClickWindow = minOf(viewConfiguration.doubleTapTimeoutMillis, DetailsDoubleClickMaxMillis)
+                            var lastTapUptime = 0L
+                            var lastTapPos = Offset.Unspecified
+                            var openBeforeLastTap = false
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                val isSecondaryOrTertiary = currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed
+                                val isMouseShift = down.type == PointerType.Mouse && currentEvent.keyboardModifiers.isShiftPressed
+                                if (isSecondaryOrTertiary || isMouseShift) {
+                                    lastTapPos = Offset.Unspecified
+                                    return@awaitEachGesture
+                                }
+                                val isOnCaret = down.position.x < caretRightEdgePx
+                                val up = waitForUpOrCancellation()
+                                if (up == null) {
+                                    lastTapPos = Offset.Unspecified
+                                    return@awaitEachGesture
+                                }
+                                val isDragging = paneSelection?.isDraggingSelection == true
+                                val isLongPress = up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
+                                val movedPastSlop = (up.position - down.position).getDistance() >= viewConfiguration.touchSlop
+                                if (isDragging || isLongPress || movedPastSlop) {
+                                    lastTapPos = Offset.Unspecified
+                                    return@awaitEachGesture
+                                }
+                                if (latestIsEditingTitle) {
+                                    lastTapPos = Offset.Unspecified
                                     if (isOnCaret) {
-                                        lastTapPos = Offset.Unspecified
+                                        focusManager.clearFocus()
                                         latestOnOpenChange(!latestIsOpen)
-                                        return@awaitEachGesture
                                     }
-                                    val windowPos = headerCoords?.takeIf { it.isAttached }?.localToWindow(up.position)
-                                    if (windowPos != null && titleController.hasLinkAt(windowPos)) {
-                                        lastTapPos = Offset.Unspecified
-                                        return@awaitEachGesture
-                                    }
-                                    val isDouble = lastTapPos != Offset.Unspecified &&
-                                        (up.position - lastTapPos).getDistance() < doubleTapSlop &&
-                                        up.uptimeMillis - lastTapUptime < viewConfiguration.doubleTapTimeoutMillis
-                                    if (isDouble) {
-                                        lastTapPos = Offset.Unspecified
-                                        paneSelection?.clear()
-                                        titleController.startEditingAt(windowPos)
-                                    } else {
-                                        lastTapUptime = up.uptimeMillis
-                                        lastTapPos = up.position
-                                        pendingToggle = launch {
-                                            delay(viewConfiguration.doubleTapTimeoutMillis)
-                                            lastTapPos = Offset.Unspecified
-                                            if (!latestIsEditingTitle) latestOnOpenChange(!latestIsOpen)
-                                        }
-                                    }
+                                    return@awaitEachGesture
+                                }
+                                if (isOnCaret) {
+                                    lastTapPos = Offset.Unspecified
+                                    latestOnOpenChange(!latestIsOpen)
+                                    return@awaitEachGesture
+                                }
+                                val windowPos = headerCoords?.takeIf { it.isAttached }?.localToWindow(up.position)
+                                if (windowPos != null && titleController.hasLinkAt(windowPos)) {
+                                    lastTapPos = Offset.Unspecified
+                                    return@awaitEachGesture
+                                }
+                                val isDouble = lastTapPos != Offset.Unspecified &&
+                                    (up.position - lastTapPos).getDistance() < doubleTapSlop &&
+                                    up.uptimeMillis - lastTapUptime < doubleClickWindow
+                                if (isDouble) {
+                                    lastTapPos = Offset.Unspecified
+                                    latestOnOpenChange(openBeforeLastTap)
+                                    paneSelection?.clear()
+                                    titleController.startEditingAt(windowPos)
+                                } else {
+                                    lastTapUptime = up.uptimeMillis
+                                    lastTapPos = up.position
+                                    openBeforeLastTap = latestIsOpen
+                                    latestOnOpenChange(!latestIsOpen)
                                 }
                             }
                         }

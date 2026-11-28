@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -496,10 +498,12 @@ class PaneTextsTest {
         scene.clickAt(titleBounds.center.x, titleBounds.center.y)
         app.waitUntil("section opens on single click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
         assertNull(field)
+        Thread.sleep(350)
         scene.clickAt(titleBounds.center.x, titleBounds.center.y)
         app.waitUntil("section closes on single click") { scene.renderFrame(); scene.texts.none { it.first == "x" } }
         assertNull(field)
 
+        Thread.sleep(350)
         doubleClickAtTheEndOf("Titre")
         // A double click on its title types in it and leaves it closed
         assertTrue(scene.texts.none { it.first == "x" })
@@ -523,9 +527,11 @@ class PaneTextsTest {
         scene.clickAt(placeholderBounds.center.x, placeholderBounds.center.y)
         app.waitUntil("section opens on placeholder single click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
         assertNull(field)
+        Thread.sleep(350)
         scene.clickAt(placeholderBounds.center.x, placeholderBounds.center.y)
         app.waitUntil("section closes on placeholder single click") { scene.renderFrame(); scene.texts.none { it.first == "x" } }
 
+        Thread.sleep(350)
         doubleClickAtTheEndOfPlaceholder(placeholder)
         scene.typeText("Plus")
         app.waitForEditorText(":::details[Plus]\nx\n:::")
@@ -543,6 +549,7 @@ class PaneTextsTest {
         assertNull(field)
 
         // Double click on the title while open enters editing and keeps the section open
+        Thread.sleep(350)
         doubleClickAtTheEndOf("Titre")
         assertTrue(scene.texts.any { it.first == "x" })
 
@@ -554,6 +561,34 @@ class PaneTextsTest {
         scene.clickAt(caretX, titleBounds.center.y)
         app.waitUntil("section re-opens on caret click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
         assertNull(field)
+    }
+
+    @Test
+    fun aDetailsTitleBarOpensWithoutWaitingForDoubleClickTimeout() = runBlocking {
+        openNote(":::details[Titre]\nx\n:::")
+        val fastScene = TestScene {
+            val platform = LocalViewConfiguration.current
+            CompositionLocalProvider(
+                LocalUriHandler provides platformUriHandler,
+                LocalViewConfiguration provides object : ViewConfiguration by platform {
+                    override val doubleTapTimeoutMillis: Long get() = 60_000L
+                },
+            ) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }
+        fastScene.use {
+            app.waitUntil("'Titre' is drawn") { fastScene.renderFrame(); fastScene.texts.any { it.first == "Titre" } }
+            val titleBounds = fastScene.texts.first { it.first == "Titre" }.second
+            fastScene.clickAt(titleBounds.center.x, titleBounds.center.y)
+            app.waitUntil("section opens immediately without waiting for doubleTapTimeoutMillis") {
+                fastScene.renderFrame()
+                fastScene.texts.any { it.first == "x" }
+            }
+            assertNull(fastScene.focusedFieldText)
+        }
     }
 
     @Test
