@@ -76,6 +76,15 @@ class PaneTextsTest {
         app.waitUntil("the caret is at the end of '$shown'") { scene.focusedFieldSelection == TextRange(shown.length) }
     }
 
+    // A double click just after the end of the last line of the text that shows this
+    private suspend fun doubleClickAtTheEndOf(shown: String) {
+        app.waitUntil("'$shown' is drawn") { scene.texts.any { it.first == shown } }
+        val bounds = scene.texts.first { it.first == shown }.second
+        scene.doubleClickAt(bounds.right - 2, bounds.bottom - 4)
+        waitForField(shown)
+        app.waitUntil("the caret is at the end of '$shown'") { scene.focusedFieldSelection == TextRange(shown.length) }
+    }
+
     // The empty paragraph a key opened has the focus, and no other text is typed in
     private suspend fun waitForTheNewParagraph() {
         app.waitUntil("the new paragraph has the focus") {
@@ -430,6 +439,13 @@ class PaneTextsTest {
         waitForField("")
     }
 
+    private suspend fun doubleClickAtTheEndOfPlaceholder(shown: String) {
+        app.waitUntil("'$shown' is drawn") { scene.texts.any { it.first == shown } }
+        val bounds = scene.texts.first { it.first == shown }.second
+        scene.doubleClickAt(bounds.right - 2, bounds.center.y)
+        waitForField("")
+    }
+
     @Test
     fun enterInACalloutsTitleOpensItsFirstLine() = runBlocking {
         openNote("> [!tip] Sacs")
@@ -474,8 +490,18 @@ class PaneTextsTest {
     @Test
     fun aSectionsTitleIsTypedInWithItsBracketEscaped() = runBlocking {
         openNote(":::details[Titre]\nx\n:::")
-        clickAtTheEndOf("Titre")
-        // A tap on its title types in it and leaves it closed
+        app.waitUntil("'Titre' is drawn") { scene.texts.any { it.first == "Titre" } }
+        val titleBounds = scene.texts.first { it.first == "Titre" }.second
+        // A single click on the title opens/closes the section without opening title editing
+        scene.clickAt(titleBounds.center.x, titleBounds.center.y)
+        app.waitUntil("section opens on single click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
+        assertNull(field)
+        scene.clickAt(titleBounds.center.x, titleBounds.center.y)
+        app.waitUntil("section closes on single click") { scene.renderFrame(); scene.texts.none { it.first == "x" } }
+        assertNull(field)
+
+        doubleClickAtTheEndOf("Titre")
+        // A double click on its title types in it and leaves it closed
         assertTrue(scene.texts.none { it.first == "x" })
         scene.typeText("]")
         app.waitForEditorText(":::details[Titre\\]]\nx\n:::")
@@ -491,10 +517,43 @@ class PaneTextsTest {
     @Test
     fun aSectionWithoutATitleGetsOneInBrackets() = runBlocking {
         openNote(":::details\nx\n:::")
-        clickAtTheEndOfPlaceholder(getString(Res.string.composition_details_title))
+        val placeholder = getString(Res.string.composition_details_title)
+        app.waitUntil("'$placeholder' is drawn") { scene.texts.any { it.first == placeholder } }
+        val placeholderBounds = scene.texts.first { it.first == placeholder }.second
+        scene.clickAt(placeholderBounds.center.x, placeholderBounds.center.y)
+        app.waitUntil("section opens on placeholder single click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
+        assertNull(field)
+        scene.clickAt(placeholderBounds.center.x, placeholderBounds.center.y)
+        app.waitUntil("section closes on placeholder single click") { scene.renderFrame(); scene.texts.none { it.first == "x" } }
+
+        doubleClickAtTheEndOfPlaceholder(placeholder)
         scene.typeText("Plus")
         app.waitForEditorText(":::details[Plus]\nx\n:::")
         undo(":::details\nx\n:::")
+    }
+
+    @Test
+    fun clickingTitleBarTogglesAndDoubleClickEditsOpenOrEmptyBarWithoutToggling() = runBlocking {
+        openNote(":::details[Titre]\nx\n:::")
+        app.waitUntil("'Titre' is drawn") { scene.texts.any { it.first == "Titre" } }
+        val titleBounds = scene.texts.first { it.first == "Titre" }.second
+        // Single click on empty space of the title bar to the right of the title opens the section
+        scene.clickAt(titleBounds.right + 40f, titleBounds.center.y)
+        app.waitUntil("section opens on empty title bar click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
+        assertNull(field)
+
+        // Double click on the title while open enters editing and keeps the section open
+        doubleClickAtTheEndOf("Titre")
+        assertTrue(scene.texts.any { it.first == "x" })
+
+        // Single click on the caret icon to the left of the title closes and re-opens without editing
+        val caretX = (titleBounds.left - 14f).coerceAtLeast(4f)
+        scene.clickAt(caretX, titleBounds.center.y)
+        app.waitUntil("section closes on caret click") { scene.renderFrame(); scene.texts.none { it.first == "x" } }
+        assertNull(field)
+        scene.clickAt(caretX, titleBounds.center.y)
+        app.waitUntil("section re-opens on caret click") { scene.renderFrame(); scene.texts.any { it.first == "x" } }
+        assertNull(field)
     }
 
     @Test
