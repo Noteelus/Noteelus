@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -249,5 +250,53 @@ class NotesScreenTest {
         app.settle()
 
         assertEquals("alpha text", app.editorText)
+    }
+
+    @Test
+    fun editingInFullScreenAndLeavingMovesEditorToEditedLine() = runBlocking {
+        val text = (1..120).joinToString("\n\n") { "Paragraphe $it" }
+        val (folder, notes) = app.folder("Folder", "Long" to text)
+        val screen = launch()
+        app.ui { app.clickNote(folder, notes[0]) }
+        screen.waitForBothPanes()
+        app.waitUntil("the note is in the editor") { screen.showsEditorWith(text) }
+        showTheAnimationsToTheEnd()
+
+        clickFullScreenButton()
+        app.waitUntil("the rendered pane is alone") { !screen.showsEditorWith(text) }
+        showTheAnimationsToTheEnd()
+
+        val paneScroller: (SemanticsNode) -> Boolean = {
+            it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                it.config.getOrNull(SemanticsActions.ScrollBy) != null
+        }
+        repeat(20) {
+            if (screen.showsRendered("Paragraphe 90")) return@repeat
+            screen.scrollBy(paneScroller, 500f)
+            showTheAnimationsToTheEnd()
+        }
+        val target = screen.fullBoundsOf {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { s -> s.text == "Paragraphe 90" } == true
+        }!!
+        screen.clickAt(target.right - 2f, target.center.y)
+        app.waitUntil("paragraph 90 has focus") { screen.focusedFieldText == "Paragraphe 90" }
+        screen.typeText(" edite")
+        app.waitUntil("edit is in note") { "Paragraphe 90 edite" in app.editorText }
+
+        screen.pressKey(Key.Escape)
+        screen.waitForBothPanes()
+        showTheAnimationsToTheEnd()
+
+        val editedStart = app.editorText.indexOf("Paragraphe 90 edite")
+        val editedEnd = editedStart + "Paragraphe 90 edite".length
+        assertTrue(app.cursor in editedStart..editedEnd, "expected cursor in $editedStart..$editedEnd, was ${app.cursor}")
+        val editorNode: (SemanticsNode) -> Boolean = {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text == app.editorText
+        }
+        val editorBounds = screen.boundsOf(editorNode)!!
+        val line90 = screen.boundsOf {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { s -> s.text == " 179" } == true
+        }
+        assertTrue(line90 != null && line90.top >= editorBounds.top - 5f && line90.bottom <= editorBounds.bottom + 5f, "line 179 at $line90, editor at $editorBounds")
     }
 }

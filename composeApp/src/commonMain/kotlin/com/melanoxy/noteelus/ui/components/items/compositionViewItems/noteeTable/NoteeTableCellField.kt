@@ -68,6 +68,8 @@ internal fun NoteeTableCellField(
     // Shift and an arrow, by its rows and its columns, at the edge of the text: the table grows its
     // selection of cells from this one, and says whether it did
     onExtend: (rows: Int, columns: Int) -> Boolean = { _, _ -> false },
+    cellRow: Int = -2,
+    cellColumn: Int = 0,
 ) {
     // What the cell shows while it has the focus, ahead of the parse. Null after an undo: it shows the
     // note's text, as it comes back from the parse
@@ -128,7 +130,8 @@ internal fun NoteeTableCellField(
             override val bufferId get() = latestToolbar?.bufferId ?: -1L
             override fun format(function: (TextAndSelection) -> TextAndSelection) = formatCell(function)
             override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) { latestToolbar?.insertAfter?.invoke(function) }
-            override fun searchStartOffset(): Int? = latestToolbar?.startOffset?.invoke()
+            override fun searchStartOffset(): Int? =
+                latestToolbar?.cellStartOffset?.invoke(cellRow, cellColumn) ?: latestToolbar?.startOffset?.invoke()
         }
     }
 

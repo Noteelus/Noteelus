@@ -108,6 +108,12 @@ fun EditorScreen(
 
     val textScrollState = rememberKeptScrollState("editor")
     if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
+    LaunchedEffect(editorUiState, scrollSync) {
+        val target = editorUiState.onSyncCursorFromPaneEdit?.invoke()
+        if (target != null) {
+            scrollSync?.openEditorAtOffset(target.first, target.second)
+        }
+    }
 
     Column(
         modifier = Modifier

@@ -271,6 +271,10 @@ internal class NoteeShownTextEditor(
             val block = expected ?: return null
             return editing.toolbar?.sourceOffsetOf?.invoke(block, committed.selection.min) ?: block.start
         }
+        override fun flushAndOffset(): Int? {
+            onFocusLost()
+            return searchStartOffset()
+        }
     }
 
     // ---- THE LINK FIELD ----

@@ -579,6 +579,7 @@ internal fun NoteeShownTextField(
     DisposableEffect(Unit) {
         onDispose {
             if (paneSelection != null && textKey.isNotEmpty()) paneSelection.setFocusedAnchorProvider(textKey, null)
+            editor.onFocusLost()
             editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
         }
     }

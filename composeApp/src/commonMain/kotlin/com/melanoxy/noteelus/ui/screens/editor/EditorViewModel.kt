@@ -665,6 +665,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         acceptsFiles = ::acceptsFiles,
         onDropFiles = ::dropFiles,
         onPasteFiles = ::pasteFromClipboard,
+        onSyncCursorFromPaneEdit = noteEditorSession::syncEditorCursorToPaneEdit,
         ).also { uiState ->
             noteEditorSession.searchBarEditorUiState = uiState.searchBarEditorUiState
             viewModelScope.launch {
@@ -1197,6 +1198,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // A choice of the list writes as a step of its own: Annuler takes it back to what was typed
     private fun onSuggestionTaken(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+        noteEditorSession.clearPaneEdit()
         noteEditorSession.edit(bufferId, EditKind.Step, change = change)
     }
 
@@ -1204,7 +1206,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         bufferId: Long,
         editorTextFieldValue: TextFieldValue,
     ) {
-
+        noteEditorSession.clearPaneEdit()
         noteEditorSession.edit(bufferId, EditKind.EditorKeys) { editorTextFieldValue }
         followAMatchTheUserSelects(bufferId)
 

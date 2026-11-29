@@ -43,6 +43,7 @@ data class EditorUiState(
     val onDropFiles: (List<PlatformFile>, FileDropPlace) -> Unit = { _, _ -> },
     // Cmd+V or Ctrl+V with files or a picture copied: true when it took them, and the field pastes nothing
     val onPasteFiles: () -> Boolean = { false },
+    val onSyncCursorFromPaneEdit: (() -> Pair<Long, Int>?)? = null,
 )
 
 // Where files dropped go: a line boundary at offset, in this text of this note. Once their copies

@@ -546,6 +546,8 @@ class CompositionViewModel(
         }
     }
 
+    fun clearPaneEdit() = noteEditorSession.clearPaneEdit()
+
     private val noteHeaderController: PaneNoteHeaderController by lazy {
         getKoin().getOrNull() ?: PaneNoteHeaderController(noteRepository, userPreferencesRepository, noteeManager, viewModelScope)
     }
@@ -859,6 +861,7 @@ class CompositionViewModel(
         onReplacePaneSelection = ::replacePaneSelection,
         onUndoPane = { noteEditorSession.undo(noteEditorSession.editorStateFlow.value.bufferId) },
         onRedoPane = { noteEditorSession.redo(noteEditorSession.editorStateFlow.value.bufferId) },
+        onPaneScrolledVisibleRange = noteEditorSession::clearPaneEditIfOutside,
     )
 
 
@@ -866,6 +869,7 @@ class CompositionViewModel(
     // editor scrolls to it. Nothing is written. If the note moved on since the pane was built, the
     // offset would point at other text, so the cursor stays where it is
     private fun moveEditorCursorToItem(itemKey: String) {
+        noteEditorSession.clearPaneEdit()
         val built = sourceStarts
         val offset = built.starts[itemKey]?.start ?: return
         noteEditorSession.edit(built.bufferId) { current ->
@@ -1518,6 +1522,13 @@ class CompositionViewModel(
                                         insertAfter = calls.of1(key, "insert after") { function -> insertAfterPart(bufferId, block.start, function) },
                                         onFocus = ::onToolbarFocus,
                                         startOffset = calls.of0(key, "start") { block.start },
+                                        cellStartOffset = calls.of2(key, "cell start") { row, column ->
+                                            when (row) {
+                                                NOTEE_CAPTION_ROW -> block.start
+                                                NOTEE_HEADER_ROW -> block.columns.getOrNull(column)?.header?.start ?: block.start
+                                                else -> block.rows.getOrNull(row)?.cells?.getOrNull(column)?.start ?: block.start
+                                            }
+                                        },
                                     ),
                                     menuKey = key,
                                     headerSources = block.columns.map { it.header.text },
@@ -2687,6 +2698,7 @@ class CompositionViewModel(
     // While a text of the pane has the focus, the toolbar acts on it. A text that lost the focus
     // clears only its own, since the next one can take it first
     private fun onToolbarFocus(focus: NoteePaneFocus, hasFocus: Boolean) {
+        focus.searchStartOffset()?.let { noteEditorSession.recordPaneEdit(focus.bufferId, it) }
         if (hasFocus) noteEditorSession.paneFocus = focus
         else if (noteEditorSession.paneFocus === focus) noteEditorSession.paneFocus = null
     }

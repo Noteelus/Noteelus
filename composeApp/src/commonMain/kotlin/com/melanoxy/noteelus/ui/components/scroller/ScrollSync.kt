@@ -51,6 +51,8 @@ enum class HandKind { Wheel, Drag, Press, Key }
 // Consecutive items of one range are the parts of one block, as the text and pictures of a paragraph
 class PaneSources(val bufferId: Long, val text: String, ranges: List<IntRange?>) {
 
+    val itemCount: Int = ranges.size
+
     // A block of the note in the pane: its items, and where it starts and ends in the text
     class Block(val first: Int, val last: Int, val start: Int, val end: Int)
 
@@ -108,6 +110,16 @@ class ScrollSync {
     internal var editorAnchor: ScrollAnchor? = null
     internal var paneAnchor: ScrollAnchor? = null
 
+    // The note offset last edited or focused in each view, for switching views to land on that line
+    internal var editorEditedBufferId = -1L
+    internal var editorEditedOffset: Int? = null
+    internal var paneEditedBufferId = -1L
+    internal var paneEditedOffset: Int? = null
+    internal var paneEditVersion by mutableIntStateOf(0)
+    internal var pendingOpen: SyncSide? = null
+    internal var paneRevealOffset: ((Int) -> Boolean)? = null
+    internal var onPaneScrolledVisibleRange: ((Long, IntRange) -> Unit)? = null
+
     // The view the user's hand was last in, what it did there, and the caret and the text before
     // its last press or key
     internal var hand by mutableStateOf<SyncSide?>(null)
@@ -118,7 +130,23 @@ class ScrollSync {
     internal var paneFirstIndexAtHand: Int? = null
     internal var paneFirstOffsetAtHand: Int? = null
 
+    fun openEditorAtOffset(bufferId: Long, offset: Int) {
+        paneEditedBufferId = bufferId
+        paneEditedOffset = offset
+        editorEditedBufferId = bufferId
+        editorEditedOffset = offset
+        pendingOpen = SyncSide.Editor
+        hand = SyncSide.Pane
+        paneEditVersion++
+    }
+
     internal fun onHand(side: SyncSide, kind: HandKind, isAStart: Boolean = true) {
+        if (pendingOpen == side && isAStart) {
+            pendingOpen = null
+        }
+        if (side == SyncSide.Pane) {
+            editorEditedOffset = null
+        }
         if (hand != side) {
             editorScrollAtHand = editorScroll?.value
             paneFirstIndexAtHand = paneList?.firstVisibleItemIndex
@@ -137,6 +165,9 @@ class ScrollSync {
     fun forgetTheHand() {
         hand = null
         handKind = null
+        pendingOpen = null
+        editorEditedOffset = null
+        paneEditedOffset = null
     }
 
     internal fun onEditorLayout(result: EditorLayout) {
@@ -157,12 +188,47 @@ fun rememberScrollSync(isOn: Boolean): ScrollSync {
 fun SyncedEditor(sync: ScrollSync, scrollState: ScrollState, bufferId: Long, value: TextFieldValue) {
     SideEffect {
         sync.editorScroll = scrollState
-        sync.editorBufferId = bufferId
-        if (value.text != sync.editorText) {
+        if (bufferId != sync.editorBufferId) {
+            sync.editorBufferId = bufferId
             sync.editorText = value.text
-            sync.editorTextVersion++
+            sync.editorCaret = value.selection.end
+            if (sync.editorEditedBufferId != bufferId) {
+                sync.editorEditedBufferId = -1L
+                sync.editorEditedOffset = null
+            }
+            if (sync.paneEditedBufferId != bufferId) {
+                sync.paneEditedBufferId = -1L
+                sync.paneEditedOffset = null
+            }
+            if (sync.editorAnchor?.bufferId != bufferId) sync.editorAnchor = null
+            if (sync.paneAnchor?.bufferId != bufferId) sync.paneAnchor = null
+            if (sync.pendingOpen != null &&
+                sync.paneEditedBufferId != bufferId &&
+                sync.editorEditedBufferId != bufferId &&
+                sync.paneAnchor?.bufferId != bufferId &&
+                sync.editorAnchor?.bufferId != bufferId
+            ) {
+                sync.pendingOpen = null
+            }
+        } else {
+            if (value.text != sync.editorText) {
+                sync.editorText = value.text
+                sync.editorTextVersion++
+                if (sync.hand == SyncSide.Editor || (sync.isEditorComposed && !sync.isPaneComposed)) {
+                    sync.editorEditedBufferId = bufferId
+                    sync.editorEditedOffset = value.selection.end
+                    sync.hand = SyncSide.Editor
+                }
+            }
+            if (value.selection.end != sync.editorCaret) {
+                sync.editorCaret = value.selection.end
+                if (sync.hand == SyncSide.Editor || (sync.isEditorComposed && !sync.isPaneComposed)) {
+                    sync.editorEditedBufferId = bufferId
+                    sync.editorEditedOffset = value.selection.end
+                    sync.hand = SyncSide.Editor
+                }
+            }
         }
-        sync.editorCaret = value.selection.start
     }
     DisposableEffect(sync, scrollState) {
         sync.isEditorComposed = true
@@ -175,16 +241,26 @@ fun SyncedEditor(sync: ScrollSync, scrollState: ScrollState, bufferId: Long, val
 
 // What the sync knows of the pane: its list, and the build its items come from
 @Composable
-fun SyncedPane(sync: ScrollSync, listState: LazyListState, sources: PaneSources?) {
+fun SyncedPane(
+    sync: ScrollSync,
+    listState: LazyListState,
+    sources: PaneSources?,
+    onRevealOffset: ((Int) -> Boolean)? = null,
+    onPaneScrolledVisibleRange: ((Long, IntRange) -> Unit)? = null,
+) {
     SideEffect {
         sync.paneList = listState
         sync.paneSources = sources
+        sync.paneRevealOffset = onRevealOffset
+        sync.onPaneScrolledVisibleRange = onPaneScrolledVisibleRange
     }
     DisposableEffect(sync, listState) {
         sync.isPaneComposed = true
         onDispose {
             sync.paneAnchor = sync.paneAnchorNow()
             sync.isPaneComposed = false
+            if (sync.paneRevealOffset === onRevealOffset) sync.paneRevealOffset = null
+            if (sync.onPaneScrolledVisibleRange === onPaneScrolledVisibleRange) sync.onPaneScrolledVisibleRange = null
         }
     }
 }
@@ -211,9 +287,13 @@ fun Modifier.leadsTheScroll(sync: ScrollSync?, side: SyncSide): Modifier = if (s
                     }
                     PointerEventType.Move -> {
                         val from = pressedAt
-                        if (from != null && event.changes.any { it.pressed } && (position - from).getDistance() > viewConfiguration.touchSlop) {
-                            pressedAt = null
-                            sync.onHand(side, HandKind.Drag)
+                        if (from != null && event.changes.any { it.pressed }) {
+                            val dx = abs(position.x - from.x)
+                            val dy = abs(position.y - from.y)
+                            if (dy > viewConfiguration.touchSlop && dy >= dx) {
+                                pressedAt = null
+                                sync.onHand(side, HandKind.Drag)
+                            }
                         }
                     }
                     PointerEventType.Release -> pressedAt = null
@@ -248,6 +328,8 @@ private data class SyncStep(
     val caret: Int,
     val editorLayoutVersion: Int,
     val sources: PaneSources?,
+    val paneTotalItems: Int,
+    val paneEditVersion: Int,
     val editorScroll: Int?,
     val paneFirstIndex: Int?,
     val paneFirstOffset: Int?,
@@ -306,6 +388,8 @@ private fun ScrollSync.step(): SyncStep {
         caret = editorCaret,
         editorLayoutVersion = editorLayoutVersion,
         sources = paneSources,
+        paneTotalItems = paneList?.layoutInfo?.totalItemsCount ?: 0,
+        paneEditVersion = paneEditVersion,
         editorScroll = editorScroll?.value?.takeIf { leader == SyncSide.Editor },
         paneFirstIndex = paneList?.firstVisibleItemIndex?.takeIf { leader == SyncSide.Pane },
         paneFirstOffset = paneList?.firstVisibleItemScrollOffset?.takeIf { leader == SyncSide.Pane },
@@ -314,9 +398,71 @@ private fun ScrollSync.step(): SyncStep {
 
 private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
     if (!now.isOn || before == null) return
-    // A view that comes on the screen, as on a phone, opens at the block the one the hand was in shows
-    if (now.isPaneReady && !before.isPaneReady && hand == SyncSide.Editor) return paneOpensAtTheEditor()
-    if (now.isEditorReady && !before.isEditorReady && hand == SyncSide.Pane) return editorOpensAtThePane()
+
+    // A view that comes on the screen, as on a phone, opens at the edited line or block the other showed
+    if (now.isPaneReady && !before.isPaneReady) {
+        if (hand == SyncSide.Editor ||
+            (editorEditedOffset != null && editorEditedBufferId == now.bufferId) ||
+            (hand == SyncSide.Pane && paneAnchor?.bufferId == now.bufferId)
+        ) {
+            pendingOpen = SyncSide.Pane
+        }
+    }
+    if (now.isEditorReady && !before.isEditorReady) {
+        if ((paneEditedOffset != null && paneEditedBufferId == now.bufferId) ||
+            hand == SyncSide.Pane ||
+            (hand == SyncSide.Editor && ((editorEditedOffset != null && editorEditedBufferId == now.bufferId) || editorAnchor?.bufferId == now.bufferId))
+        ) {
+            pendingOpen = SyncSide.Editor
+        }
+    }
+
+    if (pendingOpen == SyncSide.Pane && now.isPaneReady) {
+        if (paneOpensAtTheEditor()) pendingOpen = null
+        return
+    }
+    if (pendingOpen == SyncSide.Editor && now.isEditorReady) {
+        if (editorOpensAtThePane()) pendingOpen = null
+        return
+    }
+
+    // Clear stale edit offset when the user actively scrolls away from it (even when alone)
+    if (now.isEditorReady && now.hand == SyncSide.Editor && (now.handKind == HandKind.Wheel || now.handKind == HandKind.Drag)) {
+        val previousScroll = if (before.hand == SyncSide.Editor) before.editorScroll else editorScrollAtHand
+        if (now.editorScroll != previousScroll) {
+            val edited = editorEditedOffset?.takeIf { editorEditedBufferId == now.bufferId }
+            val scroll = editorScroll
+            val layout = currentLayout()
+            if (edited != null && scroll != null && layout != null) {
+                val top = layout.topOf(edited)
+                val bottom = layout.bottomOf(edited, edited)
+                if (bottom < scroll.value || top > scroll.value + scroll.viewportSize) {
+                    editorEditedOffset = null
+                }
+            }
+        }
+    }
+    if (now.isPaneReady && now.hand == SyncSide.Pane && (now.handKind == HandKind.Wheel || now.handKind == HandKind.Drag)) {
+        val previousFirstIndex = if (before.hand == SyncSide.Pane) before.paneFirstIndex else paneFirstIndexAtHand
+        val previousFirstOffset = if (before.hand == SyncSide.Pane) before.paneFirstOffset else paneFirstOffsetAtHand
+        if (now.paneFirstIndex != previousFirstIndex || now.paneFirstOffset != previousFirstOffset) {
+            val list = paneList
+            val sources = paneSources
+            if (list != null && sources != null) {
+                var minStart = Int.MAX_VALUE
+                var maxEnd = Int.MIN_VALUE
+                for (item in list.layoutInfo.visibleItemsInfo) {
+                    val block = sources.blockOfItem(item.index) ?: continue
+                    if (block.start < minStart) minStart = block.start
+                    if (block.end > maxEnd) maxEnd = block.end
+                }
+                if (minStart <= maxEnd) {
+                    onPaneScrolledVisibleRange?.invoke(sources.bufferId, minStart..maxEnd)
+                }
+            }
+        }
+    }
+
     if (!now.isEditorReady || !now.isPaneReady || !before.isEditorReady || !before.isPaneReady) return
 
     val isBuilt = now.sources !== before.sources
@@ -405,22 +551,60 @@ private fun ScrollSync.paneAnchorNow(): ScrollAnchor? {
     return ScrollAnchor(sources.bufferId, sources.text, point.block.start, point.block.end, point.share)
 }
 
-// The pane comes on the screen: it opens at the editor's block, the editor still there or gone
-private suspend fun ScrollSync.paneOpensAtTheEditor() {
-    if (isEditorComposed) return paneFollowsEditor(animate = false)
-    val anchor = editorAnchor ?: return
-    val list = paneList ?: return
-    val sources = currentSources()?.takeIf { anchor.bufferId == it.bufferId && anchor.text == it.text } ?: return
-    val block = sources.blockAt(anchor.start) ?: return
+// The pane comes on the screen: it opens at the editor's edited line or block, the editor still there or gone
+private suspend fun ScrollSync.paneOpensAtTheEditor(): Boolean {
+    val list = paneList ?: return false
+    val sources = currentSources() ?: return false
+    if (list.layoutInfo.totalItemsCount != sources.itemCount) return false
+    // Let CompositionScreen's initial note-switch scrollToItem(0) settle on the first frame
+    withFrameNanos { }
+    if (currentSources() !== sources) return false
+
+    val edited = editorEditedOffset?.takeIf { editorEditedBufferId == sources.bufferId }
+    if (edited != null && hand != SyncSide.Pane) {
+        if (paneRevealOffset?.invoke(edited) == true) {
+            withFrameNanos { }
+        }
+        val block = sources.blockAt(edited) ?: return true
+        val clamped = edited.coerceIn(block.start, block.end)
+        val lineBefore = (block.start until clamped).count { sources.text[it] == '\n' }
+        val blockEndTrimmed = if (block.end > block.start && sources.text[block.end - 1] == '\n') block.end - 1 else block.end
+        val totalLines = (block.start until blockEndTrimmed).count { sources.text[it] == '\n' } + 1
+        val share = if (totalLines <= 1) 0f else (lineBefore.toFloat() / totalLines).coerceIn(0f, 1f)
+        val (index, itemShare) = SyncPoint(block, share).itemAndShare()
+        if (block === sources.blocks.last() && lineBefore >= totalLines - 1) {
+            list.followToTheEnd(animate = false)
+        } else {
+            list.followTo(index, itemShare, animate = false)
+        }
+        return true
+    }
+
+    if (hand == SyncSide.Pane) {
+        val anchor = paneAnchor?.takeIf { it.bufferId == sources.bufferId } ?: return true
+        val block = sources.blockAt(anchor.start.coerceIn(0, sources.text.length)) ?: return true
+        val share = if (block.start == anchor.start && block.end == anchor.end) anchor.share else 0f
+        val (index, itemShare) = SyncPoint(block, share).itemAndShare()
+        list.followTo(index, itemShare, animate = false)
+        return true
+    }
+
+    if (isEditorComposed) {
+        paneFollowsEditor(animate = false)
+        return true
+    }
+    val anchor = editorAnchor?.takeIf { it.bufferId == sources.bufferId } ?: return true
+    val block = sources.blockAt(anchor.start.coerceIn(0, sources.text.length)) ?: return true
     val share = if (block.start == anchor.start && block.end == anchor.end) anchor.share else 0f
     val (index, itemShare) = SyncPoint(block, share).itemAndShare()
     list.followTo(index, itemShare, animate = false)
+    return true
 }
 
 // The editor comes on the screen: it brings its caret into view by itself after each of its first
-// layouts (its line numbers widen it once), then it opens at the pane's block
-private suspend fun ScrollSync.editorOpensAtThePane() {
-    val scroll = editorScroll ?: return
+// layouts (its line numbers widen it once), then it opens at the pane's edited line or block
+private suspend fun ScrollSync.editorOpensAtThePane(): Boolean {
+    val scroll = editorScroll ?: return false
     var isSettled = false
     var tries = 0
     while (!isSettled && tries++ < 10) {
@@ -429,12 +613,37 @@ private suspend fun ScrollSync.editorOpensAtThePane() {
         snapshotFlow { scroll.isScrollInProgress }.first { !it }
         isSettled = editorLayoutVersion == layoutVersion
     }
-    if (isPaneComposed) return editorFollowsPane(animate = false)
-    val anchor = paneAnchor?.takeIf { it.bufferId == editorBufferId && it.text == editorText } ?: return
-    val layout = currentLayout() ?: return
-    val top = layout.topOf(anchor.start)
-    val bottom = layout.bottomOf(anchor.end - 1, anchor.start)
+    val layout = currentLayout() ?: return false
+
+    val edited = paneEditedOffset?.takeIf { paneEditedBufferId == editorBufferId }
+    if (edited != null) {
+        paneEditedOffset = null
+        scroll.followTo((layout.topOf(edited) - 50f).toInt().coerceAtLeast(0), animate = false)
+        return true
+    }
+
+    if (hand == SyncSide.Editor) {
+        val editorEdited = editorEditedOffset?.takeIf { editorEditedBufferId == editorBufferId }
+        if (editorEdited != null) {
+            scroll.followTo((layout.topOf(editorEdited) - 50f).toInt().coerceAtLeast(0), animate = false)
+            return true
+        }
+        val anchor = editorAnchor?.takeIf { it.bufferId == editorBufferId } ?: return true
+        val top = layout.topOf(anchor.start.coerceIn(0, layout.noteLength))
+        val bottom = layout.bottomOf((anchor.end - 1).coerceIn(0, layout.noteLength), anchor.start.coerceIn(0, layout.noteLength))
+        scroll.followTo((top + anchor.share * (bottom - top)).toInt(), animate = false)
+        return true
+    }
+
+    if (isPaneComposed && currentSources() != null) {
+        editorFollowsPane(animate = false)
+        return true
+    }
+    val anchor = paneAnchor?.takeIf { it.bufferId == editorBufferId } ?: return true
+    val top = layout.topOf(anchor.start.coerceIn(0, layout.noteLength))
+    val bottom = layout.bottomOf((anchor.end - 1).coerceIn(0, layout.noteLength), anchor.start.coerceIn(0, layout.noteLength))
     scroll.followTo((top + anchor.share * (bottom - top)).toInt(), animate = false)
+    return true
 }
 
 // A click, an arrow key, a search or a letter typed: the caret's block comes into the pane if it is

@@ -410,6 +410,8 @@ fun NoteeTable(
                             if (editing == NOTEE_CAPTION_ROW to 0) editing = null
                         },
                         onRefusedChange = { isRefused = it },
+                        cellRow = NOTEE_CAPTION_ROW,
+                        cellColumn = 0,
                     )
                 }
             } else {
@@ -784,6 +786,8 @@ private fun TableGridCell(
                     onLeave = { onLeaveCell(here) },
                     onRefusedChange = onRefusedChange,
                     onExtend = onExtend,
+                    cellRow = row,
+                    cellColumn = column,
                 )
             }
         }

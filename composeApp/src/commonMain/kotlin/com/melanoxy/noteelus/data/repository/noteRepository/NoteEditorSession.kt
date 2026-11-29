@@ -77,7 +77,12 @@ interface NoteePaneFocus {
 
     // Where a search opened with the focus in this text starts in the note
     fun searchStartOffset(): Int? = null
+
+    // Commits any in-progress IME composition and returns the caret's source offset in the note.
+    fun flushAndOffset(): Int? = searchStartOffset()
 }
+
+data class PaneEditLocation(val bufferId: Long, val offset: Int)
 
 // The note the lock of a container left, and the editor's buffer right after it
 data class LeftNote(val noteId: Long, val bufferId: Long)
@@ -128,6 +133,40 @@ class NoteEditorSession(
     // The text of the pane that has the focus, null while the editor or nothing has it. Set and read
     // on the main thread, where the focus and the toolbar's clicks are
     var paneFocus: NoteePaneFocus? = null
+
+    // The note offset last edited or focused in the rendered pane, for switching to the editor
+    @Volatile
+    var lastPaneEdit: PaneEditLocation? = null
+
+    fun recordPaneEdit(bufferId: Long, offset: Int) {
+        if (editorStateFlow.value.bufferId == bufferId) {
+            lastPaneEdit = PaneEditLocation(bufferId, offset.coerceAtLeast(0))
+        }
+    }
+
+    fun clearPaneEdit() {
+        lastPaneEdit = null
+    }
+
+    fun clearPaneEditIfOutside(bufferId: Long, visibleRange: IntRange) {
+        if (lastPaneEdit?.let { it.bufferId == bufferId && it.offset !in visibleRange } == true) {
+            lastPaneEdit = null
+        }
+    }
+
+    fun syncEditorCursorToPaneEdit(): Pair<Long, Int>? {
+        val state = editorStateFlow.value
+        val liveOffset = paneFocus?.takeIf { it.bufferId == state.bufferId }?.flushAndOffset()
+        val target = liveOffset ?: lastPaneEdit?.takeIf { it.bufferId == state.bufferId }?.offset ?: return null
+        lastPaneEdit = null
+        var appliedOffset = target
+        edit(state.bufferId) { current ->
+            val clamped = target.coerceIn(0, current.text.length)
+            appliedOffset = clamped
+            current.copy(selection = TextRange(clamped), composition = null)
+        }
+        return state.bufferId to appliedOffset
+    }
 
     // The find and replace bar of the open note, shared by the editor and the rendered pane
     var searchBarEditorUiState: SearchBarEditorUiState? = null
@@ -760,6 +799,7 @@ class NoteEditorSession(
                 byHistory = arrival == Arrival.Back || arrival == Arrival.Forward,
             )
             if (editorStateMutableStateFlow.compareAndSet(current, next)) {
+                lastPaneEdit = null
                 current.noteId?.let { caretOfNotes[it] = current.textFieldValue.selection }
                 // Every way the open note changes comes here: the history never names another note
                 when (arrival) {

@@ -96,6 +96,7 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         valueOf: (String) -> NoteeShownValue, styled: (String) -> AnnotatedString, writing: (NoteePaneBlock) -> Unit,
     ): NoteeShownWritten {
         var result: NoteeShownWritten = NoteeShownWritten.Stale
+        var editedOffset: Int? = null
         session.edit(bufferId, EditKind.FieldKeys, burst) { value ->
             val note = value.text
             if (isNoteeOfANewerVersion(note) || !isNoteeEmptyLineAt(note, at)) return@edit value
@@ -109,7 +110,11 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
             val source = base.replaceRange(edit.start, edit.end, edit.text)
             val (written, start) = noteeParagraphOnAnEmptyLine(note, at, source)
             result = NoteeShownWritten.Written(NoteePaneBlock(start, source).also(writing), styled(source))
+            editedOffset = start + source.length
             value.replaceKeepingSelection(written.start, written.end, written.text)
+        }
+        if (result is NoteeShownWritten.Written && editedOffset != null) {
+            session.recordPaneEdit(bufferId, editedOffset!!)
         }
         return result
     }
@@ -123,6 +128,7 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         place: (note: String, source: String) -> Triple<Int, String, Int>?,
     ): NoteeShownWritten {
         var result: NoteeShownWritten = NoteeShownWritten.Stale
+        var editedOffset: Int? = null
         session.edit(bufferId, EditKind.FieldKeys, burst) { value ->
             val note = value.text
             if (isNoteeOfANewerVersion(note)) {
@@ -143,7 +149,11 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
                 return@edit value
             }
             result = NoteeShownWritten.Written(NoteePaneBlock(start, source).also(writing), styled(source))
+            editedOffset = start + source.length
             value.replaceKeepingSelection(at, at, text)
+        }
+        if (result is NoteeShownWritten.Written && editedOffset != null) {
+            session.recordPaneEdit(bufferId, editedOffset!!)
         }
         return result
     }

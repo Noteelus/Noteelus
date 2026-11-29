@@ -91,6 +91,7 @@ data class CompositionUiState(
     ) -> Boolean = { _, _, _, _, _, _ -> false },
     val onUndoPane: () -> Unit = {},
     val onRedoPane: () -> Unit = {},
+    val onPaneScrolledVisibleRange: (bufferId: Long, visibleRange: IntRange) -> Unit = { _, _ -> },
 )
 
 // An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet
