@@ -307,25 +307,54 @@
         }).catch(function () {});
       }
 
-      fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+      function loadFromGitHubApi() {
+        return fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (rel) {
+            if (!rel || !Array.isArray(rel.assets) || !rel.assets.length) return;
+            var macAsset = rel.assets.find(function (a) { return /mac.*(apple-silicon|arm64).*\.pkg$/i.test(a.name); }) ||
+              rel.assets.find(function (a) { return /mac.*\.pkg$/i.test(a.name) && !/(intel|x86_64|x64)/i.test(a.name); });
+            var macIntelAsset = rel.assets.find(function (a) { return /mac.*(intel|x86_64|x64).*\.pkg$/i.test(a.name); });
+            var winAsset = rel.assets.find(function (a) { return /windows.*\.exe$/i.test(a.name); });
+            var andAsset = rel.assets.find(function (a) { return /android.*\.apk$/i.test(a.name); });
+            releaseState.tag = rel.tag_name || null;
+            releaseState.assets = {
+              mac: macAsset ? { url: macAsset.browser_download_url, name: macAsset.name, size: macAsset.size } : null,
+              "mac-intel": macIntelAsset ? { url: macIntelAsset.browser_download_url, name: macIntelAsset.name, size: macIntelAsset.size } : null,
+              win: winAsset ? { url: winAsset.browser_download_url, name: winAsset.name, size: winAsset.size } : null,
+              android: andAsset ? { url: andAsset.browser_download_url, name: andAsset.name, size: andAsset.size } : null
+            };
+            renderDownloadUi(false);
+          });
+      }
+
+      fetch("/update.json", { headers: { Accept: "application/json" } })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (rel) {
-          if (!rel || !Array.isArray(rel.assets) || !rel.assets.length) return;
-          var macAsset = rel.assets.find(function (a) { return /mac.*(apple-silicon|arm64).*\.pkg$/i.test(a.name); }) ||
-            rel.assets.find(function (a) { return /mac.*\.pkg$/i.test(a.name) && !/(intel|x86_64|x64)/i.test(a.name); });
-          var macIntelAsset = rel.assets.find(function (a) { return /mac.*(intel|x86_64|x64).*\.pkg$/i.test(a.name); });
-          var winAsset = rel.assets.find(function (a) { return /windows.*\.exe$/i.test(a.name); });
-          var andAsset = rel.assets.find(function (a) { return /android.*\.apk$/i.test(a.name); });
-          releaseState.tag = rel.tag_name || null;
+        .then(function (manifest) {
+          if (!manifest || !manifest.version || !manifest.assets) {
+            return loadFromGitHubApi();
+          }
+          var a = manifest.assets;
+          var mac = a["mac-apple-silicon"];
+          var macIntel = a["mac-intel"];
+          var win = a.windows;
+          var and = a.android;
+          var hasAnySize = [mac, macIntel, win, and].some(function (item) { return item && item.size; });
+          releaseState.tag = "v" + manifest.version;
           releaseState.assets = {
-            mac: macAsset ? { url: macAsset.browser_download_url, name: macAsset.name, size: macAsset.size } : null,
-            "mac-intel": macIntelAsset ? { url: macIntelAsset.browser_download_url, name: macIntelAsset.name, size: macIntelAsset.size } : null,
-            win: winAsset ? { url: winAsset.browser_download_url, name: winAsset.name, size: winAsset.size } : null,
-            android: andAsset ? { url: andAsset.browser_download_url, name: andAsset.name, size: andAsset.size } : null
+            mac: mac ? { url: mac.url, name: mac.name, size: mac.size } : null,
+            "mac-intel": macIntel ? { url: macIntel.url, name: macIntel.name, size: macIntel.size } : null,
+            win: win ? { url: win.url, name: win.name, size: win.size } : null,
+            android: and ? { url: and.url, name: and.name, size: and.size } : null
           };
           renderDownloadUi(false);
+          if (!hasAnySize) {
+            return loadFromGitHubApi();
+          }
         })
-        .catch(function () {});
+        .catch(function () {
+          loadFromGitHubApi().catch(function () {});
+        });
     }
   });
 })();

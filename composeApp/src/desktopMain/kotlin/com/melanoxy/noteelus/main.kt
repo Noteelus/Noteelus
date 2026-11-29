@@ -76,6 +76,7 @@ import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.SystemTrust
+import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
@@ -208,6 +209,13 @@ fun main(args: Array<String>) {
             // bars and the explorer were crushed into a strip (the owner, 12 November)
             remember { setMinimumSizeKeepingTheSize(window, windowState) }
             KeepTheWindow(windowState, noteeManager)
+            DisposableEffect(saveOnExit) {
+                val updater = koin.getOrNull<AppUpdater>()
+                updater?.onRequestAppExit = { closeWindow(saveOnExit) }
+                onDispose {
+                    updater?.onRequestAppExit = null
+                }
+            }
             val scope = rememberCoroutineScope()
             val isWaitingForDriveOnExit by saveOnExit.isWaitingForDrive.collectAsState()
             // Compose's own right-click menus take the app's look and language

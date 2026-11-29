@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.services.appDataDirectory
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.di.UPDATE_SWITCH
 import com.melanoxy.noteelus.di.initKoin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -49,6 +50,7 @@ fun runDemo(reportFile: File? = null): Int {
     // As the self-test does: this run reads no keychain item, never meets the owner's lock and never
     // reaches Drive. The notes it makes go to Drive at the window's next sync
     System.setProperty(DRIVE_SWITCH, "off")
+    System.setProperty(UPDATE_SWITCH, "off")
     System.setProperty(KEY_STORE_SWITCH, "memory")
     System.setProperty(LOCK_STORE_SWITCH, "memory")
     // No Dock icon on the Mac while it runs

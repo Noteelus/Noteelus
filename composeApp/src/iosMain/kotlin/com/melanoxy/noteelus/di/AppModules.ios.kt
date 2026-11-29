@@ -28,6 +28,11 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.IosDeviceSettings
+import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.data.update.IosAppUpdatePlatform
+import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
+import com.melanoxy.noteelus.data.update.updateHttpClient
+import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
@@ -44,4 +49,13 @@ actual fun platformModule() = module {
     single<DriveAuth> { UnavailableDriveAuth() }
     single { DriveClient(driveHttpClient(Darwin), get()) }
     single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get()) }
+    single {
+        AppUpdater(
+            currentVersion = getAppVersion(),
+            fetcher = KtorUpdateManifestFetcher(updateHttpClient(Darwin)),
+            platform = IosAppUpdatePlatform,
+            settings = get(),
+            scope = get(),
+        )
+    }
 }

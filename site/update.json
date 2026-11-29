@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.70",
+  "publishedAt": "2026-11-28",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.70",
+  "summary": "Pretty View header note switcher and smoother collapsible `:::details` title bar interactions.",
+  "assets": {
+    "mac-apple-silicon": {
+      "name": "Noteelus-1.0.70-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.70/Noteelus-1.0.70-mac-apple-silicon.pkg",
+      "size": 119993890,
+      "sha256": "1bec980331c77515e3a9520863cf7827254cffc4ea74688f8e2040ebfb74f2d9"
+    },
+    "mac-intel": {
+      "name": "Noteelus-1.0.70-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.70/Noteelus-1.0.70-mac-intel.pkg",
+      "size": 122005250,
+      "sha256": "08e666cf529b81f7b26626475cfc32eb08437da890a33cbc25b2bf1db9db13a6"
+    },
+    "windows": {
+      "name": "Noteelus-1.0.70-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.70/Noteelus-1.0.70-windows.exe",
+      "size": 87225411,
+      "sha256": "be4718ef5cfe299a7c2b15857fc37c72146e73cbcfc8e66b69f8a5b877b0751b"
+    },
+    "android": {
+      "name": "Noteelus-1.0.70-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.70/Noteelus-1.0.70-android.apk",
+      "size": 13764415,
+      "sha256": "286ae02e3d3e833a70bab5a9a37e59fd914321dafc99133cd5e32e18644cc3b1"
+    }
+  }
+}

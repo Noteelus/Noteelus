@@ -55,7 +55,7 @@ Dès maintenant (même avec la page teaser en ligne, puisque `privacy.html` et `
 
 ## Workflow à chaque nouvelle version
 1. Ajoutez la section `## [X.Y.Z] - AAAA-MM-JJ` en haut de **`site/CHANGELOG.md`**.
-2. Compilez les installeurs (`./tools/release.sh`) et publiez la release (`gh release create ... --repo Noteelus/noteelus.github.io`).
-3. Exécutez `./tools/site/sync_public_repo.sh`.
+2. Compilez les installeurs (`./tools/release.sh`) et publiez la release (`gh release create ... --repo Noteelus/noteelus.github.io`) **avant** de synchroniser le site public, afin que les applications détectant la mise à jour ne tombent jamais sur des liens 404.
+3. Exécutez `./tools/site/sync_public_repo.sh` : le script régénère automatiquement `/release-notes/` ainsi que **`site/update.json`** (avec les tailles et sommes SHA-256 calculées depuis `dist/`) puis déploie sur `https://noteelus.github.io/`.
 
 *(Si l'UI change beaucoup, vous pouvez aussi regénérer les captures Retina & GIFs dans `site/assets/` via `NOTEELUS_CAPTURE_SHOWCASE=1 ./gradlew :composeApp:desktopTest --tests "com.melanoxy.noteelus.ShowcaseCaptureTest"` puis `./tools/site/build_media.sh`.)*

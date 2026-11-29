@@ -182,6 +182,8 @@ tasks.named<Test>("desktopTest") {
     // A test that builds the app's real graph must never reach the owner's Drive with the sign-in
     // kept in his keychain (di/AppModules.desktop.kt)
     systemProperty("noteelus.drive", "off")
+    // Nor check GitHub for updates while tests run
+    systemProperty("noteelus.update", "off")
     // Nor the lock the owner may have set in it (data/lock/AppLock.kt)
     systemProperty("noteelus.lock", "memory")
     // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).

@@ -52,6 +52,13 @@ import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
 import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.data.update.DesktopAppUpdatePlatform
+import com.melanoxy.noteelus.data.update.DisabledAppUpdatePlatform
+import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
+import com.melanoxy.noteelus.data.update.updateDownloadHttpClient
+import com.melanoxy.noteelus.data.update.updateHttpClient
+import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import java.io.File
 
 actual fun platformModule() = module {
@@ -103,10 +110,24 @@ actual fun platformModule() = module {
         val system = if (!inMemory && PlatformUtil.current == Platform.MacOS) MacSystemUnlock() else UnavailableSystemUnlock
         AppLock(store, get(), get(), system = system)
     }
+    single {
+        val updatesEnabled = System.getProperty(UPDATE_SWITCH) != "off"
+        AppUpdater(
+            currentVersion = getAppVersion(),
+            fetcher = KtorUpdateManifestFetcher(updateHttpClient(Java)),
+            platform = if (updatesEnabled) DesktopAppUpdatePlatform(updateDownloadHttpClient(Java)) else DisabledAppUpdatePlatform,
+            settings = get(),
+            scope = get(),
+            enabled = updatesEnabled,
+        )
+    }
 }
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests
 const val DRIVE_SWITCH = "noteelus.drive"
+
+// The system property that disables update checks for tests, self-test, demo, and perf runs
+const val UPDATE_SWITCH = "noteelus.update"
 
 // The system property that keeps every key of this process in memory: "memory" for the self-test,
 // the tests and every app a test starts in a JVM of its own. Without it the api keys, the Drive

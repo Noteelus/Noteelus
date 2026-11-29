@@ -20,6 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.update.AppUpdateState
+import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.data.update.UpdateErrorKind
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -176,6 +179,15 @@ import noteelus.composeapp.generated.resources.settings_auto_backup_where_androi
 import noteelus.composeapp.generated.resources.settings_auto_backup_where_ios
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_contact_support
+import noteelus.composeapp.generated.resources.settings_updates
+import noteelus.composeapp.generated.resources.settings_updates_auto_check
+import noteelus.composeapp.generated.resources.settings_updates_auto_check_detail
+import noteelus.composeapp.generated.resources.settings_updates_available
+import noteelus.composeapp.generated.resources.settings_updates_check
+import noteelus.composeapp.generated.resources.settings_updates_checking
+import noteelus.composeapp.generated.resources.settings_updates_open_action
+import noteelus.composeapp.generated.resources.settings_updates_up_to_date
+import noteelus.composeapp.generated.resources.update_error_check
 import noteelus.composeapp.generated.resources.settings_dark_background
 import noteelus.composeapp.generated.resources.settings_dark_graphite
 import noteelus.composeapp.generated.resources.settings_dark_ink
@@ -250,10 +262,12 @@ fun SettingsScreen(
     containerVault: ContainerVault? = currentKoinScope().getOrNull(),
     containerDialogs: ContainerDialogs? = currentKoinScope().getOrNull(),
     phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
+    appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
+    var isUpdateDialogOpen by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
@@ -787,6 +801,68 @@ fun SettingsScreen(
                             modifier = Modifier.padding(12.dp),
                         )
                     },
+                    if (appUpdater == null) null else {
+                        {
+                            val updateState by appUpdater.state.collectAsState()
+                            val activeUpdate = when (val s = updateState) {
+                                is AppUpdateState.Available -> s.update
+                                is AppUpdateState.Downloading -> s.update
+                                is AppUpdateState.ReadyToInstall -> s.update
+                                is AppUpdateState.Installing -> s.update
+                                is AppUpdateState.Error -> s.update
+                                else -> null
+                            }
+                            val statusText = when (val s = updateState) {
+                                AppUpdateState.Idle -> null
+                                AppUpdateState.Checking -> stringResource(Res.string.settings_updates_checking)
+                                is AppUpdateState.UpToDate -> stringResource(Res.string.settings_updates_up_to_date)
+                                is AppUpdateState.Available -> stringResource(Res.string.settings_updates_available, s.update.version)
+                                is AppUpdateState.Downloading -> stringResource(Res.string.settings_updates_available, s.update.version)
+                                is AppUpdateState.ReadyToInstall -> stringResource(Res.string.settings_updates_available, s.update.version)
+                                is AppUpdateState.Installing -> stringResource(Res.string.settings_updates_available, s.update.version)
+                                is AppUpdateState.Error -> if (s.kind == UpdateErrorKind.CheckFailed) {
+                                    stringResource(Res.string.update_error_check)
+                                } else {
+                                    s.update?.let { stringResource(Res.string.settings_updates_available, it.version) }
+                                }
+                            }
+                            SettingsRow(
+                                label = stringResource(Res.string.settings_updates),
+                                description = statusText,
+                                trailing = {
+                                    when {
+                                        activeUpdate != null -> {
+                                            SettingsAction(stringResource(Res.string.settings_updates_open_action)) {
+                                                isUpdateDialogOpen = true
+                                            }
+                                        }
+                                        updateState is AppUpdateState.Checking -> {
+                                            Text(
+                                                text = stringResource(Res.string.settings_updates_checking),
+                                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                                            )
+                                        }
+                                        else -> {
+                                            SettingsAction(stringResource(Res.string.settings_updates_check)) {
+                                                appUpdater.checkNow()
+                                            }
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    },
+                    if (appUpdater == null) null else {
+                        {
+                            val autoCheck by appUpdater.autoCheckEnabled.collectAsState()
+                            SettingsSwitchRow(
+                                label = stringResource(Res.string.settings_updates_auto_check),
+                                description = stringResource(Res.string.settings_updates_auto_check_detail),
+                                checked = autoCheck,
+                                onCheckedChange = { appUpdater.setAutoCheckEnabled(it) },
+                            )
+                        }
+                    },
                     {
                         SettingsRow(
                             label = stringResource(Res.string.settings_contact_support),
@@ -799,6 +875,7 @@ fun SettingsScreen(
         }
 
         if (isPhoneGuideOpen && phoneInstaller != null) PhoneInstallDialog(phoneInstaller, driveConnected = driveAccount is DriveAccount.SignedIn) { isPhoneGuideOpen = false }
+        if (isUpdateDialogOpen && appUpdater != null) AppUpdateDialog(appUpdater) { isUpdateDialogOpen = false }
 
         secondaryToDisconnect?.let { status ->
             DisconnectSecondaryAccountDialog(
