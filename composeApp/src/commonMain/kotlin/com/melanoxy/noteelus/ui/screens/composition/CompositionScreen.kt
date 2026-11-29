@@ -456,7 +456,13 @@ fun CompositionScreen(
             val sources = remember(shownItems, built) {
                 built?.let { build -> PaneSources(build.bufferId, build.text, shownItems.map { build.rangeOf(it.key) }) }
             }
-            SyncedPane(scrollSync, scrollState, sources)
+            SyncedPane(
+                sync = scrollSync,
+                listState = scrollState,
+                sources = sources,
+                onRevealOffset = { offset -> built?.let { openDetailsHoldingMatch(shownItems, it, offset) } == true },
+                onPaneScrolledVisibleRange = compositionUiState.onPaneScrolledVisibleRange,
+            )
         }
         val listTopPadding = if (platformIsDesktop() && isFullScreen) 0.dp else BigPadding
         val topPadding = with(LocalDensity.current) { listTopPadding.toPx() }
@@ -1172,20 +1178,25 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
 }
 
 // Opens any closed :::details section that holds offset so a search match inside it can be seen
-private fun openDetailsHoldingMatch(items: List<CompositionItem>, built: PaneBuiltText, offset: Int) {
+private fun openDetailsHoldingMatch(items: List<CompositionItem>, built: PaneBuiltText, offset: Int): Boolean {
+    var opened = false
     items.forEach { item ->
         when (item) {
             is CompositionItem.Details -> {
                 val range = built.itemRangeOf(item.key)
                 if (range != null && offset in range) {
-                    if (!item.isOpen) item.onOpenChange(true)
-                    openDetailsHoldingMatch(item.items, built, offset)
+                    if (!item.isOpen) {
+                        item.onOpenChange(true)
+                        opened = true
+                    }
+                    if (openDetailsHoldingMatch(item.items, built, offset)) opened = true
                 }
             }
-            is CompositionItem.Frame -> openDetailsHoldingMatch(item.items, built, offset)
+            is CompositionItem.Frame -> if (openDetailsHoldingMatch(item.items, built, offset)) opened = true
             else -> Unit
         }
     }
+    return opened
 }
 
 // Scrolls the list to the text of items a key sent the caret to while it is out of view: one under

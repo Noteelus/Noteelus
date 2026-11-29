@@ -458,4 +458,173 @@ class ScrollSyncTest {
         letItMove()
         assertTrue(editorTopLine() < editorLineAfterEditorScrollbar, "Pane scrollbar click should scroll the pane up and lead the editor")
     }
+
+    @Test
+    fun editingALineInEditorThenSwitchingToPaneShowsThatLine() = runBlocking {
+        shownAlone = true
+        val (folder, notes) = app.folder("Dossier", "Longue" to note)
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText(note)
+        app.waitUntil("the editor is shown") { lineBounds(1) != null }
+        letItMove()
+
+        scrollTheEditorTo(lineOf("Texte 10"))
+        val line = assertNotNull(lineBounds(lineOf("Texte 10")))
+        screen.clickAt(line.right + 300f, line.center.y)
+        app.waitUntil("caret is at end of Texte 10") {
+            app.cursor == note.indexOf("Texte 10") + "Texte 10".length
+        }
+        screen.typeText(" edite")
+        app.waitUntil("edit is in note") { "Texte 10 edite" in app.editorText }
+        letItMove()
+
+        shownAlone = false
+        app.waitUntil("the pane shows the edited line") { paneText("Texte 10 edite") != null }
+        letItMove()
+
+        val pane = scrollerOf(isEditor = false)
+        val shown = assertNotNull(paneText("Texte 10 edite"), "the edited text is not shown in the pane")
+        assertTrue(shown.top >= pane.top - 10f && shown.bottom <= pane.bottom + 10f, "edited line at $shown, pane at $pane")
+    }
+
+    @Test
+    fun editingALineInShortEditorWithTallPaneThenSwitchingShowsThatLine() = runBlocking {
+        val short = (1..6).joinToString("\n\n") { "```graph-line Courbe $it\nx: [1, 2, 3, 4]\ny: [3, 1, 4, 2]\n```" } + "\n\nFin"
+        note = short
+        shownAlone = true
+        val (folder, notes) = app.folder("Dossier", "Courte" to short)
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText(short)
+        app.waitUntil("the editor is shown") { lineBounds(1) != null }
+        letItMove()
+
+        val editor = scrollerOf(isEditor = true)
+        val finLine = assertNotNull(lineBounds(lineOf("Fin")))
+        assertTrue(finLine.bottom <= editor.bottom, "expected short editor to fit without scrolling")
+        screen.clickAt(finLine.right + 200f, finLine.center.y)
+        app.waitUntil("caret is at end of Fin") { app.cursor == short.length }
+        screen.typeText(" ok")
+        app.waitUntil("edit is in note") { "Fin ok" in app.editorText }
+        letItMove()
+
+        shownAlone = false
+        app.waitUntil("the pane shows the edited last line") { paneText("Fin ok") != null }
+        letItMove()
+
+        val pane = scrollerOf(isEditor = false)
+        val shown = assertNotNull(paneText("Fin ok"))
+        assertTrue(shown.top >= pane.top - 10f && shown.bottom <= pane.bottom + 10f, "edited Fin ok at $shown, pane at $pane")
+    }
+
+    @Test
+    fun editingALineInPaneThenSwitchingToEditorMovesCursorAndShowsThatLine() = runBlocking {
+        shownAlone = false
+        openTheNote()
+        repeat(20) {
+            val text = paneText("Texte 10")
+            val delta = if (text == null) 500f else text.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        val target = assertNotNull(paneText("Texte 10"))
+        screen.clickAt(target.right - 2f, target.center.y)
+        app.waitUntil("pane text field has focus") { screen.focusedFieldText == "Texte 10" }
+        screen.typeText(" suite")
+        app.waitUntil("pane edit written to note") { "Texte 10 suite" in app.editorText }
+        letItMove()
+
+        shownAlone = true
+        val targetLine = lineOf("Texte 10")
+        app.waitUntil("the editor opens on the edited line") { lineBounds(targetLine) != null }
+        letItMove()
+
+        val editedStart = app.editorText.indexOf("Texte 10 suite")
+        val editedEnd = editedStart + "Texte 10 suite".length
+        assertTrue(app.cursor in editedStart..editedEnd, "expected cursor in $editedStart..$editedEnd, was ${app.cursor}")
+        val editor = scrollerOf(isEditor = true)
+        val bounds = assertNotNull(lineBounds(targetLine))
+        assertTrue(bounds.top >= editor.top - 5f && bounds.bottom <= editor.bottom + 5f, "edited line at $bounds, editor at $editor")
+    }
+
+    @Test
+    fun editingATableCellInPaneThenSwitchingToEditorMovesCursorToThatRow() = runBlocking {
+        shownAlone = false
+        openTheNote()
+        repeat(25) {
+            val cell = paneText("r12-38")
+            val delta = if (cell == null) 500f else cell.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        val cell = assertNotNull(paneText("r12-38"))
+        screen.clickAt(cell.center.x, cell.center.y)
+        app.waitUntil("table cell has focus") { screen.focusedFieldText == "r12-38" }
+        screen.typeText("z")
+        app.waitUntil("cell edit written to note") { "r12-38z" in app.editorText }
+        letItMove()
+
+        shownAlone = true
+        val targetLine = lineOf("| r12-38 |")
+        app.waitUntil("the editor opens on the edited table row") { lineBounds(targetLine) != null }
+        letItMove()
+
+        val rowStart = app.editorText.indexOf("| r12-38z |")
+        val rowEnd = app.editorText.indexOf('\n', rowStart).let { if (it < 0) app.editorText.length else it }
+        assertTrue(app.cursor in rowStart..rowEnd, "expected cursor in row $rowStart..$rowEnd, was ${app.cursor}")
+        val editor = scrollerOf(isEditor = true)
+        val bounds = assertNotNull(lineBounds(targetLine))
+        assertTrue(bounds.top >= editor.top - 5f && bounds.bottom <= editor.bottom + 5f, "edited row at $bounds, editor at $editor")
+    }
+
+    @Test
+    fun roundTripViewSwitchWithoutTouchingOtherViewKeepsPlace() = runBlocking {
+        // Pane -> Editor (untouched) -> Pane
+        shownAlone = false
+        openTheNote()
+        repeat(20) {
+            val title = paneText("Bloc 10")
+            val delta = if (title == null) 500f else title.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        assertNearThePaneTop("Bloc 10", within = 30f)
+
+        shownAlone = true
+        app.waitUntil("the editor is shown") { lineBounds(lineOf("# Bloc 10")) != null }
+        letItMove()
+
+        // Switch back without touching editor
+        shownAlone = false
+        app.waitUntil("the pane is shown again") { paneText("Bloc 10") != null }
+        letItMove()
+        assertNearThePaneTop("Bloc 10", within = 30f)
+
+        // Editor (edit line) -> Pane (untouched) -> Editor
+        shownAlone = true
+        app.waitUntil("the editor is shown") { lineBounds(lineOf("Texte 5")) != null }
+        scrollTheEditorTo(lineOf("Texte 5"))
+        val line5 = assertNotNull(lineBounds(lineOf("Texte 5")))
+        screen.clickAt(line5.right + 300f, line5.center.y)
+        app.waitUntil("caret at end of Texte 5") { app.cursor == note.indexOf("Texte 5") + "Texte 5".length }
+        screen.typeText(" aller")
+        app.waitUntil("aller in note") { "Texte 5 aller" in app.editorText }
+        letItMove()
+
+        shownAlone = false
+        app.waitUntil("pane shows Texte 5 aller") { paneText("Texte 5 aller") != null }
+        letItMove()
+
+        shownAlone = true
+        app.waitUntil("editor comes back to Texte 5") { lineBounds(lineOf("Texte 5")) != null }
+        letItMove()
+        val editor = scrollerOf(isEditor = true)
+        val bounds5 = assertNotNull(lineBounds(lineOf("Texte 5")))
+        assertTrue(bounds5.top >= editor.top - 5f && bounds5.bottom <= editor.bottom + 5f, "Texte 5 at $bounds5, editor at $editor")
+    }
 }

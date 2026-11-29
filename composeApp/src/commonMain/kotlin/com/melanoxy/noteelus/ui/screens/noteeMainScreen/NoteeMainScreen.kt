@@ -235,6 +235,7 @@ fun NoteeMainScreen(
         if (isFullScreen) {
             focusManager.clearFocus()
             scrollSync.forgetTheHand()
+            compositionViewModel.clearPaneEdit()
         }
     }
 
@@ -263,6 +264,8 @@ fun NoteeMainScreen(
     val compositionUiState = remember(paneUiState) {
         paneUiState.copy(onEditInEditor = { itemKey ->
             paneUiState.onEditInEditor(itemKey)
+            val state = editorViewModel.editorUiState.editorStateFlow.value
+            scrollSync.openEditorAtOffset(state.bufferId, state.textFieldValue.selection.start)
             sharedComponentViewModel.showEditor()
             paneUiState.onLeaveFullScreen()
             editorFocusRequests++

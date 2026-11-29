@@ -59,6 +59,7 @@ data class NoteeCellToolbar(
     // A cell has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
     val startOffset: () -> Int = { 0 },
+    val cellStartOffset: (row: Int, column: Int) -> Int = { _, _ -> startOffset() },
 )
 
 data class NoteeTableColumnUiState(

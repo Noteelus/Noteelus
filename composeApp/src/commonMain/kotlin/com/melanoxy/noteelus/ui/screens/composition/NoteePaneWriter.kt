@@ -50,18 +50,27 @@ internal fun NoteEditorSession.writeIntoBlockOfNote(
 ): String? {
     // Set by the last run of the change, the one the session keeps: it can run again on a race
     var written: String? = null
+    var editedOffset: Int? = null
     edit(bufferId, kind, burst) { value ->
         val current = currentBlockOf(value.text, block, owned)
         val changes = current?.let { edits(value.text, it) }?.sortedBy { it.start }
         if (current == null || changes == null || !changes.areApartWithin(current.length)) {
             written = null
+            editedOffset = null
             value
         } else {
             written = current.withEdits(changes)
-            changes.asReversed().fold(value) { changed, edit ->
+            val resultValue = changes.asReversed().fold(value) { changed, edit ->
                 changed.replaceKeepingSelection(block.start + edit.start, block.start + edit.end, edit.text)
             }
+            changes.lastOrNull()?.let { last ->
+                editedOffset = (block.start + last.start + last.text.length).coerceIn(0, resultValue.text.length)
+            }
+            resultValue
         }
+    }
+    if (written != null && editedOffset != null) {
+        recordPaneEdit(bufferId, editedOffset!!)
     }
     return written
 }
