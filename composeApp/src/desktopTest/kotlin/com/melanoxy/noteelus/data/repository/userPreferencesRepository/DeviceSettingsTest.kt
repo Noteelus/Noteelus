@@ -110,4 +110,18 @@ class DeviceSettingsTest {
         first.setPaneLineSpacing(0.4f)
         assertEquals(1.0f, first.paneLineSpacingFlow.value)
     }
+
+    @Test
+    fun longAndStringSettingsPersistAcrossLaunches() {
+        val settings = FileDeviceSettings(file)
+        assertNull(settings.long("update.lastCheckMillis"))
+        assertNull(settings.string("update.dismissedVersion"))
+
+        settings.setLong("update.lastCheckMillis", 1_796_000_000_000L)
+        settings.setString("update.dismissedVersion", "1.0.71")
+
+        val reloaded = FileDeviceSettings(file)
+        assertEquals(1_796_000_000_000L, reloaded.long("update.lastCheckMillis"))
+        assertEquals("1.0.71", reloaded.string("update.dismissedVersion"))
+    }
 }

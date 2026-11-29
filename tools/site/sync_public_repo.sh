@@ -17,8 +17,9 @@ fi
 
 [ -d "$SITE_SRC" ] || { echo "Missing $SITE_SRC directory"; exit 1; }
 
-# Rebuild release notes HTML cleanly from site/CHANGELOG.md before syncing
+# Rebuild release notes HTML and update manifest cleanly from site/CHANGELOG.md before syncing
 python3 "$SITE_SRC/scripts/build_release_notes.py"
+python3 "$SITE_SRC/scripts/build_update_manifest.py"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

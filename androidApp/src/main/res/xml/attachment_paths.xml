@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The files of the notes are stored at the root of filesDir (FileStorageManagerImpl) -->
+<!-- The files of the notes are stored at the root of filesDir (FileStorageManagerImpl),
+     and downloaded APK updates are staged in cacheDir/updates -->
 <paths>
     <files-path name="attachments" path="." />
+    <cache-path name="updates" path="updates/" />
 </paths>

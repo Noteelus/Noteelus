@@ -27,6 +27,14 @@ class FileDeviceSettings(private val file: File) : DeviceSettings {
 
     override fun setFloat(key: String, value: Float) = write(key, value.toString())
 
+    override fun long(key: String): Long? = synchronized(lock) { properties.getProperty(key)?.toLongOrNull() }
+
+    override fun setLong(key: String, value: Long) = write(key, value.toString())
+
+    override fun string(key: String): String? = synchronized(lock) { properties.getProperty(key) }
+
+    override fun setString(key: String, value: String) = write(key, value)
+
     private fun write(key: String, value: String) = synchronized(lock) {
         properties.setProperty(key, value)
         runCatching {

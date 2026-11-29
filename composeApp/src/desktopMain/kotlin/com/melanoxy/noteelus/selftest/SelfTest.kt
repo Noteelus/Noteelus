@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.data.services.letGoOfVideos
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.di.UPDATE_SWITCH
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -42,6 +43,7 @@ fun runSelfTest(reportFile: File? = null): Int {
     appDataDirectoryOverride = dataFolder
     // The self-test's notes must never go to the owner's Drive, signed in or not
     System.setProperty(DRIVE_SWITCH, "off")
+    System.setProperty(UPDATE_SWITCH, "off")
     // Nor meet the lock the owner set: its password stays in memory, out of his keychain
     System.setProperty(LOCK_STORE_SWITCH, "memory")
     // Nor read anything of his keychain: the api keys and the Drive sign-in stay in memory too

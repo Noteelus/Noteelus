@@ -23,4 +23,16 @@ class AndroidDeviceSettings(context: Context) : DeviceSettings {
     override fun setFloat(key: String, value: Float) {
         preferences.edit().putFloat(key, value).apply()
     }
+
+    override fun long(key: String): Long? = if (preferences.contains(key)) preferences.getLong(key, 0L) else null
+
+    override fun setLong(key: String, value: Long) {
+        preferences.edit().putLong(key, value).apply()
+    }
+
+    override fun string(key: String): String? = if (preferences.contains(key)) preferences.getString(key, null) else null
+
+    override fun setString(key: String, value: String) {
+        preferences.edit().putString(key, value).apply()
+    }
 }

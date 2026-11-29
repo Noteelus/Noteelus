@@ -18,9 +18,16 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.update.AppUpdateState
+import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBanner
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDialog
 import androidx.compose.material.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -103,6 +110,7 @@ fun App(
         val appLock = lockScope.getOrNull<AppLock>()
         val containerVault = lockScope.getOrNull<ContainerVault>()
         val containerDialogs = lockScope.getOrNull<ContainerDialogs>()
+        val appUpdater = lockScope.getOrNull<AppUpdater>()
         val focusManager = LocalFocusManager.current
 
 
@@ -163,6 +171,7 @@ fun App(
         // thread, and nothing at all while Drive is not set up or signed in
         LaunchedEffect(driveSync) { driveSync.start() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { coroutineScope.launch { driveSync.syncNow() } }
+        LaunchedEffect(appUpdater) { appUpdater?.checkIfDue() }
 
         // The lock: the time away counts from when the window lost the focus or the app went to
         // the background. Sync above goes on while locked; what the owner typed is saved at once
@@ -176,12 +185,14 @@ fun App(
             containerVault?.cameBack()
         }
         val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
+        var isUpdateDialogOpen by remember { mutableStateOf(false) }
         // What the owner typed is saved as the lock comes on, and what the lock hides is closed: a
         // dialog or a message of the note must not be waiting behind it when the password is typed
         LaunchedEffect(lockState.isLocked) {
             if (lockState.isLocked) {
                 flushOpenNote()
                 noteeDialogBoxState.value = null
+                isUpdateDialogOpen = false
                 snackbarHostState.currentSnackbarData?.dismiss()
             }
         }
@@ -307,6 +318,30 @@ fun App(
 
                 // A note changed on two devices: the owner decides, one note after the other
                 DriveConflictHost(driveSync, driveConflictQueue)
+
+                if (appUpdater != null) {
+                    val updateState by appUpdater.state.collectAsState()
+                    val available = updateState as? AppUpdateState.Available
+                    if (available != null && !available.isDismissed && !isUpdateDialogOpen) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(contentPadding)
+                                .safeDrawingPadding()
+                                .padding(16.dp),
+                        ) {
+                            AppUpdateBanner(
+                                version = available.update.version,
+                                onOpenUpdate = { isUpdateDialogOpen = true },
+                                onDismiss = { appUpdater.dismissBanner() },
+                                modifier = Modifier.align(Alignment.BottomEnd),
+                            )
+                        }
+                    }
+                    if (isUpdateDialogOpen) {
+                        AppUpdateDialog(appUpdater) { isUpdateDialogOpen = false }
+                    }
+                }
 
             }
             } // ProvideDriveConflictQueue

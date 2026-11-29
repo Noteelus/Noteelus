@@ -17,6 +17,14 @@ interface DeviceSettings {
     // A decimal factor, as the rendered pane's line spacing
     fun float(key: String): Float? = null
     fun setFloat(key: String, value: Float) {}
+
+    // A timestamp in epoch milliseconds, as the last update check time
+    fun long(key: String): Long? = null
+    fun setLong(key: String, value: Long) {}
+
+    // A short text value, as a dismissed update version
+    fun string(key: String): String? = null
+    fun setString(key: String, value: String) {}
 }
 
 // For the tests and a platform with no store: what is written lasts as long as the app
@@ -24,10 +32,16 @@ class InMemoryDeviceSettings : DeviceSettings {
     private val values = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val numbers = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val floats = MutableStateFlow<Map<String, Float>>(emptyMap())
+    private val longs = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val strings = MutableStateFlow<Map<String, String>>(emptyMap())
     override fun boolean(key: String): Boolean? = values.value[key]
     override fun setBoolean(key: String, value: Boolean) = values.update { it + (key to value) }
     override fun int(key: String): Int? = numbers.value[key]
     override fun setInt(key: String, value: Int) = numbers.update { it + (key to value) }
     override fun float(key: String): Float? = floats.value[key]
     override fun setFloat(key: String, value: Float) = floats.update { it + (key to value) }
+    override fun long(key: String): Long? = longs.value[key]
+    override fun setLong(key: String, value: Long) = longs.update { it + (key to value) }
+    override fun string(key: String): String? = strings.value[key]
+    override fun setString(key: String, value: String) = strings.update { it + (key to value) }
 }

@@ -37,6 +37,12 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.AndroidDeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.update.AndroidAppUpdatePlatform
+import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
+import com.melanoxy.noteelus.data.update.updateDownloadHttpClient
+import com.melanoxy.noteelus.data.update.updateHttpClient
+import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 
 actual fun platformModule(
 ) = module {
@@ -72,6 +78,15 @@ actual fun platformModule(
         AppLock(
             AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_lock", alias = "noteelus-lock"), get(), get(),
             system = AndroidSystemUnlock(androidContext()),
+        )
+    }
+    single {
+        AppUpdater(
+            currentVersion = getAppVersion(),
+            fetcher = KtorUpdateManifestFetcher(updateHttpClient(OkHttp)),
+            platform = AndroidAppUpdatePlatform(androidContext(), updateDownloadHttpClient(OkHttp)),
+            settings = get(),
+            scope = get(),
         )
     }
 }

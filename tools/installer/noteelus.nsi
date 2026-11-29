@@ -60,9 +60,21 @@ LangString ConfirmDelete ${LANG_ENGLISH} "Your notes will be deleted for good an
 LangString ConfirmDelete ${LANG_FRENCH} "Vos notes seront supprimées définitivement et ne pourront pas être récupérées. Les supprimer ?"
 
 ; Windows keeps the program file of a running app locked: opening it for writing fails while
-; Noteelus runs. The files are replaced only once it is closed
+; Noteelus runs. Wait briefly on startup (for in-app updates that exit right after launching),
+; then prompt if Noteelus is still open.
 !macro WaitUntilClosed
   !define ID ${__LINE__}
+  StrCpy $1 0
+  wait_loop_${ID}:
+    IfFileExists "$INSTDIR\${APP}.exe" 0 free_${ID}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${APP}.exe" a
+    IfErrors 0 closed_${ID}
+    IntOp $1 $1 + 1
+    IntCmp $1 10 0 wait_sleep_${ID} retry_${ID}
+  wait_sleep_${ID}:
+    Sleep 500
+    Goto wait_loop_${ID}
   retry_${ID}:
     IfFileExists "$INSTDIR\${APP}.exe" 0 free_${ID}
     ClearErrors

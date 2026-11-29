@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.di.UPDATE_SWITCH
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skiko.SkiaLayer
@@ -33,6 +34,7 @@ fun preparePerfRunFolder(): File {
     val folder = Files.createTempDirectory("noteelus-perf-run").toFile()
     appDataDirectoryOverride = File(folder, "data")
     System.setProperty(DRIVE_SWITCH, "off")
+    System.setProperty(UPDATE_SWITCH, "off")
     System.setProperty(LOCK_STORE_SWITCH, "memory")
     System.setProperty(KEY_STORE_SWITCH, "memory")
     return folder
