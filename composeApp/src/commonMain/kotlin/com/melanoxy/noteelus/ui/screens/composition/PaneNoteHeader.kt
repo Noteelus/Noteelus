@@ -31,11 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,7 +50,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
@@ -82,9 +81,17 @@ import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** True when a host desktop window title bar displays the note title & navigation while Pretty view is maximized. */
 val LocalWindowTitleBarHostsMaximizedNoteHeader = compositionLocalOf { false }
+
+data class PaneNoteHeaderItem(
+    val id: Long,
+    val title: String,
+)
 
 /**
  * Shared state and actions for the current note's title, folder/container sibling note list, and inline rename.
@@ -110,10 +117,13 @@ class PaneNoteHeaderController(
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
-    val notesInCurrentPlaceStateFlow: StateFlow<List<NoteEntity>> =
+    val notesInCurrentPlaceStateFlow: StateFlow<List<PaneNoteHeaderItem>> =
         noteRepository.openNoteSiblingsFlow(
             userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode } ?: flowOf(SortMode.Manual),
-        ).stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
+        )
+            .map { notes -> notes.map { PaneNoteHeaderItem(it.id, it.title) } }
+            .distinctUntilChanged()
+            .stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
 
     val canNavigateNotesStateFlow: StateFlow<Boolean> = notesInCurrentPlaceStateFlow
         .map { it.size > 1 }
@@ -157,6 +167,7 @@ fun RowScope.PaneNoteHeader(
 
     var isEditingTitle by remember { mutableStateOf(false) }
     var isNotesMenuOpen by remember { mutableStateOf(false) }
+    var lastDismissMark by remember { mutableStateOf<TimeMark?>(null) }
     var draft by remember { mutableStateOf(TextFieldValue("")) }
 
     fun setEditing(editing: Boolean) {
@@ -167,6 +178,7 @@ fun RowScope.PaneNoteHeader(
     LaunchedEffect(noteTitle, currentNoteId) {
         setEditing(false)
         isNotesMenuOpen = false
+        lastDismissMark = null
     }
     LaunchedEffect(canNavigateNotes) {
         if (!canNavigateNotes) isNotesMenuOpen = false
@@ -232,73 +244,94 @@ fun RowScope.PaneNoteHeader(
                         },
                 )
             } else {
-                Text(
-                    text = title,
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Notee.colors.textMuted,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .semantics { testTag = "pretty_top_bar_note_title" }
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onDoubleClick = {
-                                isNotesMenuOpen = false
-                                draft = TextFieldValue(title, TextRange(0, title.length))
-                                setEditing(true)
-                            },
-                            onClick = {},
+                Box(modifier = Modifier.weight(1f, fill = false).padding(start = MediumPadding)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Notee.colors.textMuted,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .semantics { testTag = "pretty_top_bar_note_title" }
+                                .combinedClickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onDoubleClick = {
+                                        isNotesMenuOpen = false
+                                        draft = TextFieldValue(title, TextRange(0, title.length))
+                                        setEditing(true)
+                                    },
+                                    onClick = {},
+                                )
+                                .padding(end = if (canNavigateNotes) 2.dp else MediumPadding),
                         )
-                        .padding(
-                            start = MediumPadding,
-                            end = if (canNavigateNotes) 2.dp else MediumPadding,
-                        ),
-                )
 
-                if (canNavigateNotes) {
-                    val chevronRotation by animateFloatAsState(
-                        targetValue = if (isNotesMenuOpen) 180f else 0f,
-                        animationSpec = tween(150),
-                        label = "paneNoteHeaderChevronRotation",
-                    )
-                    val switchNoteLabel = stringResource(Res.string.pane_header_switch_note)
-                    val untitledLabel = stringResource(Res.string.file_name_untitled)
-
-                    Box(modifier = Modifier.padding(end = SmallPadding)) {
-                        NoteeIconButtonBox(
-                            onClick = { isNotesMenuOpen = !isNotesMenuOpen },
-                            modifier = Modifier.semantics { testTag = "pretty_top_bar_note_switcher" },
-                            size = SmallIconSize,
-                            label = switchNoteLabel,
-                            tooltip = Res.string.pane_header_switch_note,
-                            isSelected = isNotesMenuOpen,
-                            canFocus = false,
-                        ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.ChevronDown,
-                                contentDescription = null,
-                                tint = Notee.colors.icon.copy(alpha = 0.55f),
-                                modifier = Modifier.size(14.dp).rotate(chevronRotation),
+                        if (canNavigateNotes) {
+                            val chevronRotation = animateFloatAsState(
+                                targetValue = if (isNotesMenuOpen) 180f else 0f,
+                                animationSpec = tween(150),
+                                label = "paneNoteHeaderChevronRotation",
                             )
-                        }
+                            val switchNoteLabel = stringResource(Res.string.pane_header_switch_note)
 
-                        NoteeMenu(
-                            expanded = isNotesMenuOpen,
-                            onDismissRequest = { isNotesMenuOpen = false },
-                            entries = notes.map { note ->
+                            NoteeIconButtonBox(
+                                onClick = {
+                                    val recentlyDismissed = lastDismissMark?.let { it.elapsedNow() < 200.milliseconds } == true
+                                    if (!isNotesMenuOpen && !recentlyDismissed) {
+                                        isNotesMenuOpen = true
+                                    }
+                                },
+                                modifier = Modifier
+                                    .padding(end = SmallPadding)
+                                    .semantics { testTag = "pretty_top_bar_note_switcher" },
+                                size = SmallIconSize,
+                                label = switchNoteLabel,
+                                tooltip = Res.string.pane_header_switch_note,
+                                isSelected = isNotesMenuOpen,
+                                canFocus = false,
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.ChevronDown,
+                                    contentDescription = null,
+                                    tint = Notee.colors.icon.copy(alpha = 0.55f),
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .graphicsLayer { rotationZ = chevronRotation.value },
+                                )
+                            }
+                        }
+                    }
+
+                    if (canNavigateNotes) {
+                        val untitledLabel = stringResource(Res.string.file_name_untitled)
+                        val accentColor = Notee.colors.accent
+                        val menuEntries = remember(notes, currentNoteId, untitledLabel, accentColor, controller) {
+                            notes.map { note ->
                                 val isCurrent = note.id == currentNoteId
                                 NoteeMenuEntry.Action(
                                     label = note.title.ifBlank { untitledLabel },
                                     icon = if (isCurrent) Icons.Filled.Check else null,
-                                    iconTint = if (isCurrent) Notee.colors.accent else null,
-                                    onClick = { controller.openNote(note.id) },
+                                    iconTint = if (isCurrent) accentColor else null,
+                                    onClick = {
+                                        lastDismissMark = null
+                                        controller.openNote(note.id)
+                                    },
                                 )
+                            }
+                        }
+
+                        NoteeMenu(
+                            expanded = isNotesMenuOpen,
+                            onDismissRequest = {
+                                lastDismissMark = TimeSource.Monotonic.markNow()
+                                isNotesMenuOpen = false
                             },
+                            entries = menuEntries,
                         )
                     }
                 }

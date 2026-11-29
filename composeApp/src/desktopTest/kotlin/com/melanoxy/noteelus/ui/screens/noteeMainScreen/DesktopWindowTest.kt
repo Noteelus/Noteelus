@@ -260,7 +260,7 @@ class DesktopWindowTest {
             { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true }
         }
 
-        TestScene(900, 120) {
+        TestScene(900, 300) {
             NoteeTheme {
                 val scope = rememberCoroutineScope()
                 val controller = remember {
@@ -300,9 +300,21 @@ class DesktopWindowTest {
             assertNull(screen.boundsOf(descMatcher(previousDesc)))
             assertNull(screen.boundsOf(descMatcher(nextDesc)))
 
-            // Clicking the switcher opens a list of all sibling notes and jumps directly to Charlie
+            // Clicking the switcher opens a list of all sibling notes; clicking it again dismisses cleanly without bouncing back open
             screen.clickOn(switcherMatcher)
             app.waitUntil("MacTitleBar switcher lists all sibling notes") {
+                screen.popupTexts.map { it.first }.containsAll(listOf("Alpha", "Bravo", "Charlie"))
+            }
+            screen.clickOn(switcherMatcher)
+            app.settle()
+            screen.clockMillis += 5_000
+            app.settle()
+            app.waitUntil("clicking switcher while open dismisses popup") { screen.popupCount == 0 }
+
+            // Reopening after the dismiss guard works and jumps directly to Charlie
+            Thread.sleep(220)
+            screen.clickOn(switcherMatcher)
+            app.waitUntil("MacTitleBar switcher reopens cleanly") {
                 screen.popupTexts.map { it.first }.containsAll(listOf("Alpha", "Bravo", "Charlie"))
             }
             val charlieEntry = screen.popupTexts.first { it.first == "Charlie" }.second.center
