@@ -10,20 +10,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 // The system's own MediaPlayer plays a video inside the note. Its pictures go to a TextureView,
 // which scrolls and is clipped with the pane, where a SurfaceView would draw over it. A video it
 // cannot read throws in load, and the pane opens it in the system's player instead
-class MediaVideoPlayer : VideoPlayer {
+class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : VideoPlayer {
 
     override fun playsItself(name: String) = true
 
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = withContext(Dispatchers.IO) {
+        val dataSource = openSealedMediaDataSource(vault(), path)
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(path)
+            if (dataSource != null) retriever.setDataSource(dataSource) else retriever.setDataSource(path)
             fun number(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
             val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
             val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
@@ -42,26 +44,35 @@ class MediaVideoPlayer : VideoPlayer {
                 durationMillis = number(MediaMetadataRetriever.METADATA_KEY_DURATION),
             )
         } finally {
-            retriever.release()
+            try {
+                retriever.release()
+            } finally {
+                runCatching { dataSource?.close() }
+            }
         }
     }
 
     override suspend fun load(path: String): Video = withContext(Dispatchers.IO) {
+        val dataSource = openSealedMediaDataSource(vault(), path)
         val player = MediaPlayer()
         try {
-            player.setDataSource(path)
+            if (dataSource != null) player.setDataSource(dataSource) else player.setDataSource(path)
             player.prepare()
-        } catch (e: Exception) {
-            player.release()
+        } catch (e: Throwable) {
+            runCatching { player.release() }
+            runCatching { dataSource?.close() }
             throw e
         }
-        MediaVideo(player)
+        MediaVideo(player, dataSource)
     }
 }
 
 // Called on the main thread only, as a Sound is: the flag keeps a view that goes after the release
 // from touching the released player
-private class MediaVideo(private val player: MediaPlayer) : Video {
+private class MediaVideo(
+    private val player: MediaPlayer,
+    private val dataSource: SealedMediaDataSource?,
+) : Video {
 
     private var isReleased = false
     // The surface the player draws on now: a view that goes after another took the player keeps
@@ -76,7 +87,11 @@ private class MediaVideo(private val player: MediaPlayer) : Video {
 
     override fun release() {
         isReleased = true
-        player.release()
+        try {
+            player.release()
+        } finally {
+            runCatching { dataSource?.close() }
+        }
     }
 
     @Composable

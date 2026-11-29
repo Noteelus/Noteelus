@@ -50,7 +50,7 @@ class AvSoundPlayer : SoundPlayer {
     override fun playsItself(name: String) = true
 
     @OptIn(ExperimentalForeignApi::class)
-    override fun load(path: String): Sound {
+    override suspend fun load(path: String): Sound {
         // A sound the user asked for plays even when the phone is set to silent
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null)
         AVAudioSession.sharedInstance().setActive(true, error = null)

@@ -744,7 +744,7 @@ private fun jna(): String {
 }
 
 // A second of silence, opened by the app's player and released at once, never played
-private fun SelfTestApp.sound(): String {
+private suspend fun SelfTestApp.sound(): String {
     val format = AudioFormat(8_000f, 16, 1, true, false)
     val wav = ByteArrayOutputStream().also { out ->
         AudioSystem.write(AudioInputStream(ByteArrayInputStream(ByteArray(16_000)), format, 8_000), AudioFileFormat.Type.WAVE, out)

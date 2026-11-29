@@ -56,8 +56,14 @@ actual fun platformModule(
     single<RecoveryKeyPrinter> { AndroidRecoveryKeyPrinter(androidContext()) }
     // Ctrl+V of a hardware keyboard pastes a picture the clipboard holds, as on the desktop
     single<ClipboardAttachments> { AndroidClipboardAttachments(androidContext()) }
-    single<SoundPlayer> { MediaSoundPlayer() }
-    single<VideoPlayer> { MediaVideoPlayer() }
+    single<SoundPlayer> {
+        val koinScope = this
+        MediaSoundPlayer { koinScope.getOrNull<ContainerVault>() }
+    }
+    single<VideoPlayer> {
+        val koinScope = this
+        MediaVideoPlayer { koinScope.getOrNull<ContainerVault>() }
+    }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }

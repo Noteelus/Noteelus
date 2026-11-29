@@ -149,6 +149,10 @@ internal class AttachmentActions(
         if (playing.path !in paths) stop()
     }
 
+    fun clearPosters() {
+        posters.clear()
+    }
+
     // Shows where the sound is, again and again while it plays
     private fun follow(path: String, playing: Sound) {
         ticker?.cancel()

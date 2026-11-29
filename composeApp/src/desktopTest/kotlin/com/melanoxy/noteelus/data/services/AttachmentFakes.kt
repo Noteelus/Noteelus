@@ -45,7 +45,7 @@ class FakeSoundPlayer : SoundPlayer {
     // Runs on the thread that loads, before the sound is read: a test holds it there as a long sound would
     @Volatile var beforeLoad: () -> Unit = {}
 
-    override fun load(path: String): Sound {
+    override suspend fun load(path: String): Sound {
         beforeLoad()
         return FakeSound(path).also { loaded += it }
     }

@@ -287,6 +287,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onCompletion
@@ -563,7 +565,10 @@ class CompositionViewModel(
 
     // What the lock of a container takes from the pane: active media stops and the answers of its notes go
     private val stopListeningToLocks = vault?.onLock { locked ->
-        withContext(Dispatchers.Main) { attachments.stop() }
+        withContext(Dispatchers.Main) {
+            attachments.stop()
+            attachments.clearPosters()
+        }
         apiAnswers.update { answers -> answers.filterKeys { key -> key.substringBefore(':').toLongOrNull() !in locked.noteIds } }
     }
 
@@ -580,7 +585,14 @@ class CompositionViewModel(
         val container = noteId?.let { vault.containerOfNote(it) }
         val key = Triple(noteId, open, container?.uuid)
         sealedFilesFor?.takeIf { it.first == key }?.let { return it.second }
-        val files = container?.let { SealedNoteFiles(vault, it.uuid, opensMediaIntoFiles = platformIsDesktop()) }
+        val files = container?.let {
+            SealedNoteFiles(
+                vault = vault,
+                containerUuid = it.uuid,
+                opensMediaIntoFiles = platformIsDesktop(),
+                streamsMedia = getPlatform().platformOs == PlatformOs.ANDROID,
+            )
+        }
         sealedFilesFor = key to files
         return files
     }

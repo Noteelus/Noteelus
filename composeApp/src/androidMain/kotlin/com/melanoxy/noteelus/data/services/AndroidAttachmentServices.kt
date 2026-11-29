@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.MediaPlayer
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKit
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitNotInitializedException
 import kotlinx.coroutines.Dispatchers
@@ -33,29 +34,40 @@ class IntentFileOpener : FileOpener {
 }
 
 // MediaPlayer plays every sound the pane shows, .m4a included
-class MediaSoundPlayer : SoundPlayer {
+class MediaSoundPlayer(private val vault: () -> ContainerVault? = { null }) : SoundPlayer {
 
     override fun playsItself(name: String) = true
 
-    override fun load(path: String): Sound {
+    override suspend fun load(path: String): Sound = withContext(Dispatchers.IO) {
+        val dataSource = openSealedMediaDataSource(vault(), path)
         val player = MediaPlayer()
         try {
-            player.setDataSource(path)
+            if (dataSource != null) player.setDataSource(dataSource) else player.setDataSource(path)
             player.prepare()
-        } catch (e: Exception) {
-            player.release()
+        } catch (e: Throwable) {
+            runCatching { player.release() }
+            runCatching { dataSource?.close() }
             throw e
         }
-        return MediaSound(player)
+        MediaSound(player, dataSource)
     }
 }
 
 // A MediaPlayer that has played to its end starts again from the beginning
-private class MediaSound(private val player: MediaPlayer) : Sound {
+private class MediaSound(
+    private val player: MediaPlayer,
+    private val dataSource: SealedMediaDataSource?,
+) : Sound {
     override val durationMillis get() = player.duration.toLong()
     override val positionMillis get() = player.currentPosition.toLong()
     override val isPlaying get() = player.isPlaying
     override fun play() = player.start()
     override fun pause() = player.pause()
-    override fun release() = player.release()
+    override fun release() {
+        try {
+            player.release()
+        } finally {
+            runCatching { dataSource?.close() }
+        }
+    }
 }

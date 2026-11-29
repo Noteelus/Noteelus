@@ -23,7 +23,7 @@ class JavaSoundPlayer : SoundPlayer {
 
     override fun playsItself(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("wav", "aif", "aiff", "au")
 
-    override fun load(path: String): Sound {
+    override suspend fun load(path: String): Sound {
         val clip = AudioSystem.getClip()
         try {
             AudioSystem.getAudioInputStream(File(path)).use { clip.open(it) }
