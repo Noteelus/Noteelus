@@ -64,6 +64,16 @@ class ContainerCipher internal constructor(
         }
     }
 
+    // Random-access chunk reader, for streaming media without writing a plaintext copy to disk
+    fun openFileReader(key: ContainerKey, fileUuid: String, source: RandomAccessByteSource): FileReaderOpening {
+        var opening: FileReaderOpening? = null
+        return try {
+            openFileReaderStream(suite, key, fileBinding(key, fileUuid), source).also { opening = it }
+        } finally {
+            if (opening !is FileReaderOpening.Opened) runCatching { source.close() }
+        }
+    }
+
     // ---- The key file ----
 
     // A new random key for the container, its key file wrapped by the password and by a new recovery

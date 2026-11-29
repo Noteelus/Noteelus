@@ -7,21 +7,26 @@ import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 
 // The files of a note of an encrypted container, as the pane finds them (§3). A picture is given
-// by its sealed path, which only Coil's sealed fetcher opens, in memory. A video and a file for
-// another app are given the same way, and opened into open/ only when they play or open. A sound
-// is opened into open/ as the pane is built, its player taking a path at once. Where opened copies
-// are not allowed (Android, until its player reads a sealed file chunk by chunk) a sound or a video
-// shows as a file not on this device
+// by its sealed path, which only Coil's sealed fetcher opens, in memory. On desktop, a video and a
+// file for another app are given the same way and opened into open/ when they play or open, while a
+// sound is opened into open/ as the pane is built. On Android (streamsMedia), sounds and videos are
+// given by their sealed path and streamed chunk by chunk through MediaDataSource without writing
+// plaintext copies into open/
 class SealedNoteFiles(
     private val vault: ContainerVault,
     private val containerUuid: String,
     private val opensMediaIntoFiles: Boolean,
+    private val streamsMedia: Boolean = false,
 ) {
     suspend fun fileOf(storedName: String): PaneFile {
         val shown = vault.shownPathOf(containerUuid, storedName) ?: return PaneFile.NotSealedYet
         return when (FileType.fromExtension(storedName.substringAfterLast('.', ""))) {
-            FileType.AUDIO -> if (opensMediaIntoFiles) vault.openedCopyOf(shown)?.let { PaneFile.At(it) } ?: PaneFile.Missing else PaneFile.Missing
-            FileType.VIDEO -> if (opensMediaIntoFiles) PaneFile.At(shown) else PaneFile.Missing
+            FileType.AUDIO -> when {
+                streamsMedia -> PaneFile.At(shown)
+                opensMediaIntoFiles -> vault.openedCopyOf(shown)?.let { PaneFile.At(it) } ?: PaneFile.Missing
+                else -> PaneFile.Missing
+            }
+            FileType.VIDEO -> if (streamsMedia || opensMediaIntoFiles) PaneFile.At(shown) else PaneFile.Missing
             else -> PaneFile.At(shown)
         }
     }

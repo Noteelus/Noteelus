@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.vault
 import com.melanoxy.noteelus.data.cipher.ByteSink
 import com.melanoxy.noteelus.data.cipher.ByteSource
 import com.melanoxy.noteelus.data.cipher.OpenedFileSink
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -267,6 +268,23 @@ class SealedFiles(
 
     fun <T> read(path: Path, read: (ByteSource) -> T): T =
         fileSystem.source(path).buffer().use { source -> read(ByteSource { buffer, offset, length -> source.read(buffer, offset, length) }) }
+
+    fun openRandomAccess(path: Path): RandomAccessByteSource {
+        val handle = fileSystem.openReadOnly(path)
+        return object : RandomAccessByteSource {
+            override val size: Long = try {
+                handle.size()
+            } catch (t: Throwable) {
+                runCatching { handle.close() }
+                throw t
+            }
+
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int =
+                handle.read(position, buffer, offset, length)
+
+            override fun close() = handle.close()
+        }
+    }
 
     // A sink for an opened file that throws itself away: the cipher discards it on any refusal, so
     // that no start of a cut file is left in clear

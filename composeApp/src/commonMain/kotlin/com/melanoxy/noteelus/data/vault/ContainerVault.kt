@@ -6,9 +6,11 @@ import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.cipher.ContainerKey
 import com.melanoxy.noteelus.data.cipher.FileOpening
+import com.melanoxy.noteelus.data.cipher.FileReaderOpening
 import com.melanoxy.noteelus.data.cipher.KeyFileChange
 import com.melanoxy.noteelus.data.cipher.KeyFileFacts
 import com.melanoxy.noteelus.data.cipher.KeyFileOpening
+import com.melanoxy.noteelus.data.cipher.SealedFileReader
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sha256Hex
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
@@ -1830,6 +1832,24 @@ class ContainerVault(
             runCatching {
                 files.read(sealedFile) { source -> cipher.openFileInMemory(key, checkNotNull(uuidPartOf(storedName)), source) }
             }.getOrNull()?.let { (it as? PieceOpening.Opened)?.bytes }
+        }
+    }
+
+    // Random-access reader for a sealed file, opening one 64 KiB chunk at a time without writing
+    // plaintext copies to open/. null while locked/closing, damaged, or unreadable
+    suspend fun openSealedFileReader(path: String): SealedFileReader? {
+        val files = files ?: return null
+        val cipher = cipher ?: return null
+        val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return null
+        val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
+        if (!files.exists(sealedFile)) return null
+        val uuid = uuidPartOf(storedName) ?: return null
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val source = files.openRandomAccess(sealedFile)
+                (cipher.openFileReader(key, uuid, source) as? FileReaderOpening.Opened)?.reader
+            }.getOrNull()
         }
     }
 

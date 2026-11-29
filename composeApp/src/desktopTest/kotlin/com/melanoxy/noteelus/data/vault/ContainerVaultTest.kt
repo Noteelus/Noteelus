@@ -13,9 +13,12 @@ import com.melanoxy.noteelus.data.local.domain.model.matching
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -439,5 +442,59 @@ class ContainerVaultTest {
         app.unlock(containerId)
         assertEquals("Titre", app.repository.getNoteById(noteId).first()?.title)
         assertEquals("Dossier", app.repository.getFolderById(folderId).first()?.name)
+    }
+
+    @Test
+    fun sealedMediaStreamsByChunksWithoutWritingToOpenFolderAndStopsOnLock() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Titre", "texte")
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+
+        val videoBytes = Random(77).nextBytes(150_000)
+        val audioBytes = Random(88).nextBytes(80_000)
+        val videoName = checkNotNull(app.vault.sealNewFile(noteId, "clip.mp4", videoBytes))
+        val audioName = checkNotNull(app.vault.sealNewFile(noteId, "voix.m4a", audioBytes))
+
+        val streamingFiles = SealedNoteFiles(app.vault, uuid, opensMediaIntoFiles = false, streamsMedia = true)
+        val videoFile = assertIs<PaneFile.At>(streamingFiles.fileOf(videoName))
+        val audioFile = assertIs<PaneFile.At>(streamingFiles.fileOf(audioName))
+        assertTrue(app.vault.isSealedPath(videoFile.path))
+        assertTrue(app.vault.isSealedPath(audioFile.path))
+        assertTrue(app.files.openContainers().isEmpty(), "streaming must not write plaintext copies into open/")
+
+        val videoReader = assertNotNull(app.vault.openSealedFileReader(videoFile.path))
+        try {
+            assertEquals(videoBytes.size.toLong(), videoReader.size)
+            val tail = ByteArray(1_024)
+            assertEquals(1_024, videoReader.readAt(videoBytes.size - 1_024L, tail, 0, 1_024))
+            assertContentEquals(videoBytes.copyOfRange(videoBytes.size - 1_024, videoBytes.size), tail)
+            val whole = ByteArray(videoBytes.size)
+            var offset = 0
+            while (offset < whole.size) {
+                val n = videoReader.readAt(offset.toLong(), whole, offset, minOf(10_000, whole.size - offset))
+                assertTrue(n > 0)
+                offset += n
+            }
+            assertContentEquals(videoBytes, whole)
+        } finally {
+            videoReader.close()
+        }
+
+        val audioReader = assertNotNull(app.vault.openSealedFileReader(audioFile.path))
+        try {
+            assertEquals(audioBytes.size.toLong(), audioReader.size)
+            val start = ByteArray(4_096)
+            assertEquals(4_096, audioReader.readAt(0L, start, 0, start.size))
+            assertContentEquals(audioBytes.copyOf(4_096), start)
+            assertTrue(app.files.openContainers().isEmpty())
+
+            // Locking the container immediately stops reads on the already-open reader and prevents new ones
+            app.vault.lock(containerId)
+            assertFailsWith<IllegalStateException> { audioReader.readAt(0L, start, 0, 16) }
+            assertNull(app.vault.openSealedFileReader(videoFile.path))
+        } finally {
+            audioReader.close()
+        }
     }
 }

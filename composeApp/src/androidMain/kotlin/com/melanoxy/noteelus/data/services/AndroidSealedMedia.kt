@@ -1,0 +1,41 @@
+package com.melanoxy.noteelus.data.services
+
+import android.media.MediaDataSource
+import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import java.io.IOException
+
+// Streams a sealed attachment chunk by chunk to Android's MediaPlayer and MediaMetadataRetriever,
+// without ever writing a plaintext copy to disk
+internal class SealedMediaDataSource(private val reader: SealedFileReader) : MediaDataSource() {
+
+    private var closed = false
+
+    @Synchronized
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (closed || position < 0) return -1
+        if (size == 0) return 0
+        return try {
+            reader.readAt(position, buffer, offset, size)
+        } catch (_: Exception) {
+            close()
+            throw IOException("sealed media read failed")
+        }
+    }
+
+    @Synchronized
+    override fun getSize(): Long = if (closed) -1L else reader.size
+
+    @Synchronized
+    override fun close() {
+        if (closed) return
+        closed = true
+        runCatching { reader.close() }
+    }
+}
+
+internal suspend fun openSealedMediaDataSource(vault: ContainerVault?, path: String): SealedMediaDataSource? {
+    if (vault == null || !vault.isSealedPath(path)) return null
+    val reader = vault.openSealedFileReader(path) ?: throw IOException("sealed media cannot be opened")
+    return SealedMediaDataSource(reader)
+}

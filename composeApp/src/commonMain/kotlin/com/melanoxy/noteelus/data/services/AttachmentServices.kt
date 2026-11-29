@@ -19,7 +19,7 @@ interface SoundPlayer {
     fun playsItself(name: String): Boolean
 
     // Throws when the file cannot be read as a sound
-    fun load(path: String): Sound
+    suspend fun load(path: String): Sound
 }
 
 // A sound loaded by a SoundPlayer, until it is released. Called on the main thread only

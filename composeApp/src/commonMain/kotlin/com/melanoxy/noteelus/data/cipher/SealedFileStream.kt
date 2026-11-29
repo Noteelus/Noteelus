@@ -43,6 +43,27 @@ sealed interface FileOpening {
     data object NewerFormat : FileOpening
 }
 
+// Where a sealed file is read by offset, for random-access media streaming
+interface RandomAccessByteSource : AutoCloseable {
+    val size: Long
+    fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int
+}
+
+// Thrown when a chunk read on demand fails authentication or is shorter than expected; holds no
+// plaintext and no key
+class SealedFileDamagedException : IllegalStateException("the sealed file is damaged")
+
+// What opening a random-access reader on a sealed file gives
+sealed interface FileReaderOpening {
+    class Opened(val reader: SealedFileReader) : FileReaderOpening {
+        override fun toString() = "Opened(${reader.size} bytes)"
+    }
+
+    data object Damaged : FileReaderOpening
+
+    data object NewerFormat : FileReaderOpening
+}
+
 internal const val CHUNK_BYTES = 64 * 1024
 internal const val SEALED_CHUNK_BYTES = CHUNK_BYTES + TAG_BYTES
 private val MAGIC = "NEF1".encodeToByteArray()
@@ -184,4 +205,153 @@ internal class MemorySink : OpenedFileSink {
 
     // The bytes written, and nothing left here
     fun take(): ByteArray = bytes.copyOf(size).also { discard() }
+}
+
+// A random-access reader over a sealed file, opening one 64 KiB chunk at a time on demand
+class SealedFileReader internal constructor(
+    private val suite: CipherSuite,
+    private val containerKey: ContainerKey,
+    private val fileKey: ByteArray,
+    private val prefix: ByteArray,
+    private val associatedData: ByteArray,
+    private val source: RandomAccessByteSource,
+    private val chunkCount: Long,
+    // 0 when the last chunk is a full SEALED_CHUNK_BYTES; otherwise its exact sealed byte count
+    private val lastChunkSealedBytes: Int,
+    val size: Long,
+) : AutoCloseable {
+
+    private val cachedPlain = ByteArray(CHUNK_BYTES)
+    private val sealedBuffer = ByteArray(SEALED_CHUNK_BYTES)
+    private val nonce = ByteArray(NONCE_BYTES)
+    private var cachedChunkIndex = -1L
+    private var cachedChunkLength = 0
+
+    @kotlin.concurrent.Volatile
+    private var closed = false
+
+    fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+        require(position >= 0 && offset >= 0 && length >= 0 && offset + length <= buffer.size)
+        check(!closed) { "the sealed file reader is closed" }
+        containerKey.checkWhole()
+        if (length == 0) return 0
+        if (position >= size) return -1
+        val want = minOf(length.toLong(), size - position).toInt()
+        var copied = 0
+        while (copied < want) {
+            val at = position + copied
+            val chunkIndex = at / CHUNK_BYTES
+            val inChunk = (at % CHUNK_BYTES).toInt()
+            loadChunk(chunkIndex)
+            val available = cachedChunkLength - inChunk
+            if (available <= 0) throw SealedFileDamagedException()
+            val take = minOf(want - copied, available)
+            cachedPlain.copyInto(buffer, offset + copied, inChunk, inChunk + take)
+            copied += take
+        }
+        return copied
+    }
+
+    internal fun verifyLastChunk() {
+        loadChunk(chunkCount - 1)
+    }
+
+    private fun loadChunk(chunkIndex: Long) {
+        containerKey.checkWhole()
+        if (chunkIndex == cachedChunkIndex) return
+        val isLast = chunkIndex == chunkCount - 1
+        val sealedLength = if (isLast && lastChunkSealedBytes != 0) lastChunkSealedBytes else SEALED_CHUNK_BYTES
+        val sealedOffset = FILE_HEADER_BYTES.toLong() + chunkIndex * SEALED_CHUNK_BYTES.toLong()
+        val got = fillAt(source, sealedOffset, sealedBuffer, sealedLength)
+        if (got != sealedLength) {
+            invalidateCache()
+            throw SealedFileDamagedException()
+        }
+        chunkNonce(prefix, chunkIndex, isLast, nonce)
+        if (!suite.aesGcm.open(fileKey, nonce, associatedData, sealedBuffer, 0, sealedLength, cachedPlain, 0)) {
+            invalidateCache()
+            throw SealedFileDamagedException()
+        }
+        if (containerKey.isWiped) {
+            invalidateCache()
+            containerKey.checkWhole()
+        }
+        cachedChunkIndex = chunkIndex
+        cachedChunkLength = sealedLength - TAG_BYTES
+    }
+
+    private fun invalidateCache() {
+        cachedChunkIndex = -1L
+        cachedChunkLength = 0
+        cachedPlain.fill(0)
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        invalidateCache()
+        fileKey.fill(0)
+        sealedBuffer.fill(0)
+        nonce.fill(0)
+        runCatching { source.close() }
+    }
+}
+
+private fun fillAt(source: RandomAccessByteSource, position: Long, buffer: ByteArray, want: Int): Int {
+    var count = 0
+    while (count < want) {
+        val read = source.readAt(position + count, buffer, count, want - count)
+        if (read <= 0) break
+        count += read
+    }
+    return count
+}
+
+internal fun openFileReaderStream(
+    suite: CipherSuite,
+    containerKey: ContainerKey,
+    binding: ByteArray,
+    source: RandomAccessByteSource,
+): FileReaderOpening {
+    val header = ByteArray(FILE_HEADER_BYTES)
+    val got = fillAt(source, 0L, header, FILE_HEADER_BYTES)
+    if (got < MAGIC.size + 1 || !header.copyOf(MAGIC.size).contentEquals(MAGIC)) return FileReaderOpening.Damaged
+    val format = header[MAGIC.size].toInt() and 0xFF
+    if (format > FILE_FORMAT) return FileReaderOpening.NewerFormat
+    if (format != FILE_FORMAT || got < FILE_HEADER_BYTES) return FileReaderOpening.Damaged
+    val sealedSize = source.size
+    if (sealedSize < FILE_HEADER_BYTES + TAG_BYTES) return FileReaderOpening.Damaged
+    val bodyLength = sealedSize - FILE_HEADER_BYTES
+    val fullChunks = bodyLength / SEALED_CHUNK_BYTES
+    val remainder = bodyLength % SEALED_CHUNK_BYTES
+    if (remainder in 1 until TAG_BYTES) return FileReaderOpening.Damaged
+    val chunkCount = if (remainder == 0L) fullChunks else fullChunks + 1
+    if (chunkCount <= 0L || chunkCount > MAX_CHUNKS) return FileReaderOpening.Damaged
+    val plainSize = bodyLength - chunkCount * TAG_BYTES
+    val salt = header.copyOfRange(MAGIC.size + 1, MAGIC.size + 1 + FILE_SALT_BYTES)
+    val prefix = header.copyOfRange(FILE_HEADER_BYTES - PREFIX_BYTES, FILE_HEADER_BYTES)
+    val fileKey = containerKey.withBytes { derivedKey(suite, it, salt, binding) }
+    val associatedData = header + binding
+    val reader = SealedFileReader(
+        suite = suite,
+        containerKey = containerKey,
+        fileKey = fileKey,
+        prefix = prefix,
+        associatedData = associatedData,
+        source = source,
+        chunkCount = chunkCount,
+        lastChunkSealedBytes = remainder.toInt(),
+        size = plainSize,
+    )
+    return try {
+        // Authenticate the last chunk upfront so truncated, extended, or swapped files are refused before reading
+        reader.verifyLastChunk()
+        FileReaderOpening.Opened(reader)
+    } catch (_: SealedFileDamagedException) {
+        reader.close()
+        FileReaderOpening.Damaged
+    } catch (t: Throwable) {
+        reader.close()
+        throw t
+    }
 }

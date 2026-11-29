@@ -372,4 +372,147 @@ class SealedFileStreamTest {
         assertEquals(FileOpening.Damaged, openFileStream(platform, key, binding, ByteArrayInputStream(sealed.copyOf(sealed.size - 1))::read, raw::write))
         assertContentEquals(plain.copyOf(2 * CHUNK_BYTES), raw.toByteArray())
     }
+
+    // ---- Random-access chunk reader ----
+
+    private class MemoryRandomAccessSource(private val bytes: ByteArray) : RandomAccessByteSource {
+        var closes = 0
+        private var closed = false
+        override val size: Long get() = bytes.size.toLong()
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+            if (position >= bytes.size) return -1
+            val take = min(length, bytes.size - position.toInt())
+            bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + take)
+            return take
+        }
+        override fun close() {
+            if (closed) return
+            closed = true
+            closes++
+        }
+    }
+
+    @Test
+    fun randomAccessReaderMatchesEveryAwkwardSizeAndSeekPattern() {
+        val random = Random(19)
+        for (size in listOf(0, 1, 15, 16, 17, CHUNK_BYTES - 1, CHUNK_BYTES, CHUNK_BYTES + 1, 2 * CHUNK_BYTES, 3 * CHUNK_BYTES + 5)) {
+            val data = random.nextBytes(size)
+            val sealedBytes = seal(data)
+            val source = MemoryRandomAccessSource(sealedBytes)
+            val opening = cipher.openFileReader(key, NOTE, source)
+            val reader = assertIs<FileReaderOpening.Opened>(opening, "size $size").reader
+            assertEquals(size.toLong(), reader.size)
+
+            // Zero-length read and EOF read
+            val emptyBuf = ByteArray(16)
+            assertEquals(0, reader.readAt(0L, emptyBuf, 0, 0))
+            assertEquals(-1, reader.readAt(size.toLong(), emptyBuf, 0, 16))
+            assertEquals(-1, reader.readAt(size.toLong() + 5, emptyBuf, 0, 16))
+
+            // Sequential small reads
+            val seq = ByteArrayOutputStream()
+            var pos = 0L
+            val chunk = ByteArray(4_096)
+            while (pos < reader.size) {
+                val n = reader.readAt(pos, chunk, 0, chunk.size)
+                assertTrue(n > 0)
+                seq.write(chunk, 0, n)
+                pos += n
+            }
+            assertContentEquals(data, seq.toByteArray(), "sequential $size")
+
+            // Cross-chunk, random-offset, and backward seeks (cache hit & miss)
+            if (size > 0) {
+                repeat(40) {
+                    val start = random.nextInt(size)
+                    val len = min(size - start, random.nextInt(1, min(size, CHUNK_BYTES + 500) + 1))
+                    val out = ByteArray(len + 8)
+                    val got = reader.readAt(start.toLong(), out, 4, len)
+                    assertEquals(len, got)
+                    assertContentEquals(data.copyOfRange(start, start + len), out.copyOfRange(4, 4 + len), "random seek $start+$len in $size")
+                }
+            }
+
+            reader.close()
+            assertEquals(1, source.closes)
+            assertFailsWith<IllegalStateException> { reader.readAt(0L, emptyBuf, 0, 1) }
+        }
+    }
+
+    @Test
+    fun randomAccessReaderRefusesTamperingTruncationAndWipedKeys() {
+        val cuts = listOf(0, 3, 4, 5, 20, 27, FILE_HEADER_BYTES, FILE_HEADER_BYTES + 1, FILE_HEADER_BYTES + 15, FILE_HEADER_BYTES + 16) +
+            listOf(chunk1 - 1, chunk1, chunk1 + 1, chunk1 + 16, chunk2 - 1, chunk2, chunk2 + 1, sealed.size - 1)
+        for (size in cuts) {
+            val source = MemoryRandomAccessSource(sealed.copyOf(size))
+            assertEquals(FileReaderOpening.Damaged, cipher.openFileReader(key, NOTE, source), "cut to $size")
+            assertEquals(1, source.closes)
+        }
+
+        for ((what, bytes) in listOf(
+            "extended by 1 byte" to (sealed + byteArrayOf(0)),
+            "extended by empty chunk" to (sealed + ByteArray(16)),
+            "wrong key" to sealed,
+            "format 0" to sealed.copyOf().also { it[4] = 0 },
+            "bad magic" to ("NEF2".encodeToByteArray() + sealed.copyOfRange(4, sealed.size)),
+            "last chunk tampered" to sealed.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
+            "header tampered" to sealed.copyOf().also { it[10] = (it[10] + 1).toByte() },
+        )) {
+            val useKey = if (what == "wrong key") containerKey(OTHER_CONTAINER) else key
+            val source = MemoryRandomAccessSource(bytes)
+            assertEquals(FileReaderOpening.Damaged, cipher.openFileReader(useKey, NOTE, source), what)
+            assertEquals(1, source.closes, what)
+        }
+
+        // Wrong file UUID
+        run {
+            val source = MemoryRandomAccessSource(sealed)
+            assertEquals(FileReaderOpening.Damaged, cipher.openFileReader(key, OTHER_NOTE, source))
+            assertEquals(1, source.closes)
+        }
+
+        // Newer format
+        run {
+            val source = MemoryRandomAccessSource(sealed.copyOf().also { it[4] = 2 })
+            assertEquals(FileReaderOpening.NewerFormat, cipher.openFileReader(key, NOTE, source))
+            assertEquals(1, source.closes)
+        }
+
+        // Non-UUID throws and closes source
+        run {
+            val source = MemoryRandomAccessSource(sealed)
+            assertFailsWith<IllegalArgumentException> { cipher.openFileReader(key, "not-a-uuid", source) }
+            assertEquals(1, source.closes)
+        }
+
+        // Tampered middle chunk passes upfront open (last chunk is intact), then throws SealedFileDamagedException on read
+        run {
+            val middleTampered = sealed.copyOf().also { it[chunk1 + 10] = (it[chunk1 + 10] + 1).toByte() }
+            val source = MemoryRandomAccessSource(middleTampered)
+            val reader = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(key, NOTE, source)).reader
+            val buf = ByteArray(16)
+            // Chunk 0 still reads fine
+            assertEquals(16, reader.readAt(0L, buf, 0, 16))
+            assertContentEquals(plain.copyOf(16), buf)
+            // Chunk 1 throws SealedFileDamagedException
+            assertFailsWith<SealedFileDamagedException> { reader.readAt(CHUNK_BYTES.toLong(), buf, 0, 16) }
+            reader.close()
+            assertEquals(1, source.closes)
+        }
+
+        // Wiping the container key blocks further reads even on the cached chunk
+        run {
+            val ephemeralKey = containerKey()
+            val bytes = seal(plain, key = ephemeralKey)
+            val source = MemoryRandomAccessSource(bytes)
+            val reader = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(ephemeralKey, NOTE, source)).reader
+            val buf = ByteArray(16)
+            assertEquals(16, reader.readAt(0L, buf, 0, 16))
+            assertContentEquals(plain.copyOf(16), buf)
+            ephemeralKey.wipe()
+            assertFailsWith<IllegalStateException> { reader.readAt(0L, buf, 0, 16) }
+            reader.close()
+            assertEquals(1, source.closes)
+        }
+    }
 }
