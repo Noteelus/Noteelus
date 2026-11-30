@@ -100,7 +100,7 @@ fun DriveConflictDialog(
     // A note renamed on both sides may have the same text: then its titles are what differs
     val titlesDiffer = !conflict.driveDeletedForGood && conflict.thisDevice.title != conflict.drive.title
     val canApplyToAll = conflictsCount > 1 && onChooseAll != null
-    var applyToAll by remember(conflict.noteUuid, canApplyToAll) {
+    var applyToAll by remember(conflict.noteUuid, canApplyToAll, initialApplyToAll) {
         mutableStateOf(initialApplyToAll && canApplyToAll)
     }
     val choose: (ConflictChoice) -> Unit = { choice ->

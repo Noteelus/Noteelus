@@ -500,14 +500,17 @@ class DriveSyncService(
 
     override suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
         if (conflicts.isEmpty()) return
-        withContext(context) {
+        // Run on the service's app-long scope so closing/rotating the UI or locking the screen while
+        // sync holds `oneAtATime` does not cancel conflict resolution mid-way.
+        scope.async(context) {
             oneAtATime.withLock {
+                session.flush()
                 for (conflict in conflicts) {
                     if (sealed?.resolve(conflict.noteUuid, choice) != true) engine.resolve(conflict.noteUuid, choice)
                 }
             }
-        }
-        syncNow()
+            syncNow()
+        }.await()
     }
 }
 

@@ -3,9 +3,19 @@ package com.melanoxy.noteelus.data.drive
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.room3.Room
-import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.data.demo.DEMO_NOTES
+import com.melanoxy.noteelus.data.demo.DEMO_WELCOME
+import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.di.buildNoteeDatabase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -933,5 +943,123 @@ class DriveSyncTest {
         c.auth.signOut()
         c.syncNow()
         assertNull(c.sync.quota.value)
+    }
+
+    @Test
+    fun freshInstallDemoNotesPullDrivesVersionsWithoutConflicts() = runBlocking {
+        // Device A seeded demo notes earlier, customized Bienvenue, and deleted one demo note
+        assertTrue(DemoContent.createOnFirstLaunch(true, a.repository, a.storage))
+        val welcomeOnA = a.note(DEMO_WELCOME.title).id
+        a.edit(welcomeOnA, "# Bienvenue\n\nPersonnalisée sur A")
+        val deletedDemo = DEMO_NOTES.first { it.uuid != DEMO_WELCOME.uuid }
+        val deletedOnA = a.note(deletedDemo.title).id
+        a.repository.deleteNote(deletedOnA)
+        a.repository.emptyTrash()
+        a.synced()
+
+        // Device B is a brand-new install with first-launch demo notes + open Bienvenue connecting later
+        assertTrue(DemoContent.createOnFirstLaunch(true, b.repository, b.storage))
+        b.synced()
+
+        assertTrue(b.conflicts().isEmpty(), "untouched first-launch demo notes must never conflict with Drive")
+        assertEquals("# Bienvenue\n\nPersonnalisée sur A", b.note(DEMO_WELCOME.title).content)
+        assertEquals("# Bienvenue\n\nPersonnalisée sur A", b.session.editorStateFlow.value.textFieldValue.text)
+        assertNull(b.noteOrNull(deletedDemo.uuid), "demo note deleted on Drive must be pruned on fresh install")
+        assertNull(drive.noteFiles().firstOrNull { it.appProperties[DRIVE_UUID] == deletedDemo.uuid })
+    }
+
+    @Test
+    fun freshInstallDemoNotesPruneWhenDriveHasPersonalNotesAndNoDemoNotes() = runBlocking {
+        val folder = a.folder("Personnel")
+        a.note(folder, "Ma note", "contenu privé")
+        a.synced()
+
+        assertTrue(DemoContent.createOnFirstLaunch(true, b.repository, b.storage))
+        b.synced()
+
+        assertTrue(b.conflicts().isEmpty())
+        assertEquals(listOf("Ma note"), b.notes().map { it.title })
+        assertEquals(listOf("Personnel"), b.folders().map { it.name })
+        assertTrue(b.containers().isEmpty(), "empty Exemples demo container must be pruned when Drive has other notes")
+        assertEquals(listOf("Ma note"), drive.noteFiles().map { noteTitleOf(it.name) })
+    }
+
+    @Test
+    fun locallyEditedDemoNoteBeforeFirstSyncIsPreservedOverDrive() = runBlocking {
+        assertTrue(DemoContent.createOnFirstLaunch(true, a.repository, a.storage))
+        a.edit(a.note(DEMO_WELCOME.title).id, "# Bienvenue\n\nModifiée sur A")
+        a.synced()
+
+        assertTrue(DemoContent.createOnFirstLaunch(true, b.repository, b.storage))
+        b.edit(b.note(DEMO_WELCOME.title).id, "# Bienvenue\n\nModifiée sur B avant Drive")
+        b.synced()
+
+        val conflicts = b.conflicts()
+        assertEquals(listOf(DEMO_WELCOME.uuid), conflicts.map { it.noteUuid })
+        assertEquals("# Bienvenue\n\nModifiée sur B avant Drive", b.note(DEMO_WELCOME.title).content)
+    }
+
+    @Test
+    fun freshInstallDemoNotesUploadToEmptyDrive() = runBlocking {
+        assertTrue(DemoContent.createOnFirstLaunch(true, a.repository, a.storage))
+        a.synced()
+
+        assertEquals(DEMO_NOTES.size, a.notes().size)
+        assertEquals(DEMO_NOTES.size, drive.noteFiles().size)
+    }
+
+    @Test
+    fun resolveAllMostRecentUpdatesLocalNotesImmediatelyEvenOfflineAndSurvivesCallerCancellation() = runBlocking {
+        val folder = a.folder("Work")
+        val a1 = a.note(folder, "One", "start")
+        val a2 = a.note(folder, "Two", "start")
+        a.synced()
+        b.synced()
+
+        val b1 = b.note("One").id
+        val b2 = b.note("Two").id
+        b.edit(b1, "older B 1")
+        b.edit(b2, "older B 2")
+        delay(20.milliseconds)
+        a.edit(a1, "newer A 1")
+        a.edit(a2, "newer A 2")
+        a.synced()
+        b.synced()
+        val pending = b.conflicts()
+        assertEquals(2, pending.size)
+
+        // Even offline, resolveAll(MostRecent) must apply Drive's text locally right away without waiting for syncNow().
+        drive.offline = true
+        val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val startedSync = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        drive.offline = false
+        drive.beforeAnswer = { method, _ ->
+            if (method == "GET" && !startedSync.isCompleted) {
+                startedSync.complete(Unit)
+                runBlocking { gate.await() }
+            }
+        }
+        val holdingSync = launch { b.sync.syncNow() }
+        startedSync.await()
+
+        // Launch resolveAll on a short-lived UI-like scope and cancel it while oneAtATime is busy.
+        val uiJob = callerScope.launch { b.sync.resolveAll(pending, ConflictChoice.MostRecent) }
+        delay(30.milliseconds)
+        drive.offline = true
+        drive.beforeAnswer = null
+        gate.complete(Unit)
+        holdingSync.join()
+        uiJob.cancel()
+        callerScope.cancel()
+
+        // Wait briefly for the service's own scope to finish resolving + attempting syncNow().
+        val deadline = System.currentTimeMillis() + 5_000
+        while (b.conflicts().isNotEmpty() && System.currentTimeMillis() < deadline) {
+            delay(15.milliseconds)
+        }
+        assertTrue(b.conflicts().isEmpty(), "conflicts must still be resolved after UI caller cancellation")
+        assertEquals("newer A 1", b.note("One").content)
+        assertEquals("newer A 2", b.note("Two").content)
     }
 }

@@ -331,4 +331,41 @@ class DriveConflictDialogTest {
             assertFalse(dismissedOne.get())
         }
     }
+
+    @Test
+    fun togglingInitialApplyToAllForSameConflictUpdatesCheckboxState() = runBlocking {
+        val conflict = DriveConflict(
+            noteUuid = "same-uuid",
+            noteId = 42L,
+            thisDevice = ConflictSide(title = "My Note", text = "hello", inCorbeille = false, changedAt = Instant.parse("2026-03-05T10:20:00Z")),
+            drive = ConflictSide(title = "My Note", text = "world", inCorbeille = false, changedAt = Instant.parse("2026-03-05T10:25:00Z")),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+        )
+        val applyLabel2 = getString(Res.string.drive_conflict_apply_to_all, 2)
+        val initialAll = androidx.compose.runtime.mutableStateOf(false)
+        val allChoice = AtomicReference<ConflictChoice?>()
+        TestScene {
+            NoteeTheme {
+                DriveConflictDialog(
+                    conflict = conflict,
+                    onChoose = {},
+                    onDismiss = {},
+                    conflictsCount = 2,
+                    initialApplyToAll = initialAll.value,
+                    onChooseAll = { allChoice.set(it) },
+                )
+            }
+        }.use { scene ->
+            waitUntil("checkbox") { scene.texts.any { it.first == applyLabel2 } }
+            initialAll.value = true
+            val mostRecentText = getString(Res.string.drive_conflict_keep_most_recent)
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == mostRecentText } == true
+            }
+            waitUntil("all choice called after initialApplyToAll switched to true") {
+                allChoice.get() == ConflictChoice.MostRecent
+            }
+        }
+    }
 }

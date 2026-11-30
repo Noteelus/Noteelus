@@ -738,8 +738,23 @@ class NoteRepositoryImp(
 
     // Straight to the table: it opens nothing, so the open note and its save are not concerned.
     // Sealed in an encrypted container
-    override suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean): Long {
-        val note = NoteEntity(folderId = place.folderId, containerId = place.containerId, title = title, content = content, uuid = uuid, isFavorite = isFavorite)
+    override suspend fun createNote(
+        place: NotePlace,
+        title: String,
+        content: String,
+        uuid: String,
+        isFavorite: Boolean,
+        updatedInstant: Instant,
+    ): Long {
+        val note = NoteEntity(
+            folderId = place.folderId,
+            containerId = place.containerId,
+            title = title,
+            content = content,
+            uuid = uuid,
+            isFavorite = isFavorite,
+            updatedInstant = updatedInstant,
+        )
         return when (val insertion = vault?.insert(note) ?: Insertion.Plain) {
             Insertion.Plain -> noteDao.insertLast(note)
             is Insertion.Sealed -> insertion.id

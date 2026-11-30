@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.demo
 
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -35,6 +37,7 @@ object DemoContent {
         noteRepository: NoteRepository,
         storage: FileStorageManager,
         read: suspend (String) -> ByteArray = { Res.readBytes(it) },
+        isFirstLaunchSeed: Boolean = false,
     ): Outcome = mutex.withLock {
         val uuids = DEMO_NOTES.map { it.uuid }
         val there = noteRepository.getNotesByUuidsFlow(uuids).first()
@@ -52,8 +55,9 @@ object DemoContent {
         KoinPlatform.getKoinOrNull()?.getOrNull<NoteFiles>()?.keep(files.map { it.first.storageName })
         files.forEach { (file, bytes) -> storage.saveFileNamed(file.storageName, bytes) }
         var welcomeNoteId = 0L
+        val seededUpdatedAt = if (isFirstLaunchSeed) DEMO_SEED_UPDATED_INSTANT else Clock.System.now()
         suspend fun write(note: DemoNote, place: NotePlace) {
-            val id = noteRepository.createNote(place, note.title, texts.getValue(note.uuid), note.uuid, note.isFavorite)
+            val id = noteRepository.createNote(place, note.title, texts.getValue(note.uuid), note.uuid, note.isFavorite, seededUpdatedAt)
             if (note == DEMO_WELCOME) welcomeNoteId = id
         }
         DEMO_CONTAINERS.forEach { container ->
@@ -88,7 +92,7 @@ object DemoContent {
     ): Boolean {
         if (!isFirstLaunch) return false
         val outcome = try {
-            create(noteRepository, storage, read)
+            create(noteRepository, storage, read, isFirstLaunchSeed = true)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -129,6 +133,12 @@ object DemoContent {
 
 // ---- THE TREE ----
 
+// Sentinel timestamp for untouched demo notes seeded on a brand-new installation so first Drive sync
+// never creates conflicts or resurrects deleted demo notes from an existing Drive account (never 0L,
+// which is reserved for sealed rows).
+internal val DEMO_SEED_UPDATED_INSTANT: Instant = Instant.parse("2020-01-01T00:00:00Z")
+internal val DEMO_SEED_UPDATED_INSTANT_MS: Long = DEMO_SEED_UPDATED_INSTANT.toEpochMilliseconds()
+
 internal const val DEMO_FOLDER = "files/demo"
 
 // The containers and folders of the demo keep the same uuid on every device, as its notes do: two
@@ -140,6 +150,8 @@ private val DEMO_PLACE_UUIDS = mapOf(
     "Voyages" to "94862a4b-edba-47bb-933c-3619f4147040",
     "Travail" to "103793bc-0b79-4494-9c00-b979877f3fdb",
 )
+
+internal val DEMO_PLACE_UUID_SET: Set<String> = DEMO_PLACE_UUIDS.values.toSet()
 
 internal fun demoPlaceUuid(name: String): String = DEMO_PLACE_UUIDS.getValue(name)
 
@@ -192,6 +204,8 @@ internal val DEMO_ROOT_FOLDERS: List<DemoFolder> = emptyList()
 internal val DEMO_NOTES: List<DemoNote> =
     DEMO_CONTAINERS.flatMap { container -> container.folders.flatMap { it.notes } + container.notes } +
         DEMO_ROOT_FOLDERS.flatMap { it.notes }
+
+internal val DEMO_NOTE_UUIDS: Set<String> = DEMO_NOTES.mapTo(HashSet()) { it.uuid }
 
 // Named as the Média button names a file, a uuid and the extension
 internal val DEMO_FILES = listOf(

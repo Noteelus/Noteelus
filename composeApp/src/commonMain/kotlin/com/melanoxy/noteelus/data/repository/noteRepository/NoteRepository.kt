@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import kotlin.uuid.Uuid
+import kotlin.time.Clock
 import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -172,7 +173,14 @@ interface NoteRepository {
     ): MultiSpaceImportResult = MultiSpaceImportResult(0, 0, emptyList())
     // A note written whole, last at its place, and not opened: the demonstration notes, whose uuids
     // are fixed so that their ::note lines find each other
-    suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean = false): Long
+    suspend fun createNote(
+        place: NotePlace,
+        title: String,
+        content: String,
+        uuid: String,
+        isFavorite: Boolean = false,
+        updatedInstant: Instant = Clock.System.now(),
+    ): Long
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>

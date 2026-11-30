@@ -194,6 +194,12 @@ interface DriveDao {
     suspend fun deleteTrashedNoteIfUnchanged(id: Long, readTitle: String, readContent: String): Int
 
     @Query(
+        "DELETE FROM note WHERE id = :id AND title = :readTitle AND content = :readContent " +
+            "AND updatedInstant = :readUpdatedAt AND deletedAt IS NULL AND sealedHead IS NULL"
+    )
+    suspend fun deleteUntouchedNoteIfUnchanged(id: Long, readTitle: String, readContent: String, readUpdatedAt: Long): Int
+
+    @Query(
         "UPDATE folder SET name = :name, deletedAt = :deletedAt, containerId = :containerId, spaceId = :spaceId, updatedInstant = :updatedAt " +
             "WHERE id = :id AND name = :readName AND deletedAt IS :readDeletedAt AND containerId IS :readContainerId AND spaceId IS :readSpaceId AND sealedHead IS NULL"
     )

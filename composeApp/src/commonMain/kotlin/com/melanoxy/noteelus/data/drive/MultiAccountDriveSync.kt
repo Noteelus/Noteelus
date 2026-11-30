@@ -319,13 +319,15 @@ class MultiAccountDriveSync(
     }
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
-        serviceForConflict(conflict.noteUuid).resolve(conflict, choice)
+        resolveAll(listOf(conflict), choice)
     }
 
     override suspend fun resolveAll(conflicts: List<DriveConflict>, choice: ConflictChoice) {
         if (conflicts.isEmpty()) return
-        val grouped = conflicts.groupBy { serviceForConflict(it.noteUuid) }
-        grouped.forEach { (service, group) -> service.resolveAll(group, choice) }
+        scope.async(context) {
+            val grouped = conflicts.groupBy { serviceForConflict(it.noteUuid) }
+            grouped.forEach { (service, group) -> service.resolveAll(group, choice) }
+        }.await()
     }
 
     private suspend fun serviceForConflict(noteUuid: String): DriveSyncService {
