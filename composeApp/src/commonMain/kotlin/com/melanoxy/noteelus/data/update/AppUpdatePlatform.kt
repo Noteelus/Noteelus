@@ -17,6 +17,9 @@ interface AppUpdatePlatform {
     val platformKey: UpdatePlatformKey
     val supportsInAppInstall: Boolean
 
+    /** True when the platform can pre-download in the background and install silently on restart. */
+    val supportsSilentUpdate: Boolean get() = false
+
     suspend fun downloadToStaging(
         url: String,
         fileName: String,

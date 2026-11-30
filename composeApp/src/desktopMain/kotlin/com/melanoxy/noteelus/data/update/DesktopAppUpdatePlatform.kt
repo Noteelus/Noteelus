@@ -40,10 +40,27 @@ class DesktopAppUpdatePlatform(
     private val osName: String = System.getProperty("os.name").orEmpty(),
     private val osArch: String = System.getProperty("os.arch").orEmpty(),
     private val stagingDirProvider: () -> File = { File(appDataDirectory(), "updates") },
+    private val macAppBundleProvider: () -> File? = { detectCurrentMacAppBundle() },
+    private val macAppWritableCheck: (File) -> Boolean = { canSilentlyReplaceMacApp(it) },
+    private val processStarter: (List<String>) -> Process = { cmd ->
+        ProcessBuilder(cmd)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+    },
+    private val commandRunner: (List<String>) -> Int = { cmd ->
+        ProcessBuilder(cmd)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+            .waitFor()
+    },
+    private val currentPidProvider: () -> Long = { ProcessHandle.current().pid() },
 ) : AppUpdatePlatform {
 
     override val platformKey: UpdatePlatformKey = detectDesktopUpdatePlatform(osName, osArch)
     override val supportsInAppInstall: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED
+    override val supportsSilentUpdate: Boolean = platformKey != UpdatePlatformKey.UNSUPPORTED
 
     override suspend fun downloadToStaging(
         url: String,
@@ -58,12 +75,21 @@ class DesktopAppUpdatePlatform(
         runCatching {
             dir.mkdirs()
             dir.listFiles()?.forEach { existing ->
-                if (existing.name != safeName) existing.delete()
+                if (existing.name != safeName) existing.deleteRecursively()
             }
         }
         val partFile = File(dir, "$safeName.part")
         val destFile = File(dir, safeName)
         partFile.delete()
+
+        if (destFile.isFile && !expectedSha256.isNullOrBlank()) {
+            val existingSha = runCatching { sha256Hex(destFile) }.getOrNull()
+            if (existingSha != null && existingSha.equals(expectedSha256.trim(), ignoreCase = true)) {
+                val len = destFile.length()
+                onProgress(len, len)
+                return@withContext UpdateDownloadResult.Success(destFile.absolutePath)
+            }
+        }
 
         try {
             downloadClient.prepareGet(url).execute { response ->
@@ -122,12 +148,9 @@ class DesktopAppUpdatePlatform(
         if (!file.isFile) return@withContext UpdateInstallResult.Failed("Installer file missing")
         try {
             when (platformKey) {
-                UpdatePlatformKey.MAC_APPLE_SILICON, UpdatePlatformKey.MAC_INTEL -> {
-                    ProcessBuilder("open", file.absolutePath).start()
-                    UpdateInstallResult.Launched(shouldExitApp = false)
-                }
+                UpdatePlatformKey.MAC_APPLE_SILICON, UpdatePlatformKey.MAC_INTEL -> launchMacInstaller(file)
                 UpdatePlatformKey.WINDOWS -> {
-                    ProcessBuilder(file.absolutePath).start()
+                    processStarter(listOf(file.absolutePath, "/S", "/RELAUNCH"))
                     UpdateInstallResult.Launched(shouldExitApp = true)
                 }
                 else -> UpdateInstallResult.Failed("Unsupported desktop platform")
@@ -137,7 +160,147 @@ class DesktopAppUpdatePlatform(
         }
     }
 
+    private fun launchMacInstaller(pkgFile: File): UpdateInstallResult {
+        val targetApp = macAppBundleProvider()
+        if (targetApp == null || !macAppWritableCheck(targetApp)) {
+            processStarter(listOf("open", pkgFile.absolutePath))
+            return UpdateInstallResult.Launched(shouldExitApp = false)
+        }
+
+        val workDir = File(stagingDirProvider(), "apply-${System.currentTimeMillis()}")
+        val expandedDir = File(workDir, "expanded")
+        if (!workDir.mkdirs()) {
+            processStarter(listOf("open", pkgFile.absolutePath))
+            return UpdateInstallResult.Launched(shouldExitApp = false)
+        }
+
+        val expandExit = commandRunner(listOf("pkgutil", "--expand-full", pkgFile.absolutePath, expandedDir.absolutePath))
+        if (expandExit != 0) {
+            workDir.deleteRecursively()
+            processStarter(listOf("open", pkgFile.absolutePath))
+            return UpdateInstallResult.Launched(shouldExitApp = false)
+        }
+
+        val extractedApp = findExtractedMacApp(expandedDir)
+        if (extractedApp == null) {
+            workDir.deleteRecursively()
+            processStarter(listOf("open", pkgFile.absolutePath))
+            return UpdateInstallResult.Launched(shouldExitApp = false)
+        }
+
+        val signExit = commandRunner(listOf("codesign", "--verify", "--deep", "--strict", extractedApp.absolutePath))
+        if (signExit != 0) {
+            workDir.deleteRecursively()
+            return UpdateInstallResult.Failed("Invalid macOS app signature")
+        }
+
+        runCatching { commandRunner(listOf("xattr", "-dr", "com.apple.quarantine", extractedApp.absolutePath)) }
+
+        val script = File(workDir, "apply-update.sh")
+        script.writeText(
+            """
+            #!/bin/sh
+            set -eu
+            PID="$1"
+            NEW_APP="$2"
+            TARGET_APP="$3"
+            WORK_DIR="$4"
+            PKG_FILE="$5"
+            BACKUP_APP="${'$'}{TARGET_APP}.previous.${'$'}$"
+
+            i=0
+            while kill -0 "${'$'}PID" 2>/dev/null; do
+                i=${'$'}((i + 1))
+                if [ "${'$'}i" -ge 150 ]; then
+                    break
+                fi
+                sleep 0.2
+            done
+
+            if mv "${'$'}TARGET_APP" "${'$'}BACKUP_APP"; then
+                if mv "${'$'}NEW_APP" "${'$'}TARGET_APP"; then
+                    rm -rf "${'$'}BACKUP_APP" "${'$'}WORK_DIR" "${'$'}PKG_FILE" 2>/dev/null || true
+                    open "${'$'}TARGET_APP"
+                    exit 0
+                else
+                    mv "${'$'}BACKUP_APP" "${'$'}TARGET_APP" 2>/dev/null || true
+                fi
+            fi
+
+            rm -rf "${'$'}WORK_DIR" 2>/dev/null || true
+            open "${'$'}PKG_FILE"
+            """.trimIndent() + "\n"
+        )
+        script.setExecutable(true, true)
+
+        processStarter(
+            listOf(
+                "/bin/sh",
+                script.absolutePath,
+                currentPidProvider().toString(),
+                extractedApp.absolutePath,
+                targetApp.absolutePath,
+                workDir.absolutePath,
+                pkgFile.absolutePath,
+            )
+        )
+        return UpdateInstallResult.Launched(shouldExitApp = true)
+    }
+
+    private fun findExtractedMacApp(expandedDir: File): File? {
+        val standard = File(expandedDir, "Noteelus-app.pkg/Payload/Noteelus.app")
+        if (standard.isDirectory && File(standard, "Contents/Info.plist").isFile) {
+            return standard
+        }
+        return expandedDir.walkTopDown()
+            .maxDepth(4)
+            .firstOrNull { dir ->
+                dir.isDirectory &&
+                    dir.name == "Noteelus.app" &&
+                    File(dir, "Contents/Info.plist").isFile
+            }
+    }
+
     private companion object {
         val ALLOWED_EXTENSIONS = setOf("pkg", "exe")
     }
+}
+
+internal fun detectCurrentMacAppBundle(
+    commandPath: String? = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull(),
+    javaHome: String? = System.getProperty("java.home"),
+): File? {
+    val candidates = listOfNotNull(commandPath, javaHome)
+    for (rawPath in candidates) {
+        var current: File? = File(rawPath)
+        while (current != null) {
+            if (current.name.endsWith(".app") && File(current, "Contents/Info.plist").isFile) {
+                return current
+            }
+            current = current.parentFile
+        }
+    }
+    return null
+}
+
+internal fun canSilentlyReplaceMacApp(targetApp: File): Boolean {
+    if (!targetApp.isDirectory || !File(targetApp, "Contents/Info.plist").isFile) return false
+    val parent = targetApp.parentFile ?: return false
+    val contents = File(targetApp, "Contents")
+    return Files.isWritable(parent.toPath()) &&
+        Files.isWritable(targetApp.toPath()) &&
+        Files.isWritable(contents.toPath())
+}
+
+private fun sha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(32_768)
+    file.inputStream().buffered().use { input ->
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (read > 0) digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }

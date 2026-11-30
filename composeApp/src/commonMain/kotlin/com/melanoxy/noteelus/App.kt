@@ -326,7 +326,13 @@ fun App(
                 if (appUpdater != null) {
                     val updateState by appUpdater.state.collectAsState()
                     val available = updateState as? AppUpdateState.Available
-                    if (available != null && !available.isDismissed && !isUpdateDialogOpen) {
+                    val readySilent = (updateState as? AppUpdateState.ReadyToInstall)?.takeIf { it.isSilentInstallReady }
+                    val bannerVersion = when {
+                        available != null && !available.isDismissed -> available.update.version
+                        readySilent != null && !readySilent.isDismissed -> readySilent.update.version
+                        else -> null
+                    }
+                    if (bannerVersion != null && !isUpdateDialogOpen) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -335,9 +341,11 @@ fun App(
                                 .padding(16.dp),
                         ) {
                             AppUpdateBanner(
-                                version = available.update.version,
+                                version = bannerVersion,
                                 onOpenUpdate = { isUpdateDialogOpen = true },
                                 onDismiss = { appUpdater.dismissBanner() },
+                                isReadyToRestart = readySilent != null,
+                                onRestartNow = { appUpdater.installDownloaded() },
                                 modifier = Modifier.align(Alignment.BottomEnd),
                             )
                         }

@@ -50,6 +50,15 @@ class AndroidAppUpdatePlatform(
         val destFile = File(dir, safeName)
         partFile.delete()
 
+        if (destFile.isFile && !expectedSha256.isNullOrBlank()) {
+            val existingSha = runCatching { sha256Hex(destFile) }.getOrNull()
+            if (existingSha != null && existingSha.equals(expectedSha256.trim(), ignoreCase = true)) {
+                val len = destFile.length()
+                onProgress(len, len)
+                return@withContext UpdateDownloadResult.Success(destFile.absolutePath)
+            }
+        }
+
         try {
             downloadClient.prepareGet(url).execute { response ->
                 if (!response.status.isSuccess()) {
@@ -131,4 +140,17 @@ class AndroidAppUpdatePlatform(
         val ALLOWED_EXTENSIONS = setOf("apk")
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
     }
+}
+
+private fun sha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(32_768)
+    file.inputStream().buffered().use { input ->
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (read > 0) digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }

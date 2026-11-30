@@ -186,7 +186,9 @@ import noteelus.composeapp.generated.resources.settings_updates_available
 import noteelus.composeapp.generated.resources.settings_updates_check
 import noteelus.composeapp.generated.resources.settings_updates_checking
 import noteelus.composeapp.generated.resources.settings_updates_open_action
+import noteelus.composeapp.generated.resources.settings_updates_ready
 import noteelus.composeapp.generated.resources.settings_updates_up_to_date
+import noteelus.composeapp.generated.resources.update_banner_restart
 import noteelus.composeapp.generated.resources.update_error_check
 import noteelus.composeapp.generated.resources.settings_dark_background
 import noteelus.composeapp.generated.resources.settings_dark_graphite
@@ -818,7 +820,10 @@ fun SettingsScreen(
                                 is AppUpdateState.UpToDate -> stringResource(Res.string.settings_updates_up_to_date)
                                 is AppUpdateState.Available -> stringResource(Res.string.settings_updates_available, s.update.version)
                                 is AppUpdateState.Downloading -> stringResource(Res.string.settings_updates_available, s.update.version)
-                                is AppUpdateState.ReadyToInstall -> stringResource(Res.string.settings_updates_available, s.update.version)
+                                is AppUpdateState.ReadyToInstall -> stringResource(
+                                    if (s.isSilentInstallReady) Res.string.settings_updates_ready else Res.string.settings_updates_available,
+                                    s.update.version,
+                                )
                                 is AppUpdateState.Installing -> stringResource(Res.string.settings_updates_available, s.update.version)
                                 is AppUpdateState.Error -> if (s.kind == UpdateErrorKind.CheckFailed) {
                                     stringResource(Res.string.update_error_check)
@@ -829,8 +834,18 @@ fun SettingsScreen(
                             SettingsRow(
                                 label = stringResource(Res.string.settings_updates),
                                 description = statusText,
+                                modifier = if (activeUpdate != null) {
+                                    Modifier.clickable(role = Role.Button) { isUpdateDialogOpen = true }
+                                } else {
+                                    Modifier
+                                },
                                 trailing = {
                                     when {
+                                        (updateState as? AppUpdateState.ReadyToInstall)?.isSilentInstallReady == true -> {
+                                            SettingsAction(stringResource(Res.string.update_banner_restart)) {
+                                                appUpdater.installDownloaded()
+                                            }
+                                        }
                                         activeUpdate != null -> {
                                             SettingsAction(stringResource(Res.string.settings_updates_open_action)) {
                                                 isUpdateDialogOpen = true

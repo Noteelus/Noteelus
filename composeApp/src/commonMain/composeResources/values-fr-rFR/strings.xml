@@ -1065,6 +1065,7 @@
     <string name="settings_updates_checking">Recherche de mises à jour…</string>
     <string name="settings_updates_up_to_date">Noteelus est à jour</string>
     <string name="settings_updates_available">Version %1$s disponible</string>
+    <string name="settings_updates_ready">Version %1$s prête à installer</string>
     <string name="settings_updates_open_action">Mettre à jour…</string>
     <string name="settings_updates_auto_check">Vérifier automatiquement les mises à jour</string>
     <string name="settings_updates_auto_check_detail">Vérifie une fois par jour via noteelus.github.io</string>
@@ -1073,6 +1074,7 @@
     <string name="update_dialog_release_notes">Voir les notes de version</string>
     <string name="update_dialog_download_install">Télécharger et installer</string>
     <string name="update_dialog_install_now">Installer</string>
+    <string name="update_dialog_restart_to_update">Redémarrer pour mettre à jour</string>
     <string name="update_dialog_download_website">Télécharger sur le site</string>
     <string name="update_dialog_later">Plus tard</string>
     <string name="update_dialog_cancel">Annuler</string>
@@ -1080,10 +1082,13 @@
     <string name="update_dialog_downloading">Téléchargement… %1$s</string>
     <string name="update_dialog_downloading_indeterminate">Téléchargement…</string>
     <string name="update_dialog_installing">Ouverture de l\'installeur…</string>
+    <string name="update_dialog_applying_silent">Application de la mise à jour…</string>
     <string name="update_dialog_ready">Installeur prêt. Suivez la fenêtre système pour terminer la mise à jour.</string>
+    <string name="update_dialog_ready_silent">Mise à jour téléchargée et vérifiée. Redémarrez Noteelus pour l\'appliquer silencieusement.</string>
     <string name="update_dialog_android_permission">Autorisez Noteelus à installer des mises à jour dans les réglages Android, puis appuyez à nouveau sur Installer.</string>
-    <string name="update_dialog_hint_mac">Si macOS demande l\'autorisation, ouvrez Réglages Système → Confidentialité et sécurité puis cliquez sur Ouvrir quand même.</string>
-    <string name="update_dialog_hint_windows">Noteelus se fermera brièvement pendant l\'installation puis se rouvrira automatiquement.</string>
+    <string name="update_dialog_hint_mac">Noteelus se met à jour en arrière-plan et redémarre automatiquement (l\'installeur macOS s\'ouvre en secours si nécessaire).</string>
+    <string name="update_dialog_hint_windows">Noteelus installe la mise à jour silencieusement puis redémarre automatiquement.</string>
+    <string name="update_dialog_hint_android">Android demandera une confirmation système pour installer la mise à jour, ou vous pouvez ouvrir la page de téléchargement.</string>
     <string name="update_dialog_hint_ios">Téléchargez la dernière version depuis le site ou l\'App Store dès qu\'elle est disponible.</string>
     <string name="update_error_check">Impossible de vérifier les mises à jour. Vérifiez votre connexion et réessayez.</string>
     <string name="update_error_download">Échec du téléchargement. Vous pouvez réessayer ou télécharger depuis le site.</string>
@@ -1092,6 +1097,8 @@
     <string name="update_error_untrusted">Ce lien de mise à jour n\'a pas pu être vérifié. Téléchargez manuellement depuis noteelus.github.io.</string>
     <string name="update_banner_title">Noteelus %1$s disponible</string>
     <string name="update_banner_action">Mettre à jour</string>
+    <string name="update_banner_ready">Noteelus %1$s prête</string>
+    <string name="update_banner_restart">Redémarrer</string>
     <string name="share_drive_public_link">Partager un lien public (lecture seule)</string>
     <string name="share_drive_write_link">Partager en écriture (collaboratif)</string>
     <string name="share_drive_enable_write">Activer l’écriture (collaboratif)</string>
