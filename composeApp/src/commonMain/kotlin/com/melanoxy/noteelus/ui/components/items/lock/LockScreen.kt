@@ -74,6 +74,9 @@ import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.lock_cant_unlock
+import noteelus.composeapp.generated.resources.lock_cant_unlock_text
+import noteelus.composeapp.generated.resources.lock_cant_unlock_title
 import noteelus.composeapp.generated.resources.lock_forgot
 import noteelus.composeapp.generated.resources.lock_forgot_text
 import noteelus.composeapp.generated.resources.lock_forgot_title
@@ -84,6 +87,7 @@ import noteelus.composeapp.generated.resources.lock_reset_sign_in
 import noteelus.composeapp.generated.resources.lock_reset_sign_in_text
 import noteelus.composeapp.generated.resources.lock_sign_out
 import noteelus.composeapp.generated.resources.lock_system_or
+import noteelus.composeapp.generated.resources.lock_system_unavailable_locked
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.lock_unlock
 import noteelus.composeapp.generated.resources.lock_wait
@@ -102,6 +106,7 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
     var isForgotOpen by remember { mutableStateOf(false) }
     var otherAccount by remember { mutableStateOf<String?>(null) }
 
+    val isSystemOnly = !state.hasPassword && state.systemUnlock
     val fieldFocus = remember { FocusRequester() }
 
     // The system's prompt, when Réglages turned it on and the device can still verify. Read once
@@ -156,7 +161,8 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
             if (wasWrong) runCatching { fieldFocus.requestFocus() }
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(state.hasPassword) {
+        if (!state.hasPassword) return@LaunchedEffect
         try {
             fieldFocus.requestFocus()
         } catch (_: IllegalStateException) {
@@ -207,80 +213,113 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(20.dp))
 
-            // Above the password, which stays the fallback under it
-            if (systemKind != null) {
-                OutlinedButton(
-                    onClick = { askSystem() },
-                    enabled = !isAskingSystem,
-                    shape = RoundedCornerShape(CornerShapeInSize),
-                    border = BorderStroke(0.5.dp, Notee.colors.border),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Notee.colors.cardBg,
-                        contentColor = Notee.colors.text,
-                        disabledContainerColor = Notee.colors.cardBg,
+            if (isSystemOnly) {
+                if (systemKind != null) {
+                    Button(
+                        onClick = { askSystem() },
+                        enabled = !isAskingSystem,
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Fingerprint,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(systemKind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium))
+                    }
+                } else {
+                    Text(
+                        text = stringResource(Res.string.lock_system_unavailable_locked),
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                TextButton(
+                    onClick = { isForgotOpen = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(Res.string.lock_cant_unlock), style = NoteeStyle())
+                }
+            } else {
+                // Above the password, which stays the fallback under it
+                if (systemKind != null) {
+                    OutlinedButton(
+                        onClick = { askSystem() },
+                        enabled = !isAskingSystem,
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        border = BorderStroke(0.5.dp, Notee.colors.border),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Notee.colors.cardBg,
+                            contentColor = Notee.colors.text,
+                            disabledContainerColor = Notee.colors.cardBg,
+                            disabledContentColor = Notee.colors.textHint,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Fingerprint,
+                            contentDescription = null,
+                            tint = if (isAskingSystem) Notee.colors.textHint else Notee.colors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(systemKind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = if (isAskingSystem) Notee.colors.textHint else Notee.colors.text))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+                        Text(
+                            text = stringResource(Res.string.lock_system_or),
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textHint),
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+                    }
+                }
+
+                NoteeDialogTextField(
+                    value = password,
+                    onValueChange = { password = it; wasWrong = false },
+                    label = stringResource(Res.string.lock_password),
+                    isPassword = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { tryToUnlock() }),
+                    onEnter = ::tryToUnlock,
+                    modifier = Modifier.focusRequester(fieldFocus),
+                )
+                if (wasWrong) {
+                    Text(
+                        text = if (secondsLeft > 0) stringResource(Res.string.lock_wait, secondsLeft.toString())
+                        else stringResource(Res.string.lock_wrong_password),
+                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = { tryToUnlock() },
+                    enabled = canTry(),
+                    colors = ButtonDefaults.buttonColors(
+                        // The grey of a selector's track, as the dialogs' button
+                        disabledContainerColor = Notee.colors.insetBg,
                         disabledContentColor = Notee.colors.textHint,
                     ),
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(CornerShapeInSize),
                 ) {
-                    Icon(
-                        imageVector = ActionbarIconPack.Fingerprint,
-                        contentDescription = null,
-                        tint = if (isAskingSystem) Notee.colors.textHint else Notee.colors.accent,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(systemKind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = if (isAskingSystem) Notee.colors.textHint else Notee.colors.text))
+                    Text(stringResource(Res.string.lock_unlock))
                 }
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
-                    Text(
-                        text = stringResource(Res.string.lock_system_or),
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textHint),
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                    )
-                    HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+                TextButton(
+                    onClick = { isForgotOpen = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                ) {
+                    Text(stringResource(Res.string.lock_forgot), style = NoteeStyle())
                 }
-            }
-
-            NoteeDialogTextField(
-                value = password,
-                onValueChange = { password = it; wasWrong = false },
-                label = stringResource(Res.string.lock_password),
-                isPassword = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { tryToUnlock() }),
-                onEnter = ::tryToUnlock,
-                modifier = Modifier.focusRequester(fieldFocus),
-            )
-            if (wasWrong) {
-                Text(
-                    text = if (secondsLeft > 0) stringResource(Res.string.lock_wait, secondsLeft.toString())
-                    else stringResource(Res.string.lock_wrong_password),
-                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Button(
-                onClick = { tryToUnlock() },
-                enabled = canTry(),
-                colors = ButtonDefaults.buttonColors(
-                    // The grey of a selector's track, as the dialogs' button
-                    disabledContainerColor = Notee.colors.insetBg,
-                    disabledContentColor = Notee.colors.textHint,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(CornerShapeInSize),
-            ) {
-                Text(stringResource(Res.string.lock_unlock))
-            }
-            TextButton(
-                onClick = { isForgotOpen = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            ) {
-                Text(stringResource(Res.string.lock_forgot), style = NoteeStyle())
             }
 
             // Signed out to reset the password: the way back in is the same account's sign-in
@@ -326,9 +365,13 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
         val account = state.accountEmail
         NoteeDialogBox(
             topCenterImageVector = ActionbarIconPack.Lock,
-            dialogTitleResourceId = Res.string.lock_forgot_title,
+            dialogTitleResourceId = if (isSystemOnly) Res.string.lock_cant_unlock_title else Res.string.lock_forgot_title,
             // With no account there is nothing to sign in to: the dialog only says so
-            dialogTextResourceId = if (account != null) Res.string.lock_forgot_text else Res.string.lock_no_account_warning,
+            dialogTextResourceId = when {
+                account == null -> Res.string.lock_no_account_warning
+                isSystemOnly -> Res.string.lock_cant_unlock_text
+                else -> Res.string.lock_forgot_text
+            },
             dialogTextArgument = account,
             dismissTextResourceId = if (account != null) Res.string.dialog_box_dismiss_button else null,
             onDismissRequest = { isForgotOpen = false },

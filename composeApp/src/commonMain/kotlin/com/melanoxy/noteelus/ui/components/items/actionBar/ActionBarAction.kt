@@ -108,4 +108,4 @@ sealed class ActionBarAction {
     data class LeaveLanSpace(val spaceId: Long) : ActionBarAction()
 }
 
-enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption }
+enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption, EnableSystemUnlock, DisableSystemUnlock }

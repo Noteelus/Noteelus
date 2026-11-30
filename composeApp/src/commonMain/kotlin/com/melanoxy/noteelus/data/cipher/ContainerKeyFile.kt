@@ -157,6 +157,28 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         }
     }
 
+    fun randomPasswordChars(): CharArray {
+        val raw = suite.random.nextBytes(KEY_BYTES)
+        return try {
+            Base64.encode(raw).toCharArray()
+        } finally {
+            raw.fill(0)
+        }
+    }
+
+    fun verifyKey(keyFile: String, key: ContainerKey): KeyFileOpening {
+        val file = when (val read = read(keyFile, key.containerUuid)) {
+            is Read.Whole -> read.file
+            Read.Damaged -> return KeyFileOpening.Damaged
+            Read.NewerFormat -> return KeyFileOpening.NewerFormat
+        }
+        return key.withBytes { bytes ->
+            val mac = macOf(file.container, bytes, file.body)
+            if (sameBytes(mac, file.mac)) KeyFileOpening.Opened(ContainerKey(file.container, bytes.copyOf()))
+            else KeyFileOpening.Wrong
+        }
+    }
+
     // The current password opens the key, a new salt and the new password wrap it again; the
     // recovery wrap is kept byte for byte. Only the key file changes, no note is sealed again
     fun changePassword(keyFile: String, containerUuid: String, current: CharArray, newPassword: CharArray, nowMillis: Long): KeyFileChange {

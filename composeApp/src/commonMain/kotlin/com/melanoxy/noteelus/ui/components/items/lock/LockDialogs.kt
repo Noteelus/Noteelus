@@ -10,11 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -26,10 +28,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
@@ -44,31 +48,204 @@ import noteelus.composeapp.generated.resources.lock_passwords_differ
 import noteelus.composeapp.generated.resources.lock_set_password
 import noteelus.composeapp.generated.resources.lock_set_password_text
 import noteelus.composeapp.generated.resources.lock_set_password_title
+import noteelus.composeapp.generated.resources.lock_setup_system_text
+import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.lock_wait
 import noteelus.composeapp.generated.resources.lock_wrong_password
 import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.utils.getString
 import org.jetbrains.compose.resources.stringResource
 
-// The dialog of the first password, which the padlock or Réglages ask for: the two fields, a button
-// that waits until they match and says why when they do not, and what a forgotten one would mean
+// The dialog of the first lock, which the padlock or Réglages ask for: when the device supports
+// OS authentication and none is set yet, defaults to system auth with a switch to password;
+// when adding a password later or without OS auth, shows the two password fields directly
 @Composable
 fun SetPasswordDialog(appLock: AppLock) {
     val state by appLock.state.collectAsState()
     val account = appLock.resetAccount
-    LockPasswordDialog(
-        title = Res.string.lock_set_password_title,
-        text = Res.string.lock_set_password_text,
-        labels = listOf(Res.string.lock_password, Res.string.lock_confirm_password),
-        confirmText = Res.string.lock_set_password,
-        lastTwoMustMatch = true,
-        footnote = if (account != null) stringResource(Res.string.lock_account_reset_note, account)
-        else stringResource(Res.string.lock_no_account_warning),
-        onDismiss = appLock::dismissPasswordRequest,
-        onConfirm = { values ->
-            if (appLock.setPassword(values[0], lockNow = state.locksOnceSet)) null else getString(Res.string.lock_could_not_save)
+    val systemKind = remember(appLock) { appLock.availableSystemKind() }
+    val canChooseSystem = systemKind != null && !state.systemUnlock
+    val footnote = if (account != null) stringResource(Res.string.lock_account_reset_note, account)
+    else stringResource(Res.string.lock_no_account_warning)
+
+    if (!canChooseSystem) {
+        LockPasswordDialog(
+            title = Res.string.lock_set_password_title,
+            text = Res.string.lock_set_password_text,
+            labels = listOf(Res.string.lock_password, Res.string.lock_confirm_password),
+            confirmText = Res.string.lock_set_password,
+            lastTwoMustMatch = true,
+            footnote = footnote,
+            onDismiss = appLock::dismissPasswordRequest,
+            onConfirm = { values ->
+                if (appLock.setPassword(values[0], lockNow = state.locksOnceSet)) null else getString(Res.string.lock_could_not_save)
+            },
+        )
+        return
+    }
+
+    val scope = rememberCoroutineScope()
+    val methodName = stringResource(systemKind.methodName)
+    val systemReason = stringResource(systemKind.reason)
+    var modeIndex by remember { mutableIntStateOf(0) }
+    var isVerifying by remember { mutableStateOf(false) }
+    var systemError by remember { mutableStateOf<String?>(null) }
+
+    val values = remember { mutableStateListOf("", "") }
+    var pwError by remember { mutableStateOf<String?>(null) }
+    var isWorking by remember { mutableStateOf(false) }
+    val differ = values[1].isNotEmpty() && values[1] != values[0]
+
+    fun canConfirmPassword(): Boolean {
+        val typed = values.toList()
+        return typed.all { it.isNotEmpty() } && typed[0] == typed[1] && !isWorking
+    }
+
+    fun confirmPassword() {
+        if (!canConfirmPassword()) return
+        val chosen = values[0]
+        isWorking = true
+        scope.launch {
+            val saved = appLock.setPassword(chosen, lockNow = state.locksOnceSet)
+            isWorking = false
+            if (!saved) {
+                pwError = getString(Res.string.lock_could_not_save)
+                values[0] = ""
+                values[1] = ""
+            }
+        }
+    }
+
+    fun confirmSystem() {
+        if (isVerifying) return
+        isVerifying = true
+        systemError = null
+        scope.launch {
+            val answer = try {
+                appLock.enableSystemLock(systemReason, lockNow = state.locksOnceSet)
+            } finally {
+                isVerifying = false
+            }
+            if (answer != SystemAnswer.Verified) {
+                systemError = getString(Res.string.lock_system_not_verified)
+            }
+        }
+    }
+
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.Lock,
+        dialogTitleResourceId = Res.string.lock_set_password_title,
+        dialogTextResourceId = null,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+        onDismissRequest = appLock::dismissPasswordRequest,
+        confirmTextResourceId = if (modeIndex == 0) systemKind.buttonLabel else Res.string.lock_set_password,
+        onConfirmation = { if (modeIndex == 0) confirmSystem() else confirmPassword() },
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        isConfirmEnabled = if (modeIndex == 0) !isVerifying else canConfirmPassword(),
+        additionalContent = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSegmented(
+                    options = listOf(methodName, stringResource(Res.string.lock_password)),
+                    selectedIndex = modeIndex,
+                    onSelect = {
+                        modeIndex = it
+                        systemError = null
+                        pwError = null
+                    },
+                )
+                if (modeIndex == 0) {
+                    Text(
+                        text = stringResource(Res.string.lock_setup_system_text, methodName),
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (systemError != null) {
+                        Text(
+                            text = systemError!!,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Text(
+                        text = footnote,
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LockPasswordFieldsContent(
+                        labels = listOf(Res.string.lock_password, Res.string.lock_confirm_password),
+                        values = values,
+                        error = pwError,
+                        differ = differ,
+                        footnote = footnote,
+                        onClearError = { pwError = null },
+                        onConfirm = ::confirmPassword,
+                    )
+                }
+            }
         },
     )
+}
+
+@Composable
+private fun LockPasswordFieldsContent(
+    labels: List<StringResource>,
+    values: SnapshotStateList<String>,
+    error: String?,
+    differ: Boolean,
+    footnote: String?,
+    onClearError: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val firstField = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        try {
+            firstField.requestFocus()
+        } catch (_: IllegalStateException) {
+            // The dialog is not placed yet
+        }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEachIndexed { index, label ->
+            val isLast = index == labels.lastIndex
+            NoteeDialogTextField(
+                value = values[index],
+                onValueChange = { values[index] = it; onClearError() },
+                label = stringResource(label),
+                isPassword = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    autoCorrectEnabled = false,
+                    imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
+                ),
+                keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                onEnter = if (isLast) onConfirm else null,
+                modifier = if (index == 0) Modifier.focusRequester(firstField) else Modifier,
+            )
+        }
+        val reason = error ?: if (differ) stringResource(Res.string.lock_passwords_differ) else null
+        if (reason != null) {
+            Text(
+                text = reason,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (footnote != null) {
+            Text(
+                text = footnote,
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 // What a password check that failed says, with the seconds the next try waits
@@ -124,15 +301,6 @@ fun LockPasswordDialog(
         }
     }
 
-    val firstField = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        try {
-            firstField.requestFocus()
-        } catch (_: IllegalStateException) {
-            // The dialog is not placed yet
-        }
-    }
-
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Lock,
         dialogTitleResourceId = title,
@@ -147,42 +315,15 @@ fun LockPasswordDialog(
         onAdditionalButtonClicked = {},
         isConfirmEnabled = canConfirm(),
         additionalContent = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                labels.forEachIndexed { index, label ->
-                    val isLast = index == labels.lastIndex
-                    NoteeDialogTextField(
-                        value = values[index],
-                        onValueChange = { values[index] = it; error = null },
-                        label = stringResource(label),
-                        isPassword = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            autoCorrectEnabled = false,
-                            imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { confirm() }),
-                        onEnter = if (isLast) ::confirm else null,
-                        modifier = if (index == 0) Modifier.focusRequester(firstField) else Modifier,
-                    )
-                }
-                val reason = error ?: if (differ) stringResource(Res.string.lock_passwords_differ) else null
-                if (reason != null) {
-                    Text(
-                        text = reason,
-                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (footnote != null) {
-                    Text(
-                        text = footnote,
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+            LockPasswordFieldsContent(
+                labels = labels,
+                values = values,
+                error = error,
+                differ = differ,
+                footnote = footnote,
+                onClearError = { error = null },
+                onConfirm = ::confirm,
+            )
         },
     )
 }

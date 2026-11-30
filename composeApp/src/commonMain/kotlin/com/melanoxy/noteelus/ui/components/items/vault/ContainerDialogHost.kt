@@ -1,13 +1,18 @@
 package com.melanoxy.noteelus.ui.components.items.vault
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,21 +22,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextRange
@@ -60,16 +72,27 @@ import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.lock.AppLockState
+import com.melanoxy.noteelus.data.lock.SystemAnswer
+import com.melanoxy.noteelus.data.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.vault.SystemExitAnswer
+import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.ui.components.items.lock.buttonLabel
+import com.melanoxy.noteelus.ui.components.items.lock.containerReason
+import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key as KeyIcon
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOff
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
@@ -80,6 +103,12 @@ import noteelus.composeapp.generated.resources.change_password_current
 import noteelus.composeapp.generated.resources.change_password_forgot
 import noteelus.composeapp.generated.resources.change_password_new
 import noteelus.composeapp.generated.resources.change_password_title
+import noteelus.composeapp.generated.resources.container_encrypt_system_device_note
+import noteelus.composeapp.generated.resources.container_encrypt_system_text
+import noteelus.composeapp.generated.resources.container_system_no_password_hint
+import noteelus.composeapp.generated.resources.container_system_remember
+import noteelus.composeapp.generated.resources.container_system_stale
+import noteelus.composeapp.generated.resources.container_system_use_password
 import noteelus.composeapp.generated.resources.decrypting
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.encrypt_continue
@@ -96,8 +125,11 @@ import noteelus.composeapp.generated.resources.lock_change_button
 import noteelus.composeapp.generated.resources.lock_confirm_password
 import noteelus.composeapp.generated.resources.lock_password
 import noteelus.composeapp.generated.resources.lock_passwords_differ
+import noteelus.composeapp.generated.resources.lock_system_not_verified
+import noteelus.composeapp.generated.resources.lock_system_or
 import noteelus.composeapp.generated.resources.lock_wait
 import noteelus.composeapp.generated.resources.lock_wrong_password
+import noteelus.composeapp.generated.resources.recovery_new_system_text
 import noteelus.composeapp.generated.resources.recovery_copy
 import noteelus.composeapp.generated.resources.recovery_enter_label
 import noteelus.composeapp.generated.resources.recovery_enter_title
@@ -277,6 +309,69 @@ private fun SideLink(text: StringResource, onClick: () -> Unit) {
     }
 }
 
+// A button asking the OS to verify the user (Touch ID / Windows Hello / fingerprint), primary when
+// system-only or outlined when a password field is also shown
+@Composable
+private fun SystemUnlockActionButton(
+    kind: SystemUnlockKind,
+    isPrimary: Boolean,
+    isBusy: Boolean,
+    onClick: () -> Unit,
+) {
+    if (isPrimary) {
+        Button(
+            onClick = onClick,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(CornerShapeInSize),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.Fingerprint,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(kind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium))
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(CornerShapeInSize),
+            border = BorderStroke(0.5.dp, Notee.colors.border),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Notee.colors.cardBg,
+                contentColor = Notee.colors.text,
+                disabledContainerColor = Notee.colors.cardBg,
+                disabledContentColor = Notee.colors.textHint,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.Fingerprint,
+                contentDescription = null,
+                tint = if (isBusy) Notee.colors.textHint else Notee.colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(kind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = if (isBusy) Notee.colors.textHint else Notee.colors.text))
+        }
+    }
+}
+
+@Composable
+private fun SystemOrDivider() {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+        Text(
+            text = stringResource(Res.string.lock_system_or),
+            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textHint),
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+    }
+}
+
 // A bar and what it counts, for the steps that run
 @Composable
 private fun ProgressLines(line: String?, done: Int?, total: Int?) {
@@ -391,20 +486,35 @@ private fun EncryptDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Enc
     }
 }
 
-// Step 1: the password twice, its rule, and the backups made before
+// Step 1: OS biometric/system auth (default when available) or password twice, its rule, and the backups made before
 @Composable
 private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDialog.Encrypt, isChecking: Boolean) {
     val scope = rememberCoroutineScope()
+    val systemKind = remember(dialogs) { dialogs.vault.systemKind() }
+    var modeIndex by remember(systemKind) { mutableIntStateOf(if (systemKind != null) 0 else 1) }
+    val useSystem = systemKind != null && modeIndex == 0
     val values = remember { mutableStateListOf("", "") }
     var deleteBackups by remember { mutableStateOf(true) }
     var isWorking by remember { mutableStateOf(false) }
-    fun canConfirm() = !isChecking && !isWorking && newPasswordsAreGood(values[0], values[1])
+    var systemError by remember { mutableStateOf<String?>(null) }
+    val methodName = systemKind?.let { stringResource(it.methodName) }
+    val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
+    val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
+
+    fun canConfirm() = !isChecking && !isWorking && (useSystem || newPasswordsAreGood(values[0], values[1]))
     fun confirm() {
         if (!canConfirm()) return
         isWorking = true
+        systemError = null
         scope.launch {
             try {
-                dialogs.withPasswords(values) { dialogs.prepare(dialog.container, it[0], deleteBackups) }
+                if (useSystem) {
+                    val reason = systemReason ?: return@launch
+                    val answer = dialogs.prepareWithSystem(dialog.container, reason, deleteBackups)
+                    if (answer != SystemAnswer.Verified) systemError = notVerifiedText
+                } else {
+                    dialogs.withPasswords(values) { dialogs.prepare(dialog.container, it[0], deleteBackups) }
+                }
             } finally {
                 isWorking = false
                 values.empty()
@@ -416,20 +526,40 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
         headerIconTint = containerSwatchOf(dialog.container.color),
         dialogTitleResourceId = Res.string.encrypt_title,
         dialogTitleArgument = dialog.container.name,
-        dialogTextResourceId = Res.string.encrypt_text,
+        dialogTextResourceId = if (useSystem) null else Res.string.encrypt_text,
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = Res.string.encrypt_continue,
+        confirmTextResourceId = if (useSystem && systemKind != null) systemKind.buttonLabel else Res.string.encrypt_continue,
         onConfirmation = ::confirm,
         isConfirmEnabled = canConfirm(),
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PasswordFields(listOf(Res.string.lock_password, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
-                ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
-                NoteLine(stringResource(Res.string.encrypt_rule) + " " + stringResource(Res.string.encrypt_old_backups))
+                if (systemKind != null && methodName != null) {
+                    SettingsSegmented(
+                        options = listOf(methodName, stringResource(Res.string.lock_password)),
+                        selectedIndex = modeIndex,
+                        onSelect = {
+                            modeIndex = it
+                            systemError = null
+                        },
+                    )
+                }
+                if (useSystem && methodName != null) {
+                    Text(
+                        text = stringResource(Res.string.container_encrypt_system_text, dialog.container.name, methodName),
+                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ErrorLine(systemError, room = listOf(notVerifiedText))
+                    NoteLine(stringResource(Res.string.container_encrypt_system_device_note) + " " + stringResource(Res.string.encrypt_old_backups))
+                } else {
+                    PasswordFields(listOf(Res.string.lock_password, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
+                    ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
+                    NoteLine(stringResource(Res.string.encrypt_rule) + " " + stringResource(Res.string.encrypt_old_backups))
+                }
                 Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.CenterStart) {
                     RoundedCornerCheckbox(
                         label = stringResource(Res.string.encrypt_delete_old_backups),
@@ -581,7 +711,59 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
     val seconds = secondsUntil(dialogs, retryAt)
     blocking?.let { return MessageDialog(dialogs, ActionbarIconPack.Lock, Res.string.unlock_title, dialog.container, stringResource(it, dialog.container.name)) }
 
-    fun canConfirm() = !isChecking && values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
+    val systemKind = remember(dialog.container.uuid) {
+        if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
+    }
+    val enrollKind = remember(dialog.container.uuid, systemKind) {
+        if (systemKind == null) dialogs.vault.systemKind() else null
+    }
+    var isSystemOnly by remember(dialog.container.uuid) { mutableStateOf(dialogs.vault.isSystemOnly(dialog.container.uuid)) }
+    var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null || !isSystemOnly) }
+    var isAskingSystem by remember { mutableStateOf(false) }
+    var systemError by remember { mutableStateOf<String?>(null) }
+    var staleMessage by remember { mutableStateOf<String?>(null) }
+    var rememberForSystem by remember { mutableStateOf(false) }
+
+    val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = false), dialog.container.name) }
+    val enrollReason = enrollKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
+    val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
+    val staleText = stringResource(Res.string.container_system_stale)
+
+    fun askSystem() {
+        val reason = systemReason ?: return
+        if (isAskingSystem || isChecking) return
+        isAskingSystem = true
+        systemError = null
+        scope.launch {
+            val answer = try {
+                dialogs.unlockWithSystem(dialog.container, reason)
+            } finally {
+                isAskingSystem = false
+            }
+            when (answer) {
+                SystemVaultAnswer.Done -> dialogs.finish(dialog, dialog.then)
+                SystemVaultAnswer.StaleKey -> {
+                    staleMessage = staleText
+                    isSystemOnly = false
+                    showPasswordField = true
+                }
+                is SystemVaultAnswer.Refused -> when (answer.answer) {
+                    VaultAnswer.NotThere -> dialogs.finish(dialog, null)
+                    else -> blocking = dialogs.messageOf(answer.answer)
+                }
+                is SystemVaultAnswer.NotVerified -> systemError = notVerifiedText
+            }
+        }
+    }
+
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(systemKind) {
+        if (systemKind == null) return@LaunchedEffect
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        askSystem()
+    }
+
+    fun canConfirm() = showPasswordField && !isChecking && values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
     fun confirm() {
         if (!canConfirm()) return
         isChecking = true
@@ -592,7 +774,12 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
                 isChecking = false
             }
             when (answer) {
-                VaultAnswer.Done -> dialogs.finish(dialog, dialog.then)
+                VaultAnswer.Done -> {
+                    if (rememberForSystem && enrollKind != null && enrollReason != null) {
+                        dialogs.vault.enableSystemUnlock(dialog.container.id, enrollReason)
+                    }
+                    dialogs.finish(dialog, dialog.then)
+                }
                 is VaultAnswer.Wrong -> { isWrong = true; retryAt = answer.retryAtMillis; values.empty() }
                 is VaultAnswer.Waiting -> { isWrong = true; retryAt = answer.retryAtMillis }
                 VaultAnswer.NotThere -> dialogs.finish(dialog, null)
@@ -609,8 +796,8 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = Res.string.unlock_button,
-        confirmText = if (isChecking) stringResource(Res.string.unlock_checking) else null,
+        confirmTextResourceId = if (showPasswordField) Res.string.unlock_button else null,
+        confirmText = if (showPasswordField && isChecking) stringResource(Res.string.unlock_checking) else null,
         onConfirmation = ::confirm,
         isConfirmEnabled = canConfirm() || isChecking,
         additionalButtonTextResourceId = null,
@@ -620,8 +807,39 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
         },
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
+                if (systemKind != null && staleMessage == null) {
+                    SystemUnlockActionButton(
+                        kind = systemKind,
+                        isPrimary = !showPasswordField,
+                        isBusy = isAskingSystem,
+                        onClick = ::askSystem,
+                    )
+                    if (!showPasswordField) {
+                        ErrorLine(systemError, room = listOf(notVerifiedText))
+                        SideLink(Res.string.container_system_use_password) { showPasswordField = true }
+                    } else {
+                        SystemOrDivider()
+                    }
+                }
+                if (showPasswordField) {
+                    PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
+                    val line = staleMessage ?: waitText(isWrong, seconds) ?: systemError
+                    ErrorLine(line, room = listOf(wrongPasswordRoom()))
+                    if (enrollKind != null) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            RoundedCornerCheckbox(
+                                label = stringResource(Res.string.container_system_remember, stringResource(enrollKind.methodName)),
+                                isChecked = rememberForSystem,
+                                size = 18f,
+                                checkedColor = Notee.colors.accent,
+                                backgroundColor = Notee.colors.dialogBg,
+                                onValueChange = { rememberForSystem = it },
+                            )
+                        }
+                    } else if (isSystemOnly) {
+                        NoteLine(stringResource(Res.string.container_system_no_password_hint))
+                    }
+                }
             }
         },
     )
@@ -663,7 +881,46 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
     val seconds = secondsUntil(dialogs, retryAt)
     blocking?.let { return MessageDialog(dialogs, ActionbarIconPack.LockOpen, Res.string.unlock_title, dialog.container, stringResource(it, dialog.container.name)) }
 
-    fun canConfirm() = !isChecking && values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
+    val systemKind = remember(dialog.container.uuid) {
+        if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
+    }
+    val isSystemOnly = remember(dialog.container.uuid) { dialogs.vault.isSystemOnly(dialog.container.uuid) }
+    var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null || !isSystemOnly) }
+    var isAskingSystem by remember { mutableStateOf(false) }
+    var systemError by remember { mutableStateOf<String?>(null) }
+    var staleMessage by remember { mutableStateOf<String?>(null) }
+
+    val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
+    val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
+    val staleText = stringResource(Res.string.container_system_stale)
+
+    fun askSystem() {
+        val reason = systemReason ?: return
+        if (isAskingSystem || isChecking) return
+        isAskingSystem = true
+        systemError = null
+        scope.launch {
+            val exit = try {
+                dialogs.passToLeaveWithSystem(dialog.container, reason, exitScopeOf(dialog.question))
+            } finally {
+                isAskingSystem = false
+            }
+            when (exit) {
+                is SystemExitAnswer.Granted -> dialogs.leaveWith(dialog, dialog.then, exit.pass)
+                SystemExitAnswer.StaleKey -> {
+                    staleMessage = staleText
+                    showPasswordField = true
+                }
+                is SystemExitAnswer.Refused -> when (exit.answer) {
+                    VaultAnswer.NotThere -> dialogs.finish(dialog, null)
+                    else -> blocking = dialogs.messageOf(exit.answer)
+                }
+                is SystemExitAnswer.NotVerified -> systemError = notVerifiedText
+            }
+        }
+    }
+
+    fun canConfirm() = showPasswordField && !isChecking && values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
     fun confirm() {
         if (!canConfirm()) return
         isChecking = true
@@ -692,8 +949,8 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
         dialogTextArgument = words.text,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = words.button,
-        confirmText = if (isChecking) stringResource(Res.string.unlock_checking) else null,
+        confirmTextResourceId = if (showPasswordField) words.button else null,
+        confirmText = if (showPasswordField && isChecking) stringResource(Res.string.unlock_checking) else null,
         onConfirmation = ::confirm,
         isConfirmEnabled = canConfirm() || isChecking,
         additionalButtonTextResourceId = null,
@@ -703,8 +960,24 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
         },
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PasswordFields(listOf(Res.string.exit_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, labelArgument = dialog.container.name)
-                ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
+                if (systemKind != null && staleMessage == null) {
+                    SystemUnlockActionButton(
+                        kind = systemKind,
+                        isPrimary = !showPasswordField,
+                        isBusy = isAskingSystem,
+                        onClick = ::askSystem,
+                    )
+                    if (!showPasswordField) {
+                        ErrorLine(systemError, room = listOf(notVerifiedText))
+                        SideLink(Res.string.container_system_use_password) { showPasswordField = true }
+                    } else {
+                        SystemOrDivider()
+                    }
+                }
+                if (showPasswordField) {
+                    PasswordFields(listOf(Res.string.exit_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, labelArgument = dialog.container.name)
+                    ErrorLine(staleMessage ?: waitText(isWrong, seconds) ?: systemError, room = listOf(wrongPasswordRoom()))
+                }
                 words.note?.let { NoteLine(it) }
             }
         },
@@ -916,12 +1189,62 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             },
         )
     } else {
-        // Step B: a new password, then the key is tried
-        fun canConfirm() = !isWorking && newPasswordsAreGood(values[0], values[1])
+        // Step B: OS biometric/system auth or a new password, then the key is tried
+        val systemKind = remember(dialog.container.uuid) { dialogs.vault.systemKind() }
+        var modeIndex by remember(systemKind) { mutableIntStateOf(if (systemKind != null) 0 else 1) }
+        val useSystem = systemKind != null && modeIndex == 0
+        var systemError by remember { mutableStateOf<String?>(null) }
+        val methodName = systemKind?.let { stringResource(it.methodName) }
+        val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
+        val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
+
+        fun canConfirm() = !isWorking && (useSystem || newPasswordsAreGood(values[0], values[1]))
         fun confirm() {
             if (!canConfirm()) return
             isWorking = true
+            systemError = null
             scope.launch {
+                if (useSystem) {
+                    val reason = systemReason ?: return@launch
+                    val (answer, given) = try {
+                        dialogs.unlockWithRecoveryKeyAndSystem(
+                            dialog.container,
+                            key,
+                            reason,
+                            toChange = dialog.toChange,
+                            atTheExit = dialog.atTheExit != null,
+                            exitScope = dialog.exitScope,
+                        )
+                    } finally {
+                        isWorking = false
+                    }
+                    when (answer) {
+                        SystemVaultAnswer.Done -> {
+                            key.wipe()
+                            readKey = null
+                            val atTheExit = dialog.atTheExit
+                            when {
+                                dialog.toChange -> dialogs.passwordChanged(dialog)
+                                atTheExit != null && given != null -> dialogs.leaveWith(dialog, atTheExit, given)
+                                else -> dialogs.finish(dialog, dialog.then)
+                            }
+                        }
+                        is SystemVaultAnswer.NotVerified -> systemError = notVerifiedText
+                        is SystemVaultAnswer.Refused -> when (val va = answer.answer) {
+                            is VaultAnswer.Wrong, is VaultAnswer.Waiting -> {
+                                key.wipe()
+                                readKey = null
+                                retryAt = (va as? VaultAnswer.Wrong)?.retryAtMillis ?: (va as VaultAnswer.Waiting).retryAtMillis
+                                message = { stringResource(Res.string.recovery_wrong, dialog.container.name) }
+                            }
+                            VaultAnswer.NotThere -> dialogs.finish(dialog, null)
+                            else -> blocking = dialogs.messageOf(va)
+                        }
+                        SystemVaultAnswer.StaleKey -> Unit
+                    }
+                    return@launch
+                }
+
                 var pass: com.melanoxy.noteelus.data.vault.ExitPass? = null
                 val answer = try {
                     dialogs.withPasswords(values) { passwords ->
@@ -967,11 +1290,15 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             headerIconTint = containerSwatchOf(dialog.container.color),
             dialogTitleResourceId = Res.string.recovery_enter_title,
             dialogTitleArgument = dialog.container.name,
-            dialogTextResourceId = Res.string.recovery_new_password,
+            dialogTextResourceId = if (useSystem) null else Res.string.recovery_new_password,
             dialogTextArgument = null,
             dismissTextResourceId = Res.string.dialog_box_dismiss_button,
             onDismissRequest = dialogs::dismiss,
-            confirmTextResourceId = if (dialog.toChange) Res.string.lock_change_button else Res.string.unlock_button,
+            confirmTextResourceId = when {
+                useSystem && systemKind != null -> systemKind.buttonLabel
+                dialog.toChange -> Res.string.lock_change_button
+                else -> Res.string.unlock_button
+            },
             confirmText = if (isWorking) stringResource(Res.string.unlock_checking) else null,
             onConfirmation = ::confirm,
             isConfirmEnabled = canConfirm() || isWorking,
@@ -979,9 +1306,24 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             onAdditionalButtonClicked = {},
             additionalContent = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PasswordFields(listOf(Res.string.change_password_new, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
-                    ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
-                    NoteLine(stringResource(Res.string.encrypt_rule))
+                    if (systemKind != null && methodName != null) {
+                        SettingsSegmented(
+                            options = listOf(methodName, stringResource(Res.string.lock_password)),
+                            selectedIndex = modeIndex,
+                            onSelect = {
+                                modeIndex = it
+                                systemError = null
+                            },
+                        )
+                    }
+                    if (useSystem && methodName != null) {
+                        NoteLine(stringResource(Res.string.recovery_new_system_text, methodName, dialog.container.name))
+                        ErrorLine(systemError, room = listOf(notVerifiedText))
+                    } else {
+                        PasswordFields(listOf(Res.string.change_password_new, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
+                        ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
+                        NoteLine(stringResource(Res.string.encrypt_rule))
+                    }
                 }
             },
         )
@@ -1137,7 +1479,47 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         VaultAnswer.Unavailable to stringResource(Res.string.unlock_unavailable),
     )
 
-    fun canConfirm() = values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
+    val systemKind = remember(dialog.container.uuid) {
+        if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
+    }
+    val isSystemOnly = remember(dialog.container.uuid) { dialogs.vault.isSystemOnly(dialog.container.uuid) }
+    var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null || !isSystemOnly) }
+    var isAskingSystem by remember { mutableStateOf(false) }
+    var systemError by remember { mutableStateOf<String?>(null) }
+    var staleMessage by remember { mutableStateOf<String?>(null) }
+
+    val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
+    val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
+    val staleText = stringResource(Res.string.container_system_stale)
+
+    fun askSystem() {
+        val reason = systemReason ?: return
+        if (isAskingSystem) return
+        isAskingSystem = true
+        systemError = null
+        scope.launch {
+            val answer = try {
+                dialogs.removeEncryptionWithSystem(dialog.container, reason)
+            } finally {
+                isAskingSystem = false
+            }
+            when (answer) {
+                SystemVaultAnswer.Done -> Unit
+                SystemVaultAnswer.StaleKey -> {
+                    staleMessage = staleText
+                    showPasswordField = true
+                }
+                is SystemVaultAnswer.Refused -> when (val va = answer.answer) {
+                    VaultAnswer.NotThere -> Unit
+                    VaultAnswer.RowsDamaged -> blocking = damaged
+                    else -> blocking = messages[va] ?: damaged
+                }
+                is SystemVaultAnswer.NotVerified -> systemError = notVerifiedText
+            }
+        }
+    }
+
+    fun canConfirm() = showPasswordField && values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
     fun confirm() {
         if (!canConfirm()) return
         scope.launch {
@@ -1159,7 +1541,7 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = Res.string.remove_encryption_button,
+        confirmTextResourceId = if (showPasswordField) Res.string.remove_encryption_button else null,
         isConfirmDestructive = true,
         onConfirmation = ::confirm,
         isConfirmEnabled = canConfirm(),
@@ -1167,8 +1549,24 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         onAdditionalButtonClicked = {},
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
+                if (systemKind != null && staleMessage == null) {
+                    SystemUnlockActionButton(
+                        kind = systemKind,
+                        isPrimary = !showPasswordField,
+                        isBusy = isAskingSystem,
+                        onClick = ::askSystem,
+                    )
+                    if (!showPasswordField) {
+                        ErrorLine(systemError, room = listOf(notVerifiedText))
+                        SideLink(Res.string.container_system_use_password) { showPasswordField = true }
+                    } else {
+                        SystemOrDivider()
+                    }
+                }
+                if (showPasswordField) {
+                    PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
+                    ErrorLine(staleMessage ?: waitText(isWrong, seconds) ?: systemError, room = listOf(wrongPasswordRoom()))
+                }
             }
         },
     )

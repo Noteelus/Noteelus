@@ -43,8 +43,16 @@ import com.melanoxy.noteelus.data.repository.noteRepository.SealedNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.Writing
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.lock.SystemAnswer
+import com.melanoxy.noteelus.data.lock.SystemUnlock
+import com.melanoxy.noteelus.data.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.storageFileName
+import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +94,11 @@ private const val LONGEST_WAIT_MILLIS = 30_000L
 // Behind the app lock, how long before a lock that could not save its note is tried again
 private const val LOCK_RETRY_MILLIS = 30_000L
 
+const val VAULT_BIOMETRIC_KEYCHAIN_SERVICE = "com.melanoxy.noteelus.vault.biometric"
+private const val BIOMETRIC_KEY_PREFIX = "vault_"
+
+class VaultBiometricKeyStore(val store: NoteeKeyStore)
+
 private val EPOCH = Instant.fromEpochMilliseconds(0)
 
 // Which containers are open, and the files their encryption still has to seal. filesPaused: those
@@ -97,6 +110,8 @@ data class VaultState(
     // How many pastes or drops have crossed the border of an encrypted container (lot K4): the pane
     // reads the open note again at each, its files being where its new side keeps them
     val crossings: Int = 0,
+    // Containers enrolled for OS biometric/system unlock on this device
+    val biometricContainers: Set<String> = emptySet(),
 )
 
 // What a password, a recovery key or an encryption gave
@@ -126,7 +141,12 @@ sealed interface Encryption {
 // The key of an encryption made before anything is sealed, so that the dialog shows its recovery key
 // and « Annuler » there encrypts nothing (lot K3). Its owner either hands it to encrypt, which then
 // owns it, or discards it
-class PreparedEncryption internal constructor(val containerId: Long, internal val made: NewContainerKey) {
+class PreparedEncryption internal constructor(
+    val containerId: Long,
+    internal val made: NewContainerKey,
+    internal val saveBiometric: Boolean = false,
+    internal val systemOnly: Boolean = false,
+) {
     val recoveryKey: RecoveryKey get() = made.recoveryKey
 
     // Once given to encrypt, the key may be the vault's: never wiped from here, never given twice
@@ -153,6 +173,26 @@ sealed interface Preparation {
     class Refused(val answer: VaultAnswer) : Preparation
 }
 
+sealed interface SystemPreparation {
+    class Prepared(val encryption: PreparedEncryption) : SystemPreparation
+    data class NotVerified(val answer: SystemAnswer) : SystemPreparation
+    data class Refused(val answer: VaultAnswer) : SystemPreparation
+}
+
+sealed interface SystemVaultAnswer {
+    data object Done : SystemVaultAnswer
+    data class NotVerified(val answer: SystemAnswer) : SystemVaultAnswer
+    data class Refused(val answer: VaultAnswer) : SystemVaultAnswer
+    data object StaleKey : SystemVaultAnswer
+}
+
+sealed interface SystemExitAnswer {
+    class Granted(val pass: ExitPass) : SystemExitAnswer
+    data class NotVerified(val answer: SystemAnswer) : SystemExitAnswer
+    data class Refused(val answer: VaultAnswer) : SystemExitAnswer
+    data object StaleKey : SystemExitAnswer
+}
+
 // A container locking: its uuid and the rows it holds, for what has to forget them
 class LockedContainer(val uuid: String, val containerId: Long?, val folderIds: Set<Long>, val noteIds: Set<Long>)
 
@@ -175,6 +215,8 @@ class ContainerVault(
     private val settings: DeviceSettings = InMemoryDeviceSettings(),
     private val clipboard: SystemClipboard? = null,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val systemUnlock: SystemUnlock = UnavailableSystemUnlock,
+    private val biometricStore: NoteeKeyStore? = null,
 ) : SealedNotes {
 
     internal val dao = database.sealedDao()
@@ -191,7 +233,7 @@ class ContainerVault(
     private val closing = mutableSetOf<String>()
     private val heads = mutableMapOf<String, CachedHead>()
 
-    private val stateFlow = MutableStateFlow(VaultState())
+    private val stateFlow = MutableStateFlow(VaultState(biometricContainers = storedBiometricContainers()))
     val state: StateFlow<VaultState> = stateFlow.asStateFlow()
 
     // The uuids of the rows of open containers whose head does not open: the explorer shows them
@@ -638,6 +680,260 @@ class ContainerVault(
         changeAnswerOf(container, change, open = false)
     }
 
+    // ---- BIOMETRIC / SYSTEM UNLOCK (per-device key store) ----
+
+    fun systemKind(): SystemUnlockKind? =
+        if (cipher != null && biometricStore?.canKeepKeys == true) systemUnlock.kind() else null
+
+    fun hasSystemUnlock(containerUuid: String): Boolean =
+        systemKind() != null && biometricStore?.keyOf(biometricName(containerUuid)) != null
+
+    fun isSystemOnly(containerUuid: String): Boolean =
+        biometricStore?.keyOf(biometricName(containerUuid))?.secret?.let(::readBiometricRecord)?.get("systemOnly") == "1"
+
+    // Enables system/biometric unlock on an already-open encrypted container after verifying the user
+    suspend fun enableSystemUnlock(containerId: Long, reason: String): SystemAnswer {
+        if (systemKind() == null) return SystemAnswer.Unavailable
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return SystemAnswer.Unavailable
+        val answer = systemUnlock.verify(reason)
+        if (answer != SystemAnswer.Verified) return answer
+        val saved = mutex.withLock {
+            val openKey = keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } ?: return@withLock false
+            saveBiometricKey(container.uuid, openKey, systemOnly = false)
+        }
+        return if (saved) SystemAnswer.Verified else SystemAnswer.Unavailable
+    }
+
+    // Enrolls an open encrypted container after a successful password unlock/change (without prompting
+    // again when the user explicitly opted in right after typing the password)
+    fun disableSystemUnlock(containerUuid: String) {
+        biometricStore?.delete(biometricName(containerUuid))
+        stateFlow.update { state ->
+            state.copy(biometricContainers = state.biometricContainers.filterNot { it.equals(containerUuid, ignoreCase = true) }.toSet())
+        }
+    }
+
+    // Unlocks a locked container using OS biometric/system verification + device-stored container key
+    suspend fun unlockWithSystem(containerId: Long, reason: String): SystemVaultAnswer {
+        if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
+        val existing = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+        if (isOpen(existing.uuid)) return SystemVaultAnswer.Done
+        if (!hasSystemUnlock(existing.uuid)) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return SystemVaultAnswer.NotVerified(verification)
+
+        var unlocked: ContainerEntity? = null
+        val answer: SystemVaultAnswer = turns.withLock {
+            val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+            if (isOpen(container.uuid)) return@withLock SystemVaultAnswer.Done
+            when (val verified = verifyStoredBiometricKey(container.uuid, cipher)) {
+                is BiometricKeyResult.Opened -> {
+                    succeeded(container.uuid)
+                    adoptIfDrives(container.uuid, verified.keyFile)
+                    opened(container, verified.key)
+                    unlocked = container
+                    SystemVaultAnswer.Done
+                }
+                BiometricKeyResult.Stale -> SystemVaultAnswer.StaleKey
+                is BiometricKeyResult.Refused -> SystemVaultAnswer.Refused(verified.answer)
+            }
+        }
+        unlocked?.let { afterUnlock(it) }
+        return answer
+    }
+
+    // Verifies the user via OS authentication + stored key to authorise moving/copying notes out
+    suspend fun passToLeaveWithSystem(containerId: Long, reason: String, scope: ExitScope? = null): SystemExitAnswer {
+        if (systemKind() == null) return SystemExitAnswer.NotVerified(SystemAnswer.Unavailable)
+        val existing = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return SystemExitAnswer.Refused(VaultAnswer.NotThere)
+        if (!hasSystemUnlock(existing.uuid)) return SystemExitAnswer.NotVerified(SystemAnswer.Unavailable)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return SystemExitAnswer.NotVerified(verification)
+
+        return turns.withLock {
+            val cipher = cipher ?: return@withLock SystemExitAnswer.Refused(VaultAnswer.Unavailable)
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemExitAnswer.Refused(VaultAnswer.NotThere)
+            when (val verified = verifyStoredBiometricKey(container.uuid, cipher)) {
+                is BiometricKeyResult.Opened -> {
+                    succeeded(container.uuid)
+                    adoptIfDrives(container.uuid, verified.keyFile)
+                    verified.key.wipe()
+                    val pass = mutex.withLock { ExitPass(container.uuid, now(), scope).also { passes += it } }
+                    SystemExitAnswer.Granted(pass)
+                }
+                BiometricKeyResult.Stale -> SystemExitAnswer.StaleKey
+                is BiometricKeyResult.Refused -> SystemExitAnswer.Refused(verified.answer)
+            }
+        }
+    }
+
+    // Permanently decrypts a container after OS biometric/system verification
+    suspend fun removeEncryptionWithSystem(containerId: Long, reason: String): SystemVaultAnswer {
+        if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
+        val existing = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+        if (!hasSystemUnlock(existing.uuid)) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return SystemVaultAnswer.NotVerified(verification)
+
+        return withContext(NonCancellable) {
+            turns.withLock {
+                val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
+                val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+                when (val verified = verifyStoredBiometricKey(container.uuid, cipher)) {
+                    is BiometricKeyResult.Opened -> {
+                        succeeded(container.uuid)
+                        adoptIfDrives(container.uuid, verified.keyFile)
+                        when (val removed = removeWith(container, verified.key, ownsTheKey = true, isPlainOnDrive = false)) {
+                            VaultAnswer.Done -> SystemVaultAnswer.Done
+                            else -> SystemVaultAnswer.Refused(removed)
+                        }
+                    }
+                    BiometricKeyResult.Stale -> SystemVaultAnswer.StaleKey
+                    is BiometricKeyResult.Refused -> SystemVaultAnswer.Refused(verified.answer)
+                }
+            }
+        }
+    }
+
+    // Recovers a container with its Recovery Key and binds it to OS biometric/system unlock instead
+    // of a password (using a high-entropy random wrapper password for the key file)
+    suspend fun unlockWithRecoveryKeyAndSystem(
+        containerId: Long,
+        recoveryKey: RecoveryKey,
+        reason: String,
+        toChange: Boolean = false,
+        atTheExit: Boolean = false,
+        exitScope: ExitScope? = null,
+    ): Pair<SystemVaultAnswer, ExitPass?> {
+        if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable) to null
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return SystemVaultAnswer.NotVerified(verification) to null
+
+        var unlocked: ContainerEntity? = null
+        var pass: ExitPass? = null
+        val result: SystemVaultAnswer = turns.withLock {
+            val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+            waiting(container.uuid)?.let { return@withLock SystemVaultAnswer.Refused(it) }
+            val generated = cipher.randomPasswordChars()
+            val change = try {
+                withContext(Dispatchers.Default) {
+                    firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, generated, now()) }
+                } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
+            } finally {
+                generated.fill(' ')
+            }
+            when (change) {
+                is KeyFileChange.Changed -> {
+                    val saved = saveBiometricKey(container.uuid, change.key, systemOnly = true)
+                    if (!saved) {
+                        change.key.wipe()
+                        return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
+                    }
+                    dao.upsertKey(ContainerKeyEntity(container.uuid, change.keyFile))
+                    succeeded(container.uuid)
+                    when {
+                        toChange -> change.key.wipe()
+                        atTheExit -> {
+                            val wasOpen = isOpen(container.uuid)
+                            if (!wasOpen) {
+                                opened(container, change.key)
+                                unlocked = container
+                            } else {
+                                change.key.wipe()
+                            }
+                            pass = mutex.withLock { ExitPass(container.uuid, now(), exitScope).also { passes += it } }
+                        }
+                        else -> {
+                            val wasOpen = isOpen(container.uuid)
+                            if (!wasOpen) {
+                                opened(container, change.key)
+                                unlocked = container
+                            } else {
+                                change.key.wipe()
+                            }
+                        }
+                    }
+                    changed()
+                    SystemVaultAnswer.Done
+                }
+                KeyFileChange.Wrong -> SystemVaultAnswer.Refused(failed(container.uuid))
+                KeyFileChange.Damaged -> SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
+                KeyFileChange.NewerFormat -> SystemVaultAnswer.Refused(VaultAnswer.NewerFormat)
+            }
+        }
+        unlocked?.let { afterUnlock(it) }
+        return result to pass
+    }
+
+    private sealed interface BiometricKeyResult {
+        class Opened(val keyFile: String, val key: ContainerKey) : BiometricKeyResult
+        data object Stale : BiometricKeyResult
+        data class Refused(val answer: VaultAnswer) : BiometricKeyResult
+    }
+
+    private suspend fun verifyStoredBiometricKey(containerUuid: String, cipher: ContainerCipher): BiometricKeyResult {
+        val stored = loadBiometricKey(containerUuid, cipher)
+        if (stored == null) {
+            disableSystemUnlock(containerUuid)
+            return BiometricKeyResult.Stale
+        }
+        val match = try {
+            withContext(Dispatchers.Default) {
+                firstThatOpens(containerUuid) { cipher.verifyKey(it, stored) }
+            }
+        } finally {
+            stored.wipe()
+        } ?: return BiometricKeyResult.Refused(VaultAnswer.KeyFileDamaged)
+        return when (val opening = match.second) {
+            is KeyFileOpening.Opened -> BiometricKeyResult.Opened(match.first, opening.key)
+            KeyFileOpening.Wrong -> {
+                disableSystemUnlock(containerUuid)
+                BiometricKeyResult.Stale
+            }
+            KeyFileOpening.Damaged -> BiometricKeyResult.Refused(VaultAnswer.KeyFileDamaged)
+            KeyFileOpening.NewerFormat -> BiometricKeyResult.Refused(VaultAnswer.NewerFormat)
+        }
+    }
+
+    private fun biometricName(containerUuid: String) = "$BIOMETRIC_KEY_PREFIX${containerUuid.lowercase()}"
+
+    private fun storedBiometricContainers(): Set<String> = biometricStore?.keys().orEmpty()
+        .filter { it.name.startsWith(BIOMETRIC_KEY_PREFIX) }
+        .map { it.host }
+        .toSet()
+
+    private fun saveBiometricKey(containerUuid: String, key: ContainerKey, systemOnly: Boolean): Boolean {
+        val store = biometricStore ?: return false
+        val encoded = key.withBytes { Base64.encode(it) }
+        val secret = "key=$encoded\nsystemOnly=${if (systemOnly) "1" else "0"}"
+        val saved = store.save(biometricName(containerUuid), NoteeKey(host = containerUuid, secret = secret))
+        if (saved) {
+            stateFlow.update { state ->
+                val filtered = state.biometricContainers.filterNot { it.equals(containerUuid, ignoreCase = true) }
+                state.copy(biometricContainers = (filtered + containerUuid).toSet())
+            }
+        }
+        return saved
+    }
+
+    private fun loadBiometricKey(containerUuid: String, cipher: ContainerCipher): ContainerKey? {
+        val record = biometricStore?.keyOf(biometricName(containerUuid))?.secret?.let(::readBiometricRecord) ?: return null
+        val encoded = record["key"] ?: return null
+        val bytes = runCatching { Base64.decode(encoded) }.getOrNull() ?: return null
+        return runCatching { cipher.keyFromBytes(containerUuid, bytes) }.getOrElse {
+            bytes.fill(0)
+            null
+        }
+    }
+
+    private fun readBiometricRecord(text: String): Map<String, String> =
+        text.lines().mapNotNull { line ->
+            val at = line.indexOf('=')
+            if (at <= 0) null else line.substring(0, at) to line.substring(at + 1)
+        }.toMap()
+
     // ---- THE PASSWORD AT THE EXIT (the owner's decision of 14 November, ExitPass.kt) ----
 
     // The passes given and not spent yet, by identity, inside the mutex
@@ -1004,6 +1300,9 @@ class ContainerVault(
         is KeyFileChange.Changed -> {
             // A new key file: the one Drive brought is settled with it, the later wins on Drive
             dao.upsertKey(ContainerKeyEntity(container.uuid, change.keyFile))
+            if (biometricStore?.keyOf(biometricName(container.uuid)) != null) {
+                saveBiometricKey(container.uuid, change.key, systemOnly = false)
+            }
             succeeded(container.uuid)
             if (open && !isOpen(container.uuid)) opened(container, change.key) else change.key.wipe()
             changed()
@@ -1306,6 +1605,25 @@ class ContainerVault(
         Preparation.Prepared(PreparedEncryption(containerId, made))
     }
 
+    // Prepares an encryption bound to OS biometric/system unlock instead of a user password,
+    // generating a random high-entropy wrapper password for the key file and keeping the recovery key
+    suspend fun prepareEncryptionWithSystem(containerId: Long, reason: String): SystemPreparation = withContext(NonCancellable) {
+        val cipher = cipher ?: return@withContext SystemPreparation.Refused(VaultAnswer.Unavailable)
+        if (systemKind() == null) return@withContext SystemPreparation.NotVerified(SystemAnswer.Unavailable)
+        val container = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
+        if (dao.conflictCount(dao.notesOfContainer(container.id).map { it.uuid }) > 0) return@withContext SystemPreparation.Refused(VaultAnswer.ConflictsFirst)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return@withContext SystemPreparation.NotVerified(verification)
+        val stillPlain = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
+        val generated = cipher.randomPasswordChars()
+        val made = try {
+            withContext(Dispatchers.Default) { cipher.newKey(stillPlain.uuid, generated, now()) }
+        } finally {
+            generated.fill(' ')
+        }
+        SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true, systemOnly = true))
+    }
+
     // The second half: the prepared key seals the container, which then owns it. Its recovery key is
     // the one the dialog already showed. Refused, both keys are wiped
     suspend fun encrypt(prepared: PreparedEncryption): Encryption {
@@ -1340,6 +1658,9 @@ class ContainerVault(
                     made.key.wipe()
                     made.recoveryKey.wipe()
                     return@withLock Encryption.Refused(outcome)
+                }
+                if (prepared.saveBiometric) {
+                    saveBiometricKey(container.uuid, made.key, systemOnly = prepared.systemOnly)
                 }
                 // The rows are sealed and the key file is written: nothing that fails from here (a
                 // disk too full for VACUUM) may lose the recovery key. What was not cleaned is
@@ -1512,6 +1833,7 @@ class ContainerVault(
             runCatching { files.deleteFolderIfEmpty(files.sealedFolder(container.uuid)) }
         }
         cleanTheDatabase(vacuum = false)
+        disableSystemUnlock(container.uuid)
         changed()
         return VaultAnswer.Done
     }

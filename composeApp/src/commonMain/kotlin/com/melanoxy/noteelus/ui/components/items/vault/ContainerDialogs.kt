@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.ui.components.items.vault
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -11,12 +13,18 @@ import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.vault.ExitScope
 import com.melanoxy.noteelus.data.vault.MergeAnswer
 import noteelus.composeapp.generated.resources.merge_done
 import com.melanoxy.noteelus.data.vault.Preparation
 import com.melanoxy.noteelus.data.vault.PreparedEncryption
 import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.data.vault.SystemExitAnswer
+import com.melanoxy.noteelus.data.vault.SystemPreparation
+import com.melanoxy.noteelus.data.vault.SystemVaultAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.ui.components.items.lock.containerReason
+import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -34,11 +42,14 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.change_password_done
 import noteelus.composeapp.generated.resources.container_gone
 import noteelus.composeapp.generated.resources.container_lock_refused
+import noteelus.composeapp.generated.resources.container_system_disabled
+import noteelus.composeapp.generated.resources.container_system_enabled
 import noteelus.composeapp.generated.resources.decrypt_done
 import noteelus.composeapp.generated.resources.encrypt_conflicts_first
 import noteelus.composeapp.generated.resources.encrypt_done
 import noteelus.composeapp.generated.resources.encrypt_needs_drive
 import noteelus.composeapp.generated.resources.encrypt_paused
+import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.recovery_copied
 import noteelus.composeapp.generated.resources.recovery_file_line_1
 import noteelus.composeapp.generated.resources.recovery_file_line_2
@@ -294,24 +305,82 @@ class ContainerDialogs(
     // Step 1's Continuer: the key is made, nothing is sealed. Its recovery key goes to step 2. The
     // password is the caller's to wipe
     suspend fun prepare(container: ContainerEntity, password: CharArray, deleteBackups: Boolean) {
-        // The dialog that asks, itself: closed and opened again while the key is made, the new one
-        // (same container, same step) has not asked for this key, made with a password it never saw
         val asking = dialogFlow.value
         when (val preparation = inTheAppsScope { vault.prepareEncryption(container.id, password) }) {
-            is Preparation.Prepared -> {
-                val made = preparation.encryption
-                val chars = made.recoveryKey.formatted()
-                val shown = chars.concatToString()
-                chars.fill(' ')
-                val isStillAsked = dialogFlow.value.let { it === asking && it is ContainerDialog.Encrypt && it.container.id == container.id && it.step == EncryptStep.Password }
-                if (!isStillAsked) return made.discard()
-                prepared.getAndUpdate { made }?.discard()
-                deletesTheBackups = deleteBackups
-                setStep(container, EncryptStep.Key(shown))
-            }
+            is Preparation.Prepared -> applyPreparedEncryption(asking, container, preparation.encryption, deleteBackups)
             is Preparation.Refused -> refuse(container, preparation.answer)
         }
     }
+
+    // Step 1 using OS biometric/system unlock instead of a password
+    suspend fun prepareWithSystem(container: ContainerEntity, reason: String, deleteBackups: Boolean): SystemAnswer {
+        val asking = dialogFlow.value
+        return when (val preparation = inTheAppsScope { vault.prepareEncryptionWithSystem(container.id, reason) }) {
+            is SystemPreparation.Prepared -> {
+                applyPreparedEncryption(asking, container, preparation.encryption, deleteBackups)
+                SystemAnswer.Verified
+            }
+            is SystemPreparation.NotVerified -> preparation.answer
+            is SystemPreparation.Refused -> {
+                refuse(container, preparation.answer)
+                SystemAnswer.Unavailable
+            }
+        }
+    }
+
+    private fun applyPreparedEncryption(
+        asking: ContainerDialog?,
+        container: ContainerEntity,
+        made: PreparedEncryption,
+        deleteBackups: Boolean,
+    ) {
+        val chars = made.recoveryKey.formatted()
+        val shown = chars.concatToString()
+        chars.fill(' ')
+        val isStillAsked = dialogFlow.value.let { it === asking && it is ContainerDialog.Encrypt && it.container.id == container.id && it.step == EncryptStep.Password }
+        if (!isStillAsked) return made.discard()
+        prepared.getAndUpdate { made }?.discard()
+        deletesTheBackups = deleteBackups
+        setStep(container, EncryptStep.Key(shown))
+    }
+
+    fun enableSystemUnlock(container: ContainerEntity) {
+        val kind = vault.systemKind() ?: return
+        scope.launch {
+            val reason = getString(kind.containerReason(isConfirm = true), container.name)
+            val answer = inTheAppsScope { vault.enableSystemUnlock(container.id, reason) }
+            val method = getString(kind.methodName)
+            if (answer == SystemAnswer.Verified) say(Res.string.container_system_enabled, method, container.name)
+            else say(Res.string.lock_system_not_verified)
+        }
+    }
+
+    fun disableSystemUnlock(container: ContainerEntity) {
+        val kind = vault.systemKind()
+        vault.disableSystemUnlock(container.uuid)
+        if (kind != null) {
+            scope.launch {
+                val method = getString(kind.methodName)
+                say(Res.string.container_system_disabled, method, container.name)
+            }
+        }
+    }
+
+    suspend fun unlockWithSystem(container: ContainerEntity, reason: String): SystemVaultAnswer =
+        inTheAppsScope { vault.unlockWithSystem(container.id, reason) }
+
+    suspend fun passToLeaveWithSystem(container: ContainerEntity, reason: String, scope: ExitScope?): SystemExitAnswer =
+        inTheAppsScope { vault.passToLeaveWithSystem(container.id, reason, scope) }
+
+    suspend fun unlockWithRecoveryKeyAndSystem(
+        container: ContainerEntity,
+        recoveryKey: RecoveryKey,
+        reason: String,
+        toChange: Boolean,
+        atTheExit: Boolean,
+        exitScope: ExitScope?,
+    ): Pair<SystemVaultAnswer, ExitPass?> =
+        inTheAppsScope { vault.unlockWithRecoveryKeyAndSystem(container.id, recoveryKey, reason, toChange, atTheExit, exitScope) }
 
     // Step 2's Continuer, once the box is ticked: the container is sealed with the key shown
     fun confirmEncryption(container: ContainerEntity) {
@@ -367,6 +436,18 @@ class ContainerDialogs(
         dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
         val answer = inTheAppsScope { vault.removeEncryption(container.id, password) }
         if (answer == VaultAnswer.Done) {
+            dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+            say(Res.string.decrypt_done, container.name)
+        } else {
+            dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+        }
+        return answer
+    }
+
+    suspend fun removeEncryptionWithSystem(container: ContainerEntity, reason: String): SystemVaultAnswer {
+        dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
+        val answer = inTheAppsScope { vault.removeEncryptionWithSystem(container.id, reason) }
+        if (answer == SystemVaultAnswer.Done) {
             dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
             say(Res.string.decrypt_done, container.name)
         } else {

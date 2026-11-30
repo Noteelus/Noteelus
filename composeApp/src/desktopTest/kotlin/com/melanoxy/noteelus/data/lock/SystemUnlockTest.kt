@@ -182,4 +182,76 @@ class SystemUnlockTest {
         assertFalse(lock.state.value.hasPassword)
         assertFalse(lock.state.value.systemUnlock)
     }
+
+    @Test
+    fun systemOnlyLockWorksWithoutANoteelusPassword() = runBlocking {
+        val store = InMemoryLockStore()
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.WindowsHello, answer = SystemAnswer.Cancelled)
+        val lock = lockOn(system, store)
+        assertEquals(SystemUnlockKind.WindowsHello, lock.availableSystemKind())
+        assertNull(lock.systemKind())
+
+        // Cancelled setup keeps the lock disabled
+        assertEquals(SystemAnswer.Cancelled, lock.enableSystemLock("Unlock Noteelus", lockNow = true))
+        assertFalse(lock.state.value.isEnabled)
+        assertFalse(lock.state.value.isLocked)
+
+        // Verified setup enables and locks immediately without a password hash
+        system.answer = SystemAnswer.Verified
+        assertEquals(SystemAnswer.Verified, lock.enableSystemLock("Unlock Noteelus", lockNow = true))
+        assertTrue(lock.state.value.isEnabled)
+        assertFalse(lock.state.value.hasPassword)
+        assertTrue(lock.state.value.systemUnlock)
+        assertTrue(lock.state.value.isLocked)
+
+        // Persisted across restart as system-only and locked
+        val restarted = lockOn(system, store)
+        assertTrue(restarted.state.value.isEnabled)
+        assertFalse(restarted.state.value.hasPassword)
+        assertTrue(restarted.state.value.systemUnlock)
+        assertTrue(restarted.state.value.isLocked)
+
+        // Unlocks via system verification
+        system.answer = SystemAnswer.Refused
+        assertEquals(SystemAnswer.Refused, restarted.unlockWithSystem("Unlock Noteelus"))
+        assertTrue(restarted.state.value.isLocked)
+        system.answer = SystemAnswer.Verified
+        assertEquals(SystemAnswer.Verified, restarted.unlockWithSystem("Unlock Noteelus"))
+        assertFalse(restarted.state.value.isLocked)
+
+        // Adding a backup password keeps system unlock active
+        assertTrue(restarted.setPassword("backup", lockNow = false))
+        assertTrue(restarted.state.value.hasPassword)
+        assertTrue(restarted.state.value.systemUnlock)
+    }
+
+    @Test
+    fun removingASystemOnlyLockRequiresSystemVerification() = runBlocking {
+        val store = InMemoryLockStore()
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.TouchId, answer = SystemAnswer.Verified)
+        val lock = lockOn(system, store)
+        assertEquals(SystemAnswer.Verified, lock.enableSystemLock("unlock your notes", lockNow = false))
+
+        system.answer = SystemAnswer.Refused
+        assertEquals(SystemAnswer.Refused, lock.removeLockWithSystem("unlock your notes"))
+        assertTrue(lock.state.value.isEnabled)
+
+        system.answer = SystemAnswer.Verified
+        assertEquals(SystemAnswer.Verified, lock.removeLockWithSystem("unlock your notes"))
+        assertFalse(lock.state.value.isEnabled)
+        assertFalse(lock.state.value.systemUnlock)
+    }
+
+    @Test
+    fun googleSignInResetsASystemOnlyLock() = runBlocking {
+        val auth = FakeDriveAuth()
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.Phone, answer = SystemAnswer.Verified)
+        val lock = lockOn(system, auth = auth)
+        assertEquals(SystemAnswer.Verified, lock.enableSystemLock("Unlock Noteelus", lockNow = true))
+        lock.signOutToReset()
+        auth.signInEmail = "owner@example.com"
+        assertEquals(ResetOutcome.Reset, lock.signInToReset())
+        assertFalse(lock.state.value.isEnabled)
+        assertFalse(lock.state.value.isLocked)
+    }
 }

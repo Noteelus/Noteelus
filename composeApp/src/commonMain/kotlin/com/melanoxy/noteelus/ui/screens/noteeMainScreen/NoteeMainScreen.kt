@@ -1329,7 +1329,14 @@ fun BonsaiContent(
                                     setSelection(setOf(node.content.key))
                                 }
                             } else null,
-                            encryption = vault?.let { ExplorerEncryption(it.isAvailable, it.state.value.filesPaused) },
+                            encryption = vault?.let {
+                                ExplorerEncryption(
+                                    canEncrypt = it.isAvailable,
+                                    filesPaused = it.state.value.filesPaused,
+                                    systemKind = it.systemKind(),
+                                    biometricContainers = it.state.value.biometricContainers,
+                                )
+                            },
                             spaces = spaces,
                             activeSpaceId = activeSpaceId,
                             defaultAccent = defaultAccent,
