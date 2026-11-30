@@ -87,7 +87,7 @@ def build_html(versions) -> str:
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Noteelus Release Notes">
 <meta property="og:description" content="Recent updates and improvements in Noteelus across desktop and mobile.">
-<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=4">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=5">
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
