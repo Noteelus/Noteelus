@@ -399,7 +399,6 @@ fun CompositionScreen(
         paneBlocks.onMovePiece = compositionUiState.onMovePiece
         paneBlocks.builtText = compositionUiState.paneBuiltText
         paneBlocks.menus = itemMenuState
-        paneBlocks.onInsert = compositionUiState.onInsertBlock
         PaneInsertLabelsReader(paneBlocks)
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
@@ -410,6 +409,13 @@ fun CompositionScreen(
         // note has the paragraph it wrote, on the same key: the item, its focus and its caret stay
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
         var isAutoEndParagraph by remember { mutableStateOf(false) }
+        paneBlocks.onInsert = { itemKey, kind ->
+            if (itemKey != null && itemKey == endParagraph?.key && kind != PaneInsertKind.Text) {
+                endParagraph = null
+                isAutoEndParagraph = false
+            }
+            compositionUiState.onInsertBlock(itemKey, kind)
+        }
         val activeBufferId = compositionItems.firstOrNull()?.key?.substringBefore(':')?.toLongOrNull() ?: builtBufferId
         val latestActiveBufferId by rememberUpdatedState(activeBufferId)
         LaunchedEffect(activeBufferId, floatingBarState) {
