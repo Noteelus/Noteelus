@@ -106,6 +106,7 @@ fun App(
         val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
         val driveSync = currentKoinScope().get<DriveSync>()
         val sharedDriveService = currentKoinScope().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
+        val lanSpaceService = currentKoinScope().getOrNull<com.melanoxy.noteelus.data.lan.LanSpaceService>()
         // Absent from a test's graph that does not need it: the app is then never locked
         val lockScope = currentKoinScope()
         val appLock = lockScope.getOrNull<AppLock>()
@@ -172,6 +173,7 @@ fun App(
         // thread, and nothing at all while Drive is not set up or signed in
         LaunchedEffect(driveSync) { driveSync.start() }
         LaunchedEffect(sharedDriveService) { sharedDriveService?.start() }
+        LaunchedEffect(lanSpaceService) { lanSpaceService?.start() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { coroutineScope.launch { driveSync.syncNow() } }
         LaunchedEffect(appUpdater) { appUpdater?.checkIfDue() }
 

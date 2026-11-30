@@ -37,6 +37,8 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.AndroidDeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.lan.AndroidLanTransport
+import com.melanoxy.noteelus.data.lan.LanTransport
 import com.melanoxy.noteelus.data.update.AndroidAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
@@ -88,5 +90,8 @@ actual fun platformModule(
             settings = get(),
             scope = get(),
         )
+    }
+    single<LanTransport> {
+        AndroidLanTransport(context = androidContext(), settings = get(), scope = get())
     }
 }

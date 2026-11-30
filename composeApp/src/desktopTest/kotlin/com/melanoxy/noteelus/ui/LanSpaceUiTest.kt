@@ -1,0 +1,165 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
+package com.melanoxy.noteelus.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.lan.FakeLanTransport
+import com.melanoxy.noteelus.data.lan.InMemoryLanNetwork
+import com.melanoxy.noteelus.data.lan.LanSpaceService
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.LAN_SPACE_ACCOUNT_SENTINEL
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_space_new
+import noteelus.composeapp.generated.resources.a11y_space_new_with_lan
+import noteelus.composeapp.generated.resources.lan_space_badge
+import noteelus.composeapp.generated.resources.lan_space_create_with_peer
+import noteelus.composeapp.generated.resources.space_create_title
+import org.jetbrains.compose.resources.getString
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class LanSpaceUiTest {
+
+    private val network = InMemoryLanNetwork()
+    private val realLocale = Locale.getDefault()
+
+    @BeforeTest
+    fun setLocale() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Locale.setDefault(realLocale)
+    }
+
+    private fun described(name: String): (SemanticsNode) -> Boolean =
+        { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
+
+    @Test
+    fun spaceBarPlusShowsLanOptionsWhenPeerDetectedAndCreatesCleanLanSpaceSlot(): Unit = runBlocking {
+        val app1 = EditorTestApp(
+            lanSpaceServiceFactory = { db, repo, scope ->
+                val t1 = FakeLanTransport(network, "ui-peer-1", "iMac Pro", 6101)
+                LanSpaceService(t1, db, repo, scope).also { it.start() }
+            }
+        )
+        // Lightweight backend peer on the same LAN (avoids starting a second Koin singleton)
+        val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val peerDb = inMemoryNoteeDatabase()
+        val peerRepo = NoteRepositoryImp(
+            folderDao = peerDb.folderDao(),
+            noteDao = peerDb.noteDao(),
+            explorerOrderDao = peerDb.explorerOrderDao(),
+            trashDao = peerDb.trashDao(),
+            containerDao = peerDb.containerDao(),
+            applicationScope = peerScope,
+            autosaveDebounceMillis = 60_000,
+            appearanceState = AppearanceState(),
+            spaceDao = peerDb.spaceDao(),
+        )
+        val peerTransport = FakeLanTransport(network, "ui-peer-2", "Pixel 9", 6102)
+        val peerService = LanSpaceService(peerTransport, peerDb, peerRepo, peerScope, InMemoryFileStorageManager())
+        peerService.start()
+        try {
+            app1.noteRepository.ensureDefaultSpace("Personal")
+            app1.noteRepository.createFolder(FolderEntity(name = "Notes"))
+
+            val addWithLanLabel = getString(Res.string.a11y_space_new_with_lan)
+            val addPlainLabel = getString(Res.string.a11y_space_new)
+            val createWithPeerText = getString(Res.string.lan_space_create_with_peer, "Pixel 9")
+            val lanBadgeText = getString(Res.string.lan_space_badge)
+
+            val scene = TestScene(width = 560, height = 720, density = 1f) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Column(Modifier.fillMaxSize()) {
+                        ExplorerContent(actionBarUiState = app1.sharedComponentViewModel.actionBarUiState)
+                    }
+                }
+            }
+            try {
+                // Initially peer2 is discovered -> '+' carries the LAN accessibility label
+                app1.waitUntil("peer discovered and button rendered") {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    app1.lanSpaceService!!.discoveredPeersFlow.value.any { it.deviceId == "ui-peer-2" } &&
+                        scene.boundsOf(described(addWithLanLabel)) != null
+                }
+
+                // Clicking '+' opens LAN Space chooser menu in popup
+                scene.clickOn(described(addWithLanLabel))
+                app1.waitUntil("LAN chooser popup opens") {
+                    scene.clockMillis += 30
+                    scene.renderFrame()
+                    scene.popupCount == 1 && scene.popupTexts.any { it.first == createWithPeerText }
+                }
+
+                // Clicking "LAN Space with Pixel 9" creates a LAN Space slot & switches into it
+                val entryBounds = scene.popupTexts.first { it.first == createWithPeerText }.second
+                scene.clickAt(entryBounds.center.x, entryBounds.center.y)
+                app1.waitUntil("lan space created and active") {
+                    scene.clockMillis += 30
+                    scene.renderFrame()
+                    app1.noteRepository.getSpacesTreeFlow().first().activeBranch()?.space?.isLanSpace == true
+                }
+
+                val renderedTexts = scene.texts.map { it.first }
+                assertTrue(renderedTexts.any { lanBadgeText in it })
+                assertFalse(renderedTexts.any { LAN_SPACE_ACCOUNT_SENTINEL in it })
+
+                // Cleanly close second peer -> '+' falls back to normal plain New Space click
+                peerService.stop()
+                withTimeout(3_000L) {
+                    while (app1.lanSpaceService!!.discoveredPeersFlow.value.isNotEmpty()) {
+                        delay(20)
+                    }
+                }
+                app1.waitUntil("plain add button restored") {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    scene.boundsOf(described(addPlainLabel)) != null
+                }
+                scene.clickOn(described(addPlainLabel))
+                val lastDialog = assertNotNull(app1.noteeManager.dialogs.lastOrNull())
+                assertEquals(Res.string.space_create_title, lastDialog.dialogTitleResourceId)
+            } finally {
+                scene.close()
+            }
+        } finally {
+            peerService.stop()
+            peerScope.cancel()
+            peerDb.close()
+            app1.lanSpaceService?.stop()
+            app1.close()
+        }
+    }
+}

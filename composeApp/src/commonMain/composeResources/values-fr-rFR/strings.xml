@@ -1147,4 +1147,19 @@
     <string name="a11y_shared_with_me_refresh">Actualiser les partages</string>
     <string name="a11y_shared_item_menu">Options de l’élément partagé</string>
     <string name="a11y_shared_with_me_badge">Lien public partagé</string>
+    <string name="lan_space_badge">LAN</string>
+    <string name="lan_space_connected_count">%1$d connecté(s)</string>
+    <string name="lan_space_waiting">En attente sur le réseau</string>
+    <string name="lan_space_create_with_peer">Espace LAN avec %1$s</string>
+    <string name="lan_space_create_generic">Nouvel espace LAN…</string>
+    <string name="lan_space_join_room">Rejoindre « %1$s » (%2$s)</string>
+    <string name="lan_space_default_name">Travail LAN</string>
+    <string name="lan_space_invite_title">Invitation espace LAN</string>
+    <string name="lan_space_invite_message">%1$s vous invite à rejoindre l’espace LAN synchrone « %2$s ».</string>
+    <string name="lan_space_invite_accept">Rejoindre</string>
+    <string name="lan_space_invite_decline">Refuser</string>
+    <string name="lan_space_leave">Quitter l’espace LAN</string>
+    <string name="lan_space_joined_snackbar">Espace LAN rejoint : %1$s</string>
+    <string name="lan_space_created_snackbar">Espace LAN prêt : %1$s</string>
+    <string name="a11y_space_new_with_lan">Nouvel espace ou espace LAN</string>
 </resources>

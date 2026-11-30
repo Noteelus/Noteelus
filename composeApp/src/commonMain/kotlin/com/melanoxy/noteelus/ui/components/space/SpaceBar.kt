@@ -72,7 +72,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
+import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
@@ -84,6 +89,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
@@ -101,8 +107,15 @@ import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_space_menu
 import noteelus.composeapp.generated.resources.a11y_space_new
+import noteelus.composeapp.generated.resources.a11y_space_new_with_lan
 import noteelus.composeapp.generated.resources.a11y_space_switch
 import noteelus.composeapp.generated.resources.a11y_space_switcher
+import noteelus.composeapp.generated.resources.lan_space_badge
+import noteelus.composeapp.generated.resources.lan_space_connected_count
+import noteelus.composeapp.generated.resources.lan_space_create_with_peer
+import noteelus.composeapp.generated.resources.lan_space_join_room
+import noteelus.composeapp.generated.resources.lan_space_leave
+import noteelus.composeapp.generated.resources.lan_space_waiting
 import noteelus.composeapp.generated.resources.settings_accent_blue
 import noteelus.composeapp.generated.resources.settings_accent_coral
 import noteelus.composeapp.generated.resources.settings_accent_gold
@@ -160,6 +173,8 @@ fun accentSwatches(): List<Pair<Color, String>> = AccentColor.entries.map { colo
     )
 }
 
+private val LanOnlineGreen = Color(0xFF22C55E)
+
 @Composable
 fun spaceMenuEntries(
     space: SpaceEntity,
@@ -172,52 +187,62 @@ fun spaceMenuEntries(
     onAddSecondaryDriveAccount: () -> Unit,
     onDownloadZip: () -> Unit,
     onDelete: () -> Unit,
+    onLeaveLanSpace: (() -> Unit)? = null,
 ): List<NoteeMenuEntry> {
     val swatches = accentSwatches()
     val defaultAccentLabel = stringResource(Res.string.space_accent_default) + if (space.accentColor == null) "  ✓" else ""
+    val displayEmail = space.displayDriveAccountEmail
     val primaryLabel = (if (primaryDriveEmail != null) {
         stringResource(Res.string.space_drive_primary_with_email, primaryDriveEmail)
     } else {
         stringResource(Res.string.space_drive_primary)
-    }) + if (space.driveAccountEmail == null) "  ✓" else ""
+    }) + if (displayEmail == null) "  ✓" else ""
     val driveEntries = buildList {
         add(NoteeMenuEntry.Action(label = primaryLabel, onClick = { onSetDriveAccount(null) }))
         secondaryDriveEmails.forEach { email ->
-            val selected = space.driveAccountEmail.equals(email, ignoreCase = true)
+            val selected = displayEmail.equals(email, ignoreCase = true)
             add(NoteeMenuEntry.Action(label = email + if (selected) "  ✓" else "", onClick = { onSetDriveAccount(email) }))
         }
         add(NoteeMenuEntry.Divider)
         add(NoteeMenuEntry.Action(label = stringResource(Res.string.space_drive_add_account), icon = ActionbarIconPack.Plus, onClick = onAddSecondaryDriveAccount))
     }
-    return listOf(
-        NoteeMenuEntry.Action(stringResource(Res.string.space_rename), ActionbarIconPack.Pencil, onClick = onRename),
-        NoteeMenuEntry.SubMenu(
-            label = stringResource(Res.string.space_accent_color),
-            icon = ActionbarIconPack.Palette,
-            entries = listOf(
-                NoteeMenuEntry.Action(defaultAccentLabel, onClick = { onSetAccentColor(null) }),
-                NoteeMenuEntry.Swatches(
-                    swatches = swatches,
-                    selectedIndex = space.accentColor?.let { AccentColor.entries.indexOf(it) },
-                    onSelect = { onSetAccentColor(AccentColor.entries[it]) },
+    return buildList {
+        add(NoteeMenuEntry.Action(stringResource(Res.string.space_rename), ActionbarIconPack.Pencil, onClick = onRename))
+        add(
+            NoteeMenuEntry.SubMenu(
+                label = stringResource(Res.string.space_accent_color),
+                icon = ActionbarIconPack.Palette,
+                entries = listOf(
+                    NoteeMenuEntry.Action(defaultAccentLabel, onClick = { onSetAccentColor(null) }),
+                    NoteeMenuEntry.Swatches(
+                        swatches = swatches,
+                        selectedIndex = space.accentColor?.let { AccentColor.entries.indexOf(it) },
+                        onSelect = { onSetAccentColor(AccentColor.entries[it]) },
+                    ),
                 ),
-            ),
-        ),
-        NoteeMenuEntry.SubMenu(
-            label = stringResource(Res.string.space_drive_account),
-            icon = NoteeIconPack.HardDrive,
-            entries = driveEntries,
-        ),
-        NoteeMenuEntry.Action(stringResource(Res.string.space_download_zip), ActionbarIconPack.FileDownload, onClick = onDownloadZip),
-        NoteeMenuEntry.Divider,
-        NoteeMenuEntry.Action(
-            label = stringResource(Res.string.space_delete),
-            icon = ActionbarIconPack.Trash,
-            isDestructive = true,
-            isEnabled = canDelete,
-            onClick = onDelete,
-        ),
-    )
+            )
+        )
+        if (!space.isLanSpace) {
+            add(
+                NoteeMenuEntry.SubMenu(
+                    label = stringResource(Res.string.space_drive_account),
+                    icon = NoteeIconPack.HardDrive,
+                    entries = driveEntries,
+                )
+            )
+        }
+        add(NoteeMenuEntry.Action(stringResource(Res.string.space_download_zip), ActionbarIconPack.FileDownload, onClick = onDownloadZip))
+        add(NoteeMenuEntry.Divider)
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(if (space.isLanSpace) Res.string.lan_space_leave else Res.string.space_delete),
+                icon = ActionbarIconPack.Trash,
+                isDestructive = true,
+                isEnabled = canDelete,
+                onClick = if (space.isLanSpace && onLeaveLanSpace != null) onLeaveLanSpace else onDelete,
+            )
+        )
+    }
 }
 
 @Composable
@@ -234,6 +259,8 @@ fun ExplorerSpaceHeader(
     onAddSecondaryDriveAccount: () -> Unit,
     onDownloadZip: () -> Unit,
     onDelete: () -> Unit,
+    lanStatus: LanRoomStatus? = null,
+    onLeaveLanSpace: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
@@ -270,6 +297,7 @@ fun ExplorerSpaceHeader(
                 ) {
                     SpaceDotAndNumber(number = spaceIndex + 1, color = resolvedColor, isActive = true)
                     Spacer(Modifier.width(7.dp))
+                    val displayEmail = space.displayDriveAccountEmail
                     Text(
                         text = space.name,
                         style = NoteeStyle().copy(
@@ -280,9 +308,36 @@ fun ExplorerSpaceHeader(
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
+                        modifier = if (displayEmail == null && !space.isLanSpace) Modifier.weight(1f, fill = false) else Modifier,
                     )
-                    space.driveAccountEmail?.let { email ->
+                    if (space.isLanSpace) {
+                        val peerCount = lanStatus?.connectedCount ?: 0
+                        val lanLabel = stringResource(Res.string.lan_space_badge)
+                        val statusText = if (peerCount > 0) {
+                            stringResource(Res.string.lan_space_connected_count, peerCount)
+                        } else {
+                            stringResource(Res.string.lan_space_waiting)
+                        }
+                        Spacer(Modifier.width(5.dp))
+                        Box(
+                            Modifier
+                                .size(5.5.dp)
+                                .clip(CircleShape)
+                                .background(if (peerCount > 0) LanOnlineGreen else Notee.colors.textMuted.copy(alpha = 0.5f))
+                        )
+                        Text(
+                            text = " $lanLabel · $statusText",
+                            style = NoteeStyle().copy(
+                                fontFamily = fontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Notee.colors.textMuted,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    } else displayEmail?.let { email ->
                         Text(
                             text = " · $email",
                             style = NoteeStyle().copy(
@@ -321,6 +376,7 @@ fun ExplorerSpaceHeader(
                         onAddSecondaryDriveAccount = onAddSecondaryDriveAccount,
                         onDownloadZip = onDownloadZip,
                         onDelete = onDelete,
+                        onLeaveLanSpace = onLeaveLanSpace,
                     ),
                 )
             }
@@ -350,6 +406,11 @@ fun ExplorerSpaceStrip(
     onAddSecondaryDriveAccount: (Long) -> Unit,
     onDownloadSpaceZip: (Long) -> Unit,
     onDeleteSpace: (Long) -> Unit,
+    lanPeers: List<LanPeer> = emptyList(),
+    lanRoomStatusByUuid: Map<String, LanRoomStatus> = emptyMap(),
+    onCreateLanSpace: (LanPeer?) -> Unit = {},
+    onJoinLanRoom: (LanRoomAnnouncement, LanPeer) -> Unit = { _, _ -> },
+    onLeaveLanSpace: (Long) -> Unit = {},
 ) {
     val pillBounds = remember { mutableStateMapOf<Long, Rect>() }
     val latestSpaces by rememberUpdatedState(spaces)
@@ -579,6 +640,26 @@ fun ExplorerSpaceStrip(
                             maxLines = 1,
                             softWrap = false,
                         )
+                        if (space.isLanSpace) {
+                            val connected = (lanRoomStatusByUuid[space.uuid]?.connectedCount ?: 0) > 0
+                            Box(
+                                Modifier
+                                    .size(if (isTouch) 5.5.dp else 4.5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (connected) LanOnlineGreen else Notee.colors.textMuted.copy(alpha = 0.45f))
+                            )
+                            Text(
+                                text = stringResource(Res.string.lan_space_badge),
+                                style = NoteeStyle().copy(
+                                    fontFamily = NoteeFontFamily(),
+                                    fontSize = if (isTouch) 10.sp else 9.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Notee.colors.textMuted,
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
 
                     if (hasFilterMatch && !isActive) {
@@ -607,20 +688,24 @@ fun ExplorerSpaceStrip(
                             onAddSecondaryDriveAccount = { onAddSecondaryDriveAccount(space.id) },
                             onDownloadZip = { onDownloadSpaceZip(space.id) },
                             onDelete = { onDeleteSpace(space.id) },
+                            onLeaveLanSpace = { onLeaveLanSpace(space.id) },
                         ),
                         at = menuOffset,
                     )
                 }
             }
 
-            // Borderless '+' button inside the dock, tinted softly on hover.
+            // Borderless '+' button inside the dock; when LAN peers are detected, opens a quick
+            // chooser to create a standard Space, join an open LAN Space, or start one with a peer.
             val addInteraction = remember { MutableInteractionSource() }
             val addHovered by addInteraction.collectIsHoveredAsState()
             val addBg by animateColorAsState(
                 targetValue = if (addHovered) Notee.colors.menuLit else Color.Transparent,
                 animationSpec = tween(110),
             )
-            val addLabel = stringResource(Res.string.a11y_space_new)
+            var addMenuOpen by remember { mutableStateOf(false) }
+            val hasLanPeers = lanPeers.isNotEmpty()
+            val addLabel = stringResource(if (hasLanPeers) Res.string.a11y_space_new_with_lan else Res.string.a11y_space_new)
             Box(
                 modifier = Modifier
                     .size(pillHeight)
@@ -632,7 +717,9 @@ fun ExplorerSpaceStrip(
                         interactionSource = addInteraction,
                         indication = null,
                         role = Role.Button,
-                        onClick = onCreateSpace,
+                        onClick = {
+                            if (hasLanPeers) addMenuOpen = true else onCreateSpace()
+                        },
                     )
                     .semantics { contentDescription = addLabel },
                 contentAlignment = Alignment.Center,
@@ -642,6 +729,64 @@ fun ExplorerSpaceStrip(
                     contentDescription = null,
                     modifier = Modifier.size(if (isTouch) 17.dp else 13.dp),
                     tint = Notee.colors.textMuted,
+                )
+                if (hasLanPeers) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = (-3).dp, y = 3.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(LanOnlineGreen)
+                            .border(1.dp, Notee.colors.insetBg, CircleShape),
+                    )
+                }
+                val joinedRoomUuids = remember(spaces) { spaces.mapTo(HashSet()) { it.uuid } }
+                val remoteRooms = remember(lanPeers, joinedRoomUuids) {
+                    val seen = HashSet<String>()
+                    lanPeers.flatMap { peer ->
+                        peer.activeRooms
+                            .filter { it.roomUuid !in joinedRoomUuids && seen.add(it.roomUuid) }
+                            .map { it to peer }
+                    }
+                }
+                val newSpaceLabel = stringResource(Res.string.space_new)
+                val lanEntries = if (!hasLanPeers) {
+                    emptyList()
+                } else {
+                    buildList {
+                        add(
+                            NoteeMenuEntry.Action(
+                                label = newSpaceLabel,
+                                icon = ActionbarIconPack.Plus,
+                                onClick = onCreateSpace,
+                            )
+                        )
+                        add(NoteeMenuEntry.Divider)
+                        remoteRooms.forEach { (room, peer) ->
+                            add(
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.lan_space_join_room, room.roomName, peer.deviceName),
+                                    icon = ActionbarIconPack.LanWifi,
+                                    onClick = { onJoinLanRoom(room, peer) },
+                                )
+                            )
+                        }
+                        lanPeers.forEach { peer ->
+                            add(
+                                NoteeMenuEntry.Action(
+                                    label = stringResource(Res.string.lan_space_create_with_peer, peer.deviceName),
+                                    icon = ActionbarIconPack.LanWifi,
+                                    onClick = { onCreateLanSpace(peer) },
+                                )
+                            )
+                        }
+                    }
+                }
+                NoteeMenu(
+                    expanded = addMenuOpen && hasLanPeers,
+                    onDismissRequest = { addMenuOpen = false },
+                    entries = lanEntries,
                 )
             }
                 }
@@ -697,7 +842,8 @@ fun CollapsedRailSpaceCard(
                         val isCurrent = space.id == activeSpace.id
                         val dotColor = accentColorOf(space.accentColor ?: defaultAccent)
                         val suffix = buildString {
-                            space.driveAccountEmail?.let { append(" · ").append(it) }
+                            if (space.isLanSpace) append(" · LAN")
+                            else space.displayDriveAccountEmail?.let { append(" · ").append(it) }
                             if (isCurrent) append("  ✓")
                         }
                         add(

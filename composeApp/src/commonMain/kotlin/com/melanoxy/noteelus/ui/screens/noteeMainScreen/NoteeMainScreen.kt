@@ -130,6 +130,8 @@ import com.melanoxy.noteelus.data.local.domain.model.isEmpty
 import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
 import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceHeader
 import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceStrip
+import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.ui.components.space.SpaceDotAndNumber
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -428,6 +430,8 @@ fun ExplorerContent(
     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
     val primaryDriveEmail by actionBarUiState.primaryDriveEmailStateFlow.collectAsState()
     val secondaryDriveEmails by actionBarUiState.secondaryDriveEmailsStateFlow.collectAsState()
+    val lanPeers by actionBarUiState.lanPeersStateFlow.collectAsState()
+    val lanRoomStatusByUuid by actionBarUiState.lanRoomStatusStateFlow.collectAsState()
     val spaces = remember(spacesTree) { spacesTree.spaces.map { it.space } }
     val activeSpaceIndex = remember(spaces, spacesTree.activeSpaceId) {
         spaces.indexOfFirst { it.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
@@ -699,6 +703,8 @@ fun ExplorerContent(
                         onAddSecondaryDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.AddSecondaryDriveAccountForSpace(activeSpaceEntity.id)) },
                         onDownloadZip = { actionBarUiState.onActionClick(ActionBarAction.DownloadSpaceZip(activeSpaceEntity.id)) },
                         onDelete = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(activeSpaceEntity.id)) },
+                        lanStatus = lanRoomStatusByUuid[activeSpaceEntity.uuid],
+                        onLeaveLanSpace = { actionBarUiState.onActionClick(ActionBarAction.LeaveLanSpace(activeSpaceEntity.id)) },
                     )
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                         val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
@@ -902,6 +908,11 @@ fun ExplorerContent(
                         onAddSecondaryDriveAccount = { actionBarUiState.onActionClick(ActionBarAction.AddSecondaryDriveAccountForSpace(it)) },
                         onDownloadSpaceZip = { actionBarUiState.onActionClick(ActionBarAction.DownloadSpaceZip(it)) },
                         onDeleteSpace = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(it)) },
+                        lanPeers = lanPeers,
+                        lanRoomStatusByUuid = lanRoomStatusByUuid,
+                        onCreateLanSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateLanSpace(it)) },
+                        onJoinLanRoom = { room, peer -> actionBarUiState.onActionClick(ActionBarAction.JoinLanRoom(room, peer)) },
+                        onLeaveLanSpace = { actionBarUiState.onActionClick(ActionBarAction.LeaveLanSpace(it)) },
                     )
                 }
             }
@@ -977,7 +988,14 @@ private fun UnifiedCrossSpaceMatchesList(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    branch.space.driveAccountEmail?.let { email ->
+                    if (branch.space.isLanSpace) {
+                        Text(
+                            text = " · LAN",
+                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else branch.space.displayDriveAccountEmail?.let { email ->
                         Text(
                             text = " · $email",
                             style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),

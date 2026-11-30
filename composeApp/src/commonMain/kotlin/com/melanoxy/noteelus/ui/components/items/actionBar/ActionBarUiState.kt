@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
+import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.lan.LanRoomStatus
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
@@ -53,4 +55,6 @@ data class ActionBarUiState(
     val sharedOutMapStateFlow: StateFlow<Map<Pair<String, String>, SharedOutEntity>> = MutableStateFlow(emptyMap()),
     val sharedWithMeTreeStateFlow: StateFlow<SharedWithMeTree> = MutableStateFlow(SharedWithMeTree()),
     val isSyncingSharedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val lanPeersStateFlow: StateFlow<List<LanPeer>> = MutableStateFlow(emptyList()),
+    val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = MutableStateFlow(emptyMap()),
 )

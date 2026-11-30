@@ -21,6 +21,13 @@ import com.melanoxy.noteelus.data.drive.ConnectSharedOutcome
 import com.melanoxy.noteelus.data.drive.SharePublicOutcome
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
+import com.melanoxy.noteelus.data.lan.LanInvitePrompt
+import com.melanoxy.noteelus.data.lan.LanPeer
+import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
+import com.melanoxy.noteelus.data.lan.LanRoomStatus
+import com.melanoxy.noteelus.data.lan.LanSpaceService
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LanWifi
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
@@ -207,6 +214,13 @@ import noteelus.composeapp.generated.resources.share_drive_not_synced
 import noteelus.composeapp.generated.resources.share_drive_offline
 import noteelus.composeapp.generated.resources.share_drive_stopped
 import noteelus.composeapp.generated.resources.share_drive_write_link_copied
+import noteelus.composeapp.generated.resources.lan_space_created_snackbar
+import noteelus.composeapp.generated.resources.lan_space_default_name
+import noteelus.composeapp.generated.resources.lan_space_invite_accept
+import noteelus.composeapp.generated.resources.lan_space_invite_decline
+import noteelus.composeapp.generated.resources.lan_space_invite_message
+import noteelus.composeapp.generated.resources.lan_space_invite_title
+import noteelus.composeapp.generated.resources.lan_space_joined_snackbar
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.shared_with_me_disconnected
 import noteelus.composeapp.generated.resources.action_item_files
@@ -449,6 +463,25 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val driveAuth: com.melanoxy.noteelus.data.drive.DriveAuth? = getKoin().getOrNull()
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val sharedDriveService: SharedDriveService? = getKoin().getOrNull()
+    private val lanSpaceService: LanSpaceService? = getKoin().getOrNull()
+
+    private val lanPeersStateFlow: StateFlow<List<LanPeer>> = lanSpaceService?.discoveredPeersFlow
+        ?: MutableStateFlow(emptyList())
+
+    private val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = lanSpaceService?.roomStatusByUuidFlow
+        ?: MutableStateFlow(emptyMap())
+
+    private val promptedInviteRoomUuids = mutableSetOf<String>()
+
+    init {
+        viewModelScope.launch {
+            lanSpaceService?.pendingInvitesFlow?.collect { invites ->
+                val next = invites.firstOrNull { it.roomUuid !in promptedInviteRoomUuids } ?: return@collect
+                promptedInviteRoomUuids += next.roomUuid
+                showLanInviteDialog(next)
+            }
+        }
+    }
 
     private val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = (sharedDriveService?.isAnyDriveConnectedFlow
         ?: kotlinx.coroutines.flow.flowOf(false))
@@ -470,12 +503,23 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val isSyncingSharedStateFlow: StateFlow<Boolean> = sharedDriveService?.syncingSharedFlow
         ?: MutableStateFlow(false)
 
+    private val spacesTreeStateFlow = noteRepository.getSpacesTreeFlow().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SpacesTree(),
+    )
+
     private val canShareCurrentNotePubliclyStateFlow: StateFlow<Boolean> = combine(
         noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
         readOnlyNoteIdsStateFlow,
         isAnyDriveConnectedStateFlow,
-    ) { noteId, readOnlyIds, driveConnected ->
-        noteId != null && driveConnected && noteId !in readOnlyIds
+        spacesTreeStateFlow,
+    ) { noteId, readOnlyIds, driveConnected, spacesTree ->
+        if (noteId == null || !driveConnected || noteId in readOnlyIds) return@combine false
+        val inLanSpace = spacesTree.spaces.any { branch ->
+            branch.space.isLanSpace && branch.tree.allNotes().any { it.id == noteId }
+        }
+        !inLanSpace
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = false)
 
     private val primaryDriveEmailStateFlow: StateFlow<String?> = (driveAuth?.account
@@ -499,12 +543,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = NotesTree(),
-    )
-
-    private val spacesTreeStateFlow = noteRepository.getSpacesTreeFlow().stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SpacesTree(),
     )
 
     private val currentNoteSharedOutStateFlow: StateFlow<SharedOutEntity?> = combine(
@@ -659,6 +697,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             sharedOutMapStateFlow = sharedOutMapStateFlow,
             sharedWithMeTreeStateFlow = sharedWithMeTreeStateFlow,
             isSyncingSharedStateFlow = isSyncingSharedStateFlow,
+            lanPeersStateFlow = lanPeersStateFlow,
+            lanRoomStatusStateFlow = lanRoomStatusStateFlow,
             onToggleFavouritesOnly = {
                 viewModelScope.launch {
                     userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)
@@ -1030,6 +1070,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.MoveElementToSpace -> moveOrCopyRowsToSpace(listOf(actionBarAction.element), actionBarAction.targetSpaceId, isCopy = false)
             is ActionBarAction.CopyElementToSpace -> moveOrCopyRowsToSpace(listOf(actionBarAction.element), actionBarAction.targetSpaceId, isCopy = true)
             is ActionBarAction.DropExplorerItemsOnSpace -> moveOrCopyRowsToSpace(actionBarAction.rows, actionBarAction.targetSpaceId, isCopy = false)
+            is ActionBarAction.CreateLanSpace -> createLanSpace(actionBarAction.peer)
+            is ActionBarAction.JoinLanRoom -> joinLanRoom(actionBarAction.room, actionBarAction.peer)
+            is ActionBarAction.LeaveLanSpace -> leaveLanSpace(actionBarAction.spaceId)
         }
 
     }
@@ -2091,6 +2134,60 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             if (outcome == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
                 noteeManager.triggerNoteeSuccessSnackBar(NativeText.ResourceText(Res.string.shared_with_me_copied_to_space))
             }
+        }
+    }
+
+    private fun createLanSpace(peer: LanPeer?) {
+        val service = lanSpaceService ?: return
+        viewModelScope.launch {
+            val baseName = getString(Res.string.lan_space_default_name)
+            val spaceName = if (peer != null) "LAN · ${peer.deviceName}" else baseName
+            val id = service.createLanSpace(name = spaceName, invitePeer = peer)
+            noteRepository.selectSpace(id, reopenLastNote = false)
+            val msg = getString(Res.string.lan_space_created_snackbar, spaceName)
+            noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+        }
+    }
+
+    private fun joinLanRoom(room: LanRoomAnnouncement, peer: LanPeer) {
+        val service = lanSpaceService ?: return
+        viewModelScope.launch {
+            val id = service.joinLanRoom(room, peer)
+            noteRepository.selectSpace(id, reopenLastNote = false)
+            val msg = getString(Res.string.lan_space_joined_snackbar, room.roomName)
+            noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+        }
+    }
+
+    private fun leaveLanSpace(spaceId: Long) {
+        val service = lanSpaceService ?: return
+        if (spacesTreeStateFlow.value.spaces.size <= 1) return
+        viewModelScope.launch {
+            service.leaveLanSpace(spaceId)
+        }
+    }
+
+    private fun showLanInviteDialog(invite: LanInvitePrompt) {
+        val service = lanSpaceService ?: return
+        viewModelScope.launch {
+            val message = getString(Res.string.lan_space_invite_message, invite.hostDeviceName, invite.roomName)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    topCenterImageVector = ActionbarIconPack.LanWifi,
+                    dialogTitleResourceId = Res.string.lan_space_invite_title,
+                    dialogTextResourceId = Res.string.dialog_box_text_as_it_is,
+                    dialogTextArgument = message,
+                    dismissTextResourceId = Res.string.lan_space_invite_decline,
+                    confirmTextResourceId = Res.string.lan_space_invite_accept,
+                    onDismissRequest = { service.dismissInvite(invite.roomUuid) },
+                    onConfirmation = {
+                        val id = service.acceptInvite(invite)
+                        noteRepository.selectSpace(id, reopenLastNote = false)
+                        val joinedMsg = getString(Res.string.lan_space_joined_snackbar, invite.roomName)
+                        noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(joinedMsg))
+                    },
+                )
+            )
         }
     }
 

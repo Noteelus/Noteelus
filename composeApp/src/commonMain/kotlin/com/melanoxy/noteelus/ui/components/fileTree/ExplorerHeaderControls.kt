@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
@@ -140,6 +142,7 @@ fun ExplorerStudioHeader(
                 ) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(resolvedColor))
                     Spacer(Modifier.width(6.dp))
+                    val displayEmail = space.displayDriveAccountEmail
                     Text(
                         text = space.name,
                         style = TextStyle(
@@ -150,9 +153,22 @@ fun ExplorerStudioHeader(
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (space.driveAccountEmail == null) Modifier.weight(1f, fill = false) else Modifier,
+                        modifier = if (displayEmail == null && !space.isLanSpace) Modifier.weight(1f, fill = false) else Modifier,
                     )
-                    space.driveAccountEmail?.let { email ->
+                    if (space.isLanSpace) {
+                        Text(
+                            text = " · LAN",
+                            style = TextStyle(
+                                fontFamily = fontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Notee.colors.textMuted,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    } else displayEmail?.let { email ->
                         Text(
                             text = " · $email",
                             style = TextStyle(
@@ -246,6 +262,7 @@ fun ExplorerStudioHeader(
                             onAddSecondaryDriveAccount = { onAction(ActionBarAction.AddSecondaryDriveAccountForSpace(space.id)) },
                             onDownloadZip = { onAction(ActionBarAction.DownloadSpaceZip(space.id)) },
                             onDelete = { onAction(ActionBarAction.DeleteSpace(space.id)) },
+                            onLeaveLanSpace = { onAction(ActionBarAction.LeaveLanSpace(space.id)) },
                         ),
                     )
                 }

@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -1681,7 +1682,8 @@ class SharedDriveService(
 
     private suspend fun isSharedWithMeSpaceId(spaceId: Long?): Boolean {
         if (spaceId == null) return false
-        return spaceDao.spaceByUuid(SHARED_WITH_ME_SPACE_UUID)?.id == spaceId
+        if (spaceDao.spaceByUuid(SHARED_WITH_ME_SPACE_UUID)?.id == spaceId) return true
+        return spaceDao.spaceById(spaceId)?.isLanSpace == true
     }
 
     private suspend fun resolveAccountKeyForSpaceId(spaceId: Long?): String {

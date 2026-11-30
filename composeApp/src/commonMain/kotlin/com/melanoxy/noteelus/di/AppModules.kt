@@ -211,6 +211,15 @@ val repositoryModule = module {
             driveSync = { koinScope.getOrNull<DriveSync>() },
         )
     }
+    single {
+        com.melanoxy.noteelus.data.lan.LanSpaceService(
+            transport = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableLanTransport,
+            database = get(),
+            noteRepository = get(),
+            scope = get(),
+            storage = getOrNull(),
+        )
+    }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }

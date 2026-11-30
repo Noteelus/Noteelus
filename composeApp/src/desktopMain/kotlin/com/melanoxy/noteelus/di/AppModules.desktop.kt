@@ -52,6 +52,9 @@ import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
 import com.melanoxy.noteelus.data.services.appDataDirectory
+import com.melanoxy.noteelus.data.lan.DesktopLanTransport
+import com.melanoxy.noteelus.data.lan.LanTransport
+import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.DesktopAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.DisabledAppUpdatePlatform
@@ -121,10 +124,20 @@ actual fun platformModule() = module {
             enabled = updatesEnabled,
         )
     }
+    single<LanTransport> {
+        if (System.getProperty(LAN_SWITCH) == "off" || System.getProperty(DRIVE_SWITCH) == "off") {
+            UnavailableLanTransport
+        } else {
+            DesktopLanTransport(settings = get(), scope = get())
+        }
+    }
 }
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests
 const val DRIVE_SWITCH = "noteelus.drive"
+
+// The system property that disables LAN discovery sockets for headless/isolated tests
+const val LAN_SWITCH = "noteelus.lan"
 
 // The system property that disables update checks for tests, self-test, demo, and perf runs
 const val UPDATE_SWITCH = "noteelus.update"
