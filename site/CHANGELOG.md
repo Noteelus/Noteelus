@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.74] - 2026-11-30
+
+Cleaner Pretty View header and quick note deletion from the note switcher dropdown.
+
+### Improved
+- **Hover-only note switcher chevron**: The note-switcher chevron (`⌄`) next to the note title now appears only when hovering the header (and stays visible while the dropdown is open), keeping the reading bar uncluttered at rest.
+- **Delete hovered note from switcher dropdown**: Hovering any deletable note in the header switcher menu reveals a trailing trash icon to delete that note directly through the confirmation dialog without switching to it.
+
 ## [1.0.73] - 2026-11-30
 
 Cleaner Google Drive first-launch sync for new installations and more reliable batch conflict resolution on mobile.
