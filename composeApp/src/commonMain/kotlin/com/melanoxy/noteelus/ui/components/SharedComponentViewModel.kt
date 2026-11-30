@@ -986,7 +986,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                             additionalContent = {
                                 NoteeOutlinedTextField(
                                     textFieldValueMutableStateFlow = folderNameMutableStateFlow,
-                                    labelResourceId = Res.string.dialog_box_hint_rename_explorer_element
+                                    labelResourceId = Res.string.dialog_box_hint_rename_explorer_element,
+                                    selectAllOnStart = true,
                                 )
                             }
                         )
@@ -1238,6 +1239,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     NoteeOutlinedTextField(
                         textFieldValueMutableStateFlow = nameFlow,
                         labelResourceId = Res.string.space_name_hint,
+                        selectAllOnStart = true,
                     )
                 },
             )

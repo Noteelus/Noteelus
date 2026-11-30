@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.80] - 2026-11-30
+
+Faster renaming in explorer, tab, and space dialogs.
+
+### Improved
+- **Pre-selected rename field**: Opening a rename dialog for a note, folder, container, or space now pre-selects the existing name so typing replaces it immediately.
+
 ## [1.0.79] - 2026-11-30
 
 Reliable keyboard and panel deletion for Graphs and Maps on macOS Desktop.

@@ -1,16 +1,33 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -102,5 +119,83 @@ class ExplorerRenameTest {
 
         app.waitUntil("the rename has written") { folderWrites.get() > 0 }
         assertEquals(emptyList(), app.liveFolders())
+    }
+
+    private fun openRenameDialogScene(dialog: NoteeDialogBoxStateItem): TestScene {
+        return TestScene(600, 400) {
+            val scope = rememberCoroutineScope()
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(600.dp, 400.dp)) {
+                NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                    Box(Modifier.fillMaxSize()) {
+                        NoteeDialogBox(
+                            topCenterImageVector = dialog.topCenterImageVector,
+                            dialogTitleResourceId = dialog.dialogTitleResourceId,
+                            dialogTitleArgument = dialog.dialogTitleArgument,
+                            dialogTextResourceId = dialog.dialogTextResourceId,
+                            dialogTextArgument = dialog.dialogTextArgument,
+                            dismissTextResourceId = dialog.dismissTextResourceId,
+                            onDismissRequest = {},
+                            confirmTextResourceId = dialog.confirmTextResourceId,
+                            onConfirmation = { scope.launch { dialog.onConfirmation() } },
+                            additionalButtonTextResourceId = dialog.additionalButtonTextResourceId,
+                            onAdditionalButtonClicked = {},
+                            additionalContent = dialog.additionalContent,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun renameNoteDialogPreSelectsOldNameForInstantReplacement() = runBlocking {
+        val (_, notes) = app.folder("Folder", "Ancien titre" to "saved text")
+        val note = notes.single()
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.RenameNote(note.id)) }
+        app.waitUntil("the rename dialog opens") { app.noteeManager.dialogs.isNotEmpty() }
+        val dialog = app.noteeManager.dialogs.last()
+
+        openRenameDialogScene(dialog).use { scene ->
+            app.waitUntil("the rename field focuses and pre-selects the old name") {
+                scene.renderFrame()
+                scene.focusedFieldSelection == TextRange(0, "Ancien titre".length)
+            }
+            assertEquals("Ancien titre", scene.focusedFieldStyledText?.text)
+
+            scene.typeText("Nouveau titre")
+            app.waitUntil("typing replaces the pre-selected old name") {
+                scene.renderFrame()
+                scene.focusedFieldStyledText?.text == "Nouveau titre"
+            }
+
+            scene.pressKey(Key.Enter)
+            app.waitUntil("the note is renamed in repository") {
+                app.liveNotes().single().title == "Nouveau titre"
+            }
+        }
+    }
+
+    @Test
+    fun renameNoteDialogAllowsNormalEditingAfterInitialSelection() = runBlocking {
+        val (_, notes) = app.folder("Folder", "Brouillon" to "saved text")
+        val note = notes.single()
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.RenameNote(note.id)) }
+        app.waitUntil("the rename dialog opens") { app.noteeManager.dialogs.isNotEmpty() }
+        val dialog = app.noteeManager.dialogs.last()
+
+        openRenameDialogScene(dialog).use { scene ->
+            app.waitUntil("the rename field focuses and pre-selects the old name") {
+                scene.renderFrame()
+                scene.focusedFieldSelection == TextRange(0, "Brouillon".length)
+            }
+
+            scene.pressKey(Key.DirectionRight)
+            scene.renderFrame()
+            scene.typeText(" 2")
+            app.waitUntil("subsequent edits do not re-select all text") {
+                scene.renderFrame()
+                scene.focusedFieldStyledText?.text == "Brouillon 2"
+            }
+        }
     }
 }
