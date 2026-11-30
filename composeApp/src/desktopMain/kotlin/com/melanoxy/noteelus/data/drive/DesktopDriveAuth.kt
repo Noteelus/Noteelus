@@ -287,7 +287,7 @@ class DesktopDriveAuth(
         val grant = (answer as? TokenAnswer.Granted)?.grant ?: return null
         val refresh = grant.refreshToken
         // The owner can untick Drive on Google's page: without it the app can do nothing
-        val email = if (refresh != null && hasDriveSyncScope(grant.scopes)) driveAccountEmail(http, grant.accessToken) else null
+        val email = if (refresh != null && DRIVE_FILE_SCOPE in grant.scopes) driveAccountEmail(http, grant.accessToken) else null
         if (refresh == null || email == null) {
             revoke(refresh ?: grant.accessToken)
             return null

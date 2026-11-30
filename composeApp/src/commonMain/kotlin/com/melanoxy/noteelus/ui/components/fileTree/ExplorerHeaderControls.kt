@@ -70,7 +70,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.LinkPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
@@ -94,7 +93,6 @@ import noteelus.composeapp.generated.resources.explorer_tool_new_container
 import noteelus.composeapp.generated.resources.explorer_tool_new_folder
 import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.searchbar_search_hint
-import noteelus.composeapp.generated.resources.share_menu_connect_link
 import org.jetbrains.compose.resources.stringResource
 
 // Slim Studio C header: active Space pill (with dot + name + optional secondary Drive email) on
@@ -203,12 +201,6 @@ fun ExplorerStudioHeader(
                             label = stringResource(Res.string.explorer_tool_new_container),
                             icon = ActionbarIconPack.BoxPlus,
                             onClick = { onAction(ActionBarAction.CreateNewContainer) },
-                        ),
-                        NoteeMenuEntry.Divider,
-                        NoteeMenuEntry.Action(
-                            label = stringResource(Res.string.share_menu_connect_link),
-                            icon = ActionbarIconPack.LinkPlus,
-                            onClick = { onAction(ActionBarAction.OpenConnectSharedLinkDialog) },
                         ),
                         NoteeMenuEntry.Divider,
                         NoteeMenuEntry.Action(

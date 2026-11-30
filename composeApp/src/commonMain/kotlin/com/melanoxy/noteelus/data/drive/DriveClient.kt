@@ -42,7 +42,7 @@ private const val ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
-private const val FIELDS = "id,name,mimeType,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size,webViewLink,capabilities(canEdit),owners(emailAddress,displayName)"
+private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size"
 private const val MAX_RETRIES = 5
 private const val DRIVE_TIMEOUT_MILLIS = 60_000L
 
@@ -58,9 +58,6 @@ const val DRIVE_KIND_CONTAINER = "container" // a folder of « Noteelus » that 
 const val DRIVE_KIND_NOTE = "note"
 const val DRIVE_KIND_ATTACHMENTS = "attachments" // the folder of « Noteelus » that holds the notes' files
 const val DRIVE_KIND_ATTACHMENT = "attachment"
-const val DRIVE_KIND_SHARED_ATTACHMENTS = "shared-attachments" // child Attachments folder inside a shared folder/container
-const val DRIVE_KIND_SHARED_ATTACHMENT = "shared-attachment" // attachment copy inside a shared folder/container
-const val SHARED_ATTACHMENT_PROP_PREFIX = "sa:"
 const val DRIVE_UUID = "uuid"
 const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
 const val NOTE_CONTENT_MD5 = "contentMd5" // MD5 of the last content Noteelus wrote, to detect external Drive edits
@@ -109,17 +106,6 @@ data class DriveFile(
     val version: String = "",
     // Drive's MD5 hex checksum of file content bytes, empty for folders or when absent
     val md5Checksum: String = "",
-    val mimeType: String = "",
-    val webViewLink: String? = null,
-    val canEdit: Boolean = true,
-    val ownerEmail: String? = null,
-    val ownerName: String? = null,
-)
-
-data class DrivePermission(
-    val id: String,
-    val type: String,
-    val role: String,
 )
 
 // What a call to Drive can end with, never with a url, a token or a text in it
@@ -166,11 +152,10 @@ class DriveClient(
     // Builds another client sharing this HTTP engine & settings for a secondary DriveAuth account.
     fun withAuth(otherAuth: DriveAuth): DriveClient = DriveClient(http, otherAuth, pieceBytes, pause)
 
-    // The visible « Noteelus » folder owned by this account. The oldest one if two devices made one
-    // at the same time, so that both pick the same. `'me' in owners` prevents picking up a shared
-    // « Noteelus » folder from another user when using the full `drive` scope.
+    // The visible « Noteelus » folder. The oldest one if two devices made one at the same time,
+    // so that both pick the same
     suspend fun findRoot(): DriveFile? {
-        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ROOT' } and trashed = false and 'me' in owners").firstOrNull()
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ROOT' } and trashed = false").firstOrNull()
     }
 
     // What the account uses in all on Drive, and its limit when it has one (null on an account
@@ -234,88 +219,15 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENTS' } and '$rootId' in parents and trashed = false").firstOrNull()
     }
 
-    // Every file of a note on Drive owned by this account, out of the trash, oldest first.
+    // Every file of a note on Drive, out of the trash, oldest first
     suspend fun listAttachments(): List<DriveFile> {
-        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = false and 'me' in owners")
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = false")
     }
 
     // Those in Drive's own Corbeille, where a file no note named any more on a device went
     // (docs/design/note-files.md): one a device still wants is taken back from there
     suspend fun listTrashedAttachments(): List<DriveFile> {
-        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = true and 'me' in owners").filter { it.trashed }
-    }
-
-    // Fetches metadata for a single file or folder by Drive ID (null when 404).
-    suspend fun getFile(fileId: String): DriveFile? {
-        return try {
-            parse(
-                call {
-                    method = HttpMethod.Get
-                    url.takeFrom("$FILES_URL/$fileId")
-                    parameter("fields", FIELDS)
-                    parameter("supportsAllDrives", "true")
-                }
-            )
-        } catch (gone: DriveException.Http) {
-            if (gone.status == 404) null else throw gone
-        }
-    }
-
-    // Lists direct non-trashed children of any Drive folder (including shared folders).
-    suspend fun listChildren(parentId: String): List<DriveFile> {
-        return list("'$parentId' in parents and trashed = false")
-    }
-
-    suspend fun listPermissions(fileId: String): List<DrivePermission> {
-        val body = call {
-            method = HttpMethod.Get
-            url.takeFrom("$FILES_URL/$fileId/permissions")
-            parameter("fields", "permissions(id,type,role)")
-            parameter("supportsAllDrives", "true")
-        }
-        return json.decodeFromString<PermissionListJson>(body).permissions.map {
-            DrivePermission(id = it.id, type = it.type, role = it.role)
-        }
-    }
-
-    // Grants or updates public "anyone with the link" permission on a Drive file or folder.
-    suspend fun setPublicPermission(fileId: String, role: String): DrivePermission {
-        val existing = listPermissions(fileId).filter { it.type == "anyone" }
-        existing.firstOrNull { it.role == role }?.let { matching ->
-            existing.filter { it.id != matching.id }.forEach { extra -> deletePermission(fileId, extra.id) }
-            return matching
-        }
-        existing.forEach { old -> deletePermission(fileId, old.id) }
-        val payload = buildJsonObject {
-            put("type", "anyone")
-            put("role", role)
-        }
-        val body = call {
-            method = HttpMethod.Post
-            url.takeFrom("$FILES_URL/$fileId/permissions")
-            parameter("fields", "id,type,role")
-            parameter("supportsAllDrives", "true")
-            setBody(TextContent(payload.toString(), ContentType.Application.Json))
-        }
-        val parsed = json.decodeFromString<PermissionJson>(body)
-        return DrivePermission(id = parsed.id, type = parsed.type, role = parsed.role)
-    }
-
-    suspend fun removePublicPermission(fileId: String) {
-        val existing = listPermissions(fileId).filter { it.type == "anyone" }
-        existing.forEach { perm -> deletePermission(fileId, perm.id) }
-    }
-
-    private suspend fun deletePermission(fileId: String, permissionId: String) {
-        try {
-            call {
-                method = HttpMethod.Delete
-                url.takeFrom("$FILES_URL/$fileId/permissions/$permissionId")
-                parameter("supportsAllDrives", "true")
-            }
-        } catch (gone: DriveException.Http) {
-            if (gone.status != 404) throw gone
-        }
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = true").filter { it.trashed }
     }
 
     suspend fun createFolder(name: String, parentId: String?, appProperties: Map<String, String>): DriveFile {
@@ -618,7 +530,6 @@ private val json = Json { ignoreUnknownKeys = true }
 private data class FileJson(
     val id: String,
     val name: String = "",
-    val mimeType: String = "",
     val parents: List<String> = emptyList(),
     val trashed: Boolean = false,
     val headRevisionId: String? = null,
@@ -628,9 +539,6 @@ private data class FileJson(
     val createdTime: String? = null,
     val appProperties: Map<String, String> = emptyMap(),
     val size: String? = null, // Drive writes its int64 as a string
-    val webViewLink: String? = null,
-    val capabilities: CapabilitiesJson? = null,
-    val owners: List<OwnerJson> = emptyList(),
 ) {
     fun toDriveFile() = DriveFile(
         id = id,
@@ -645,25 +553,8 @@ private data class FileJson(
         size = size?.toLongOrNull(),
         version = version.orEmpty(),
         md5Checksum = md5Checksum.orEmpty(),
-        mimeType = mimeType,
-        webViewLink = webViewLink,
-        canEdit = capabilities?.canEdit ?: true,
-        ownerEmail = owners.firstOrNull()?.emailAddress,
-        ownerName = owners.firstOrNull()?.displayName,
     )
 }
-
-@Serializable
-private data class CapabilitiesJson(val canEdit: Boolean? = null)
-
-@Serializable
-private data class OwnerJson(val emailAddress: String? = null, val displayName: String? = null)
-
-@Serializable
-private data class PermissionJson(val id: String = "", val type: String = "", val role: String = "")
-
-@Serializable
-private data class PermissionListJson(val permissions: List<PermissionJson> = emptyList())
 
 private sealed interface UploadStep {
     class Done(val file: DriveFile) : UploadStep

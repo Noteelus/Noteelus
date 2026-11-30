@@ -9,7 +9,7 @@ None of these values are secret: they ship inside the installed app. The Desktop
 - Support email: noteelus-support@googlegroups.com (Google Group, private, anyone can post)
 - Consent screen: name Noteelus, audience External
 - Branding: home https://mattazerty.github.io/noteelus-releases/, privacy …/privacy.html, terms …/terms.html, authorized domain mattazerty.github.io, no logo
-- Data access: `https://www.googleapis.com/auth/drive` (upgraded from `drive.file` so Noteelus can connect and collaboratively edit notes/folders/containers shared by other Google accounts)
+- Data access: `https://www.googleapis.com/auth/drive.file` only (non-sensitive)
 
 ## Clients
 

@@ -184,7 +184,6 @@ fun TextFieldWithLineCount(
     onStep: (((TextFieldValue) -> TextFieldValue) -> Unit)? = null,
     // Optional modifier appended to the editor's vertical scrollbar (e.g. ScrollSync)
     scrollbarModifier: Modifier = Modifier,
-    readOnly: Boolean = false,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -497,7 +496,7 @@ fun TextFieldWithLineCount(
             // go at the end. The pointer is read in the text's own place, wherever it is scrolled
             .onGloballyPositioned { fileDrop.area = it }
             .filesDropTarget(
-                canDrop = { !readOnly && acceptsFiles() },
+                canDrop = acceptsFiles,
                 onMove = { pointer ->
                     val layout = currentLayout()
                     val y = fileDrop.inField(pointer)?.y
@@ -719,9 +718,7 @@ fun TextFieldWithLineCount(
                             // Last: the field asks to show the caret the session holds now, in the text's place
                             .editorCaretInView(caretInView),
                         value = textFieldValue,
-                        readOnly = readOnly,
                         onValueChange = { new ->
-                            if (readOnly && new.text != textFieldValue.text) return@BasicTextField
                             // A soft keyboard's Enter is a line end typed at the caret: in a table or map it is the key's
                             val suggestionOpen = menu != null && !menu.asChips && menu.shown.isNotEmpty()
                             val isTypedEnter = tableHelp.onTypedLineEnd(textFieldValue, new, suggestionOpen, runStep) ||

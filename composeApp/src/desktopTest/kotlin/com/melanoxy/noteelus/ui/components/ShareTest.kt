@@ -1,24 +1,11 @@
 package com.melanoxy.noteelus.ui.components
 
-import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.DriveSyncService
-import com.melanoxy.noteelus.data.drive.FakeDrive
-import com.melanoxy.noteelus.data.drive.FakeDriveAuth
-import com.melanoxy.noteelus.data.drive.SharedDriveService
-import com.melanoxy.noteelus.data.drive.driveHttpClient
 import com.melanoxy.noteelus.data.local.dao.NoteDao
-import com.melanoxy.noteelus.data.local.database.NoteeDatabase
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_ROLE_READER
-import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.services.ClipboardSharer
-import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
@@ -29,10 +16,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 // Partager, from the click to what the share sheet, or the Mac's clipboard, is given
 class ShareTest {
@@ -40,7 +23,7 @@ class ShareTest {
     // Called before the repository writes the text of a note, for a test to hold it there
     @Volatile
     private var beforeWrite: suspend (String) -> Unit = {}
-    private var app = EditorTestApp(
+    private val app = EditorTestApp(
         autosaveDebounceMillis = 60_000, // only a flush writes the text
         repositoryNoteDao = { noteDao ->
             object : NoteDao by noteDao {
@@ -202,101 +185,5 @@ class ShareTest {
 
         waitForSnackbar("La note n'a pas pu être partagée")
         assertEquals(emptyList(), uncaught.toList())
-    }
-
-    private fun switchToDriveApp(withVault: Boolean = false): Triple<FakeDrive, FakeDriveAuth, DriveSyncService> {
-        app.close()
-        val drive = FakeDrive()
-        val auth = FakeDriveAuth()
-        val client = DriveClient(driveHttpClient(drive.engine()), auth)
-        lateinit var syncService: DriveSyncService
-        app = EditorTestApp(
-            autosaveDebounceMillis = 60_000,
-            driveAuth = auth,
-            withVault = withVault,
-            sharedDriveServiceFactory = { database, noteRepository, storage, scope ->
-                syncService = DriveSyncService(
-                    auth = auth,
-                    drive = client,
-                    dao = database.driveDao(),
-                    session = noteRepository.noteEditorSession,
-                    scope = scope,
-                    storage = storage,
-                    database = database,
-                    settlesAtUnlock = false,
-                )
-                SharedDriveService(
-                    auth = auth,
-                    drive = client,
-                    database = database,
-                    noteRepository = noteRepository,
-                    scope = scope,
-                    storage = storage,
-                    driveSync = { syncService },
-                )
-            },
-        )
-        return Triple(drive, auth, syncService)
-    }
-
-    @Test
-    fun aConnectedDriveNoteCanBeSharedPubliclyAndRevoked() = runBlocking {
-        val (drive, _, _) = switchToDriveApp()
-        val (folder, notes) = app.folder("Dossier", "Partage" to "contenu public")
-        val noteId = notes.single().id
-        val noteUuid = notes.single().uuid
-        app.ui { app.clickNote(folder, notes.single()) }
-        app.waitForEditorText("contenu public")
-
-        app.ui {
-            app.sharedComponentViewModel.onActionClick(
-                ActionBarAction.ShareItemPublicly(SHARED_KIND_NOTE, noteId, SHARED_ROLE_READER)
-            )
-        }
-        waitForSnackbar("Lien public (lecture seule) copié")
-
-        val sharedOut = app.database.sharedDriveDao().sharedOut("", SHARED_KIND_NOTE, noteUuid)
-        assertNotNull(sharedOut)
-        assertEquals(SHARED_ROLE_READER, sharedOut.role)
-        val remoteFile = drive.files.values.first { it.id == sharedOut.driveFileId }
-        assertTrue(remoteFile.permissions.any { it.type == "anyone" && it.role == SHARED_ROLE_READER })
-        assertTrue(app.noteSharer.shared.any { it.text == sharedOut.shareUrl })
-
-        app.noteeManager.snackbars.clear()
-        app.ui {
-            app.sharedComponentViewModel.onActionClick(
-                ActionBarAction.StopPublicSharing(SHARED_KIND_NOTE, noteId)
-            )
-        }
-        waitForSnackbar("Partage public arrêté")
-        assertNull(app.database.sharedDriveDao().sharedOut("", SHARED_KIND_NOTE, noteUuid))
-        assertTrue(remoteFile.permissions.none { it.type == "anyone" })
-    }
-
-    @Test
-    fun sharingAnEncryptedContainerPubliclyIsRefused() = runBlocking {
-        switchToDriveApp(withVault = true)
-        val containerId = app.noteRepository.createContainer("Coffre", ContainerColor.Blue)
-        val vault = checkNotNull(app.vault)
-        assertIs<Encryption.Encrypted>(vault.encrypt(containerId, "mot-de-passe".toCharArray()))
-
-        app.ui {
-            app.sharedComponentViewModel.onActionClick(
-                ActionBarAction.ShareItemPublicly(SHARED_KIND_CONTAINER, containerId, SHARED_ROLE_READER)
-            )
-        }
-        waitForSnackbar("Les notes et conteneurs chiffrés ne peuvent pas être partagés publiquement")
-        assertTrue(app.database.sharedDriveDao().allSharedOut().isEmpty())
-    }
-
-    @Test
-    fun openConnectSharedLinkDialogTriggersDialogWhenDriveIsConnected() = runBlocking {
-        switchToDriveApp()
-        app.waitUntil("isDriveConnected becomes true") {
-            app.sharedComponentViewModel.actionBarUiState.isDriveConnectedStateFlow.first()
-        }
-
-        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog) }
-        app.waitUntil("connect shared link dialog opens") { app.noteeManager.dialogs.isNotEmpty() }
     }
 }

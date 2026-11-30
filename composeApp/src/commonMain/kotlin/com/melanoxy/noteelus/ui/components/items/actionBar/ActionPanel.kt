@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,11 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,12 +36,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.VerticalGrid
-import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -67,12 +58,7 @@ private val ActionLabelTextSizeStep = 0.25.sp
 fun ActionPanel(
     modifier: Modifier = Modifier,
     actionStateItems: List<ActionStateItem>,
-    actionBarUiState: ActionBarUiState? = null,
 ) {
-    val isDriveConnected = actionBarUiState?.isDriveConnectedStateFlow?.collectAsState()?.value ?: false
-    val openNoteId = actionBarUiState?.openNoteIdStateFlow?.collectAsState()?.value
-    val isOpenNoteEncrypted = actionBarUiState?.openNoteEncryptedStateFlow?.collectAsState()?.value ?: false
-    val openNoteSharedOut = actionBarUiState?.openNoteSharedOutStateFlow?.collectAsState()?.value
 
     Card(
         modifier = modifier
@@ -98,29 +84,7 @@ fun ActionPanel(
                 // « Fichiers », a place of the app, is no ninth cell: it is an icon of the
                 // drawer's header (FilesEntry.kt)
                 if (actionItem.imageVector != ActionbarIconPack.Dots && !actionItem.isAPlace) {
-                    if (actionItem.imageVector == ActionbarIconPack.Share && isDriveConnected && actionBarUiState != null) {
-                        var shareMenuOpen by remember { mutableStateOf(false) }
-                        Box {
-                            ActionCell(
-                                actionItem = actionItem.copy(
-                                    iconTint = if (openNoteSharedOut != null) Notee.colors.accent else actionItem.iconTint,
-                                    onClick = { shareMenuOpen = true },
-                                )
-                            )
-                            NoteeMenu(
-                                expanded = shareMenuOpen,
-                                onDismissRequest = { shareMenuOpen = false },
-                                entries = shareButtonMenuEntries(
-                                    openNoteId = openNoteId,
-                                    isOpenNoteEncrypted = isOpenNoteEncrypted,
-                                    openNoteSharedOut = openNoteSharedOut,
-                                    onAction = actionBarUiState.onActionClick,
-                                ),
-                            )
-                        }
-                    } else {
-                        ActionCell(actionItem)
-                    }
+                    ActionCell(actionItem)
                 }
 
             }

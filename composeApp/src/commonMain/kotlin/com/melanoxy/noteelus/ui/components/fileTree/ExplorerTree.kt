@@ -29,7 +29,6 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_ROLE_WRITER
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
@@ -40,8 +39,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Users
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
@@ -50,7 +47,6 @@ import noteelus.composeapp.generated.resources.a11y_node_actions
 import noteelus.composeapp.generated.resources.a11y_node_collapse
 import noteelus.composeapp.generated.resources.a11y_node_expand
 import noteelus.composeapp.generated.resources.a11y_node_favourite
-import noteelus.composeapp.generated.resources.a11y_shared_public_indicator
 import noteelus.composeapp.generated.resources.explorer_menu_new_note
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,13 +59,11 @@ fun ExplorerBonsaiStyle(
     selection: Set<String> = emptySet(),
     isTouch: Boolean = false,
     openNoteId: Long? = null,
-    sharedOutRoles: Map<String, String> = emptyMap(),
     onHoverNewNote: ((ExplorerElement) -> Unit)? = null,
     onHoverMenu: ((Node<ExplorerElement>) -> Unit)? = null,
 ): BonsaiStyle<ExplorerElement> {
     val colors = Notee.colors
     val favourite = stringResource(Res.string.a11y_node_favourite)
-    val sharedPublicIndicator = stringResource(Res.string.a11y_shared_public_indicator)
     val expand = stringResource(Res.string.a11y_node_expand)
     val collapse = stringResource(Res.string.a11y_node_collapse)
 
@@ -105,8 +99,6 @@ fun ExplorerBonsaiStyle(
     val folderOpenPainter = rememberVectorPainter(ActionbarIconPack.FolderOpen)
     val filePainter = rememberVectorPainter(ActionbarIconPack.FileDescription)
     val bookmarkFilledPainter = rememberVectorPainter(ActionbarIconPack.BookmarkFilled)
-    val worldPainter = rememberVectorPainter(ActionbarIconPack.World)
-    val usersPainter = rememberVectorPainter(ActionbarIconPack.Users)
 
     val accent = colors.accent
     val isDark = colors.isDark
@@ -120,7 +112,6 @@ fun ExplorerBonsaiStyle(
         isTouch,
         colors,
         favourite,
-        sharedPublicIndicator,
         expand,
         collapse,
         containerTextStyle,
@@ -131,7 +122,6 @@ fun ExplorerBonsaiStyle(
         countTextStyle,
         dateTextStyle,
         openNoteId,
-        sharedOutRoles,
         onHoverNewNote,
         onHoverMenu,
     ) {
@@ -256,15 +246,6 @@ fun ExplorerBonsaiStyle(
             },
             nodeTrailing = { node, isHovered ->
                 val content = node.content
-                val sharedRole = sharedOutRoles[content.sharedUuid()]
-                if (sharedRole != null) {
-                    Icon(
-                        painter = if (sharedRole == SHARED_ROLE_WRITER) usersPainter else worldPainter,
-                        contentDescription = sharedPublicIndicator,
-                        tint = accent,
-                        modifier = Modifier.padding(start = 4.dp, end = 2.dp).size(11.5.dp),
-                    )
-                }
                 if (content.isFavoriteNote()) {
                     Icon(
                         painter = bookmarkFilledPainter,
@@ -327,12 +308,6 @@ fun ExplorerBonsaiStyle(
 private fun dateStyle(base: TextStyle): TextStyle = base
 
 private fun ExplorerElement.isFavoriteNote(): Boolean = (this as? NoteElement)?.isFavorite == true
-
-private fun ExplorerElement.sharedUuid(): String = when (this) {
-    is ContainerElement -> containerEntity.uuid
-    is FolderElement -> folderEntity.uuid
-    is NoteElement -> noteEntity.uuid
-}
 
 @Composable
 fun ExplorerTree(

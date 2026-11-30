@@ -1092,46 +1092,4 @@
     <string name="update_error_untrusted">Ce lien de mise à jour n\'a pas pu être vérifié. Téléchargez manuellement depuis noteelus.github.io.</string>
     <string name="update_banner_title">Noteelus %1$s disponible</string>
     <string name="update_banner_action">Mettre à jour</string>
-
-<!-- DRIVE PUBLIC SHARING & SHARED WITH ME -->
-    <string name="share_menu_text">Partager le texte</string>
-    <string name="share_menu_public_read">Lien public (lecture seule)</string>
-    <string name="share_menu_public_edit">Lien public (collaboratif)</string>
-    <string name="share_menu_copy_link">Copier le lien public</string>
-    <string name="share_menu_switch_to_edit">Autoriser l’édition via le lien</string>
-    <string name="share_menu_switch_to_read">Passer en lecture seule</string>
-    <string name="share_menu_stop_public">Arrêter le partage public</string>
-    <string name="share_menu_connect_link">Connecter un lien partagé…</string>
-    <string name="share_menu_encrypted_unavailable">Les éléments chiffrés ne peuvent pas être partagés publiquement</string>
-    <string name="explorer_menu_share">Partager</string>
-    <string name="snackbar_public_link_copied_read">Lien public (lecture seule) copié</string>
-    <string name="snackbar_public_link_copied_edit">Lien public (collaboratif) copié</string>
-    <string name="snackbar_public_link_copied_with_attachments">Lien public copié (%1$d pièces jointes partagées)</string>
-    <string name="snackbar_public_share_stopped">Partage public arrêté</string>
-    <string name="snackbar_public_share_failed">Impossible de mettre à jour le partage public sur Drive</string>
-    <string name="snackbar_public_share_encrypted">Les notes et conteneurs chiffrés ne peuvent pas être partagés publiquement</string>
-    <string name="snackbar_shared_connected">Connecté à « %1$s »</string>
-    <string name="snackbar_shared_disconnected">Retiré de Partagés avec moi</string>
-    <string name="snackbar_shared_duplicated_local">Copié dans votre Espace</string>
-    <string name="snackbar_shared_invalid_link">Entrez un lien ou identifiant Google Drive valide</string>
-    <string name="snackbar_shared_not_found">Cet élément Drive partagé est introuvable</string>
-    <string name="snackbar_shared_needs_drive">Connectez d’abord un compte Google Drive dans Réglages</string>
-    <string name="snackbar_shared_needs_reconnect">Reconnectez Google Drive dans Réglages pour autoriser l’accès aux fichiers partagés</string>
-    <string name="shared_with_me_title">Partagés avec moi</string>
-    <string name="shared_with_me_empty">Aucun élément partagé connecté</string>
-    <string name="shared_with_me_connect">Connecter un lien…</string>
-    <string name="shared_with_me_sync">Synchroniser</string>
-    <string name="shared_with_me_duplicate_local">Copier dans mon Espace</string>
-    <string name="shared_with_me_disconnect">Déconnecter</string>
-    <string name="shared_with_me_read_only_badge">Lecture seule</string>
-    <string name="shared_with_me_collaborative_badge">Collaboratif</string>
-    <string name="shared_with_me_read_only_banner">Partagé en lecture seule</string>
-    <string name="shared_connect_title">Connecter un lien Drive partagé</string>
-    <string name="shared_connect_hint">Lien ou identifiant Google Drive</string>
-    <string name="shared_connect_description">Collez le lien d’une note, d’un dossier ou d’un conteneur Noteelus partagé via Google Drive.</string>
-    <string name="shared_connect_reconnect_hint">Votre connexion Google Drive doit être mise à jour pour accéder aux éléments partagés par d’autres comptes.</string>
-    <string name="shared_connect_reconnect_button">Reconnecter Drive</string>
-    <string name="shared_connect_confirm">Connecter</string>
-    <string name="a11y_shared_with_me_toggle">Déplier ou replier Partagés avec moi</string>
-    <string name="a11y_shared_public_indicator">Partagé publiquement sur Drive</string>
 </resources>

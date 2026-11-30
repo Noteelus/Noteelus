@@ -5,11 +5,6 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_ROLE_WRITER
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
-import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedRemoteItemEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
@@ -103,7 +98,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(12, withoutRoom { it.readLong("PRAGMA user_version") })
+            assertEquals(11, withoutRoom { it.readLong("PRAGMA user_version") })
         }
     }
 
@@ -119,14 +114,14 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
-    fun aFreshInstallIsVersion12AsExported() = runTest {
+    fun aFreshInstallIsVersion11AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/12.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/11.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(12, connection.readLong("PRAGMA user_version"))
+            assertEquals(11, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             // The guard of encrypted containers comes with the file, not with Room's schema
             assertEquals(
@@ -186,100 +181,11 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(DEFAULT_SPACE_UUID, containerSync.spaceUuid)
         database.close()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/12.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/11.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(12, connection.readLong("PRAGMA user_version"))
-            assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
-            assertEquals(
-                listOf("sealedFolderInsert", "sealedFolderUpdate", "sealedNoteInsert", "sealedNoteUpdate"),
-                connection.readRows("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").map { it.single() },
-            )
-        }
-    }
-
-    @Test
-    fun aVersion11DatabaseMigratesToVersion12PreservingData() = runTest {
-        writeDatabaseFromSchema(11)
-        withoutRoom { connection ->
-            SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
-            connection.execSQL(
-                "INSERT INTO space (id, name, accentColor, driveAccountEmail, lastOpenNoteId, position, uuid, creationInstant, updatedInstant, deletedAt) " +
-                    "VALUES (1, 'Personnel', NULL, NULL, NULL, 0, '$DEFAULT_SPACE_UUID', 0, 0, NULL)"
-            )
-            connection.execSQL(
-                "INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position, isEncrypted, spaceId) " +
-                    "VALUES (1, 'Box', 'Grey', 100, 'c-1', 10, 0, 0, 1)"
-            )
-            connection.execSQL(
-                "INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId, sealedHead, spaceId) " +
-                    "VALUES (1, 'Folder1', 100, 'f-1', 10, 0, 1, NULL, 1)"
-            )
-            connection.execSQL(
-                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, containerId) " +
-                    "VALUES (1, 1, 'Kept', 'hello', 10, 100, 'n-1', 0, 0, NULL)"
-            )
-            connection.execSQL("INSERT INTO driveAccountRoot (accountKey, rootFolderId) VALUES ('', 'root-id')")
-            connection.execSQL(
-                "INSERT INTO noteSync (uuid, fileId, revision, title, content, folderUuid, deleted, version, accountKey) " +
-                    "VALUES ('n-1', 'nf-1', 'r1', 'Kept', 'hello', 'f-1', 0, 'v1', '')"
-            )
-        }
-
-        val database = openDatabase()
-        assertEquals(listOf("Personnel"), database.spaceDao().getAllSpacesFlow().first().map { it.name })
-        assertEquals(listOf("Box"), database.containerDao().getAllContainersFlow().first().map { it.name })
-        assertEquals(listOf("Folder1"), database.folderDao().getAllFoldersFlow().first().map { it.name })
-        assertEquals("hello", database.noteDao().getNoteById(1).first()?.content)
-        assertEquals("root-id", database.driveDao().rootFolderId(""))
-        assertEquals(listOf("n-1"), database.driveDao().noteSyncRows("").map { it.uuid })
-
-        val sharedDao = database.sharedDriveDao()
-        sharedDao.upsertSharedOut(
-            SharedOutEntity(
-                accountKey = "",
-                itemKind = SHARED_KIND_NOTE,
-                itemUuid = "n-1",
-                driveFileId = "nf-1",
-                role = SHARED_ROLE_WRITER,
-                shareUrl = "https://drive.google.com/file/d/nf-1/view?usp=sharing",
-                sharedAtMillis = 42L,
-            )
-        )
-        val linkId = sharedDao.insertSharedLink(
-            SharedLinkEntity(
-                driveFileId = "remote-1",
-                kind = SHARED_KIND_NOTE,
-                title = "Remote",
-                ownerEmail = "friend@example.com",
-                canEdit = true,
-                accountKey = "",
-                localNoteId = 99L,
-            )
-        )
-        sharedDao.upsertRemoteItem(
-            SharedRemoteItemEntity(
-                sharedLinkId = linkId,
-                driveFileId = "remote-1",
-                kind = SHARED_KIND_NOTE,
-                localId = 99L,
-                title = "Remote",
-                content = "hi",
-                revision = "rev-1",
-                version = "1",
-            )
-        )
-        assertEquals("nf-1", sharedDao.sharedOut("", SHARED_KIND_NOTE, "n-1")?.driveFileId)
-        assertEquals("Remote", sharedDao.sharedLinkById(linkId)?.title)
-        assertEquals("rev-1", sharedDao.remoteItem(linkId, "remote-1")?.revision)
-        database.close()
-
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/12.json").readText()
-        val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
-            .getValue("identityHash").jsonPrimitive.content
-        withoutRoom { connection ->
-            assertEquals(12, connection.readLong("PRAGMA user_version"))
+            assertEquals(11, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             assertEquals(
                 listOf("sealedFolderInsert", "sealedFolderUpdate", "sealedNoteInsert", "sealedNoteUpdate"),
@@ -321,7 +227,7 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(12, connection.readLong("PRAGMA user_version"))
+            assertEquals(11, connection.readLong("PRAGMA user_version"))
             assertEquals(emptyList(), connection.readRows("SELECT title, content FROM note"))
             assertEquals(0, connection.readLong("SELECT COUNT(*) FROM containerKey"))
         }
@@ -346,9 +252,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 13") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 12") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 13 to 12 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 12 to 11 was required")
     }
 
     @Test
