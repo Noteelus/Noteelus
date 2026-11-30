@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.76] - 2026-11-30
+
+Silent background updates with one-click restart on macOS and Windows, plus a direct website download option on Android.
+
+### Improved
+- **Silent in-place updates on macOS & Windows**: Verified updates pre-download quietly in the background, reuse cached installers via SHA-256, and install silently with automatic restart (atomic bundle swap with signature check on macOS, silent NSIS `/S /RELAUNCH` on Windows).
+- **Android update dialog**: Keeps automatic update detection and one-tap in-app APK updates while adding a direct link to the download page (`noteelus.github.io/download`).
+
 ## [1.0.75] - 2026-11-30
 
 Refined Desktop and Mobile header icons, collaborative Google Drive read/write sharing, and synchronous LAN Spaces.
