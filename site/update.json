@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.71",
+  "version": "1.0.72",
   "publishedAt": "2026-11-30",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.71",
-  "summary": "In-app GitHub update detection and installer across macOS, Windows, and Android, plus encrypted media streaming on Android and Pretty View polish.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.72",
+  "summary": "Public Google Drive sharing, Pretty View right-click insertion fixes, and note switcher polish.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.71-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.71/Noteelus-1.0.71-mac-apple-silicon.pkg",
-      "size": 120204832,
-      "sha256": "785a3ff3242f92bce20ad4ca5ccbea29a420c53aaa14030a9f6a2164f014a99a"
+      "name": "Noteelus-1.0.72-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.72/Noteelus-1.0.72-mac-apple-silicon.pkg",
+      "size": 120793627,
+      "sha256": "2f50c72b7670cb5ef21c5bb09e96fbddb7c4a8ff741de5138947dfaa7de7b32c"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.71-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.71/Noteelus-1.0.71-mac-intel.pkg",
-      "size": 122217725,
-      "sha256": "71949e3e92eff698262091ce3212954ef3844da0d1c9b14034e4e85fc2faec92"
+      "name": "Noteelus-1.0.72-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.72/Noteelus-1.0.72-mac-intel.pkg",
+      "size": 122805607,
+      "sha256": "dc1cd0c78d84badd46c54539def5e7645e530513bb68494e10adaa16dd028e18"
     },
     "windows": {
-      "name": "Noteelus-1.0.71-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.71/Noteelus-1.0.71-windows.exe",
-      "size": 87434422,
-      "sha256": "5b4b86aeaf28ef80166095a0172c651f0d220f0973dedbdfa178e2719956522c"
+      "name": "Noteelus-1.0.72-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.72/Noteelus-1.0.72-windows.exe",
+      "size": 88011324,
+      "sha256": "98df3386528cb7fbc12e7d03fb1861793c1605ce1588cdf733a17925b73bb494"
     },
     "android": {
-      "name": "Noteelus-1.0.71-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.71/Noteelus-1.0.71-android.apk",
-      "size": 13799015,
-      "sha256": "fc03cea7bb9ca01eb060a479c5dc5c2038120a5f578a42e86d0b7b15653cd742"
+      "name": "Noteelus-1.0.72-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.72/Noteelus-1.0.72-android.apk",
+      "size": 13882519,
+      "sha256": "6df5513ae74d9543beb03f5b65c0bacf8e71ca7d9289dccdfb3f946451c06a51"
     }
   }
 }
