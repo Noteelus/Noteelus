@@ -9,6 +9,9 @@
 
 Unicode true
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+!insertmacro GetParameters
+!insertmacro GetOptions
 
 !define APP "Noteelus"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
@@ -61,17 +64,20 @@ LangString ConfirmDelete ${LANG_FRENCH} "Vos notes seront supprimées définitiv
 
 ; Windows keeps the program file of a running app locked: opening it for writing fails while
 ; Noteelus runs. Wait briefly on startup (for in-app updates that exit right after launching),
-; then prompt if Noteelus is still open.
+; then prompt if Noteelus is still open (or wait up to 30s when running silently).
 !macro WaitUntilClosed
   !define ID ${__LINE__}
   StrCpy $1 0
+  StrCpy $2 10
+  IfSilent 0 wait_loop_${ID}
+  StrCpy $2 60
   wait_loop_${ID}:
     IfFileExists "$INSTDIR\${APP}.exe" 0 free_${ID}
     ClearErrors
     FileOpen $0 "$INSTDIR\${APP}.exe" a
     IfErrors 0 closed_${ID}
     IntOp $1 $1 + 1
-    IntCmp $1 10 0 wait_sleep_${ID} retry_${ID}
+    IntCmp $1 $2 0 wait_sleep_${ID} retry_${ID}
   wait_sleep_${ID}:
     Sleep 500
     Goto wait_loop_${ID}
@@ -117,10 +123,16 @@ Section "Install"
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
 
-; The app starts by itself after the install, except when the installer was run silently (/S)
+; The app starts by itself after the install, except when the installer was run silently (/S) without /RELAUNCH
 Function .onInstSuccess
-  IfSilent +2
-  Exec '"$INSTDIR\${APP}.exe"'
+  IfSilent 0 launch_app
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} "$R0" "/RELAUNCH" $R1
+  IfErrors done_relaunch launch_app
+  launch_app:
+    Exec '"$INSTDIR\${APP}.exe"'
+  done_relaunch:
 FunctionEnd
 
 Section "Uninstall"

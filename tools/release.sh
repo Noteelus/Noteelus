@@ -83,6 +83,15 @@ build_mac_pkg() {
         || /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$work/component.plist"
     # The same version installed again replaces the app: builds of one version differ while it is tested
     /usr/libexec/PlistBuddy -c "Set :0:BundleIsVersionChecked false" "$work/component.plist"
+    rm -f "$work/gradle/Noteelus-app.pkg/Scripts"/._*
+    cat > "$work/gradle/Noteelus-app.pkg/Scripts/postinstall" <<'POSTINSTALL'
+#!/bin/sh
+chmod +r "/Applications/Noteelus.app/Contents/app/"*.jar 2>/dev/null || true
+chgrp -R admin "/Applications/Noteelus.app" 2>/dev/null || true
+chmod -R g+w "/Applications/Noteelus.app" 2>/dev/null || true
+exit 0
+POSTINSTALL
+    chmod +x "$work/gradle/Noteelus-app.pkg/Scripts/postinstall"
     pkgbuild --root "$work/root" --component-plist "$work/component.plist" --install-location /Applications \
         --scripts "$work/gradle/Noteelus-app.pkg/Scripts" --identifier com.melanoxy.noteelus --version "$version" \
         "$work/parts/Noteelus-app.pkg" >/dev/null

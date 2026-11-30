@@ -49,13 +49,17 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.update_banner_action
+import noteelus.composeapp.generated.resources.update_banner_ready
+import noteelus.composeapp.generated.resources.update_banner_restart
 import noteelus.composeapp.generated.resources.update_banner_title
 import noteelus.composeapp.generated.resources.update_dialog_android_permission
+import noteelus.composeapp.generated.resources.update_dialog_applying_silent
 import noteelus.composeapp.generated.resources.update_dialog_cancel
 import noteelus.composeapp.generated.resources.update_dialog_download_install
 import noteelus.composeapp.generated.resources.update_dialog_download_website
 import noteelus.composeapp.generated.resources.update_dialog_downloading
 import noteelus.composeapp.generated.resources.update_dialog_downloading_indeterminate
+import noteelus.composeapp.generated.resources.update_dialog_hint_android
 import noteelus.composeapp.generated.resources.update_dialog_hint_ios
 import noteelus.composeapp.generated.resources.update_dialog_hint_mac
 import noteelus.composeapp.generated.resources.update_dialog_hint_windows
@@ -63,7 +67,9 @@ import noteelus.composeapp.generated.resources.update_dialog_install_now
 import noteelus.composeapp.generated.resources.update_dialog_installing
 import noteelus.composeapp.generated.resources.update_dialog_later
 import noteelus.composeapp.generated.resources.update_dialog_ready
+import noteelus.composeapp.generated.resources.update_dialog_ready_silent
 import noteelus.composeapp.generated.resources.update_dialog_release_notes
+import noteelus.composeapp.generated.resources.update_dialog_restart_to_update
 import noteelus.composeapp.generated.resources.update_dialog_retry
 import noteelus.composeapp.generated.resources.update_dialog_title
 import noteelus.composeapp.generated.resources.update_dialog_version_transition
@@ -137,10 +143,20 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
             onAdditional = {}
         }
         is AppUpdateState.ReadyToInstall -> {
-            confirmRes = Res.string.update_dialog_install_now
-            onConfirm = { updater.installDownloaded() }
-            dismissRes = Res.string.settings_close
-            onDismissAction = onDismiss
+            if (s.isSilentInstallReady) {
+                confirmRes = Res.string.update_dialog_restart_to_update
+                onConfirm = { updater.installDownloaded() }
+                dismissRes = Res.string.update_dialog_later
+                onDismissAction = {
+                    updater.dismissBanner()
+                    onDismiss()
+                }
+            } else {
+                confirmRes = Res.string.update_dialog_install_now
+                onConfirm = { updater.installDownloaded() }
+                dismissRes = Res.string.settings_close
+                onDismissAction = onDismiss
+            }
             additionalRes = null
             onAdditional = {}
         }
@@ -221,20 +237,41 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                         )
                     }
 
-                    Text(
-                        text = stringResource(Res.string.update_dialog_release_notes),
-                        style = NoteeStyle().copy(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Notee.colors.accent,
-                            textDecoration = TextDecoration.Underline,
-                        ),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Button) { uriHandler.openUri(activeUpdate.releaseNotesUrl) }
-                            .padding(vertical = 2.dp),
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.update_dialog_release_notes),
+                            style = NoteeStyle().copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Notee.colors.accent,
+                                textDecoration = TextDecoration.Underline,
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button) { uriHandler.openUri(activeUpdate.releaseNotesUrl) }
+                                .padding(vertical = 2.dp),
+                        )
+                        if (activeUpdate.canInstallInApp) {
+                            Text(
+                                text = stringResource(Res.string.update_dialog_download_website),
+                                style = NoteeStyle().copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Notee.colors.accent,
+                                    textDecoration = TextDecoration.Underline,
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button) { uriHandler.openUri(DOWNLOAD_PAGE_URL) }
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
 
                 when (val s = state) {
@@ -276,16 +313,21 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                         }
                     }
                     is AppUpdateState.Installing -> {
+                        val installingRes = if (updater.platform.supportsSilentUpdate) {
+                            Res.string.update_dialog_applying_silent
+                        } else {
+                            Res.string.update_dialog_installing
+                        }
                         Text(
-                            text = stringResource(Res.string.update_dialog_installing),
+                            text = stringResource(installingRes),
                             style = NoteeStyle().copy(fontSize = 12.5.sp, color = Notee.colors.textMuted),
                         )
                     }
                     is AppUpdateState.ReadyToInstall -> {
-                        val messageRes = if (s.needsInstallPermission) {
-                            Res.string.update_dialog_android_permission
-                        } else {
-                            Res.string.update_dialog_ready
+                        val messageRes = when {
+                            s.needsInstallPermission -> Res.string.update_dialog_android_permission
+                            s.isSilentInstallReady -> Res.string.update_dialog_ready_silent
+                            else -> Res.string.update_dialog_ready
                         }
                         Text(
                             text = stringResource(messageRes),
@@ -324,6 +366,8 @@ fun AppUpdateBanner(
     version: String,
     onOpenUpdate: () -> Unit,
     onDismiss: () -> Unit,
+    isReadyToRestart: Boolean = false,
+    onRestartNow: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(10.dp)
@@ -344,12 +388,19 @@ fun AppUpdateBanner(
                 .background(Notee.colors.accent),
         )
         Text(
-            text = stringResource(Res.string.update_banner_title, version),
+            text = stringResource(
+                if (isReadyToRestart) Res.string.update_banner_ready else Res.string.update_banner_title,
+                version,
+            ),
             style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(role = Role.Button, onClick = onOpenUpdate),
         )
         SettingsAction(
-            text = stringResource(Res.string.update_banner_action),
-            onClick = onOpenUpdate,
+            text = stringResource(if (isReadyToRestart) Res.string.update_banner_restart else Res.string.update_banner_action),
+            onClick = if (isReadyToRestart) (onRestartNow ?: onOpenUpdate) else onOpenUpdate,
         )
         Box(
             modifier = Modifier
@@ -372,8 +423,9 @@ fun AppUpdateBanner(
 private fun platformUpdateHint(platformKey: UpdatePlatformKey): StringResource? = when (platformKey) {
     UpdatePlatformKey.MAC_APPLE_SILICON, UpdatePlatformKey.MAC_INTEL -> Res.string.update_dialog_hint_mac
     UpdatePlatformKey.WINDOWS -> Res.string.update_dialog_hint_windows
+    UpdatePlatformKey.ANDROID -> Res.string.update_dialog_hint_android
     UpdatePlatformKey.IOS -> Res.string.update_dialog_hint_ios
-    UpdatePlatformKey.ANDROID, UpdatePlatformKey.UNSUPPORTED -> null
+    UpdatePlatformKey.UNSUPPORTED -> null
 }
 
 private fun formatMegabytes(bytes: Long): String {

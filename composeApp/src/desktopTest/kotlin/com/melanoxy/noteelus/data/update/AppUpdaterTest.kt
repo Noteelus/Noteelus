@@ -272,12 +272,14 @@ class AppUpdaterTest {
     }
 
     @Test
-    fun desktopPlatformVerifiesSha256AndDeletesCorruptedStagingFiles() = runTest {
+    fun desktopPlatformVerifiesSha256ReusesCachedStagingAndDeletesCorruptedFiles() = runTest {
         val staging = Files.createTempDirectory("noteelus-update-staging").toFile()
         try {
             val payload = "fake-installer-binary-content".encodeToByteArray()
             val validSha = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
+            var httpRequests = 0
             val engine = MockEngine {
+                httpRequests++
                 respond(payload, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, payload.size.toString()))
             }
             val platform = DesktopAppUpdatePlatform(
@@ -295,6 +297,7 @@ class AppUpdaterTest {
             ) { _, _ -> }
             assertEquals(UpdateDownloadResult.IntegrityMismatch, bad)
             assertEquals(emptyList(), staging.list().orEmpty().toList())
+            assertEquals(1, httpRequests)
 
             val ok = platform.downloadToStaging(
                 url = validPkgUrl,
@@ -305,16 +308,175 @@ class AppUpdaterTest {
             val success = assertIs<UpdateDownloadResult.Success>(ok)
             assertTrue(File(success.filePath).isFile)
             assertEquals(payload.toList(), File(success.filePath).readBytes().toList())
+            assertEquals(2, httpRequests)
+
+            // Re-requesting the exact same verified asset reuses the local staged file with zero HTTP calls
+            val cached = platform.downloadToStaging(
+                url = validPkgUrl,
+                fileName = "Noteelus-1.0.71-mac-apple-silicon.pkg",
+                expectedSize = payload.size.toLong(),
+                expectedSha256 = validSha,
+            ) { _, _ -> }
+            assertEquals(success.filePath, assertIs<UpdateDownloadResult.Success>(cached).filePath)
+            assertEquals(2, httpRequests)
         } finally {
             staging.deleteRecursively()
         }
     }
 
-    private class FakeUpdatePlatform : AppUpdatePlatform {
+    @Test
+    fun silentBackgroundPreDownloadTransitionsToReadyToInstallAndDismissesPerVersion() = runTest(StandardTestDispatcher()) {
+        val settings = InMemoryDeviceSettings()
+        val platform = FakeUpdatePlatform(silentSupported = true)
+        val updater = makeUpdater(
+            fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(validManifest()) },
+            platform = platform,
+            settings = settings,
+        )
+        var exitRequested = false
+        updater.onRequestAppExit = { exitRequested = true }
+
+        updater.checkIfDue()
+        advanceUntilIdle()
+
+        val ready = assertIs<AppUpdateState.ReadyToInstall>(updater.state.value)
+        assertTrue(ready.isSilentInstallReady)
+        assertFalse(ready.isDismissed)
+        assertFalse(exitRequested)
+
+        updater.dismissBanner()
+        assertTrue(assertIs<AppUpdateState.ReadyToInstall>(updater.state.value).isDismissed)
+
+        updater.installDownloaded()
+        advanceUntilIdle()
+        assertTrue(exitRequested)
+    }
+
+    @Test
+    fun windowsLaunchInstallerPassesSilentAndRelaunchFlags() = runTest {
+        val staging = Files.createTempDirectory("noteelus-win-staging").toFile()
+        try {
+            val exe = File(staging, "Noteelus-1.0.74-windows.exe").apply { writeText("stub") }
+            val launched = mutableListOf<List<String>>()
+            val platform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine { error("no network") }),
+                osName = "Windows 11",
+                osArch = "amd64",
+                stagingDirProvider = { staging },
+                processStarter = { cmd ->
+                    launched += cmd
+                    ProcessBuilder("true").start()
+                },
+            )
+
+            val result = platform.launchInstaller(exe.absolutePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), result)
+            assertEquals(listOf(listOf(exe.absolutePath, "/S", "/RELAUNCH")), launched)
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun macLaunchInstallerAppliesSilentlyWhenWritableAndFallsBackOtherwise() = runTest {
+        val root = Files.createTempDirectory("noteelus-mac-silent").toFile()
+        try {
+            val staging = File(root, "staging").apply { mkdirs() }
+            val appsDir = File(root, "Applications").apply { mkdirs() }
+            val currentApp = File(appsDir, "Noteelus.app").apply {
+                File(this, "Contents").mkdirs()
+                File(this, "Contents/Info.plist").writeText("plist")
+            }
+            val pkg = File(staging, "Noteelus-1.0.74-mac-apple-silicon.pkg").apply { writeText("pkg") }
+
+            val started = mutableListOf<List<String>>()
+            val commands = mutableListOf<List<String>>()
+            var codesignExit = 0
+            var appWritable = true
+
+            val platform = DesktopAppUpdatePlatform(
+                downloadClient = updateDownloadHttpClient(MockEngine { error("no network") }),
+                osName = "Mac OS X",
+                osArch = "aarch64",
+                stagingDirProvider = { staging },
+                macAppBundleProvider = { currentApp },
+                macAppWritableCheck = { appWritable },
+                processStarter = { cmd ->
+                    started += cmd
+                    ProcessBuilder("true").start()
+                },
+                commandRunner = { cmd ->
+                    commands += cmd
+                    if (cmd.firstOrNull() == "pkgutil") {
+                        val expanded = File(cmd.last())
+                        val extracted = File(expanded, "Noteelus-app.pkg/Payload/Noteelus.app")
+                        File(extracted, "Contents").mkdirs()
+                        File(extracted, "Contents/Info.plist").writeText("new-plist")
+                    }
+                    if (cmd.firstOrNull() == "codesign") codesignExit else 0
+                },
+                currentPidProvider = { 42424L },
+            )
+
+            // 1. Writable bundle -> expand, codesign verify, launch apply-update.sh, exit app
+            val silentResult = platform.launchInstaller(pkg.absolutePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = true), silentResult)
+            assertEquals(listOf("pkgutil", "codesign", "xattr"), commands.map { it.first() })
+            val shellCmd = started.single()
+            assertEquals("/bin/sh", shellCmd[0])
+            assertTrue(File(shellCmd[1]).isFile)
+            assertEquals("42424", shellCmd[2])
+            assertEquals(currentApp.absolutePath, shellCmd[4])
+            assertEquals(pkg.absolutePath, shellCmd[6])
+
+            // 2. Non-writable bundle -> falls back cleanly to opening the .pkg without exiting app
+            started.clear()
+            commands.clear()
+            appWritable = false
+            val fallbackResult = platform.launchInstaller(pkg.absolutePath)
+            assertEquals(UpdateInstallResult.Launched(shouldExitApp = false), fallbackResult)
+            assertEquals(listOf(listOf("open", pkg.absolutePath)), started)
+            assertTrue(commands.isEmpty())
+
+            // 3. Invalid signature -> fails safely without opening installer
+            started.clear()
+            appWritable = true
+            codesignExit = 1
+            val invalidResult = platform.launchInstaller(pkg.absolutePath)
+            assertIs<UpdateInstallResult.Failed>(invalidResult)
+            assertTrue(started.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun detectsCurrentMacAppBundleFromExecutableOrJavaHome() {
+        val root = Files.createTempDirectory("noteelus-detect-app").toFile()
+        try {
+            val app = File(root, "Applications/Noteelus.app")
+            File(app, "Contents/MacOS").mkdirs()
+            File(app, "Contents/runtime/Contents/Home/bin").mkdirs()
+            File(app, "Contents/Info.plist").writeText("plist")
+            val exec = File(app, "Contents/MacOS/Noteelus").apply { writeText("") }
+            val jhome = File(app, "Contents/runtime/Contents/Home")
+
+            assertEquals(app.absolutePath, detectCurrentMacAppBundle(exec.absolutePath, null)?.absolutePath)
+            assertEquals(app.absolutePath, detectCurrentMacAppBundle(null, jhome.absolutePath)?.absolutePath)
+            assertNull(detectCurrentMacAppBundle("/usr/bin/java", "/Library/Java/JavaVirtualMachines/jdk/Contents/Home"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private class FakeUpdatePlatform(
+        private val silentSupported: Boolean = false,
+    ) : AppUpdatePlatform {
         override val platformKey: UpdatePlatformKey = UpdatePlatformKey.MAC_APPLE_SILICON
         override val supportsInAppInstall: Boolean = true
+        override val supportsSilentUpdate: Boolean = silentSupported
         var nextDownload: UpdateDownloadResult = UpdateDownloadResult.Success("/tmp/update.pkg")
-        var nextInstall: UpdateInstallResult = UpdateInstallResult.Launched(shouldExitApp = false)
+        var nextInstall: UpdateInstallResult = UpdateInstallResult.Launched(shouldExitApp = silentSupported)
 
         override suspend fun downloadToStaging(
             url: String,

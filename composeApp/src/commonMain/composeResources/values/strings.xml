@@ -1070,6 +1070,7 @@
     <string name="settings_updates_checking">Checking for updates…</string>
     <string name="settings_updates_up_to_date">You\'re up to date</string>
     <string name="settings_updates_available">Version %1$s available</string>
+    <string name="settings_updates_ready">Version %1$s ready to install</string>
     <string name="settings_updates_open_action">Update…</string>
     <string name="settings_updates_auto_check">Check for updates automatically</string>
     <string name="settings_updates_auto_check_detail">Checks once a day using noteelus.github.io</string>
@@ -1078,6 +1079,7 @@
     <string name="update_dialog_release_notes">View release notes</string>
     <string name="update_dialog_download_install">Download &amp; install</string>
     <string name="update_dialog_install_now">Install</string>
+    <string name="update_dialog_restart_to_update">Restart to update</string>
     <string name="update_dialog_download_website">Download on website</string>
     <string name="update_dialog_later">Later</string>
     <string name="update_dialog_cancel">Cancel</string>
@@ -1085,10 +1087,13 @@
     <string name="update_dialog_downloading">Downloading… %1$s</string>
     <string name="update_dialog_downloading_indeterminate">Downloading…</string>
     <string name="update_dialog_installing">Opening installer…</string>
+    <string name="update_dialog_applying_silent">Applying update…</string>
     <string name="update_dialog_ready">Installer ready. Follow the system window to finish updating.</string>
+    <string name="update_dialog_ready_silent">Update downloaded and verified. Restart Noteelus to apply it silently.</string>
     <string name="update_dialog_android_permission">Allow Noteelus to install updates in Android settings, then tap Install again.</string>
-    <string name="update_dialog_hint_mac">If macOS asks for permission, open System Settings → Privacy &amp; Security and click Open Anyway.</string>
-    <string name="update_dialog_hint_windows">Noteelus will close briefly while the installer updates the app, then reopen automatically.</string>
+    <string name="update_dialog_hint_mac">Noteelus updates in place and restarts automatically (falls back to the macOS installer if permissions require it).</string>
+    <string name="update_dialog_hint_windows">Noteelus installs the update silently and restarts automatically.</string>
+    <string name="update_dialog_hint_android">Android will ask for a system confirmation to install the update, or you can open the download page directly.</string>
     <string name="update_dialog_hint_ios">Download the latest version from the website or App Store when available.</string>
     <string name="update_error_check">Could not check for updates. Check your connection and try again.</string>
     <string name="update_error_download">Download failed. You can retry or download from the website.</string>
@@ -1097,6 +1102,8 @@
     <string name="update_error_untrusted">This update link could not be verified. Download manually from noteelus.github.io.</string>
     <string name="update_banner_title">Noteelus %1$s available</string>
     <string name="update_banner_action">Update</string>
+    <string name="update_banner_ready">Noteelus %1$s ready</string>
+    <string name="update_banner_restart">Restart</string>
     <string name="share_drive_public_link">Share public link (read-only)</string>
     <string name="share_drive_write_link">Share with write access (collaborative)</string>
     <string name="share_drive_enable_write">Enable write access (collaborative)</string>

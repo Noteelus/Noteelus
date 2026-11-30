@@ -39,7 +39,13 @@ sealed interface AppUpdateState {
     data class UpToDate(val checkedAtMillis: Long) : AppUpdateState
     data class Available(val update: AvailableUpdate, val isDismissed: Boolean) : AppUpdateState
     data class Downloading(val update: AvailableUpdate, val downloadedBytes: Long, val totalBytes: Long?) : AppUpdateState
-    data class ReadyToInstall(val update: AvailableUpdate, val localFilePath: String, val needsInstallPermission: Boolean = false) : AppUpdateState
+    data class ReadyToInstall(
+        val update: AvailableUpdate,
+        val localFilePath: String,
+        val needsInstallPermission: Boolean = false,
+        val isDismissed: Boolean = false,
+        val isSilentInstallReady: Boolean = false,
+    ) : AppUpdateState
     data class Installing(val update: AvailableUpdate) : AppUpdateState
     data class Error(val kind: UpdateErrorKind, val update: AvailableUpdate? = null) : AppUpdateState
 }
@@ -69,6 +75,7 @@ class AppUpdater(
     var onRequestAppExit: (() -> Unit)? = null
 
     private var activeJob: Job? = null
+    private var preDownloadJob: Job? = null
 
     /** Checks once per [checkIntervalMillis] when automatic checks are enabled. */
     fun checkIfDue() {
@@ -99,10 +106,19 @@ class AppUpdater(
     }
 
     fun dismissBanner() {
-        val current = stateFlow.value as? AppUpdateState.Available ?: return
-        if (current.isDismissed) return
-        settings.setString(KEY_DISMISSED_VERSION, current.update.version)
-        stateFlow.value = current.copy(isDismissed = true)
+        when (val current = stateFlow.value) {
+            is AppUpdateState.Available -> {
+                if (current.isDismissed) return
+                settings.setString(KEY_DISMISSED_VERSION, current.update.version)
+                stateFlow.value = current.copy(isDismissed = true)
+            }
+            is AppUpdateState.ReadyToInstall -> {
+                if (current.isDismissed) return
+                settings.setString(KEY_DISMISSED_VERSION, current.update.version)
+                stateFlow.value = current.copy(isDismissed = true)
+            }
+            else -> Unit
+        }
     }
 
     fun downloadAndInstall() {
@@ -122,6 +138,8 @@ class AppUpdater(
             return
         }
 
+        preDownloadJob?.cancel()
+        preDownloadJob = null
         activeJob?.cancel()
         activeJob = scope.launch {
             var lastEmitMillis = 0L
@@ -184,6 +202,8 @@ class AppUpdater(
 
     private fun launchCheck(silent: Boolean) {
         val previousState = stateFlow.value
+        preDownloadJob?.cancel()
+        preDownloadJob = null
         activeJob?.cancel()
         activeJob = scope.launch {
             if (!silent) {
@@ -196,11 +216,20 @@ class AppUpdater(
                     val manifest = result.manifest
                     if (isNewerVersion(manifest.version, currentVersion)) {
                         val update = buildAvailableUpdate(manifest)
-                        val dismissedVersion = settings.string(KEY_DISMISSED_VERSION)
-                        stateFlow.value = AppUpdateState.Available(
-                            update = update,
-                            isDismissed = dismissedVersion == update.version,
-                        )
+                        val isDismissed = settings.string(KEY_DISMISSED_VERSION) == update.version
+                        val alreadyStaged = (previousState as? AppUpdateState.ReadyToInstall)
+                            ?.takeIf { it.update.version == update.version }
+                        if (alreadyStaged != null) {
+                            stateFlow.value = alreadyStaged.copy(update = update, isDismissed = isDismissed)
+                        } else {
+                            stateFlow.value = AppUpdateState.Available(
+                                update = update,
+                                isDismissed = isDismissed,
+                            )
+                            if (platform.supportsSilentUpdate && update.canInstallInApp && autoCheckFlow.value) {
+                                startBackgroundPreDownload(update)
+                            }
+                        }
                     } else {
                         stateFlow.value = AppUpdateState.UpToDate(checkedAt)
                     }
@@ -212,11 +241,49 @@ class AppUpdater(
         }
     }
 
+    private fun startBackgroundPreDownload(update: AvailableUpdate) {
+        val asset = update.asset ?: return
+        if (!isTrustedDownloadUrl(asset.url)) return
+        preDownloadJob?.cancel()
+        preDownloadJob = scope.launch {
+            val downloadResult = try {
+                platform.downloadToStaging(
+                    url = asset.url,
+                    fileName = asset.name,
+                    expectedSize = asset.size,
+                    expectedSha256 = asset.sha256,
+                ) { _, _ -> }
+            } catch (_: CancellationException) {
+                return@launch
+            }
+            if (downloadResult is UpdateDownloadResult.Success) {
+                val current = stateFlow.value
+                if (current is AppUpdateState.Available && current.update.version == update.version) {
+                    val isDismissed = settings.string(KEY_DISMISSED_VERSION) == update.version
+                    stateFlow.value = AppUpdateState.ReadyToInstall(
+                        update = update,
+                        localFilePath = downloadResult.filePath,
+                        needsInstallPermission = false,
+                        isDismissed = isDismissed,
+                        isSilentInstallReady = true,
+                    )
+                }
+            }
+        }
+    }
+
     private suspend fun launchDownloadedFile(update: AvailableUpdate, filePath: String) {
         stateFlow.value = AppUpdateState.Installing(update)
         when (val result = platform.launchInstaller(filePath)) {
             is UpdateInstallResult.Launched -> {
-                stateFlow.value = AppUpdateState.ReadyToInstall(update, filePath, needsInstallPermission = false)
+                val isDismissed = settings.string(KEY_DISMISSED_VERSION) == update.version
+                stateFlow.value = AppUpdateState.ReadyToInstall(
+                    update = update,
+                    localFilePath = filePath,
+                    needsInstallPermission = false,
+                    isDismissed = isDismissed,
+                    isSilentInstallReady = platform.supportsSilentUpdate,
+                )
                 if (result.shouldExitApp) {
                     onRequestAppExit?.invoke()
                 }
