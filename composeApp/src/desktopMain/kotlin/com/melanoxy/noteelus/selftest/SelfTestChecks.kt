@@ -170,10 +170,14 @@ private fun phoneAppCarried(): String {
 }
 
 // The Mac's LocalAuthentication loads in the shrunk build and says whether this Mac can verify its
-// user, without ever showing its prompt. Elsewhere the lock keeps the password alone
-private fun systemUnlockBridge(): String =
-    if (PlatformUtil.current == Platform.MacOS) com.melanoxy.noteelus.data.lock.MacSystemUnlock().selfCheck()
-    else "the password only on ${PlatformUtil.current}"
+// user, without ever showing its prompt; Windows checks UserConsentVerifierAvailability without
+// prompting. Elsewhere the lock keeps the password alone
+private fun systemUnlockBridge(): String = when (PlatformUtil.current) {
+    Platform.MacOS -> com.melanoxy.noteelus.data.lock.MacSystemUnlock().selfCheck()
+    Platform.Windows -> runCatching { com.melanoxy.noteelus.data.lock.WindowsSystemUnlock().kind()?.name ?: "cannot verify" }
+        .getOrElse { "unavailable (${it::class.simpleName})" }
+    else -> "the password only on ${PlatformUtil.current}"
+}
 
 // A lock set on the owner's machine must never block the self-test, and the self-test's must never
 // reach his keychain: the graph's lock keeps its password in memory and starts unlocked. The hash

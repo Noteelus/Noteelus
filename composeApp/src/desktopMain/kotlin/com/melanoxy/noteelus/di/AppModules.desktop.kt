@@ -46,9 +46,13 @@ import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.lock.MacSystemUnlock
+import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
+import com.melanoxy.noteelus.data.lock.WindowsSystemUnlock
+import com.melanoxy.noteelus.data.vault.VAULT_BIOMETRIC_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
 import com.melanoxy.noteelus.data.services.appDataDirectory
@@ -105,13 +109,24 @@ actual fun platformModule() = module {
     single { DriveClient(driveHttpClient(Java), get()) }
     // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
     // the owner set on this machine never meets them, and theirs never reaches his keychain
+    single<SystemUnlock> {
+        val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
+        when {
+            inMemory -> UnavailableSystemUnlock
+            PlatformUtil.current == Platform.MacOS -> MacSystemUnlock()
+            PlatformUtil.current == Platform.Windows -> WindowsSystemUnlock()
+            else -> UnavailableSystemUnlock
+        }
+    }
+    single {
+        val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
+        val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = VAULT_BIOMETRIC_KEYCHAIN_SERVICE)
+        VaultBiometricKeyStore(store)
+    }
     single {
         val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
         val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
-        // The system's prompt on the Mac only, and never for the self-test or the tests. Windows
-        // Hello is reached only through WinRT: Windows keeps the password alone
-        val system = if (!inMemory && PlatformUtil.current == Platform.MacOS) MacSystemUnlock() else UnavailableSystemUnlock
-        AppLock(store, get(), get(), system = system)
+        AppLock(store, get(), get(), system = get())
     }
     single {
         val updatesEnabled = System.getProperty(UPDATE_SWITCH) != "off"

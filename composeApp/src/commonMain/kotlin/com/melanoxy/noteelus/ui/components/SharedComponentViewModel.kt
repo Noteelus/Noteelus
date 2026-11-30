@@ -787,6 +787,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     EncryptionAction.ChangePassword -> dialogs.changePassword(container)
                     EncryptionAction.RemoveEncryption -> dialogs.removeEncryption(container)
                     EncryptionAction.ResumeEncryption -> dialogs.resumeEncryption(container)
+                    EncryptionAction.EnableSystemUnlock -> dialogs.enableSystemUnlock(container)
+                    EncryptionAction.DisableSystemUnlock -> dialogs.disableSystemUnlock(container)
                 }
             }
             ActionBarAction.CreateNewContainer -> createContainer()

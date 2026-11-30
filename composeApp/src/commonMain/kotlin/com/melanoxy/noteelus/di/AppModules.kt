@@ -48,6 +48,8 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.SystemUnlock
+import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 import com.melanoxy.noteelus.data.cipher.CipherAvailability
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
@@ -55,6 +57,7 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.vault.addSealedPictures
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
@@ -136,6 +139,8 @@ val repositoryModule = module {
             ),
             settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
             clipboard = getOrNull<SystemClipboard>(),
+            systemUnlock = getOrNull<SystemUnlock>() ?: UnavailableSystemUnlock,
+            biometricStore = getOrNull<VaultBiometricKeyStore>()?.store,
         ).also { vault ->
             // A picture of an encrypted container opens in memory, never from a file in clear, and
             // what Coil keeps of it decoded goes at the lock

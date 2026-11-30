@@ -64,7 +64,10 @@ data class AppLockState(
     // The system's prompt is offered at the lock screen. Only an offer: what unlocks is the
     // system's answer to its own call, never this flag
     val systemUnlock: Boolean = false,
-)
+) {
+    // Either a Noteelus password, or system authentication alone, or both
+    val isEnabled: Boolean get() = hasPassword || systemUnlock
+}
 
 enum class LockSettingsDialog { Change, Remove }
 
@@ -110,17 +113,19 @@ class AppLock(
         val record = store.keyOf(ITEM)?.secret?.let(::readRecord) ?: emptyMap()
         hash = record["hash"]?.let(PasswordHash::decode)
         val hasPassword = hash != null
+        val systemUnlock = record["system"] == "1"
+        val isEnabled = hasPassword || systemUnlock
         val lockAtLaunch = record["launch"] != "0"
         stateFlow = MutableStateFlow(
             AppLockState(
                 hasPassword = hasPassword,
                 // Locked before the first frame: the notes never show while the item is read
-                isLocked = hasPassword && (lockAtLaunch || record["locked"] == "1"),
+                isLocked = isEnabled && (lockAtLaunch || record["locked"] == "1"),
                 lockAtLaunch = lockAtLaunch,
                 awayMinutes = record["away"]?.toIntOrNull()?.takeIf { it in LOCK_AWAY_MINUTES } ?: 0,
                 accountEmail = record["account"]?.takeIf { it.isNotEmpty() },
-                resetEmail = record["reset"]?.takeIf { it.isNotEmpty() && hasPassword },
-                systemUnlock = hasPassword && record["system"] == "1",
+                resetEmail = record["reset"]?.takeIf { it.isNotEmpty() && isEnabled },
+                systemUnlock = systemUnlock,
             )
         )
         state = stateFlow.asStateFlow()
@@ -137,9 +142,9 @@ class AppLock(
         }
     }
 
-    // The padlock: locks at once, or asks for a password the first time
+    // The padlock: locks at once, or asks how to lock the first time
     fun onPadlock() {
-        if (hash == null) stateFlow.update { it.copy(isAskingForPassword = true, locksOnceSet = true) } else lock()
+        if (!stateFlow.value.isEnabled) stateFlow.update { it.copy(isAskingForPassword = true, locksOnceSet = true) } else lock()
     }
 
     fun dismissPasswordRequest() = stateFlow.update { it.copy(isAskingForPassword = false, locksOnceSet = false) }
@@ -158,7 +163,7 @@ class AppLock(
     fun millisUntilRetry(): Long = (stateFlow.value.retryAtMillis - now()).coerceAtLeast(0)
 
     fun lock() {
-        if (hash == null || stateFlow.value.isLocked) return
+        if (!stateFlow.value.isEnabled || stateFlow.value.isLocked) return
         cancelAway()
         change { it.copy(isLocked = true, settingsDialog = null) }
     }
@@ -215,8 +220,11 @@ class AppLock(
 
     // ---- THE SYSTEM'S PROMPT ----
 
-    // What the system can verify the user with, once a password exists: Réglages' switch shows only then
-    fun systemKind(): SystemUnlockKind? = if (hash == null) null else system.kind()
+    // What the system can verify the user with, regardless of whether a lock is already set up
+    fun availableSystemKind(): SystemUnlockKind? = if (canLock) system.kind() else null
+
+    // What the system can verify the user with, once a lock exists: Réglages' switch shows only then
+    fun systemKind(): SystemUnlockKind? = if (!stateFlow.value.isEnabled) null else system.kind()
 
     // The lock screen's prompt. The app opens only on the answer of this very call: the prompt is
     // not held under the password's mutex, so the password can still be typed while it shows
@@ -232,12 +240,28 @@ class AppLock(
         return answer
     }
 
-    private fun canAskSystemToUnlock() = hash != null && stateFlow.value.isLocked && stateFlow.value.systemUnlock
+    private fun canAskSystemToUnlock() = stateFlow.value.isLocked && stateFlow.value.systemUnlock
 
-    // Réglages' switch. Turned on only once the system has verified the user, to prove it works
-    // here; turned off at once. Never while locked: nothing but the lock screen answers then
+    // Enables system-only lock (without requiring a Noteelus password), verified once right away
+    suspend fun enableSystemLock(reason: String, lockNow: Boolean): SystemAnswer {
+        if (!canLock || stateFlow.value.isLocked || system.kind() == null) return SystemAnswer.Unavailable
+        val answer = system.verify(reason)
+        if (answer == SystemAnswer.Verified && !stateFlow.value.isLocked) {
+            val before = stateFlow.value
+            val email = before.accountEmail ?: driveAuth?.account?.value?.email
+            if (!change { it.copy(systemUnlock = true, accountEmail = email, isAskingForPassword = false, locksOnceSet = false) }) {
+                stateFlow.value = before
+                return SystemAnswer.Unavailable
+            }
+            if (lockNow) lock()
+        }
+        return answer
+    }
+
+    // Réglages' switch when a password exists. Turned on only once the system has verified the user,
+    // to prove it works here; turned off at once. Never while locked or without a backup password
     suspend fun setSystemUnlock(on: Boolean, reason: String): SystemAnswer {
-        if (hash == null || stateFlow.value.isLocked) return SystemAnswer.Unavailable
+        if (!canLock || hash == null || stateFlow.value.isLocked) return SystemAnswer.Unavailable
         if (!on) {
             change { it.copy(systemUnlock = false) }
             return SystemAnswer.Verified
@@ -245,6 +269,14 @@ class AppLock(
         if (system.kind() == null) return SystemAnswer.Unavailable
         val answer = system.verify(reason)
         if (answer == SystemAnswer.Verified && hash != null && !stateFlow.value.isLocked) change { it.copy(systemUnlock = true) }
+        return answer
+    }
+
+    // Removes a lock (system-only or password+system) after verifying with the OS prompt
+    suspend fun removeLockWithSystem(reason: String): SystemAnswer {
+        if (!stateFlow.value.isEnabled || !stateFlow.value.systemUnlock || stateFlow.value.isLocked) return SystemAnswer.Unavailable
+        val answer = system.verify(reason)
+        if (answer == SystemAnswer.Verified && !stateFlow.value.isLocked) clear()
         return answer
     }
 
@@ -277,7 +309,7 @@ class AppLock(
     // away that long, even while its window still shows on the desktop
     fun wentAway() {
         val minutes = stateFlow.value.awayMinutes
-        if (hash == null || stateFlow.value.isLocked || minutes == 0) return
+        if (!stateFlow.value.isEnabled || stateFlow.value.isLocked || minutes == 0) return
         cancelAway()
         awaySince = now()
         awayJob = scope.launch {
@@ -402,6 +434,6 @@ suspend fun AppLock.keepWindowSecure(alsoWhile: Flow<Boolean> = flowOf(false), s
         }
     }
     // The first value at once, before the first frame: a state's flow gives its value without waiting
-    tell(state.value.hasPassword || alsoWhile.first())
-    combine(state.map { it.hasPassword }, alsoWhile) { hasPassword, also -> hasPassword || also }.collect(::tell)
+    tell(state.value.isEnabled || alsoWhile.first())
+    combine(state.map { it.isEnabled }, alsoWhile) { isEnabled, also -> isEnabled || also }.collect(::tell)
 }

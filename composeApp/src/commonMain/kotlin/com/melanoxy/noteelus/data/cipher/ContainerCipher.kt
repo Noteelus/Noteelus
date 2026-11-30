@@ -87,6 +87,13 @@ class ContainerCipher internal constructor(
     fun openKeyFile(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey): KeyFileOpening =
         keyFiles.open(keyFile, containerUuid, recoveryKey)
 
+    fun randomPasswordChars(): CharArray = keyFiles.randomPasswordChars()
+
+    fun verifyKey(keyFile: String, key: ContainerKey): KeyFileOpening = keyFiles.verifyKey(keyFile, key)
+
+    fun keyFromBytes(containerUuid: String, bytes: ByteArray): ContainerKey =
+        ContainerKey(canonicalUuid(containerUuid), bytes)
+
     // Also how a later version raises the cost: the same password, wrapped again at its own count.
     // The key in Changed is a second open copy of the container's key: the caller wipes it, or keeps
     // it in place of the one it held

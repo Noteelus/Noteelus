@@ -21,11 +21,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.melanoxy.noteelus.data.lock.SystemAnswer
+import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.lock.reason
 import com.melanoxy.noteelus.ui.components.items.lock.switchLabel
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import kotlinx.coroutines.launch
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.lock_remove_system_text
+import noteelus.composeapp.generated.resources.lock_settings_add_password
+import noteelus.composeapp.generated.resources.lock_settings_method
+import noteelus.composeapp.generated.resources.lock_settings_no_lock_system
+import noteelus.composeapp.generated.resources.lock_settings_system_only
 import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.lock_system_switch_text
+import com.melanoxy.noteelus.utils.getString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -69,14 +80,14 @@ import org.jetbrains.compose.resources.stringResource
 fun LockSection(appLock: AppLock) {
     val state by appLock.state.collectAsState()
 
-    // The system's prompt: offered only where the device can verify, and only once a password
-    // exists. Turning it on asks the system once, to prove it works here
-    val systemKind = remember(state.hasPassword) { appLock.systemKind() }
+    // The system's prompt: offered at setup and, when a password exists, as an optional toggle
+    val availableSystemKind = remember(appLock) { appLock.availableSystemKind() }
+    val systemKind = remember(state.isEnabled, state.hasPassword) { appLock.systemKind() }
     val systemReason = systemKind?.let { stringResource(it.reason) }
     val scope = rememberCoroutineScope()
     var isProving by remember { mutableStateOf(false) }
     var notVerified by remember { mutableStateOf(false) }
-    val systemRow: (@Composable () -> Unit)? = systemKind?.let { kind ->
+    val systemRow: (@Composable () -> Unit)? = systemKind?.takeIf { state.hasPassword }?.let { kind ->
         @Composable {
             SettingsSwitchRow(
                 label = stringResource(kind.switchLabel),
@@ -103,19 +114,33 @@ fun LockSection(appLock: AppLock) {
     SettingsSectionHeader(stringResource(Res.string.settings_section_lock))
     when {
         !appLock.canLock -> SettingsCard({ SettingsRow(label = stringResource(Res.string.lock_settings_unavailable)) })
-        !state.hasPassword -> SettingsCard({
+        !state.isEnabled -> SettingsCard({
             SettingsRow(
                 label = stringResource(Res.string.lock_settings_password),
-                description = stringResource(Res.string.lock_settings_no_password),
+                description = if (availableSystemKind != null) {
+                    stringResource(Res.string.lock_settings_no_lock_system, stringResource(availableSystemKind.methodName))
+                } else {
+                    stringResource(Res.string.lock_settings_no_password)
+                },
                 trailing = { SettingsAction(stringResource(Res.string.lock_settings_set), onClick = appLock::askForPassword) },
             )
         })
         else -> SettingsCard(
             {
-                SettingsRow(
-                    label = stringResource(Res.string.lock_settings_password),
-                    trailing = { SettingsAction(stringResource(Res.string.lock_settings_change), onClick = { appLock.openSettingsDialog(LockSettingsDialog.Change) }) },
-                )
+                if (state.hasPassword) {
+                    SettingsRow(
+                        label = stringResource(Res.string.lock_settings_password),
+                        trailing = { SettingsAction(stringResource(Res.string.lock_settings_change), onClick = { appLock.openSettingsDialog(LockSettingsDialog.Change) }) },
+                    )
+                } else {
+                    SettingsRow(
+                        label = stringResource(Res.string.lock_settings_method),
+                        description = systemKind?.let {
+                            stringResource(Res.string.lock_settings_system_only, stringResource(it.methodName))
+                        },
+                        trailing = { SettingsAction(stringResource(Res.string.lock_settings_add_password), onClick = appLock::askForPassword) },
+                    )
+                }
             },
             {
                 // In full screen the Mac hides its title band, and the padlock with it: this one stays
@@ -220,6 +245,52 @@ fun LockSettingsDialogHost(appLock: AppLock, dialog: LockSettingsDialog) {
         )
     }
     if (dialog == LockSettingsDialog.Remove) {
+        val state by appLock.state.collectAsState()
+        if (!state.hasPassword) {
+            val systemKind = remember(appLock) { appLock.systemKind() }
+            val systemReason = systemKind?.let { stringResource(it.reason) }
+            val scope = rememberCoroutineScope()
+            var isVerifying by remember { mutableStateOf(false) }
+            var error by remember { mutableStateOf<String?>(null) }
+            NoteeDialogBox(
+                topCenterImageVector = ActionbarIconPack.Lock,
+                dialogTitleResourceId = Res.string.lock_remove_title,
+                dialogTextResourceId = Res.string.lock_remove_system_text,
+                dialogTextArgument = null,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                onDismissRequest = close,
+                confirmTextResourceId = Res.string.lock_remove_button,
+                isConfirmDestructive = true,
+                isConfirmEnabled = !isVerifying && systemReason != null,
+                onConfirmation = {
+                    val reason = systemReason ?: return@NoteeDialogBox
+                    if (isVerifying) return@NoteeDialogBox
+                    isVerifying = true
+                    error = null
+                    scope.launch {
+                        val answer = try {
+                            appLock.removeLockWithSystem(reason)
+                        } finally {
+                            isVerifying = false
+                        }
+                        if (answer == SystemAnswer.Verified) close()
+                        else error = getString(Res.string.lock_system_not_verified)
+                    }
+                },
+                additionalButtonTextResourceId = null,
+                onAdditionalButtonClicked = {},
+                additionalContent = error?.let { msg ->
+                    {
+                        Text(
+                            text = msg,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+            )
+            return
+        }
         LockPasswordDialog(
             title = Res.string.lock_remove_title,
             text = Res.string.lock_remove_text,

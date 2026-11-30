@@ -35,6 +35,8 @@ import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock
+import com.melanoxy.noteelus.data.lock.SystemUnlock
+import com.melanoxy.noteelus.data.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.AndroidDeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.lan.AndroidLanTransport
@@ -75,11 +77,13 @@ actual fun platformModule(
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
+    single<SystemUnlock> { AndroidSystemUnlock(androidContext()) }
+    single { VaultBiometricKeyStore(AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_vault_bio", alias = "noteelus-vault-bio")) }
     // The lock's item in preferences and under an AndroidKeyStore key of its own, apart from the api keys
     single {
         AppLock(
             AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_lock", alias = "noteelus-lock"), get(), get(),
-            system = AndroidSystemUnlock(androidContext()),
+            system = get(),
         )
     }
     single {

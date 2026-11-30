@@ -23,6 +23,11 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
+import com.melanoxy.noteelus.data.lock.SystemUnlockKind
+import com.melanoxy.noteelus.ui.components.items.lock.methodName
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
+import noteelus.composeapp.generated.resources.container_system_disable
+import noteelus.composeapp.generated.resources.container_system_enable
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
@@ -148,9 +153,15 @@ fun ContainerNameAndColorFields(name: MutableStateFlow<String>, color: MutableSt
     }
 }
 
-// What a container's menu offers of the encryption: whether this system can encrypt (not iOS), and
-// the files « Arrêter » left, by container uuid, for « Reprendre le chiffrement (12 fichiers) »
-data class ExplorerEncryption(val canEncrypt: Boolean, val filesPaused: Map<String, Int> = emptyMap())
+// What a container's menu offers of the encryption: whether this system can encrypt (not iOS),
+// the files « Arrêter » left, by container uuid, for « Reprendre le chiffrement (12 fichiers) »,
+// and whether OS biometric/system unlock can be toggled on open containers
+data class ExplorerEncryption(
+    val canEncrypt: Boolean,
+    val filesPaused: Map<String, Int> = emptyMap(),
+    val systemKind: SystemUnlockKind? = null,
+    val biometricContainers: Set<String> = emptySet(),
+)
 
 // The menu of a row, on a right click or a long press: what the row can do. Each entry acts on
 // that row, whatever the highlight was before
@@ -275,6 +286,16 @@ private fun encryptedContainerMenuEntries(
         delete,
     )
     val paused = encryption?.filesPaused?.get(element.containerEntity.uuid)
+    val systemKind = encryption?.systemKind
+    val hasSystemUnlock = systemKind != null && encryption.biometricContainers.any { it.equals(element.containerEntity.uuid, ignoreCase = true) }
+    val systemEntry = systemKind?.let { kind ->
+        val method = stringResource(kind.methodName)
+        if (hasSystemUnlock) {
+            NoteeMenuEntry.Action(stringResource(Res.string.container_system_disable, method), ActionbarIconPack.Fingerprint, onClick = encryption(EncryptionAction.DisableSystemUnlock))
+        } else {
+            NoteeMenuEntry.Action(stringResource(Res.string.container_system_enable, method), ActionbarIconPack.Fingerprint, onClick = encryption(EncryptionAction.EnableSystemUnlock))
+        }
+    }
     val select = if (onSelect == null) emptyList() else listOf(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_select), ActionbarIconPack.SelectAll, onClick = onSelect),
@@ -293,6 +314,7 @@ private fun encryptedContainerMenuEntries(
     ) + moveContainer + select + listOfNotNull(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.container_lock), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.Lock)),
+        systemEntry,
         changePassword,
         NoteeMenuEntry.Action(stringResource(Res.string.container_remove_encryption), ActionbarIconPack.LockOff, onClick = encryption(EncryptionAction.RemoveEncryption)),
         paused?.let {

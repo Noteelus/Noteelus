@@ -3,8 +3,10 @@ package com.melanoxy.noteelus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -33,13 +35,20 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.lock_cant_unlock
 import noteelus.composeapp.generated.resources.lock_forgot
+import noteelus.composeapp.generated.resources.lock_remove_button
+import noteelus.composeapp.generated.resources.lock_settings_add_password
+import noteelus.composeapp.generated.resources.lock_settings_remove
+import noteelus.composeapp.generated.resources.lock_system_name_windows_hello
 import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.lock_system_reason_mac
 import noteelus.composeapp.generated.resources.lock_system_switch_phone
 import noteelus.composeapp.generated.resources.lock_system_switch_touch_id
 import noteelus.composeapp.generated.resources.lock_system_use_touch_id
+import noteelus.composeapp.generated.resources.lock_system_use_windows_hello
 import noteelus.composeapp.generated.resources.lock_title
+import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
@@ -61,9 +70,6 @@ class SystemUnlockScreenTest {
 
     // The window's focus, which the first prompt waits for
     private var isWindowFocused by mutableStateOf(true)
-    private val windowInfo = object : WindowInfo {
-        override val isWindowFocused get() = this@SystemUnlockScreenTest.isWindowFocused
-    }
 
     @AfterTest
     fun close() {
@@ -87,7 +93,13 @@ class SystemUnlockScreenTest {
     }
 
     private fun scene() = TestScene {
-        CompositionLocalProvider(LocalWindowInfo provides windowInfo) { App(AppConfiguration(800.dp, 600.dp)) }
+        val base = LocalWindowInfo.current
+        val info = remember(base) {
+            object : WindowInfo by base {
+                override val isWindowFocused get() = this@SystemUnlockScreenTest.isWindowFocused
+            }
+        }
+        CompositionLocalProvider(LocalWindowInfo provides info) { App(AppConfiguration(800.dp, 600.dp)) }
     }
 
     private fun TestScene.nodesHolding(text: String): Int =
@@ -244,6 +256,66 @@ class SystemUnlockScreenTest {
             screen.clickText(label)
             app.waitUntil("off", WAIT) { !lock.state.value.systemUnlock }
             assertEquals(2, system.asked)
+        }
+    }
+
+    @Test
+    fun setupDialogDefaultsToSystemAuthAndSystemOnlyLockScreenHidesPasswordField() = runBlocking {
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.WindowsHello, answer = SystemAnswer.Cancelled)
+        val lock = appWithLock(system)
+        scene().use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            lock.onPadlock()
+            val helloName = getString(Res.string.lock_system_name_windows_hello)
+            val useHello = getString(Res.string.lock_system_use_windows_hello)
+            app.waitUntil("setup dialog shows Windows Hello", WAIT) { screen.shows(helloName) && screen.shows(useHello) }
+
+            // Confirming verifies once and locks without a password
+            system.answer = SystemAnswer.Verified
+            screen.clickText(useHello)
+            app.waitUntil("locked without password", WAIT) { lock.state.value.isLocked }
+            assertFalse(lock.state.value.hasPassword)
+            assertTrue(lock.state.value.systemUnlock)
+
+            // System-only lock screen shows primary Windows Hello button and no password field
+            system.answer = SystemAnswer.Cancelled
+            val lockTitle = getString(Res.string.lock_title)
+            app.waitUntil("system-only lock screen", WAIT) { screen.shows(lockTitle) && screen.shows(useHello) }
+            app.settle()
+            assertEquals(0, screen.textFields.size, "no password field on system-only lock screen")
+            assertTrue(screen.shows(getString(Res.string.lock_cant_unlock)))
+
+            // Re-authenticating opens the app again
+            system.answer = SystemAnswer.Verified
+            screen.clickText(useHello)
+            app.waitUntil("unlocked by Windows Hello", WAIT) { !lock.state.value.isLocked }
+            app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+        }
+    }
+
+    @Test
+    fun settingsAllowsRemovingSystemOnlyLockWithoutPassword() = runBlocking {
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.TouchId, answer = SystemAnswer.Verified)
+        val lock = AppLock(InMemoryLockStore(), null, scope, iterations = 1_000, system = system)
+        lock.enableSystemLock("unlock your notes", lockNow = false)
+        val addPw = getString(Res.string.lock_settings_add_password)
+        val remove = getString(Res.string.lock_settings_remove)
+        val removeConfirm = getString(Res.string.lock_remove_button)
+        TestScene {
+            val state by lock.state.collectAsState()
+            NoteeTheme {
+                Column(Modifier.padding(16.dp)) {
+                    LockSection(lock)
+                    state.settingsDialog?.let { LockSettingsDialogHost(lock, it) }
+                }
+            }
+        }.use { screen ->
+            app.waitUntil("system-only settings row", WAIT) { screen.shows(addPw) && screen.shows(remove) }
+            screen.clickText(remove)
+            app.waitUntil("remove dialog without password field", WAIT) { screen.shows(removeConfirm) }
+            assertEquals(0, screen.textFields.size)
+            screen.clickText(removeConfirm)
+            app.waitUntil("lock removed", WAIT) { !lock.state.value.isEnabled }
         }
     }
 }
