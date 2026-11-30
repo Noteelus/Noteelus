@@ -2,11 +2,17 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.IntSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -566,6 +572,151 @@ class PictureControlsTest {
         look("![v](v.mp4){w=66% align=center}")
         undo("![v](v.mp4){w=66%}")
         undo("![v](v.mp4)")
+    }
+
+    private fun portraitPoster(width: Int, height: Int): BufferedImage =
+        BufferedImage(width, height, BufferedImage.TYPE_INT_RGB).apply {
+            createGraphics().apply {
+                color = java.awt.Color(40, 120, 200)
+                fillRect(0, 0, width, height)
+                dispose()
+            }
+        }
+
+    private fun pillBoundsIn(scene: TestScene): Rect {
+        val small = assertNotNull(scene.boundsOf(text(SMALL)), "small pill option")
+        val medium = assertNotNull(scene.boundsOf(text(MEDIUM)), "medium pill option")
+        val large = assertNotNull(scene.boundsOf(text(LARGE)), "large pill option")
+        return Rect(
+            minOf(small.left, medium.left, large.left),
+            minOf(small.top, medium.top, large.top),
+            maxOf(small.right, medium.right, large.right),
+            maxOf(small.bottom, medium.bottom, large.bottom),
+        )
+    }
+
+    private suspend fun hoverVideoIn(scene: TestScene, at: Offset) {
+        scene.hoverAt(at.x, at.y)
+        scene.renderFrame()
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        app.waitUntil("the video controls show") { scene.boundsOf(described(OPTIONS)) != null }
+    }
+
+    // A tall video at the very top of a desktop pane: the header bar sits above the LazyColumn,
+    // so the pill must stay inside the LazyColumn's viewport instead of climbing behind the header
+    @Test
+    fun aTallVideoAtTheTopKeepsItsPillInsideThePaneViewport() = runBlocking {
+        app.fileStorageManager.files["${folder.path}/tall.mp4"] = byteArrayOf(1)
+        app.videoPlayer.posterImage = portraitPoster(400, 720).toComposeImageBitmap()
+        openNote("![tall](tall.mp4)")
+        var blocks: PaneBlocks? = null
+        val window = object : WindowInfo {
+            override val isWindowFocused get() = true
+            override val containerSize get() = IntSize(520, 480)
+        }
+        TestScene(520, 480) {
+            CompositionLocalProvider(
+                LocalUriHandler provides platformUriHandler,
+                LocalWindowInfo provides window,
+                LocalPaneBlocksTaker provides { blocks = it },
+            ) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }.use { smallScene ->
+            app.settle()
+            smallScene.renderFrame()
+            val listBounds = assertNotNull(blocks?.listWindowBounds, "pane list bounds")
+            hoverVideoIn(smallScene, Offset(260f, listBounds.top + 80f))
+            val pill = pillBoundsIn(smallScene)
+            assertTrue(
+                pill.top >= listBounds.top - 1f && pill.bottom <= listBounds.bottom + 1f,
+                "pill $pill clipped outside pane list bounds $listBounds",
+            )
+            assertTrue(
+                pill.left >= listBounds.left - 1f && pill.right <= listBounds.right + 1f,
+                "pill $pill clipped horizontally outside $listBounds",
+            )
+            smallScene.clickOn(text(MEDIUM))
+            smallScene.renderFrame()
+            look("![tall](tall.mp4){w=66%}")
+        }
+    }
+
+    // A 16:9 video in a narrow/short pane where neither inside nor under fits: the pill must stay
+    // inside the LazyColumn's viewport below the desktop header bar
+    @Test
+    fun aLandscapeVideoInAShortNarrowPaneKeepsItsPillInsideThePaneViewport() = runBlocking {
+        app.fileStorageManager.files["${folder.path}/wide.mp4"] = byteArrayOf(1)
+        app.videoPlayer.posterImage = portraitPoster(640, 360).toComposeImageBitmap()
+        openNote("![wide](wide.mp4)\n\nAprès")
+        var blocks: PaneBlocks? = null
+        val window = object : WindowInfo {
+            override val isWindowFocused get() = true
+            override val containerSize get() = IntSize(420, 420)
+        }
+        TestScene(420, 420) {
+            CompositionLocalProvider(
+                LocalUriHandler provides platformUriHandler,
+                LocalWindowInfo provides window,
+                LocalPaneBlocksTaker provides { blocks = it },
+            ) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }.use { smallScene ->
+            app.settle()
+            smallScene.renderFrame()
+            val listBounds = assertNotNull(blocks?.listWindowBounds, "pane list bounds")
+            hoverVideoIn(smallScene, Offset(210f, listBounds.top + 80f))
+            val pill = pillBoundsIn(smallScene)
+            assertTrue(
+                pill.top >= listBounds.top - 1f && pill.bottom <= listBounds.bottom + 1f,
+                "pill $pill clipped outside pane list bounds $listBounds",
+            )
+        }
+    }
+
+    // Scrolling while a video's pill is already shown keeps the pill inside the LazyColumn viewport
+    @Test
+    fun scrollingWhileAVideoPillShowsKeepsThePillInTheViewport() = runBlocking {
+        app.fileStorageManager.files["${folder.path}/tall-scroll.mp4"] = byteArrayOf(1)
+        app.videoPlayer.posterImage = portraitPoster(400, 720).toComposeImageBitmap()
+        openNote("![tall](tall-scroll.mp4)\n\nLigne 1\n\nLigne 2\n\nLigne 3\n\nLigne 4")
+        var blocks: PaneBlocks? = null
+        val window = object : WindowInfo {
+            override val isWindowFocused get() = true
+            override val containerSize get() = IntSize(600, 560)
+        }
+        TestScene(600, 560) {
+            CompositionLocalProvider(
+                LocalUriHandler provides platformUriHandler,
+                LocalWindowInfo provides window,
+                LocalPaneBlocksTaker provides { blocks = it },
+            ) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }.use { scrollScene ->
+            app.settle()
+            scrollScene.renderFrame()
+            val listBounds = assertNotNull(blocks?.listWindowBounds, "pane list bounds")
+            hoverVideoIn(scrollScene, Offset(300f, listBounds.top + 120f))
+            scrollScene.scrollBy({ SemanticsActions.ScrollBy in it.config }, 180f)
+            scrollScene.clockMillis += 200
+            scrollScene.renderFrame()
+            if (scrollScene.boundsOf(text(MEDIUM)) != null) {
+                val pillAfterScroll = pillBoundsIn(scrollScene)
+                assertTrue(
+                    pillAfterScroll.top >= listBounds.top - 1f && pillAfterScroll.bottom <= listBounds.bottom + 1f,
+                    "pill $pillAfterScroll scrolled outside pane list bounds $listBounds",
+                )
+            }
+        }
     }
 
     // ---- A FINGER ----
