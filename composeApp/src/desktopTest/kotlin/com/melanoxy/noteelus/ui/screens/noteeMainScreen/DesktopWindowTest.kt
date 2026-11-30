@@ -256,6 +256,9 @@ class DesktopWindowTest {
         val switcherMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
         }
+        val deleteMatcher: (Long) -> (SemanticsNode) -> Boolean = { noteId ->
+            { node -> node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher_delete_$noteId" }
+        }
         val descMatcher: (String) -> (SemanticsNode) -> Boolean = { desc ->
             { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(desc) == true }
         }
@@ -277,13 +280,29 @@ class DesktopWindowTest {
                 )
             }
         }.use { screen ->
-            app.waitUntil("title and switcher show in MacTitleBar") {
-                screen.boundsOf(titleMatcher) != null && screen.boundsOf(switcherMatcher) != null
+            app.waitUntil("title shows in MacTitleBar") {
+                screen.boundsOf(titleMatcher) != null
             }
+            app.settle()
+            screen.clockMillis += 500
+            app.settle()
             val titleBounds = checkNotNull(screen.boundsOf(titleMatcher))
-            val switcherBounds = checkNotNull(screen.boundsOf(switcherMatcher))
-            // Placed to the right of the 76.dp traffic-light spacer, with the vertical chevron switcher on the title's right
+            // Placed to the right of the 76.dp traffic-light spacer; chevron is hidden at rest
             assertTrue(titleBounds.left >= 76f, "expected title past traffic lights spacer, left=${titleBounds.left}")
+            assertNull(screen.boundsOf(switcherMatcher), "chevron switcher should be hidden at rest")
+            assertNull(screen.boundsOf(descMatcher(switcherDesc)))
+            assertNull(screen.boundsOf(descMatcher(previousDesc)))
+            assertNull(screen.boundsOf(descMatcher(nextDesc)))
+
+            // Hovering the title reveals the chevron on its right, and does not show < or > arrows
+            screen.hoverAt(titleBounds.center.x, titleBounds.center.y)
+            app.settle()
+            screen.clockMillis += 500
+            app.settle()
+            app.waitUntil("hovering title reveals switcher in MacTitleBar") {
+                screen.boundsOf(switcherMatcher) != null
+            }
+            val switcherBounds = checkNotNull(screen.boundsOf(switcherMatcher))
             assertTrue(
                 switcherBounds.left >= titleBounds.right - 1f,
                 "expected MacTitleBar note switcher to the right of title (switcherLeft=${switcherBounds.left}, titleRight=${titleBounds.right})",
@@ -292,19 +311,47 @@ class DesktopWindowTest {
             assertNull(screen.boundsOf(descMatcher(previousDesc)))
             assertNull(screen.boundsOf(descMatcher(nextDesc)))
 
-            // Hovering does not show left < or > arrows
+            // Moving pointer away hides the chevron again
+            screen.hoverAt(titleBounds.center.x, 200f)
+            app.settle()
+            screen.clockMillis += 500
+            app.settle()
+            app.waitUntil("leaving header hides switcher in MacTitleBar") {
+                screen.boundsOf(switcherMatcher) == null
+            }
+
+            // Re-hover to open dropdown and verify hover-only delete trash icon on entries
             screen.hoverAt(titleBounds.center.x, titleBounds.center.y)
             app.settle()
-            screen.clockMillis += 5_000
+            screen.clockMillis += 500
             app.settle()
-            assertNull(screen.boundsOf(descMatcher(previousDesc)))
-            assertNull(screen.boundsOf(descMatcher(nextDesc)))
+            app.waitUntil("switcher reappears on hover") { screen.boundsOf(switcherMatcher) != null }
 
-            // Clicking the switcher opens a list of all sibling notes; clicking it again dismisses cleanly without bouncing back open
+            // Clicking the switcher opens a list of all sibling notes; hovering an item reveals its trash icon
             screen.clickOn(switcherMatcher)
             app.waitUntil("MacTitleBar switcher lists all sibling notes") {
                 screen.popupTexts.map { it.first }.containsAll(listOf("Alpha", "Bravo", "Charlie"))
             }
+            assertNull(screen.boundsOf(deleteMatcher(notes[0].id)))
+            assertNull(screen.boundsOf(deleteMatcher(notes[1].id)))
+            assertNull(screen.boundsOf(deleteMatcher(notes[2].id)))
+
+            val bravoEntry = screen.popupTexts.first { it.first == "Bravo" }.second.center
+            screen.hoverAt(bravoEntry.x, bravoEntry.y)
+            app.settle()
+            screen.clockMillis += 500
+            app.settle()
+            app.waitUntil("hovering Bravo reveals its delete trash icon") {
+                screen.boundsOf(deleteMatcher(notes[1].id)) != null
+            }
+            assertNull(screen.boundsOf(deleteMatcher(notes[0].id)))
+            assertNull(screen.boundsOf(deleteMatcher(notes[2].id)))
+            assertTrue(screen.boundsOf(switcherMatcher) != null, "chevron stays visible while dropdown is open")
+
+            // Clicking switcher again while open dismisses cleanly without bouncing back open
+            val openSwitcherCenter = checkNotNull(screen.boundsOf(switcherMatcher)).center
+            screen.hoverAt(openSwitcherCenter.x, openSwitcherCenter.y)
+            app.settle()
             screen.clickOn(switcherMatcher)
             app.settle()
             screen.clockMillis += 5_000
@@ -313,6 +360,11 @@ class DesktopWindowTest {
 
             // Reopening after the dismiss guard works and jumps directly to Charlie
             Thread.sleep(220)
+            screen.hoverAt(titleBounds.center.x, titleBounds.center.y)
+            app.settle()
+            screen.clockMillis += 500
+            app.settle()
+            app.waitUntil("switcher visible on hover before reopen") { screen.boundsOf(switcherMatcher) != null }
             screen.clickOn(switcherMatcher)
             app.waitUntil("MacTitleBar switcher reopens cleanly") {
                 screen.popupTexts.map { it.first }.containsAll(listOf("Alpha", "Bravo", "Charlie"))
@@ -380,7 +432,12 @@ class DesktopWindowTest {
             }
         }.use { screen ->
             app.waitUntil("single note title shows") { screen.boundsOf(titleMatcher) != null }
-            assertNull(screen.boundsOf(switcherMatcher), "switcher should stay hidden for a single-note folder")
+            val singleTitleBounds = checkNotNull(screen.boundsOf(titleMatcher))
+            screen.hoverAt(singleTitleBounds.center.x, singleTitleBounds.center.y)
+            app.settle()
+            screen.clockMillis += 500
+            app.settle()
+            assertNull(screen.boundsOf(switcherMatcher), "switcher should stay hidden for a single-note folder even on hover")
         }
     }
 
