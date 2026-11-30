@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.75] - 2026-11-30
+
+Refined Desktop and Mobile header icons, collaborative Google Drive read/write sharing, and synchronous LAN Spaces.
+
+### New
+- **Synchronous LAN working Space**: Dedicated local-network Space slot with automatic peer discovery and real-time socket synchronization.
+- **Collaborative Google Drive read/write sharing**: Shared Drive folders and containers now support collaborative read/write async mirroring with transparent auto-merge (database schema v13).
+
+### Improved
+- **Refined Desktop & Mobile header icons**: Replaced the chunky orange Settings icon and oversized mobile drawer utility icons (`Files`, `Lock`, `Settings`, `Close`) with crisp monochrome Tabler icons inside balanced buttons, reserving the accent color for active states.
+
 ## [1.0.74] - 2026-11-30
 
 Cleaner Pretty View header and quick note deletion from the note switcher dropdown.
