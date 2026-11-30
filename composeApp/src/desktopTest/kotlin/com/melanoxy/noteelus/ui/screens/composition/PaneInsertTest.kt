@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -16,6 +17,7 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
@@ -41,10 +43,17 @@ class PaneInsertTest {
     private val app = EditorTestApp()
     private val session = app.noteRepository.noteEditorSession
     private var isTouch by mutableStateOf(false)
+    private val isFullScreenFlow = MutableStateFlow(false)
 
     private val scene = TestScene {
         CompositionLocalProvider(LocalPaneIsTouch provides isTouch) {
-            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+            NoteeTheme {
+                CompositionScreen(
+                    compositionUiState = app.compositionViewModel.compositionUiState.copy(
+                        isFullScreenStateFlow = isFullScreenFlow,
+                    ),
+                )
+            }
         }
     }
 
@@ -453,5 +462,228 @@ class PaneInsertTest {
             assertTrue(kind.label in buttons, "$kind is not named as a button of the toolbar is")
         }
         // Each of them is written by the toolbar's own function: PaneBlockWritesTest reads what it writes
+    }
+
+    // ---- RIGHT-CLICK INSERTION OF MAP WIDGET IN PRETTY VIEW ----
+
+    private suspend fun rightClickPointAndInsertKind(at: Offset, kind: PaneInsertKind, hoverInsertSubMenu: Boolean = false) {
+        scene.rightClickAt(at.x, at.y)
+        waitForMenu("the context menu is open, it shows ${menuLabels()}") { scene.popupCount == 1 && insert in menuLabels() }
+        if (hoverInsertSubMenu) {
+            val insertEntry = scene.popupTexts.first { it.first == insert }.second
+            scene.hoverAt(insertEntry.center.x, insertEntry.center.y)
+        } else {
+            scene.clickOn(isText(insert))
+        }
+        val family = kind.family
+        if (family != null) {
+            waitForMenu("the list shows ${label(family)}") { label(family) in menuLabels() }
+            scene.clickOn(isText(label(family)))
+        }
+        waitForMenu("the list shows ${label(kind)}, it shows ${menuLabels()}") { label(kind) in menuLabels() }
+        val entry = scene.popupTexts.last { it.first == label(kind) }.second
+        scene.clickAt(entry.center.x, entry.center.y)
+        app.waitUntil("the menus are closed") { scene.renderFrame(); scene.clockMillis += 1_000; scene.popupCount == 0 }
+    }
+
+    private suspend fun rightClickGapAndInsertKind(at: Offset, kind: PaneInsertKind) {
+        scene.rightClickAt(at.x, at.y)
+        waitForMenu("the gap menu is open, it shows ${menuLabels()}") { scene.popupCount == 1 && label(kind) in menuLabels() }
+        val entry = scene.popupTexts.last { it.first == label(kind) }.second
+        scene.clickAt(entry.center.x, entry.center.y)
+        app.waitUntil("the gap menu is closed") { scene.renderFrame(); scene.clockMillis += 1_000; scene.popupCount == 0 }
+    }
+
+    @Test
+    fun rightClickInsertsMapWidgetUnderABlockByClickAndByHover() = runBlocking {
+        open()
+        val title = getString(Res.string.toolbar_word_title)
+        insertUnder("Un paragraphe", PaneInsertKind.Map)
+        val underParagraph = note.replace("Un paragraphe\n\n", "Un paragraphe\n\n```map-3d $title\n```\n\n")
+        app.waitForEditorText(underParagraph)
+        app.waitUntil("the map widget is rendered") {
+            scene.renderFrame()
+            app.renderedItems.any { it is CompositionItem.Map }
+        }
+        undo()
+        app.waitForEditorText(note)
+        app.waitUntil("the pane shows Fin again") {
+            scene.renderFrame()
+            scene.texts.any { it.first == "Fin" }
+        }
+
+        val finBounds = boundsOfText("Fin")
+        rightClickPointAndInsertKind(Offset(finBounds.left + 4f, finBounds.center.y), PaneInsertKind.Map, hoverInsertSubMenu = true)
+        app.waitForEditorText("$note\n\n```map-3d $title\n```")
+        app.waitUntil("the map widget is rendered after hovering Insérer") {
+            scene.renderFrame()
+            app.renderedItems.any { it is CompositionItem.Map }
+        }
+    }
+
+    @Test
+    fun rightClickOnAutoOpenedEndParagraphInEmptyNoteInsertsMapWidget() = runBlocking {
+        isFullScreenFlow.value = true
+        val (folder, notes) = app.folder("EmptyAuto", "Vide" to "")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("")
+        app.waitUntil("the auto-opened end paragraph is focused") {
+            scene.renderFrame()
+            scene.textFields.isNotEmpty()
+        }
+        val title = getString(Res.string.toolbar_word_title)
+        val fieldCenter = scene.textFields.first().second
+        rightClickPointAndInsertKind(fieldCenter, PaneInsertKind.Map)
+        app.waitForEditorText("```map-3d $title\n```")
+        app.waitUntil("the map widget is rendered and endParagraph is cleared") {
+            scene.renderFrame()
+            app.renderedItems.singleOrNull() is CompositionItem.Map && scene.textFields.isEmpty()
+        }
+        undo()
+        app.waitForEditorText("")
+    }
+
+    @Test
+    fun rightClickOnEndParagraphBelowLastBlockInsertsMapWidget() = runBlocking {
+        val text = "Premier paragraphe"
+        open(text)
+        val bounds = boundsOfText(text)
+        scene.clickAt(bounds.center.x, bounds.bottom + 60f)
+        app.waitUntil("endParagraph opens below the last block") {
+            scene.renderFrame()
+            scene.textFields.isNotEmpty()
+        }
+        val title = getString(Res.string.toolbar_word_title)
+        val fieldCenter = scene.textFields.first().second
+        rightClickPointAndInsertKind(fieldCenter, PaneInsertKind.Map)
+        app.waitForEditorText("$text\n\n```map-3d $title\n```")
+        app.waitUntil("the map widget is rendered below the last block") {
+            scene.renderFrame()
+            app.renderedItems.any { it is CompositionItem.Map }
+        }
+    }
+
+    @Test
+    fun rightClickOnPlacedParagraphInGapAboveFirstBlockAndInEmptySectionInsertsMapWidget() = runBlocking {
+        val title = getString(Res.string.toolbar_word_title)
+
+        // 1. Gap between two blocks
+        val betweenText = "Un\n\nDeux"
+        val (f1, n1) = app.folder("PlacedBetween", "Note" to betweenText)
+        app.ui { app.clickNote(f1, n1[0]) }
+        app.waitForEditorText(betweenText)
+        app.waitUntil("pane shows Deux") { scene.renderFrame(); scene.texts.any { it.first == "Deux" } }
+        val unBounds = boundsOfText("Un")
+        scene.clickAt(unBounds.center.x, unBounds.bottom + 4f)
+        app.waitUntil("placedParagraph opens in gap") { scene.renderFrame(); scene.textFields.isNotEmpty() }
+        rightClickPointAndInsertKind(scene.textFields.first().second, PaneInsertKind.Map)
+        app.waitForEditorText("Un\n\n```map-3d $title\n```\n\nDeux")
+
+        // 2. Above the first block (top gap, e.g. above a leading block)
+        val aboveText = "Premier\n\nFin"
+        val (f2, n2) = app.folder("PlacedAbove", "Note" to aboveText)
+        app.ui { app.clickNote(f2, n2[0]) }
+        app.waitForEditorText(aboveText)
+        app.waitUntil("pane shows Fin") { scene.renderFrame(); scene.texts.any { it.first == "Fin" } }
+        val premierBounds = boundsOfText("Premier")
+        scene.clickAt(premierBounds.center.x, premierBounds.top - 4f)
+        app.waitUntil("placedParagraph opens above first block") { scene.renderFrame(); scene.textFields.isNotEmpty() }
+        rightClickPointAndInsertKind(scene.textFields.first().second, PaneInsertKind.Map)
+        app.waitForEditorText("```map-3d $title\n```\n\n$aboveText")
+
+        // 3. Inside an empty open :::details section
+        val sectionText = ":::details[Section]{open}\n:::\n\nAprès"
+        val (f3, n3) = app.folder("PlacedSection", "Note" to sectionText)
+        app.ui { app.clickNote(f3, n3[0]) }
+        app.waitForEditorText(sectionText)
+        app.waitUntil("pane shows Après") { scene.renderFrame(); scene.texts.any { it.first == "Après" } }
+        val sectionBounds = boundsOfText("Section")
+        scene.clickAt(sectionBounds.center.x, sectionBounds.bottom + 12f)
+        app.waitUntil("placedParagraph opens inside empty section") { scene.renderFrame(); scene.textFields.isNotEmpty() }
+        rightClickPointAndInsertKind(scene.textFields.first().second, PaneInsertKind.Map)
+        app.waitUntil("map widget is inserted inside the section") {
+            val container = parseNoteeBlocks(app.editorText).filterIsInstance<NoteeBlock.Container>().singleOrNull()
+            container?.blocks?.any { it is NoteeBlock.Code && it.language == "map-3d" } == true
+        }
+    }
+
+    @Test
+    fun rightClickOnAndBelowFocusedPinnedSpanParagraphInsertsMapWidget() = runBlocking {
+        isFullScreenFlow.value = true
+        val title = getString(Res.string.toolbar_word_title)
+
+        // 1. Empty note after pressing Enter ("\n"): right-click ON it, then undo and right-click BELOW it
+        val (f1, n1) = app.folder("PinnedBlank", "Vide" to "")
+        app.ui { app.clickNote(f1, n1[0]) }
+        app.waitForEditorText("")
+        app.waitUntil("empty note focuses") { scene.renderFrame(); scene.textFields.isNotEmpty() }
+        scene.pressKey(Key.Enter)
+        app.waitForEditorText("\n")
+        app.settle()
+        scene.renderFrame()
+        rightClickPointAndInsertKind(scene.textFields.first().second, PaneInsertKind.Map)
+        app.waitUntil("map inserted from right-click ON blank-only pinnedSpan") {
+            parseNoteeBlocks(app.editorText).any { it is NoteeBlock.Code && it.language == "map-3d" }
+        }
+        app.waitUntil("map widget renders") { scene.renderFrame(); app.renderedItems.any { it is CompositionItem.Map } }
+
+        val (f1b, n1b) = app.folder("PinnedBlankBelow", "Vide" to "")
+        app.ui { app.clickNote(f1b, n1b[0]) }
+        app.waitForEditorText("")
+        app.waitUntil("empty note 2 focuses") { scene.renderFrame(); scene.textFields.isNotEmpty() }
+        scene.pressKey(Key.Enter)
+        app.waitForEditorText("\n")
+        app.settle()
+        scene.renderFrame()
+        val blankBounds = scene.focusedBounds!!
+        rightClickGapAndInsertKind(Offset(blankBounds.left + 40f, blankBounds.bottom + 60f), PaneInsertKind.Map)
+        app.waitUntil("map inserted from right-click BELOW blank-only pinnedSpan") {
+            parseNoteeBlocks(app.editorText).any { it is NoteeBlock.Code && it.language == "map-3d" }
+        }
+
+        // 2. Empty note after Enter + typing ("\nBonjour"): right-click ON and BELOW it
+        val (f2, n2) = app.folder("PinnedLeadingBlank", "Vide" to "")
+        app.ui { app.clickNote(f2, n2[0]) }
+        app.waitForEditorText("")
+        app.waitUntil("empty note 3 focuses") { scene.renderFrame(); scene.textFields.isNotEmpty() }
+        scene.pressKey(Key.Enter)
+        scene.typeText("Bonjour")
+        app.waitForEditorText("\nBonjour")
+        app.settle()
+        scene.renderFrame()
+        rightClickPointAndInsertKind(scene.textFields.first().second, PaneInsertKind.Map)
+        app.waitUntil("map inserted after Bonjour from right-click ON it") {
+            app.editorText.contains("Bonjour") && app.editorText.contains("```map-3d $title\n```")
+        }
+        undo()
+        app.waitForEditorText("\nBonjour")
+        app.settle()
+        scene.renderFrame()
+        val bonjourBounds = scene.focusedBounds ?: boundsOfText("Bonjour")
+        rightClickGapAndInsertKind(Offset(bonjourBounds.left + 40f, bonjourBounds.bottom + 60f), PaneInsertKind.Map)
+        app.waitUntil("map inserted after Bonjour from right-click BELOW it") {
+            app.editorText.contains("Bonjour") && app.editorText.contains("```map-3d $title\n```")
+        }
+
+        // 3. Multi-paragraph focused pinnedSpan ("Un\n\nDeux")
+        val (f3, n3) = app.folder("PinnedMulti", "Multi" to "Un")
+        app.ui { app.clickNote(f3, n3[0]) }
+        app.waitForEditorText("Un")
+        app.waitUntil("pane shows Un") { scene.renderFrame(); scene.texts.any { it.first == "Un" } }
+        val un = boundsOfText("Un")
+        scene.clickAt(un.right - 2f, un.center.y)
+        app.waitUntil("Un is focused") { scene.renderFrame(); scene.focusedFieldText == "Un" }
+        scene.pressKey(Key.Enter)
+        scene.pressKey(Key.Enter)
+        scene.typeText("Deux")
+        app.waitForEditorText("Un\n\nDeux")
+        app.settle()
+        scene.renderFrame()
+        rightClickPointAndInsertKind(scene.textFields.first().second, PaneInsertKind.Map)
+        app.waitForEditorText("Un\n\nDeux\n\n```map-3d $title\n```")
+        app.waitUntil("map widget renders after multi-paragraph pinnedSpan") {
+            scene.renderFrame()
+            app.renderedItems.any { it is CompositionItem.Map }
+        }
     }
 }

@@ -11,7 +11,9 @@ import com.melanoxy.noteelus.notee.NoteePiece
 import com.melanoxy.noteelus.notee.NoteePieceLanding
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.noteeBlockInsertBeforeEdit
 import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
+import com.melanoxy.noteelus.notee.noteeBlockInsertInContainerEdit
 import com.melanoxy.noteelus.notee.noteeBlockMoveEdits
 import com.melanoxy.noteelus.notee.noteeFirstLineStart
 import com.melanoxy.noteelus.notee.noteePieceMoveEdits
@@ -103,7 +105,13 @@ internal data class PaneItemSource(val start: Int, val end: Int, val group: Stri
 
 // A place the pane's + chose: after the part at after, in this text of this note. An empty after is
 // a note with no block yet, which the block is written into as its first
-data class PanePlace(val bufferId: Long, val text: String, val after: IntRange)
+data class PanePlace(
+    val bufferId: Long,
+    val text: String,
+    val after: IntRange,
+    val before: Boolean = false,
+    val inside: Boolean = false,
+)
 
 // What « Insérer » writes after a block of the pane, from the + under it or from its menu: every
 // block the editor's toolbar writes, in the toolbar's own words and with its icons, then what the
@@ -276,7 +284,13 @@ internal fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAnd
     if (editorStateFlow.value.bufferId != place.bufferId || editorStateFlow.value.textFieldValue.text != place.text) return false
     if (place.after.isEmpty()) return writeIntoANoteWithNoBlock(place, write)
     val (block, selection) = paneBlockOf(place.text, place.after, write) ?: return false
-    val (edit, start) = noteeBlockInsertEdit(place.text, place.after, block) ?: return false
+    val (edit, start) = when {
+        place.inside -> noteeBlockInsertInContainerEdit(place.text, place.after, block)?.let { (at, inserted, blockStart) ->
+            NoteeEdit(at, at, inserted) to blockStart
+        }
+        place.before -> noteeBlockInsertBeforeEdit(place.text, place.after, block)
+        else -> noteeBlockInsertEdit(place.text, place.after, block)
+    } ?: return false
     if (!writeNoteEdits(place.bufferId, place.text, listOf(edit))) return false
     val written = place.text.withNoteeEdits(listOf(edit))
     // Only the cursor moves: no step of its own

@@ -692,6 +692,9 @@ class CompositionViewModel(
     // The empty paragraph opened next to a picture, shown until it loses the focus
     private val placedParagraph = MutableStateFlow<PlacedParagraph?>(null)
 
+    @Volatile
+    private var lastPlacedParagraph: PlacedParagraph? = null
+
     // The items the pane shows, kept from one build of the open note to the next while they show
     // the same: the pane composes nothing again for them
     private val itemsKept = PaneItemsKept()
@@ -955,11 +958,63 @@ class CompositionViewModel(
         val built = sourceStarts
         // Nothing is inserted into a note of a newer Notee, which the pane only reads, whatever asks
         if (isNoteeOfANewerVersion(built.text)) return null
+        val open = noteEditorSession.editorStateFlow.value
         if (itemKey == null) {
-            val open = noteEditorSession.editorStateFlow.value
             return if (built.bufferId == open.bufferId && isANoteWithNoBlock(built.text)) PanePlace(built.bufferId, built.text, IntRange.EMPTY) else null
         }
-        return built.starts[itemKey]?.let { PanePlace(built.bufferId, built.text, it.range) }
+        built.starts[itemKey]?.let { return resolvedPlaceForSource(built, it) }
+        if (built.bufferId == open.bufferId) {
+            if (itemKey == lastEndParagraphKey) return placeAtEndOfBuilt(built)
+            val placed = placedParagraph.value?.takeIf { it.item.key == itemKey }
+                ?: lastPlacedParagraph?.takeIf { it.item.key == itemKey }
+            if (placed != null) {
+                val anchor = built.starts[placed.anchorKey] ?: return null
+                return when {
+                    placed.inside -> PanePlace(built.bufferId, built.text, anchor.range, inside = true)
+                    !placed.after -> PanePlace(built.bufferId, built.text, anchor.range, before = true)
+                    else -> resolvedPlaceForSource(built, anchor)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun placeAtEndOfBuilt(built: ItemSourceStarts): PanePlace {
+        if (isANoteWithNoBlock(built.text)) return PanePlace(built.bufferId, built.text, IntRange.EMPTY)
+        val last = parseNoteeBlocks(built.text).lastOrNull { it !is NoteeBlock.Blank }
+            ?: return PanePlace(built.bufferId, built.text, IntRange.EMPTY)
+        return PanePlace(built.bufferId, built.text, last.start until last.end)
+    }
+
+    private fun findBlockExact(blocks: List<NoteeBlock>, start: Int, end: Int): NoteeBlock? =
+        blocks.firstOrNull { it !is NoteeBlock.Blank && it.start == start && it.end == end }
+            ?: blocks.filterIsInstance<NoteeBlock.Container>().firstNotNullOfOrNull { findBlockExact(it.blocks, start, end) }
+
+    private fun resolvedPlaceForSource(built: ItemSourceStarts, source: PaneItemSource): PanePlace? {
+        val blocks = parseNoteeBlocks(built.text)
+        if (findBlockExact(blocks, source.start, source.end) != null) {
+            return PanePlace(built.bufferId, built.text, source.range)
+        }
+        val containerRange = source.group.takeIf { it.isNotEmpty() }?.let { built.starts[it]?.range }
+        val container = containerRange?.let { range ->
+            findBlockExact(blocks, range.first, range.last + 1) as? NoteeBlock.Container
+        }
+        val scopeBlocks = container?.blocks ?: blocks
+        val nonBlanks = scopeBlocks.filter { it !is NoteeBlock.Blank }
+        nonBlanks.lastOrNull { it.start >= source.start && it.end <= source.end }?.let {
+            return PanePlace(built.bufferId, built.text, it.start until it.end)
+        }
+        if (isANoteWithNoBlock(built.text)) return PanePlace(built.bufferId, built.text, IntRange.EMPTY)
+        nonBlanks.lastOrNull { it.end <= source.start }?.let {
+            return PanePlace(built.bufferId, built.text, it.start until it.end)
+        }
+        nonBlanks.firstOrNull { it.start >= source.end }?.let {
+            return PanePlace(built.bufferId, built.text, it.start until it.end, before = true)
+        }
+        container?.let {
+            return PanePlace(built.bufferId, built.text, it.start until it.end, inside = true)
+        }
+        return null
     }
 
     // Where files dropped above this item go, in the text the pane was built from: the start of its
@@ -996,7 +1051,9 @@ class CompositionViewModel(
         viewModelScope.launch {
             val words = kind.words.map { getString(it) }
             val write = kind.toolbarWrite(words) ?: return@launch
-            if (!noteEditorSession.writePaneInsert(place, write) || !focusInPane) return@launch
+            if (!noteEditorSession.writePaneInsert(place, write)) return@launch
+            if (placedParagraph.value?.item?.key == itemKey) placedParagraph.value = null
+            if (!focusInPane) return@launch
             val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
             var at = written.selection.min
             while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
@@ -2417,6 +2474,9 @@ class CompositionViewModel(
     @Volatile
     private var endParagraph: EndParagraph? = null
 
+    @Volatile
+    private var lastEndParagraphKey: String? = null
+
     private var newParagraphs = 0
 
     // Where the pinned paragraph is in this reading of the note: where it was, else where its lines
@@ -2508,6 +2568,7 @@ class CompositionViewModel(
         if (isOpenNoteReadOnlyStateFlow.value) return null
         val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return null
         val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
+        lastEndParagraphKey = key
         val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, PaneCalls())
         return CompositionItem.Text(
             key = key,
@@ -2612,7 +2673,7 @@ class CompositionViewModel(
             )
         }
         val editing = opened.copy(toolbar = toolbar)
-        placedParagraph.value = PlacedParagraph(
+        val created = PlacedParagraph(
             anchorKey = anchorKey,
             after = after,
             inside = inside,
@@ -2626,6 +2687,8 @@ class CompositionViewModel(
                 isNew = true,
             ),
         )
+        lastPlacedParagraph = created
+        placedParagraph.value = created
         return true
     }
 
