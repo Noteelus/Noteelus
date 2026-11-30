@@ -338,6 +338,7 @@ fun RowScope.PaneNoteHeader(
                                     .padding(end = SmallPadding)
                                     .semantics { testTag = "pretty_top_bar_note_switcher" },
                                 size = SmallIconSize,
+                                backgroundPadding = 2.dp,
                                 label = switchNoteLabel,
                                 tooltip = Res.string.pane_header_switch_note,
                                 isSelected = isNotesMenuOpen,

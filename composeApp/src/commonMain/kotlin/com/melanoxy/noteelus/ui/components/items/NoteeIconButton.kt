@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -64,6 +65,8 @@ fun NoteeIconButtonBox(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
+    backgroundPadding: Dp = 0.dp,
+    cornerRadius: Dp = (NoteeIconButtonLook.CornerRadius - backgroundPadding).coerceAtLeast(4.dp),
     label: String? = null, // what a screen reader says
     tooltip: StringResource? = null,
     shortcut: String? = null,
@@ -73,13 +76,11 @@ fun NoteeIconButtonBox(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(NoteeIconButtonLook.CornerRadius)
+    val shape = RoundedCornerShape(cornerRadius)
     NoteeTooltip(labelResourceId = tooltip, shortcut = shortcut) {
         Box(
             modifier = modifier
                 .size(size)
-                .clip(shape)
-                .background(iconButtonBackground(interactionSource))
                 .hoverable(interactionSource)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .focusProperties { this.canFocus = canFocus }
@@ -94,7 +95,10 @@ fun NoteeIconButtonBox(
                         role = Role.Button,
                         onClick = onClick,
                     ) else Modifier
-                ),
+                )
+                .padding(backgroundPadding)
+                .clip(shape)
+                .background(iconButtonBackground(interactionSource)),
             contentAlignment = Alignment.Center,
             content = content,
         )
@@ -112,6 +116,8 @@ fun NoteeIconButton(
     label: String? = tooltip?.let { stringResource(it) },
     shortcut: String? = null,
     size: Dp = 24.dp,
+    backgroundPadding: Dp = 0.dp,
+    cornerRadius: Dp = (NoteeIconButtonLook.CornerRadius - backgroundPadding).coerceAtLeast(4.dp),
     iconSize: Dp = 16.dp,
     tint: Color = Notee.colors.icon.copy(alpha = 0.55f),
     isSelected: Boolean? = null,
@@ -121,6 +127,8 @@ fun NoteeIconButton(
         onClick = onClick,
         modifier = modifier,
         size = size,
+        backgroundPadding = backgroundPadding,
+        cornerRadius = cornerRadius,
         label = label,
         tooltip = tooltip,
         shortcut = shortcut,

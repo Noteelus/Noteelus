@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -15,10 +17,13 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
@@ -108,4 +113,53 @@ class NoteeIconButtonLookTest {
 
     @Test
     fun theButtonAndItsTooltipInTheDarkTheme() = checkTheButtonAndItsTooltip(ThemeMode.Dark, darkNoteeColors(DarkBackground.Graphite))
+
+    @Test
+    fun backgroundPaddingLeavesUnlitMarginAroundHoverShape() {
+        val colors = darkNoteeColors(DarkBackground.Graphite)
+        val scene = TestScene {
+            NoteeTheme(themeMode = ThemeMode.Dark, darkBackground = DarkBackground.Graphite) {
+                Box(Modifier.fillMaxSize().background(colors.headerBg), contentAlignment = Alignment.TopStart) {
+                    NoteeIconButtonBox(
+                        onClick = {},
+                        size = SmallIconSize,
+                        backgroundPadding = 2.dp,
+                        label = label,
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.ChevronDown,
+                            contentDescription = null,
+                            tint = Notee.colors.icon.copy(alpha = 0.55f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            scene.renderFrame()
+            val button = scene.boundsOf(::isButton)!!
+            assertTrue(abs(button.width - 22f) < 0.5f && abs(button.height - 22f) < 0.5f, "a 22 dp button, it is $button")
+
+            scene.hoverAt(button.center.x, button.center.y)
+            scene.renderFrame()
+            scene.clockMillis += 1_000
+            scene.renderFrame()
+            val lit = over(colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.3f), colors.headerBg)
+            val innerCornerX = (button.left + 4f).toInt()
+            val innerCornerY = (button.top + 4f).toInt()
+            waitFor("the inset hover rectangle is lit") {
+                scene.clockMillis += 100
+                near(scene.colorAt(innerCornerX, innerCornerY), lit)
+            }
+
+            // All four outer 2 dp margins around the hover shape stay the unlit header background
+            assertTrue(near(scene.colorAt(button.center.x.toInt(), button.top.toInt()), colors.headerBg), "top margin stays unlit")
+            assertTrue(near(scene.colorAt(button.center.x.toInt(), (button.bottom - 1f).toInt()), colors.headerBg), "bottom margin stays unlit")
+            assertTrue(near(scene.colorAt(button.left.toInt(), button.center.y.toInt()), colors.headerBg), "left margin stays unlit")
+            assertTrue(near(scene.colorAt((button.right - 1f).toInt(), button.center.y.toInt()), colors.headerBg), "right margin stays unlit")
+        } finally {
+            scene.close()
+        }
+    }
 }
