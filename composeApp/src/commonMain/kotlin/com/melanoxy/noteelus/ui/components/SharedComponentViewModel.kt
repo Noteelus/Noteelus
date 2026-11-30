@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.drive.AddCollaboratorOutcome
 import com.melanoxy.noteelus.data.drive.ConnectSharedOutcome
 import com.melanoxy.noteelus.data.drive.SharePublicOutcome
 import com.melanoxy.noteelus.data.drive.SharedDriveService
@@ -23,7 +24,9 @@ import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Link
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LinkPlus
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -179,14 +182,31 @@ import noteelus.composeapp.generated.resources.share_connect_dialog_title
 import noteelus.composeapp.generated.resources.share_connect_invalid
 import noteelus.composeapp.generated.resources.share_connect_not_found_or_private
 import noteelus.composeapp.generated.resources.share_connect_success
+import noteelus.composeapp.generated.resources.share_contrib_copy_action
+import noteelus.composeapp.generated.resources.share_contrib_dialog_hint
+import noteelus.composeapp.generated.resources.share_contrib_dialog_title
+import noteelus.composeapp.generated.resources.share_contrib_requires_drive
+import noteelus.composeapp.generated.resources.share_contrib_return_link_copied
+import noteelus.composeapp.generated.resources.share_drive_add_collaborator_confirm
+import noteelus.composeapp.generated.resources.share_drive_add_collaborator_hint
+import noteelus.composeapp.generated.resources.share_drive_add_collaborator_placeholder
+import noteelus.composeapp.generated.resources.share_drive_add_collaborator_title
+import noteelus.composeapp.generated.resources.share_drive_collaborator_added
+import noteelus.composeapp.generated.resources.share_drive_collaborator_added_generic
+import noteelus.composeapp.generated.resources.share_drive_collaborator_already_added
+import noteelus.composeapp.generated.resources.share_drive_collaborator_wrong_target
+import noteelus.composeapp.generated.resources.share_drive_copy_link
 import noteelus.composeapp.generated.resources.share_drive_encrypted_unsupported
 import noteelus.composeapp.generated.resources.share_drive_failed
 import noteelus.composeapp.generated.resources.share_drive_link_copied
+import noteelus.composeapp.generated.resources.share_drive_mode_updated_ro
+import noteelus.composeapp.generated.resources.share_drive_mode_updated_rw
 import noteelus.composeapp.generated.resources.share_drive_must_reconnect
 import noteelus.composeapp.generated.resources.share_drive_not_signed_in
 import noteelus.composeapp.generated.resources.share_drive_not_synced
 import noteelus.composeapp.generated.resources.share_drive_offline
 import noteelus.composeapp.generated.resources.share_drive_stopped
+import noteelus.composeapp.generated.resources.share_drive_write_link_copied
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.shared_with_me_disconnected
 import noteelus.composeapp.generated.resources.action_item_files
@@ -742,18 +762,21 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
             // ---- PUBLIC GOOGLE DRIVE SHARING ----
 
-            ActionBarAction.ShareNotePublicly -> {
+            is ActionBarAction.ShareNotePublicly -> {
                 val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return
-                sharePublicly(SHARED_KIND_NOTE, noteId)
+                sharePublicly(SHARED_KIND_NOTE, noteId, actionBarAction.accessMode)
             }
             is ActionBarAction.ShareExplorerElementPublicly -> {
                 when (val el = actionBarAction.element) {
-                    is NoteElement -> sharePublicly(SHARED_KIND_NOTE, el.id)
-                    is FolderElement -> sharePublicly(SHARED_KIND_FOLDER, el.id)
-                    is ContainerElement -> sharePublicly(SHARED_KIND_CONTAINER, el.id)
+                    is NoteElement -> sharePublicly(SHARED_KIND_NOTE, el.id, actionBarAction.accessMode)
+                    is FolderElement -> sharePublicly(SHARED_KIND_FOLDER, el.id, actionBarAction.accessMode)
+                    is ContainerElement -> sharePublicly(SHARED_KIND_CONTAINER, el.id, actionBarAction.accessMode)
                 }
             }
+            is ActionBarAction.SetPublicShareMode -> setPublicShareMode(actionBarAction.out, actionBarAction.accessMode)
+            is ActionBarAction.OpenAddCollaboratorDialog -> openAddCollaboratorDialog(actionBarAction.out)
             is ActionBarAction.CopyPublicShareUrl -> copyShareUrlAndNotify(actionBarAction.url)
+            is ActionBarAction.CopyCollaboratorReturnLink -> copyCollaboratorReturnLink(actionBarAction.linkId)
             is ActionBarAction.StopPublicSharing -> stopPublicSharing(actionBarAction.out)
             ActionBarAction.OpenConnectSharedLinkDialog -> openConnectSharedLinkDialog()
             is ActionBarAction.ConnectSharedLink -> connectSharedLink(actionBarAction.rawUrlOrId)
@@ -1870,14 +1893,21 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(message))
     }
 
-    private fun sharePublicly(itemKind: String, itemId: Long) {
+    private fun sharePublicly(itemKind: String, itemId: Long, accessMode: String) {
         val service = sharedDriveService ?: return
         viewModelScope.launch {
             if (itemKind == SHARED_KIND_NOTE && noteEditorSession.editorStateFlow.value.noteId == itemId) {
                 noteEditorSession.flush()
             }
-            when (val outcome = service.shareItemPublicly(itemKind, itemId)) {
-                is SharePublicOutcome.Ok -> copyShareUrlAndNotify(outcome.shareUrl)
+            when (val outcome = service.shareItemPublicly(itemKind, itemId, accessMode)) {
+                is SharePublicOutcome.Ok -> {
+                    val message = if (outcome.accessMode == SHARED_MODE_READ_WRITE) {
+                        Res.string.share_drive_write_link_copied
+                    } else {
+                        Res.string.share_drive_link_copied
+                    }
+                    copyShareUrlAndNotify(outcome.shareUrl, message)
+                }
                 SharePublicOutcome.EncryptedNotSupported -> showSnackbar(Res.string.share_drive_encrypted_unsupported)
                 SharePublicOutcome.NotSignedIn -> showSnackbar(Res.string.share_drive_not_signed_in)
                 SharePublicOutcome.NotSyncedYet -> showSnackbar(Res.string.share_drive_not_synced)
@@ -1888,11 +1918,85 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
-    private fun copyShareUrlAndNotify(url: String) {
+    private fun setPublicShareMode(out: SharedOutEntity, accessMode: String) {
+        val service = sharedDriveService ?: return
+        viewModelScope.launch {
+            when (val outcome = service.setPublicShareMode(out, accessMode)) {
+                is SharePublicOutcome.Ok -> {
+                    val msg = if (outcome.accessMode == SHARED_MODE_READ_WRITE) {
+                        Res.string.share_drive_mode_updated_rw
+                    } else {
+                        Res.string.share_drive_mode_updated_ro
+                    }
+                    noteeManager.triggerNoteeSuccessSnackBar(NativeText.ResourceText(msg))
+                }
+                SharePublicOutcome.NotSignedIn -> showSnackbar(Res.string.share_drive_not_signed_in)
+                SharePublicOutcome.NotSyncedYet -> showSnackbar(Res.string.share_drive_not_synced)
+                SharePublicOutcome.Offline -> showSnackbar(Res.string.share_drive_offline)
+                SharePublicOutcome.MustReconnect -> showSnackbar(Res.string.share_drive_must_reconnect)
+                else -> showSnackbar(Res.string.share_drive_failed)
+            }
+        }
+    }
+
+    private fun openAddCollaboratorDialog(out: SharedOutEntity) {
+        val inputState = MutableStateFlow("")
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.LinkPlus,
+                dialogTitleResourceId = Res.string.share_drive_add_collaborator_title,
+                dialogTextResourceId = Res.string.share_drive_add_collaborator_hint,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.share_drive_add_collaborator_confirm,
+                additionalContent = {
+                    com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = inputState,
+                        labelResourceId = Res.string.share_drive_add_collaborator_placeholder,
+                    )
+                },
+                onConfirmation = { addCollaboratorLink(out, inputState.value) },
+            )
+        )
+    }
+
+    private fun addCollaboratorLink(out: SharedOutEntity, rawUrlOrId: String) {
+        val service = sharedDriveService ?: return
+        viewModelScope.launch {
+            when (val res = service.addCollaboratorLink(out, rawUrlOrId)) {
+                is AddCollaboratorOutcome.Ok -> {
+                    val msg = when {
+                        res.alreadyAdded -> com.melanoxy.noteelus.utils.getString(Res.string.share_drive_collaborator_already_added)
+                        !res.email.isNullOrBlank() -> com.melanoxy.noteelus.utils.getString(Res.string.share_drive_collaborator_added, res.email)
+                        else -> com.melanoxy.noteelus.utils.getString(Res.string.share_drive_collaborator_added_generic)
+                    }
+                    noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+                }
+                AddCollaboratorOutcome.InvalidLink -> showSnackbar(Res.string.share_connect_invalid)
+                AddCollaboratorOutcome.WrongTarget -> showSnackbar(Res.string.share_drive_collaborator_wrong_target)
+                AddCollaboratorOutcome.NotFoundOrPrivate -> showSnackbar(Res.string.share_connect_not_found_or_private)
+                AddCollaboratorOutcome.Offline -> showSnackbar(Res.string.share_drive_offline)
+                is AddCollaboratorOutcome.Failed -> showSnackbar(Res.string.share_drive_failed)
+            }
+        }
+    }
+
+    private fun copyCollaboratorReturnLink(linkId: Long) {
+        val service = sharedDriveService ?: return
+        viewModelScope.launch {
+            val url = service.getOrPublishContributorShareUrl(linkId)
+            if (url == null) {
+                showSnackbar(Res.string.share_contrib_requires_drive)
+            } else {
+                copyShareUrlAndNotify(url, Res.string.share_contrib_return_link_copied)
+            }
+        }
+    }
+
+    private fun copyShareUrlAndNotify(url: String, message: StringResource = Res.string.share_drive_link_copied) {
         viewModelScope.launch {
             try {
                 noteSharer.shareText(subject = "Noteelus", text = url)
-                noteeManager.triggerNoteeSuccessSnackBar(NativeText.ResourceText(Res.string.share_drive_link_copied))
+                noteeManager.triggerNoteeSuccessSnackBar(NativeText.ResourceText(message))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
@@ -1940,6 +2044,14 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                         com.melanoxy.noteelus.utils.getString(Res.string.share_connect_success, res.title)
                     }
                     noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(msg))
+                    if (res.accessMode == SHARED_MODE_READ_WRITE) {
+                        val contribUrl = res.contributorShareUrl
+                        if (contribUrl != null && !res.alreadyConnected) {
+                            showContributorReturnDialog(contribUrl, res.title)
+                        } else if (contribUrl == null) {
+                            showSnackbar(Res.string.share_contrib_requires_drive)
+                        }
+                    }
                 }
                 ConnectSharedOutcome.InvalidLink -> showSnackbar(Res.string.share_connect_invalid)
                 ConnectSharedOutcome.NotFoundOrPrivate -> showSnackbar(Res.string.share_connect_not_found_or_private)
@@ -1947,6 +2059,29 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 is ConnectSharedOutcome.Failed -> showSnackbar(Res.string.share_drive_failed)
             }
         }
+    }
+
+    private fun showContributorReturnDialog(contribUrl: String, title: String) {
+        val urlState = MutableStateFlow(contribUrl)
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.Link,
+                dialogTitleResourceId = Res.string.share_contrib_dialog_title,
+                dialogTextResourceId = Res.string.share_contrib_dialog_hint,
+                dialogTextArgument = title,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.share_contrib_copy_action,
+                additionalContent = {
+                    com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = urlState,
+                        labelResourceId = Res.string.share_drive_copy_link,
+                    )
+                },
+                onConfirmation = {
+                    copyShareUrlAndNotify(contribUrl, Res.string.share_contrib_return_link_copied)
+                },
+            )
+        )
     }
 
     private fun duplicateSharedLinkToSpace(linkId: Long) {

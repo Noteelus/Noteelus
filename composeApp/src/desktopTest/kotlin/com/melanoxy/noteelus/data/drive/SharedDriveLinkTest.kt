@@ -18,6 +18,7 @@ class SharedDriveLinkTest {
         assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQr?usp=sharing"))
         assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/drive/u/1/folders/1AbCdEfGhIjKlMnOpQr"))
         assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("noteelus://share/1AbCdEfGhIjKlMnOpQr"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("noteelus://contrib/1AbCdEfGhIjKlMnOpQr"))
         assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("1AbCdEfGhIjKlMnOpQr"))
     }
 
@@ -66,5 +67,27 @@ class SharedDriveLinkTest {
         assertNull(tryParseShareManifest("""{"v":999,"kind":"note","uuid":"x","title":"t"}"""))
         assertNull(tryParseShareManifest("""{"v":1,"kind":"unknown","uuid":"x","title":"t"}"""))
         assertEquals("https://drive.google.com/file/d/file-123/view?usp=sharing", drivePublicShareUrl("file-123"))
+    }
+
+    @Test
+    fun autoMergeSharedNoteTextHandlesNonOverlappingAndOverlappingEditsWithoutMarkers() {
+        val base = "Ligne 1\nLigne 2\nLigne 3\nLigne 4"
+        // Fast-forward when only one side changed
+        assertEquals("Ligne 1 mod\nLigne 2\nLigne 3\nLigne 4", autoMergeSharedNoteText(base, base, "Ligne 1 mod\nLigne 2\nLigne 3\nLigne 4", 10L, 20L))
+        assertEquals("Ligne 1\nLigne 2\nLigne 3\nLigne 4 mod", autoMergeSharedNoteText(base, "Ligne 1\nLigne 2\nLigne 3\nLigne 4 mod", base, 20L, 10L))
+
+        // Non-overlapping concurrent edits combine transparently with zero conflict markers
+        val mineTop = "Ligne 1 (Alice)\nLigne 2\nLigne 3\nLigne 4"
+        val theirsBottom = "Ligne 1\nLigne 2\nLigne 3\nLigne 4 (Bob)"
+        assertEquals(
+            "Ligne 1 (Alice)\nLigne 2\nLigne 3\nLigne 4 (Bob)",
+            autoMergeSharedNoteText(base, mineTop, theirsBottom, mineUpdatedAt = 100L, theirsUpdatedAt = 200L),
+        )
+
+        // Overlapping edits on the same line resolve silently via latest timestamp (no conflict markers!)
+        val overlapMine = "Ligne 1\nLigne 2 Alice\nLigne 3\nLigne 4"
+        val overlapTheirs = "Ligne 1\nLigne 2 Bob\nLigne 3\nLigne 4"
+        assertEquals(overlapTheirs, autoMergeSharedNoteText(base, overlapMine, overlapTheirs, mineUpdatedAt = 100L, theirsUpdatedAt = 200L))
+        assertEquals(overlapMine, autoMergeSharedNoteText(base, overlapMine, overlapTheirs, mineUpdatedAt = 300L, theirsUpdatedAt = 200L))
     }
 }

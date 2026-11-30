@@ -161,3 +161,14 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
         )
     }
 }
+
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `sharedOut` ADD COLUMN `accessMode` TEXT NOT NULL DEFAULT 'read_only'")
+        connection.execSQL("ALTER TABLE `sharedOut` ADD COLUMN `collaboratorManifestIdsCsv` TEXT NOT NULL DEFAULT ''")
+        connection.execSQL("ALTER TABLE `sharedLink` ADD COLUMN `accessMode` TEXT NOT NULL DEFAULT 'read_only'")
+        connection.execSQL("ALTER TABLE `sharedLink` ADD COLUMN `contributorManifestFileId` TEXT")
+        connection.execSQL("ALTER TABLE `sharedRemoteItem` ADD COLUMN `baseContentMd5` TEXT NOT NULL DEFAULT ''")
+        connection.execSQL("ALTER TABLE `sharedRemoteItem` ADD COLUMN `baseContent` TEXT NOT NULL DEFAULT ''")
+    }
+}

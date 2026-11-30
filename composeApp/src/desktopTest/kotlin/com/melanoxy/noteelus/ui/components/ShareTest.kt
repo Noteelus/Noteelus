@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.share_connect_dialog_title
@@ -260,7 +261,7 @@ class ShareTest {
             syncApp.waitForEditorText("Contenu public")
 
             syncApp.ui {
-                syncApp.sharedComponentViewModel.onActionClick(ActionBarAction.ShareNotePublicly)
+                syncApp.sharedComponentViewModel.onActionClick(ActionBarAction.ShareNotePublicly())
             }
             syncApp.waitUntil("public share url copied") {
                 syncApp.noteSharer.shared.any { "https://drive.google.com/file/d/" in it.text }
@@ -292,6 +293,20 @@ class ShareTest {
             }
             serviceRef.stopPublicSharing(com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE, note.id)
             assertEquals(false, fakeDrive.isPubliclyReadable(manifestId))
+
+            // Both read-only and collaborative read/write share actions work cleanly from UI
+            syncApp.ui {
+                syncApp.sharedComponentViewModel.onActionClick(
+                    ActionBarAction.ShareNotePublicly(com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE)
+                )
+            }
+            syncApp.waitUntil("collaborative out share persisted") {
+                runBlocking {
+                    serviceRef.sharedOutFlow.firstOrNull()?.any {
+                        it.accessMode == com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
+                    } == true
+                }
+            }
         } finally {
             syncApp.close()
         }
