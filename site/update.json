@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.73",
+  "version": "1.0.74",
   "publishedAt": "2026-11-30",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.73",
-  "summary": "Cleaner Google Drive first-launch sync for new installations and more reliable batch conflict resolution on mobile.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.74",
+  "summary": "Cleaner Pretty View header and quick note deletion from the note switcher dropdown.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.73-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.73/Noteelus-1.0.73-mac-apple-silicon.pkg",
-      "size": 120810205,
-      "sha256": "f05207708a06a69ad69320bee752178613e338a1a5192a2113e7b2a28c857cba"
+      "name": "Noteelus-1.0.74-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.74/Noteelus-1.0.74-mac-apple-silicon.pkg",
+      "size": 120810007,
+      "sha256": "d28f7655b35f28a398161dc86634592eecb28f93dbfc7d70d6fdec57e202dd12"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.73-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.73/Noteelus-1.0.73-mac-intel.pkg",
-      "size": 122813508,
-      "sha256": "b0bcffe01b80da76353c5bcbbc7e265dc12d8eaea52d151bc67d82b67098b963"
+      "name": "Noteelus-1.0.74-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.74/Noteelus-1.0.74-mac-intel.pkg",
+      "size": 122824459,
+      "sha256": "810cc9f9df55da44de89b99fcaeb2262cdd6d897592619f2e9d8bd9a65e510dd"
     },
     "windows": {
-      "name": "Noteelus-1.0.73-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.73/Noteelus-1.0.73-windows.exe",
-      "size": 88016261,
-      "sha256": "4adaa127ecb62a5c5037bfa02704951205febd90427018f95c48456f11bf8ca3"
+      "name": "Noteelus-1.0.74-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.74/Noteelus-1.0.74-windows.exe",
+      "size": 88034380,
+      "sha256": "0739a44d23ec971abbcbf506b72b2d42479400ba2100c76fda896cf38ba7fd7e"
     },
     "android": {
-      "name": "Noteelus-1.0.73-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.73/Noteelus-1.0.73-android.apk",
+      "name": "Noteelus-1.0.74-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.74/Noteelus-1.0.74-android.apk",
       "size": 13882519,
-      "sha256": "5ecca386270bbaab70e241353dc9c7b0bd4dcfbfb37a7839b896c6028754e35b"
+      "sha256": "0221006104c5c98de34c0917d1680b4e52427990fd8d5d27dcc8fb6f19ec566d"
     }
   }
 }
