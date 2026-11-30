@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.78] - 2026-11-30
+
+Easier widget deletion in Pretty View via context menus, keyboard shortcuts, and widget settings panels.
+
+### Improved
+- **Widget deletion in Pretty View**: Right-click any widget (Map, Graph, Variable, Note link, API, Details, Table, or Error) to delete it with single-step undo, click non-text widgets to delete them with Backspace/Delete without interrupting text fields, and delete Graphs or Maps directly from their settings panels.
+
 ## [1.0.77] - 2026-11-30
 
 Interactive video seek, volume, and mute controls, strict aspect-ratio preservation, and unlocked encrypted video previews.
