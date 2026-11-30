@@ -2,6 +2,16 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.77] - 2026-11-30
+
+Interactive video seek, volume, and mute controls, strict aspect-ratio preservation, and unlocked encrypted video previews.
+
+### Improved
+- **Video playback controls**: Added a seek bar to scrub within videos, a volume slider, and a click-to-mute sound icon (with remembered volume across videos) in both inline note cards and the full-screen viewer.
+- **Strict aspect-ratio preservation**: Videos now preserve their exact proportions across desktop and Android without stretching or deformation, including portrait videos and encrypted videos before a poster loads.
+- **Unlocked encrypted video previews**: Decrypted containers now show video preview thumbnails immediately in notes, the large viewer, and the Files Gallery while keeping locked containers sealed.
+- **Note switcher header hover**: Inset the note switcher hover background cleanly inside the Pretty View pane header.
+
 ## [1.0.76] - 2026-11-30
 
 Silent background updates with one-click restart on macOS and Windows, plus a direct website download option on Android.
