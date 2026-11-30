@@ -18,11 +18,6 @@ const val SPACE_ID_ALIAS_FK = "spaceId"
 // so two devices migrating or running demo notes independently map to one Space on Drive.
 const val DEFAULT_SPACE_UUID = "00000000-0000-4000-8000-000000000001"
 
-// Internal sentinel Space holding items connected via « Partagés avec moi ».
-// Filtered out of SpaceDao user-facing listings and personal Drive sync queries.
-const val SHARED_WITH_ME_SPACE_UUID = "00000000-0000-4000-8000-000000000002"
-const val SHARED_WITH_ME_ACCOUNT_SENTINEL = "__shared_with_me__"
-
 // Top level of the hierarchy above containers and root folders (docs/design/spaces.md).
 // accentColor == null inherits Réglages > Apparence > Couleur d'accent.
 // driveAccountEmail == null inherits the main Google Drive account from Réglages > Google Drive.

@@ -13,21 +13,10 @@ import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedEditor
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScrollbar
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
-import com.melanoxy.noteelus.ui.theme.Notee
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.shared_with_me_read_only_banner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,9 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
@@ -111,7 +98,6 @@ fun EditorScreen(
     val toolbarItemList by editorUiState.toolbarItemList.collectAsStateWithLifecycle()
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
-    val isReadOnly by editorUiState.isReadOnlyStateFlow.collectAsStateWithLifecycle()
     val linkField by editorUiState.linkFieldStateFlow.collectAsState()
     val results = editorResults?.collectAsState()?.value
     val names = fileNames?.collectAsState()?.value.orEmpty()
@@ -156,32 +142,6 @@ fun EditorScreen(
             )
         }
 
-        // ---- READ-ONLY SHARED BANNER ----
-
-        if (isReadOnly) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = MediumPadding, vertical = SmallPadding)
-                    .clip(RoundedCornerShape(CornerShapeInSize))
-                    .background(Notee.colors.insetBg)
-                    .padding(horizontal = DefaultPadding, vertical = SmallPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SmallPadding),
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.World,
-                    contentDescription = null,
-                    tint = Notee.colors.textMuted,
-                    modifier = Modifier.size(13.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.shared_with_me_read_only_banner),
-                    style = NoteeStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textMuted),
-                )
-            }
-        }
-
         // ---- EDITOR ----
 
         val suggestions = rememberEditorSuggestions(
@@ -222,7 +182,6 @@ fun EditorScreen(
             namesOf = editorUiState.suggestionNamesOf,
             onStep = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
             scrollbarModifier = Modifier.leadsTheScrollbar(scrollSync, SyncSide.Editor),
-            readOnly = isReadOnly,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----
@@ -247,7 +206,7 @@ fun EditorScreen(
         // ---- TOOLBAR FOR EDITOR ----
         // The buttons work on the note's selection and the user goes on typing after them: the
         // note keeps the focus, and a phone keeps its keyboard as it was
-        if (!isReadOnly && !keyboardLeavesNoRoom()) ResponsiveToolbar(
+        if (!keyboardLeavesNoRoom()) ResponsiveToolbar(
             // On a desktop the bar floats in the editor's card, rounded as the window's corners are: a
             // square slab stuck out of them. A phone keeps it edge to edge over its bottom bar
             modifier = if (platformIsDesktop()) {

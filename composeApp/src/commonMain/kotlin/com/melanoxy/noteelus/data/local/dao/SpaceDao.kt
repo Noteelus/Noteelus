@@ -9,8 +9,6 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABL
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
-import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -32,48 +30,23 @@ interface SpaceDao {
     suspend fun insertLast(space: SpaceEntity): Long =
         insert(space.copy(position = nextPosition()))
 
-    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE deletedAt IS NULL AND uuid != '$SHARED_WITH_ME_SPACE_UUID' ORDER BY position, id")
+    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE deletedAt IS NULL ORDER BY position, id")
     fun getAllSpacesFlow(): Flow<List<SpaceEntity>>
 
-    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE deletedAt IS NULL AND uuid != '$SHARED_WITH_ME_SPACE_UUID' ORDER BY position, id")
+    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE deletedAt IS NULL ORDER BY position, id")
     suspend fun liveSpaces(): List<SpaceEntity>
 
-    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' ORDER BY position, id")
+    @Query("SELECT * FROM $SPACE_TABLE_NAME ORDER BY position, id")
     suspend fun allSpaces(): List<SpaceEntity>
 
-    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL AND uuid != '$SHARED_WITH_ME_SPACE_UUID'")
+    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     fun getSpaceById(id: Long): Flow<SpaceEntity?>
 
-    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL AND uuid != '$SHARED_WITH_ME_SPACE_UUID'")
+    @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     suspend fun spaceById(id: Long): SpaceEntity?
 
     @Query("SELECT * FROM $SPACE_TABLE_NAME WHERE uuid = :uuid")
     suspend fun spaceByUuid(uuid: String): SpaceEntity?
-
-    // Ensures the internal sentinel Space used to materialize « Partagés avec moi » items exists.
-    @Transaction
-    suspend fun ensureSharedWithMeSpace(nowMillis: Long): SpaceEntity {
-        val existing = spaceByUuid(SHARED_WITH_ME_SPACE_UUID)
-        if (existing != null) {
-            if (existing.deletedAt != null) restoreSpaceRow(existing.id, nowMillis)
-            return spaceByUuid(SHARED_WITH_ME_SPACE_UUID) ?: existing
-        }
-        val id = insert(
-            SpaceEntity(
-                name = "Shared",
-                driveAccountEmail = SHARED_WITH_ME_ACCOUNT_SENTINEL,
-                position = Int.MAX_VALUE,
-                uuid = SHARED_WITH_ME_SPACE_UUID,
-            )
-        )
-        return spaceByUuid(SHARED_WITH_ME_SPACE_UUID) ?: SpaceEntity(
-            id = id,
-            name = "Shared",
-            driveAccountEmail = SHARED_WITH_ME_ACCOUNT_SENTINEL,
-            position = Int.MAX_VALUE,
-            uuid = SHARED_WITH_ME_SPACE_UUID,
-        )
-    }
 
     // Ensures a default Space exists when a fresh DB has none, attaching any unparented rows to it.
     @Transaction

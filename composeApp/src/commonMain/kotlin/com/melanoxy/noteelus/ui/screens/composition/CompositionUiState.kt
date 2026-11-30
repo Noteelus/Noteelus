@@ -92,7 +92,6 @@ data class CompositionUiState(
     val onUndoPane: () -> Unit = {},
     val onRedoPane: () -> Unit = {},
     val onPaneScrolledVisibleRange: (bufferId: Long, visibleRange: IntRange) -> Unit = { _, _ -> },
-    val isReadOnlySharedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
 )
 
 // An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet

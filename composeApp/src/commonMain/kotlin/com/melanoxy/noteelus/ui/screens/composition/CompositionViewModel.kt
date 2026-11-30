@@ -416,8 +416,6 @@ class CompositionViewModel(
     // Brings the files of a note from Drive; none where Drive is not in the graph
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
-    private val sharedDriveService: com.melanoxy.noteelus.data.drive.SharedDriveService? = getKoin().getOrNull()
-    private val readOnlySharedNoteIds = sharedDriveService?.readOnlyNoteIdsFlow ?: MutableStateFlow(emptySet())
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // The file chips, the sound players and the video players of the pane
@@ -762,7 +760,6 @@ class CompositionViewModel(
             // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
             // maybe: its files are where its new side keeps them, the old copies deleted
             .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { state, _ -> state }
-            .combine(readOnlySharedNoteIds) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -839,21 +836,10 @@ class CompositionViewModel(
         paneBuiltText = { sourceStarts.text },
         onInsertBlock = ::insertAfterItem,
         isOneBlock = ::isOneBlock,
-        canMoveBlocksStateFlow = combine(
-            noteEditorSession.editorStateFlow,
-            readOnlySharedNoteIds,
-        ) { editorState, readOnlyIds ->
-            !isNoteeOfANewerVersion(editorState.textFieldValue.text) &&
-                (editorState.noteId == null || editorState.noteId !in readOnlyIds)
-        }.distinctUntilChanged()
+        canMoveBlocksStateFlow = noteEditorSession.editorStateFlow
+            .map { !isNoteeOfANewerVersion(it.textFieldValue.text) }
+            .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
-        isReadOnlySharedStateFlow = combine(
-            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
-            readOnlySharedNoteIds,
-        ) { noteId, readOnlyIds ->
-            noteId != null && noteId in readOnlyIds
-        }.distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false),
         newParagraphAtTheEnd = ::newParagraphAtTheEnd,
         onContainerLock = { listener -> vault?.onLock(beforeTheKeyGoes = true) { listener() } ?: {} },
         placedParagraphStateFlow = placedParagraph.asStateFlow(),
@@ -1175,8 +1161,8 @@ class CompositionViewModel(
             tablesOf(blocks).indexOfFirst { text.substring(it.start, it.end) == pin.text }.takeIf { it >= 0 }
                 ?: pin.key.substringAfterLast(':').toIntOrNull()
         }
-        // A note of a newer version of Notee, or shared in read-only mode, is read-only in the pane
-        val isTooNew = isNoteeOfANewerVersion(text) || (openNoteId != null && openNoteId in readOnlySharedNoteIds.value)
+        // A note of a newer version of Notee is read-only in the pane
+        val isTooNew = isNoteeOfANewerVersion(text)
         // The paragraph that has the focus keeps its key, and the lines it holds, blank lines between
         // two paragraphs typed in it included, stay its own until it loses the focus
         val pinnedText = pinnedParagraph?.takeIf { it.key.startsWith("$bufferId:") }
