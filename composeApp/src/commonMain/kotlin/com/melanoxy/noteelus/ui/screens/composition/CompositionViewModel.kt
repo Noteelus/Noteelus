@@ -307,6 +307,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_container_never_closed
@@ -551,6 +552,15 @@ class CompositionViewModel(
     private val noteHeaderController: PaneNoteHeaderController by lazy {
         getKoin().getOrNull() ?: PaneNoteHeaderController(noteRepository, userPreferencesRepository, noteeManager, viewModelScope)
     }
+
+    private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
+
+    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> = combine(
+        noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+        sharedDriveService?.readOnlyNoteIdsFlow ?: kotlinx.coroutines.flow.flowOf(emptySet()),
+    ) { noteId, ids ->
+        noteId != null && noteId in ids
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     // The :::details sections opened or closed in the pane, each by the note it is in and its rank
     // among the sections of that note. Kept on this device only, never written into the note
@@ -836,9 +846,12 @@ class CompositionViewModel(
         paneBuiltText = { sourceStarts.text },
         onInsertBlock = ::insertAfterItem,
         isOneBlock = ::isOneBlock,
-        canMoveBlocksStateFlow = noteEditorSession.editorStateFlow
-            .map { !isNoteeOfANewerVersion(it.textFieldValue.text) }
-            .distinctUntilChanged()
+        canMoveBlocksStateFlow = combine(
+            noteEditorSession.editorStateFlow,
+            isOpenNoteReadOnlyStateFlow,
+        ) { state, isReadOnly ->
+            !isReadOnly && !isNoteeOfANewerVersion(state.textFieldValue.text)
+        }.distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
         newParagraphAtTheEnd = ::newParagraphAtTheEnd,
         onContainerLock = { listener -> vault?.onLock(beforeTheKeyGoes = true) { listener() } ?: {} },
@@ -862,7 +875,27 @@ class CompositionViewModel(
         onUndoPane = { noteEditorSession.undo(noteEditorSession.editorStateFlow.value.bufferId) },
         onRedoPane = { noteEditorSession.redo(noteEditorSession.editorStateFlow.value.bufferId) },
         onPaneScrolledVisibleRange = noteEditorSession::clearPaneEditIfOutside,
+        isReadOnlyStateFlow = isOpenNoteReadOnlyStateFlow,
+        onCopyReadOnlyToSpace = ::copyOpenReadOnlyNoteToSpace,
+        onSyncReadOnly = ::syncOpenReadOnlyNote,
     )
+
+    private fun copyOpenReadOnlyNoteToSpace() {
+        val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return
+        val service = sharedDriveService ?: return
+        viewModelScope.launch {
+            if (service.duplicateSharedNoteLocally(noteId) == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
+                noteeManager.triggerNoteeSuccessSnackBar(
+                    com.melanoxy.noteelus.utils.NativeText.ResourceText(Res.string.shared_with_me_copied_to_space)
+                )
+            }
+        }
+    }
+
+    private fun syncOpenReadOnlyNote() {
+        val service = sharedDriveService ?: return
+        viewModelScope.launch { service.syncAllSharedLinks() }
+    }
 
 
     // « Modifier dans l'éditeur »: the editor's cursor goes to the start of the item's text, and the
@@ -1036,6 +1069,7 @@ class CompositionViewModel(
         isRawNotee: Boolean,
         focusRequest: NoteeFocusRequest?,
     ): Boolean {
+        if (isOpenNoteReadOnlyStateFlow.value) return false
         val currentState = noteEditorSession.editorStateFlow.value
         val bufferId = currentState.bufferId
         val shown = endParagraph?.takeIf { it.bufferId == bufferId }?.shown
@@ -2471,6 +2505,7 @@ class CompositionViewModel(
 
     // An empty paragraph below the last block, on a key of its own that it keeps once written
     private fun newParagraphAtTheEnd(onLeave: () -> Unit): CompositionItem.Text? {
+        if (isOpenNoteReadOnlyStateFlow.value) return null
         val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return null
         val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
         val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, PaneCalls())

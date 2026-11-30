@@ -283,17 +283,28 @@ internal fun ActionBarDrawerContent(
 
         // ---- ACTION ITEMS IN A GRID ----
 
+        val shareMenuEntries: @Composable () -> List<com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry> = {
+            val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
+            val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
+            val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
+            com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries(
+                isDriveConnected = isDriveConnected,
+                canShareCurrentNote = canSharePublicly,
+                currentNoteOutShare = currentOutShare,
+                onAction = actionBarUiState.onActionClick,
+            )
+        }
         if (adaptToSoftKeyboard) {
             // The only field of the drawer is the explorer's search: while its keyboard is up, the
             // actions fold so that the results have the room
             AnimatedVisibility(visible = LocalIsSoftKeyboardOpen.current != true) {
                 Column {
-                    ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
+                    ActionPanel(actionStateItems = actionBarUiState.actionStateItems, shareMenuEntries = shareMenuEntries)
                     Spacer(modifier = Modifier.height(MediumPadding))
                 }
             }
         } else {
-            ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
+            ActionPanel(actionStateItems = actionBarUiState.actionStateItems, shareMenuEntries = shareMenuEntries)
             Spacer(modifier = Modifier.height(MediumPadding))
         }
 

@@ -184,6 +184,7 @@ fun TextFieldWithLineCount(
     onStep: (((TextFieldValue) -> TextFieldValue) -> Unit)? = null,
     // Optional modifier appended to the editor's vertical scrollbar (e.g. ScrollSync)
     scrollbarModifier: Modifier = Modifier,
+    readOnly: Boolean = false,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -601,6 +602,7 @@ fun TextFieldWithLineCount(
                     CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp, mapHelp) { { tableHelp.contextMenuEntries() + mapHelp.contextMenuEntries() } }) {
                     EditorTableMenuKeepsTheSystemAway(tableHelp) {
                     BasicTextField(
+                        readOnly = readOnly,
                         modifier = Modifier
                             .focusRequester(fieldFocusRequester)
                             .focusRequester(focusRequester)

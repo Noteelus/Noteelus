@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -75,6 +76,20 @@ sealed class ActionBarAction {
     // withItsCaret: a note opens with the cursor where the user left it, see NoteEditorSession.openNote
     data class SelectExplorerItem(val explorerElement: ExplorerElement, val withItsCaret: Boolean = false) : ActionBarAction()
     data class ExplorerHighlightChanged(val explorerElement: ExplorerElement?) : ActionBarAction()
+
+    // Public Google Drive sharing (read-only manifest links, drive.file + unauthenticated download)
+    object ShareNotePublicly : ActionBarAction()
+    data class ShareExplorerElementPublicly(val element: ExplorerElement) : ActionBarAction()
+    data class CopyPublicShareUrl(val url: String) : ActionBarAction()
+    data class StopPublicSharing(val out: SharedOutEntity) : ActionBarAction()
+    object OpenConnectSharedLinkDialog : ActionBarAction()
+    data class ConnectSharedLink(val rawUrlOrId: String) : ActionBarAction()
+    object SyncAllSharedLinks : ActionBarAction()
+    data class SyncSharedLink(val linkId: Long) : ActionBarAction()
+    data class DuplicateSharedItemToSpace(val linkId: Long) : ActionBarAction()
+    data class DuplicateSharedNoteToSpace(val noteId: Long) : ActionBarAction()
+    data class DisconnectSharedLink(val linkId: Long) : ActionBarAction()
+    data class OpenSharedNote(val noteId: Long) : ActionBarAction()
 }
 
 enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption }

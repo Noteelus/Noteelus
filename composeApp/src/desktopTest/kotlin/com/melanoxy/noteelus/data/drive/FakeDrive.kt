@@ -50,6 +50,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         // Any metadata Drive was sent beyond what the fake keeps (a description, `properties`…), so
         // that a scan of what Drive holds sees it too
         var otherMetadata: String = "",
+        val permissions: MutableList<DrivePermission> = mutableListOf(),
     )
 
     private val keptMetadata = setOf("name", "parents", "mimeType", "appProperties", "trashed")
@@ -149,7 +150,8 @@ class FakeDrive(private val idPrefix: String = "file") {
         beforeAnswer?.invoke(request.method.value, request.url.encodedPath)
         // The files go three at a time: Drive answers one request at a time here
         val (answer, extra, bytes) = synchronized(this@FakeDrive) { reply(request) }
-        val headers = headersOf(HttpHeaders.ContentType to listOf("application/json"), *extra.map { (name, value) -> name to listOf(value) }.toTypedArray())
+        val contentType = mediaContentType ?: "application/json"
+        val headers = headersOf(HttpHeaders.ContentType to listOf(contentType), *extra.map { (name, value) -> name to listOf(value) }.toTypedArray())
         val status = HttpStatusCode.fromValue(answer.first)
         return if (bytes != null) respond(bytes, status, headers) else respond(answer.second, status, headers)
     }
@@ -168,8 +170,13 @@ class FakeDrive(private val idPrefix: String = "file") {
         location = null
         range = null
         mediaBytes = null
+        mediaContentType = null
         val answer = when {
             scripted.isNotEmpty() -> scripted.removeFirst()
+            request.method == HttpMethod.Get &&
+                ((request.url.host == "drive.google.com" && request.url.encodedPath == "/uc") ||
+                    (request.url.host == "drive.usercontent.google.com" && request.url.encodedPath == "/download")) ->
+                answerPublicDownload(request)
             token !in validTokens -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
             else -> answer(request)
         }
@@ -187,6 +194,68 @@ class FakeDrive(private val idPrefix: String = "file") {
 
     // The bytes of the answer, for a file sent as bytes
     private var mediaBytes: ByteArray? = null
+    private var mediaContentType: String? = null
+
+    private fun effectivePermissions(file: File): List<DrivePermission> {
+        val perms = mutableListOf<DrivePermission>()
+        perms += file.permissions
+        file.parents.forEach { parentId ->
+            files[parentId]?.let { parent -> perms += effectivePermissions(parent) }
+        }
+        return perms
+    }
+
+    fun addRawFile(name: String, bytes: ByteArray, content: String = ""): File {
+        val id = "$idPrefix-${nextId++}"
+        val ts = now()
+        return File(
+            id = id,
+            name = name,
+            isFolder = false,
+            parents = mutableListOf(),
+            content = content,
+            bytes = bytes,
+            modifiedTime = ts,
+            createdTime = ts,
+            appProperties = mutableMapOf(),
+        ).also { files[id] = it }
+    }
+
+    fun grantAnyoneReader(fileId: String) {
+        val file = files[fileId] ?: return
+        if (file.permissions.none { it.type == "anyone" }) {
+            file.permissions += DrivePermission(id = "anyone", type = "anyone", role = "reader")
+        }
+    }
+
+    fun isPubliclyReadable(fileId: String): Boolean =
+        files[fileId]?.let { isPubliclyReadable(it) } == true
+
+    private fun isPubliclyReadable(file: File): Boolean =
+        !isTrashed(file) && effectivePermissions(file).any { it.type == "anyone" }
+
+    var simulateVirusScanPageForBytes = false
+
+    private fun answerPublicDownload(request: HttpRequestData): Pair<Int, String> {
+        val id = request.url.parameters["id"]
+        val file = id?.let { files[it] }
+        if (file == null || !isPubliclyReadable(file)) {
+            location = "https://accounts.google.com/ServiceLogin"
+            return 302 to ""
+        }
+        if (simulateVirusScanPageForBytes && file.bytes != null && request.url.host == "drive.google.com") {
+            mediaContentType = "text/html"
+            return 200 to """<html><form action="https://drive.usercontent.google.com/download"><input name="uuid" value="scan-uuid-1"></form></html>"""
+        }
+        val bytes = file.bytes
+        if (bytes != null) {
+            mediaBytes = bytes
+            mediaContentType = "application/octet-stream"
+            return 200 to ""
+        }
+        mediaContentType = "text/plain"
+        return 200 to file.content
+    }
 
     private fun answer(request: HttpRequestData): Pair<Int, String> {
         val path = request.url.encodedPath
@@ -194,6 +263,45 @@ class FakeDrive(private val idPrefix: String = "file") {
         if (path == "/drive/v3/about") {
             val limit = quotaLimitBytes?.let { ""","limit":"$it"""" }.orEmpty()
             return 200 to """{"user":{"emailAddress":"$accountEmail"},"storageQuota":{"usage":"$quotaUsageBytes"$limit}}"""
+        }
+        val permMatch = Regex("^/drive/v3/files/([^/]+)/permissions(?:/([^/]+))?$").find(path)
+        if (permMatch != null) {
+            val fileId = permMatch.groupValues[1]
+            val permId = permMatch.groupValues[2].takeIf { it.isNotEmpty() }
+            val file = files[fileId] ?: return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
+            return when (request.method) {
+                HttpMethod.Get -> {
+                    val permsJson = buildJsonObject {
+                        put("permissions", buildJsonArray {
+                            file.permissions.forEach { p ->
+                                add(buildJsonObject {
+                                    put("id", p.id)
+                                    put("type", p.type)
+                                    put("role", p.role)
+                                })
+                            }
+                        })
+                    }
+                    200 to permsJson.toString()
+                }
+                HttpMethod.Post -> {
+                    val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    val type = body["type"]?.jsonPrimitive?.content ?: "anyone"
+                    val role = body["role"]?.jsonPrimitive?.content ?: "reader"
+                    val perm = DrivePermission(id = "perm-${nextId++}", type = type, role = role)
+                    file.permissions += perm
+                    200 to buildJsonObject {
+                        put("id", perm.id)
+                        put("type", perm.type)
+                        put("role", perm.role)
+                    }.toString()
+                }
+                HttpMethod.Delete -> {
+                    val removed = permId != null && file.permissions.removeAll { it.id == permId }
+                    if (!removed) 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}""" else 204 to ""
+                }
+                else -> 400 to ""
+            }
         }
         val upload = path.startsWith("/upload/")
         val id = path.substringAfter("/files", "").removePrefix("/").takeIf { it.isNotEmpty() }

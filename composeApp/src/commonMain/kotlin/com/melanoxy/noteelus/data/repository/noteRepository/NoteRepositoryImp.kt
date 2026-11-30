@@ -232,7 +232,10 @@ class NoteRepositoryImp(
         val targetSpaceId = spaceOfNote(noteId)
         val currentSpaceId = activeSpaceIdMutableStateFlow.value
         if (targetSpaceId != null && targetSpaceId != currentSpaceId) {
-            selectSpace(targetSpaceId, reopenLastNote = false)
+            val targetSpace = spaceDao?.spaceById(targetSpaceId)
+            if (targetSpace != null) {
+                selectSpace(targetSpaceId, reopenLastNote = false)
+            }
         }
         noteEditorSession.openNote(noteId, withItsCaret = withItsCaret, byLink = byLink)
     }

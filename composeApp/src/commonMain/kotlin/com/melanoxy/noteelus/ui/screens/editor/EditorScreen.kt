@@ -99,6 +99,7 @@ fun EditorScreen(
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
     val linkField by editorUiState.linkFieldStateFlow.collectAsState()
+    val isReadOnly by editorUiState.isReadOnlyStateFlow.collectAsStateWithLifecycle()
     val results = editorResults?.collectAsState()?.value
     val names = fileNames?.collectAsState()?.value.orEmpty()
 
@@ -142,6 +143,13 @@ fun EditorScreen(
             )
         }
 
+        if (isReadOnly) {
+            com.melanoxy.noteelus.ui.components.items.drive.SharedNoteReadOnlyBanner(
+                onCopyToSpace = editorUiState.onCopyReadOnlyToSpace,
+                onSync = editorUiState.onSyncReadOnly,
+            )
+        }
+
         // ---- EDITOR ----
 
         val suggestions = rememberEditorSuggestions(
@@ -182,11 +190,12 @@ fun EditorScreen(
             namesOf = editorUiState.suggestionNamesOf,
             onStep = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
             scrollbarModifier = Modifier.leadsTheScrollbar(scrollSync, SyncSide.Editor),
+            readOnly = isReadOnly,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----
 
-        if (suggestions != null && suggestions.asChips) EditorSuggestionChips(suggestions)
+        if (!isReadOnly && suggestions != null && suggestions.asChips) EditorSuggestionChips(suggestions)
 
         // ---- HINT ABOUT THE LINES OF THE CURSOR ----
 
@@ -206,7 +215,7 @@ fun EditorScreen(
         // ---- TOOLBAR FOR EDITOR ----
         // The buttons work on the note's selection and the user goes on typing after them: the
         // note keeps the focus, and a phone keeps its keyboard as it was
-        if (!keyboardLeavesNoRoom()) ResponsiveToolbar(
+        if (!isReadOnly && !keyboardLeavesNoRoom()) ResponsiveToolbar(
             // On a desktop the bar floats in the editor's card, rounded as the window's corners are: a
             // square slab stuck out of them. A phone keeps it edge to edge over its bottom bar
             modifier = if (platformIsDesktop()) {

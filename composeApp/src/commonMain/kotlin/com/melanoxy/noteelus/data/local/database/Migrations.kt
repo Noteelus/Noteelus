@@ -119,3 +119,45 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
         connection.execSQL("ALTER TABLE `driveDeleteForGood_new` RENAME TO `driveDeleteForGood`")
     }
 }
+
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sharedOut` (" +
+                "`accountKey` TEXT NOT NULL, " +
+                "`itemKind` TEXT NOT NULL, " +
+                "`itemUuid` TEXT NOT NULL, " +
+                "`driveFileId` TEXT NOT NULL, " +
+                "`manifestFileId` TEXT NOT NULL, " +
+                "`shareUrl` TEXT NOT NULL, " +
+                "`sharedAttachmentIdsCsv` TEXT NOT NULL, " +
+                "`sharedAtMillis` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`accountKey`, `itemKind`, `itemUuid`))"
+        )
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sharedLink` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`manifestFileId` TEXT NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`ownerEmail` TEXT, " +
+                "`localContainerId` INTEGER, " +
+                "`localFolderId` INTEGER, " +
+                "`localNoteId` INTEGER, " +
+                "`lastSyncedAtMillis` INTEGER, " +
+                "`lastError` TEXT)"
+        )
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sharedLink_manifestFileId` ON `sharedLink` (`manifestFileId`)")
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sharedRemoteItem` (" +
+                "`sharedLinkId` INTEGER NOT NULL, " +
+                "`remoteKey` TEXT NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`localId` INTEGER NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`revision` TEXT NOT NULL, " +
+                "`updatedAtMillis` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sharedLinkId`, `remoteKey`))"
+        )
+    }
+}

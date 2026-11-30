@@ -7,6 +7,8 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.share_connect_dialog_title
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
@@ -185,5 +187,113 @@ class ShareTest {
 
         waitForSnackbar("La note n'a pas pu être partagée")
         assertEquals(emptyList(), uncaught.toList())
+    }
+
+    @Test
+    fun connectSharedLinkDialogOpensEvenWithoutGoogleDriveSignIn() = runBlocking {
+        app.close()
+        val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
+        val unauthenticatedAuth = com.melanoxy.noteelus.data.drive.UnavailableDriveAuth()
+        val driveApp = EditorTestApp(
+            driveAuth = unauthenticatedAuth,
+            sharedDriveServiceFactory = { db, repo, scope ->
+                com.melanoxy.noteelus.data.drive.SharedDriveService(
+                    auth = unauthenticatedAuth,
+                    drive = com.melanoxy.noteelus.data.drive.DriveClient(
+                        com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
+                        unauthenticatedAuth,
+                    ),
+                    database = db,
+                    noteRepository = repo,
+                    scope = scope,
+                )
+            },
+        )
+        try {
+            driveApp.ui {
+                driveApp.sharedComponentViewModel.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog)
+            }
+            driveApp.waitUntil("connect dialog opens") { driveApp.noteeManager.dialogs.isNotEmpty() }
+            val dialog = driveApp.noteeManager.dialogs.last()
+            assertEquals(Res.string.share_connect_dialog_title, dialog.dialogTitleResourceId)
+        } finally {
+            driveApp.close()
+        }
+    }
+
+    @Test
+    fun publicDriveSharePublishesAndCopiesUrlAndRefusesEncryptedItems() = runBlocking {
+        app.close()
+        val fakeDrive = com.melanoxy.noteelus.data.drive.FakeDrive()
+        val authorAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth()
+        val client = com.melanoxy.noteelus.data.drive.DriveClient(
+            com.melanoxy.noteelus.data.drive.driveHttpClient(fakeDrive.engine()),
+            authorAuth,
+        )
+        lateinit var serviceRef: com.melanoxy.noteelus.data.drive.SharedDriveService
+        val syncApp = EditorTestApp(
+            withVault = true,
+            driveAuth = authorAuth,
+            sharedDriveServiceFactory = { db, repo, scope ->
+                com.melanoxy.noteelus.data.drive.SharedDriveService(
+                    auth = authorAuth,
+                    drive = client,
+                    database = db,
+                    noteRepository = repo,
+                    scope = scope,
+                ).also { serviceRef = it }
+            },
+        )
+        try {
+            val (folder, notes) = syncApp.folder("Partage", "Ma note" to "Contenu public")
+            val note = notes.single()
+            // Sync note first to Drive using DriveSyncEngine so Drive sync row exists
+            val syncService = com.melanoxy.noteelus.data.drive.DriveSyncService(
+                auth = authorAuth,
+                drive = client,
+                dao = syncApp.database.driveDao(),
+                session = syncApp.noteRepository.noteEditorSession,
+                scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default),
+            )
+            syncService.syncNow()
+            syncApp.ui { syncApp.clickNote(folder, note) }
+            syncApp.waitForEditorText("Contenu public")
+
+            syncApp.ui {
+                syncApp.sharedComponentViewModel.onActionClick(ActionBarAction.ShareNotePublicly)
+            }
+            syncApp.waitUntil("public share url copied") {
+                syncApp.noteSharer.shared.any { "https://drive.google.com/file/d/" in it.text }
+            }
+            val sharedUrl = syncApp.noteSharer.shared.last().text
+            val manifestId = com.melanoxy.noteelus.data.drive.parseDriveFileId(sharedUrl)!!
+            assertEquals(true, fakeDrive.isPubliclyReadable(manifestId))
+
+            // Encrypted container is refused
+            val sealedContainer = com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity(
+                name = "Chiffré",
+                isEncrypted = true,
+            )
+            val encryptedContainerId = syncApp.database.containerDao().insertLast(sealedContainer)
+            val persisted = sealedContainer.copy(id = encryptedContainerId)
+            val encElement = com.melanoxy.noteelus.ui.components.fileTree.ContainerElement(
+                id = encryptedContainerId,
+                name = persisted.name,
+                children = emptyList(),
+                containerEntity = persisted,
+            )
+            syncApp.ui {
+                syncApp.sharedComponentViewModel.onActionClick(ActionBarAction.ShareExplorerElementPublicly(encElement))
+            }
+            syncApp.waitUntil("encrypted refusal snackbar") {
+                syncApp.noteeManager.snackbars.any {
+                    it.toTextString() == "Les éléments chiffrés ne peuvent pas être partagés publiquement."
+                }
+            }
+            serviceRef.stopPublicSharing(com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE, note.id)
+            assertEquals(false, fakeDrive.isPubliclyReadable(manifestId))
+        } finally {
+            syncApp.close()
+        }
     }
 }

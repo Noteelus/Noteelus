@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.MIGRATION_10_11
+import com.melanoxy.noteelus.data.local.database.MIGRATION_11_12
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -82,7 +83,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -101,6 +102,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().driveDao() }
     single { get<NoteeDatabase>().containerDao() }
     single { get<NoteeDatabase>().sealedDao() }
+    single { get<NoteeDatabase>().sharedDriveDao() }
 }
 
 val viewModelModule = module {
@@ -192,6 +194,20 @@ val repositoryModule = module {
             isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true },
             storage = get(),
             vault = get(),
+            onAfterSync = { koinScope.getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() },
+        )
+    }
+    single {
+        val koinScope = this
+        com.melanoxy.noteelus.data.drive.SharedDriveService(
+            auth = get(),
+            drive = get(),
+            database = get(),
+            noteRepository = get(),
+            scope = get(),
+            storage = get(),
+            isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true },
+            driveSync = { koinScope.getOrNull<DriveSync>() },
         )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }

@@ -913,6 +913,29 @@ fun ExplorerContent(
                 )
             }
         }
+
+        val sharedWithMeTree by actionBarUiState.sharedWithMeTreeStateFlow.collectAsState()
+        val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
+        val isSyncingShared by actionBarUiState.isSyncingSharedStateFlow.collectAsState()
+        val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
+        if (!isPicking) {
+            com.melanoxy.noteelus.ui.components.items.drive.SharedWithMeSection(
+                tree = sharedWithMeTree,
+                isDriveConnected = isDriveConnected,
+                isSyncing = isSyncingShared,
+                openNoteId = openNoteId,
+                onOpenNote = { noteId ->
+                    actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(noteId))
+                },
+                onSyncAll = { actionBarUiState.onActionClick(ActionBarAction.SyncAllSharedLinks) },
+                onSyncLink = { linkId -> actionBarUiState.onActionClick(ActionBarAction.SyncSharedLink(linkId)) },
+                onOpenConnectDialog = { actionBarUiState.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog) },
+                onCopyShareUrl = { url -> actionBarUiState.onActionClick(ActionBarAction.CopyPublicShareUrl(url)) },
+                onDuplicateLinkToSpace = { linkId -> actionBarUiState.onActionClick(ActionBarAction.DuplicateSharedItemToSpace(linkId)) },
+                onDuplicateNoteToSpace = { noteId -> actionBarUiState.onActionClick(ActionBarAction.DuplicateSharedNoteToSpace(noteId)) },
+                onDisconnectLink = { linkId -> actionBarUiState.onActionClick(ActionBarAction.DisconnectSharedLink(linkId)) },
+            )
+        }
     }
 
 }
@@ -1064,6 +1087,8 @@ fun BonsaiContent(
 
     val clipboard by actionBarUiState.explorerClipboardStateFlow.collectAsState()
     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
+    val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
+    val sharedOutMap by actionBarUiState.sharedOutMapStateFlow.collectAsState()
     val onAction = actionBarUiState.onActionClick
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
@@ -1289,6 +1314,8 @@ fun BonsaiContent(
                             spaces = spaces,
                             activeSpaceId = activeSpaceId,
                             defaultAccent = defaultAccent,
+                            isDriveConnected = isDriveConnected,
+                            sharedOutMap = sharedOutMap,
                         )
                     },
                     at = shown.offset,

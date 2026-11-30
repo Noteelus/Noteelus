@@ -137,8 +137,14 @@ class PaneNoteHeaderController(
         }
     }
 
+    fun canRenameCurrentNote(): Boolean {
+        val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return false
+        return noteId !in noteEditorSession.readOnlyNoteIds()
+    }
+
     fun renameCurrentNote(newTitle: String) {
         val noteId = noteEditorSession.openNoteId ?: return
+        if (noteId in noteEditorSession.readOnlyNoteIds()) return
         val trimmed = newTitle.trim()
         if (trimmed.isEmpty()) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
@@ -262,9 +268,11 @@ fun RowScope.PaneNoteHeader(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     onDoubleClick = {
-                                        isNotesMenuOpen = false
-                                        draft = TextFieldValue(title, TextRange(0, title.length))
-                                        setEditing(true)
+                                        if (controller.canRenameCurrentNote()) {
+                                            isNotesMenuOpen = false
+                                            draft = TextFieldValue(title, TextRange(0, title.length))
+                                            setEditing(true)
+                                        }
                                     },
                                     onClick = {},
                                 )

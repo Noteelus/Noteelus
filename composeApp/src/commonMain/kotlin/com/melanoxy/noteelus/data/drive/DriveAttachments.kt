@@ -31,7 +31,7 @@ private const val FILES_AT_ONCE = 3
 // The names the app gives the files it keeps (storageFileName): a random uuid and a plain
 // extension. Nothing else of the data folder, as its crash log or its key files, is ever sent or
 // written by a note that names it
-private val STORED_NAME = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(\\.[A-Za-z0-9]{1,16})?")
+internal val STORED_NAME = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(\\.[A-Za-z0-9]{1,16})?")
 
 // Where a file a note uses and this device lacks stands with Drive. A file in no state is not
 // looked for on Drive, as without an account: the pane says it is not on this device
@@ -364,7 +364,7 @@ internal fun oldestCopies(files: List<DriveFile>): Map<String, DriveFile> = file
     .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
 
 // What Drive is told a file is, so that its site shows it; any other is plain bytes
-private fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+internal fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
     "jpg", "jpeg" -> "image/jpeg"
     "png" -> "image/png"
     "gif" -> "image/gif"

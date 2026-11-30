@@ -161,6 +161,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -233,6 +234,18 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val fileStorageManager: FileStorageManager by inject()
     private val documentFileRepository : DocumentFileRepository by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
+    private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
+
+    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> = combine(
+        noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+        sharedDriveService?.readOnlyNoteIdsFlow ?: kotlinx.coroutines.flow.flowOf(emptySet()),
+    ) { noteId, ids ->
+        noteId != null && noteId in ids
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = false,
+    )
 
     // ---- PRIVATE MEMBERS ----
 
@@ -666,6 +679,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         onDropFiles = ::dropFiles,
         onPasteFiles = ::pasteFromClipboard,
         onSyncCursorFromPaneEdit = noteEditorSession::syncEditorCursorToPaneEdit,
+        isReadOnlyStateFlow = isOpenNoteReadOnlyStateFlow,
+        onCopyReadOnlyToSpace = ::copyOpenReadOnlyNoteToSpace,
+        onSyncReadOnly = ::syncOpenReadOnlyNote,
         ).also { uiState ->
             noteEditorSession.searchBarEditorUiState = uiState.searchBarEditorUiState
             viewModelScope.launch {
@@ -779,7 +795,24 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // and the app is not locked. A drag of files anywhere else is refused before it lands
     fun acceptsFiles(): Boolean {
         val open = editorStateFlow.value
-        return !isLocked() && open.noteId != null && !isNoteeOfANewerVersion(open.textFieldValue.text)
+        return !isLocked() && !isOpenNoteReadOnlyStateFlow.value && open.noteId != null && !isNoteeOfANewerVersion(open.textFieldValue.text)
+    }
+
+    private fun copyOpenReadOnlyNoteToSpace() {
+        val noteId = noteEditorSession.editorStateFlow.value.noteId ?: return
+        val service = sharedDriveService ?: return
+        viewModelScope.launch {
+            if (service.duplicateSharedNoteLocally(noteId) == com.melanoxy.noteelus.data.local.domain.model.PasteOutcome.Pasted) {
+                noteeManager.triggerNoteeSuccessSnackBar(
+                    com.melanoxy.noteelus.utils.NativeText.ResourceText(Res.string.shared_with_me_copied_to_space)
+                )
+            }
+        }
+    }
+
+    private fun syncOpenReadOnlyNote() {
+        val service = sharedDriveService ?: return
+        viewModelScope.launch { service.syncAllSharedLinks() }
     }
 
     // Files dragged from the Finder or the Explorer and dropped on the editor or the pane: a block
@@ -1206,6 +1239,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         bufferId: Long,
         editorTextFieldValue: TextFieldValue,
     ) {
+        if (isOpenNoteReadOnlyStateFlow.value) return
         noteEditorSession.clearPaneEdit()
         noteEditorSession.edit(bufferId, EditKind.EditorKeys) { editorTextFieldValue }
         followAMatchTheUserSelects(bufferId)
