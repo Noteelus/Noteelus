@@ -229,6 +229,25 @@ internal class PaneNoteSelection {
 
     fun syncWithBuild(built: PaneBuiltText?) {
         val current = active ?: return
+        val blockKey = current.singleBlockKey
+        if (blockKey != null && isSelectionBoxFocused && built != null && built.bufferId == current.bufferId) {
+            if (built.text == current.noteText) return
+            val range = built.itemRangeOf(blockKey)
+            if (range != null) {
+                val start = range.first.coerceIn(0, built.text.length)
+                val end = (range.last + 1).coerceIn(start, built.text.length)
+                if (start < end) {
+                    active = current.copy(
+                        noteText = built.text,
+                        anchor = PaneSelectionPoint(start),
+                        end = PaneSelectionPoint(end),
+                    )
+                    return
+                }
+            }
+            active = null
+            return
+        }
         if (built == null || built.bufferId != current.bufferId || built.text != current.noteText) {
             active = null
         }

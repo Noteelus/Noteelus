@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.79] - 2026-11-30
+
+Reliable keyboard and panel deletion for Graphs and Maps on macOS Desktop.
+
+### Fixed
+- **Graph & Map keyboard deletion on Desktop**: Focus the Graph settings popup immediately upon mount so `Backspace`/`Delete` deletes the graph cleanly, keep clicked Map blocks selected even when a slight pointer wobble persists `view=` to the fence, and prevent toggling boolean variable switches from selecting the variable for deletion.
+
 ## [1.0.78] - 2026-11-30
 
 Easier widget deletion in Pretty View via context menus, keyboard shortcuts, and widget settings panels.
