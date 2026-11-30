@@ -31,11 +31,16 @@ import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_video_full_window
+import noteelus.composeapp.generated.resources.composition_video_mute
+import noteelus.composeapp.generated.resources.composition_video_seek
+import noteelus.composeapp.generated.resources.composition_video_unmute
+import noteelus.composeapp.generated.resources.composition_video_volume
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,6 +87,9 @@ class VideoPaneTest {
 
     private fun withDescription(text: String): (SemanticsNode) -> Boolean =
         { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(text) == true }
+
+    private fun withVisibleDescription(text: String): (SemanticsNode) -> Boolean =
+        { node -> withDescription(text)(node) && !node.boundsInRoot.isEmpty }
 
     // The card of the note's only video, drawn on white in a pane of that width, once its first
     // picture shows
@@ -178,6 +186,161 @@ class VideoPaneTest {
             waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
             // The pane still draws: what failed did not stop it
             assertNotNull(boxOf(frameOnce(scene) { boxOf(it, PLAYING) != null }, PLAYING), "its pictures show")
+        }
+    }
+
+    @Test
+    fun portraitVideoWithoutPosterRespectsItsRatioOncePlayed(): Unit = runBlocking {
+        app.videoPlayer.posterFails = true
+        app.videoPlayer.size = 1080 to 1920
+        onTheDevice("portrait.mp4")
+        openNote("![Debout](portrait.mp4){w=25%}")
+        val state = attachmentOf("portrait.mp4")
+        TestScene {
+            NoteeTheme {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    Column(Modifier.width(800.dp)) { NoteeAttachment(uiState = state) }
+                }
+            }
+        }.use { scene ->
+            app.settle()
+            app.ui { state.onPlayOrPause(state.files.single()) }
+            waitUntil("portrait plays") { app.videoPlayer.playing == listOf("$storage/portrait.mp4") }
+            val frame = frameOnce(scene) { box ->
+                val rect = boxOf(box, PLAYING) ?: return@frameOnce false
+                rect.bottom - rect.top > rect.right - rect.left
+            }
+            val rect = assertNotNull(boxOf(frame, PLAYING))
+            // 25% of 800 is 200 wide; 1080x1920 portrait at 200 wide is ~356 tall
+            assertNear(Box(0, 0, 200, 356), rect, slack = 6)
+        }
+    }
+
+    // ---- SEEK, VOLUME & MUTE ----
+
+    @Test
+    fun seekSliderNavigatesWhilePlayingPausedAndUnstarted(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            frameOnce(screen) { boxOf(it, FIRST) != null }
+            val seekLabel = getString(Res.string.composition_video_seek)
+            waitUntil("seek slider shown") { screen.boundsOf(withDescription(seekLabel)) != null }
+
+            // Seeking an unstarted video loads it, seeks, and plays from there
+            screen.setProgress(withDescription(seekLabel), 0.4f)
+            waitUntil("video loads and seeks to 40% (30s)") {
+                val loaded = app.videoPlayer.loaded.singleOrNull()
+                loaded != null && loaded.isPlaying && loaded.positionMillis == (loaded.durationMillis * 0.4f).roundToLong()
+            }
+            waitUntil("timestamp shows 0:30 / 1:15") {
+                screen.boundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "0:30 / 1:15" } == true } != null
+            }
+
+            // Pause, then seek to 80% (1:00) while paused
+            screen.clickOn(withDescription(getString(Res.string.composition_audio_pause)))
+            waitUntil("paused") { app.videoPlayer.playing.isEmpty() }
+            screen.setProgress(withDescription(seekLabel), 0.8f)
+            waitUntil("seeked while paused to 1:00") {
+                app.videoPlayer.loaded.single().positionMillis == 60_000L &&
+                    screen.boundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "1:00 / 1:15" } == true } != null
+            }
+            assertTrue(app.videoPlayer.playing.isEmpty(), "remains paused after seeking while paused")
+        }
+    }
+
+    @Test
+    fun volumeSliderAndMuteButtonControlAudioAndCarryAcrossVideos(): Unit = runBlocking {
+        onTheDevice("v.mp4", "w.mp4")
+        openNote("![v](v.mp4)\n![w](w.mp4)")
+        val v = attachmentOf("v.mp4")
+        attachmentOf("w.mp4")
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val volumeLabel = getString(Res.string.composition_video_volume)
+            val muteLabel = getString(Res.string.composition_video_mute)
+            val unmuteLabel = getString(Res.string.composition_video_unmute)
+
+            app.ui { v.onPlayOrPause(v.files.single()) }
+            waitUntil("v plays") { app.videoPlayer.loaded.size == 1 && app.videoPlayer.playing.size == 1 }
+            val firstVideo = app.videoPlayer.loaded[0]
+
+            // Lower volume to 0.35
+            waitUntil("volume slider laid out") { screen.boundsOf(withVisibleDescription(volumeLabel)) != null }
+            screen.setProgress(withVisibleDescription(volumeLabel), 0.35f)
+            waitUntil("volume updated") { abs(firstVideo.volume - 0.35f) < 0.01f && !firstVideo.isMuted }
+
+            // Click mute icon -> mutes and shows unmute label
+            waitUntil("mute button laid out") { screen.boundsOf(withVisibleDescription(muteLabel)) != null }
+            screen.clickOn(withVisibleDescription(muteLabel))
+            waitUntil("muted") { firstVideo.isMuted && screen.boundsOf(withVisibleDescription(unmuteLabel)) != null }
+
+            // Click unmute icon -> restores previous 0.35 volume
+            screen.clickOn(withVisibleDescription(unmuteLabel))
+            waitUntil("unmuted with restored volume") {
+                !firstVideo.isMuted && abs(firstVideo.volume - 0.35f) < 0.01f && screen.boundsOf(withVisibleDescription(muteLabel)) != null
+            }
+
+            // Dragging volume to 0 mutes
+            screen.setProgress(withVisibleDescription(volumeLabel), 0f)
+            waitUntil("volume 0 mutes") { firstVideo.isMuted && screen.boundsOf(withVisibleDescription(unmuteLabel)) != null }
+
+            // Dragging volume back above 0 unmutes
+            screen.setProgress(withVisibleDescription(volumeLabel), 0.6f)
+            waitUntil("volume > 0 unmutes") {
+                !firstVideo.isMuted && abs(firstVideo.volume - 0.6f) < 0.01f && screen.boundsOf(withVisibleDescription(muteLabel)) != null
+            }
+
+            // Mute again and verify next video inherits muted state
+            screen.clickOn(withVisibleDescription(muteLabel))
+            waitUntil("muted again") { firstVideo.isMuted }
+            val w = attachmentOf("w.mp4")
+            app.ui { w.onPlayOrPause(w.files.single()) }
+            waitUntil("second video loaded and inherits mute + volume") {
+                app.videoPlayer.loaded.size == 2 && app.videoPlayer.loaded[1].isMuted && abs(app.videoPlayer.loaded[1].volume - 0.6f) < 0.01f
+            }
+        }
+    }
+
+    @Test
+    fun largeViewVideoBarSupportsSeekAndMute(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val poster = assertNotNull(boxOf(frameOnce(screen) { boxOf(it, FIRST) != null }, FIRST))
+            // Long press off the central play mark opens the large view
+            screen.longPressAt(poster.left + 20f, poster.top + 20f)
+            val largeLabel = getString(Res.string.composition_large_view)
+            waitUntil("large view open") { screen.boundsOf(withDescription(largeLabel)) != null }
+
+            val seekLabel = getString(Res.string.composition_video_seek)
+            val muteLabel = getString(Res.string.composition_video_mute)
+            val unmuteLabel = getString(Res.string.composition_video_unmute)
+
+            // Large view is the popup semantics owner (last in allBoundsOf)
+            waitUntil("large view seek bar shown") { screen.allBoundsOf(withDescription(seekLabel)).size >= 2 }
+            val largeSeekBounds = screen.allBoundsOf(withDescription(seekLabel)).last()
+            screen.clickAt(largeSeekBounds.left + largeSeekBounds.width * 0.2f, largeSeekBounds.center.y)
+            waitUntil("large view seeked") {
+                val loaded = app.videoPlayer.loaded.singleOrNull()
+                loaded != null && loaded.positionMillis in 10_000L..20_000L
+            }
+            // Mute button in large view
+            val largeMuteCenter = screen.allBoundsOf(withDescription(muteLabel)).last().center
+            screen.clickAt(largeMuteCenter.x, largeMuteCenter.y)
+            waitUntil("muted from large view") {
+                app.videoPlayer.loaded.single().isMuted && screen.allBoundsOf(withDescription(unmuteLabel)).size >= 2
+            }
         }
     }
 

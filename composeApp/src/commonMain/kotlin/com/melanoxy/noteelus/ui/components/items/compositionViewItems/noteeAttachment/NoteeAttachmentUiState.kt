@@ -23,10 +23,14 @@ data class NoteeAttachmentUiState(
     // The one sound of the pane that plays or is paused: a player shows its time only when it is its
     // own file. Kept out of the items, so that the note is not read again at every tick
     val playback: StateFlow<NoteePlayback?> = noPlayback,
+    val audio: StateFlow<NoteeAudioState> = defaultAudio,
     // False for a sound or a video the app cannot decode: its play button opens it in the system's player
     val playsItself: Boolean = true,
     val onOpen: (NoteeAttachedFile) -> Unit = {},
     val onPlayOrPause: (NoteeAttachedFile) -> Unit = {},
+    val onSeek: (NoteeAttachedFile, Long) -> Unit = { _, _ -> },
+    val onVolumeChange: (Float) -> Unit = {},
+    val onToggleMute: () -> Unit = {},
     // A video's first picture, at most so many pixels wide, null when the device gives none
     val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
     // Stops what plays and shows the video full window, in the system's player
@@ -65,6 +69,15 @@ private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableSta
 data class NoteeGalleryPlace(val bufferId: Long, val spansIn: (note: String) -> List<IntRange>?)
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
+
+private val defaultAudio: StateFlow<NoteeAudioState> = MutableStateFlow(NoteeAudioState())
+
+data class NoteeAudioState(
+    val volume: Float = 1f,
+    val isMuted: Boolean = false,
+) {
+    val effectiveVolume: Float get() = if (isMuted) 0f else volume
+}
 
 // One file of a note
 data class NoteeAttachedFile(

@@ -224,6 +224,10 @@
     <string name="composition_audio_loading">Loading the sound</string>
     <string name="composition_audio_plays_outside">Plays in the system's player</string>
     <string name="composition_video_full_window">Full window, in the system's player</string>
+    <string name="composition_video_seek">Seek video</string>
+    <string name="composition_video_volume">Volume</string>
+    <string name="composition_video_mute">Mute</string>
+    <string name="composition_video_unmute">Unmute</string>
     <string name="composition_picture_open_large">Open large</string>
     <string name="composition_large_view">Large view</string>
     <string name="composition_large_close">Close</string>

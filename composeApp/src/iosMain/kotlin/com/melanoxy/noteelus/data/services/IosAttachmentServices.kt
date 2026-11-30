@@ -62,6 +62,9 @@ class AvSoundPlayer : SoundPlayer {
 
 // An AVAudioPlayer that has played to its end is back at the beginning
 private class AvSound(private val player: AVAudioPlayer) : Sound {
+    private var volume = 1f
+    private var isMuted = false
+
     override val durationMillis get() = (player.duration * 1000).toLong()
     override val positionMillis get() = (player.currentTime * 1000).toLong()
     override val isPlaying get() = player.playing
@@ -69,5 +72,21 @@ private class AvSound(private val player: AVAudioPlayer) : Sound {
         player.play()
     }
     override fun pause() = player.pause()
+
+    override fun seekTo(positionMillis: Long) {
+        val target = positionMillis.coerceIn(0L, durationMillis.coerceAtLeast(0L))
+        player.currentTime = target / 1000.0
+    }
+
+    override fun setVolume(volume: Float) {
+        this.volume = volume.coerceIn(0f, 1f)
+        player.volume = if (isMuted) 0f else this.volume
+    }
+
+    override fun setMuted(muted: Boolean) {
+        this.isMuted = muted
+        player.volume = if (isMuted) 0f else this.volume
+    }
+
     override fun release() = player.stop()
 }

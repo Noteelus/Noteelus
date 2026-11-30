@@ -445,11 +445,15 @@ class CompositionViewModel(
         item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
+                audio = attachments.audio,
                 // Only a sound or a video asks its player, so that a picture or a chip never needs one
                 playsItself = item.uiState.kind != NoteeAttachmentKind.Audio && item.uiState.kind != NoteeAttachmentKind.Video ||
                     item.uiState.files.all { attachments.playsItself(it.name) },
                 onOpen = attachments::open,
                 onPlayOrPause = attachments::playOrPause,
+                onSeek = attachments::seek,
+                onVolumeChange = attachments::setVolume,
+                onToggleMute = attachments::toggleMute,
                 posterOf = attachments::posterOf,
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },

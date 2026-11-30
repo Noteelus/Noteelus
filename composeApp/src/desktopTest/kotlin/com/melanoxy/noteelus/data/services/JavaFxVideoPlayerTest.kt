@@ -231,6 +231,59 @@ class JavaFxVideoPlayerTest {
         }
     }
 
+    @Test
+    fun seekVolumeAndMuteWorkOnRealJavaFxVideo() = runBlocking {
+        val playing = player.load(video.path)
+        try {
+            assertEquals(64 to 36, playing.width to playing.height)
+            playing.setVolume(0.4f)
+            playing.setMuted(true)
+            playing.seekTo(500L)
+            assertEquals(500L, playing.positionMillis)
+            playing.play()
+            withTimeoutOrNull(3_000) { while (!playing.isPlaying) delay(20) }
+            assertTrue(playing.isPlaying)
+            playing.setMuted(false)
+            playing.pause()
+            assertFalse(playing.isPlaying)
+        } finally {
+            playing.release()
+        }
+    }
+
+    @Test
+    fun portraitVideoRenderedInWideBoxPreservesItsRatioWithoutDeforming() = runBlocking {
+        val portrait = copied("portrait.mp4")
+        val playing = player.load(portrait.path)
+        try {
+            assertEquals(36 to 64, playing.width to playing.height)
+            TestScene(400, 220) {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    playing.Picture(Modifier.size(320.dp, 180.dp))
+                }
+            }.use { scene ->
+                playing.play()
+                var frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+                withTimeoutOrNull(10_000) {
+                    while (!isDark(frame.getRGB(160, 10))) {
+                        delay(50)
+                        frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+                    }
+                }
+                // Portrait 36x64 fitted into 320x180 has width = 180 * 36 / 64 = ~101 px, centered at x=160 -> [109..211]
+                // Left/right margins inside the 320px box must remain white (no stretching)
+                assertTrue(isDark(frame.getRGB(160, 10)), "top center is black bar of portrait video")
+                assertTrue(isWhite(frame.getRGB(20, 90)), "left of fitted portrait video stays white, not stretched")
+                assertTrue(isWhite(frame.getRGB(300, 90)), "right of fitted portrait video stays white, not stretched")
+            }
+        } finally {
+            playing.release()
+        }
+    }
+
+    private fun isDark(argb: Int) = (argb shr 16 and 0xFF) < 60 && (argb shr 8 and 0xFF) < 60 && (argb and 0xFF) < 60
+    private fun isWhite(argb: Int) = (argb shr 16 and 0xFF) > 220 && (argb shr 8 and 0xFF) > 220 && (argb and 0xFF) > 220
+
     private fun isBlue(argb: Int): Boolean {
         val red = argb shr 16 and 0xFF
         val green = argb shr 8 and 0xFF

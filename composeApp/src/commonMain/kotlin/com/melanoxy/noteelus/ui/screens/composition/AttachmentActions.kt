@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAudioState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,10 @@ internal class AttachmentActions(
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
     val playback: StateFlow<NoteePlayback?> = playbackFlow
+
+    private val audioFlow = MutableStateFlow(NoteeAudioState())
+    val audio: StateFlow<NoteeAudioState> = audioFlow
+    private var lastNonZeroVolume = 1f
 
     private var sound: Sound? = null
     private var ticker: Job? = null
@@ -93,6 +98,39 @@ internal class AttachmentActions(
         scope.launch { if (isOnTheDevice(file.path)) openOutside(file.path) }
     }
 
+    fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        if (clamped > 0f) {
+            lastNonZeroVolume = clamped
+            audioFlow.value = NoteeAudioState(volume = clamped, isMuted = false)
+        } else {
+            audioFlow.value = NoteeAudioState(volume = lastNonZeroVolume, isMuted = true)
+        }
+        sound?.let(::applyAudio)
+    }
+
+    fun toggleMute() {
+        val currentAudio = audioFlow.value
+        if (currentAudio.isMuted || currentAudio.volume <= 0f) {
+            audioFlow.value = NoteeAudioState(volume = lastNonZeroVolume.coerceIn(0.05f, 1f), isMuted = false)
+        } else {
+            audioFlow.value = currentAudio.copy(isMuted = true)
+        }
+        sound?.let(::applyAudio)
+    }
+
+    fun seek(file: NoteeAttachedFile, positionMillis: Long) {
+        val current = sound
+        val played = playbackFlow.value?.takeIf { it.path == file.path }
+        if (current != null && played != null) {
+            val target = positionMillis.coerceIn(0L, current.durationMillis.coerceAtLeast(0L))
+            current.seekTo(target)
+            playbackFlow.value = played.copy(positionMillis = target)
+            return
+        }
+        loadAndPlay(file, seekToMillis = positionMillis)
+    }
+
     fun playOrPause(file: NoteeAttachedFile) {
         val current = sound
         val played = playbackFlow.value?.takeIf { it.path == file.path }
@@ -102,6 +140,10 @@ internal class AttachmentActions(
             follow(file.path, current)
             return
         }
+        loadAndPlay(file)
+    }
+
+    private fun loadAndPlay(file: NoteeAttachedFile, seekToMillis: Long? = null) {
         stop()
         val mine = request
         scope.launch {
@@ -128,9 +170,19 @@ internal class AttachmentActions(
             }
             if (mine != request) return@launch loaded.release()
             sound = loaded
+            applyAudio(loaded)
+            if (seekToMillis != null) {
+                loaded.seekTo(seekToMillis.coerceIn(0L, loaded.durationMillis.coerceAtLeast(0L)))
+            }
             loaded.play()
             follow(file.path, loaded)
         }
+    }
+
+    private fun applyAudio(target: Sound) {
+        val state = audioFlow.value
+        target.setVolume(state.volume)
+        target.setMuted(state.isMuted)
     }
 
     // When its note is left, or the pane goes away
