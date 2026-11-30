@@ -1,11 +1,18 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -56,8 +63,10 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -75,6 +84,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
+import noteelus.composeapp.generated.resources.explorer_tool_delete
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.snackbar_field_empty
@@ -152,11 +166,32 @@ class PaneNoteHeaderController(
             noteRepository.renameNote(noteId, trimmed)
         }
     }
+
+    fun canDeleteNote(noteId: Long): Boolean = noteId !in noteEditorSession.readOnlyNoteIds()
+
+    fun confirmDeleteNote(noteId: Long, title: String) {
+        if (!canDeleteNote(noteId)) return
+        noteeManager.triggerNoteeDialogBox(
+            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.Trash,
+                dialogTitleResourceId = Res.string.dialog_box_title_delete_note,
+                dialogTextResourceId = Res.string.dialog_box_text_delete_note,
+                dialogTextArgument = title,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                isConfirmDestructive = true,
+                onConfirmation = {
+                    noteRepository.deleteNote(noteId)
+                },
+            )
+        )
+    }
 }
 
 /**
- * Renders the current note's title (with double-click inline rename) and a vertical chevron
- * button on its right that opens a dropdown listing all available sibling notes.
+ * Renders the current note's title (with double-click inline rename) and a hover-revealed
+ * vertical chevron button on its right that opens a dropdown listing all available sibling notes
+ * (each revealing a hover trash button to delete that note).
  */
 @Composable
 fun RowScope.PaneNoteHeader(
@@ -168,6 +203,8 @@ fun RowScope.PaneNoteHeader(
     val currentNoteId by controller.currentNoteIdStateFlow.collectAsState()
     val notes by controller.notesInCurrentPlaceStateFlow.collectAsState()
     val canNavigateNotes by controller.canNavigateNotesStateFlow.collectAsState()
+    val headerHoverSource = remember { MutableInteractionSource() }
+    val isHeaderHovered by headerHoverSource.collectIsHoveredAsState()
 
     var isEditingTitle by remember { mutableStateOf(false) }
     var isNotesMenuOpen by remember { mutableStateOf(false) }
@@ -192,7 +229,7 @@ fun RowScope.PaneNoteHeader(
     }
 
     Row(
-        modifier = Modifier.weight(1f).fillMaxHeight(),
+        modifier = Modifier.weight(1f).fillMaxHeight().hoverable(headerHoverSource),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingContent()
@@ -248,6 +285,7 @@ fun RowScope.PaneNoteHeader(
                         },
                 )
             } else {
+                val showSwitcher = canNavigateNotes && (isHeaderHovered || isNotesMenuOpen)
                 Box(modifier = Modifier.weight(1f, fill = false).padding(start = MediumPadding)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -277,7 +315,11 @@ fun RowScope.PaneNoteHeader(
                                 .padding(end = if (canNavigateNotes) 2.dp else MediumPadding),
                         )
 
-                        if (canNavigateNotes) {
+                        AnimatedVisibility(
+                            visible = showSwitcher,
+                            enter = fadeIn(tween(150)) + expandHorizontally(tween(150), expandFrom = Alignment.Start),
+                            exit = fadeOut(tween(150)) + shrinkHorizontally(tween(150), shrinkTowards = Alignment.Start),
+                        ) {
                             val chevronRotation = animateFloatAsState(
                                 targetValue = if (isNotesMenuOpen) 180f else 0f,
                                 animationSpec = tween(150),
@@ -315,13 +357,29 @@ fun RowScope.PaneNoteHeader(
 
                     if (canNavigateNotes) {
                         val untitledLabel = stringResource(Res.string.file_name_untitled)
+                        val deleteLabel = stringResource(Res.string.explorer_tool_delete)
                         val accentColor = Notee.colors.accent
-                        val menuEntries = remember(notes, currentNoteId, untitledLabel, accentColor, controller) {
+                        val menuEntries = remember(notes, currentNoteId, untitledLabel, deleteLabel, accentColor, controller) {
                             notes.map { note ->
                                 val isCurrent = note.id == currentNoteId
+                                val displayTitle = note.title.ifBlank { untitledLabel }
                                 NoteeMenuEntry.Action(
-                                    label = note.title.ifBlank { untitledLabel },
+                                    label = displayTitle,
                                     dotColor = if (isCurrent) accentColor else null,
+                                    trailingAction = if (controller.canDeleteNote(note.id)) {
+                                        NoteeMenuEntry.Action.TrailingAction(
+                                            icon = ActionbarIconPack.Trash,
+                                            label = deleteLabel,
+                                            isDestructive = true,
+                                            visibleOnHoverOnly = true,
+                                            dismissOnClick = true,
+                                            testTag = "pretty_top_bar_note_switcher_delete_${note.id}",
+                                            onClick = {
+                                                lastDismissMark = null
+                                                controller.confirmDeleteNote(note.id, displayTitle)
+                                            },
+                                        )
+                                    } else null,
                                     onClick = {
                                         lastDismissMark = null
                                         controller.openNote(note.id)

@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,8 +98,19 @@ sealed interface NoteeMenuEntry {
         val isEnabled: Boolean = true,
         val iconTint: Color? = null,
         val dotColor: Color? = null,
+        val trailingAction: TrailingAction? = null,
         val onClick: () -> Unit,
-    ) : NoteeMenuEntry
+    ) : NoteeMenuEntry {
+        data class TrailingAction(
+            val icon: ImageVector,
+            val label: String,
+            val isDestructive: Boolean = false,
+            val visibleOnHoverOnly: Boolean = true,
+            val dismissOnClick: Boolean = true,
+            val testTag: String? = null,
+            val onClick: () -> Unit,
+        )
+    }
 
     // Opens its own entries beside it, when the pointer rests on it or on a click
     data class SubMenu(
@@ -322,6 +334,7 @@ private fun NoteeMenuPopup(
     }
     // When one entry has an icon or dot, the words of all of them start at the same place
     val reservesIcon = entries.any { it.icon != null || (it as? NoteeMenuEntry.Action)?.dotColor != null }
+    val reservesTrailing = entries.any { (it as? NoteeMenuEntry.Action)?.trailingAction != null }
 
     NoteeDropdownMenu(
         expanded = expanded,
@@ -353,7 +366,18 @@ private fun NoteeMenuPopup(
                     shortcut = entry.shortcut,
                     isDestructive = entry.isDestructive,
                     reservesIcon = reservesIcon,
+                    trailingAction = entry.trailingAction,
+                    reservesTrailing = reservesTrailing,
                     onHover = onHover,
+                    onTrailingClick = entry.trailingAction?.let { trailing ->
+                        {
+                            if (trailing.dismissOnClick) {
+                                openSubMenu = null
+                                onChosen()
+                            }
+                            trailing.onClick()
+                        }
+                    },
                     onClick = {
                         openSubMenu = null
                         onChosen()
@@ -616,9 +640,12 @@ internal fun NoteeMenuItem(
     hasSubMenu: Boolean = false,
     isChecked: Boolean? = null,
     reservesIcon: Boolean = false,
+    trailingAction: NoteeMenuEntry.Action.TrailingAction? = null,
+    reservesTrailing: Boolean = false,
     onHover: (Boolean) -> Unit = {},
     // A hint in place of the keys that may be long (a note's folder): never wider, with an ellipsis
     shortcutMaxWidth: Dp? = null,
+    onTrailingClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val sizes = LocalNoteeMenuSizes.current
@@ -627,8 +654,18 @@ internal fun NoteeMenuItem(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
-    LaunchedEffect(isHovered) { onHover(isHovered) }
-    val shows = isEnabled && (isLit || isHovered || isFocused || isPressed)
+    val trailingInteraction = remember { MutableInteractionSource() }
+    val isTrailingHovered by trailingInteraction.collectIsHoveredAsState()
+    val isTrailingFocused by trailingInteraction.collectIsFocusedAsState()
+    val isTrailingPressed by trailingInteraction.collectIsPressedAsState()
+    LaunchedEffect(isHovered || isTrailingHovered) { onHover(isHovered || isTrailingHovered) }
+    val shows = isEnabled && (
+        isLit || isHovered || isFocused || isPressed ||
+            isTrailingHovered || isTrailingFocused || isTrailingPressed
+        )
+    val isTouch = sizes.entryHeight >= NoteeMenuLook.TouchTarget
+    val trailingButtonSize = if (isTouch) NoteeMenuLook.TouchTarget else 24.dp
+    val trailingIconSize = if (isTouch) sizes.iconSize else 14.dp
 
     val band = when {
         !shows -> Color.Transparent
@@ -686,7 +723,10 @@ internal fun NoteeMenuItem(
                 }
                 .then(action)
                 .background(band)
-                .padding(horizontal = NoteeMenuLook.EntryPadding),
+                .padding(
+                    start = NoteeMenuLook.EntryPadding,
+                    end = if (reservesTrailing && !isTouch) 4.dp else NoteeMenuLook.EntryPadding,
+                ),
         ) {
             if (isChecked != null) {
                 MenuIconSlot(if (isChecked) Icons.Filled.Check else null, if (isEnabled) colors.accent else disabled, reserves = true)
@@ -718,6 +758,57 @@ internal fun NoteeMenuItem(
                 tint = if (shows) colors.text else colors.textMuted,
                 modifier = Modifier.padding(start = 16.dp).size(sizes.iconSize),
             )
+            if (reservesTrailing) {
+                Spacer(Modifier.width(8.dp))
+                val showTrailing = trailingAction != null && isEnabled && (
+                    !trailingAction.visibleOnHoverOnly || isTouch || isHovered ||
+                        isTrailingHovered || isTrailingFocused || isTrailingPressed
+                    )
+                if (showTrailing && trailingAction != null) {
+                    val trailingLit = isTrailingHovered || isTrailingFocused || isTrailingPressed
+                    val trailingBg = when {
+                        !trailingLit -> Color.Transparent
+                        trailingAction.isDestructive -> colors.error.copy(alpha = if (isTrailingPressed) 0.22f else 0.14f)
+                        else -> colors.menuLit
+                    }
+                    val trailingTint = when {
+                        !trailingLit -> colors.textMuted
+                        trailingAction.isDestructive -> colors.error
+                        else -> colors.accent
+                    }
+                    NoteeTooltip(labelResourceId = null, label = trailingAction.label) {
+                        Box(
+                            modifier = Modifier
+                                .size(trailingButtonSize)
+                                .clip(RoundedCornerShape(NoteeMenuLook.LitRadius))
+                                .background(trailingBg)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .hoverable(trailingInteraction)
+                                .clickable(
+                                    interactionSource = trailingInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                ) {
+                                    onTrailingClick?.invoke() ?: trailingAction.onClick()
+                                }
+                                .semantics {
+                                    contentDescription = trailingAction.label
+                                    trailingAction.testTag?.let { testTag = it }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = trailingAction.icon,
+                                contentDescription = null,
+                                tint = trailingTint,
+                                modifier = Modifier.size(trailingIconSize),
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.width(trailingButtonSize))
+                }
+            }
         }
     }
 }

@@ -36,6 +36,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
@@ -290,7 +292,12 @@ class LayoutModesTest {
 
     @Test
     fun prettyTopBarNoteSwitcherDropdownAndDoubleClickRenames() = runBlocking {
-        val (folder, notes) = app.folder("Dossier", "Première" to "contenu un", "Deuxième" to "contenu deux")
+        val (folder, notes) = app.folder(
+            "Dossier",
+            "Première" to "contenu un",
+            "Deuxième" to "contenu deux",
+            "Troisième" to "contenu trois",
+        )
         val scene = launch(width = wideScene)
         app.waitUntil("the layout is read") { app.noteeManager.isLayoutRestored }
         app.ui { app.clickNote(folder, notes[0]) }
@@ -300,6 +307,8 @@ class LayoutModesTest {
         val previousDesc = getString(Res.string.tab_bar_previous_note)
         val nextDesc = getString(Res.string.tab_bar_next_note)
         val switcherDesc = getString(Res.string.pane_header_switch_note)
+        val deleteConfirmTitle = getString(Res.string.dialog_box_title_delete_note)
+        val deleteConfirmButton = getString(Res.string.dialog_box_confirm_delete)
         val titleMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_title"
         }
@@ -309,10 +318,21 @@ class LayoutModesTest {
         val switcherMatcher = { node: SemanticsNode ->
             node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher"
         }
+        val deleteMatcher: (Long) -> (SemanticsNode) -> Boolean = { noteId ->
+            { node -> node.config.getOrNull(SemanticsProperties.TestTag) == "pretty_top_bar_note_switcher_delete_$noteId" }
+        }
 
-        // At rest, title shows on the left with the vertical chevron switcher on its right, and no < / > arrows
+        // At rest, title shows on the left while the chevron switcher stays hidden, and no < / > arrows exist
         val initialTitleBounds = checkNotNull(scene.boundsOf(titleMatcher)) { "no pretty top bar title" }
-        val initialSwitcherBounds = checkNotNull(scene.boundsOf(switcherMatcher)) { "no pretty top bar switcher" }
+        assertFalse(scene.has(switcherMatcher), "chevron switcher should be hidden at rest")
+        assertFalse(scene.has(withDescription(switcherDesc)))
+        assertFalse(scene.has(withDescription(previousDesc)))
+        assertFalse(scene.has(withDescription(nextDesc)))
+
+        // Hovering near the title reveals the vertical chevron on its right, and does not bring back < or > arrows
+        scene.hoverAt(initialTitleBounds.center.x, initialTitleBounds.center.y)
+        showTheAnimationsToTheEnd()
+        val initialSwitcherBounds = checkNotNull(scene.boundsOf(switcherMatcher)) { "no pretty top bar switcher on hover" }
         assertTrue(
             initialSwitcherBounds.left >= initialTitleBounds.right - 1f,
             "expected note switcher to the right of the note title (switcherLeft=${initialSwitcherBounds.left}, titleRight=${initialTitleBounds.right})",
@@ -321,16 +341,17 @@ class LayoutModesTest {
         assertFalse(scene.has(withDescription(previousDesc)))
         assertFalse(scene.has(withDescription(nextDesc)))
 
-        // Hovering near the title does not bring back < or > arrows
+        // Leaving the header hides the chevron again
+        scene.hoverAt(initialTitleBounds.center.x, 300f)
+        showTheAnimationsToTheEnd()
+        assertFalse(scene.has(switcherMatcher), "chevron switcher should hide when hover leaves")
+
+        // Hover back and click the vertical chevron to open the list of all available notes in the folder
         scene.hoverAt(initialTitleBounds.center.x, initialTitleBounds.center.y)
         showTheAnimationsToTheEnd()
-        assertFalse(scene.has(withDescription(previousDesc)))
-        assertFalse(scene.has(withDescription(nextDesc)))
-
-        // Clicking the vertical chevron opens the list of all available notes in the folder
         scene.clickOn(switcherMatcher)
         app.waitUntil("notes dropdown lists all sibling notes", 2_000) {
-            scene.popupTexts.map { it.first }.containsAll(listOf("Première", "Deuxième"))
+            scene.popupTexts.map { it.first }.containsAll(listOf("Première", "Deuxième", "Troisième"))
         }
         val secondEntry = scene.popupTexts.first { it.first == "Deuxième" }.second.center
         scene.clickAt(secondEntry.x, secondEntry.y)
@@ -341,10 +362,50 @@ class LayoutModesTest {
         showTheAnimationsToTheEnd()
         app.waitUntil("notes dropdown closes after selecting second note", 2_000) { scene.popupCount == 0 }
 
-        // Clicking the vertical chevron again switches back to the first note
+        // Hovering a dropdown item reveals a trailing trash icon to delete that hovered note without opening it
+        val secondTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
+        scene.hoverAt(secondTitleBounds.center.x, secondTitleBounds.center.y)
+        showTheAnimationsToTheEnd()
         scene.clickOn(switcherMatcher)
-        app.waitUntil("notes dropdown reopens", 2_000) {
-            scene.popupTexts.map { it.first }.containsAll(listOf("Première", "Deuxième"))
+        app.waitUntil("notes dropdown reopens for hover delete", 2_000) {
+            scene.popupTexts.map { it.first }.containsAll(listOf("Première", "Deuxième", "Troisième"))
+        }
+        showTheAnimationsToTheEnd()
+        val thirdNoteId = notes.first { it.title == "Troisième" }.id
+        val firstNoteId = notes.first { it.title == "Première" }.id
+        assertFalse(scene.has(deleteMatcher(firstNoteId)))
+        assertFalse(scene.has(deleteMatcher(thirdNoteId)))
+
+        val thirdEntry = scene.popupTexts.first { it.first == "Troisième" }.second.center
+        scene.hoverAt(thirdEntry.x, thirdEntry.y)
+        app.settle()
+        app.waitUntil("hovering Troisième reveals its delete icon", 2_000) {
+            scene.renderFrame()
+            scene.has(deleteMatcher(thirdNoteId))
+        }
+        assertFalse(scene.has(deleteMatcher(firstNoteId)))
+        assertTrue(scene.has(switcherMatcher), "chevron stays visible while dropdown is open")
+
+        scene.clickOn(deleteMatcher(thirdNoteId))
+        app.waitUntil("delete confirmation dialog opens for hovered note", 2_000) {
+            scene.has { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == deleteConfirmTitle } == true }
+        }
+        assertEquals("contenu deux", app.editorText, "clicking trash icon must not open the hovered note")
+        scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == deleteConfirmButton } == true }
+        app.waitUntil("Troisième is soft-deleted while Deuxième stays open", 2_000) {
+            app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first().none { it.id == thirdNoteId } &&
+                app.editorText == "contenu deux"
+        }
+        showTheAnimationsToTheEnd()
+
+        // Reopen switcher and switch back to the first note; Troisième is gone
+        val afterDeleteTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
+        scene.hoverAt(afterDeleteTitleBounds.center.x, afterDeleteTitleBounds.center.y)
+        showTheAnimationsToTheEnd()
+        scene.clickOn(switcherMatcher)
+        app.waitUntil("notes dropdown reopens without deleted note", 2_000) {
+            val labels = scene.popupTexts.map { it.first }
+            labels.containsAll(listOf("Première", "Deuxième")) && "Troisième" !in labels
         }
         val firstEntry = scene.popupTexts.first { it.first == "Première" }.second.center
         scene.clickAt(firstEntry.x, firstEntry.y)
@@ -371,6 +432,8 @@ class LayoutModesTest {
                 }
         }
         val renamedTitleBounds = checkNotNull(scene.boundsOf(titleMatcher))
+        scene.hoverAt(renamedTitleBounds.center.x, renamedTitleBounds.center.y)
+        showTheAnimationsToTheEnd()
         val switcherAfterRename = checkNotNull(scene.boundsOf(switcherMatcher))
         assertTrue(
             switcherAfterRename.left >= renamedTitleBounds.right - 1f,
@@ -395,9 +458,16 @@ class LayoutModesTest {
         }
         val maximizeLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
 
-        // In two-pane mode, the note title and switcher still live in the composition pane's header
-        app.waitUntil("title and switcher are in composition header in two-pane mode") {
-            scene.has(titleMatcher) && scene.has(switcherMatcher)
+        // In two-pane mode, the note title and hover switcher still live in the composition pane's header
+        app.waitUntil("title is in composition header in two-pane mode") {
+            scene.has(titleMatcher)
+        }
+        assertFalse(scene.has(switcherMatcher), "switcher is hidden at rest before hover")
+        val advancedTitleCenter = checkNotNull(scene.boundsOf(titleMatcher)).center
+        scene.hoverAt(advancedTitleCenter.x, advancedTitleCenter.y)
+        showTheAnimationsToTheEnd()
+        app.waitUntil("switcher appears on hover in composition header in two-pane mode") {
+            scene.has(switcherMatcher)
         }
         val advancedFirstBlockTop = checkNotNull(scene.boundsOf(rendered("Courses"))).top
 
@@ -413,12 +483,18 @@ class LayoutModesTest {
         assertFalse(scene.has(titleMatcher), "white composition header must not duplicate title when maximized")
         assertFalse(scene.has(switcherMatcher), "white composition header must not duplicate switcher when maximized")
 
-        // Exiting maximized Pretty view brings the note title and switcher back to the composition header
+        // Exiting maximized Pretty view brings the note title and hover switcher back to the composition header
         scene.clickOn(maximizeLight)
         scene.waitForTheScreenOf(LayoutMode.Advanced)
         showTheAnimationsToTheEnd()
-        app.waitUntil("title and switcher return to composition header when unmaximized") {
-            scene.has(titleMatcher) && scene.has(switcherMatcher)
+        app.waitUntil("title returns to composition header when unmaximized") {
+            scene.has(titleMatcher)
+        }
+        val returnedTitleCenter = checkNotNull(scene.boundsOf(titleMatcher)).center
+        scene.hoverAt(returnedTitleCenter.x, returnedTitleCenter.y)
+        showTheAnimationsToTheEnd()
+        app.waitUntil("switcher returns on hover in composition header when unmaximized") {
+            scene.has(switcherMatcher)
         }
     }
 
