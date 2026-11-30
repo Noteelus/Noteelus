@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.composition_table_colour
@@ -142,6 +143,7 @@ class PaneMenusTest {
 
     // The labels in the language the app runs in
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+    private val delete = runBlocking { getString(Res.string.composition_menu_delete) }
     private val insert = runBlocking { getString(Res.string.composition_menu_insert) }
     private val copy = runBlocking { getString(Res.string.menu_text_copy) }
     private val paste = runBlocking { getString(Res.string.menu_text_paste) }
@@ -265,7 +267,7 @@ class PaneMenusTest {
         scene.doubleClickAt(field.x, field.y)
         scene.renderFrame()
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(cut, copy, fieldSettings, up, down, insert, editInEditor)
+        openMenuLabels(cut, copy, fieldSettings, up, down, insert, editInEditor, delete)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }

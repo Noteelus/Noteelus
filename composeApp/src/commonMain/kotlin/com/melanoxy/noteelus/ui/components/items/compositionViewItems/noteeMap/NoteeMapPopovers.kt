@@ -158,6 +158,7 @@ import noteelus.composeapp.generated.resources.composition_map_timeline_minimal
 import noteelus.composeapp.generated.resources.composition_map_timeline_off
 import noteelus.composeapp.generated.resources.composition_map_unit
 import noteelus.composeapp.generated.resources.composition_map_visited_countries
+import noteelus.composeapp.generated.resources.composition_menu_delete
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -570,6 +571,7 @@ fun NoteeMapSettingsPanel(
     isOpen: Boolean,
     settings: NoteeMapSettingsUiState,
     onEditData: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val visibility = remember { MutableTransitionState(false) }
@@ -614,7 +616,16 @@ fun NoteeMapSettingsPanel(
                             .size(width = 36.dp, height = 4.dp)
                             .background(Notee.colors.textHint.copy(alpha = 0.5f), CircleShape),
                     )
-                    MapSettingsContent(settings, onEditData)
+                    MapSettingsContent(
+                        settings = settings,
+                        onEditData = onEditData,
+                        onDelete = onDelete?.let { delete ->
+                            {
+                                onClose()
+                                delete()
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -622,7 +633,11 @@ fun NoteeMapSettingsPanel(
 }
 
 @Composable
-private fun MapSettingsContent(settings: NoteeMapSettingsUiState, onEditData: () -> Unit) {
+private fun MapSettingsContent(
+    settings: NoteeMapSettingsUiState,
+    onEditData: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
     val swatches = NOTEE_MAP_COLORS.map { name -> noteeGraphColorOf(name)!! to stringResource(mapColorLabelOf(name)) }
     Column(
         Modifier.verticalScroll(rememberScrollState())
@@ -740,8 +755,19 @@ private fun MapSettingsContent(settings: NoteeMapSettingsUiState, onEditData: ()
             },
         )
 
-        Box(Modifier.padding(top = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             SettingsAction(stringResource(Res.string.composition_graph_edit_data), onClick = onEditData)
+            if (onDelete != null) {
+                SettingsAction(
+                    text = stringResource(Res.string.composition_menu_delete),
+                    color = Notee.colors.error,
+                    onClick = onDelete,
+                )
+            }
         }
     }
 }

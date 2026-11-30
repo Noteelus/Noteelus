@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -17,7 +18,10 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.ClipboardManager
@@ -69,12 +73,13 @@ internal data class PaneSelectionPoint(
     val shownOffset: Int = 0,
 )
 
-// A multi-block or whole-note selection active in the rendered pane.
+// A multi-block or whole-note selection active in the rendered pane, or a single clicked widget.
 internal data class PaneActiveSelection(
     val bufferId: Long,
     val noteText: String,
     val anchor: PaneSelectionPoint,
     val end: PaneSelectionPoint,
+    val singleBlockKey: String? = null,
 ) {
     val isForward: Boolean
         get() = anchor.sourceOffset < end.sourceOffset ||
@@ -106,8 +111,14 @@ internal class PaneNoteSelection {
     var active by mutableStateOf<PaneActiveSelection?>(null)
         private set
 
-    val hasMultiSelection: Boolean
+    val hasAnySelection: Boolean
         get() = active != null
+
+    val hasMultiSelection: Boolean
+        get() = active != null && active?.singleBlockKey == null
+
+    val hasSingleBlockSelection: Boolean
+        get() = active?.singleBlockKey != null
 
     // Keeps the pane's selection focus target focusable right after a selection is deleted or dismissed,
     // until another node (a paragraph, search bar, or editor) takes focus, so Undo/Redo/Paste/Type never drop keys.
@@ -129,6 +140,8 @@ internal class PaneNoteSelection {
         isRawNotee: Boolean,
         focusRequest: NoteeFocusRequest?,
     ) -> Boolean = { _, _, _, _, _, _ -> false }
+    var onDeleteBlock: ((itemKey: String) -> Unit)? = null
+    var suppressSingleBlockPressUptime: Long = -1L
     var onPasteFiles: () -> Boolean = { false }
     var onUndo: () -> Unit = {}
     var onRedo: () -> Unit = {}
@@ -188,6 +201,30 @@ internal class PaneNoteSelection {
         pressedPointerId = null
         pressStartPoint = null
         isDraggingSelection = false
+    }
+
+    fun selectBlock(itemKey: String): Boolean {
+        val built = builtProvider() ?: return false
+        val range = built.itemRangeOf(itemKey) ?: return false
+        val start = range.first.coerceIn(0, built.text.length)
+        val end = (range.last + 1).coerceIn(start, built.text.length)
+        if (start >= end) return false
+        pendingHeld = null
+        active = PaneActiveSelection(
+            bufferId = built.bufferId,
+            noteText = built.text,
+            anchor = PaneSelectionPoint(start),
+            end = PaneSelectionPoint(end),
+            singleBlockKey = itemKey,
+        )
+        keepsFocus = true
+        runCatching { focusRequester.requestFocus() }
+        return true
+    }
+
+    fun clearSingleBlock(itemKey: String? = null) {
+        val key = active?.singleBlockKey ?: return
+        if (itemKey == null || key == itemKey) active = null
     }
 
     fun syncWithBuild(built: PaneBuiltText?) {
@@ -462,6 +499,7 @@ internal class PaneNoteSelection {
     // lies inside the active selection.
     fun isNonTextItemSelected(itemKey: String): Boolean {
         val sel = active ?: return false
+        sel.singleBlockKey?.let { return it == itemKey }
         if (!sel.hasSpan || sel.minSource >= sel.maxSource) return false
         val built = builtProvider()?.takeIf { it.bufferId == sel.bufferId } ?: return false
         val range = built.itemRangeOf(itemKey) ?: return false
@@ -490,7 +528,18 @@ internal class PaneNoteSelection {
         return true
     }
 
-    fun deleteSelection(): Boolean = replaceSelectionWith(replacement = "", isRawNotee = false)
+    fun deleteSelection(): Boolean {
+        val sel = active ?: return false
+        val blockKey = sel.singleBlockKey
+        if (blockKey != null) {
+            val delete = onDeleteBlock ?: return false
+            active = null
+            keepsFocus = true
+            delete(blockKey)
+            return true
+        }
+        return replaceSelectionWith(replacement = "", isRawNotee = false)
+    }
 
     fun cutSelection(): Boolean {
         if (!copySelection()) return false
@@ -602,6 +651,20 @@ internal class PaneNoteSelection {
             cutSelection()
             return true
         }
+        if (sel.singleBlockKey != null) {
+            val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed
+            if ((event.key == Key.Backspace || event.key == Key.Delete) && isPlain) {
+                if (event.type == KeyEventType.KeyDown) deleteSelection()
+                return true
+            }
+            if (event.type == KeyEventType.KeyDown && isPlain && !event.isShiftPressed &&
+                (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.DirectionUp || event.key == Key.DirectionDown)
+            ) {
+                clear()
+                return true
+            }
+            return false
+        }
         if (event.isPaneSelectionKey(Key.V)) {
             pasteOverSelection()
             return true
@@ -676,3 +739,17 @@ internal fun paneNoteSelectionMenuEntries(selection: PaneNoteSelection): List<No
 }
 
 internal val LocalPaneSelection = staticCompositionLocalOf<PaneNoteSelection?> { null }
+
+internal fun Modifier.suppressPaneBlockClick(selection: PaneNoteSelection?): Modifier =
+    if (selection == null) this else pointerInput(selection) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press) {
+                    event.changes.firstOrNull { it.pressed }?.let {
+                        selection.suppressSingleBlockPressUptime = it.uptimeMillis
+                    }
+                }
+            }
+        }
+    }

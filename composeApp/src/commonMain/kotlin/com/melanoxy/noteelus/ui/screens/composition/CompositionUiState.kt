@@ -43,6 +43,7 @@ data class CompositionUiState(
     // The + under an item: a new part of this kind after the item's part. No item is a note with no
     // block yet, where it is the first
     val onInsertBlock: (itemKey: String?, kind: PaneInsertKind) -> Unit = { _, _ -> },
+    val onDeleteBlock: (itemKey: String) -> Unit = {},
     // « Ajouter une image à côté »: the files chosen in the app's file dialog, written as picture
     // embeds by write, which puts them beside the picture its menu was opened on
     val onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {},

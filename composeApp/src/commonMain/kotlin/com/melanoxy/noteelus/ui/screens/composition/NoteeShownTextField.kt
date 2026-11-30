@@ -560,15 +560,15 @@ internal fun NoteeShownTextField(
     linkMenu.text = editor.value.annotatedString
 
     LaunchedEffect(Unit) {
-        if (paneSelection?.hasMultiSelection == true) {
+        if (paneSelection?.hasAnySelection == true) {
             isEditing = false
         } else if (editor.linkField == null && editor.formulaField == null) {
             focusRequester.requestFocus()
         }
     }
     if (paneSelection != null) {
-        LaunchedEffect(paneSelection.hasMultiSelection) {
-            if (paneSelection.hasMultiSelection && editor.linkField == null && editor.formulaField == null) {
+        LaunchedEffect(paneSelection.hasAnySelection) {
+            if (paneSelection.hasAnySelection && editor.linkField == null && editor.formulaField == null) {
                 editor.onFocusLost()
                 isEditing = false
             }

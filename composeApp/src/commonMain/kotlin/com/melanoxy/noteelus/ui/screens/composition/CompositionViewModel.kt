@@ -852,6 +852,7 @@ class CompositionViewModel(
         onMovePiece = ::movePiece,
         paneBuiltText = { sourceStarts.text },
         onInsertBlock = ::insertAfterItem,
+        onDeleteBlock = ::deleteItem,
         isOneBlock = ::isOneBlock,
         canMoveBlocksStateFlow = combine(
             noteEditorSession.editorStateFlow,
@@ -3191,9 +3192,56 @@ class CompositionViewModel(
         noteEditorSession.writeIntoBlock(bufferId, quote) { current -> noteeCalloutTypeEdit(current, type)?.let(::listOf) }
     }
 
-    // Supprimer of a divider: its line goes, one blank line staying between the blocks around it
+    // Supprimer of a divider or widget: its block goes, one blank line staying between the blocks around it
     private fun writeLineRemoved(bufferId: Long, line: NoteePaneBlock) {
         writeAtBlock(bufferId, line) { note, current -> noteeLineRemoved(note, line.start, line.start + current.length) }
+    }
+
+    private fun deleteItem(itemKey: String) {
+        if (isOpenNoteReadOnlyStateFlow.value) return
+        val built = sourceStarts
+        if (isNoteeOfANewerVersion(built.text)) return
+        val source = built.starts[itemKey] ?: return
+        val paragraph = noteePaneBlockOf(built.text, source.start, source.end)
+        if (built.starts.values.count { it == source } > 1) {
+            val attachment = findAttachmentByKey(compositionUiState.compositionItemListStateFlow.value, itemKey)
+            if (attachment != null) {
+                val files = attachment.uiState.files
+                if (files.size == 1) {
+                    attachment.uiState.onDelete?.invoke(files[0])
+                    return
+                }
+                val places = files.mapNotNull { it.place }
+                if (places.isNotEmpty()) {
+                    val minLineStart = places.minOf { it.lineStart }
+                    val maxLineEnd = places.maxOf { it.lineEnd }
+                    writeAtBlock(built.bufferId, paragraph) { note, current ->
+                        if (maxLineEnd > current.length) return@writeAtBlock null
+                        val start = paragraph.start + minLineStart
+                        val end = paragraph.start + maxLineEnd
+                        if (minLineStart > 0 && maxLineEnd < current.length) {
+                            NoteeEdit(start, end + if (note.startsWith("\r\n", end)) 2 else 1, "")
+                        } else {
+                            noteeLineRemoved(note, start, end)
+                        }
+                    }
+                    return
+                }
+            }
+        }
+        writeLineRemoved(built.bufferId, paragraph)
+    }
+
+    private fun findAttachmentByKey(items: List<CompositionItem>, key: String): CompositionItem.Attachment? {
+        for (item in items) {
+            when (item) {
+                is CompositionItem.Attachment -> if (item.key == key) return item
+                is CompositionItem.Details -> findAttachmentByKey(item.items, key)?.let { return it }
+                is CompositionItem.Frame -> findAttachmentByKey(item.items, key)?.let { return it }
+                else -> Unit
+            }
+        }
+        return null
     }
 
     // Supprimer of an attachment: its embed goes, and its line when it is alone on it. Inside a
