@@ -40,6 +40,7 @@ import com.melanoxy.noteelus.data.drive.SharedWithMeTree
 import com.melanoxy.noteelus.data.drive.drivePublicShareUrl
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -72,6 +73,7 @@ import noteelus.composeapp.generated.resources.a11y_shared_item_menu
 import noteelus.composeapp.generated.resources.a11y_shared_with_me_add
 import noteelus.composeapp.generated.resources.a11y_shared_with_me_badge
 import noteelus.composeapp.generated.resources.a11y_shared_with_me_refresh
+import noteelus.composeapp.generated.resources.share_contrib_return_link_menu
 import noteelus.composeapp.generated.resources.share_drive_copy_link
 import noteelus.composeapp.generated.resources.shared_note_read_only_banner
 import noteelus.composeapp.generated.resources.shared_with_me_copy_to_space
@@ -98,6 +100,7 @@ fun SharedWithMeSection(
     onSyncLink: (Long) -> Unit,
     onOpenConnectDialog: () -> Unit,
     onCopyShareUrl: (String) -> Unit,
+    onCopyCollaboratorReturnLink: (Long) -> Unit = {},
     onDuplicateLinkToSpace: (Long) -> Unit,
     onDuplicateNoteToSpace: (Long) -> Unit,
     onDisconnectLink: (Long) -> Unit,
@@ -191,6 +194,7 @@ fun SharedWithMeSection(
                             onOpenNote = onOpenNote,
                             onSyncLink = { onSyncLink(entry.link.id) },
                             onCopyShareUrl = { onCopyShareUrl(drivePublicShareUrl(entry.link.manifestFileId)) },
+                            onCopyCollaboratorReturnLink = { onCopyCollaboratorReturnLink(entry.link.id) },
                             onDuplicateLinkToSpace = { onDuplicateLinkToSpace(entry.link.id) },
                             onDuplicateNoteToSpace = onDuplicateNoteToSpace,
                             onDisconnectLink = { onDisconnectLink(entry.link.id) },
@@ -213,19 +217,24 @@ private fun SharedEntryItem(
     onOpenNote: (Long) -> Unit,
     onSyncLink: () -> Unit,
     onCopyShareUrl: () -> Unit,
+    onCopyCollaboratorReturnLink: () -> Unit,
     onDuplicateLinkToSpace: () -> Unit,
     onDuplicateNoteToSpace: (Long) -> Unit,
     onDisconnectLink: () -> Unit,
 ) {
     val hasError = entry.link.lastError != null
+    val isReadWrite = entry.link.accessMode == SHARED_MODE_READ_WRITE
     val linkMenuEntries: @Composable () -> List<NoteeMenuEntry> = {
-        listOf(
-            NoteeMenuEntry.Action(stringResource(Res.string.shared_with_me_refresh), ActionbarIconPack.Refresh, onClick = onSyncLink),
-            NoteeMenuEntry.Action(stringResource(Res.string.share_drive_copy_link), ActionbarIconPack.Link, onClick = onCopyShareUrl),
-            NoteeMenuEntry.Action(stringResource(Res.string.shared_with_me_copy_to_space), ActionbarIconPack.Files, onClick = onDuplicateLinkToSpace),
-            NoteeMenuEntry.Divider,
-            NoteeMenuEntry.Action(stringResource(Res.string.shared_with_me_disconnect), ActionbarIconPack.Unlink, isDestructive = true, onClick = onDisconnectLink),
-        )
+        buildList {
+            add(NoteeMenuEntry.Action(stringResource(Res.string.shared_with_me_refresh), ActionbarIconPack.Refresh, onClick = onSyncLink))
+            if (isReadWrite) {
+                add(NoteeMenuEntry.Action(stringResource(Res.string.share_contrib_return_link_menu), ActionbarIconPack.LinkPlus, onClick = onCopyCollaboratorReturnLink))
+            }
+            add(NoteeMenuEntry.Action(stringResource(Res.string.share_drive_copy_link), ActionbarIconPack.Link, onClick = onCopyShareUrl))
+            add(NoteeMenuEntry.Action(stringResource(Res.string.shared_with_me_copy_to_space), ActionbarIconPack.Files, onClick = onDuplicateLinkToSpace))
+            add(NoteeMenuEntry.Divider)
+            add(NoteeMenuEntry.Action(stringResource(Res.string.shared_with_me_disconnect), ActionbarIconPack.Unlink, isDestructive = true, onClick = onDisconnectLink))
+        }
     }
 
     when (entry.link.kind) {

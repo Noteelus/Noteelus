@@ -359,10 +359,20 @@ class FakeDrive(private val idPrefix: String = "file") {
     }
 
     private fun list(query: String, pageToken: String?, pageSize: Int): String {
-        val kinds = Regex("value='([\\w-]+)'").findAll(query).map { it.groupValues[1] }.toSet()
+        val propPredicates = Regex("appProperties has \\{ key='([^']+)' and value='([^']+)' \\}")
+            .findAll(query)
+            .toList()
+        val kinds = propPredicates
+            .filter { it.groupValues[1] == DRIVE_KIND }
+            .map { it.groupValues[2] }
+            .toSet()
+        val extraProps = propPredicates
+            .filter { it.groupValues[1] != DRIVE_KIND }
+            .map { it.groupValues[1] to it.groupValues[2] }
         val parent = Regex("'([^']+)' in parents").find(query)?.groupValues?.get(1)
         val matching = files.values
-            .filter { it.appProperties[DRIVE_KIND] in kinds }
+            .filter { kinds.isEmpty() || it.appProperties[DRIVE_KIND] in kinds }
+            .filter { file -> extraProps.all { (k, v) -> file.appProperties[k] == v } }
             .filter { parent == null || parent in it.parents }
             .filter { "trashed = false" !in query || !isTrashed(it) }
             .sortedBy { it.createdTime }

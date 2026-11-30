@@ -77,10 +77,18 @@ sealed class ActionBarAction {
     data class SelectExplorerItem(val explorerElement: ExplorerElement, val withItsCaret: Boolean = false) : ActionBarAction()
     data class ExplorerHighlightChanged(val explorerElement: ExplorerElement?) : ActionBarAction()
 
-    // Public Google Drive sharing (read-only manifest links, drive.file + unauthenticated download)
-    object ShareNotePublicly : ActionBarAction()
-    data class ShareExplorerElementPublicly(val element: ExplorerElement) : ActionBarAction()
+    // Public Google Drive sharing (read-only and collaborative read/write async mirror over drive.file)
+    data class ShareNotePublicly(
+        val accessMode: String = com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY,
+    ) : ActionBarAction()
+    data class ShareExplorerElementPublicly(
+        val element: ExplorerElement,
+        val accessMode: String = com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY,
+    ) : ActionBarAction()
+    data class SetPublicShareMode(val out: SharedOutEntity, val accessMode: String) : ActionBarAction()
+    data class OpenAddCollaboratorDialog(val out: SharedOutEntity) : ActionBarAction()
     data class CopyPublicShareUrl(val url: String) : ActionBarAction()
+    data class CopyCollaboratorReturnLink(val linkId: Long) : ActionBarAction()
     data class StopPublicSharing(val out: SharedOutEntity) : ActionBarAction()
     object OpenConnectSharedLinkDialog : ActionBarAction()
     data class ConnectSharedLink(val rawUrlOrId: String) : ActionBarAction()

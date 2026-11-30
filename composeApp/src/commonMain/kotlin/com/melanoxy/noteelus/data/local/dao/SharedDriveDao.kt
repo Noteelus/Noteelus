@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABL
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedRemoteItemEntity
@@ -105,6 +106,32 @@ interface SharedDriveDao {
             ")"
     )
     suspend fun allSharedNoteIds(): List<Long>
+
+    @Query(
+        "SELECT note.id FROM $NOTE_TABLE_NAME AS note " +
+            "WHERE note.deletedAt IS NULL AND (" +
+            "note.id IN (SELECT sl.localNoteId FROM sharedLink AS sl WHERE sl.localNoteId IS NOT NULL AND sl.accessMode != '$SHARED_MODE_READ_WRITE') " +
+            "OR note.id IN (SELECT sri.localId FROM sharedRemoteItem AS sri INNER JOIN sharedLink AS sl ON sl.id = sri.sharedLinkId WHERE sri.kind = '$SHARED_KIND_NOTE' AND sl.accessMode != '$SHARED_MODE_READ_WRITE') " +
+            "OR note.folderId IN (SELECT sl.localFolderId FROM sharedLink AS sl WHERE sl.localFolderId IS NOT NULL AND sl.accessMode != '$SHARED_MODE_READ_WRITE') " +
+            "OR note.folderId IN (SELECT sri.localId FROM sharedRemoteItem AS sri INNER JOIN sharedLink AS sl ON sl.id = sri.sharedLinkId WHERE sri.kind = '$SHARED_KIND_FOLDER' AND sl.accessMode != '$SHARED_MODE_READ_WRITE') " +
+            "OR note.containerId IN (SELECT sl.localContainerId FROM sharedLink AS sl WHERE sl.localContainerId IS NOT NULL AND sl.accessMode != '$SHARED_MODE_READ_WRITE') " +
+            "OR note.folderId IN (SELECT f.id FROM $FOLDER_TABLE_NAME AS f INNER JOIN sharedLink AS sl ON sl.localContainerId = f.containerId WHERE sl.accessMode != '$SHARED_MODE_READ_WRITE')" +
+            ")"
+    )
+    fun readOnlySharedNoteIdsFlow(): Flow<List<Long>>
+
+    @Query(
+        "SELECT note.id FROM $NOTE_TABLE_NAME AS note " +
+            "WHERE note.deletedAt IS NULL AND (" +
+            "note.id IN (SELECT sl.localNoteId FROM sharedLink AS sl WHERE sl.localNoteId IS NOT NULL AND sl.accessMode = '$SHARED_MODE_READ_WRITE') " +
+            "OR note.id IN (SELECT sri.localId FROM sharedRemoteItem AS sri INNER JOIN sharedLink AS sl ON sl.id = sri.sharedLinkId WHERE sri.kind = '$SHARED_KIND_NOTE' AND sl.accessMode = '$SHARED_MODE_READ_WRITE') " +
+            "OR note.folderId IN (SELECT sl.localFolderId FROM sharedLink AS sl WHERE sl.localFolderId IS NOT NULL AND sl.accessMode = '$SHARED_MODE_READ_WRITE') " +
+            "OR note.folderId IN (SELECT sri.localId FROM sharedRemoteItem AS sri INNER JOIN sharedLink AS sl ON sl.id = sri.sharedLinkId WHERE sri.kind = '$SHARED_KIND_FOLDER' AND sl.accessMode = '$SHARED_MODE_READ_WRITE') " +
+            "OR note.containerId IN (SELECT sl.localContainerId FROM sharedLink AS sl WHERE sl.localContainerId IS NOT NULL AND sl.accessMode = '$SHARED_MODE_READ_WRITE') " +
+            "OR note.folderId IN (SELECT f.id FROM $FOLDER_TABLE_NAME AS f INNER JOIN sharedLink AS sl ON sl.localContainerId = f.containerId WHERE sl.accessMode = '$SHARED_MODE_READ_WRITE')" +
+            ")"
+    )
+    fun writableSharedNoteIdsFlow(): Flow<List<Long>>
 
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id")
     suspend fun noteById(id: Long): NoteEntity?

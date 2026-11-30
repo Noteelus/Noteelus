@@ -6,6 +6,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_ONLY
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_MODE_READ_WRITE
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
@@ -308,5 +310,142 @@ class SharedDriveSyncTest {
         assertEquals(SharePublicOutcome.EncryptedNotSupported, author.shared.shareItemPublicly(SHARED_KIND_CONTAINER, encId))
         assertEquals(SharePublicOutcome.EncryptedNotSupported, author.shared.shareItemPublicly(SHARED_KIND_FOLDER, folderId))
         assertEquals(SharePublicOutcome.EncryptedNotSupported, author.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId))
+    }
+
+    private fun signedInCollaboratorDevice(drive: FakeDrive, email: String = "bob@example.com"): Device {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val db = inMemoryNoteeDatabase()
+        val storage = InMemoryFileStorageManager()
+        val repo = newRepo(db, scope)
+        val auth = FakeDriveAuth(startAccount = DriveAccount.SignedIn(email))
+        val client = DriveClient(driveHttpClient(drive.engine()), auth)
+        val shared = SharedDriveService(
+            auth = auth,
+            drive = client,
+            database = db,
+            noteRepository = repo,
+            scope = scope,
+            storage = storage,
+        )
+        return Device(db, storage, repo, auth, client, null, shared, scope).also { toClose += it }
+    }
+
+    @Test
+    fun collaborativeReadWriteAsyncMirrorSyncsAndAutoMergesTransparently(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+        val bob = signedInCollaboratorDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val folderId = author.repo.createFolder(FolderEntity(name = "Collab", spaceId = space.id))
+        val noteId = author.db.noteDao().upsert(
+            NoteEntity(
+                folderId = folderId,
+                title = "Plan",
+                content = "Ligne 1\nLigne 2\nLigne 3\nLigne 4",
+            )
+        )
+        author.sync!!.syncNow()
+
+        // 1. Author shares in read_write mode
+        val share = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId, accessMode = SHARED_MODE_READ_WRITE)
+        )
+        assertEquals(SHARED_MODE_READ_WRITE, share.accessMode)
+
+        // 2. Bob connects and receives editable note + contributor return link
+        val conn = assertIs<ConnectSharedOutcome.Connected>(bob.shared.connectSharedLink(share.shareUrl))
+        assertEquals(SHARED_MODE_READ_WRITE, conn.accessMode)
+        val contribUrl = assertNotNull(conn.contributorShareUrl)
+        val bobNote = bob.shared.sharedWithMeFlow.first().entries.single().directNotes.single()
+
+        waitUntil {
+            bobNote.id !in bob.shared.readOnlyNoteIdsFlow.first() &&
+                !bob.repo.noteEditorSession.readOnlyNoteIds().contains(bobNote.id)
+        }
+
+        // Bob opens and edits the shared note (allowed because read_write + signed in) + attaches a file
+        bob.repo.openNoteAcrossSpaces(bobNote.id)
+        val bobPic = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.png"
+        val bobPicBytes = byteArrayOf(9, 8, 7, 6)
+        bob.storage.saveFileNamed(bobPic, bobPicBytes)
+        val buf = bob.repo.noteEditorSession.editorStateFlow.value.bufferId
+        bob.repo.noteEditorSession.edit(buf) {
+            it.copy(text = "Ligne 1\nLigne 2\nLigne 3\nLigne 4 (Bob)\n![p]($bobPic)")
+        }
+        bob.repo.noteEditorSession.flush()
+
+        // Bob syncs -> updates Bob's contribution manifest on Bob's Drive
+        assertTrue(bob.shared.syncSharedLink(conn.linkId))
+
+        // Concurrently on Author (before pulling Bob), Author edits a non-overlapping line (Ligne 1)
+        val nowA = System.currentTimeMillis()
+        author.db.noteDao().updateContentNote(noteId, "Ligne 1 (Alice)\nLigne 2\nLigne 3\nLigne 4", nowA)
+        author.sync.syncNow()
+
+        // 3. Author registers Bob's collaborator return link -> pulls Bob's edit + attachment and auto-merges cleanly!
+        val out = author.shared.sharedOutFlow.first().single()
+        val addRes = assertIs<AddCollaboratorOutcome.Ok>(author.shared.addCollaboratorLink(out, contribUrl))
+        assertEquals("bob@example.com", addRes.email)
+
+        val mergedOnAuthor = author.db.noteDao().getNoteById(noteId).first()!!.content
+        assertEquals("Ligne 1 (Alice)\nLigne 2\nLigne 3\nLigne 4 (Bob)\n![p]($bobPic)", mergedOnAuthor)
+        assertContentEquals(bobPicBytes, author.storage.readFile("${author.storage.getStoragePath()}/$bobPic"))
+
+        // 4. Bob syncs again and converges to the exact same auto-merged text (with zero conflict markers!)
+        assertTrue(bob.shared.syncSharedLink(conn.linkId))
+        val bobAfter = bob.db.noteDao().getNoteById(bobNote.id).first()!!.content
+        assertEquals(mergedOnAuthor, bobAfter)
+        assertEquals(mergedOnAuthor, bob.repo.noteEditorSession.editorStateFlow.value.textFieldValue.text)
+
+        // 5. Switching share back to read_only turns Bob's copy read-only again
+        val downgraded = assertIs<SharePublicOutcome.Ok>(
+            author.shared.setPublicShareMode(author.shared.sharedOutFlow.first().single(), SHARED_MODE_READ_ONLY)
+        )
+        assertEquals(SHARED_MODE_READ_ONLY, downgraded.accessMode)
+        assertTrue(bob.shared.syncSharedLink(conn.linkId))
+        waitUntil {
+            bobNote.id in bob.shared.readOnlyNoteIdsFlow.first() &&
+                bob.repo.noteEditorSession.readOnlyNoteIds().contains(bobNote.id)
+        }
+    }
+
+    @Test
+    fun unauthorizedOrWrongTargetContributionIsRejected(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+        val bob = signedInCollaboratorDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val fId = author.repo.createFolder(FolderEntity(name = "Pub", spaceId = space.id))
+        val sharedNoteId = author.db.noteDao().upsert(NoteEntity(folderId = fId, title = "Pub", content = "A"))
+        val secretNoteId = author.db.noteDao().upsert(NoteEntity(folderId = fId, title = "Secret", content = "B"))
+        author.sync!!.syncNow()
+
+        val share1 = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, sharedNoteId, SHARED_MODE_READ_WRITE)
+        )
+        val share2 = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, secretNoteId, SHARED_MODE_READ_WRITE)
+        )
+        val conn2 = assertIs<ConnectSharedOutcome.Connected>(bob.shared.connectSharedLink(share2.shareUrl))
+        val contrib2Url = assertNotNull(conn2.contributorShareUrl)
+
+        // Linking share2's contribution manifest into share1 is refused with WrongTarget
+        val out1 = author.shared.sharedOutFlow.first().first { it.manifestFileId == share1.manifestFileId }
+        assertEquals(AddCollaboratorOutcome.WrongTarget, author.shared.addCollaboratorLink(out1, contrib2Url))
+
+        // Revoking a collaborator stops subsequent updates from being pulled
+        val conn1 = assertIs<ConnectSharedOutcome.Connected>(bob.shared.connectSharedLink(share1.shareUrl))
+        val contrib1Url = assertNotNull(conn1.contributorShareUrl)
+        assertIs<AddCollaboratorOutcome.Ok>(author.shared.addCollaboratorLink(out1, contrib1Url))
+
+        val bobNote1 = bob.shared.sharedWithMeFlow.first().entries.first { it.link.id == conn1.linkId }.directNotes.single()
+        bob.db.noteDao().updateContentNote(bobNote1.id, "Edited by Bob", System.currentTimeMillis() + 10_000)
+        val collabId = parseDriveFileId(contrib1Url)!!
+        author.shared.removeCollaboratorLink(author.shared.sharedOutFlow.first().first { it.manifestFileId == share1.manifestFileId }, collabId)
+        assertTrue(bob.shared.syncSharedLink(conn1.linkId))
+        author.shared.refreshAllSharedOutManifests()
+        assertEquals("A", author.db.noteDao().getNoteById(sharedNoteId).first()!!.content)
     }
 }

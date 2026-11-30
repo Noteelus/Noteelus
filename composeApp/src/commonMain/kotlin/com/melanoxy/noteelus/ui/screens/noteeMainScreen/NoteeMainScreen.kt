@@ -931,6 +931,7 @@ fun ExplorerContent(
                 onSyncLink = { linkId -> actionBarUiState.onActionClick(ActionBarAction.SyncSharedLink(linkId)) },
                 onOpenConnectDialog = { actionBarUiState.onActionClick(ActionBarAction.OpenConnectSharedLinkDialog) },
                 onCopyShareUrl = { url -> actionBarUiState.onActionClick(ActionBarAction.CopyPublicShareUrl(url)) },
+                onCopyCollaboratorReturnLink = { linkId -> actionBarUiState.onActionClick(ActionBarAction.CopyCollaboratorReturnLink(linkId)) },
                 onDuplicateLinkToSpace = { linkId -> actionBarUiState.onActionClick(ActionBarAction.DuplicateSharedItemToSpace(linkId)) },
                 onDuplicateNoteToSpace = { noteId -> actionBarUiState.onActionClick(ActionBarAction.DuplicateSharedNoteToSpace(noteId)) },
                 onDisconnectLink = { linkId -> actionBarUiState.onActionClick(ActionBarAction.DisconnectSharedLink(linkId)) },
