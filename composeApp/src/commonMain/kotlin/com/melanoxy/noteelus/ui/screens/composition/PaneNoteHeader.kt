@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -323,8 +321,7 @@ fun RowScope.PaneNoteHeader(
                                 val isCurrent = note.id == currentNoteId
                                 NoteeMenuEntry.Action(
                                     label = note.title.ifBlank { untitledLabel },
-                                    icon = if (isCurrent) Icons.Filled.Check else null,
-                                    iconTint = if (isCurrent) accentColor else null,
+                                    dotColor = if (isCurrent) accentColor else null,
                                     onClick = {
                                         lastDismissMark = null
                                         controller.openNote(note.id)
