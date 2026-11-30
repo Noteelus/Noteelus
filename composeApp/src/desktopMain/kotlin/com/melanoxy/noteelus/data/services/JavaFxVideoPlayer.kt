@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import javafx.animation.AnimationTimer
 import javafx.application.Platform
@@ -43,6 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 
@@ -195,12 +197,16 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
     private val framesFlow = MutableStateFlow<Frame?>(null)
     val frames: StateFlow<Frame?> = framesFlow
 
-    @Volatile var width = 0
-    @Volatile var height = 0
+    @Volatile override var width = 0
+    @Volatile override var height = 0
     @Volatile private var duration = 0L
     @Volatile private var position = 0L
     @Volatile private var playing = false
+    @Volatile private var capturingPoster = false
     @Volatile private var isReleased = false
+    @Volatile private var pendingSeekMillis: Long? = null
+    private var pendingSeekUntilNanos = 0L
+    private var refreshUntilNanos = 0L
     private var atTheEnd = false
 
     // Written on the JavaFX thread only
@@ -213,9 +219,27 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
     // Each pulse of JavaFX while the video plays: a new picture of it is copied for the pane
     private val pulses = object : AnimationTimer() {
         override fun handle(now: Long) {
+            if (isReleased) {
+                stop()
+                return
+            }
             val time = player.currentTime
-            position = time.toMillis().toLong()
-            if (time != copiedAt && time.toMillis() > 0) copyPicture(time)
+            val timeMs = time.toMillis().takeIf { it.isFinite() }?.toLong() ?: 0L
+            if (playing || capturingPoster) {
+                val pending = pendingSeekMillis
+                if (pending != null) {
+                    if (abs(timeMs - pending) <= 500L || now >= pendingSeekUntilNanos) {
+                        pendingSeekMillis = null
+                        position = timeMs
+                    }
+                } else if (playing) {
+                    position = timeMs
+                }
+                if (time != copiedAt && time.toMillis() >= 0) copyPicture(time)
+            } else {
+                if (time != copiedAt && time.toMillis() >= 0) copyPicture(time)
+                if (now >= refreshUntilNanos) stop()
+            }
         }
     }
 
@@ -266,6 +290,36 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
         }
     }
 
+    override fun seekTo(positionMillis: Long) {
+        val target = positionMillis.coerceIn(0L, duration.coerceAtLeast(0L))
+        position = target
+        pendingSeekMillis = target
+        pendingSeekUntilNanos = System.nanoTime() + 400_000_000L
+        Platform.runLater {
+            if (isReleased) return@runLater
+            if (target < duration) atTheEnd = false
+            player.seek(Duration.millis(target.toDouble()))
+            copiedAt = null
+            if (!playing) {
+                refreshUntilNanos = System.nanoTime() + 400_000_000L
+                pulses.start()
+            }
+        }
+    }
+
+    override fun setVolume(volume: Float) {
+        val v = volume.coerceIn(0f, 1f).toDouble()
+        Platform.runLater {
+            if (!isReleased) player.volume = v
+        }
+    }
+
+    override fun setMuted(muted: Boolean) {
+        Platform.runLater {
+            if (!isReleased) player.isMute = muted
+        }
+    }
+
     override fun release() {
         playing = false
         if (isReleased) return
@@ -291,11 +345,17 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
 
     // The pictures are copied at the width they show at, never wider than the video. A turned
     // view shows its height across
-    fun fitTo(shownWidth: Int) {
+    fun fitTo(shownWidth: Int, shownHeight: Int = 0) {
         Platform.runLater {
-            val fit = shownWidth.coerceIn(1, minOf(width.takeIf { it > 0 } ?: MAX_PICTURE_WIDTH, MAX_PICTURE_WIDTH)).toDouble()
+            val targetWidth = if (shownHeight > 0 && width > 0 && height > 0) {
+                minOf(shownWidth, (shownHeight.toDouble() * width / height).roundToInt())
+            } else {
+                shownWidth
+            }
+            val fit = targetWidth.coerceIn(1, minOf(width.takeIf { it > 0 } ?: MAX_PICTURE_WIDTH, MAX_PICTURE_WIDTH)).toDouble()
             if ((if (isTurned) view.fitHeight else view.fitWidth) != fit) {
                 if (isTurned) view.fitHeight = fit else view.fitWidth = fit
+                snapshot = null
                 copiedAt = null
             }
         }
@@ -304,17 +364,22 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
     // Plays without sound until a picture is copied: a paused player has drawn none yet. The
     // picture is a copy of its own, as the buffers are written again by the next ones
     suspend fun firstPicture(): ImageBitmap {
-        withContext(JavaFx) {
-            player.isMute = true
-            player.play()
-            pulses.start()
-        }
-        withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { frames.filterNotNull().first() } ?: error("The video drew no picture")
-        return withContext(JavaFx) {
-            player.pause()
-            pulses.stop()
-            val image = checkNotNull(snapshot)
-            Bitmap().apply { allocPixels(infoOf(image)) }.also { it.installPixels(pixelsOf(image)) }.asComposeImageBitmap()
+        capturingPoster = true
+        try {
+            withContext(JavaFx) {
+                player.isMute = true
+                player.play()
+                pulses.start()
+            }
+            withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { frames.filterNotNull().first() } ?: error("The video drew no picture")
+            return withContext(JavaFx) {
+                player.pause()
+                pulses.stop()
+                val image = checkNotNull(snapshot)
+                Bitmap().apply { allocPixels(infoOf(image)) }.also { it.installPixels(pixelsOf(image)) }.asComposeImageBitmap()
+            }
+        } finally {
+            capturingPoster = false
         }
     }
 
@@ -348,9 +413,16 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
     @Composable
     override fun Picture(modifier: Modifier) {
         val frame by frames.collectAsState()
-        Canvas(modifier.onSizeChanged { fitTo(it.width) }) {
+        Canvas(modifier.onSizeChanged { fitTo(it.width, it.height) }) {
             val shown = frame ?: return@Canvas
-            drawImage(shown.bitmap, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+            val bmp = shown.bitmap
+            if (bmp.width <= 0 || bmp.height <= 0 || size.width <= 0f || size.height <= 0f) return@Canvas
+            val scale = minOf(size.width / bmp.width, size.height / bmp.height)
+            val dstW = (bmp.width * scale).roundToInt().coerceAtLeast(1)
+            val dstH = (bmp.height * scale).roundToInt().coerceAtLeast(1)
+            val dstX = ((size.width - dstW) / 2f).roundToInt()
+            val dstY = ((size.height - dstH) / 2f).roundToInt()
+            drawImage(bmp, dstOffset = IntOffset(dstX, dstY), dstSize = IntSize(dstW, dstH))
         }
     }
 }

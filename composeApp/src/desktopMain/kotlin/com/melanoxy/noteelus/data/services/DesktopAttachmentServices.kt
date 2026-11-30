@@ -5,8 +5,11 @@ import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
 import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.BooleanControl
 import javax.sound.sampled.Clip
+import javax.sound.sampled.FloatControl
 import javax.sound.sampled.LineEvent
+import kotlin.math.log10
 
 // The default app of the file's kind, as a double click in the Finder or the Explorer would open.
 // Off the main thread: the system can take a moment to answer
@@ -41,6 +44,8 @@ private class ClipSound(private val clip: Clip) : Sound {
     // the user asked for, until the end
     @Volatile
     private var playing = false
+    private var currentVolume = 1f
+    private var isMuted = false
 
     init {
         clip.addLineListener { event ->
@@ -61,6 +66,37 @@ private class ClipSound(private val clip: Clip) : Sound {
     override fun pause() {
         playing = false
         clip.stop()
+    }
+
+    override fun seekTo(positionMillis: Long) {
+        val targetMicros = positionMillis.coerceIn(0L, durationMillis.coerceAtLeast(0L)) * 1000L
+        runCatching { clip.microsecondPosition = targetMicros }
+    }
+
+    override fun setVolume(volume: Float) {
+        currentVolume = volume.coerceIn(0f, 1f)
+        applyGain()
+    }
+
+    override fun setMuted(muted: Boolean) {
+        isMuted = muted
+        runCatching {
+            if (clip.isControlSupported(BooleanControl.Type.MUTE)) {
+                (clip.getControl(BooleanControl.Type.MUTE) as? BooleanControl)?.value = muted
+            }
+        }
+        applyGain()
+    }
+
+    private fun applyGain() {
+        runCatching {
+            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                val gain = clip.getControl(FloatControl.Type.MASTER_GAIN) as? FloatControl ?: return@runCatching
+                val effective = if (isMuted) 0f else currentVolume
+                val db = if (effective <= 0.0001f) gain.minimum else (20.0 * log10(effective.toDouble())).toFloat()
+                gain.value = db.coerceIn(gain.minimum, gain.maximum)
+            }
+        }
     }
 
     override fun release() {

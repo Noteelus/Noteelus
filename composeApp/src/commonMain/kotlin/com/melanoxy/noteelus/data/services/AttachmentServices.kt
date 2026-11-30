@@ -34,6 +34,9 @@ interface Sound {
     fun play()
     fun pause()
     fun release()
+    fun seekTo(positionMillis: Long) {}
+    fun setVolume(volume: Float) {}
+    fun setMuted(muted: Boolean) {}
 }
 
 // Plays the videos of a note inside it. A loaded video is a Sound, so that the pane plays one video
@@ -57,6 +60,10 @@ class VideoPoster(val picture: ImageBitmap?, val width: Int, val height: Int, va
 
 // A video loaded by a VideoPlayer, until it is released
 interface Video : Sound {
+    // Natural display size in pixels (rotation already applied), 0 until known
+    val width: Int get() = 0
+    val height: Int get() = 0
+
     // Its picture of now, filling the place it is given, which has the video's proportions
     @Composable
     fun Picture(modifier: Modifier)

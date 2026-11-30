@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.services
 import android.app.Activity
 import android.content.Intent
 import android.media.MediaPlayer
+import android.os.Build
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.melanoxy.noteelus.data.vault.ContainerVault
@@ -58,12 +59,44 @@ private class MediaSound(
     private val player: MediaPlayer,
     private val dataSource: SealedMediaDataSource?,
 ) : Sound {
-    override val durationMillis get() = player.duration.toLong()
-    override val positionMillis get() = player.currentPosition.toLong()
-    override val isPlaying get() = player.isPlaying
+    private var isReleased = false
+    private var volume = 1f
+    private var isMuted = false
+
+    override val durationMillis get() = if (isReleased) 0L else player.duration.toLong()
+    override val positionMillis get() = if (isReleased) 0L else player.currentPosition.toLong()
+    override val isPlaying get() = !isReleased && player.isPlaying
     override fun play() = player.start()
     override fun pause() = player.pause()
+
+    override fun seekTo(positionMillis: Long) {
+        if (isReleased) return
+        val target = positionMillis.coerceIn(0L, durationMillis.coerceAtLeast(0L))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            player.seekTo(target, MediaPlayer.SEEK_CLOSEST)
+        } else {
+            player.seekTo(target.toInt())
+        }
+    }
+
+    override fun setVolume(volume: Float) {
+        this.volume = volume.coerceIn(0f, 1f)
+        applyAudio()
+    }
+
+    override fun setMuted(muted: Boolean) {
+        this.isMuted = muted
+        applyAudio()
+    }
+
+    private fun applyAudio() {
+        if (isReleased) return
+        val effective = if (isMuted) 0f else volume
+        player.setVolume(effective, effective)
+    }
+
     override fun release() {
+        isReleased = true
         try {
             player.release()
         } finally {

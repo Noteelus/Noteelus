@@ -29,9 +29,16 @@ class FakeSoundPlayer : SoundPlayer {
         @Volatile var isReleased = false
         @Volatile override var isPlaying = false
         @Volatile override var positionMillis = 0L
+        @Volatile var volume = 1f
+            private set
+        @Volatile var isMuted = false
+            private set
         override val durationMillis = 90_000L
         override fun play() { isPlaying = true }
         override fun pause() { isPlaying = false }
+        override fun seekTo(positionMillis: Long) { this.positionMillis = positionMillis.coerceIn(0L, durationMillis) }
+        override fun setVolume(volume: Float) { this.volume = volume.coerceIn(0f, 1f) }
+        override fun setMuted(muted: Boolean) { this.isMuted = muted }
         override fun release() { isPlaying = false; isReleased = true }
     }
 
@@ -58,13 +65,24 @@ class FakeSoundPlayer : SoundPlayer {
 // first picture is green, and a playing one draws magenta
 class FakeVideoPlayer : VideoPlayer {
 
-    class FakeVideo(val path: String) : Video {
+    class FakeVideo(
+        val path: String,
+        override val width: Int = 1280,
+        override val height: Int = 720,
+    ) : Video {
         @Volatile var isReleased = false
         @Volatile override var isPlaying = false
         @Volatile override var positionMillis = 0L
+        @Volatile var volume = 1f
+            private set
+        @Volatile var isMuted = false
+            private set
         override val durationMillis = 75_000L
         override fun play() { isPlaying = true }
         override fun pause() { isPlaying = false }
+        override fun seekTo(positionMillis: Long) { this.positionMillis = positionMillis.coerceIn(0L, durationMillis) }
+        override fun setVolume(volume: Float) { this.volume = volume.coerceIn(0f, 1f) }
+        override fun setMuted(muted: Boolean) { this.isMuted = muted }
         override fun release() { isPlaying = false; isReleased = true }
 
         @Composable
@@ -111,7 +129,8 @@ class FakeVideoPlayer : VideoPlayer {
     override suspend fun load(path: String): Video {
         kotlinx.coroutines.delay(loadMillis)
         fails?.let { throw it }
-        return FakeVideo(path).also { loaded += it }
+        val (width, height) = size
+        return FakeVideo(path, width, height).also { loaded += it }
     }
 
     // The videos that play now

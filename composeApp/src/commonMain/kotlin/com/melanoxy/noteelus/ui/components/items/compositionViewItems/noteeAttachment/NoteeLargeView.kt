@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -123,12 +125,17 @@ import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_video_full_window
+import noteelus.composeapp.generated.resources.composition_video_mute
+import noteelus.composeapp.generated.resources.composition_video_seek
+import noteelus.composeapp.generated.resources.composition_video_unmute
+import noteelus.composeapp.generated.resources.composition_video_volume
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 // How far a picture zooms past the larger of its fit and its 100 %
 private const val MAX_ZOOM_PAST = 4f
@@ -447,8 +454,12 @@ private fun NoteeLargeStage(
         val width = with(density) { 1600.dp.roundToPx() }
         LaunchedEffect(file.path) { poster = entry.uiState.posterOf(file, width) }
     }
+    val playback by entry.uiState.playback.collectAsStateWithLifecycle()
+    val own = playback?.takeIf { it.path == file.path }
     val ratio = if (isVideo) {
-        poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() } ?: (16 / 9f)
+        poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            ?: own?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            ?: (16 / 9f)
     } else {
         val natural = pictureRatio ?: (4 / 3f)
         if (file.look.rotation % 180 == 0) natural else 1f / natural
@@ -456,8 +467,6 @@ private fun NoteeLargeStage(
     val swipeReach = with(density) { SwipeReach.toPx() }
     val currentSwipe by rememberUpdatedState(onSwipe)
     val currentClose by rememberUpdatedState(onClose)
-    val playback by entry.uiState.playback.collectAsStateWithLifecycle()
-    val own = playback?.takeIf { it.path == file.path }
     val shownAt = entry.itemKey to entry.index
     val latest by rememberUpdatedState(entry)
     // One that follows another comes from its side in a short fade; the one it opened on comes with the view
@@ -500,6 +509,7 @@ private fun NoteeLargeStage(
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
                         if (pressed == 0) break
+                        if (event.changes.any { it.isConsumed }) continue
                         val change = event.calculateZoom()
                         val pan = event.calculatePan()
                         if (!isGesture) {
@@ -554,7 +564,7 @@ private fun NoteeLargeStage(
             // one on the light backdrop. Shadow and hairline only once its proportions are known:
             // before, the box is a guess
             val edge = colors.menuBorder
-            val isKnown = if (isVideo) poster != null else pictureRatio != null
+            val isKnown = if (isVideo) poster != null || own?.video?.let { it.width > 0 && it.height > 0 } == true else pictureRatio != null
             Box(
                 Modifier.graphicsLayer {
                     val grows = 0.96f + 0.04f * coming()
@@ -639,7 +649,7 @@ private fun NoteeLargeStage(
         val width = fitWidth.roundToInt().coerceAtLeast(1)
         val height = (fitWidth / ratio).roundToInt().coerceAtLeast(1)
         val picture = measurables[0].measure(Constraints.fixed(width, height))
-        val barWidth = width.coerceIn(min(across, 260.dp.roundToPx()), min(across, 560.dp.roundToPx()).coerceAtLeast(1))
+        val barWidth = width.coerceIn(min(across, 260.dp.roundToPx()), min(across, 640.dp.roundToPx()).coerceAtLeast(1))
         val bar = measurables[1].measure(if (isVideo) Constraints.fixed(barWidth, VideoBarHeight.roundToPx()) else Constraints())
         // The picture and what is under it, as one, in the middle of the window; between the top
         // margin and the bottom one when they are too tall for that
@@ -703,40 +713,66 @@ private fun LargeVideoPicture(entry: NoteeLargeEntry, poster: VideoPoster?, own:
     }
 }
 
-// Under a video, a card as wide as its picture: play or pause, where it is along its length, and the
-// system's player
+// Under a video, a card as wide as its picture: play or pause, seek slider, sound mute/volume, and
+// the system's player
 @Composable
 private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: VideoPoster?) {
     val colors = Notee.colors
+    val audio by entry.uiState.audio.collectAsStateWithLifecycle()
     val isPlaying = own?.isPlaying == true
     val length = own?.durationMillis?.takeIf { it > 0 } ?: poster?.durationMillis?.takeIf { it > 0 }
-    val position = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
+    val basePosition = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
+    var scrubFraction by remember(entry.file.path) { mutableStateOf<Float?>(null) }
+    val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
+    val seekFraction = scrubFraction ?: if (length != null && length > 0L) (basePosition / length.toFloat()).coerceIn(0f, 1f) else 0f
+    val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
+    val muteLabel = stringResource(if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute)
     val shape = RoundedCornerShape(VideoBarHeight / 2)
     val times = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
-    Row(
+    BoxWithConstraints(
         // A press on the bar is the bar's: beside its buttons it does nothing, and closes nothing
         Modifier.fillMaxSize().background(colors.cardBg, shape).border(1.dp, colors.borderSoft, shape).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-        }.padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BarIcon(
-            if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
-            stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-        ) { entry.uiState.onPlayOrPause(entry.file) }
-        if (length != null) Text(noteeTimeOf(position), Modifier.padding(start = 4.dp), color = colors.text, maxLines = 1, softWrap = false, style = times)
-        // Where it is along its length, in the accent: it shows, it does not move the video
-        val track = colors.borderSoft
-        val done = colors.accent
-        val part = if (length != null) (position / length.toFloat()).coerceIn(0f, 1f) else 0f
-        Canvas(Modifier.weight(1f).padding(horizontal = 12.dp).height(VideoBarHeight)) {
-            val y = size.height / 2
-            val thick = 3.dp.toPx()
-            drawLine(track, Offset(thick / 2, y), Offset(size.width - thick / 2, y), thick, StrokeCap.Round)
-            if (part > 0f) drawLine(done, Offset(thick / 2, y), Offset(thick / 2 + (size.width - thick) * part, y), thick, StrokeCap.Round)
         }
-        if (length != null) Text(noteeTimeOf(length), Modifier.padding(end = 4.dp), color = colors.textMuted, maxLines = 1, softWrap = false, style = times)
-        BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
+    ) {
+        val showVolumeSlider = entry.uiState.playsItself && maxWidth >= 360.dp
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarIcon(
+                if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
+                stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
+            ) { entry.uiState.onPlayOrPause(entry.file) }
+            if (length != null) Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = colors.text, maxLines = 1, softWrap = false, style = times)
+            NoteeVideoSlider(
+                value = seekFraction,
+                label = stringResource(Res.string.composition_video_seek),
+                enabled = entry.uiState.playsItself && length != null && length > 0L,
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp).height(VideoBarHeight),
+                onValueChange = { if (length != null && length > 0L) scrubFraction = it },
+                onValueChangeFinished = { fraction ->
+                    val dur = length
+                    if (dur != null && dur > 0L) {
+                        entry.uiState.onSeek(entry.file, (fraction * dur).roundToLong())
+                    }
+                    scrubFraction = null
+                },
+            )
+            if (length != null) Text(noteeTimeOf(length), Modifier.padding(end = 4.dp), color = colors.textMuted, maxLines = 1, softWrap = false, style = times)
+            if (entry.uiState.playsItself) {
+                BarIcon(volumeIconOf(audio), muteLabel) { entry.uiState.onToggleMute() }
+                if (showVolumeSlider) {
+                    NoteeVideoSlider(
+                        value = audio.effectiveVolume,
+                        label = stringResource(Res.string.composition_video_volume),
+                        modifier = Modifier.width(64.dp).padding(end = 4.dp).height(VideoBarHeight),
+                        onValueChange = entry.uiState.onVolumeChange,
+                    )
+                }
+            }
+            BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
+        }
     }
 }
 
