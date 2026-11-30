@@ -131,6 +131,7 @@ import com.melanoxy.noteelus.data.local.domain.model.spaceShortcutTarget
 import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceHeader
 import com.melanoxy.noteelus.ui.components.space.ExplorerSpaceStrip
 import com.melanoxy.noteelus.ui.components.space.SpaceDotAndNumber
+import com.melanoxy.noteelus.ui.components.items.drive.SharedWithMeSection
 import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -648,6 +649,11 @@ fun ExplorerContent(
                 }
             }
 
+        val sharedWithMe by actionBarUiState.sharedWithMeStateFlow.collectAsState()
+        val isSyncingShared by actionBarUiState.isSyncingSharedStateFlow.collectAsState()
+        val isDriveConnected by actionBarUiState.isDriveConnectedStateFlow.collectAsState()
+        val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
+
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -655,27 +661,38 @@ fun ExplorerContent(
                 .padding(top = 4.dp),
         ) {
             if (spaces.isEmpty()) {
-                Box(modifier = cardModifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                    BonsaiContent(
-                        modifier = Modifier,
-                        tree = explorerTree,
-                        actionBarUiState = actionBarUiState,
-                        listState = listState,
-                        focusTheEditor = focusTheEditor,
-                        showDates = sortMode == SortMode.Date,
-                        drag = sharedDrag,
-                    )
-                    if (isFiltered && displayedElements.isEmpty()) {
-                        Text(
-                            text = stringResource(
-                                if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
-                            ),
-                            modifier = Modifier.padding(MediumPadding),
-                            style = NoteeStyle(),
-                            color = Notee.colors.textMuted,
-                            maxLines = 1,
+                Column(modifier = cardModifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        BonsaiContent(
+                            modifier = Modifier,
+                            tree = explorerTree,
+                            actionBarUiState = actionBarUiState,
+                            listState = listState,
+                            focusTheEditor = focusTheEditor,
+                            showDates = sortMode == SortMode.Date,
+                            drag = sharedDrag,
                         )
+                        if (isFiltered && displayedElements.isEmpty()) {
+                            Text(
+                                text = stringResource(
+                                    if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
+                                ),
+                                modifier = Modifier.padding(MediumPadding),
+                                style = NoteeStyle(),
+                                color = Notee.colors.textMuted,
+                                maxLines = 1,
+                            )
+                        }
                     }
+                    SharedWithMeSection(
+                        items = sharedWithMe,
+                        openNoteId = openNoteId,
+                        isSyncing = isSyncingShared,
+                        isDriveConnected = isDriveConnected,
+                        isTouch = isTouch,
+                        onAction = actionBarUiState.onActionClick,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             } else {
                 val activeSpaceEntity = activeSpace!!
@@ -876,6 +893,16 @@ fun ExplorerContent(
                             }
                         }
                     }
+
+                    SharedWithMeSection(
+                        items = sharedWithMe,
+                        openNoteId = openNoteId,
+                        isSyncing = isSyncingShared,
+                        isDriveConnected = isDriveConnected,
+                        isTouch = isTouch,
+                        onAction = actionBarUiState.onActionClick,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
 
                     ExplorerSpaceStrip(
                         spaces = spaces,
@@ -1221,6 +1248,9 @@ fun BonsaiContent(
         { node: Node<ExplorerElement> -> latestOpenMenuOf(node, null, false) }
     }
     val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
+    val sharedOut by actionBarUiState.sharedOutStateFlow.collectAsState()
+    val isDriveConnected by actionBarUiState.isDriveConnectedStateFlow.collectAsState()
+    val sharedOutRoles = remember(sharedOut) { sharedOut.associate { it.itemUuid to it.role } }
 
     Bonsai(
         tree = tree,
@@ -1230,6 +1260,7 @@ fun BonsaiContent(
             selection = selection,
             isTouch = isTouch,
             openNoteId = openNoteId,
+            sharedOutRoles = sharedOutRoles,
             onHoverNewNote = hoverNewNote,
             onHoverMenu = hoverMenu,
         ),
@@ -1289,6 +1320,8 @@ fun BonsaiContent(
                             spaces = spaces,
                             activeSpaceId = activeSpaceId,
                             defaultAccent = defaultAccent,
+                            isDriveConnected = isDriveConnected,
+                            sharedOut = sharedOut,
                         )
                     },
                     at = shown.offset,

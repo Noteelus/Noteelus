@@ -10,8 +10,15 @@ import kotlinx.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-// The only scope the app asks for: the files it made, nothing else of the owner's Drive
+// The legacy scope for app-created files only, still accepted for already-signed-in tokens.
 const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+
+// The Drive scope requested for new sign-ins so users can connect & collaborate on shared
+// Notes/Folders/Containers created by another Noteelus user.
+const val DRIVE_FULL_SCOPE = "https://www.googleapis.com/auth/drive"
+
+fun hasDriveSyncScope(scopes: Collection<String>): Boolean =
+    DRIVE_FULL_SCOPE in scopes || DRIVE_FILE_SCOPE in scopes
 
 private const val ABOUT_URL = "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)"
 

@@ -161,3 +161,67 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Logout: ImageVector
     ).also { logout = it }
 
 private var logout: ImageVector? = null
+
+// Tabler's « world », for public read-only Drive sharing
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.World: ImageVector
+    get() = world ?: tablerOutline(
+        "World",
+        "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
+        "M3.6 9h16.8",
+        "M3.6 15h16.8",
+        "M11.5 3a17 17 0 0 0 0 18",
+        "M12.5 3a17 17 0 0 1 0 18",
+    ).also { world = it }
+
+private var world: ImageVector? = null
+
+// Tabler's « users », for collaborative editing & « Partagés avec moi »
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Users: ImageVector
+    get() = users ?: tablerOutline(
+        "Users",
+        "M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+        "M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2",
+        "M16 3.13a4 4 0 0 1 0 7.75",
+        "M21 21v-2a4 4 0 0 0 -3 -3.85",
+    ).also { users = it }
+
+private var users: ImageVector? = null
+
+// Tabler's « link », for copying a public Drive share link
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Link: ImageVector
+    get() = link ?: tablerOutline(
+        "Link",
+        "M9 15l6 -6",
+        "M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464",
+        "M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463",
+    ).also { link = it }
+
+private var link: ImageVector? = null
+
+// Tabler's « unlink », for stopping public sharing or disconnecting a shared item
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Unlink: ImageVector
+    get() = unlink ?: tablerOutline(
+        "Unlink",
+        "M17 22v-2",
+        "M9 15l6 -6",
+        "M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464",
+        "M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463",
+        "M20 17h2",
+        "M2 7h2",
+        "M7 2v2",
+    ).also { unlink = it }
+
+private var unlink: ImageVector? = null
+
+// Tabler's « link-plus », for connecting a shared Drive link
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.LinkPlus: ImageVector
+    get() = linkPlus ?: tablerOutline(
+        "LinkPlus",
+        "M9 15l6 -6",
+        "M11 6l.463 -.536a5 5 0 0 1 7.072 0a4.993 4.993 0 0 1 -.001 7.072",
+        "M12.603 18.534a5.07 5.07 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463",
+        "M16 19h6",
+        "M19 16v6",
+    ).also { linkPlus = it }
+
+private var linkPlus: ImageVector? = null

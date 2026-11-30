@@ -44,7 +44,7 @@ internal fun authorizationUrl(
         add("client_id" to clientId)
         add("redirect_uri" to redirectUri)
         add("response_type" to "code")
-        add("scope" to DRIVE_FILE_SCOPE)
+        add("scope" to DRIVE_FULL_SCOPE)
         add("code_challenge" to challenge)
         add("code_challenge_method" to "S256")
         add("state" to state)

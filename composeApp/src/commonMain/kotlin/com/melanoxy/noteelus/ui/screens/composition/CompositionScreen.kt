@@ -30,8 +30,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.World
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.shared_with_me_read_only_banner
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -358,6 +369,31 @@ fun CompositionScreen(
 
         // And over the note, on a line of its own, where he chose it there and on every phone
         PaneBackLine(compositionUiState, isTouch = isTouch)
+
+        val isReadOnlyShared by compositionUiState.isReadOnlySharedStateFlow.collectAsStateWithLifecycle()
+        if (isReadOnlyShared) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MediumPadding, vertical = SmallPadding)
+                    .clip(RoundedCornerShape(CornerShapeInSize))
+                    .background(Notee.colors.insetBg)
+                    .padding(horizontal = DefaultPadding, vertical = SmallPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SmallPadding),
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.World,
+                    contentDescription = null,
+                    tint = Notee.colors.textMuted,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.shared_with_me_read_only_banner),
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, color = Notee.colors.textMuted),
+                )
+            }
+        }
 
         val takesFallbackKeys = isStandalonePane || scrollSync == null
         val hostedInFloatingIsland = isTouch && floatingBarState != null

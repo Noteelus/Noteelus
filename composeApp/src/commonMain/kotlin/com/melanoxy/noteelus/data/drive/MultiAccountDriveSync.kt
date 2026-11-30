@@ -68,6 +68,7 @@ class MultiAccountDriveSync(
     private val lookAgainFirst: Duration = 15.seconds,
     private val settlesAtUnlock: Boolean = true,
     private val readsQuota: Boolean = filesAfterNotes,
+    private val onAfterSync: (suspend () -> Unit)? = null,
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -291,6 +292,7 @@ class MultiAccountDriveSync(
             launch { primary.syncNow() }
             workers.forEach { worker -> launch { worker.service.syncNow() } }
         }
+        onAfterSync?.invoke()
         stateMutable.value = currentAggregateState(workers)
     }
 
@@ -314,6 +316,7 @@ class MultiAccountDriveSync(
             launch { primary.flush() }
             workers.forEach { worker -> launch { worker.service.flush() } }
         }
+        onAfterSync?.invoke()
     }
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {

@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -66,9 +67,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.SharedDriveService
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -265,6 +268,8 @@ class EditorTestApp(
     userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
     // Drive as the screens see it: off, unless a test gives its own
     private val driveSync: DriveSync = OffDriveSync,
+    private val driveAuth: DriveAuth? = null,
+    sharedDriveServiceFactory: ((NoteeDatabase, NoteRepository, FileStorageManager, CoroutineScope) -> SharedDriveService)? = null,
     // The vault of encrypted containers as the app has it, with a cipher of a small count
     withVault: Boolean = false,
 ) : AutoCloseable {
@@ -311,6 +316,7 @@ class EditorTestApp(
     val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
     val backupFolder = InMemoryBackupFolder()
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
+    val sharedDriveService: SharedDriveService? = sharedDriveServiceFactory?.invoke(database, noteRepository, fileStorageManager, applicationScope)
     // The clipboard and the printer the recovery key's dialog reaches: never the real ones
     internal val clipboard = com.melanoxy.noteelus.data.vault.FakeClipboard()
     val printer = RecordingPrinter()
@@ -350,6 +356,8 @@ class EditorTestApp(
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
                 single<DriveSync> { driveSync }
+                driveAuth?.let { theAuth -> single<DriveAuth> { theAuth } }
+                sharedDriveService?.let { theShared -> single { theShared } }
                 vault?.let { theVault -> single<com.melanoxy.noteelus.data.vault.ContainerVault> { theVault } }
                 containerDialogs?.let { dialogs -> single { dialogs } }
                 viewModel { editorViewModel }

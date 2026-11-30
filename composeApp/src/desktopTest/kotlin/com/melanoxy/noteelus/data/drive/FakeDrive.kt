@@ -50,6 +50,9 @@ class FakeDrive(private val idPrefix: String = "file") {
         // Any metadata Drive was sent beyond what the fake keeps (a description, `properties`…), so
         // that a scan of what Drive holds sees it too
         var otherMetadata: String = "",
+        var ownerEmail: String = "owner@example.com",
+        var mimeType: String = if (isFolder) "application/vnd.google-apps.folder" else "text/plain",
+        val permissions: MutableList<DrivePermission> = mutableListOf(),
     )
 
     private val keptMetadata = setOf("name", "parents", "mimeType", "appProperties", "trashed")
@@ -60,6 +63,8 @@ class FakeDrive(private val idPrefix: String = "file") {
 
     val files = linkedMapOf<String, File>()
     val validTokens = mutableSetOf("token-1")
+    // Maps bearer token -> account email so multi-user sharing tests can share one FakeDrive.
+    val tokenOwners = mutableMapOf<String, String>()
     var accountEmail = "owner@example.com" // what Drive's about says of the account
     var quotaUsageBytes: Long = 4_200_000_000L
     var quotaLimitBytes: Long? = 15_000_000_000L
@@ -188,38 +193,111 @@ class FakeDrive(private val idPrefix: String = "file") {
     // The bytes of the answer, for a file sent as bytes
     private var mediaBytes: ByteArray? = null
 
+    private fun callerEmail(request: HttpRequestData): String {
+        val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+        return tokenOwners[token] ?: accountEmail
+    }
+
+    private fun effectivePermissions(file: File): List<DrivePermission> {
+        val perms = mutableListOf<DrivePermission>()
+        perms.addAll(file.permissions)
+        file.parents.forEach { parentId ->
+            files[parentId]?.let { parent -> perms.addAll(effectivePermissions(parent)) }
+        }
+        return perms
+    }
+
+    private fun canAccess(file: File, caller: String): Boolean {
+        if (file.ownerEmail.equals(caller, ignoreCase = true)) return true
+        return effectivePermissions(file).any { it.type == "anyone" }
+    }
+
+    private fun canEdit(file: File, caller: String): Boolean {
+        if (file.ownerEmail.equals(caller, ignoreCase = true)) return true
+        return effectivePermissions(file).any { it.type == "anyone" && it.role == "writer" }
+    }
+
     private fun answer(request: HttpRequestData): Pair<Int, String> {
         val path = request.url.encodedPath
         val parameters = request.url.parameters
+        val caller = callerEmail(request)
         if (path == "/drive/v3/about") {
             val limit = quotaLimitBytes?.let { ""","limit":"$it"""" }.orEmpty()
-            return 200 to """{"user":{"emailAddress":"$accountEmail"},"storageQuota":{"usage":"$quotaUsageBytes"$limit}}"""
+            return 200 to """{"user":{"emailAddress":"$caller"},"storageQuota":{"usage":"$quotaUsageBytes"$limit}}"""
+        }
+        val permMatch = Regex("^/drive/v3/files/([^/]+)/permissions(?:/([^/]+))?$").find(path)
+        if (permMatch != null) {
+            val fileId = permMatch.groupValues[1]
+            val permId = permMatch.groupValues[2].takeIf { it.isNotEmpty() }
+            val file = files[fileId] ?: return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
+            if (!canAccess(file, caller)) return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
+            return when (request.method) {
+                HttpMethod.Get -> {
+                    val permsJson = buildJsonObject {
+                        put("permissions", buildJsonArray {
+                            file.permissions.forEach { p ->
+                                add(buildJsonObject {
+                                    put("id", p.id)
+                                    put("type", p.type)
+                                    put("role", p.role)
+                                })
+                            }
+                        })
+                    }
+                    200 to permsJson.toString()
+                }
+                HttpMethod.Post -> {
+                    if (!canEdit(file, caller)) return 403 to """{"error":{"code":403,"errors":[{"reason":"insufficientFilePermissions"}]}}"""
+                    val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    val type = body["type"]?.jsonPrimitive?.content ?: "anyone"
+                    val role = body["role"]?.jsonPrimitive?.content ?: "reader"
+                    val perm = DrivePermission(id = "perm-${nextId++}", type = type, role = role)
+                    file.permissions.add(perm)
+                    200 to buildJsonObject {
+                        put("id", perm.id)
+                        put("type", perm.type)
+                        put("role", perm.role)
+                    }.toString()
+                }
+                HttpMethod.Delete -> {
+                    if (!canEdit(file, caller)) return 403 to """{"error":{"code":403,"errors":[{"reason":"insufficientFilePermissions"}]}}"""
+                    val removed = permId != null && file.permissions.removeAll { it.id == permId }
+                    if (!removed) 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}""" else 204 to ""
+                }
+                else -> 400 to ""
+            }
         }
         val upload = path.startsWith("/upload/")
         val id = path.substringAfter("/files", "").removePrefix("/").takeIf { it.isNotEmpty() }
         val file = id?.let { files[it] }
-        if (id != null && file == null) return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
+        if (id != null && (file == null || !canAccess(file, caller))) return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
         return when (request.method) {
-            HttpMethod.Get -> if (file == null) 200 to list(parameters["q"].orEmpty(), parameters["pageToken"], parameters["pageSize"]?.toInt() ?: error("no pageSize in ${request.url}"))
+            HttpMethod.Get -> if (file == null) 200 to list(parameters["q"].orEmpty(), parameters["pageToken"], parameters["pageSize"]?.toInt() ?: error("no pageSize in ${request.url}"), caller)
             else if (parameters["alt"] == "media" && file.bytes != null) {
                 if (failDownloads) 503 to """{"error":{"code":503,"errors":[{"reason":"backendError"}]}}"""
                 else 200 to "".also { mediaBytes = file.bytes }
             }
             else if (parameters["alt"] == "media") 200 to file.content
-            else 200 to json(file).toString()
+            else 200 to json(file, caller).toString()
             HttpMethod.Post -> if (parameters["uploadType"] == "resumable") {
                 val session = "session-${nextId++}"
-                uploadSessions[session] = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                val meta = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                uploadSessions[session] = buildJsonObject {
+                    meta.forEach { (k, v) -> put(k, v) }
+                    put("_caller", caller)
+                }
                 location = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=$session"
                 200 to "{}"
-            } else 200 to json(create(request, upload)).toString()
+            } else 200 to json(create(request, upload, caller), caller).toString()
             HttpMethod.Put -> piece(request, parameters["upload_id"].orEmpty())
             HttpMethod.Patch -> {
-                update(file!!, request, upload, parameters["addParents"], parameters["removeParents"])
-                200 to json(file).toString()
+                if (!canEdit(file!!, caller)) return 403 to """{"error":{"code":403,"errors":[{"reason":"insufficientFilePermissions"}]}}"""
+                update(file, request, upload, parameters["addParents"], parameters["removeParents"])
+                200 to json(file, caller).toString()
             }
             HttpMethod.Delete -> {
-                deleteForGoodByHand(file!!)
+                if (!canEdit(file!!, caller)) return 403 to """{"error":{"code":403,"errors":[{"reason":"insufficientFilePermissions"}]}}"""
+                deleteForGoodByHand(file)
                 204 to ""
             }
             else -> 400 to ""
@@ -244,45 +322,53 @@ class FakeDrive(private val idPrefix: String = "file") {
         if (held.size().toLong() == total) {
             uploadSessions.remove(session)
             uploadedSoFar.remove(session)
-            return 200 to json(create(metadata, null).also { it.bytes = held.toByteArray() }).toString()
+            val caller = metadata["_caller"]?.jsonPrimitive?.content ?: accountEmail
+            return 200 to json(create(metadata, null, caller).also { it.bytes = held.toByteArray() }, caller).toString()
         }
         if (held.size() > 0) range = "bytes=0-${held.size() - 1}"
         return 308 to ""
     }
 
-    private fun list(query: String, pageToken: String?, pageSize: Int): String {
+    private fun list(query: String, pageToken: String?, pageSize: Int, caller: String = accountEmail): String {
         val kinds = Regex("value='([\\w-]+)'").findAll(query).map { it.groupValues[1] }.toSet()
         val parent = Regex("'([^']+)' in parents").find(query)?.groupValues?.get(1)
+        val ownersOnly = "'me' in owners" in query
         val matching = files.values
-            .filter { it.appProperties[DRIVE_KIND] in kinds }
+            .filter { canAccess(it, caller) }
+            .filter { !ownersOnly || it.ownerEmail.equals(caller, ignoreCase = true) }
+            .filter { kinds.isEmpty() || it.appProperties[DRIVE_KIND] in kinds }
             .filter { parent == null || parent in it.parents }
             .filter { "trashed = false" !in query || !isTrashed(it) }
+            .filter { "trashed = true" !in query || isTrashed(it) }
             .sortedBy { it.createdTime }
         val start = pageToken?.toInt() ?: 0
         val size = minOf(pageSize, maxPageSize)
         val page = matching.drop(start).take(size)
         return buildJsonObject {
-            put("files", buildJsonArray { page.forEach { add(json(it)) } })
+            put("files", buildJsonArray { page.forEach { add(json(it, caller)) } })
             if (start + size < matching.size) put("nextPageToken", (start + size).toString())
         }.toString()
     }
 
-    private fun create(request: HttpRequestData, upload: Boolean): File {
+    private fun create(request: HttpRequestData, upload: Boolean, caller: String = accountEmail): File {
         val (metadata, content) = bodyOf(request, upload)
-        return create(metadata, content)
+        return create(metadata, content, caller)
     }
 
-    private fun create(metadata: JsonObject, content: String?): File {
+    private fun create(metadata: JsonObject, content: String?, caller: String = accountEmail): File {
         val time = now()
+        val mime = metadata["mimeType"]?.jsonPrimitive?.content ?: "text/plain"
         val file = File(
             id = "$idPrefix-${nextId++}",
             name = metadata["name"]!!.jsonPrimitive.content,
-            isFolder = metadata["mimeType"]?.jsonPrimitive?.content == "application/vnd.google-apps.folder",
+            isFolder = mime == "application/vnd.google-apps.folder",
             parents = metadata["parents"]?.jsonArray?.map { it.jsonPrimitive.content }?.toMutableList() ?: mutableListOf("my-drive"),
             content = content.orEmpty(),
             modifiedTime = time,
             createdTime = time,
             appProperties = metadata["appProperties"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }?.toMutableMap() ?: mutableMapOf(),
+            ownerEmail = caller,
+            mimeType = mime,
         )
         file.remember(metadata)
         files[file.id] = file
@@ -316,9 +402,10 @@ class FakeDrive(private val idPrefix: String = "file") {
         return Json.parseToJsonElement(parts[0]).jsonObject to parts[1]
     }
 
-    private fun json(file: File): JsonObject = buildJsonObject {
+    private fun json(file: File, caller: String = accountEmail): JsonObject = buildJsonObject {
         put("id", file.id)
         put("name", file.name)
+        put("mimeType", file.mimeType)
         put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("trashed", isTrashed(file))
         if (!file.isFolder) {
@@ -330,6 +417,11 @@ class FakeDrive(private val idPrefix: String = "file") {
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())
         put("appProperties", buildJsonObject { file.appProperties.forEach { (key, value) -> put(key, value) } })
+        put("webViewLink", if (file.isFolder) "https://drive.google.com/drive/folders/${file.id}" else "https://drive.google.com/file/d/${file.id}/view")
+        put("capabilities", buildJsonObject { put("canEdit", canEdit(file, caller)) })
+        put("owners", buildJsonArray {
+            add(buildJsonObject { put("emailAddress", file.ownerEmail) })
+        })
     }
 }
 

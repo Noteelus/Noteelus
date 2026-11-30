@@ -114,7 +114,7 @@ class DesktopDriveAuthTest {
                 "client_id" to CLIENT_ID,
                 "redirect_uri" to "http://127.0.0.1:5555",
                 "response_type" to "code",
-                "scope" to "https://www.googleapis.com/auth/drive.file",
+                "scope" to DRIVE_FULL_SCOPE,
                 "code_challenge" to "challenge",
                 "code_challenge_method" to "S256",
                 "state" to "the-state",

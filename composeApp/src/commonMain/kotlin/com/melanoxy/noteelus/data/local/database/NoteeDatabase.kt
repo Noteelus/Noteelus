@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.SealedDao
+import com.melanoxy.noteelus.data.local.dao.SharedDriveDao
 import com.melanoxy.noteelus.data.local.dao.SpaceDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
@@ -22,6 +23,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEn
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedRemoteItemEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -50,9 +54,13 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
         SealedSyncEntity::class,
         SealedConflictEntity::class,
         DriveDeleteForGoodEntity::class,
+        SharedOutEntity::class,
+        SharedLinkEntity::class,
+        SharedRemoteItemEntity::class,
     ],
     // 11: Spaces above containers + multi-account Drive sync scoping, migrated forward from v10 via MIGRATION_10_11.
-    version = 11,
+    // 12: Public Drive sharing (sharedOut) + « Partagés avec moi » collaborative links (sharedLink, sharedRemoteItem).
+    version = 12,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {
@@ -68,6 +76,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun containerDao(): ContainerDao
     abstract fun sealedDao(): SealedDao
     abstract fun borderDao(): BorderDao
+    abstract fun sharedDriveDao(): SharedDriveDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
