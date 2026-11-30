@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.71] - 2026-11-30
+
+In-app GitHub update detection and installer across macOS, Windows, and Android, plus encrypted media streaming on Android and Pretty View polish.
+
+### New
+- **In-app update detection & installer**: Automatic daily update checks via `noteelus.github.io/update.json`, manual check and toggle in Settings, SHA-256 integrity verification, and direct native installer launch on macOS, Windows, and Android.
+- **Android encrypted media streaming**: Stream encrypted videos and audio on Android directly via `MediaDataSource` without decrypting full temporary files to disk.
+
+### Fixed
+- **Editor ↔ Pretty View sync & note switcher**: Restored the edited line reliably when switching views, eliminated note switcher dropdown flakiness, made `:::details` title bar toggling immediate, and improved `::var` layout on narrow mobile screens.
+
 ## [1.0.70] - 2026-11-28
 
 Pretty View header note switcher and smoother collapsible `:::details` title bar interactions.
