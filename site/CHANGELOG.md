@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.72] - 2026-11-30
+
+Public Google Drive sharing, Pretty View right-click insertion fixes, and note switcher polish.
+
+### New
+- **Public Google Drive sharing & Shared with me**: Share folders and containers via public Google Drive links and sync shared links read-only in a dedicated *Shared with me* section using the `drive.file` scope.
+
+### Fixed
+- **Pretty View right-click block insertion**: Fixed right-clicking on empty/temporary paragraphs and focused multi-block or leading-blank paragraphs to insert widgets (including Map, Graph, Table, etc.) cleanly.
+- **Pretty View note switcher**: Replaced the active note's checkmark with the space-style accent dot in the header dropdown.
+
 ## [1.0.71] - 2026-11-30
 
 In-app GitHub update detection and installer across macOS, Windows, and Android, plus encrypted media streaming on Android and Pretty View polish.
