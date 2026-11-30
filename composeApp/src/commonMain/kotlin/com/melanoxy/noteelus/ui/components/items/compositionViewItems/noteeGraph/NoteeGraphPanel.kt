@@ -137,12 +137,7 @@ fun NoteeGraphPanel(
     val gap = with(density) { 12.dp.roundToPx() }
     val panelFocus = remember { FocusRequester() }
     var isTitleFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(isOpen) {
-        if (isOpen) {
-            withFrameNanos { }
-            runCatching { panelFocus.requestFocus() }
-        }
-    }
+    var isPanelFocused by remember { mutableStateOf(false) }
     Popup(
         popupPositionProvider = if (isSheet) SheetPosition else BelowOrAbove(gap),
         onDismissRequest = onClose,
@@ -165,6 +160,7 @@ fun NoteeGraphPanel(
                     .clip(shape)
                     .background(Notee.colors.screenBg)
                     .border(0.5.dp, Notee.colors.border, shape)
+                    .onFocusChanged { isPanelFocused = it.hasFocus }
                     .focusRequester(panelFocus)
                     .focusTarget()
                     .onPreviewKeyEvent { event ->
@@ -189,6 +185,11 @@ fun NoteeGraphPanel(
                         }
                     }
             ) {
+                LaunchedEffect(Unit) {
+                    if (!isPanelFocused && !isTitleFocused) runCatching { panelFocus.requestFocus() }
+                    withFrameNanos { }
+                    if (!isPanelFocused && !isTitleFocused) runCatching { panelFocus.requestFocus() }
+                }
                 // A sheet has the grip of one, and keeps clear of the phone's bars and keyboard
                 Column(if (isSheet) Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)) else Modifier) {
                     if (isSheet) Box(

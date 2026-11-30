@@ -346,9 +346,11 @@ private fun NoteeVariableInput(
 private fun NoteeVariableSwitch(uiState: NoteeVariableUiState) {
     val isOn = uiState.value.equals("true", ignoreCase = true)
     val canEdit = uiState.editType == "edit"
+    val paneSelection = LocalPaneSelection.current
     Box(
         modifier = Modifier
             .focusProperties { canFocus = false }
+            .suppressPaneBlockClick(paneSelection)
             .alpha(if (canEdit) 1f else 0.6f)
     ) {
         SettingsSegmented(

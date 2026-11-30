@@ -1,14 +1,25 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -312,5 +323,73 @@ class PaneWidgetDeleteTest {
         scene.pressKey(Key.Backspace)
         scene.renderFrame()
         assertEquals(note, app.editorText)
+    }
+
+    @Test
+    fun clickMapRemainsSelectedAfterViewUpdateAndDeletesInSplitView() = runBlocking {
+        NoteeMapWorldData.load()
+        val note = "Avant\n\n```map-2d Japon\n- Paris\n- Kyoto\n```\n\nAprès"
+        openNote(note, "Japon")
+
+        val title = scene.texts.first { it.first == "Japon" }.second
+        scene.clickAt(title.center.x, title.center.y)
+        scene.renderFrame()
+
+        val mapSettings = app.renderedItems.filterIsInstance<CompositionItem.Map>().single().uiState.settings!!
+        app.ui { mapSettings.onView(NoteeMapView(35.7f, 139.7f, 2.6f), null) }
+        app.waitUntil("view= written to map fence") { "view=35.7,139.7,2.6" in app.editorText }
+        app.settle()
+        scene.renderFrame()
+
+        scene.pressKey(Key.Delete)
+        app.waitForEditorText("Avant\n\nAprès")
+
+        // Split view: EditorScreen initially holds focus; clicking Map in CompositionScreen moves focus and Backspace deletes Map
+        val splitNote = "Avant\n\n```map-2d Voyage\n- Paris\n```\n\nAprès"
+        val (folder, notes) = app.folder("Split ${opened++}", "Note" to splitNote)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(splitNote)
+
+        val splitScene = TestScene(width = 900, height = 760) {
+            CompositionLocalProvider(
+                LocalUriHandler provides platformUriHandler,
+                LocalAppConfiguration provides AppConfiguration(900.dp, 760.dp),
+            ) {
+                ProvideNoteeContextMenus {
+                    NoteeTheme {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxWidth().height(160.dp)) {
+                                EditorScreen(
+                                    editorUiState = app.editorViewModel.editorUiState,
+                                    onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
+                                    onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed,
+                                )
+                            }
+                            Box(Modifier.fillMaxSize()) {
+                                CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            app.waitUntil("split view renders editor and map") {
+                splitScene.renderFrame()
+                splitScene.texts.any { it.first == "Voyage" } && splitScene.textFields.isNotEmpty()
+            }
+            val editorField = splitScene.textFields.first().second
+            splitScene.clickAt(editorField.x, editorField.y)
+            splitScene.renderFrame()
+            assertTrue(splitScene.focusedFieldText != null, "Editor field should hold initial focus")
+
+            val mapTitle = splitScene.texts.first { it.first == "Voyage" }.second
+            splitScene.clickAt(mapTitle.center.x, mapTitle.center.y)
+            splitScene.renderFrame()
+            splitScene.pressKey(Key.Backspace)
+            app.waitForEditorText("Avant\n\nAprès")
+        } finally {
+            splitScene.close()
+        }
     }
 }
