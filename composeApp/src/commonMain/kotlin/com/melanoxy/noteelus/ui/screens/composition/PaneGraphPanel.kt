@@ -70,6 +70,8 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
         NoteeGraph(noteeGraphUiState = item.uiState)
         return
     }
+    val paneSelection = LocalPaneSelection.current
+    val blocks = LocalPaneBlocks.current
     val isOpen = panels.openKey == item.key
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
@@ -94,13 +96,17 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
             }
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
+            .suppressPaneBlockClick(paneSelection)
             // A long press opens the item's menu, and not the panel as well
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
                 onLongClick = {},
-                onClick = { panels.openKey = item.key },
+                onClick = {
+                    paneSelection?.clear()
+                    panels.openKey = item.key
+                },
             )
     ) {
         NoteeGraph(noteeGraphUiState = item.uiState)
@@ -110,6 +116,12 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
             onEditData = {
                 panels.openKey = null
                 onEditInEditor?.invoke(item.key)
+            },
+            onDelete = blocks?.let { b ->
+                {
+                    panels.openKey = null
+                    b.onDelete(item.key)
+                }
             },
             onClose = { if (panels.openKey == item.key) panels.openKey = null },
         )

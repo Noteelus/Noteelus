@@ -58,6 +58,8 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
+import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
@@ -120,6 +122,7 @@ internal fun NoteeMapStepCard(
         }
     }
 
+    val paneSelection = LocalPaneSelection.current
     Box(
         modifier = modifier
             .width(282.dp)
@@ -127,6 +130,7 @@ internal fun NoteeMapStepCard(
             .clip(shape)
             .background(palette.pillBg)
             .border(0.75.dp, palette.border, shape)
+            .suppressPaneBlockClick(paneSelection)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (editing && actions != null) {

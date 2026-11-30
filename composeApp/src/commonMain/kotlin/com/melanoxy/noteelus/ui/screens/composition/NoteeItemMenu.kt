@@ -286,46 +286,57 @@ internal fun paneItemMenuEntries(
 internal fun groupedMenuEntries(vararg groups: List<NoteeMenuEntry>): List<NoteeMenuEntry> =
     groups.filter { it.isNotEmpty() }.reduceOrNull { above, below -> above + NoteeMenuEntry.Divider + below }.orEmpty()
 
-// What an item's own menu does, by its kind: a title's level, a callout's type, a divider's Supprimer
+// What an item's own menu does, by its kind: a title's level, a callout's type, a divider's or widget's Supprimer
 @Composable
-private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> = when (item) {
-    is CompositionItem.Title -> item.uiState.onLevel?.let { onLevel ->
-        listOf(
-            NoteeMenuEntry.SubMenu(
-                label = stringResource(Res.string.composition_menu_title_level),
-                icon = ToolbarIconPack.TextSize,
-                // The toolbar's three sizes, in its words: a level past 3 is drawn as the third
-                entries = listOf(Res.string.toolbar_heading_1, Res.string.toolbar_heading_2, Res.string.toolbar_heading_3)
-                    .mapIndexed { index, words ->
-                        val level = index + 1
+private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
+    val blocks = LocalPaneBlocks.current
+    return when (item) {
+        is CompositionItem.Title -> item.uiState.onLevel?.let { onLevel ->
+            listOf(
+                NoteeMenuEntry.SubMenu(
+                    label = stringResource(Res.string.composition_menu_title_level),
+                    icon = ToolbarIconPack.TextSize,
+                    // The toolbar's three sizes, in its words: a level past 3 is drawn as the third
+                    entries = listOf(Res.string.toolbar_heading_1, Res.string.toolbar_heading_2, Res.string.toolbar_heading_3)
+                        .mapIndexed { index, words ->
+                            val level = index + 1
+                            NoteeMenuEntry.Action(
+                                label = stringResource(words),
+                                isEnabled = level != item.uiState.level,
+                                onClick = { onLevel(level) },
+                            )
+                        },
+                )
+            )
+        }.orEmpty()
+        is CompositionItem.Callout -> item.onType?.let { onType ->
+            listOf(
+                NoteeMenuEntry.SubMenu(
+                    label = stringResource(Res.string.composition_menu_callout_type),
+                    icon = ToolbarIconPack.Blockquote,
+                    entries = NoteeCalloutType.entries.map { type ->
                         NoteeMenuEntry.Action(
-                            label = stringResource(words),
-                            isEnabled = level != item.uiState.level,
-                            onClick = { onLevel(level) },
+                            label = stringResource(type.nameResource()),
+                            isEnabled = type != item.type,
+                            onClick = { onType(type) },
                         )
                     },
+                )
             )
-        )
-    }.orEmpty()
-    is CompositionItem.Callout -> item.onType?.let { onType ->
-        listOf(
-            NoteeMenuEntry.SubMenu(
-                label = stringResource(Res.string.composition_menu_callout_type),
-                icon = ToolbarIconPack.Blockquote,
-                entries = NoteeCalloutType.entries.map { type ->
-                    NoteeMenuEntry.Action(
-                        label = stringResource(type.nameResource()),
-                        isEnabled = type != item.type,
-                        onClick = { onType(type) },
-                    )
-                },
-            )
-        )
-    }.orEmpty()
-    is CompositionItem.Divider -> item.onDelete?.let { onDelete -> listOf(paneDeleteEntry(onDelete)) }.orEmpty()
-    // A gallery's pictures and a video have menus of their own, which end with this one
-    is CompositionItem.Attachment -> if (item.uiState.hasPictureControls) emptyList() else attachmentMenuEntries(item.uiState)
-    else -> emptyList()
+        }.orEmpty()
+        is CompositionItem.Divider -> item.onDelete?.let { onDelete -> listOf(paneDeleteEntry(onDelete)) }.orEmpty()
+        // A gallery's pictures and a video have menus of their own, which end with this one
+        is CompositionItem.Attachment -> if (item.uiState.hasPictureControls) emptyList() else attachmentMenuEntries(item.uiState)
+        is CompositionItem.Graph,
+        is CompositionItem.Map,
+        is CompositionItem.Variable,
+        is CompositionItem.NoteLink,
+        is CompositionItem.Api,
+        is CompositionItem.Details,
+        is CompositionItem.Table,
+        is CompositionItem.Error -> blocks?.let { listOf(paneDeleteEntry { it.onDelete(item.key) }) }.orEmpty()
+        else -> emptyList()
+    }
 }
 
 // Modifier la légende and Supprimer for the file of an attachment, or for each picture of a gallery
@@ -425,6 +436,8 @@ private fun PaneMenuBox(
                                 } else {
                                     paneSelection.clear()
                                 }
+                            } else if (paneSelection?.hasSingleBlockSelection == true) {
+                                paneSelection.clearSingleBlock()
                             }
                             val texts = textMenus.entriesNow(winPos)
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, texts.entries, keepsTheFocus = texts.isTypedIn, isRightClick = true)

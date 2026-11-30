@@ -42,6 +42,7 @@ internal fun PaneMap(item: CompositionItem.Map, onEditInEditor: ((String) -> Uni
         NoteeMap(uiState = item.uiState)
         return
     }
+    val blocks = LocalPaneBlocks.current
     val isOpen = panels.openKey == item.key
     NoteeMap(
         uiState = item.uiState,
@@ -53,6 +54,12 @@ internal fun PaneMap(item: CompositionItem.Map, onEditInEditor: ((String) -> Uni
         onEditData = {
             panels.openKey = null
             onEditInEditor?.invoke(item.key)
+        },
+        onDelete = blocks?.let { b ->
+            {
+                panels.openKey = null
+                b.onDelete(item.key)
+            }
         },
     )
 }

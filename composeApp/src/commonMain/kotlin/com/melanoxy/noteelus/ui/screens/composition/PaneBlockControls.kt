@@ -60,6 +60,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
@@ -117,6 +118,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
     var builtText: () -> String? = { null }
     // « Insérer »: under the block with this key, or into a note with no block for null
     var onInsert: (itemKey: String?, kind: PaneInsertKind) -> Unit = { _, _ -> }
+    var onDelete: (itemKey: String) -> Unit = {}
     // The words of « Insérer », once the pane has read them
     var insertLabels by mutableStateOf<PaneInsertLabels?>(null)
     // Those of the menu of a text being typed in, read when it opens
@@ -611,6 +613,7 @@ internal fun PaneBlockFrame(
     isTall: Boolean = false,
     isNonTextBlock: Boolean = false,
     isTableBlock: Boolean = false,
+    isClickSelectableNonTextBlock: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val blocks = LocalPaneBlocks.current
@@ -754,6 +757,29 @@ internal fun PaneBlockFrame(
                                         down.consume()
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            .pointerInput(blocks, key, isMovable, isClickSelectableNonTextBlock, paneSelection) {
+                if (blocks.isTouch || !isMovable || !isClickSelectableNonTextBlock || paneSelection == null) return@pointerInput
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        if (event.type == PointerEventType.Press &&
+                            !event.buttons.isSecondaryPressed &&
+                            !event.buttons.isTertiaryPressed &&
+                            !event.keyboardModifiers.isShiftPressed &&
+                            blocks.cropped != key
+                        ) {
+                            val down = event.changes.firstOrNull { it.pressed }
+                            if (down != null &&
+                                down.type == PointerType.Mouse &&
+                                down.uptimeMillis != paneSelection.suppressSingleBlockPressUptime &&
+                                !paneSelection.isDraggingSelection
+                            ) {
+                                paneSelection.selectBlock(key)
                             }
                         }
                     }

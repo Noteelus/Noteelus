@@ -88,6 +88,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
 import com.melanoxy.noteelus.ui.theme.LocalAppLocale
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -124,6 +125,7 @@ fun NoteeMap(
     isSettingsOpen: Boolean = false,
     onSettingsOpenChange: ((Boolean) -> Unit)? = null,
     onEditData: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val forPdf = LocalDrawsPdf.current
@@ -236,6 +238,7 @@ fun NoteeMap(
         isSettingsOpen = isSettingsOpen && !isFullscreen,
         onSettingsOpenChange = onSettingsOpenChange,
         onEditData = onEditData,
+        onDelete = onDelete,
         camera = camera,
         onCommitView = commitView,
         palette = palette,
@@ -299,6 +302,13 @@ fun NoteeMap(
                             edit()
                         }
                     },
+                    onDelete = onDelete?.let { delete ->
+                        {
+                            fullscreenSettingsOpen = false
+                            isFullscreen = false
+                            delete()
+                        }
+                    },
                     camera = camera,
                     onCommitView = commitView,
                     palette = palette,
@@ -329,6 +339,7 @@ private fun NoteeMapSurface(
     isSettingsOpen: Boolean,
     onSettingsOpenChange: ((Boolean) -> Unit)?,
     onEditData: (() -> Unit)?,
+    onDelete: (() -> Unit)? = null,
     camera: NoteeMapCameraState,
     onCommitView: (NoteeMapView?) -> Unit,
     palette: NoteeMapPalette,
@@ -349,6 +360,10 @@ private fun NoteeMapSurface(
     val customPointLabel = stringResource(Res.string.composition_map_custom_point)
 
     val hasActiveOverlay = addOpen || isSettingsOpen || placingMode || cardOpen || countriesOpen
+    val paneSelection = LocalPaneSelection.current
+    LaunchedEffect(hasActiveOverlay, isFullscreen) {
+        if (hasActiveOverlay || isFullscreen) paneSelection?.clearSingleBlock(uiState.itemKey)
+    }
 
     // Reset hover when a focusable popup closes so controls never stick if the cursor moved away while it was open
     var wasOverlayOpen by remember { mutableStateOf(false) }
@@ -596,6 +611,12 @@ private fun NoteeMapSurface(
                                         onEditData = {
                                             onSettingsOpenChange(false)
                                             onEditData?.invoke()
+                                        },
+                                        onDelete = onDelete?.let { delete ->
+                                            {
+                                                onSettingsOpenChange(false)
+                                                delete()
+                                            }
                                         },
                                         onClose = { onSettingsOpenChange(false) },
                                     )

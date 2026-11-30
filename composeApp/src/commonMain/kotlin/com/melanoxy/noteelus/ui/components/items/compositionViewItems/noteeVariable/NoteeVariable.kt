@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
+import com.melanoxy.noteelus.ui.screens.composition.suppressPaneBlockClick
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
@@ -184,6 +186,7 @@ private fun NoteeVariableInput(
     // Where the row gives the input its width: the rest of the row beside the name, or all of it
     rowModifier: Modifier = Modifier.fillMaxWidth(),
 ) {
+    val paneSelection = LocalPaneSelection.current
     val fieldLabel: (@Composable () -> Unit)? = if (uiState.label.isNotEmpty()) {
         {
             NoteeInlineText(
@@ -265,6 +268,7 @@ private fun NoteeVariableInput(
             Box(
                 modifier = (if (isStacked) Modifier.fillMaxWidth() else rowModifier)
                     .padding(if (isStacked) PaddingValues(top = MediumPadding, bottom = BigPadding) else PaddingValues(BigPadding))
+                    .suppressPaneBlockClick(paneSelection)
             ) {
                 TextField(
                     value = uiState.value,
@@ -317,8 +321,12 @@ private fun NoteeVariableInput(
                 },
                 label = fieldLabel,
                 modifier = (if (isStacked) Modifier.fillMaxWidth() else rowModifier)
+                    .suppressPaneBlockClick(paneSelection)
                     // Once the focus has gone, the field shows the note again
-                    .onFocusChanged { if (!it.isFocused) onTypedChange(null) }
+                    .onFocusChanged {
+                        if (it.isFocused) paneSelection?.clearSingleBlock()
+                        if (!it.isFocused) onTypedChange(null)
+                    }
                     .padding(if (isStacked) PaddingValues(top = MediumPadding, bottom = BigPadding) else PaddingValues(BigPadding)),
                 singleLine = true,
                 // A read-only field, or a computed value, writes nothing into the note

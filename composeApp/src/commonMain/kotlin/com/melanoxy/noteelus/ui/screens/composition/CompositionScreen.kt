@@ -424,6 +424,12 @@ fun CompositionScreen(
             }
             compositionUiState.onInsertBlock(itemKey, kind)
         }
+        paneBlocks.onDelete = { key ->
+            if (graphPanels.openKey == key) graphPanels.openKey = null
+            if (mapPanels.openKey == key) mapPanels.openKey = null
+            paneSelection.clear()
+            compositionUiState.onDeleteBlock(key)
+        }
         val activeBufferId = compositionItems.firstOrNull()?.key?.substringBefore(':')?.toLongOrNull() ?: builtBufferId
         val latestActiveBufferId by rememberUpdatedState(activeBufferId)
         LaunchedEffect(activeBufferId, floatingBarState) {
@@ -434,7 +440,7 @@ fun CompositionScreen(
             takesFallbackKeys = takesFallbackKeys,
             fallbackBufferId = activeBufferId.takeIf { takesFallbackKeys },
             isSearchBarVisible = isSearchBarVisible,
-            hasMultiSelection = paneSelection.hasMultiSelection,
+            hasMultiSelection = paneSelection.hasAnySelection,
             otherHasFocus = { searchBarEditorUiState?.editorHasFocus == true },
         )
         // The one opened next to a picture, the same way, beside it
@@ -536,24 +542,29 @@ fun CompositionScreen(
         paneSelection.clipboard = clipboardManager
         paneSelection.onCopyText = compositionUiState.onCopyPaneSelection
         paneSelection.onReplaceText = compositionUiState.onReplacePaneSelection
+        paneSelection.onDeleteBlock = paneBlocks.onDelete
         paneSelection.onPasteFiles = compositionUiState.onPasteFiles
         paneSelection.onUndo = compositionUiState.onUndoPane
         paneSelection.onRedo = compositionUiState.onRedoPane
         Box(
             Modifier
                 .size(0.dp)
-                .focusProperties { canFocus = paneSelection.hasMultiSelection || paneSelection.keepsFocus }
+                .focusProperties { canFocus = paneSelection.hasAnySelection || paneSelection.keepsFocus }
                 .focusRequester(paneSelection.focusRequester)
                 .onFocusChanged { state ->
+                    val wasFocused = paneSelection.isSelectionBoxFocused
                     paneSelection.isSelectionBoxFocused = state.isFocused
-                    if (!state.isFocused && !paneSelection.hasMultiSelection) {
+                    if (wasFocused && !state.isFocused) {
+                        paneSelection.clearSingleBlock()
+                    }
+                    if (!state.isFocused && !paneSelection.hasAnySelection) {
                         paneSelection.keepsFocus = false
                     }
                 }
                 .focusTarget()
         )
-        LaunchedEffect(paneSelection.hasMultiSelection, paneSelection.keepsFocus) {
-            if (paneSelection.hasMultiSelection) {
+        LaunchedEffect(paneSelection.active, paneSelection.keepsFocus) {
+            if (paneSelection.hasAnySelection) {
                 runCatching { paneSelection.focusRequester.requestFocus() }
             }
         }
@@ -735,6 +746,7 @@ fun CompositionScreen(
                         key = item.key, groupId = "", group = itemKeys, index = itemKeys.indexOf(item.key),
                         isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
                         isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
+                        isClickSelectableNonTextBlock = item.isClickSelectableNonTextBlock,
                     ) {
                         NoteeCompositionItem(
                             item = item,
@@ -1045,6 +1057,7 @@ private fun NoteeCompositionItems(
                     key = item.key, groupId = groupId, group = keys, index = keys.indexOf(item.key),
                     isMovable = !item.isAnEmptyLine && !item.isNewParagraph, isTall = item.isTallBlock,
                     isNonTextBlock = item.isNonTextBlock, isTableBlock = item is CompositionItem.Table,
+                    isClickSelectableNonTextBlock = item.isClickSelectableNonTextBlock,
                 ) {
                     NoteeCompositionItem(
                         item = item,
@@ -1122,6 +1135,19 @@ private val CompositionItem.isNonTextBlock: Boolean
         is CompositionItem.Error -> true
         is CompositionItem.Code -> editing == null
         is CompositionItem.Details -> !isOpen
+        else -> false
+    }
+
+private val CompositionItem.isClickSelectableNonTextBlock: Boolean
+    get() = when (this) {
+        is CompositionItem.Divider,
+        is CompositionItem.Graph,
+        is CompositionItem.Map,
+        is CompositionItem.Variable,
+        is CompositionItem.NoteLink,
+        is CompositionItem.Api,
+        is CompositionItem.Error -> true
+        is CompositionItem.Attachment -> uiState.kind != NoteeAttachmentKind.Gallery && uiState.kind != NoteeAttachmentKind.Video
         else -> false
     }
 

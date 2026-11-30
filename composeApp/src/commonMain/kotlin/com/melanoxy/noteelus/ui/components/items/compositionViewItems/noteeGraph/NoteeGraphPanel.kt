@@ -13,7 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -38,13 +40,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -97,6 +107,7 @@ import noteelus.composeapp.generated.resources.composition_graph_settings
 import noteelus.composeapp.generated.resources.composition_graph_slice
 import noteelus.composeapp.generated.resources.composition_graph_title
 import noteelus.composeapp.generated.resources.composition_graph_type
+import noteelus.composeapp.generated.resources.composition_menu_delete
 import org.jetbrains.compose.resources.stringResource
 
 // Below this window width the panel is a sheet at the bottom of the window, as wide as it: a phone
@@ -113,6 +124,7 @@ fun NoteeGraphPanel(
     isOpen: Boolean,
     settings: NoteeGraphSettingsUiState,
     onEditData: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val visibility = remember { MutableTransitionState(false) }
@@ -123,6 +135,14 @@ fun NoteeGraphPanel(
     val isSheet = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } < SheetWindowWidth
     // Clear of the ring drawn around the graph while its panel is open
     val gap = with(density) { 12.dp.roundToPx() }
+    val panelFocus = remember { FocusRequester() }
+    var isTitleFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(isOpen) {
+        if (isOpen) {
+            withFrameNanos { }
+            runCatching { panelFocus.requestFocus() }
+        }
+    }
     Popup(
         popupPositionProvider = if (isSheet) SheetPosition else BelowOrAbove(gap),
         onDismissRequest = onClose,
@@ -145,10 +165,28 @@ fun NoteeGraphPanel(
                     .clip(shape)
                     .background(Notee.colors.screenBg)
                     .border(0.5.dp, Notee.colors.border, shape)
+                    .focusRequester(panelFocus)
+                    .focusTarget()
                     .onPreviewKeyEvent { event ->
-                        val isEsc = event.key == Key.Escape && event.type == KeyEventType.KeyDown
-                        if (isEsc) onClose()
-                        isEsc
+                        when {
+                            event.key == Key.Escape && event.type == KeyEventType.KeyDown -> {
+                                onClose()
+                                true
+                            }
+                            !isTitleFocused &&
+                                !event.isCtrlPressed &&
+                                !event.isMetaPressed &&
+                                !event.isAltPressed &&
+                                (event.key == Key.Backspace || event.key == Key.Delete) &&
+                                onDelete != null -> {
+                                if (event.type == KeyEventType.KeyDown) {
+                                    onClose()
+                                    onDelete()
+                                }
+                                true
+                            }
+                            else -> false
+                        }
                     }
             ) {
                 // A sheet has the grip of one, and keeps clear of the phone's bars and keyboard
@@ -159,7 +197,17 @@ fun NoteeGraphPanel(
                             .size(width = 36.dp, height = 4.dp)
                             .background(Notee.colors.textHint.copy(alpha = 0.5f), CircleShape)
                     )
-                    GraphSettings(settings, onEditData)
+                    GraphSettings(
+                        settings = settings,
+                        onEditData = onEditData,
+                        onDelete = onDelete?.let { delete ->
+                            {
+                                onClose()
+                                delete()
+                            }
+                        },
+                        onTitleFocusChange = { isTitleFocused = it },
+                    )
                 }
             }
         }
@@ -167,7 +215,12 @@ fun NoteeGraphPanel(
 }
 
 @Composable
-private fun GraphSettings(settings: NoteeGraphSettingsUiState, onEditData: () -> Unit) {
+private fun GraphSettings(
+    settings: NoteeGraphSettingsUiState,
+    onEditData: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onTitleFocusChange: (Boolean) -> Unit = {},
+) {
     Column(
         Modifier.verticalScroll(rememberScrollState())
             .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
@@ -189,7 +242,7 @@ private fun GraphSettings(settings: NoteeGraphSettingsUiState, onEditData: () ->
             },
             {
                 SettingsRow(label = stringResource(Res.string.composition_graph_title), below = {
-                    TitleField(settings.title, settings.onTitle)
+                    TitleField(settings.title, settings.onTitle, onTitleFocusChange)
                 })
             },
             { HeightRow(settings.height, settings.onHeight) },
@@ -217,8 +270,19 @@ private fun GraphSettings(settings: NoteeGraphSettingsUiState, onEditData: () ->
             }.toTypedArray())
         }
 
-        Box(Modifier.padding(top = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             SettingsAction(stringResource(Res.string.composition_graph_edit_data), onClick = onEditData)
+            if (onDelete != null) {
+                SettingsAction(
+                    text = stringResource(Res.string.composition_menu_delete),
+                    color = Notee.colors.error,
+                    onClick = onDelete,
+                )
+            }
         }
     }
 }
@@ -226,7 +290,7 @@ private fun GraphSettings(settings: NoteeGraphSettingsUiState, onEditData: () ->
 // The title, typed in place. While it has the focus it keeps what is typed, as written or not:
 // the note's title comes back into it when it loses the focus, as after an Annuler
 @Composable
-private fun TitleField(title: String, onTitle: (String) -> Unit) {
+private fun TitleField(title: String, onTitle: (String) -> Unit, onFocusChange: (Boolean) -> Unit = {}) {
     val interaction = remember { MutableInteractionSource() }
     val isFocused by interaction.collectIsFocusedAsState()
     var value by remember { mutableStateOf(TextFieldValue(title, TextRange(title.length))) }
@@ -248,7 +312,7 @@ private fun TitleField(title: String, onTitle: (String) -> Unit) {
         textStyle = style,
         cursorBrush = SolidColor(Notee.colors.accent),
         interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { onFocusChange(it.isFocused) },
         decorationBox = { field ->
             Box(
                 Modifier.fillMaxWidth()
