@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -11,7 +10,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
-import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.Notee
+
+internal val MobileDrawerHeaderButtonSize = 36.dp
+internal val MobileDrawerHeaderIconSize = 20.dp
 
 // « Fichiers », the way into the files of the notes as a library (docs/design/files-gallery.md,
 // « The library »). It is a place of the app, as the explorer and Réglages are, not an action on
@@ -30,10 +32,10 @@ fun FilesEntryIcon(actionStateItems: List<ActionStateItem>, modifier: Modifier =
         onClick = { item.onClick?.invoke() },
         modifier = modifier,
         tooltip = item.labelResourceId,
-        size = IconSize,
+        size = MobileDrawerHeaderButtonSize,
         // Its sign fills its square more than the padlock and the gear fill theirs: a little smaller, it weighs the same
-        iconSize = IconSize - 2.dp,
-        tint = MaterialTheme.colorScheme.outline,
+        iconSize = MobileDrawerHeaderIconSize - 1.dp,
+        tint = Notee.colors.icon.copy(alpha = 0.78f),
     )
 }
 

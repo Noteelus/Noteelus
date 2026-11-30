@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.getPlatform
@@ -28,6 +29,7 @@ import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -143,6 +145,65 @@ class DesktopActionBarCornerTest {
             assertTrue(hasAccentUnderline, "Expected accent underline directly below the menu close icon ($menuBounds)")
         } finally {
             scene.close()
+            app.close()
+        }
+    }
+
+    @Test
+    fun settingsIconIsNeutralAtRestAndAccentedWhenOpen(): Unit = runBlocking {
+        val app = EditorTestApp()
+        val settingsLabel = getString(Res.string.a11y_icon_settings)
+        try {
+            for ((theme, darkBg) in listOf(ThemeMode.Dark to DarkBackground.Graphite, ThemeMode.Light to DarkBackground.Graphite)) {
+                for (isSettingsOpen in listOf(false, true)) {
+                    val scene = TestScene(width = 420, height = 500, density = 1f) {
+                        NoteeTheme(themeMode = theme, darkBackground = darkBg) {
+                            Box(Modifier.fillMaxSize()) {
+                                DesktopActionBar(
+                                    modifier = Modifier.fillMaxHeight(),
+                                    isMac = true,
+                                    actionBarUiState = ActionBarUiState(
+                                        actionStateItems = listOf(
+                                            ActionStateItem(ActionbarIconPack.Plus, null),
+                                            ActionStateItem(FilesEntrySign, null, isAPlace = true),
+                                        ),
+                                        explorerToolItem = emptyList(),
+                                        onActionClick = {},
+                                        explorerEventSharedFlow = MutableSharedFlow(),
+                                        explorerTreeStateFlow = MutableStateFlow(NotesTree()),
+                                        isExplorerOpenStateFlow = MutableStateFlow(true),
+                                        isSettingsOpenStateFlow = MutableStateFlow(isSettingsOpen),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    try {
+                        repeat(35) {
+                            scene.clockMillis += 20
+                            scene.renderFrame()
+                        }
+                        val settingsBounds = assertNotNull(
+                            scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(settingsLabel) == true },
+                            "Settings icon should be present in open header",
+                        )
+                        val hasOrangeAccent = (settingsBounds.left.toInt() until settingsBounds.right.toInt()).any { x ->
+                            (settingsBounds.top.toInt() until settingsBounds.bottom.toInt()).any { y ->
+                                val c = scene.colorAt(x, y)
+                                c.red - c.blue > 0.15f
+                            }
+                        }
+                        if (isSettingsOpen) {
+                            assertTrue(hasOrangeAccent, "Expected accent tint on settings icon when open ($theme)")
+                        } else {
+                            assertFalse(hasOrangeAccent, "Expected neutral monochrome tint on settings icon at rest ($theme)")
+                        }
+                    } finally {
+                        scene.close()
+                    }
+                }
+            }
+        } finally {
             app.close()
         }
     }

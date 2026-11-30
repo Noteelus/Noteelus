@@ -8,12 +8,15 @@ import androidx.compose.foundation.border
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,7 +75,6 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.keysName
@@ -83,11 +85,13 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_icon_settings
 import noteelus.composeapp.generated.resources.lock_padlock
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
@@ -212,15 +216,52 @@ fun DesktopActionBar(
 
                 if (isToggled) {
                     val gear = @Composable {
-                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
-                            iconColor = MaterialTheme.colorScheme.outline,
-                            animationType = AnimationType.HOVER,
-                            withReverseAnimation = false,
-                            modifier = Modifier.size(IconSize),
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isHovered by interactionSource.collectIsHoveredAsState()
+                        val rotation by animateFloatAsState(
+                            targetValue = when {
+                                isSettingsOpen -> 45f
+                                isHovered -> 30f
+                                else -> 0f
+                            },
+                            animationSpec = tween(220),
+                            label = "settings_gear_rotation",
+                        )
+                        val tint by animateColorAsState(
+                            targetValue = when {
+                                isSettingsOpen -> Notee.colors.accent
+                                isHovered -> Notee.colors.icon
+                                else -> Notee.colors.icon.copy(alpha = 0.72f)
+                            },
+                            animationSpec = tween(120),
+                            label = "settings_gear_tint",
+                        )
+                        NoteeIconButtonBox(
                             onClick = {
                                 if (isSettingsOpen) actionBarUiState.onCloseSettings()
                                 else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                            })
+                            },
+                            modifier = if (isSettingsOpen) {
+                                Modifier.background(Notee.colors.accent.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                            } else {
+                                Modifier
+                            },
+                            size = IconSize,
+                            label = stringResource(Res.string.a11y_icon_settings),
+                            tooltip = Res.string.a11y_icon_settings,
+                            shortcut = if (isMac) "⌘," else null,
+                            isSelected = isSettingsOpen,
+                            interactionSource = interactionSource,
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Settings,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(ExplorerHeaderIconSize)
+                                    .graphicsLayer { rotationZ = rotation },
+                                tint = tint,
+                            )
+                        }
                     }
                     // Windows and Linux have no title band of the app's own: the padlock and the
                     // pin sit beside the gear there. The Mac has them in its band
@@ -230,16 +271,16 @@ fun DesktopActionBar(
                     val hasPinHere = !isMac && userPreferencesRepository != null
                     if (hasLockHere || hasPinHere) {
                         val scope = rememberCoroutineScope()
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (hasLockHere) {
                                 // The bars' icon button, as the Mac's padlock in its title band
                                 NoteeIconButton(
                                     icon = ActionbarIconPack.Lock,
                                     onClick = appLock::onPadlock,
                                     tooltip = Res.string.lock_padlock,
-                                    size = SmallIconSize + 6.dp,
-                                    iconSize = SmallIconSize,
-                                    tint = MaterialTheme.colorScheme.outline,
+                                    size = IconSize,
+                                    iconSize = ExplorerHeaderIconSize,
+                                    tint = Notee.colors.icon.copy(alpha = 0.72f),
                                 )
                             }
                             if (hasPinHere) {
@@ -402,6 +443,7 @@ private val ActionBarButtonSize = 30.dp
 private val ActionBarIconSize = 19.dp
 private val ActionBarCardCorner = 9.dp
 private val ActionBarCardPadding = 4.dp
+private val ExplorerHeaderIconSize = 18.dp
 
 @Composable
 private fun ExplorerBarPin(
@@ -415,9 +457,9 @@ private fun ExplorerBarPin(
         icon = if (isAlwaysOnTop) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
         onClick = onToggle,
         tooltip = Res.string.window_always_on_top,
-        size = SmallIconSize + 6.dp,
-        iconSize = SmallIconSize,
-        tint = MaterialTheme.colorScheme.outline,
+        size = IconSize,
+        iconSize = ExplorerHeaderIconSize,
+        tint = if (isAlwaysOnTop) Notee.colors.accent else Notee.colors.icon.copy(alpha = 0.72f),
         isSelected = isAlwaysOnTop,
     )
 }
