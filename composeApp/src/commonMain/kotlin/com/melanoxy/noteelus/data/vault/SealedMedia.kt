@@ -56,8 +56,14 @@ class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () 
     override fun playsItself(name: String) = player.playsItself(name)
 
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
-        if (vault()?.isSealedPath(path) == true) return null
-        return player.posterOf(path, maxWidth)
+        if (!playsItself(path)) return null
+        val targetVault = vault()
+        val opened = if (targetVault != null && targetVault.isSealedPath(path)) {
+            targetVault.openedCopyOf(path) ?: return null
+        } else {
+            path
+        }
+        return player.posterOf(opened, maxWidth)
     }
 
     override suspend fun load(path: String): Video {

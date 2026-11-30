@@ -324,7 +324,6 @@ class NoteFilesGalleryState(
     private val posterTurns = Semaphore(2)
 
     suspend fun posterOf(file: GalleryFile, widthPx: Int): VideoPoster? {
-        if (file.isSealed) return null
         val width = ((widthPx + POSTER_STEP - 1) / POSTER_STEP * POSTER_STEP).coerceIn(POSTER_STEP, POSTER_STEP * 3)
         val key = "${file.path}@$width"
         if (key in posters) return posters.remove(key).also { posters[key] = it }
@@ -1219,12 +1218,12 @@ private fun PictureThumbnail(file: GalleryFile) {
 // left a small one with its length
 @Composable
 private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, showsPlay: Boolean) {
-    // A video with no poster (a sealed one, or one the device cannot read) keeps a dark slate
+    // A video with no poster (or one the device cannot read) keeps a dark slate
     // that stands out of the dark theme's card too
     BoxWithConstraints(Modifier.fillMaxSize().background(if (Notee.colors.isDark) VIDEO_BACKDROP_ON_DARK else VIDEO_BACKDROP)) {
         val widthPx = constraints.maxWidth
         var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
-        if (!file.isSealed) LaunchedEffect(file.path) { poster = state.posterOf(file, widthPx) }
+        LaunchedEffect(file.path) { poster = state.posterOf(file, widthPx) }
         poster?.picture?.let { picture ->
             Image(bitmap = picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
