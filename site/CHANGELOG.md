@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.73] - 2026-11-30
+
+Cleaner Google Drive first-launch sync for new installations and more reliable batch conflict resolution on mobile.
+
+### Fixed
+- **First-launch demo notes on Google Drive**: Fresh installs connecting to an existing Google Drive account no longer raise conflicts on untouched demo notes or resurrect previously deleted demo notes, while preserving locally edited demo notes and uploading cleanly to brand-new empty Drive accounts.
+- **Batch conflict resolution (« Keep the most recent » + « Apply to all »)**: Conflict resolution runs on the app-long sync scope so mobile screen lock, rotation, or backgrounding cannot cancel it mid-way, applies Drive changes locally immediately even offline, and keeps the apply-to-all state synchronized when reopening conflicts from Settings.
+
 ## [1.0.72] - 2026-11-30
 
 Public Google Drive sharing, Pretty View right-click insertion fixes, and note switcher polish.
