@@ -98,6 +98,14 @@ sealed class ActionBarAction {
     data class DuplicateSharedNoteToSpace(val noteId: Long) : ActionBarAction()
     data class DisconnectSharedLink(val linkId: Long) : ActionBarAction()
     data class OpenSharedNote(val noteId: Long) : ActionBarAction()
+
+    // LAN Synchronous Working Spaces
+    data class CreateLanSpace(val peer: com.melanoxy.noteelus.data.lan.LanPeer? = null) : ActionBarAction()
+    data class JoinLanRoom(
+        val room: com.melanoxy.noteelus.data.lan.LanRoomAnnouncement,
+        val peer: com.melanoxy.noteelus.data.lan.LanPeer,
+    ) : ActionBarAction()
+    data class LeaveLanSpace(val spaceId: Long) : ActionBarAction()
 }
 
 enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption }

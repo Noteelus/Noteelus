@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.LAN_SPACE_ACCOUNT_SENTINEL
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -90,7 +91,11 @@ interface DriveDao {
     )
     suspend fun allContainersForAccount(accountKey: String): List<ContainerEntity>
 
-    @Query("SELECT * FROM space WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' ORDER BY position, id")
+    @Query(
+        "SELECT * FROM space WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' " +
+            "AND (driveAccountEmail IS NULL OR driveAccountEmail != '$LAN_SPACE_ACCOUNT_SENTINEL') " +
+            "ORDER BY position, id"
+    )
     suspend fun allSpaces(): List<SpaceEntity>
 
     @Query(

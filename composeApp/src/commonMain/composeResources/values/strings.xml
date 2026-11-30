@@ -1152,4 +1152,19 @@
     <string name="a11y_shared_with_me_refresh">Refresh shared items</string>
     <string name="a11y_shared_item_menu">Shared item options</string>
     <string name="a11y_shared_with_me_badge">Shared public link</string>
+    <string name="lan_space_badge">LAN</string>
+    <string name="lan_space_connected_count">%1$d online</string>
+    <string name="lan_space_waiting">Waiting for peers</string>
+    <string name="lan_space_create_with_peer">LAN Space with %1$s</string>
+    <string name="lan_space_create_generic">New LAN Space…</string>
+    <string name="lan_space_join_room">Join \"%1$s\" (%2$s)</string>
+    <string name="lan_space_default_name">LAN Workspace</string>
+    <string name="lan_space_invite_title">LAN Space invitation</string>
+    <string name="lan_space_invite_message">%1$s invited you to join the synchronous LAN Space \"%2$s\".</string>
+    <string name="lan_space_invite_accept">Join</string>
+    <string name="lan_space_invite_decline">Decline</string>
+    <string name="lan_space_leave">Leave LAN Space</string>
+    <string name="lan_space_joined_snackbar">Joined LAN Space: %1$s</string>
+    <string name="lan_space_created_snackbar">LAN Space ready: %1$s</string>
+    <string name="a11y_space_new_with_lan">New Space or LAN Space</string>
 </resources>

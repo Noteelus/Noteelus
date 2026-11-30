@@ -642,6 +642,49 @@ class NoteEditorSession(
     suspend fun replaceOpenTextAsSaved(noteId: Long, expected: String, text: String): Boolean =
         replaceOpenTextOnly(noteId, expected, text, isSaved = true) != null
 
+    /**
+     * Live remote merge helper for LAN synchronous Spaces: swaps the open editor's text while
+     * shifting caret/selection around the changed span instead of pushing an undo step or clamping
+     * to a stale offset.
+     */
+    fun applyLiveRemoteText(noteId: Long, expectedText: String, newText: String): Boolean {
+        while (true) {
+            val current = editorStateMutableStateFlow.value
+            if (current.noteId != noteId || current.textFieldValue.text != expectedText) return false
+            if (expectedText == newText) {
+                if (current.savedText == newText) return true
+                val synced = current.copy(savedText = newText)
+                if (editorStateMutableStateFlow.compareAndSet(current, synced)) return true
+                continue
+            }
+            val minLen = minOf(expectedText.length, newText.length)
+            var prefix = 0
+            while (prefix < minLen && expectedText[prefix] == newText[prefix]) prefix++
+            var suffix = 0
+            while (
+                suffix < minLen - prefix &&
+                expectedText[expectedText.length - 1 - suffix] == newText[newText.length - 1 - suffix]
+            ) {
+                suffix++
+            }
+            val delta = newText.length - expectedText.length
+            val oldChangeEnd = expectedText.length - suffix
+            val newChangeEnd = (prefix + (newText.length - prefix - suffix)).coerceIn(0, newText.length)
+            fun mapPos(pos: Int): Int = when {
+                pos <= prefix -> pos.coerceIn(0, newText.length)
+                pos >= oldChangeEnd -> (pos + delta).coerceIn(0, newText.length)
+                else -> newChangeEnd
+            }
+            val sel = current.textFieldValue.selection
+            val nextSelection = TextRange(mapPos(sel.start), mapPos(sel.end))
+            val next = current.copy(
+                textFieldValue = TextFieldValue(highlight(newText), nextSelection),
+                savedText = newText,
+            )
+            if (editorStateMutableStateFlow.compareAndSet(current, next)) return true
+        }
+    }
+
     private fun replaceOpenTextOnly(noteId: Long, expected: String, text: String, isSaved: Boolean): NoteEditorState? {
         val now = timeSource.markNow()
         var replaced: NoteEditorState? = null

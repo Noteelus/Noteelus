@@ -22,6 +22,15 @@ const val DEFAULT_SPACE_UUID = "00000000-0000-4000-8000-000000000001"
 // Excluded from user Space lists and from personal Google Drive sync.
 const val SHARED_WITH_ME_SPACE_UUID = "00000000-0000-4000-8000-000000000002"
 const val SHARED_WITH_ME_ACCOUNT_SENTINEL = "__shared_with_me__"
+const val LAN_SPACE_ACCOUNT_SENTINEL = "__lan_space__"
+
+val SpaceEntity.isLanSpace: Boolean
+    get() = driveAccountEmail == LAN_SPACE_ACCOUNT_SENTINEL
+
+val SpaceEntity.displayDriveAccountEmail: String?
+    get() = driveAccountEmail?.takeUnless {
+        it == LAN_SPACE_ACCOUNT_SENTINEL || it == SHARED_WITH_ME_ACCOUNT_SENTINEL
+    }
 
 // Top level of the hierarchy above containers and root folders (docs/design/spaces.md).
 // accentColor == null inherits Réglages > Apparence > Couleur d'accent.

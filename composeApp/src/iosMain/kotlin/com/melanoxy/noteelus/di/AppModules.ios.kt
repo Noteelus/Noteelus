@@ -28,6 +28,8 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.IosDeviceSettings
+import com.melanoxy.noteelus.data.lan.LanTransport
+import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.IosAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.KtorUpdateManifestFetcher
@@ -58,4 +60,5 @@ actual fun platformModule() = module {
             scope = get(),
         )
     }
+    single<LanTransport> { UnavailableLanTransport }
 }
