@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.demo.DEMO_NOTE_UUIDS
+import com.melanoxy.noteelus.data.demo.DEMO_PLACE_UUID_SET
+import com.melanoxy.noteelus.data.demo.DEMO_SEED_UPDATED_INSTANT_MS
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
@@ -240,6 +243,15 @@ internal class DriveSyncEngine(
 
     private var sealedHere = SealedHere()
 
+    private suspend fun currentSealedHere(): SealedHere = SealedHere(
+        (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet(),
+        (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet() + sealed?.crossings?.crossingFolders.orEmpty(),
+        (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.crossingNotes.orEmpty(),
+    )
+
+    private fun isUntouchedFirstLaunchDemo(local: SyncedNoteRow): Boolean =
+        local.uuid in DEMO_NOTE_UUIDS && local.updatedInstant == DEMO_SEED_UPDATED_INSTANT_MS && local.deletedAt == null
+
     // The files of the listing this pass changed or deleted: the sealed pass, which reads the same
     // listing after it, must not take them as they were (a note deleted for good here, read again
     // under a folder that crossed into an encrypted container, would come back)
@@ -276,11 +288,7 @@ internal class DriveSyncEngine(
         // removed here or elsewhere plain, before the plain pass looks at anything (§6)
         val unsealing = sealed?.beforePlainPass(rootId, files, spaceContext) ?: emptyMap()
         // What crossed the border on another device is the sealed pass's too, until it takes it
-        sealedHere = SealedHere(
-            (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet(),
-            (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet() + sealed?.crossings?.crossingFolders.orEmpty(),
-            (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.crossingNotes.orEmpty(),
-        )
+        sealedHere = currentSealedHere()
         touched.clear()
         made.clear()
         val tree = DriveTree(
@@ -292,6 +300,13 @@ internal class DriveSyncEngine(
             unsealing,
             spaceContext,
         )
+        // If Drive already holds notes/folders/containers, untouched demo notes seeded on a brand-new
+        // install must yield to Drive (never trigger conflicts or resurrect deleted demo notes).
+        val hasRemoteContent = tree.containers.isNotEmpty() ||
+            tree.folders.isNotEmpty() ||
+            tree.notes.isNotEmpty() ||
+            files.any { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_CONTAINER && it.appProperties[FOLDER_GONE] != "1" }
+        if (hasRemoteContent) pruneUntouchedFirstLaunchDemo(tree)
         // Remember which plain notes had uncommitted local edits before syncNotes() pushes them,
         // so an INBOX.md `uuid:` update arriving in the same sync still triggers DriveConflict.
         val basesBeforePlainSync = dao.noteSyncRows().associateBy { it.uuid }
@@ -1009,6 +1024,7 @@ internal class DriveSyncEngine(
                     val driveState = driveState(remote, drive.download(remote.id))
                     when {
                         driveState == localState -> saveRow(uuid, remote, driveState)
+                        isUntouchedFirstLaunchDemo(local) -> if (pull(local, driveState, remote.editedAt)) saveRow(uuid, remote, driveState)
                         driveState.content == localState.content -> push(uuid, localState, remote, driveState, local.updatedInstant)
                         else -> setAside(uuid, local, remote, driveState)
                     }
@@ -1222,11 +1238,51 @@ internal class DriveSyncEngine(
         )
     }
 
+    private suspend fun pruneUntouchedFirstLaunchDemo(tree: DriveTree) {
+        val noteBases = dao.noteSyncRows().associateBy { it.uuid }
+        for (local in dao.allNotes()) {
+            if (isUntouchedFirstLaunchDemo(local) &&
+                local.uuid !in sealedHere.notes &&
+                local.uuid !in tree.elsewhere &&
+                noteBases[local.uuid] == null &&
+                tree.notes[local.uuid] == null
+            ) {
+                session.holdForDrive {
+                    if (session.openNoteId == local.id && !session.leaveOpenNote(local.id, local.content)) {
+                        return@holdForDrive
+                    }
+                    dao.deleteUntouchedNoteIfUnchanged(local.id, local.title, local.content, local.updatedInstant)
+                }
+            }
+        }
+        val folderBases = dao.folderSyncRows().associateBy { it.uuid }
+        for (folder in dao.allFolders()) {
+            if (folder.uuid in DEMO_PLACE_UUID_SET &&
+                folder.uuid !in sealedHere.folders &&
+                folderBases[folder.uuid] == null &&
+                tree.folders[folder.uuid] == null
+            ) {
+                dao.deleteFolderIfEmpty(folder.id)
+            }
+        }
+        val containerBases = dao.containerSyncRows().associateBy { it.uuid }
+        for (container in dao.allContainers()) {
+            if (container.uuid in DEMO_PLACE_UUID_SET &&
+                container.uuid !in sealedHere.containers &&
+                containerBases[container.uuid] == null &&
+                tree.containers[container.uuid] == null
+            ) {
+                dao.deleteContainerIfEmpty(container.id)
+            }
+        }
+    }
+
     // ---- CONFLICTS ----
 
     // Each choice only rewrites the sync row and drops the conflict: the next sync then sends or
     // brings the side kept, as for any change made on one side only
     suspend fun resolve(uuid: String, choice: ConflictChoice) {
+        sealedHere = currentSealedHere()
         val conflict = dao.conflict(uuid) ?: return
         val local = dao.note(uuid)
         when (choice) {
@@ -1271,12 +1327,27 @@ internal class DriveSyncEngine(
             if (!writeDriveSide(conflict)) return
             dao.deleteNoteSyncRow(conflict.noteUuid)
         } else {
-            dao.upsertNoteSyncRow(
-                NoteSyncEntity(
-                    conflict.noteUuid, conflict.driveFileId.orEmpty(), "", local.title,
-                    local.content, local.folderUuid, local.deletedAt != null,
+            val targetPlace = places()[conflict.driveFolderUuid]
+            if (writeDriveSide(conflict)) {
+                dao.upsertNoteSyncRow(
+                    NoteSyncEntity(
+                        uuid = conflict.noteUuid,
+                        fileId = conflict.driveFileId,
+                        revision = if (targetPlace != null) conflict.driveRevision else "",
+                        title = conflict.driveTitle,
+                        content = conflict.driveText,
+                        folderUuid = if (targetPlace != null) conflict.driveFolderUuid else local.folderUuid,
+                        deleted = conflict.driveDeleted,
+                    )
                 )
-            )
+            } else {
+                dao.upsertNoteSyncRow(
+                    NoteSyncEntity(
+                        conflict.noteUuid, conflict.driveFileId, "", local.title,
+                        local.content, local.folderUuid, local.deletedAt != null,
+                    )
+                )
+            }
         }
         dao.deleteConflict(conflict.noteUuid)
     }
