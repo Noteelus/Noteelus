@@ -13,9 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,8 +37,11 @@ import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GalleryNote
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.ui.components.actionStateItems
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLibrary
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryTag
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
@@ -53,7 +55,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -263,19 +264,42 @@ class FilesGalleryLibraryPicturesTest {
                         Column(Modifier.width(320.dp).fillMaxHeight().background(Notee.colors.drawerBg)) {
                             val items = remember { actionStateItems { } }
                             Row(
-                                Modifier.fillMaxWidth().padding(start = DefaultPadding * 2, end = DefaultPadding * 2, top = 14.dp),
+                                Modifier.fillMaxWidth().padding(start = DefaultPadding, end = DefaultPadding, top = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Column(Modifier.width(IconSize)) {
-                                    Icon(NoteeIconPack.X, null, tint = Notee.colors.icon, modifier = Modifier.size(IconSize))
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 2.dp)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    NoteeIconButton(
+                                        icon = NoteeIconPack.X,
+                                        onClick = {},
+                                        size = MobileDrawerHeaderButtonSize,
+                                        iconSize = MobileDrawerHeaderIconSize,
+                                        tint = Notee.colors.icon,
+                                    )
+                                    Box(
+                                        Modifier
+                                            .width(MobileDrawerHeaderIconSize)
+                                            .height(2.dp)
+                                            .background(Notee.colors.accent, RoundedCornerShape(1.dp))
+                                    )
                                 }
-                                Text("Noteelus", style = NoteeStyle().copy(fontSize = MediumTextSize), fontWeight = FontWeight.Bold)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
+                                Text("Noteelus", style = NoteeStyle().copy(fontSize = MediumTextSize), fontWeight = FontWeight.SemiBold)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     FilesEntryIcon(items)
-                                    Icon(ActionbarIconPack.Lock, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(IconSize))
-                                    Icon(ActionbarIconPack.Settings, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(IconSize))
+                                    NoteeIconButton(
+                                        icon = ActionbarIconPack.Lock,
+                                        onClick = {},
+                                        size = MobileDrawerHeaderButtonSize,
+                                        iconSize = MobileDrawerHeaderIconSize,
+                                        tint = Notee.colors.icon.copy(alpha = 0.78f),
+                                    )
+                                    NoteeIconButton(
+                                        icon = ActionbarIconPack.Settings,
+                                        onClick = {},
+                                        size = MobileDrawerHeaderButtonSize,
+                                        iconSize = MobileDrawerHeaderIconSize,
+                                        tint = Notee.colors.icon.copy(alpha = 0.78f),
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(MediumPadding))

@@ -1,28 +1,26 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
-import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
 import com.melanoxy.noteelus.ui.theme.BehindTheStatusBar
-import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_padlock
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 
 @Composable
@@ -46,19 +44,19 @@ actual fun TwoPaneLayout(
         barBackdrop = { drawerState, paneIndex -> BarBackdrop(drawerState, paneIndex) },
         beforeFilesIcon = {
             // Only when Drive has a problem, beside the way to Réglages
-            DriveWarning(size = IconSize)
+            DriveWarning(size = MobileDrawerHeaderIconSize, buttonSize = MobileDrawerHeaderButtonSize)
         },
         beforeSettingsIcon = {
             // Beside the gear, in its colour and size: locks the app at once
             val appLock = currentKoinScope().getOrNull<AppLock>()
             if (appLock != null && appLock.canLock) {
-                Icon(
-                    imageVector = ActionbarIconPack.Lock,
-                    contentDescription = stringResource(Res.string.lock_padlock),
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier
-                        .size(IconSize)
-                        .clickable { appLock.onPadlock() },
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Lock,
+                    onClick = appLock::onPadlock,
+                    tooltip = Res.string.lock_padlock,
+                    size = MobileDrawerHeaderButtonSize,
+                    iconSize = MobileDrawerHeaderIconSize,
+                    tint = Notee.colors.icon.copy(alpha = 0.78f),
                 )
             }
         },

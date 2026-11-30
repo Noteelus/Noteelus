@@ -6,29 +6,24 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,15 +42,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
+import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
-import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -63,7 +60,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
@@ -220,61 +216,53 @@ internal fun ActionBarDrawerContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(DefaultPadding)
-                .padding(horizontal = SmallPadding),
-            verticalAlignment = Alignment.Bottom,
+                .padding(horizontal = DefaultPadding, vertical = SmallPadding),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(
-                modifier = Modifier.width(IntrinsicSize.Min),
-            ) {
-                Icon(
-                    imageVector = NoteeIconPack.X,
-                    contentDescription = stringResource(Res.string.drawer_button_close),
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                NoteeIconButton(
+                    icon = NoteeIconPack.X,
+                    onClick = { scope.launch { drawerState.close() } },
+                    tooltip = Res.string.drawer_button_close,
+                    size = MobileDrawerHeaderButtonSize,
+                    iconSize = MobileDrawerHeaderIconSize,
                     tint = Notee.colors.icon,
-                    modifier = Modifier
-                        .size(IconSize)
-                        .clickable {
-                            scope.launch {
-                                drawerState.close()
-                            }
-                        },
                 )
-                HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = SmallPadding),
-                    color = MaterialTheme.colorScheme.outline,
-                    thickness = 2.dp,
+                Box(
+                    modifier = Modifier
+                        .width(MobileDrawerHeaderIconSize)
+                        .height(2.dp)
+                        .background(Notee.colors.accent, RoundedCornerShape(1.dp)),
                 )
             }
 
             Text(
-                modifier = Modifier
-                    .offset(y = MediumPadding)
-                    .padding(horizontal = DefaultPadding),
+                modifier = Modifier.padding(horizontal = DefaultPadding),
                 text = "Noteelus",
                 style = NoteeStyle().copy(
                     fontSize = MediumTextSize,
                 ),
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 beforeFilesIcon()
                 // « Fichiers », in the look that keeps it beside the gear (FilesEntry.kt)
                 FilesEntryIcon(actionBarUiState.actionStateItems)
                 beforeSettingsIcon()
-                Icon(
-                    imageVector = ActionbarIconPack.Settings,
-                    contentDescription = stringResource(Res.string.drawer_button_settings),
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier
-                        .size(IconSize)
-                        .clickable {
-                            actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                        },
+                NoteeIconButton(
+                    icon = ActionbarIconPack.Settings,
+                    onClick = {
+                        actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                    },
+                    tooltip = Res.string.drawer_button_settings,
+                    size = MobileDrawerHeaderButtonSize,
+                    iconSize = MobileDrawerHeaderIconSize,
+                    tint = Notee.colors.icon.copy(alpha = 0.78f),
                 )
             }
         }
