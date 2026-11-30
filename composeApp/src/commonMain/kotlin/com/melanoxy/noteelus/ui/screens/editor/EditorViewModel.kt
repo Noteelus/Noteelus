@@ -232,7 +232,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val userPreferencesRepository: UserPreferencesRepository by inject()
     private val fileStorageManager: FileStorageManager by inject()
     private val documentFileRepository : DocumentFileRepository by inject()
+    private val sharedDriveService: com.melanoxy.noteelus.data.drive.SharedDriveService? = getKoin().getOrNull()
     private val noteEditorSession = noteRepository.noteEditorSession
+
+    private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> = combine(
+        noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+        sharedDriveService?.readOnlyNoteIdsFlow ?: MutableStateFlow(emptySet()),
+    ) { noteId, readOnlyIds ->
+        noteId != null && noteId in readOnlyIds
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private fun isOpenNoteReadOnly(): Boolean = isOpenNoteReadOnlyStateFlow.value
 
     // ---- PRIVATE MEMBERS ----
 
@@ -666,6 +676,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         onDropFiles = ::dropFiles,
         onPasteFiles = ::pasteFromClipboard,
         onSyncCursorFromPaneEdit = noteEditorSession::syncEditorCursorToPaneEdit,
+        isReadOnlyStateFlow = isOpenNoteReadOnlyStateFlow,
         ).also { uiState ->
             noteEditorSession.searchBarEditorUiState = uiState.searchBarEditorUiState
             viewModelScope.launch {
@@ -681,7 +692,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             // The system's file picker answers on its own time: files chosen while the app is
             // locked are dropped, never written into the note behind the lock
-            if (isLocked()) return
+            if (isLocked() || isOpenNoteReadOnly()) return
 
             platformFiles?.let { files ->
 
@@ -779,7 +790,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // and the app is not locked. A drag of files anywhere else is refused before it lands
     fun acceptsFiles(): Boolean {
         val open = editorStateFlow.value
-        return !isLocked() && open.noteId != null && !isNoteeOfANewerVersion(open.textFieldValue.text)
+        return !isLocked() && !isOpenNoteReadOnly() && open.noteId != null && !isNoteeOfANewerVersion(open.textFieldValue.text)
     }
 
     // Files dragged from the Finder or the Explorer and dropped on the editor or the pane: a block
@@ -1198,6 +1209,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // A choice of the list writes as a step of its own: Annuler takes it back to what was typed
     private fun onSuggestionTaken(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+        if (isOpenNoteReadOnly()) return
         noteEditorSession.clearPaneEdit()
         noteEditorSession.edit(bufferId, EditKind.Step, change = change)
     }
@@ -1206,6 +1218,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
         bufferId: Long,
         editorTextFieldValue: TextFieldValue,
     ) {
+        if (isOpenNoteReadOnly()) {
+            val current = editorStateFlow.value
+            if (current.bufferId == bufferId && editorTextFieldValue.text != current.textFieldValue.text) return
+        }
         noteEditorSession.clearPaneEdit()
         noteEditorSession.edit(bufferId, EditKind.EditorKeys) { editorTextFieldValue }
         followAMatchTheUserSelects(bufferId)
@@ -1246,6 +1262,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {
+        if (isOpenNoteReadOnly()) return
 
         when (toolbarItemAction) {
 

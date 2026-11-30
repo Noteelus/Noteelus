@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
@@ -163,6 +165,8 @@ fun explorerMenuEntries(
     spaces: List<SpaceEntity> = emptyList(),
     activeSpaceId: Long? = null,
     defaultAccent: AccentColor = AccentColor.Coral,
+    isDriveConnected: Boolean = false,
+    sharedOut: List<SharedOutEntity> = emptyList(),
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -221,7 +225,8 @@ fun explorerMenuEntries(
         ),
     ) else emptyList()
     val crossSpace = crossSpaceMenuEntries(element, spaces, activeSpaceId, defaultAccent = defaultAccent, allowCopy = true, onAction = onAction)
-    return own + NoteeMenuEntry.Divider + clipboard + crossSpace + select + encrypt + NoteeMenuEntry.Divider + delete
+    val shareSubMenu = explorerShareSubMenu(element, sharedOut, isDriveConnected, onAction)
+    return own + NoteeMenuEntry.Divider + clipboard + shareSubMenu + crossSpace + select + encrypt + NoteeMenuEntry.Divider + delete
 }
 
 // An encrypted container's menu (§7). Open: as a container's, without Copier (a copy would need a
@@ -237,6 +242,8 @@ private fun encryptedContainerMenuEntries(
     spaces: List<SpaceEntity> = emptyList(),
     activeSpaceId: Long? = null,
     defaultAccent: AccentColor = AccentColor.Coral,
+    isDriveConnected: Boolean = false,
+    sharedOut: List<SharedOutEntity> = emptyList(),
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))

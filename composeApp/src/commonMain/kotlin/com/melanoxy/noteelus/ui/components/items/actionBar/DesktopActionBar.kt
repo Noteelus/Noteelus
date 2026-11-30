@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -57,6 +60,9 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
+import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
@@ -306,6 +312,10 @@ fun DesktopActionBar(
                     // « Fichiers » is a place, not an action on the open note: its card stands apart
                     // from the actions', last, at the bar's foot (the owner's choice, FilesEntry.kt)
                     val places = groups.filter { group -> group.any { it.isAPlace } }
+                    val isDriveConnected by actionBarUiState.isDriveConnectedStateFlow.collectAsState()
+                    val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
+                    val isOpenNoteEncrypted by actionBarUiState.openNoteEncryptedStateFlow.collectAsState()
+                    val openNoteSharedOut by actionBarUiState.openNoteSharedOutStateFlow.collectAsState()
                     val cardOf: @Composable (List<ActionStateItem>) -> Unit = { group ->
                         Column(
                             modifier = Modifier.padding(vertical = 4.dp)
@@ -316,20 +326,49 @@ fun DesktopActionBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             group.forEach { actionItem ->
-                                NoteeIconButtonBox(
-                                    onClick = { actionItem.onClick?.invoke() },
-                                    size = ActionBarButtonSize,
-                                    label = actionItem.labelResourceId?.let { stringResource(it) },
-                                    tooltip = actionItem.labelResourceId,
-                                    // « Fichiers » has keys of its own, said after its name
-                                    shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
-                                ) {
-                                    Icon(
-                                        imageVector = actionItem.imageVector,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(ActionBarIconSize),
-                                        tint = actionItem.iconTint ?: Notee.colors.icon,
-                                    )
+                                if (actionItem.imageVector == ActionbarIconPack.Share && isDriveConnected) {
+                                    var shareMenuOpen by remember { mutableStateOf(false) }
+                                    Box {
+                                        NoteeIconButtonBox(
+                                            onClick = { shareMenuOpen = true },
+                                            size = ActionBarButtonSize,
+                                            label = actionItem.labelResourceId?.let { stringResource(it) },
+                                            tooltip = actionItem.labelResourceId,
+                                        ) {
+                                            Icon(
+                                                imageVector = actionItem.imageVector,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(ActionBarIconSize),
+                                                tint = if (openNoteSharedOut != null) Notee.colors.accent else (actionItem.iconTint ?: Notee.colors.icon),
+                                            )
+                                        }
+                                        NoteeMenu(
+                                            expanded = shareMenuOpen,
+                                            onDismissRequest = { shareMenuOpen = false },
+                                            entries = shareButtonMenuEntries(
+                                                openNoteId = openNoteId,
+                                                isOpenNoteEncrypted = isOpenNoteEncrypted,
+                                                openNoteSharedOut = openNoteSharedOut,
+                                                onAction = actionBarUiState.onActionClick,
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    NoteeIconButtonBox(
+                                        onClick = { actionItem.onClick?.invoke() },
+                                        size = ActionBarButtonSize,
+                                        label = actionItem.labelResourceId?.let { stringResource(it) },
+                                        tooltip = actionItem.labelResourceId,
+                                        // « Fichiers » has keys of its own, said after its name
+                                        shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
+                                    ) {
+                                        Icon(
+                                            imageVector = actionItem.imageVector,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(ActionBarIconSize),
+                                            tint = actionItem.iconTint ?: Notee.colors.icon,
+                                        )
+                                    }
                                 }
                             }
                         }

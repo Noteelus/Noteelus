@@ -288,12 +288,12 @@ internal fun ActionBarDrawerContent(
             // actions fold so that the results have the room
             AnimatedVisibility(visible = LocalIsSoftKeyboardOpen.current != true) {
                 Column {
-                    ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
+                    ActionPanel(actionStateItems = actionBarUiState.actionStateItems, actionBarUiState = actionBarUiState)
                     Spacer(modifier = Modifier.height(MediumPadding))
                 }
             }
         } else {
-            ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
+            ActionPanel(actionStateItems = actionBarUiState.actionStateItems, actionBarUiState = actionBarUiState)
             Spacer(modifier = Modifier.height(MediumPadding))
         }
 

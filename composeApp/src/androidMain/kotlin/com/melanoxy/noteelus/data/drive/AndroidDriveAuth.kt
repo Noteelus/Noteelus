@@ -48,7 +48,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val secondaryPreferences = appContext.getSharedPreferences(SECONDARY_PREFERENCES, Context.MODE_PRIVATE)
     private val client = Identity.getAuthorizationClient(appContext)
-    private val scopes = listOf(Scope(DRIVE_FILE_SCOPE))
+    private val scopes = listOf(Scope(DRIVE_FULL_SCOPE))
 
     private val tokens = Mutex()
     private val turns = SignInTurns()
@@ -180,7 +180,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     private suspend fun finishSignIn(result: AuthorizationResult) {
         val accessToken = result.accessToken ?: return
         // The owner can untick Drive on Google's screen: without it the app can do nothing
-        if (DRIVE_FILE_SCOPE !in result.grantedScopes) return
+        if (!hasDriveSyncScope(result.grantedScopes)) return
         val email = driveAccountEmail(http, accessToken) ?: return
         signedIn(email, accessToken)
     }
@@ -248,7 +248,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
             result = client.getAuthorizationResultFromIntent(answer)
         }
         val accessToken = result.accessToken ?: return null
-        if (DRIVE_FILE_SCOPE !in result.grantedScopes) return null
+        if (!hasDriveSyncScope(result.grantedScopes)) return null
         val email = driveAccountEmail(http, accessToken) ?: return null
         val primaryEmail = when (val acc = accountState.value) {
             is DriveAccount.SignedIn -> acc.email
@@ -332,7 +332,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
                     result = client.getAuthorizationResultFromIntent(answer)
                 }
                 val accessToken = result.accessToken ?: return
-                if (DRIVE_FILE_SCOPE !in result.grantedScopes) return
+                if (!hasDriveSyncScope(result.grantedScopes)) return
                 markSignedIn(accessToken)
                 refreshSecondaryState()
             } catch (cancelled: CancellationException) {

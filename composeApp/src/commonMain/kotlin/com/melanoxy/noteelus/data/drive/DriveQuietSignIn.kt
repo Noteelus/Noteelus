@@ -23,7 +23,7 @@ suspend fun quietlyConnectedAccount(signedOutHere: Boolean, http: HttpClient, au
     if (signedOutHere) return null
     val grant = authorize() as? QuietGrant.Token ?: return null
     // Drive unticked on Google's screen: the app can do nothing with it
-    if (DRIVE_FILE_SCOPE !in grant.scopes) return null
+    if (!hasDriveSyncScope(grant.scopes)) return null
     val email = driveAccountEmail(http, grant.accessToken) ?: return null
     return email to grant.accessToken
 }

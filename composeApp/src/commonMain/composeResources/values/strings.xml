@@ -1097,4 +1097,46 @@
     <string name="update_error_untrusted">This update link could not be verified. Download manually from noteelus.github.io.</string>
     <string name="update_banner_title">Noteelus %1$s available</string>
     <string name="update_banner_action">Update</string>
+
+<!-- DRIVE PUBLIC SHARING & SHARED WITH ME -->
+    <string name="share_menu_text">Share text</string>
+    <string name="share_menu_public_read">Public link (read-only)</string>
+    <string name="share_menu_public_edit">Public link (collaborative)</string>
+    <string name="share_menu_copy_link">Copy public link</string>
+    <string name="share_menu_switch_to_edit">Allow editing via link</string>
+    <string name="share_menu_switch_to_read">Switch to read-only</string>
+    <string name="share_menu_stop_public">Stop public sharing</string>
+    <string name="share_menu_connect_link">Connect a shared link…</string>
+    <string name="share_menu_encrypted_unavailable">Encrypted items cannot be shared publicly</string>
+    <string name="explorer_menu_share">Share</string>
+    <string name="snackbar_public_link_copied_read">Public read-only link copied</string>
+    <string name="snackbar_public_link_copied_edit">Public collaborative link copied</string>
+    <string name="snackbar_public_link_copied_with_attachments">Public link copied (%1$d attachments shared)</string>
+    <string name="snackbar_public_share_stopped">Public sharing stopped</string>
+    <string name="snackbar_public_share_failed">Could not update public sharing on Drive</string>
+    <string name="snackbar_public_share_encrypted">Encrypted notes and containers cannot be shared publicly</string>
+    <string name="snackbar_shared_connected">Connected to « %1$s »</string>
+    <string name="snackbar_shared_disconnected">Removed from Shared with me</string>
+    <string name="snackbar_shared_duplicated_local">Copied to your Space</string>
+    <string name="snackbar_shared_invalid_link">Enter a valid Google Drive link or ID</string>
+    <string name="snackbar_shared_not_found">This shared Drive item could not be found</string>
+    <string name="snackbar_shared_needs_drive">Connect a Google Drive account in Settings first</string>
+    <string name="snackbar_shared_needs_reconnect">Reconnect Google Drive in Settings to grant shared file access</string>
+    <string name="shared_with_me_title">Shared with me</string>
+    <string name="shared_with_me_empty">No shared item connected</string>
+    <string name="shared_with_me_connect">Connect link…</string>
+    <string name="shared_with_me_sync">Sync now</string>
+    <string name="shared_with_me_duplicate_local">Copy to my Space</string>
+    <string name="shared_with_me_disconnect">Disconnect</string>
+    <string name="shared_with_me_read_only_badge">Read-only</string>
+    <string name="shared_with_me_collaborative_badge">Collaborative</string>
+    <string name="shared_with_me_read_only_banner">Shared in read-only mode</string>
+    <string name="shared_connect_title">Connect a shared Drive link</string>
+    <string name="shared_connect_hint">Google Drive link or ID</string>
+    <string name="shared_connect_description">Paste the link to a Noteelus note, folder, or container shared via Google Drive.</string>
+    <string name="shared_connect_reconnect_hint">Your Google Drive connection needs updated permissions to access items shared by other accounts.</string>
+    <string name="shared_connect_reconnect_button">Reconnect Drive</string>
+    <string name="shared_connect_confirm">Connect</string>
+    <string name="a11y_shared_with_me_toggle">Toggle Shared with me section</string>
+    <string name="a11y_shared_public_indicator">Shared publicly on Drive</string>
 </resources>

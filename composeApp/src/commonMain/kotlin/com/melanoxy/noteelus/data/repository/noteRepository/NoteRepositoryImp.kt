@@ -231,7 +231,8 @@ class NoteRepositoryImp(
     override suspend fun openNoteAcrossSpaces(noteId: Long, withItsCaret: Boolean, byLink: Boolean) {
         val targetSpaceId = spaceOfNote(noteId)
         val currentSpaceId = activeSpaceIdMutableStateFlow.value
-        if (targetSpaceId != null && targetSpaceId != currentSpaceId) {
+        val isRealSpace = targetSpaceId != null && spaceDao?.spaceById(targetSpaceId) != null
+        if (isRealSpace && targetSpaceId != currentSpaceId) {
             selectSpace(targetSpaceId, reopenLastNote = false)
         }
         noteEditorSession.openNote(noteId, withItsCaret = withItsCaret, byLink = byLink)
