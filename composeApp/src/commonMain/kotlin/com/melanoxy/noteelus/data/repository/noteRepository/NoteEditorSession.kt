@@ -196,6 +196,15 @@ class NoteEditorSession(
         }
     }
 
+    // Read-only shared notes (e.g., incoming Drive links): refuses text edits, tidy, undo/redo, while still allowing selection
+    @kotlin.concurrent.Volatile
+    var readOnlyNoteIds: () -> Set<Long> = { emptySet() }
+
+    private fun isCurrentNoteReadOnly(state: NoteEditorState): Boolean {
+        val noteId = state.noteId ?: return false
+        return noteId in readOnlyNoteIds()
+    }
+
     // ---- EDIT ----
 
     // Every text change comes here. bufferId is the one the caller read the text from: if another
@@ -207,10 +216,14 @@ class NoteEditorSession(
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == bufferId) {
                 val changed = change(current.textFieldValue)
-                current.copy(
-                    textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
-                    undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
-                )
+                if (isCurrentNoteReadOnly(current) && changed.text != current.textFieldValue.text) {
+                    current.copy(textFieldValue = current.textFieldValue.copy(selection = changed.selection))
+                } else {
+                    current.copy(
+                        textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
+                        undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
+                    )
+                }
             } else {
                 current
             }
@@ -221,6 +234,7 @@ class NoteEditorSession(
     // that would show nothing new goes (UndoHistory.tidied). The cursor stays where it was
     fun tidy(bufferId: Long, from: Int, tidy: (String) -> String, showsTheSame: (String, String) -> Boolean) {
         editorStateMutableStateFlow.update { current ->
+            if (isCurrentNoteReadOnly(current)) return@update current
             val text = current.textFieldValue.text
             val tidied = tidy(text)
             if (current.bufferId != bufferId || tidied == text) current
@@ -296,6 +310,7 @@ class NoteEditorSession(
         move: (UndoHistory, TextFieldValue) -> Pair<TextFieldValue, UndoHistory>?,
     ) {
         editorStateMutableStateFlow.update { current ->
+            if (isCurrentNoteReadOnly(current)) return@update current
             val moved = if (current.bufferId == bufferId) move(current.undoHistory, current.textFieldValue) else null
             if (moved != null) {
                 val (textFieldValue, undoHistory) = moved
@@ -614,6 +629,7 @@ class NoteEditorSession(
     // back, and is saved. false, with nothing changed, when noteId is not open or its text is no
     // longer expected: what was typed since wins
     suspend fun replaceOpenText(noteId: Long, expected: String, text: String): Boolean {
+        if (noteId in readOnlyNoteIds()) return false
         val replaced = replaceOpenTextOnly(noteId, expected, text, isSaved = false)
         replaced?.let { save(it) }
         return replaced != null

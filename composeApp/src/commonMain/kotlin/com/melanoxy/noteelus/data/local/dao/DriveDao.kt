@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
@@ -56,8 +57,9 @@ interface DriveDao {
             "LEFT JOIN folder ON folder.id = note.folderId " +
             "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
             "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
-            "WHERE (:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
-            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey)"
+            "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey))"
     )
     suspend fun allNotesForAccount(accountKey: String): List<SyncedNoteRow>
 
@@ -71,8 +73,9 @@ interface DriveDao {
         "SELECT folder.* FROM folder " +
             "LEFT JOIN container ON container.id = folder.containerId " +
             "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
-            "WHERE (:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
-            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey)"
+            "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey))"
     )
     suspend fun allFoldersForAccount(accountKey: String): List<FolderEntity>
 
@@ -81,17 +84,19 @@ interface DriveDao {
 
     @Query(
         "SELECT container.* FROM container LEFT JOIN space ON space.id = container.spaceId " +
-            "WHERE (:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
-            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey)"
+            "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey))"
     )
     suspend fun allContainersForAccount(accountKey: String): List<ContainerEntity>
 
-    @Query("SELECT * FROM space ORDER BY position, id")
+    @Query("SELECT * FROM space WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' ORDER BY position, id")
     suspend fun allSpaces(): List<SpaceEntity>
 
     @Query(
-        "SELECT * FROM space WHERE (:accountKey = '' AND driveAccountEmail IS NULL) " +
-            "OR (:accountKey != '' AND LOWER(driveAccountEmail) = :accountKey) ORDER BY position, id"
+        "SELECT * FROM space WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' " +
+            "AND ((:accountKey = '' AND driveAccountEmail IS NULL) " +
+            "OR (:accountKey != '' AND LOWER(driveAccountEmail) = :accountKey)) ORDER BY position, id"
     )
     suspend fun allSpacesForAccount(accountKey: String): List<SpaceEntity>
 

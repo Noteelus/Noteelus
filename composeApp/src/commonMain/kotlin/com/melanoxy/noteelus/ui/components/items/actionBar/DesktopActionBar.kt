@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -316,20 +322,55 @@ fun DesktopActionBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             group.forEach { actionItem ->
-                                NoteeIconButtonBox(
-                                    onClick = { actionItem.onClick?.invoke() },
-                                    size = ActionBarButtonSize,
-                                    label = actionItem.labelResourceId?.let { stringResource(it) },
-                                    tooltip = actionItem.labelResourceId,
-                                    // « Fichiers » has keys of its own, said after its name
-                                    shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
-                                ) {
-                                    Icon(
-                                        imageVector = actionItem.imageVector,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(ActionBarIconSize),
-                                        tint = actionItem.iconTint ?: Notee.colors.icon,
-                                    )
+                                if (actionItem.imageVector == ActionbarIconPack.Share) {
+                                    var shareMenuOpen by remember { mutableStateOf(false) }
+                                    val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
+                                    val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
+                                    val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
+                                    Box {
+                                        NoteeIconButtonBox(
+                                            onClick = { shareMenuOpen = true },
+                                            size = ActionBarButtonSize,
+                                            label = actionItem.labelResourceId?.let { stringResource(it) },
+                                            tooltip = actionItem.labelResourceId,
+                                            shortcut = null,
+                                        ) {
+                                            Icon(
+                                                imageVector = actionItem.imageVector,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(ActionBarIconSize),
+                                                tint = actionItem.iconTint ?: Notee.colors.icon,
+                                            )
+                                        }
+                                        if (shareMenuOpen) {
+                                            NoteeMenu(
+                                                expanded = true,
+                                                onDismissRequest = { shareMenuOpen = false },
+                                                entries = shareButtonMenuEntries(
+                                                    isDriveConnected = isDriveConnected,
+                                                    canShareCurrentNote = canSharePublicly,
+                                                    currentNoteOutShare = currentOutShare,
+                                                    onAction = actionBarUiState.onActionClick,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    NoteeIconButtonBox(
+                                        onClick = { actionItem.onClick?.invoke() },
+                                        size = ActionBarButtonSize,
+                                        label = actionItem.labelResourceId?.let { stringResource(it) },
+                                        tooltip = actionItem.labelResourceId,
+                                        // « Fichiers » has keys of its own, said after its name
+                                        shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
+                                    ) {
+                                        Icon(
+                                            imageVector = actionItem.imageVector,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(ActionBarIconSize),
+                                            tint = actionItem.iconTint ?: Notee.colors.icon,
+                                        )
+                                    }
                                 }
                             }
                         }

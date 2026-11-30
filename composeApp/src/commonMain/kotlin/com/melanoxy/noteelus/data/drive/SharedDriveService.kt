@@ -1,0 +1,1512 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedRemoteItemEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
+import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.WrongSizeException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.uuid.Uuid
+
+sealed interface SharePublicOutcome {
+    data class Ok(
+        val manifestFileId: String,
+        val shareUrl: String,
+        val alreadyShared: Boolean = false,
+    ) : SharePublicOutcome
+
+    data object EncryptedNotSupported : SharePublicOutcome
+    data object ItemNotFound : SharePublicOutcome
+    data object NotSignedIn : SharePublicOutcome
+    data object NotSyncedYet : SharePublicOutcome
+    data object Offline : SharePublicOutcome
+    data object MustReconnect : SharePublicOutcome
+    data class Failed(val message: String? = null) : SharePublicOutcome
+}
+
+sealed interface ConnectSharedOutcome {
+    data class Connected(
+        val linkId: Long,
+        val title: String,
+        val alreadyConnected: Boolean = false,
+    ) : ConnectSharedOutcome
+
+    data object InvalidLink : ConnectSharedOutcome
+    data object NotFoundOrPrivate : ConnectSharedOutcome
+    data object Offline : ConnectSharedOutcome
+    data class Failed(val message: String? = null) : ConnectSharedOutcome
+}
+
+data class SharedFolderNode(
+    val folder: FolderEntity,
+    val notes: List<NoteEntity>,
+)
+
+data class SharedLinkEntry(
+    val link: SharedLinkEntity,
+    val container: ContainerEntity? = null,
+    val folders: List<SharedFolderNode> = emptyList(),
+    val directNotes: List<NoteEntity> = emptyList(),
+)
+
+data class SharedWithMeTree(
+    val entries: List<SharedLinkEntry> = emptyList(),
+)
+
+/**
+ * Coordinates 100 % free public Google Drive sharing (using strictly non-sensitive `drive.file`
+ * permissions on author-created files + a public manifest JSON) and unauthenticated read-only
+ * « Partagés avec moi » synchronization via public Drive downloads (`uc?export=download`).
+ */
+class SharedDriveService(
+    private val auth: DriveAuth,
+    private val drive: DriveClient,
+    private val database: NoteeDatabase,
+    private val noteRepository: NoteRepository,
+    private val scope: CoroutineScope,
+    private val storage: FileStorageManager? = null,
+    private val isHeld: () -> Boolean = { false },
+    private val driveSync: () -> DriveSync? = { null },
+    private val clock: Clock = Clock.System,
+    private val refreshEvery: Duration = 2.minutes,
+    private val context: CoroutineContext = Dispatchers.Default,
+) {
+    private val sharedDao = database.sharedDriveDao()
+    private val driveDao = database.driveDao()
+    private val spaceDao = database.spaceDao()
+    private val containerDao = database.containerDao()
+    private val folderDao = database.folderDao()
+    private val noteDao = database.noteDao()
+
+    private val outgoingMutex = Mutex()
+    private val incomingMutex = Mutex()
+    private val lastUploadedHashByOutKey = mutableMapOf<Triple<String, String, String>, String>()
+
+    private val syncingSharedState = MutableStateFlow(false)
+    val syncingSharedFlow: StateFlow<Boolean> = syncingSharedState.asStateFlow()
+
+    private var refreshJob: Job? = null
+
+    @Volatile
+    private var readOnlyNoteIdsSnapshot: Set<Long> = emptySet()
+
+    val sharedOutFlow: Flow<List<SharedOutEntity>> = sharedDao.sharedOutFlow()
+
+    val sharedLinksFlow: Flow<List<SharedLinkEntity>> = sharedDao.sharedLinksFlow()
+
+    val readOnlyNoteIdsFlow: Flow<Set<Long>> = sharedDao.allSharedNoteIdsFlow().map { it.toSet() }
+
+    val isAnyDriveConnectedFlow: Flow<Boolean> = combine(auth.account, auth.secondaryAccounts) { primary, secondaries ->
+        primary is DriveAccount.SignedIn || secondaries.any { it.account is DriveAccount.SignedIn }
+    }
+
+    val sharedWithMeFlow: Flow<SharedWithMeTree> = combine(
+        sharedDao.sharedLinksFlow(),
+        containerDao.getAllContainersFlow(),
+        folderDao.getAllFoldersFlow(),
+        containerDao.liveNotesFlow(),
+    ) { links, containers, folders, notes ->
+        buildSharedWithMeTree(links, containers, folders, notes)
+    }
+
+    init {
+        noteRepository.noteEditorSession.readOnlyNoteIds = { readOnlyNoteIdsSnapshot }
+        scope.launch(context) {
+            readOnlyNoteIdsFlow.collect { ids -> readOnlyNoteIdsSnapshot = ids }
+        }
+    }
+
+    fun start() {
+        if (refreshJob != null) return
+        refreshJob = scope.launch(context) {
+            if (sharedDao.allSharedLinks().isNotEmpty() && !isHeld()) {
+                syncAllSharedLinks()
+            }
+            while (true) {
+                delay(refreshEvery)
+                if (!isHeld() && sharedDao.allSharedLinks().isNotEmpty()) {
+                    syncAllSharedLinks()
+                }
+            }
+        }
+    }
+
+    // ---- OUTGOING PUBLIC SHARING ----
+
+    suspend fun shareItemPublicly(itemKind: String, itemId: Long): SharePublicOutcome =
+        withContext(context) {
+            outgoingMutex.withLock {
+                try {
+                    shareItemPubliclyLocked(itemKind, itemId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: DriveException.Offline) {
+                    SharePublicOutcome.Offline
+                } catch (_: DriveException.Unauthorized) {
+                    SharePublicOutcome.MustReconnect
+                } catch (e: Exception) {
+                    SharePublicOutcome.Failed(e.message)
+                }
+            }
+        }
+
+    private suspend fun shareItemPubliclyLocked(itemKind: String, itemId: Long): SharePublicOutcome {
+        val target = resolveLocalShareTarget(itemKind, itemId) ?: return SharePublicOutcome.ItemNotFound
+        if (target.isEncrypted) return SharePublicOutcome.EncryptedNotSupported
+        if (target.isInSharedWithMeSpace) return SharePublicOutcome.ItemNotFound
+
+        val resolvedAccount = resolveDriveForAccount(target.accountKey) ?: return SharePublicOutcome.NotSignedIn
+        val (accountKey, targetDrive, accountState) = resolvedAccount
+        if (accountState is DriveAccount.MustReconnect) return SharePublicOutcome.MustReconnect
+        if (accountState !is DriveAccount.SignedIn) return SharePublicOutcome.NotSignedIn
+
+        var rootId = findOrEnsureRootId(accountKey, targetDrive)
+        if (rootId == null || !hasRootSyncRow(itemKind, target.uuid, accountKey)) {
+            driveSync()?.syncNow()
+            rootId = findOrEnsureRootId(accountKey, targetDrive)
+        }
+        if (rootId == null || !hasRootSyncRow(itemKind, target.uuid, accountKey)) {
+            return SharePublicOutcome.NotSyncedYet
+        }
+
+        val existing = sharedDao.sharedOut(accountKey, itemKind, target.uuid)
+        val built = buildManifestAndEnsurePermissions(
+            accountKey = accountKey,
+            targetDrive = targetDrive,
+            rootId = rootId,
+            itemKind = itemKind,
+            itemUuid = target.uuid,
+            ownerEmail = accountState.email,
+            ensureMissingAttachmentsUploaded = true,
+        ) ?: return SharePublicOutcome.NotSyncedYet
+
+        val json = encodeShareManifest(built.manifest)
+        val manifestsFolderId = targetDrive.findShareManifestsFolder(rootId)?.id
+            ?: targetDrive.createFolder(
+                DRIVE_SHARE_MANIFESTS_NAME,
+                rootId,
+                mapOf(DRIVE_KIND to DRIVE_KIND_SHARE_MANIFESTS),
+            ).id
+
+        val manifestFile = upsertManifestFile(
+            targetDrive = targetDrive,
+            manifestsFolderId = manifestsFolderId,
+            existingFileId = existing?.manifestFileId,
+            itemKind = itemKind,
+            itemUuid = target.uuid,
+            json = json,
+        )
+        targetDrive.setPublicReaderPermission(manifestFile.id)
+
+        val now = clock.now().toEpochMilliseconds()
+        val url = drivePublicShareUrl(manifestFile.id)
+        sharedDao.upsertSharedOut(
+            SharedOutEntity(
+                accountKey = accountKey,
+                itemKind = itemKind,
+                itemUuid = target.uuid,
+                driveFileId = built.rootDriveFileId,
+                manifestFileId = manifestFile.id,
+                shareUrl = url,
+                sharedAttachmentIdsCsv = built.attachmentFileIds.joinToString(","),
+                sharedAtMillis = existing?.sharedAtMillis ?: now,
+            )
+        )
+        lastUploadedHashByOutKey[Triple(accountKey, itemKind, target.uuid)] = built.structuralHash
+        revokeUnusedAttachmentPermissions(
+            accountKey = accountKey,
+            targetDrive = targetDrive,
+            previousAttachmentIds = parseCsv(existing?.sharedAttachmentIdsCsv),
+            currentAttachmentIds = built.attachmentFileIds.toSet(),
+            excludingItemUuid = target.uuid,
+            excludingItemKind = itemKind,
+        )
+        return SharePublicOutcome.Ok(
+            manifestFileId = manifestFile.id,
+            shareUrl = url,
+            alreadyShared = existing != null && existing.manifestFileId == manifestFile.id,
+        )
+    }
+
+    suspend fun stopPublicSharing(itemKind: String, itemId: Long) {
+        withContext(context) {
+            val resolved = resolveLocalShareTarget(itemKind, itemId) ?: return@withContext
+            val out = sharedDao.sharedOut(resolved.accountKey, itemKind, resolved.uuid) ?: return@withContext
+            stopPublicSharing(out)
+        }
+    }
+
+    suspend fun stopPublicSharing(out: SharedOutEntity) {
+        withContext(context) {
+            outgoingMutex.withLock {
+                stopPublicSharingLocked(out)
+            }
+        }
+    }
+
+    private suspend fun stopPublicSharingLocked(out: SharedOutEntity) {
+        lastUploadedHashByOutKey.remove(Triple(out.accountKey, out.itemKind, out.itemUuid))
+        val resolvedAccount = resolveDriveForAccount(out.accountKey)
+        if (resolvedAccount != null && resolvedAccount.third is DriveAccount.SignedIn) {
+            val targetDrive = resolvedAccount.second
+            runCatchingIgnoreNotFound { targetDrive.removePublicPermission(out.manifestFileId) }
+            runCatchingIgnoreNotFound { targetDrive.delete(out.manifestFileId) }
+            runCatchingIgnoreNotFound { targetDrive.removePublicPermission(out.driveFileId) }
+            when (out.itemKind) {
+                SHARED_KIND_FOLDER -> {
+                    val localFolder = driveDao.allFolders().firstOrNull { it.uuid == out.itemUuid }
+                    if (localFolder != null) {
+                        sharedDao.allNotesInFolder(localFolder.id).forEach { n ->
+                            driveDao.noteSyncRow(n.uuid, out.accountKey)?.let { ns ->
+                                runCatchingIgnoreNotFound { targetDrive.removePublicPermission(ns.fileId) }
+                            }
+                        }
+                    }
+                }
+                SHARED_KIND_CONTAINER -> {
+                    val localContainer = driveDao.allContainers().firstOrNull { it.uuid == out.itemUuid }
+                    if (localContainer != null) {
+                        val folders = sharedDao.allFoldersInContainer(localContainer.id)
+                        val folderSyncByUuid = driveDao.folderSyncRows(out.accountKey).associateBy { it.uuid }
+                        folders.forEach { f ->
+                            folderSyncByUuid[f.uuid]?.let { fs ->
+                                runCatchingIgnoreNotFound { targetDrive.removePublicPermission(fs.fileId) }
+                            }
+                            sharedDao.allNotesInFolder(f.id).forEach { n ->
+                                driveDao.noteSyncRow(n.uuid, out.accountKey)?.let { ns ->
+                                    runCatchingIgnoreNotFound { targetDrive.removePublicPermission(ns.fileId) }
+                                }
+                            }
+                        }
+                        sharedDao.allNotesInContainer(localContainer.id).forEach { n ->
+                            driveDao.noteSyncRow(n.uuid, out.accountKey)?.let { ns ->
+                                runCatchingIgnoreNotFound { targetDrive.removePublicPermission(ns.fileId) }
+                            }
+                        }
+                    }
+                }
+            }
+            revokeUnusedAttachmentPermissions(
+                accountKey = out.accountKey,
+                targetDrive = targetDrive,
+                previousAttachmentIds = parseCsv(out.sharedAttachmentIdsCsv),
+                currentAttachmentIds = emptySet(),
+                excludingItemUuid = out.itemUuid,
+                excludingItemKind = out.itemKind,
+            )
+        }
+        sharedDao.deleteSharedOut(out.accountKey, out.itemKind, out.itemUuid)
+    }
+
+    suspend fun refreshAllSharedOutManifests() {
+        withContext(context) {
+            outgoingMutex.withLock {
+                val allOut = sharedDao.allSharedOut()
+                if (allOut.isEmpty()) return@withLock
+                for (out in allOut) {
+                    try {
+                        refreshSingleSharedOutLocked(out)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Best-effort refresh; retry on next sync.
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun refreshSingleSharedOutLocked(out: SharedOutEntity) {
+        val resolvedAccount = resolveDriveForAccount(out.accountKey) ?: return
+        val (_, targetDrive, accountState) = resolvedAccount
+        if (accountState !is DriveAccount.SignedIn) return
+
+        val stillValid = isShareableLocalItemPresent(out.itemKind, out.itemUuid)
+        if (!stillValid) {
+            stopPublicSharingLocked(out)
+            return
+        }
+
+        val rootId = findOrEnsureRootId(out.accountKey, targetDrive) ?: return
+        val built = buildManifestAndEnsurePermissions(
+            accountKey = out.accountKey,
+            targetDrive = targetDrive,
+            rootId = rootId,
+            itemKind = out.itemKind,
+            itemUuid = out.itemUuid,
+            ownerEmail = accountState.email,
+            ensureMissingAttachmentsUploaded = true,
+        ) ?: return
+
+        val currentAttachments = built.attachmentFileIds.toSet()
+        val previousAttachments = parseCsv(out.sharedAttachmentIdsCsv)
+        val outKey = Triple(out.accountKey, out.itemKind, out.itemUuid)
+        if (lastUploadedHashByOutKey[outKey] == built.structuralHash && currentAttachments == previousAttachments) {
+            return
+        }
+
+        val json = encodeShareManifest(built.manifest)
+        val manifestsFolderId = targetDrive.findShareManifestsFolder(rootId)?.id
+            ?: targetDrive.createFolder(
+                DRIVE_SHARE_MANIFESTS_NAME,
+                rootId,
+                mapOf(DRIVE_KIND to DRIVE_KIND_SHARE_MANIFESTS),
+            ).id
+
+        val manifestFile = upsertManifestFile(
+            targetDrive = targetDrive,
+            manifestsFolderId = manifestsFolderId,
+            existingFileId = out.manifestFileId,
+            itemKind = out.itemKind,
+            itemUuid = out.itemUuid,
+            json = json,
+        )
+        targetDrive.setPublicReaderPermission(manifestFile.id)
+        lastUploadedHashByOutKey[outKey] = built.structuralHash
+
+        sharedDao.upsertSharedOut(
+            out.copy(
+                driveFileId = built.rootDriveFileId,
+                manifestFileId = manifestFile.id,
+                shareUrl = drivePublicShareUrl(manifestFile.id),
+                sharedAttachmentIdsCsv = built.attachmentFileIds.joinToString(","),
+            )
+        )
+        revokeUnusedAttachmentPermissions(
+            accountKey = out.accountKey,
+            targetDrive = targetDrive,
+            previousAttachmentIds = previousAttachments,
+            currentAttachmentIds = currentAttachments,
+            excludingItemUuid = out.itemUuid,
+            excludingItemKind = out.itemKind,
+        )
+    }
+
+    // ---- INCOMING PUBLIC LINKS (« Partagés avec moi », UNAUTHENTICATED) ----
+
+    suspend fun connectSharedLink(rawInput: String): ConnectSharedOutcome = withContext(context) {
+        val fileId = parseDriveFileId(rawInput) ?: return@withContext ConnectSharedOutcome.InvalidLink
+        incomingMutex.withLock {
+            val existing = sharedDao.sharedLinkByManifestFileId(fileId)
+            if (existing != null) {
+                return@withLock when (val res = syncSharedLinkLocked(existing.id)) {
+                    is SyncLinkOutcome.Ok -> ConnectSharedOutcome.Connected(existing.id, res.title, alreadyConnected = true)
+                    SyncLinkOutcome.NotFoundOrPrivate -> ConnectSharedOutcome.NotFoundOrPrivate
+                    SyncLinkOutcome.Offline -> ConnectSharedOutcome.Offline
+                    is SyncLinkOutcome.Failed -> ConnectSharedOutcome.Failed(res.message)
+                }
+            }
+
+            syncingSharedState.value = true
+            try {
+                when (val download = drive.publicDownloader().downloadText(fileId)) {
+                    PublicDownloadOutcome.NotFoundOrPrivate -> ConnectSharedOutcome.NotFoundOrPrivate
+                    PublicDownloadOutcome.Offline -> ConnectSharedOutcome.Offline
+                    is PublicDownloadOutcome.Failed -> ConnectSharedOutcome.Failed(download.reason)
+                    is PublicDownloadOutcome.Ok -> {
+                        val rawText = download.value
+                        val manifest = tryParseShareManifest(rawText)
+                        val initialTitle = manifest?.title?.ifBlank { null }
+                            ?: deriveStandaloneTitle(rawText)
+                        val newLink = SharedLinkEntity(
+                            manifestFileId = fileId,
+                            kind = manifest?.kind ?: SHARED_KIND_NOTE,
+                            title = initialTitle,
+                            ownerEmail = manifest?.ownerEmail,
+                            lastSyncedAtMillis = null,
+                        )
+                        val linkId = sharedDao.insertSharedLink(newLink)
+                        val savedLink = sharedDao.sharedLinkById(linkId) ?: newLink.copy(id = linkId)
+                        val applyResult = if (manifest != null) {
+                            applyManifestLocked(savedLink, manifest)
+                        } else {
+                            applyStandaloneTextLocked(savedLink, rawText)
+                        }
+                        when (applyResult) {
+                            is SyncLinkOutcome.Ok -> ConnectSharedOutcome.Connected(linkId, applyResult.title)
+                            SyncLinkOutcome.NotFoundOrPrivate -> {
+                                sharedDao.deleteSharedLink(linkId)
+                                ConnectSharedOutcome.NotFoundOrPrivate
+                            }
+                            SyncLinkOutcome.Offline -> {
+                                sharedDao.deleteSharedLink(linkId)
+                                ConnectSharedOutcome.Offline
+                            }
+                            is SyncLinkOutcome.Failed -> {
+                                sharedDao.deleteSharedLink(linkId)
+                                ConnectSharedOutcome.Failed(applyResult.message)
+                            }
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                ConnectSharedOutcome.Failed(e.message)
+            } finally {
+                syncingSharedState.value = false
+            }
+        }
+    }
+
+    suspend fun syncAllSharedLinks() {
+        withContext(context) {
+            incomingMutex.withLock {
+                val links = sharedDao.allSharedLinks()
+                if (links.isEmpty()) return@withLock
+                syncingSharedState.value = true
+                try {
+                    for (link in links) {
+                        try {
+                            syncSharedLinkLocked(link.id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Keep going for remaining links.
+                        }
+                    }
+                } finally {
+                    syncingSharedState.value = false
+                }
+            }
+        }
+    }
+
+    suspend fun syncSharedLink(linkId: Long): Boolean = withContext(context) {
+        incomingMutex.withLock {
+            syncingSharedState.value = true
+            try {
+                syncSharedLinkLocked(linkId) is SyncLinkOutcome.Ok
+            } finally {
+                syncingSharedState.value = false
+            }
+        }
+    }
+
+    suspend fun disconnectSharedLink(linkId: Long) {
+        withContext(context) {
+            incomingMutex.withLock {
+                val link = sharedDao.sharedLinkById(linkId) ?: return@withLock
+                val noteIdsToClose = collectLocalNoteIdsForLink(link)
+                val openNote = noteRepository.noteEditorSession.editorStateFlow.value
+                if (openNote.noteId != null && openNote.noteId in noteIdsToClose) {
+                    noteRepository.noteEditorSession.leaveOpenNote(openNote.noteId, openNote.textFieldValue.text)
+                }
+
+                sharedDao.remoteItems(linkId).forEach { remote ->
+                    when (remote.kind) {
+                        SHARED_KIND_NOTE -> sharedDao.hardDeleteNote(remote.localId)
+                        SHARED_KIND_FOLDER -> {
+                            sharedDao.allNotesInFolder(remote.localId).forEach { sharedDao.hardDeleteNote(it.id) }
+                            sharedDao.hardDeleteFolder(remote.localId)
+                        }
+                    }
+                }
+                link.localNoteId?.let { sharedDao.hardDeleteNote(it) }
+                link.localFolderId?.let { folderId ->
+                    sharedDao.allNotesInFolder(folderId).forEach { sharedDao.hardDeleteNote(it.id) }
+                    sharedDao.hardDeleteFolder(folderId)
+                }
+                link.localContainerId?.let { containerId ->
+                    sharedDao.allNotesInContainer(containerId).forEach { sharedDao.hardDeleteNote(it.id) }
+                    sharedDao.allFoldersInContainer(containerId).forEach { f ->
+                        sharedDao.allNotesInFolder(f.id).forEach { sharedDao.hardDeleteNote(it.id) }
+                        sharedDao.hardDeleteFolder(f.id)
+                    }
+                    sharedDao.hardDeleteContainer(containerId)
+                }
+                sharedDao.deleteRemoteItemsForLink(linkId)
+                sharedDao.deleteSharedLink(linkId)
+            }
+        }
+    }
+
+    suspend fun duplicateSharedItemLocally(linkId: Long, targetSpaceId: Long? = null): PasteOutcome =
+        withContext(context) {
+            val spaceId = resolveTargetSpaceId(targetSpaceId) ?: return@withContext PasteOutcome.TargetGone
+            val link = sharedDao.sharedLinkById(linkId) ?: return@withContext PasteOutcome.SourceGone
+            when (link.kind) {
+                SHARED_KIND_NOTE -> {
+                    val noteId = link.localNoteId ?: return@withContext PasteOutcome.SourceGone
+                    noteRepository.copyNoteToSpace(noteId, spaceId)
+                }
+                SHARED_KIND_FOLDER -> {
+                    val folderId = link.localFolderId ?: return@withContext PasteOutcome.SourceGone
+                    noteRepository.copyFolderToSpace(folderId, spaceId)
+                }
+                SHARED_KIND_CONTAINER -> {
+                    val containerId = link.localContainerId ?: return@withContext PasteOutcome.SourceGone
+                    noteRepository.copyContainerToSpace(containerId, spaceId)
+                }
+                else -> PasteOutcome.SourceGone
+            }
+        }
+
+    suspend fun duplicateSharedNoteLocally(noteId: Long, targetSpaceId: Long? = null): PasteOutcome =
+        withContext(context) {
+            val spaceId = resolveTargetSpaceId(targetSpaceId) ?: return@withContext PasteOutcome.TargetGone
+            noteRepository.copyNoteToSpace(noteId, spaceId)
+        }
+
+    // ---- INTERNAL: INCOMING SYNC HELPERS ----
+
+    private sealed interface SyncLinkOutcome {
+        data class Ok(val title: String) : SyncLinkOutcome
+        data object NotFoundOrPrivate : SyncLinkOutcome
+        data object Offline : SyncLinkOutcome
+        data class Failed(val message: String?) : SyncLinkOutcome
+    }
+
+    private suspend fun syncSharedLinkLocked(linkId: Long): SyncLinkOutcome {
+        val link = sharedDao.sharedLinkById(linkId) ?: return SyncLinkOutcome.Failed(null)
+        return when (val download = drive.publicDownloader().downloadText(link.manifestFileId)) {
+            PublicDownloadOutcome.NotFoundOrPrivate -> {
+                sharedDao.upsertSharedLink(link.copy(lastError = ERR_NOT_FOUND_OR_PRIVATE))
+                SyncLinkOutcome.NotFoundOrPrivate
+            }
+            PublicDownloadOutcome.Offline -> SyncLinkOutcome.Offline
+            is PublicDownloadOutcome.Failed -> {
+                sharedDao.upsertSharedLink(link.copy(lastError = download.reason))
+                SyncLinkOutcome.Failed(download.reason)
+            }
+            is PublicDownloadOutcome.Ok -> {
+                val manifest = tryParseShareManifest(download.value)
+                if (manifest != null) {
+                    applyManifestLocked(link, manifest)
+                } else {
+                    applyStandaloneTextLocked(link, download.value)
+                }
+            }
+        }
+    }
+
+    private suspend fun applyStandaloneTextLocked(link: SharedLinkEntity, text: String): SyncLinkOutcome {
+        val now = clock.now().toEpochMilliseconds()
+        val spaceId = spaceDao.ensureSharedWithMeSpace(now).id
+        val holderFolderId = ensureHolderFolder(link.localFolderId, spaceId, now)
+        val title = deriveStandaloneTitle(text)
+        val noteId = upsertMaterializedNote(
+            existingNoteId = link.localNoteId,
+            title = title,
+            content = text,
+            folderId = holderFolderId,
+            containerId = null,
+            position = 0,
+            updatedAtMillis = now,
+        )
+        sharedDao.upsertSharedLink(
+            link.copy(
+                title = title,
+                localFolderId = holderFolderId,
+                localNoteId = noteId,
+                lastSyncedAtMillis = now,
+                lastError = null,
+            )
+        )
+        return SyncLinkOutcome.Ok(title)
+    }
+
+    private suspend fun applyManifestLocked(link: SharedLinkEntity, manifest: ShareManifest): SyncLinkOutcome {
+        val now = clock.now().toEpochMilliseconds()
+        val spaceId = spaceDao.ensureSharedWithMeSpace(now).id
+        val downloader = drive.publicDownloader()
+
+        downloadManifestAttachments(manifest.attachments, downloader)
+
+        return when (manifest.kind) {
+            SHARED_KIND_NOTE -> {
+                val remoteNote = manifest.notes.firstOrNull()
+                    ?: return recordLinkError(link, ERR_NOT_FOUND_OR_PRIVATE, SyncLinkOutcome.NotFoundOrPrivate)
+                when (val textRes = downloader.downloadText(remoteNote.driveFileId)) {
+                    PublicDownloadOutcome.NotFoundOrPrivate ->
+                        recordLinkError(link, ERR_NOT_FOUND_OR_PRIVATE, SyncLinkOutcome.NotFoundOrPrivate)
+                    PublicDownloadOutcome.Offline -> SyncLinkOutcome.Offline
+                    is PublicDownloadOutcome.Failed ->
+                        recordLinkError(link, textRes.reason, SyncLinkOutcome.Failed(textRes.reason))
+                    is PublicDownloadOutcome.Ok -> {
+                        val holderFolderId = ensureHolderFolder(link.localFolderId, spaceId, now)
+                        val title = remoteNote.title.ifBlank { manifest.title }
+                        val noteId = upsertMaterializedNote(
+                            existingNoteId = link.localNoteId,
+                            title = title,
+                            content = textRes.value,
+                            folderId = holderFolderId,
+                            containerId = null,
+                            position = remoteNote.position,
+                            updatedAtMillis = remoteNote.updatedAtMillis.takeIf { it > 0 } ?: now,
+                        )
+                        sharedDao.upsertSharedLink(
+                            link.copy(
+                                title = title,
+                                ownerEmail = manifest.ownerEmail ?: link.ownerEmail,
+                                localFolderId = holderFolderId,
+                                localNoteId = noteId,
+                                lastSyncedAtMillis = now,
+                                lastError = null,
+                            )
+                        )
+                        SyncLinkOutcome.Ok(title)
+                    }
+                }
+            }
+
+            SHARED_KIND_FOLDER -> {
+                val remoteFolder = manifest.folders.firstOrNull()
+                val folderTitle = remoteFolder?.name?.ifBlank { null } ?: manifest.title
+                val folderId = upsertMaterializedFolder(
+                    existingFolderId = link.localFolderId,
+                    name = folderTitle,
+                    containerId = null,
+                    spaceId = spaceId,
+                    position = remoteFolder?.position ?: 0,
+                    updatedAtMillis = manifest.updatedAtMillis.takeIf { it > 0 } ?: now,
+                )
+                val syncNotesOutcome = reconcileManifestNotesInPlaces(
+                    linkId = link.id,
+                    remoteNotes = manifest.notes,
+                    placeForNote = { _ -> NotePlaceSpec(folderId = folderId, containerId = null) },
+                    downloader = downloader,
+                    now = now,
+                )
+                if (syncNotesOutcome == SyncNotesOutcome.Offline) return SyncLinkOutcome.Offline
+                sharedDao.upsertSharedLink(
+                    link.copy(
+                        title = folderTitle,
+                        ownerEmail = manifest.ownerEmail ?: link.ownerEmail,
+                        localFolderId = folderId,
+                        localNoteId = null,
+                        lastSyncedAtMillis = now,
+                        lastError = null,
+                    )
+                )
+                SyncLinkOutcome.Ok(folderTitle)
+            }
+
+            SHARED_KIND_CONTAINER -> {
+                val containerTitle = manifest.title
+                val color = ContainerColor.entries.firstOrNull { it.name == manifest.color }
+                    ?: ContainerColor.Grey
+                val containerId = upsertMaterializedContainer(
+                    existingContainerId = link.localContainerId,
+                    name = containerTitle,
+                    color = color,
+                    spaceId = spaceId,
+                    updatedAtMillis = manifest.updatedAtMillis.takeIf { it > 0 } ?: now,
+                )
+
+                val existingRemotes = sharedDao.remoteItems(link.id).associateBy { it.remoteKey }
+                val folderIdByRemoteUuid = mutableMapOf<String, Long>()
+                val keptFolderKeys = mutableSetOf<String>()
+
+                for (remoteFolder in manifest.folders) {
+                    val key = remoteFolderKey(remoteFolder.uuid)
+                    keptFolderKeys += key
+                    val existingFolderId = existingRemotes[key]?.localId
+                    val localFolderId = upsertMaterializedFolder(
+                        existingFolderId = existingFolderId,
+                        name = remoteFolder.name,
+                        containerId = containerId,
+                        spaceId = spaceId,
+                        position = remoteFolder.position,
+                        updatedAtMillis = manifest.updatedAtMillis.takeIf { it > 0 } ?: now,
+                    )
+                    folderIdByRemoteUuid[remoteFolder.uuid] = localFolderId
+                    sharedDao.upsertRemoteItem(
+                        SharedRemoteItemEntity(
+                            sharedLinkId = link.id,
+                            remoteKey = key,
+                            kind = SHARED_KIND_FOLDER,
+                            localId = localFolderId,
+                            title = remoteFolder.name,
+                            revision = "",
+                            updatedAtMillis = manifest.updatedAtMillis,
+                        )
+                    )
+                }
+
+                existingRemotes.values
+                    .filter { it.kind == SHARED_KIND_FOLDER && it.remoteKey !in keptFolderKeys }
+                    .forEach { gone ->
+                        sharedDao.allNotesInFolder(gone.localId).forEach { n ->
+                            closeIfOpen(n.id)
+                            sharedDao.hardDeleteNote(n.id)
+                        }
+                        sharedDao.hardDeleteFolder(gone.localId)
+                        sharedDao.deleteRemoteItem(link.id, gone.remoteKey)
+                    }
+
+                val syncNotesOutcome = reconcileManifestNotesInPlaces(
+                    linkId = link.id,
+                    remoteNotes = manifest.notes,
+                    placeForNote = { rn ->
+                        val fId = rn.folderUuid?.let { folderIdByRemoteUuid[it] }
+                        if (fId != null) NotePlaceSpec(folderId = fId, containerId = null)
+                        else NotePlaceSpec(folderId = null, containerId = containerId)
+                    },
+                    downloader = downloader,
+                    now = now,
+                )
+                if (syncNotesOutcome == SyncNotesOutcome.Offline) return SyncLinkOutcome.Offline
+
+                sharedDao.upsertSharedLink(
+                    link.copy(
+                        title = containerTitle,
+                        ownerEmail = manifest.ownerEmail ?: link.ownerEmail,
+                        localContainerId = containerId,
+                        localFolderId = null,
+                        localNoteId = null,
+                        lastSyncedAtMillis = now,
+                        lastError = null,
+                    )
+                )
+                SyncLinkOutcome.Ok(containerTitle)
+            }
+
+            else -> recordLinkError(link, ERR_FAILED, SyncLinkOutcome.Failed("Unsupported kind: ${manifest.kind}"))
+        }
+    }
+
+    private data class NotePlaceSpec(val folderId: Long?, val containerId: Long?)
+    private enum class SyncNotesOutcome { Ok, Offline }
+
+    private suspend fun reconcileManifestNotesInPlaces(
+        linkId: Long,
+        remoteNotes: List<ShareManifestNote>,
+        placeForNote: (ShareManifestNote) -> NotePlaceSpec,
+        downloader: PublicDriveDownloader,
+        now: Long,
+    ): SyncNotesOutcome {
+        val existingRemotes = sharedDao.remoteItems(linkId).associateBy { it.remoteKey }
+        val keptKeys = mutableSetOf<String>()
+
+        for (rn in remoteNotes) {
+            val key = remoteNoteKey(rn.uuid)
+            val prev = existingRemotes[key]
+            val place = placeForNote(rn)
+            val existingLocal = prev?.localId?.let { sharedDao.noteById(it) }
+
+            val textResult = downloader.downloadText(rn.driveFileId)
+            when (textResult) {
+                PublicDownloadOutcome.Offline -> return SyncNotesOutcome.Offline
+                PublicDownloadOutcome.NotFoundOrPrivate -> {
+                    if (existingLocal != null) {
+                        closeIfOpen(existingLocal.id)
+                        sharedDao.hardDeleteNote(existingLocal.id)
+                    }
+                    sharedDao.deleteRemoteItem(linkId, key)
+                    continue
+                }
+                is PublicDownloadOutcome.Failed -> {
+                    if (existingLocal != null) keptKeys += key
+                    continue
+                }
+                is PublicDownloadOutcome.Ok -> {
+                    keptKeys += key
+                    val localId = upsertMaterializedNote(
+                        existingNoteId = existingLocal?.id,
+                        title = rn.title,
+                        content = textResult.value,
+                        folderId = place.folderId,
+                        containerId = place.containerId,
+                        position = rn.position,
+                        updatedAtMillis = rn.updatedAtMillis.takeIf { it > 0 } ?: now,
+                    )
+                    sharedDao.upsertRemoteItem(
+                        SharedRemoteItemEntity(
+                            sharedLinkId = linkId,
+                            remoteKey = key,
+                            kind = SHARED_KIND_NOTE,
+                            localId = localId,
+                            title = rn.title,
+                            revision = rn.revision,
+                            updatedAtMillis = rn.updatedAtMillis,
+                        )
+                    )
+                }
+            }
+        }
+
+        existingRemotes.values
+            .filter { it.kind == SHARED_KIND_NOTE && it.remoteKey !in keptKeys }
+            .forEach { gone ->
+                closeIfOpen(gone.localId)
+                sharedDao.hardDeleteNote(gone.localId)
+                sharedDao.deleteRemoteItem(linkId, gone.remoteKey)
+            }
+        return SyncNotesOutcome.Ok
+    }
+
+    private suspend fun downloadManifestAttachments(
+        attachments: List<ShareManifestAttachment>,
+        downloader: PublicDriveDownloader,
+    ) {
+        val mgr = storage ?: return
+        val baseDir = mgr.getStoragePath()
+        for (att in attachments) {
+            if (!STORED_NAME.matches(att.storedName)) continue
+            val path = "$baseDir/${att.storedName}"
+            val exists = runCatching { mgr.fileExists(path) }.getOrDefault(false)
+            if (exists) continue
+            try {
+                downloader.downloadTo(att.driveFileId) { channel ->
+                    mgr.saveFileNamed(att.storedName, channel, size = null)
+                }
+            } catch (_: WrongSizeException) {
+                runCatching {
+                    downloader.downloadTo(att.driveFileId) { channel ->
+                        mgr.saveFileNamed(att.storedName, channel, size = null)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort attachment download.
+            }
+        }
+    }
+
+    private suspend fun ensureHolderFolder(existingFolderId: Long?, spaceId: Long, now: Long): Long {
+        val existing = existingFolderId?.let { sharedDao.folderById(it) }
+        if (existing != null) {
+            if (existing.deletedAt != null) {
+                sharedDao.updateFolderFromShared(existing.id, existing.name, existing.position, null, now)
+            }
+            return existing.id
+        }
+        return folderDao.upsert(
+            FolderEntity(
+                name = SHARED_HOLDER_FOLDER_NAME,
+                spaceId = spaceId,
+                containerId = null,
+                uuid = Uuid.random().toString(),
+            )
+        )
+    }
+
+    private suspend fun upsertMaterializedFolder(
+        existingFolderId: Long?,
+        name: String,
+        containerId: Long?,
+        spaceId: Long,
+        position: Int,
+        updatedAtMillis: Long,
+    ): Long {
+        val existing = existingFolderId?.let { sharedDao.folderById(it) }
+        if (existing != null) {
+            sharedDao.updateFolderFromShared(existing.id, name, position, null, updatedAtMillis)
+            return existing.id
+        }
+        return folderDao.upsert(
+            FolderEntity(
+                name = name,
+                containerId = containerId,
+                spaceId = spaceId,
+                position = position,
+                uuid = Uuid.random().toString(),
+            )
+        )
+    }
+
+    private suspend fun upsertMaterializedContainer(
+        existingContainerId: Long?,
+        name: String,
+        color: ContainerColor,
+        spaceId: Long,
+        updatedAtMillis: Long,
+    ): Long {
+        val existing = existingContainerId?.let { sharedDao.containerById(it) }
+        if (existing != null) {
+            sharedDao.updateContainerFromShared(existing.id, name, color, null, updatedAtMillis)
+            return existing.id
+        }
+        return containerDao.insert(
+            ContainerEntity(
+                name = name,
+                color = color,
+                spaceId = spaceId,
+                isEncrypted = false,
+                uuid = Uuid.random().toString(),
+            )
+        )
+    }
+
+    private suspend fun upsertMaterializedNote(
+        existingNoteId: Long?,
+        title: String,
+        content: String,
+        folderId: Long?,
+        containerId: Long?,
+        position: Int,
+        updatedAtMillis: Long,
+    ): Long {
+        val existing = existingNoteId?.let { sharedDao.noteById(it) }
+        if (existing != null) {
+            val previousContent = existing.content
+            sharedDao.updateNoteFromShared(
+                id = existing.id,
+                title = title,
+                content = content,
+                folderId = folderId,
+                containerId = containerId,
+                position = position,
+                deletedAt = null,
+                updatedAt = updatedAtMillis,
+            )
+            if (previousContent != content) {
+                noteRepository.noteEditorSession.replaceOpenTextAsSaved(existing.id, previousContent, content)
+            }
+            return existing.id
+        }
+        return noteDao.upsert(
+            NoteEntity(
+                folderId = folderId,
+                containerId = containerId,
+                title = title,
+                content = content,
+                position = position,
+                uuid = Uuid.random().toString(),
+            )
+        )
+    }
+
+    private suspend fun closeIfOpen(noteId: Long) {
+        val open = noteRepository.noteEditorSession.editorStateFlow.value
+        if (open.noteId == noteId) {
+            noteRepository.noteEditorSession.leaveOpenNote(noteId, open.textFieldValue.text)
+        }
+    }
+
+    private suspend fun recordLinkError(
+        link: SharedLinkEntity,
+        error: String,
+        outcome: SyncLinkOutcome,
+    ): SyncLinkOutcome {
+        sharedDao.upsertSharedLink(link.copy(lastError = error))
+        return outcome
+    }
+
+    // ---- INTERNAL: OUTGOING HELPERS ----
+
+    private data class ResolvedLocalTarget(
+        val uuid: String,
+        val accountKey: String,
+        val isEncrypted: Boolean,
+        val isInSharedWithMeSpace: Boolean,
+    )
+
+    private suspend fun resolveLocalShareTarget(itemKind: String, itemId: Long): ResolvedLocalTarget? {
+        return when (itemKind) {
+            SHARED_KIND_NOTE -> {
+                val note = sharedDao.noteById(itemId)?.takeIf { it.deletedAt == null } ?: return null
+                val folder = note.folderId?.let { sharedDao.folderById(it) }
+                val containerId = note.containerId ?: folder?.containerId
+                val container = containerId?.let { sharedDao.containerById(it) }
+                val isEncrypted = !note.holdsItsText || note.waitsForSeal || (container?.isEncrypted == true)
+                val spaceId = container?.spaceId ?: folder?.spaceId
+                val inSharedSpace = note.id in sharedDao.allSharedNoteIds() || isSharedWithMeSpaceId(spaceId)
+                ResolvedLocalTarget(
+                    uuid = note.uuid,
+                    accountKey = resolveAccountKeyForSpaceId(spaceId),
+                    isEncrypted = isEncrypted,
+                    isInSharedWithMeSpace = inSharedSpace,
+                )
+            }
+            SHARED_KIND_FOLDER -> {
+                val folder = sharedDao.folderById(itemId)?.takeIf { it.deletedAt == null } ?: return null
+                val container = folder.containerId?.let { sharedDao.containerById(it) }
+                val isEncrypted = folder.sealedHead != null || folder.waitsForSeal || (container?.isEncrypted == true)
+                val spaceId = container?.spaceId ?: folder.spaceId
+                val inSharedSpace = isSharedWithMeSpaceId(spaceId) || sharedDao.allSharedLinks().any { it.localFolderId == folder.id }
+                ResolvedLocalTarget(
+                    uuid = folder.uuid,
+                    accountKey = resolveAccountKeyForSpaceId(spaceId),
+                    isEncrypted = isEncrypted,
+                    isInSharedWithMeSpace = inSharedSpace,
+                )
+            }
+            SHARED_KIND_CONTAINER -> {
+                val container = sharedDao.containerById(itemId)?.takeIf { it.deletedAt == null } ?: return null
+                val inSharedSpace = isSharedWithMeSpaceId(container.spaceId) || sharedDao.allSharedLinks().any { it.localContainerId == container.id }
+                ResolvedLocalTarget(
+                    uuid = container.uuid,
+                    accountKey = resolveAccountKeyForSpaceId(container.spaceId),
+                    isEncrypted = container.isEncrypted,
+                    isInSharedWithMeSpace = inSharedSpace,
+                )
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun isSharedWithMeSpaceId(spaceId: Long?): Boolean {
+        if (spaceId == null) return false
+        return spaceDao.spaceByUuid(SHARED_WITH_ME_SPACE_UUID)?.id == spaceId
+    }
+
+    private suspend fun resolveAccountKeyForSpaceId(spaceId: Long?): String {
+        val space = spaceId?.let { spaceDao.spaceById(it) } ?: return ""
+        val email = space.driveAccountEmail?.trim()?.lowercase()?.ifEmpty { null } ?: return ""
+        val isSecondary = auth.secondaryAccounts.value.any { it.email.equals(email, ignoreCase = true) }
+        return if (isSecondary) email else ""
+    }
+
+    private fun resolveDriveForAccount(accountKey: String): Triple<String, DriveClient, DriveAccount>? {
+        if (accountKey.isEmpty()) {
+            return Triple("", drive, auth.account.value)
+        }
+        val sec = auth.secondaryAccounts.value.firstOrNull { it.email.equals(accountKey, ignoreCase = true) }
+            ?: return null
+        val secAuth = auth.authForSecondary(sec.email) ?: return null
+        return Triple(accountKey, drive.withAuth(secAuth), sec.account)
+    }
+
+    private suspend fun findOrEnsureRootId(accountKey: String, targetDrive: DriveClient): String? {
+        return driveDao.rootFolderId(accountKey) ?: targetDrive.findRoot()?.id
+    }
+
+    private suspend fun hasRootSyncRow(itemKind: String, uuid: String, accountKey: String): Boolean {
+        return when (itemKind) {
+            SHARED_KIND_NOTE -> driveDao.noteSyncRow(uuid, accountKey) != null
+            SHARED_KIND_FOLDER -> driveDao.folderSyncRows(accountKey).any { it.uuid == uuid }
+            SHARED_KIND_CONTAINER -> driveDao.containerSyncRows(accountKey).any { it.uuid == uuid }
+            else -> false
+        }
+    }
+
+    private suspend fun isShareableLocalItemPresent(itemKind: String, uuid: String): Boolean {
+        return when (itemKind) {
+            SHARED_KIND_NOTE -> {
+                val n = driveDao.allNotes().firstOrNull { it.uuid == uuid } ?: return false
+                if (n.deletedAt != null) return false
+                val entity = sharedDao.noteById(n.id) ?: return false
+                val containerId = entity.containerId ?: entity.folderId?.let { sharedDao.folderById(it)?.containerId }
+                val encrypted = !entity.holdsItsText || entity.waitsForSeal ||
+                    (containerId?.let { sharedDao.containerById(it)?.isEncrypted } == true)
+                !encrypted
+            }
+            SHARED_KIND_FOLDER -> {
+                val f = driveDao.allFolders().firstOrNull { it.uuid == uuid } ?: return false
+                if (f.deletedAt != null || f.sealedHead != null || f.waitsForSeal) return false
+                val encrypted = f.containerId?.let { sharedDao.containerById(it)?.isEncrypted } == true
+                !encrypted
+            }
+            SHARED_KIND_CONTAINER -> {
+                val c = driveDao.allContainers().firstOrNull { it.uuid == uuid } ?: return false
+                c.deletedAt == null && !c.isEncrypted
+            }
+            else -> false
+        }
+    }
+
+    private data class BuiltManifest(
+        val manifest: ShareManifest,
+        val rootDriveFileId: String,
+        val attachmentFileIds: List<String>,
+        val structuralHash: String,
+    )
+
+    private suspend fun buildManifestAndEnsurePermissions(
+        accountKey: String,
+        targetDrive: DriveClient,
+        rootId: String,
+        itemKind: String,
+        itemUuid: String,
+        ownerEmail: String?,
+        ensureMissingAttachmentsUploaded: Boolean,
+    ): BuiltManifest? {
+        val folderSyncByUuid = driveDao.folderSyncRows(accountKey).associateBy { it.uuid }
+        val collectedNotes = mutableListOf<Pair<NoteEntity, ShareManifestNote>>()
+        val collectedFolders = mutableListOf<ShareManifestFolder>()
+        val permissionFileIds = linkedSetOf<String>()
+
+        val title: String
+        var containerColorName: String? = null
+        val rootDriveFileId: String
+
+        when (itemKind) {
+            SHARED_KIND_NOTE -> {
+                val sync = driveDao.noteSyncRow(itemUuid, accountKey) ?: return null
+                val noteRow = driveDao.note(itemUuid) ?: return null
+                val note = sharedDao.noteById(noteRow.id)?.takeIf { it.deletedAt == null && it.holdsItsText } ?: return null
+                rootDriveFileId = sync.fileId
+                title = note.title
+                permissionFileIds += sync.fileId
+                collectedNotes += note to ShareManifestNote(
+                    uuid = note.uuid,
+                    title = note.title,
+                    driveFileId = sync.fileId,
+                    revision = sync.revision,
+                    updatedAtMillis = note.updatedInstant.toEpochMilliseconds(),
+                    folderUuid = null,
+                    position = note.position,
+                )
+            }
+
+            SHARED_KIND_FOLDER -> {
+                val sync = folderSyncByUuid[itemUuid] ?: return null
+                val folder = driveDao.allFolders().firstOrNull { it.uuid == itemUuid && it.deletedAt == null } ?: return null
+                rootDriveFileId = sync.fileId
+                title = folder.name
+                permissionFileIds += sync.fileId
+                collectedFolders += ShareManifestFolder(
+                    uuid = folder.uuid,
+                    name = folder.name,
+                    position = folder.position,
+                )
+                sharedDao.liveNotesInFolder(folder.id)
+                    .filter { it.holdsItsText && !it.waitsForSeal }
+                    .forEach { n ->
+                        val ns = driveDao.noteSyncRow(n.uuid, accountKey) ?: return@forEach
+                        permissionFileIds += ns.fileId
+                        collectedNotes += n to ShareManifestNote(
+                            uuid = n.uuid,
+                            title = n.title,
+                            driveFileId = ns.fileId,
+                            revision = ns.revision,
+                            updatedAtMillis = n.updatedInstant.toEpochMilliseconds(),
+                            folderUuid = folder.uuid,
+                            position = n.position,
+                        )
+                    }
+            }
+
+            SHARED_KIND_CONTAINER -> {
+                val sync = driveDao.containerSyncRows(accountKey).firstOrNull { it.uuid == itemUuid } ?: return null
+                val container = driveDao.allContainers().firstOrNull { it.uuid == itemUuid && it.deletedAt == null && !it.isEncrypted }
+                    ?: return null
+                rootDriveFileId = sync.fileId
+                title = container.name
+                containerColorName = container.color.name
+                permissionFileIds += sync.fileId
+
+                val folders = sharedDao.liveFoldersInContainer(container.id)
+                    .filter { it.sealedHead == null && !it.waitsForSeal }
+                for (f in folders) {
+                    val fs = folderSyncByUuid[f.uuid] ?: continue
+                    permissionFileIds += fs.fileId
+                    collectedFolders += ShareManifestFolder(
+                        uuid = f.uuid,
+                        name = f.name,
+                        position = f.position,
+                    )
+                    sharedDao.liveNotesInFolder(f.id)
+                        .filter { it.holdsItsText && !it.waitsForSeal }
+                        .forEach { n ->
+                            val ns = driveDao.noteSyncRow(n.uuid, accountKey) ?: return@forEach
+                            permissionFileIds += ns.fileId
+                            collectedNotes += n to ShareManifestNote(
+                                uuid = n.uuid,
+                                title = n.title,
+                                driveFileId = ns.fileId,
+                                revision = ns.revision,
+                                updatedAtMillis = n.updatedInstant.toEpochMilliseconds(),
+                                folderUuid = f.uuid,
+                                position = n.position,
+                            )
+                        }
+                }
+                sharedDao.liveNotesInContainer(container.id)
+                    .filter { it.holdsItsText && !it.waitsForSeal }
+                    .forEach { n ->
+                        val ns = driveDao.noteSyncRow(n.uuid, accountKey) ?: return@forEach
+                        permissionFileIds += ns.fileId
+                        collectedNotes += n to ShareManifestNote(
+                            uuid = n.uuid,
+                            title = n.title,
+                            driveFileId = ns.fileId,
+                            revision = ns.revision,
+                            updatedAtMillis = n.updatedInstant.toEpochMilliseconds(),
+                            folderUuid = null,
+                            position = n.position,
+                        )
+                    }
+            }
+
+            else -> return null
+        }
+
+        val attachmentNames = collectedNotes.flatMapTo(linkedSetOf()) { (note, _) ->
+            attachmentNamesOf(note.content)
+        }
+        val manifestAttachments = mutableListOf<ShareManifestAttachment>()
+        val attachmentFileIds = mutableListOf<String>()
+        if (attachmentNames.isNotEmpty()) {
+            val byName = oldestCopies(targetDrive.listAttachments()).toMutableMap()
+            var attachmentsFolderId: String? = null
+            for (name in attachmentNames) {
+                var df = byName[name]
+                val localStorage = storage
+                if (df == null && ensureMissingAttachmentsUploaded && localStorage != null) {
+                    val path = "${localStorage.getStoragePath()}/$name"
+                    val size = runCatching { localStorage.fileSize(path) }.getOrNull()
+                    if (size != null) {
+                        val folderId = attachmentsFolderId
+                            ?: (targetDrive.findAttachmentsFolder(rootId)?.id
+                                ?: targetDrive.createFolder(
+                                    DRIVE_ATTACHMENTS_NAME,
+                                    rootId,
+                                    mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS),
+                                ).id).also { attachmentsFolderId = it }
+                        df = targetDrive.uploadFile(
+                            name = name,
+                            parentId = folderId,
+                            appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
+                            size = size,
+                            mimeType = mimeTypeOf(name),
+                        ) { offset, length ->
+                            localStorage.readPiece(path, offset, length) ?: error("Attachment disappeared during share")
+                        }
+                        byName[name] = df
+                    }
+                }
+                if (df != null) {
+                    permissionFileIds += df.id
+                    attachmentFileIds += df.id
+                    manifestAttachments += ShareManifestAttachment(
+                        storedName = name,
+                        driveFileId = df.id,
+                    )
+                }
+            }
+        }
+
+        for (fileId in permissionFileIds) {
+            targetDrive.setPublicReaderPermission(fileId)
+        }
+
+        val now = clock.now().toEpochMilliseconds()
+        val manifestNotes = collectedNotes.map { it.second }
+        val manifest = ShareManifest(
+            v = SHARE_MANIFEST_VERSION,
+            kind = itemKind,
+            uuid = itemUuid,
+            title = title,
+            color = containerColorName,
+            ownerEmail = ownerEmail,
+            updatedAtMillis = now,
+            folders = collectedFolders,
+            notes = manifestNotes,
+            attachments = manifestAttachments,
+        )
+        val structuralHash = computeStructuralHash(manifest)
+        return BuiltManifest(
+            manifest = manifest,
+            rootDriveFileId = rootDriveFileId,
+            attachmentFileIds = attachmentFileIds,
+            structuralHash = structuralHash,
+        )
+    }
+
+    private suspend fun upsertManifestFile(
+        targetDrive: DriveClient,
+        manifestsFolderId: String,
+        existingFileId: String?,
+        itemKind: String,
+        itemUuid: String,
+        json: String,
+    ): DriveFile {
+        val name = "$itemUuid.json"
+        if (existingFileId != null) {
+            try {
+                return targetDrive.update(
+                    fileId = existingFileId,
+                    name = name,
+                    content = json,
+                    trashed = false,
+                    mimeType = "application/json",
+                )
+            } catch (e: DriveException.Http) {
+                if (e.status != 404) throw e
+            }
+        }
+        val found = targetDrive.findShareManifest(manifestsFolderId, itemUuid)
+        if (found != null) {
+            return targetDrive.update(
+                fileId = found.id,
+                name = name,
+                content = json,
+                trashed = false,
+                mimeType = "application/json",
+            )
+        }
+        return targetDrive.createFile(
+            name = name,
+            parentId = manifestsFolderId,
+            appProperties = mapOf(
+                DRIVE_KIND to DRIVE_KIND_SHARE_MANIFEST,
+                DRIVE_UUID to itemUuid,
+                "itemKind" to itemKind,
+            ),
+            content = json,
+            mimeType = "application/json",
+        )
+    }
+
+    private suspend fun revokeUnusedAttachmentPermissions(
+        accountKey: String,
+        targetDrive: DriveClient,
+        previousAttachmentIds: Set<String>,
+        currentAttachmentIds: Set<String>,
+        excludingItemUuid: String,
+        excludingItemKind: String,
+    ) {
+        val removed = previousAttachmentIds - currentAttachmentIds
+        if (removed.isEmpty()) return
+        val stillUsedElsewhere = sharedDao.allSharedOut()
+            .filter { !(it.accountKey == accountKey && it.itemKind == excludingItemKind && it.itemUuid == excludingItemUuid) }
+            .flatMapTo(mutableSetOf()) { parseCsv(it.sharedAttachmentIdsCsv) }
+        for (fileId in removed) {
+            if (fileId !in stillUsedElsewhere) {
+                runCatchingIgnoreNotFound { targetDrive.removePublicPermission(fileId) }
+            }
+        }
+    }
+
+    private suspend fun resolveTargetSpaceId(targetSpaceId: Long?): Long? {
+        if (targetSpaceId != null) return targetSpaceId
+        noteRepository.activeSpaceIdFlow.value?.let { activeId ->
+            if (spaceDao.spaceById(activeId) != null) return activeId
+        }
+        return spaceDao.liveSpaces().firstOrNull()?.id
+    }
+
+    private suspend fun collectLocalNoteIdsForLink(link: SharedLinkEntity): Set<Long> {
+        val ids = mutableSetOf<Long>()
+        link.localNoteId?.let { ids += it }
+        link.localFolderId?.let { fId -> sharedDao.allNotesInFolder(fId).forEach { ids += it.id } }
+        link.localContainerId?.let { cId ->
+            sharedDao.allNotesInContainer(cId).forEach { ids += it.id }
+            sharedDao.allFoldersInContainer(cId).forEach { f ->
+                sharedDao.allNotesInFolder(f.id).forEach { ids += it.id }
+            }
+        }
+        sharedDao.remoteItems(link.id).filter { it.kind == SHARED_KIND_NOTE }.forEach { ids += it.localId }
+        return ids
+    }
+
+    private fun buildSharedWithMeTree(
+        links: List<SharedLinkEntity>,
+        containers: List<ContainerEntity>,
+        folders: List<FolderEntity>,
+        notes: List<NoteEntity>,
+    ): SharedWithMeTree {
+        if (links.isEmpty()) return SharedWithMeTree()
+        val containerById = containers.associateBy { it.id }
+        val folderById = folders.associateBy { it.id }
+        val foldersByContainer = folders.filter { it.containerId != null }.groupBy { it.containerId!! }
+        val notesByFolder = notes.filter { it.folderId != null }.groupBy { it.folderId!! }
+        val notesByContainer = notes.filter { it.folderId == null && it.containerId != null }.groupBy { it.containerId!! }
+
+        val entries = links.map { link ->
+            when (link.kind) {
+                SHARED_KIND_CONTAINER -> {
+                    val container = link.localContainerId?.let { containerById[it] }
+                    val cFolders = if (container != null) {
+                        foldersByContainer[container.id].orEmpty().map { f ->
+                            SharedFolderNode(f, notesByFolder[f.id].orEmpty())
+                        }
+                    } else emptyList()
+                    val directNotes = if (container != null) notesByContainer[container.id].orEmpty() else emptyList()
+                    SharedLinkEntry(link = link, container = container, folders = cFolders, directNotes = directNotes)
+                }
+                SHARED_KIND_FOLDER -> {
+                    val folder = link.localFolderId?.let { folderById[it] }
+                    val fNodes = if (folder != null) {
+                        listOf(SharedFolderNode(folder, notesByFolder[folder.id].orEmpty()))
+                    } else emptyList()
+                    SharedLinkEntry(link = link, folders = fNodes)
+                }
+                else -> {
+                    val direct = link.localNoteId?.let { nId -> notes.firstOrNull { it.id == nId } }
+                    SharedLinkEntry(link = link, directNotes = listOfNotNull(direct))
+                }
+            }
+        }
+        return SharedWithMeTree(entries)
+    }
+
+    private suspend inline fun runCatchingIgnoreNotFound(crossinline block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: DriveException.Http) {
+            if (e.status != 404) {
+                // Best-effort revocation.
+            }
+        } catch (_: Exception) {
+            // Best-effort revocation.
+        }
+    }
+
+    companion object {
+        const val ERR_NOT_FOUND_OR_PRIVATE = "not_found_or_private"
+        const val ERR_FAILED = "failed"
+        private const val SHARED_HOLDER_FOLDER_NAME = "__shared_note__"
+    }
+}
+
+private fun parseCsv(csv: String?): Set<String> =
+    csv.orEmpty().split(',').mapNotNull { it.trim().ifEmpty { null } }.toSet()
+
+private fun remoteFolderKey(uuid: String) = "folder:$uuid"
+private fun remoteNoteKey(uuid: String) = "note:$uuid"
+
+private fun deriveStandaloneTitle(rawText: String): String {
+    val firstLine = rawText.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return "Note partagée"
+    val stripped = firstLine.removePrefix("#").trim()
+    return stripped.ifBlank { "Note partagée" }.take(80)
+}
+
+private fun computeStructuralHash(manifest: ShareManifest): String {
+    val stable = buildString {
+        append(manifest.v).append('|')
+        append(manifest.kind).append('|')
+        append(manifest.uuid).append('|')
+        append(manifest.title).append('|')
+        append(manifest.color.orEmpty()).append('|')
+        manifest.folders.forEach { f ->
+            append("F:").append(f.uuid).append(':').append(f.name).append(':').append(f.position).append(';')
+        }
+        manifest.notes.forEach { n ->
+            append("N:").append(n.uuid).append(':').append(n.title).append(':').append(n.driveFileId)
+                .append(':').append(n.folderUuid.orEmpty()).append(':').append(n.updatedAtMillis)
+                .append(':').append(n.position).append(';')
+        }
+        manifest.attachments.forEach { a ->
+            append("A:").append(a.storedName).append(':').append(a.driveFileId).append(';')
+        }
+    }
+    return stable.hashCode().toString()
+}

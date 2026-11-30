@@ -359,6 +359,14 @@ fun CompositionScreen(
         // And over the note, on a line of its own, where he chose it there and on every phone
         PaneBackLine(compositionUiState, isTouch = isTouch)
 
+        val isReadOnlyNote by compositionUiState.isReadOnlyStateFlow.collectAsStateWithLifecycle()
+        if (isReadOnlyNote) {
+            com.melanoxy.noteelus.ui.components.items.drive.SharedNoteReadOnlyBanner(
+                onCopyToSpace = compositionUiState.onCopyReadOnlyToSpace,
+                onSync = compositionUiState.onSyncReadOnly,
+            )
+        }
+
         val takesFallbackKeys = isStandalonePane || scrollSync == null
         val hostedInFloatingIsland = isTouch && floatingBarState != null
         val isSearchBarVisible = if (hostedInFloatingIsland) {

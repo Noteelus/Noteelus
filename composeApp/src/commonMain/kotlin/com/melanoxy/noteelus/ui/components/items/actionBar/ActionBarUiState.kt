@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.runtime.Composable
+import com.melanoxy.noteelus.data.drive.SharedWithMeTree
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
@@ -45,4 +47,10 @@ data class ActionBarUiState(
     val onExplorerOpenChange: (Boolean) -> Unit = {},
     val openNoteIdStateFlow: StateFlow<Long?> = MutableStateFlow(null),
     val settingsContent: @Composable () -> Unit = { },
+    val isAnyDriveConnectedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val canShareCurrentNotePubliclyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val currentNoteSharedOutStateFlow: StateFlow<SharedOutEntity?> = MutableStateFlow(null),
+    val sharedOutMapStateFlow: StateFlow<Map<Pair<String, String>, SharedOutEntity>> = MutableStateFlow(emptyMap()),
+    val sharedWithMeTreeStateFlow: StateFlow<SharedWithMeTree> = MutableStateFlow(SharedWithMeTree()),
+    val isSyncingSharedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
 )

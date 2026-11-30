@@ -265,6 +265,8 @@ class EditorTestApp(
     userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
     // Drive as the screens see it: off, unless a test gives its own
     private val driveSync: DriveSync = OffDriveSync,
+    private val driveAuth: com.melanoxy.noteelus.data.drive.DriveAuth? = null,
+    sharedDriveServiceFactory: ((com.melanoxy.noteelus.data.local.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.drive.SharedDriveService)? = null,
     // The vault of encrypted containers as the app has it, with a cipher of a small count
     withVault: Boolean = false,
 ) : AutoCloseable {
@@ -322,6 +324,9 @@ class EditorTestApp(
         )
     }
 
+    val sharedDriveService: com.melanoxy.noteelus.data.drive.SharedDriveService? =
+        sharedDriveServiceFactory?.invoke(database, noteRepository, applicationScope)
+
     init {
         // The tests draw the whole window, with its explorer and pane: Avancé. A new installation
         // opens on the rendered pane alone, which a test of that asks for
@@ -350,6 +355,8 @@ class EditorTestApp(
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
                 single<DriveSync> { driveSync }
+                driveAuth?.let { auth -> single<com.melanoxy.noteelus.data.drive.DriveAuth> { auth } }
+                sharedDriveService?.let { service -> single { service } }
                 vault?.let { theVault -> single<com.melanoxy.noteelus.data.vault.ContainerVault> { theVault } }
                 containerDialogs?.let { dialogs -> single { dialogs } }
                 viewModel { editorViewModel }

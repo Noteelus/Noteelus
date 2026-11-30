@@ -68,6 +68,7 @@ class MultiAccountDriveSync(
     private val lookAgainFirst: Duration = 15.seconds,
     private val settlesAtUnlock: Boolean = true,
     private val readsQuota: Boolean = filesAfterNotes,
+    private val onAfterSync: (suspend () -> Unit)? = null,
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -292,6 +293,7 @@ class MultiAccountDriveSync(
             workers.forEach { worker -> launch { worker.service.syncNow() } }
         }
         stateMutable.value = currentAggregateState(workers)
+        runCatching { onAfterSync?.invoke() }
     }
 
     suspend fun syncSecondaryNow(email: String) {

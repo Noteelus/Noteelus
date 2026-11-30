@@ -58,6 +58,9 @@ const val DRIVE_KIND_CONTAINER = "container" // a folder of « Noteelus » that 
 const val DRIVE_KIND_NOTE = "note"
 const val DRIVE_KIND_ATTACHMENTS = "attachments" // the folder of « Noteelus » that holds the notes' files
 const val DRIVE_KIND_ATTACHMENT = "attachment"
+const val DRIVE_KIND_SHARE_MANIFESTS = "share-manifests" // the folder of « Noteelus » that holds public share manifests
+const val DRIVE_KIND_SHARE_MANIFEST = "share-manifest"
+const val DRIVE_SHARE_MANIFESTS_NAME = "Shared"
 const val DRIVE_UUID = "uuid"
 const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
 const val NOTE_CONTENT_MD5 = "contentMd5" // MD5 of the last content Noteelus wrote, to detect external Drive edits
@@ -108,6 +111,12 @@ data class DriveFile(
     val md5Checksum: String = "",
 )
 
+data class DrivePermission(
+    val id: String,
+    val type: String,
+    val role: String,
+)
+
 // What a call to Drive can end with, never with a url, a token or a text in it
 sealed class DriveException(message: String) : Exception(message) {
     // No network, or no answer in time: sync waits for the next try, it is not an error to show
@@ -151,6 +160,9 @@ class DriveClient(
 
     // Builds another client sharing this HTTP engine & settings for a secondary DriveAuth account.
     fun withAuth(otherAuth: DriveAuth): DriveClient = DriveClient(http, otherAuth, pieceBytes, pause)
+
+    // Unauthenticated public downloader sharing this HTTP client/engine.
+    fun publicDownloader(): PublicDriveDownloader = PublicDriveDownloader(http)
 
     // The visible « Noteelus » folder. The oldest one if two devices made one at the same time,
     // so that both pick the same
@@ -228,6 +240,67 @@ class DriveClient(
     // (docs/design/note-files.md): one a device still wants is taken back from there
     suspend fun listTrashedAttachments(): List<DriveFile> {
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = true").filter { it.trashed }
+    }
+
+    suspend fun findShareManifestsFolder(rootId: String): DriveFile? {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SHARE_MANIFESTS' } and '$rootId' in parents and trashed = false").firstOrNull()
+    }
+
+    suspend fun findShareManifest(manifestsFolderId: String, itemUuid: String): DriveFile? {
+        return list(
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SHARE_MANIFEST' } " +
+                "and appProperties has { key='$DRIVE_UUID' and value='$itemUuid' } " +
+                "and '$manifestsFolderId' in parents and trashed = false"
+        ).firstOrNull()
+    }
+
+    suspend fun listPermissions(fileId: String): List<DrivePermission> {
+        val body = call {
+            method = HttpMethod.Get
+            url.takeFrom("$FILES_URL/$fileId/permissions")
+            parameter("fields", "permissions(id,type,role)")
+        }
+        return json.decodeFromString<PermissionListJson>(body).permissions.map {
+            DrivePermission(id = it.id, type = it.type, role = it.role)
+        }
+    }
+
+    // Grants public read-only ("anyone with the link" / reader) permission idempotently.
+    suspend fun setPublicReaderPermission(fileId: String): DrivePermission {
+        val existing = listPermissions(fileId).filter { it.type == "anyone" }
+        existing.firstOrNull { it.role == "reader" }?.let { matching ->
+            existing.filter { it.id != matching.id }.forEach { extra -> deletePermission(fileId, extra.id) }
+            return matching
+        }
+        existing.forEach { old -> deletePermission(fileId, old.id) }
+        val payload = buildJsonObject {
+            put("type", "anyone")
+            put("role", "reader")
+        }
+        val body = call {
+            method = HttpMethod.Post
+            url.takeFrom("$FILES_URL/$fileId/permissions")
+            parameter("fields", "id,type,role")
+            setBody(TextContent(payload.toString(), ContentType.Application.Json))
+        }
+        val parsed = json.decodeFromString<PermissionJson>(body)
+        return DrivePermission(id = parsed.id, type = parsed.type, role = parsed.role)
+    }
+
+    suspend fun removePublicPermission(fileId: String) {
+        val existing = listPermissions(fileId).filter { it.type == "anyone" }
+        existing.forEach { perm -> deletePermission(fileId, perm.id) }
+    }
+
+    private suspend fun deletePermission(fileId: String, permissionId: String) {
+        try {
+            call {
+                method = HttpMethod.Delete
+                url.takeFrom("$FILES_URL/$fileId/permissions/$permissionId")
+            }
+        } catch (gone: DriveException.Http) {
+            if (gone.status != 404) throw gone
+        }
     }
 
     suspend fun createFolder(name: String, parentId: String?, appProperties: Map<String, String>): DriveFile {
@@ -580,6 +653,18 @@ private data class AboutQuotaJson(val storageQuota: StorageQuotaJson? = null)
 private data class StorageQuotaJson(
     val usage: String? = null,
     val limit: String? = null,
+)
+
+@Serializable
+private data class PermissionJson(
+    val id: String = "",
+    val type: String = "",
+    val role: String = "",
+)
+
+@Serializable
+private data class PermissionListJson(
+    val permissions: List<PermissionJson> = emptyList(),
 )
 
 // A text sent over one another device sent since the listing would be lost: the next sync

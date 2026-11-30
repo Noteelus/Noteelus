@@ -1,0 +1,70 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_CONTAINER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.drive.SHARED_KIND_NOTE
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class SharedDriveLinkTest {
+
+    @Test
+    fun parseDriveFileIdSupportsAllDriveUrlsNoteelusLinksAndRawIds() {
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("  https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=drive_link  "))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQr"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQr"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQr?usp=sharing"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("https://drive.google.com/drive/u/1/folders/1AbCdEfGhIjKlMnOpQr"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("noteelus://share/1AbCdEfGhIjKlMnOpQr"))
+        assertEquals("1AbCdEfGhIjKlMnOpQr", parseDriveFileId("1AbCdEfGhIjKlMnOpQr"))
+    }
+
+    @Test
+    fun parseDriveFileIdRejectsBlankNonDriveOrTooShortStrings() {
+        assertNull(parseDriveFileId(""))
+        assertNull(parseDriveFileId("   "))
+        assertNull(parseDriveFileId("short"))
+        assertNull(parseDriveFileId("https://example.com/file/d/1AbCdEfGhIjKlMnOpQr/view"))
+        assertNull(parseDriveFileId("https://drive.google.com/drive/my-drive"))
+    }
+
+    @Test
+    fun manifestRoundTripAndStandaloneFallbackWorkCleanly() {
+        val manifest = ShareManifest(
+            kind = SHARED_KIND_CONTAINER,
+            uuid = "container-uuid-1",
+            title = "Projet Voyage",
+            color = "Coral",
+            ownerEmail = "alice@example.com",
+            updatedAtMillis = 123456L,
+            folders = listOf(
+                ShareManifestFolder(uuid = "folder-uuid-1", name = "Billets", position = 0),
+            ),
+            notes = listOf(
+                ShareManifestNote(
+                    uuid = "note-uuid-1",
+                    title = "Vols",
+                    driveFileId = "file-note-1",
+                    revision = "r2",
+                    updatedAtMillis = 123400L,
+                    folderUuid = "folder-uuid-1",
+                    position = 0,
+                ),
+            ),
+            attachments = listOf(
+                ShareManifestAttachment(storedName = "12345678-1234-1234-1234-123456789abc.png", driveFileId = "file-att-1"),
+            ),
+        )
+        val encoded = encodeShareManifest(manifest)
+        val decoded = tryParseShareManifest(encoded)
+        assertEquals(manifest, decoded)
+
+        // Plain markdown/text note (standalone shared file on Drive) is not mistaken for a manifest
+        assertNull(tryParseShareManifest("# Ma note\nBonjour le monde"))
+        assertNull(tryParseShareManifest("""{"v":999,"kind":"note","uuid":"x","title":"t"}"""))
+        assertNull(tryParseShareManifest("""{"v":1,"kind":"unknown","uuid":"x","title":"t"}"""))
+        assertEquals("https://drive.google.com/file/d/file-123/view?usp=sharing", drivePublicShareUrl("file-123"))
+    }
+}
