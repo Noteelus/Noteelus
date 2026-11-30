@@ -134,5 +134,7 @@ internal fun RowScope.PaneBackInTheBand(state: CompositionUiState) {
         tooltip = Res.string.composition_back_to_previous_note,
         shortcut = origin.keys,
         size = SmallIconSize,
+        backgroundPadding = 2.dp,
+        iconSize = 14.dp,
     )
 }
