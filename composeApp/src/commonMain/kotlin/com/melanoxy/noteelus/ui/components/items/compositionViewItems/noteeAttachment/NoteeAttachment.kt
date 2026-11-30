@@ -141,7 +141,7 @@ fun NoteeAttachment(
                                 onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
                                 onShowOpenButton = tap?.let { t -> { t.taps++ } },
                                 onOpenLargeForScreenReaders = open,
-                                onPicturePlaced = shown?.let { c -> { coordinates -> c.videoPicture = coordinates } },
+                                onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
                             ) {
                                 NoteePictureMenuButton(shown, file, index)
                                 NoteePictureGripControl(shown, minWidth = minWidth)

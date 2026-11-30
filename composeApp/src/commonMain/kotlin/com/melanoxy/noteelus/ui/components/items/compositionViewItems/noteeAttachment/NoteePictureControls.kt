@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -161,12 +162,22 @@ internal class NoteePictureControls(val isTouch: Boolean) {
 
     // The pane's width, where the frame of w is measured from, in pixels
     var frame: LayoutCoordinates? = null
+    var frameWindowTop by mutableStateOf<Float?>(null)
 
     // Where the pictures' box is in the frame, which the pill is laid out by
     var picturesBox by mutableStateOf<Rect?>(null)
 
     // A video's picture, without its bar: its grip is at its corner
     var videoPicture: LayoutCoordinates? = null
+    var videoPictureBox by mutableStateOf<Rect?>(null)
+
+    fun updateVideoPicture(coordinates: LayoutCoordinates) {
+        videoPicture = coordinates
+        val currentFrame = frame?.takeIf { it.isAttached }
+        if (currentFrame != null && coordinates.isAttached) {
+            videoPictureBox = currentFrame.localBoundingBoxOf(coordinates, clipBounds = false)
+        }
+    }
 
     val sized get() = uiState?.files?.firstOrNull()
 
@@ -316,7 +327,12 @@ internal fun NoteePictureControls.showsOn(index: Int): Boolean = isShown() && po
 
 // Where the pane measures w from: the whole width a picture's frame can take
 internal fun Modifier.noteePictureFrameOf(controls: NoteePictureControls?): Modifier =
-    if (controls == null) this else onGloballyPositioned { controls.frame = it }
+    if (controls == null) this else onGloballyPositioned {
+        controls.frame = it
+        controls.frameWindowTop = it.positionInWindow().y
+        val video = controls.videoPicture?.takeIf { v -> v.isAttached }
+        if (video != null) controls.videoPictureBox = it.localBoundingBoxOf(video, clipBounds = false)
+    }
 
 // The pictures' box: the pointer over it shows the controls. Read without consuming, so that a
 // click, a scroll or a long press goes on as without it
@@ -639,13 +655,24 @@ internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameW
     val card = picturesBox ?: Rect(0f, 0f, frameWidth, 0f)
     val frame = this@pillInput.frame?.takeIf { it.isAttached }
     val video = videoPicture?.takeIf { it.isAttached }
-    val picture = if (frame != null && video != null) frame.localBoundingBoxOf(video, clipBounds = false) else card
+    val trackedVideoBox = videoPictureBox
+    val picture = if (frame != null && video != null) frame.localBoundingBoxOf(video, clipBounds = false) else trackedVideoBox ?: card
     val isLeft = sized?.look?.align == NoteePictureAlign.Right
     val inset = if (isTouch) 0f else (MediumPadding / 2).toPx()
     val side = (if (isTouch) NoteeTouchTarget else 28.dp).toPx()
     val grip = if (isLeft) Rect(picture.left + inset, picture.bottom - inset - side, picture.left + inset + side, picture.bottom - inset)
     else Rect(picture.right - inset - side, picture.bottom - inset - side, picture.right - inset, picture.bottom - inset)
-    val top = frame?.positionInWindow()?.y ?: 0f
+    val trackedTop = frameWindowTop
+    val top = frame?.positionInWindow()?.y ?: trackedTop ?: 0f
+    val winTop = -top
+    val winBottom = window.containerSize.height - top
+    val listBounds = blocks?.listWindowBounds ?: blocks?.listCoordinates?.takeIf { it.isAttached }?.boundsInWindow()?.takeIf { it.height > 0f }
+    val rawTop = if (frame != null && listBounds != null) maxOf(listBounds.top - top, winTop) else winTop
+    val rawBottom = if (frame != null && listBounds != null) minOf(listBounds.bottom - top, winBottom) else winBottom
+    val margin = PillMargin.toPx()
+    val viewportInset = ((rawBottom - rawTop - pill.height) / 2f).coerceIn(0f, margin)
+    val viewportTop = rawTop + viewportInset
+    val viewportBottom = rawBottom - viewportInset
     // The discs as drawn, a medium padding in from their corners: a finger's target around them may
     // lie under the pill's edge
     val control = (if (isTouch) 32.dp else 24.dp).toPx()
@@ -672,8 +699,8 @@ internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameW
         isGripLeft = isLeft,
         pill = pill,
         frameWidth = frameWidth,
-        windowTop = -top,
-        windowBottom = window.containerSize.height - top,
+        windowTop = viewportTop,
+        windowBottom = viewportBottom,
         avoid = avoid,
         gap = DefaultPadding.toPx(),
         maxShare = if (isTouch) 0.75f else 0.5f,

@@ -237,4 +237,32 @@ class NoteePillPlaceTest {
         }
         assertTrue(under > 100, "most rows hold no pill in their own tile: it goes under them ($under under, $inside inside)")
     }
+
+    @Test
+    fun aTallVideoNearTheTopWithOffscreenGripStaysInViewportAndAligned() {
+        val pill = Size(190f, 38f)
+        // Full-width tall video starting near the viewport top, grip scrolled below the bottom:
+        // above does not fit in windowTop..windowBottom, under does not fit -> clamped inside viewport
+        val widePicture = Rect(0f, 16f, 360f, 640f)
+        val wideCard = Rect(0f, 16f, 360f, 700f)
+        val wideGrip = Rect(328f, 608f, 356f, 636f)
+        val widePill = Rect(
+            noteePillPlace(NoteePillPlaceInput(widePicture, wideCard, wideGrip, false, pill, 360f, 0f, 400f, emptyList(), 4f)),
+            pill,
+        )
+        assertTrue(widePill.top >= -0.5f && widePill.bottom <= 400.5f, "wide pill $widePill out of viewport 0..400")
+        assertTrue(widePill.left >= -0.5f && widePill.right <= 360.5f, "wide pill $widePill out of frame 0..360")
+
+        // Narrow centred tall video near the viewport top, grip scrolled below the bottom:
+        // must stay inside viewport AND centred on the picture (not pushed beside it)
+        val narrowPicture = Rect(200f, 16f, 320f, 640f)
+        val narrowCard = Rect(200f, 16f, 320f, 700f)
+        val narrowGrip = Rect(288f, 608f, 316f, 636f)
+        val narrowPill = Rect(
+            noteePillPlace(NoteePillPlaceInput(narrowPicture, narrowCard, narrowGrip, false, pill, 520f, 0f, 400f, emptyList(), 4f)),
+            pill,
+        )
+        assertTrue(narrowPill.top >= -0.5f && narrowPill.bottom <= 400.5f, "narrow pill $narrowPill out of viewport 0..400")
+        assertEquals(narrowPicture.center.x, narrowPill.center.x, 0.5f, "narrow pill $narrowPill should be centred on $narrowPicture, not beside it")
+    }
 }

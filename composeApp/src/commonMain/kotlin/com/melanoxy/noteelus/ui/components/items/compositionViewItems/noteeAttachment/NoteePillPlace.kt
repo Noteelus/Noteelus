@@ -80,10 +80,13 @@ internal fun noteePillPlace(input: NoteePillPlaceInput): Offset = with(input) {
     // A picture as large as the window and narrower than the pill: on the row over the grip
     val overTheGrip = Offset(outsideX, grip.top - gap - height)
     if (fits(overTheGrip)) return overTheGrip
-    return Offset(
-        inside.x.coerceIn(0f, (frameWidth - width).coerceAtLeast(0f)),
-        rowTop.coerceIn(windowTop, (windowBottom - height).coerceAtLeast(windowTop)),
-    )
+    val fallbackY = rowTop.coerceIn(windowTop, (windowBottom - height).coerceAtLeast(windowTop))
+    val fallbackX = if (fallbackY < grip.bottom && fallbackY + height > grip.top) {
+        inside.x.coerceIn(0f, (frameWidth - width).coerceAtLeast(0f))
+    } else {
+        outsideX
+    }
+    return Offset(fallbackX, fallbackY)
 }
 
 // The most of the picture's height the pill may cover inside it

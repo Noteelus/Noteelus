@@ -66,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LocalPinnableContainer
@@ -142,6 +143,9 @@ internal class PaneBlocks(val isTouch: Boolean) {
 
     // The pane's list, which every position below is in: it never moves while its blocks scroll
     var listCoordinates: LayoutCoordinates? = null
+
+    // Where the pane's list shows in the window, in pixels: read by a showing pill's layout only
+    var listWindowBounds by mutableStateOf<Rect?>(null)
 
     // Where each block is laid out now. Only the drag reads it, so it is no state
     val bounds = HashMap<String, Rect>()
@@ -1181,7 +1185,10 @@ internal suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInput
 // The pane's list of blocks: what their places are measured from. On a phone a press outside the
 // selected block unselects it, once the blocks under the press have read it
 internal fun Modifier.paneBlocksList(blocks: PaneBlocks): Modifier = this
-    .onGloballyPositioned { blocks.listCoordinates = it }
+    .onGloballyPositioned {
+        blocks.listCoordinates = it
+        blocks.listWindowBounds = it.boundsInWindow().takeIf { bounds -> bounds.height > 0f }
+    }
     .pointerInput(blocks) {
         if (!blocks.isTouch) return@pointerInput
         awaitPointerEventScope {
