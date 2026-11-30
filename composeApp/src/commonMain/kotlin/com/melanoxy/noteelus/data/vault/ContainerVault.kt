@@ -184,6 +184,8 @@ class ContainerVault(
     var session: NoteEditorSession? = null
 
     private val mutex = Mutex()
+    private val openingGuard = Mutex()
+    private val openingPaths = mutableMapOf<String, Mutex>()
     private val keys = mutableMapOf<String, ContainerKey>()
     // Locking now: nothing of them opens any more, but what the lock saves is still sealed
     private val closing = mutableSetOf<String>()
@@ -1860,19 +1862,31 @@ class ContainerVault(
         val files = files ?: return path
         val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return path
         val cipher = cipher ?: return null
-        val key = keyOf(containerUuid) ?: return null
+        keyOf(containerUuid) ?: return null
         val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
         val opened = files.openFolder(containerUuid) / storedName
         if (files.exists(opened)) return opened.toString()
-        return withContext(Dispatchers.Default) {
-            val sink = files.openedSink(opened)
-            val opening = runCatching { files.read(sealedFile) { source -> cipher.openFile(key, checkNotNull(uuidPartOf(storedName)), source, sink) } }
-                .getOrElse { sink.discard(); null }
-            if (opening is FileOpening.Opened) {
-                sink.putInPlace()
-                opened.toString()
-            } else {
-                null
+        val pathLock = openingGuard.withLock { openingPaths.getOrPut(opened.toString()) { Mutex() } }
+        return pathLock.withLock {
+            if (files.exists(opened)) return@withLock opened.toString()
+            val currentKey = keyOf(containerUuid) ?: return@withLock null
+            withContext(Dispatchers.Default) {
+                val sink = files.openedSink(opened)
+                val opening = runCatching {
+                    files.read(sealedFile) { source ->
+                        cipher.openFile(currentKey, checkNotNull(uuidPartOf(storedName)), source, sink)
+                    }
+                }.getOrElse {
+                    sink.discard()
+                    null
+                }
+                if (opening is FileOpening.Opened && keyOf(containerUuid) != null) {
+                    sink.putInPlace()
+                    opened.toString()
+                } else {
+                    sink.discard()
+                    null
+                }
             }
         }
     }

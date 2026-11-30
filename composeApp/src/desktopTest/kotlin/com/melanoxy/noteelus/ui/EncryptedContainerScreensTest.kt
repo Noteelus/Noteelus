@@ -60,6 +60,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -343,8 +344,9 @@ class EncryptedContainerScreensTest {
         }
     }
 
-    // A sealed video or file stays out of open/ while shown in the pane, passes the device check,
-    // opens into open/ only when played or opened, and is stopped and wiped when locking
+    // A sealed video or file stays out of open/ at first, decodes an unlocked video's preview poster
+    // while keeping non-video files sealed until opened, plays on demand, and is stopped and wiped
+    // when locking (and refuses to decode posters once locked)
     @Test
     fun aSealedVideoAndFileStaySealedUntilPlayedOrOpenedAndStopOnLock() = runBlocking<Unit> {
         val containerId = app.noteRepository.createContainer("Coffre")
@@ -368,19 +370,23 @@ class EncryptedContainerScreensTest {
         val videoFile = videoUi.files.single()
         val pdfFile = pdfUi.files.single()
 
-        assertNull(videoUi.posterOf(videoFile, 640), "no poster decodes a sealed video before Play")
-        assertTrue(checkNotNull(vault.sealedFiles).openContainers().isEmpty(), "open/ stays empty until Play or Open")
+        assertTrue(checkNotNull(vault.sealedFiles).openContainers().isEmpty(), "open/ starts empty")
+        val expectedVideoOpen = checkNotNull(vault.sealedFiles).openFolder(uuid) / videoStored
+        val expectedPdfOpen = checkNotNull(vault.sealedFiles).openFolder(uuid) / pdfStored
+
+        val poster = assertNotNull(videoUi.posterOf(videoFile, 640), "unlocked sealed video decodes its preview poster")
+        assertNotNull(poster.picture, "poster picture is present")
+        assertEquals(listOf(expectedVideoOpen.toString() to 640), app.videoPlayer.posters.toList())
+        assertFalse(expectedPdfOpen.toFile().exists(), "pdf stays sealed until opened")
         assertTrue(app.noteeManager.snackbars.isEmpty())
 
         app.ui { videoUi.onPlayOrPause(videoFile) }
-        val expectedVideoOpen = checkNotNull(vault.sealedFiles).openFolder(uuid) / videoStored
         app.waitUntil("the sealed video opens on demand and plays", WAIT) {
             app.videoPlayer.playing == listOf(expectedVideoOpen.toString())
         }
         assertTrue(app.noteeManager.snackbars.isEmpty(), "playing a sealed video never says it is missing")
 
         app.ui { pdfUi.onOpen(pdfFile) }
-        val expectedPdfOpen = checkNotNull(vault.sealedFiles).openFolder(uuid) / pdfStored
         app.waitUntil("the sealed file opens on demand", WAIT) {
             app.fileOpener.opened.contains(expectedPdfOpen.toString())
         }
@@ -390,5 +396,7 @@ class EncryptedContainerScreensTest {
         app.waitUntil("playback stops on lock", WAIT) { app.videoPlayer.loaded.single().isReleased }
         assertTrue(app.videoPlayer.playing.isEmpty())
         assertTrue(checkNotNull(vault.sealedFiles).openContainers().isEmpty(), "open/ is wiped on lock")
+        assertNull(videoUi.posterOf(videoFile, 640), "locked container never decodes a poster")
+        assertTrue(checkNotNull(vault.sealedFiles).openContainers().isEmpty(), "open/ stays empty while locked")
     }
 }

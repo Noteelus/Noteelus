@@ -83,8 +83,10 @@ internal class AttachmentActions(
             // so it does when the player's native code does not load, an Error on the JVM
             null
         }
-        posters[key] = poster
-        if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
+        if (poster != null || vault()?.isSealedPath(file.path) != true) {
+            posters[key] = poster
+            if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
+        }
         return poster
     }
 
