@@ -2,6 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.81] - 2026-12-01
+
+Passwordless biometric and system unlock across macOS, Windows, and Android, double-click inline note renaming in the tree, and multi-format photo GPS EXIF/XMP import.
+
+### New
+- **Passwordless biometric & system unlock**: Protect the app lock or encrypted containers directly with Touch ID / Mac password on macOS, Windows Hello (fingerprint, face, or PIN) on Windows, or fingerprint / face / device PIN on Android without requiring a separate Noteelus password.
+- **Inline tree note renaming**: Double-click any note directly in the explorer tree to rename it inline (Enter or click-outside saves, Escape cancels) without slowing down single clicks.
+
+### Fixed
+- **Photo GPS EXIF/XMP recognition**: Map photo import now extracts GPS coordinates and dates from HEIC/HEIF, PNG, WebP, TIFF, and XMP metadata alongside JPEG, preserves EXIF GPS on Android via the document image picker, and normalizes HEIC photos for crisp display on macOS.
+- **Media size pill bounds**: Keep the video and image size selector pill constrained inside the Pretty View pane viewport.
+
 ## [1.0.80] - 2026-11-30
 
 Faster renaming in explorer, tab, and space dialogs.
