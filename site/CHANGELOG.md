@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.85] - 2026-12-01
+
+Safer biometric unlock for encrypted vaults and refined Map settings cards.
+
+### Fixed & Improved
+- **Password required alongside biometrics for encrypted containers & Keychains**: Always require a master password when protecting encrypted containers and Keychains with biometrics so vaults remain recoverable and never depend on biometrics alone.
+- **Map settings panel polish**: Refined card layout and styling for editing map data and deleting maps in the Map settings panel.
+
 ## [1.0.84] - 2026-12-01
 
 Cleaner mobile Pretty View editing with a docked keyboard toolbar and automatic breathing room around active text and selection handles.
