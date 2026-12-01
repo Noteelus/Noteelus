@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.84] - 2026-12-01
+
+Cleaner mobile Pretty View editing with a docked keyboard toolbar and automatic breathing room around active text and selection handles.
+
+### Fixed
+- **Mobile Pretty View keyboard toolbar & text visibility**: Dock Pretty View controls into a clean single-row bar below the note whenever the soft keyboard opens or Search/Tools are active, surface 1-tap inline formatting chips directly in the keyboard bar, and automatically scroll/pad edited paragraphs and table cells so selection handles and text remain clear of the keyboard and toolbars.
+
 ## [1.0.83] - 2026-12-01
 
 Encrypted Keychain vault across Desktop, Android, and iOS, refreshed mobile Pretty View floating controls, and drawer/map refinements.

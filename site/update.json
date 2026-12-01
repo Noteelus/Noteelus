@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.83",
+  "version": "1.0.84",
   "publishedAt": "2026-12-01",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.83",
-  "summary": "Encrypted Keychain vault across Desktop, Android, and iOS, refreshed mobile Pretty View floating controls, and drawer/map refinements.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.84",
+  "summary": "Cleaner mobile Pretty View editing with a docked keyboard toolbar and automatic breathing room around active text and selection handles.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.83-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-mac-apple-silicon.pkg",
-      "size": 122817139,
-      "sha256": "b533baca686c2dc25863bce89d3006768ca36acd68235ca00449cbe6f1e19da5"
+      "name": "Noteelus-1.0.84-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.84/Noteelus-1.0.84-mac-apple-silicon.pkg",
+      "size": 122853813,
+      "sha256": "3de7783e0b857882cf163d9461f7b791b606af28eaa5d4d06e7112e660ced451"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.83-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-mac-intel.pkg",
-      "size": 124827599,
-      "sha256": "886301e3178330b514126b92628b29c93e443577c591ef624c2efc09b0859e6c"
+      "name": "Noteelus-1.0.84-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.84/Noteelus-1.0.84-mac-intel.pkg",
+      "size": 124865719,
+      "sha256": "a69305d7b0005d377c42ee7a1c323b95fbea777042044f9bc5b511b105685611"
     },
     "windows": {
-      "name": "Noteelus-1.0.83-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-windows.exe",
-      "size": 90023724,
-      "sha256": "03cd8967352b0dc8e282ca6fca0eb5d326bf629ef778fef8c521ac16a6032c49"
+      "name": "Noteelus-1.0.84-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.84/Noteelus-1.0.84-windows.exe",
+      "size": 90055052,
+      "sha256": "73f4a6e64590ea692d2c2b509d49bc47df5b7e541db281d36497a18c21a7d588"
     },
     "android": {
-      "name": "Noteelus-1.0.83-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-android.apk",
-      "size": 14236771,
-      "sha256": "90339c919d4d9950f61b229439258552b1dcbb35055a3c707a497fcef00dea21"
+      "name": "Noteelus-1.0.84-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.84/Noteelus-1.0.84-android.apk",
+      "size": 14236767,
+      "sha256": "a11a2970dfe69028f1dfad7abc204865689da17e1540638f161270a25bb52d22"
     }
   }
 }
