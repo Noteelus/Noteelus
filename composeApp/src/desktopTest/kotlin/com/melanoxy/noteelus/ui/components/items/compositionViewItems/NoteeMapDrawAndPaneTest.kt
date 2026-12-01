@@ -1,4 +1,4 @@
-@file:OptIn(InternalComposeUiApi::class)
+@file:OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
 
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -15,7 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.unit.dp
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -38,7 +41,9 @@ import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMap
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapActions
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapCameraState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapPhotoUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapSettingsUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapStepUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
@@ -50,7 +55,11 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.tan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -580,6 +589,296 @@ class NoteeMapDrawAndPaneTest {
                         if (png != null) File(previewDir, "real-hover-${mode.token}.png").writeBytes(png)
                     }
                 }
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    private fun testMapStateForGesture(
+        itemKey: String,
+        kind: String,
+        savedView: NoteeMapView,
+        onCommitView: (NoteeMapView?) -> Unit,
+    ): NoteeMapUiState {
+        val stops = listOf(
+            NoteeMapStop("Paris", 48.8566, 2.3522, iso = "FR", date = "2026-04-02", bodyLineIndex = 0),
+            NoteeMapStop("Kyoto", 35.0116, 135.7681, iso = "JP", date = "2026-04-07", bodyLineIndex = 1),
+        )
+        val stats = computeNoteeMapStats(stops)
+        return NoteeMapUiState(
+            itemKey = itemKey,
+            title = "Gesture Test",
+            kind = kind,
+            height = 420,
+            style = NoteeMapStyle.Dots,
+            accentColor = Color(0xFFC85A44),
+            unit = NoteeMapUnit.Km,
+            showTimeline = false,
+            showRoute = true,
+            showVisited = true,
+            showGraticule = true,
+            savedView = savedView,
+            steps = stops.mapIndexed { i, s -> NoteeMapStepUiState(s, stats.cumulativeKm[i], stats.legKm[i], emptyList()) },
+            stats = stats,
+            settings = NoteeMapSettingsUiState(
+                kind = kind,
+                title = "Gesture Test",
+                height = 420,
+                style = NoteeMapStyle.Dots,
+                colorName = "orange",
+                unit = NoteeMapUnit.Km,
+                showTimeline = false,
+                showRoute = true,
+                showVisited = true,
+                showGraticule = true,
+                onKind = {},
+                onTitle = {},
+                onHeight = { _, _ -> },
+                onStyle = {},
+                onColor = {},
+                onUnit = {},
+                onToggleTimeline = {},
+                onToggleRoute = {},
+                onToggleVisited = {},
+                onToggleGraticule = {},
+                onView = { v, _ -> onCommitView(v) },
+            ),
+        )
+    }
+
+    @Test
+    fun twoFingerPinchZoomAndPanIn3dMovesGlobeAndResistsStaggeredLift() = runBlocking {
+        NoteeMapWorldData.load()
+        var committedView: NoteeMapView? = null
+        val initial = NoteeMapView(lat = 24f, lon = 10f, zoom = 1.2f, panX = 0f, panY = 0f)
+        val state = testMapStateForGesture("map-3d-pinch", "3d", initial) { committedView = it }
+        val scene = ImageComposeScene(width = 600, height = 500) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                Box(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                    NoteeMap(uiState = state)
+                }
+            }
+        }
+        try {
+            var clock = 0L
+            fun pumpFrames(count: Int = 3) {
+                repeat(count) {
+                    clock += 16_000_000L
+                    scene.render(clock)
+                }
+            }
+            fun touchPtr(id: Long, pos: Offset, pressed: Boolean) = ComposeScenePointer(
+                id = PointerId(id),
+                position = pos,
+                pressed = pressed,
+                type = PointerType.Touch,
+            )
+
+            scene.render(0L)
+            pumpFrames()
+
+            val f1Start = Offset(260f, 240f)
+            val f2Start = Offset(340f, 240f)
+            scene.sendPointerEvent(PointerEventType.Press, listOf(touchPtr(1L, f1Start, true)))
+            pumpFrames(1)
+            scene.sendPointerEvent(PointerEventType.Press, listOf(touchPtr(1L, f1Start, true), touchPtr(2L, f2Start, true)))
+            pumpFrames(1)
+
+            // Pinch outward (spread 80 -> 200) + shift centroid right (+70px) and down (+50px)
+            val steps = 5
+            for (step in 1..steps) {
+                val t = step.toFloat() / steps
+                val f1 = Offset(260f + 70f * t - 60f * t, 240f + 50f * t)
+                val f2 = Offset(340f + 70f * t + 60f * t, 240f + 50f * t)
+                scene.sendPointerEvent(PointerEventType.Move, listOf(touchPtr(1L, f1, true), touchPtr(2L, f2, true)))
+                pumpFrames(1)
+            }
+
+            val f1End = Offset(270f, 290f)
+            val f2End = Offset(470f, 290f)
+            // Staggered release: finger 2 lifts first, then finger 1 slides before lifting -> must NOT rotate 3D globe
+            scene.sendPointerEvent(PointerEventType.Release, listOf(touchPtr(1L, f1End, true), touchPtr(2L, f2End, false)))
+            pumpFrames(1)
+            scene.sendPointerEvent(PointerEventType.Move, listOf(touchPtr(1L, f1End + Offset(40f, 30f), true)))
+            pumpFrames(1)
+            scene.sendPointerEvent(PointerEventType.Release, listOf(touchPtr(1L, f1End + Offset(40f, 30f), false)))
+            pumpFrames(4)
+
+            val committed = assertNotNull(committedView, "Expected committed 3D view after two-finger gesture")
+            assertTrue(committed.zoom > 1.5f, "Expected 3D zoom > 1.5, got ${committed.zoom}")
+            assertTrue(committed.panX > 0.05f, "Expected 3D panX > 0.05, got ${committed.panX}")
+            assertTrue(committed.panY > 0.05f, "Expected 3D panY > 0.05, got ${committed.panY}")
+            assertEquals(24f, committed.lat, "Two-finger move must not alter 3D pitch")
+            assertEquals(10f, committed.lon, "Two-finger move must not alter 3D yaw")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun twoFingerPinchZoomAndPanIn2dUpdatesZoomLatAndLon() = runBlocking {
+        NoteeMapWorldData.load()
+        var committedView: NoteeMapView? = null
+        val initial = NoteeMapView(lat = 35f, lon = 10f, zoom = 1.5f)
+        val state = testMapStateForGesture("map-2d-pinch", "2d", initial) { committedView = it }
+        val scene = ImageComposeScene(width = 600, height = 500) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                Box(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                    NoteeMap(uiState = state)
+                }
+            }
+        }
+        try {
+            var clock = 0L
+            fun pumpFrames(count: Int = 3) {
+                repeat(count) {
+                    clock += 16_000_000L
+                    scene.render(clock)
+                }
+            }
+            fun touchPtr(id: Long, pos: Offset, pressed: Boolean) = ComposeScenePointer(
+                id = PointerId(id),
+                position = pos,
+                pressed = pressed,
+                type = PointerType.Touch,
+            )
+
+            scene.render(0L)
+            pumpFrames()
+
+            val f1Start = Offset(260f, 240f)
+            val f2Start = Offset(340f, 240f)
+            scene.sendPointerEvent(PointerEventType.Press, listOf(touchPtr(1L, f1Start, true)))
+            pumpFrames(1)
+            scene.sendPointerEvent(PointerEventType.Press, listOf(touchPtr(1L, f1Start, true), touchPtr(2L, f2Start, true)))
+            pumpFrames(1)
+
+            val steps = 5
+            for (step in 1..steps) {
+                val t = step.toFloat() / steps
+                val f1 = Offset(260f + 80f * t - 60f * t, 240f + 60f * t)
+                val f2 = Offset(340f + 80f * t + 60f * t, 240f + 60f * t)
+                scene.sendPointerEvent(PointerEventType.Move, listOf(touchPtr(1L, f1, true), touchPtr(2L, f2, true)))
+                pumpFrames(1)
+            }
+            scene.sendPointerEvent(PointerEventType.Release, listOf(touchPtr(1L, Offset(280f, 300f), false), touchPtr(2L, Offset(480f, 300f), false)))
+            pumpFrames(4)
+
+            val committed = assertNotNull(committedView, "Expected committed 2D view after two-finger gesture")
+            assertTrue(committed.zoom > 2.0f, "Expected 2D zoom > 2.0, got ${committed.zoom}")
+            assertTrue(committed.lon < 10f, "Dragging right in 2D should pan west (< 10), got ${committed.lon}")
+            assertTrue(committed.lat > 35f, "Dragging down in 2D should pan north (> 35), got ${committed.lat}")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun cameraTransformByPreservesCentroidFocusAndClampsBounds() = runBlocking {
+        // 3D off-center pinch keeps point under centroid fixed
+        val cam3d = NoteeMapCameraState(NoteeMapView(lat = 20f, lon = 15f, zoom = 1.5f, panX = 0.1f, panY = -0.1f))
+        val w = 600f
+        val h = 400f
+        val centroid = Offset(420f, 120f)
+        val pan = Offset(24f, -18f)
+        val zoomFactor = 1.6f
+
+        val oldCx = w * (0.5f + cam3d.panX.value)
+        val oldCy = h * (0.5f + cam3d.panY.value)
+        val oldZoom3d = cam3d.zoom3d.value
+        val prevCx = centroid.x - pan.x
+        val prevCy = centroid.y - pan.y
+        val relXBefore = (prevCx - oldCx) / oldZoom3d
+        val relYBefore = (prevCy - oldCy) / oldZoom3d
+
+        cam3d.transformBy(zoomFactor, pan, centroid, w, h, is3d = true)
+
+        val newCx = w * (0.5f + cam3d.panX.value)
+        val newCy = h * (0.5f + cam3d.panY.value)
+        val relXAfter = (centroid.x - newCx) / cam3d.zoom3d.value
+        val relYAfter = (centroid.y - newCy) / cam3d.zoom3d.value
+        assertTrue(abs(relXAfter - relXBefore) < 0.01f, "3D centroid X drifted: before=$relXBefore after=$relXAfter")
+        assertTrue(abs(relYAfter - relYBefore) < 0.01f, "3D centroid Y drifted: before=$relYBefore after=$relYAfter")
+
+        // 3D bounds clamping
+        cam3d.transformBy(100f, Offset(5000f, 5000f), Offset.Unspecified, w, h, is3d = true)
+        assertEquals(6.5f, cam3d.zoom3d.value)
+        assertEquals(0.85f, cam3d.panX.value)
+        assertEquals(0.85f, cam3d.panY.value)
+        cam3d.transformBy(0.01f, Offset(-5000f, -5000f), Offset.Unspecified, w, h, is3d = true)
+        assertEquals(0.50f, cam3d.zoom3d.value)
+        assertEquals(-0.85f, cam3d.panX.value)
+        assertEquals(-0.85f, cam3d.panY.value)
+
+        // 2D off-center pinch keeps geographic coordinate under centroid fixed
+        val cam2d = NoteeMapCameraState(NoteeMapView(lat = 30f, lon = 20f, zoom = 2.0f))
+        val deg = (PI / 180.0).toFloat()
+        fun merc(lat: Float) = ln(tan(PI / 4.0 + lat.coerceIn(-84.5f, 84.5f) * PI / 360.0)).toFloat()
+        val oldScale = (w / (2f * PI.toFloat())) * cam2d.zoom2d.value
+        val anchorLonBefore = cam2d.lon2d.value + ((centroid.x - pan.x) - w * 0.5f) / (oldScale * deg)
+        val anchorMercBefore = merc(cam2d.lat2d.value) - ((centroid.y - pan.y) - h * 0.5f) / oldScale
+
+        cam2d.transformBy(1.5f, pan, centroid, w, h, is3d = false)
+
+        val newScale = (w / (2f * PI.toFloat())) * cam2d.zoom2d.value
+        val anchorLonAfter = cam2d.lon2d.value + (centroid.x - w * 0.5f) / (newScale * deg)
+        val anchorMercAfter = merc(cam2d.lat2d.value) - (centroid.y - h * 0.5f) / newScale
+        assertTrue(abs(anchorLonAfter - anchorLonBefore) < 0.02f, "2D centroid lon drifted: $anchorLonBefore vs $anchorLonAfter")
+        assertTrue(abs(anchorMercAfter - anchorMercBefore) < 0.002f, "2D centroid lat drifted: $anchorMercBefore vs $anchorMercAfter")
+
+        // 2D bounds clamping
+        cam2d.transformBy(100f, Offset(0f, -50000f), Offset.Unspecified, w, h, is3d = false)
+        assertEquals(14.0f, cam2d.zoom2d.value)
+        assertEquals(-68f, cam2d.lat2d.value)
+        cam2d.transformBy(0.001f, Offset(0f, 50000f), Offset.Unspecified, w, h, is3d = false)
+        assertEquals(1.0f, cam2d.zoom2d.value)
+        assertEquals(68f, cam2d.lat2d.value)
+    }
+
+    @Test
+    fun singleFingerTouchDragStillRotates3dAndPans2d() = runBlocking {
+        NoteeMapWorldData.load()
+        for (kind in listOf("3d", "2d")) {
+            var committedView: NoteeMapView? = null
+            val initial = NoteeMapView(lat = 25f, lon = 10f, zoom = 1.5f)
+            val state = testMapStateForGesture("map-single-$kind", kind, initial) { committedView = it }
+            val scene = ImageComposeScene(width = 600, height = 500) {
+                NoteeTheme(themeMode = ThemeMode.Light) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+                        NoteeMap(uiState = state)
+                    }
+                }
+            }
+            try {
+                var clock = 0L
+                fun pumpFrames(count: Int = 3) {
+                    repeat(count) {
+                        clock += 16_000_000L
+                        scene.render(clock)
+                    }
+                }
+                fun touchPtr(pos: Offset, pressed: Boolean) = ComposeScenePointer(
+                    id = PointerId(1L),
+                    position = pos,
+                    pressed = pressed,
+                    type = PointerType.Touch,
+                )
+
+                scene.render(0L)
+                pumpFrames()
+
+                scene.sendPointerEvent(PointerEventType.Press, listOf(touchPtr(Offset(300f, 240f), true)))
+                pumpFrames(1)
+                scene.sendPointerEvent(PointerEventType.Move, listOf(touchPtr(Offset(380f, 290f), true)))
+                pumpFrames(1)
+                scene.sendPointerEvent(PointerEventType.Release, listOf(touchPtr(Offset(380f, 290f), false)))
+                pumpFrames(4)
+
+                val committed = assertNotNull(committedView, "Expected committed view for single-finger $kind drag")
+                assertEquals(1.5f, committed.zoom, "Single-finger drag in $kind must not alter zoom")
+                assertTrue(committed.lon != 10f, "Single-finger drag in $kind should change lon, got ${committed.lon}")
+                assertTrue(committed.lat != 25f, "Single-finger drag in $kind should change lat, got ${committed.lat}")
             } finally {
                 scene.close()
             }
