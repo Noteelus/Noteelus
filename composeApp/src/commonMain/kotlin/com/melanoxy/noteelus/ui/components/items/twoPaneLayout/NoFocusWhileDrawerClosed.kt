@@ -4,8 +4,12 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+
+// True while a mobile drawer covers the main content (open, opening, or still sliding closed).
+val LocalIsDrawerOpen = compositionLocalOf { false }
 
 // The closed drawer waits left of the screen, its search bar with it. A field there with the focus
 // gets the keyboard of a phone, with nothing in sight to type in, and old Android or a hardware
@@ -19,4 +23,15 @@ fun Modifier.noFocusWhileDrawerClosed(drawerState: DrawerState): Modifier {
     return focusProperties { onEnter = { if (isClosed()) cancelFocusChange() } }
         .focusGroup()
         .focusProperties { if (isClosed()) canFocus = false }
+}
+
+// The symmetric guard for the main content behind an open (or sliding) drawer: while the
+// drawer covers the screen, nothing behind it can take the focus or open the soft keyboard
+// (for example when switching Space in the drawer opens a blank note in the pane behind it).
+@OptIn(ExperimentalMaterialApi::class)
+fun Modifier.noFocusWhileDrawerOpen(drawerState: DrawerState): Modifier {
+    val isOpen = { drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed }
+    return focusProperties { onEnter = { if (isOpen()) cancelFocusChange() } }
+        .focusGroup()
+        .focusProperties { if (isOpen()) canFocus = false }
 }
