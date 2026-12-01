@@ -31,4 +31,19 @@ class StringResourcesTest {
             .map { it.name }
         assertEquals(emptyList(), found, "sources that ask the library itself")
     }
+
+    // Compose Multiplatform's XML resource compiler encodes literal backslashes for \' and \" instead of unescaping them
+    @Test
+    fun noStringResourceContainsInvalidBackslashEscapes() {
+        val tagValue = Regex("""<(string|item)\b[^>]*>([\s\S]*?)</\1>""")
+        val invalidBackslash = Regex("""\\(?![nt]|u[0-9a-fA-F]{4})""")
+        val offending = listOf("values", "values-fr-rFR").flatMap { folder ->
+            val file = File("src/commonMain/composeResources/$folder/strings.xml")
+            tagValue.findAll(file.readText()).mapNotNull { match ->
+                val value = match.groupValues[2]
+                if (invalidBackslash.containsMatchIn(value)) "$folder: ${match.value}" else null
+            }
+        }
+        assertEquals(emptyList(), offending, "strings containing literal backslash escapes")
+    }
 }
