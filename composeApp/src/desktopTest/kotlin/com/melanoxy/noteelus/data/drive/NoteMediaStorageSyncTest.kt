@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY_LARGE
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
@@ -52,9 +54,20 @@ class NoteMediaStorageSyncTest {
                     spaceDao = device.database.spaceDao(),
                     defaultMediaStorage = { prefs.defaultNoteMediaStorageFlow.value },
                 )
-                assertEquals(NoteMediaStorage.LOCAL, prefs.defaultNoteMediaStorageFlow.value)
+                assertEquals(NoteMediaStorage.ONLINE_ONLY_LARGE, prefs.defaultNoteMediaStorageFlow.value)
 
                 val folderId = device.folder("Vidéos")
+                val defaultId = repo.createNote(
+                    NotePlace.Folder(folderId),
+                    "Défaut",
+                    "texte",
+                    "00000000-0000-4000-8000-000000000001",
+                )
+                assertEquals(MEDIA_STORAGE_ONLINE_ONLY_LARGE, device.database.noteDao().getNoteById(defaultId).first()?.mediaStorage)
+
+                prefs.setDefaultNoteMediaStorage(NoteMediaStorage.LOCAL)
+                assertEquals(NoteMediaStorage.LOCAL, prefs.defaultNoteMediaStorageFlow.value)
+
                 val localId = repo.createNote(
                     NotePlace.Folder(folderId),
                     "Locale",
@@ -326,6 +339,57 @@ class NoteMediaStorageSyncTest {
             assertContentEquals(pendingBytes, a.fileOrNull(pending))
         } finally {
             a.close()
+        }
+    }
+
+    @Test
+    fun onlineOnlyLargeEvictsVideosAndFilesAtLeast3MbWhileKeepingImagesAndSmallFilesLocal() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val bigImage = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+            val smallVideo = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
+            val smallPdf = "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.pdf"
+            val bigPdf = "93593688-7f1b-45eb-b03d-639ba4ec1cee.pdf"
+
+            val bigImageBytes = ByteArray(LARGE_ATTACHMENT_THRESHOLD_BYTES.toInt() + 100) { 1 }
+            val smallVideoBytes = ByteArray(1024) { 2 }
+            val smallPdfBytes = ByteArray(100 * 1024) { 3 }
+            val bigPdfBytes = ByteArray(LARGE_ATTACHMENT_THRESHOLD_BYTES.toInt()) { 4 }
+
+            val folderId = a.folder("Mixte")
+            a.file(bigImage, bigImageBytes)
+            a.file(smallVideo, smallVideoBytes)
+            a.file(smallPdf, smallPdfBytes)
+            a.file(bigPdf, bigPdfBytes)
+            a.database.noteDao().insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Sélectif",
+                    content = "![BigImg]($bigImage)\n![SmallVid]($smallVideo)\n![SmallPdf]($smallPdf)\n![BigPdf]($bigPdf)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY_LARGE,
+                )
+            )
+
+            a.syncedWithFiles()
+            // Sur A : image (>3Mo) et petit PDF (<3Mo) gardés en local ; petite vidéo et gros PDF (>=3Mo) évincés après upload
+            assertContentEquals(bigImageBytes, a.fileOrNull(bigImage))
+            assertContentEquals(smallPdfBytes, a.fileOrNull(smallPdf))
+            assertNull(a.fileOrNull(smallVideo))
+            assertNull(a.fileOrNull(bigPdf))
+            assertEquals(4, drive.attachmentFiles().size)
+
+            b.syncedWithFiles()
+            assertEquals(MEDIA_STORAGE_ONLINE_ONLY_LARGE, b.note("Sélectif").mediaStorage)
+            // Sur B : image et petit PDF téléchargés ; vidéo et gros PDF restent en ligne uniquement sans être téléchargés
+            assertContentEquals(bigImageBytes, b.fileOrNull(bigImage))
+            assertContentEquals(smallPdfBytes, b.fileOrNull(smallPdf))
+            assertNull(b.fileOrNull(smallVideo))
+            assertNull(b.fileOrNull(bigPdf))
+        } finally {
+            a.close()
+            b.close()
         }
     }
 }

@@ -37,6 +37,7 @@ import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudOff
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
@@ -82,6 +83,8 @@ import noteelus.composeapp.generated.resources.note_storage_local
 import noteelus.composeapp.generated.resources.note_storage_local_desc
 import noteelus.composeapp.generated.resources.note_storage_online_only
 import noteelus.composeapp.generated.resources.note_storage_online_only_desc
+import noteelus.composeapp.generated.resources.note_storage_online_only_large
+import noteelus.composeapp.generated.resources.note_storage_online_only_large_desc
 import org.jetbrains.compose.resources.stringResource
 
 enum class NoteAttachmentLocalStatus {
@@ -242,6 +245,14 @@ fun NoteDetailsDialog(
                         title = stringResource(Res.string.note_storage_local),
                         description = stringResource(Res.string.note_storage_local_desc),
                         onClick = { onSetMediaStorage(NoteMediaStorage.LOCAL) },
+                    )
+                    StoragePolicyOption(
+                        selected = state.mediaStorage == NoteMediaStorage.ONLINE_ONLY_LARGE,
+                        enabled = canChangeStorage,
+                        icon = ActionbarIconPack.Cloud,
+                        title = stringResource(Res.string.note_storage_online_only_large),
+                        description = stringResource(Res.string.note_storage_online_only_large_desc),
+                        onClick = { onSetMediaStorage(NoteMediaStorage.ONLINE_ONLY_LARGE) },
                     )
                     StoragePolicyOption(
                         selected = state.mediaStorage == NoteMediaStorage.ONLINE_ONLY,

@@ -2478,26 +2478,31 @@ class ContainerVault(
         )
     }
 
-    // For an open encrypted container: returns (liveLocalUuids, allLocalUuids, onlineOnlyUuids),
+    internal data class SealedNoteMediaEntry(
+        val mode: com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage,
+        val names: Set<String>,
+        val deleted: Boolean,
+    )
+
+    // For an open encrypted container: returns per-note storage mode and attachment names,
     // or null if locked or any note fails to open. Used by DriveAttachments to respect per-note storage.
-    internal suspend fun sealedMediaStorageUuids(containerUuid: String): Triple<Set<String>, Set<String>, Set<String>>? {
+    internal suspend fun sealedMediaStorageEntries(containerUuid: String): List<SealedNoteMediaEntry>? {
         val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return null
         val key = keyOf(container.uuid) ?: return null
         val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal }
-        val liveLocalUuids = mutableSetOf<String>()
-        val allLocalUuids = mutableSetOf<String>()
-        val onlineUuids = mutableSetOf<String>()
+        val entries = ArrayList<SealedNoteMediaEntry>(notes.size)
         for (row in notes) {
             val opened = fullCopy(key, row) ?: return null
-            val uuids = attachmentNamesOf(opened.content).mapNotNull(::uuidPartOf)
-            if (opened.mediaStorage == com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY) {
-                if (row.deletedAt == null) onlineUuids += uuids
-            } else {
-                allLocalUuids += uuids
-                if (row.deletedAt == null) liveLocalUuids += uuids
+            val names = attachmentNamesOf(opened.content)
+            if (names.isNotEmpty()) {
+                entries += SealedNoteMediaEntry(
+                    mode = com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf(opened.mediaStorage),
+                    names = names,
+                    deleted = row.deletedAt != null,
+                )
             }
         }
-        return Triple(liveLocalUuids, allLocalUuids, onlineUuids)
+        return entries
     }
 
     private fun folderCopy(key: ContainerKey, folder: FolderEntity): FolderEntity {

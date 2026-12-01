@@ -1320,8 +1320,13 @@
     <string name="explorer_menu_drive_storage">Drive storage</string>
     <string name="note_storage_local">Keep locally</string>
     <string name="note_storage_local_desc">Attachments stay stored on this device for offline access</string>
+    <string name="note_storage_online_only_large">Large files online only (Drive)</string>
+    <string name="note_storage_online_only_large_desc">Videos and files ≥ 3 MB stored on Drive only; images and small files kept locally</string>
     <string name="note_storage_online_only">Online only (Drive)</string>
     <string name="note_storage_online_only_desc">Text stays local; media stays on Drive and loads temporarily when viewed</string>
+    <string name="note_storage_local_short">Local</string>
+    <string name="note_storage_online_only_large_short">Large files</string>
+    <string name="note_storage_online_only_short">All online</string>
     <string name="note_storage_free_local">Free local space</string>
     <string name="note_storage_download_all_local">Download all locally</string>
     <string name="note_details_title">Note details</string>
@@ -1359,5 +1364,5 @@
     <string name="snackbar_media_export_saved">Copy saved</string>
     <string name="snackbar_media_export_failed">Could not export attachment</string>
     <string name="drive_default_media_storage_title">Default storage for new notes</string>
-    <string name="drive_default_media_storage_desc">Choose whether new notes keep attachments locally or online-only on Drive</string>
+    <string name="drive_default_media_storage_desc">By default, videos and files ≥ 3 MB are stored on Drive only while images stay local</string>
 </resources>

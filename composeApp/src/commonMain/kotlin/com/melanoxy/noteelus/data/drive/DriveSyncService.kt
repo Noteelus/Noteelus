@@ -99,8 +99,14 @@ class DriveSyncService(
         onRemoteMediaStorageChanged = { names, newMode ->
             val mgr = storage
             if (mgr != null && names.isNotEmpty()) {
-                if (newMode == NoteMediaStorage.ONLINE_ONLY) mgr.unpinLocalFiles(names)
-                else mgr.unevictLocalFiles(names)
+                when (newMode) {
+                    NoteMediaStorage.LOCAL -> mgr.unevictLocalFiles(names)
+                    NoteMediaStorage.ONLINE_ONLY -> mgr.unpinLocalFiles(names)
+                    NoteMediaStorage.ONLINE_ONLY_LARGE -> {
+                        mgr.unpinLocalFiles(names)
+                        mgr.unevictLocalFiles(names)
+                    }
+                }
                 localMediaVersionFlow.update { it + 1 }
             }
         },
@@ -585,8 +591,14 @@ class DriveSyncService(
         val names = noteContent?.let(::attachmentNamesOf).orEmpty()
         val mgr = storage
         if (mgr != null && names.isNotEmpty()) {
-            if (mode == NoteMediaStorage.ONLINE_ONLY) mgr.unpinLocalFiles(names)
-            else mgr.unevictLocalFiles(names)
+            when (mode) {
+                NoteMediaStorage.LOCAL -> mgr.unevictLocalFiles(names)
+                NoteMediaStorage.ONLINE_ONLY -> mgr.unpinLocalFiles(names)
+                NoteMediaStorage.ONLINE_ONLY_LARGE -> {
+                    mgr.unpinLocalFiles(names)
+                    mgr.unevictLocalFiles(names)
+                }
+            }
         }
         localMediaVersionFlow.update { it + 1 }
         if (auth.account.value is DriveAccount.SignedIn) {

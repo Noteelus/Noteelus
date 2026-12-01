@@ -24,6 +24,8 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY_LARGE
+import com.melanoxy.noteelus.data.local.domain.model.LARGE_ATTACHMENT_THRESHOLD_BYTES
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
@@ -51,6 +53,7 @@ import noteelus.composeapp.generated.resources.note_details_action_remove_local
 import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import noteelus.composeapp.generated.resources.note_details_title
 import noteelus.composeapp.generated.resources.note_storage_online_only
+import noteelus.composeapp.generated.resources.note_storage_online_only_large
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -129,6 +132,7 @@ class NoteDetailsAndStorageUiTest {
         )
         val detailsLabel = getString(Res.string.explorer_menu_details)
         val storageLabel = getString(Res.string.explorer_menu_drive_storage)
+        val largeLabel = getString(Res.string.note_storage_online_only_large)
         val onlineLabel = getString(Res.string.note_storage_online_only)
 
         var connectedEntries: List<NoteeMenuEntry> = emptyList()
@@ -157,12 +161,15 @@ class NoteDetailsAndStorageUiTest {
             assertNotNull(storageSubMenu)
 
             detailsEntry.onClick()
+            val largeEntry = storageSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().single { it.label == largeLabel }
+            largeEntry.onClick()
             val onlineEntry = storageSubMenu.entries.filterIsInstance<NoteeMenuEntry.Action>().single { it.label == onlineLabel }
             onlineEntry.onClick()
 
             assertEquals(
                 listOf(
                     ActionBarAction.OpenNoteDetails(42L),
+                    ActionBarAction.SetNoteMediaStorage(42L, NoteMediaStorage.ONLINE_ONLY_LARGE),
                     ActionBarAction.SetNoteMediaStorage(42L, NoteMediaStorage.ONLINE_ONLY),
                 ),
                 actions.filterNot { it is ActionBarAction.ExplorerHighlightChanged },
@@ -356,6 +363,53 @@ class NoteDetailsAndStorageUiTest {
             } finally {
                 scene.close()
             }
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun onlineOnlyLargeShowsOnlineOnlyCardsOnlyForVideosAndLargeFiles() = runBlocking<Unit> {
+        val driveSync = RecordingDriveSync()
+        val video = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
+        val bigPdf = "93593688-7f1b-45eb-b03d-639ba4ec1cee.pdf"
+        val smallPdf = "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.pdf"
+        val picture = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+        driveSync.remoteAttachments.value = mapOf(
+            video to DriveAttachmentInfo(video, 50_000L),
+            bigPdf to DriveAttachmentInfo(bigPdf, LARGE_ATTACHMENT_THRESHOLD_BYTES),
+            smallPdf to DriveAttachmentInfo(smallPdf, 1024L),
+            picture to DriveAttachmentInfo(picture, 1024L),
+        )
+
+        val app = EditorTestApp(driveSync = driveSync)
+        try {
+            val folderId = app.folderDao.upsert(FolderEntity(name = "Drive"))
+            val folder = app.liveFolders().single { it.id == folderId }
+            val noteId = app.noteDao.insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Gros fichiers",
+                    content = "![Vid]($video)\n![Big]($bigPdf)\n![Small]($smallPdf)\n![Pic]($picture)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY_LARGE,
+                )
+            )
+            val note = app.liveNotes().single { it.id == noteId }
+
+            app.ui { app.clickNote(folder, note) }
+            app.waitUntil("selective online-only attachments rendered") {
+                app.renderedItems.filterIsInstance<CompositionItem.Attachment>().size == 4
+            }
+
+            val attachments = app.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+            fun itemFor(name: String) = attachments.single { it.uiState.files.any { f -> f.name == name } }
+
+            assertEquals(NoteeAttachmentKind.OnlineOnly, itemFor(video).uiState.kind)
+            assertEquals(NoteeAttachmentKind.OnlineOnly, itemFor(bigPdf).uiState.kind)
+            assertEquals(NoteeAttachmentKind.Missing, itemFor(smallPdf).uiState.kind)
+            assertFalse(itemFor(smallPdf).uiState.files.single().isTempFetch)
+            assertEquals(NoteeAttachmentKind.Missing, itemFor(picture).uiState.kind)
+            assertFalse(itemFor(picture).uiState.files.single().isTempFetch)
         } finally {
             app.close()
         }

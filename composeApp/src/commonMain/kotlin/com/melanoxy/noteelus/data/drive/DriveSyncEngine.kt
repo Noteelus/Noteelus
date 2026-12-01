@@ -146,7 +146,7 @@ private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, delet
 private val DriveFile.uuid: String? get() = appProperties[DRIVE_UUID]
 
 private val DriveFile.mediaStorage: String
-    get() = if (appProperties[NOTE_MEDIA_STORAGE] == MEDIA_STORAGE_ONLINE_ONLY) MEDIA_STORAGE_ONLINE_ONLY else MEDIA_STORAGE_LOCAL
+    get() = noteMediaStorageOf(appProperties[NOTE_MEDIA_STORAGE]).wireValue
 
 private val DriveFile.editedAt: Long
     get() {
@@ -1138,7 +1138,7 @@ internal class DriveSyncEngine(
             put(DRIVE_UUID, local.uuid)
             put(NOTE_EDITED_AT, local.updatedInstant.toString())
             put(NOTE_CONTENT_MD5, md5Hex(state.content))
-            if (state.mediaStorage == MEDIA_STORAGE_ONLINE_ONLY) put(NOTE_MEDIA_STORAGE, MEDIA_STORAGE_ONLINE_ONLY)
+            if (state.mediaStorage != MEDIA_STORAGE_LOCAL) put(NOTE_MEDIA_STORAGE, state.mediaStorage)
         }
         val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
         made += file.id
@@ -1166,8 +1166,8 @@ internal class DriveSyncEngine(
             )
         )
         saveRow(uuid, remote, state)
-        if (state.mediaStorage == MEDIA_STORAGE_ONLINE_ONLY) {
-            onRemoteMediaStorageChanged(attachmentNamesOf(state.content), NoteMediaStorage.ONLINE_ONLY)
+        if (state.mediaStorage != MEDIA_STORAGE_LOCAL) {
+            onRemoteMediaStorageChanged(attachmentNamesOf(state.content), noteMediaStorageOf(state.mediaStorage))
         }
     }
 
@@ -1189,7 +1189,7 @@ internal class DriveSyncEngine(
                 put(NOTE_EDITED_AT, editedAt.toString())
                 if (updatedContent != null) put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
                 if (storageChanged) {
-                    put(NOTE_MEDIA_STORAGE, if (target.mediaStorage == MEDIA_STORAGE_ONLINE_ONLY) MEDIA_STORAGE_ONLINE_ONLY else null)
+                    put(NOTE_MEDIA_STORAGE, if (target.mediaStorage != MEDIA_STORAGE_LOCAL) target.mediaStorage else null)
                 }
             },
         )

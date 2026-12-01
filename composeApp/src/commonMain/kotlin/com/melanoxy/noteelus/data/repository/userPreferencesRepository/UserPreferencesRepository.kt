@@ -61,10 +61,10 @@ interface UserPreferencesRepository {
     // so that the Room database schema stays untouched
     val paneLineSpacingFlow: StateFlow<Float>
     suspend fun setPaneLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
-    // Default Google Drive attachment storage policy for newly created notes (LOCAL vs ONLINE_ONLY).
+    // Default Google Drive attachment storage policy for newly created notes.
     val defaultNoteMediaStorageFlow: StateFlow<NoteMediaStorage>
         get() = defaultMediaStorageFallback
     suspend fun setDefaultNoteMediaStorage(mode: NoteMediaStorage) = Unit
 }
 
-private val defaultMediaStorageFallback = MutableStateFlow(NoteMediaStorage.LOCAL)
+private val defaultMediaStorageFallback = MutableStateFlow(NoteMediaStorage.ONLINE_ONLY_LARGE)
