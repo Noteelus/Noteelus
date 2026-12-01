@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -9,11 +10,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,8 +54,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -104,7 +112,6 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAction
 import com.melanoxy.noteelus.ui.screens.settings.SettingsCard
 import com.melanoxy.noteelus.ui.screens.settings.SettingsRow
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSectionHeader
@@ -629,6 +636,7 @@ fun NoteeMapSettingsPanel(
                                 delete()
                             }
                         },
+                        isSheet = isSheet,
                     )
                 }
             }
@@ -637,15 +645,16 @@ fun NoteeMapSettingsPanel(
 }
 
 @Composable
-private fun MapSettingsContent(
+internal fun MapSettingsContent(
     settings: NoteeMapSettingsUiState,
     onEditData: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    isSheet: Boolean = false,
 ) {
     val swatches = NOTEE_MAP_COLORS.map { name -> noteeGraphColorOf(name)!! to stringResource(mapColorLabelOf(name)) }
     Column(
         Modifier.verticalScroll(rememberScrollState())
-            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = if (isSheet) 18.dp else 12.dp),
     ) {
         SettingsSectionHeader(stringResource(Res.string.composition_map_settings))
         SettingsCard(
@@ -759,41 +768,108 @@ private fun MapSettingsContent(
             },
         )
 
-        Box(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            SettingsAction(stringResource(Res.string.composition_graph_edit_data), onClick = onEditData)
-        }
+        Spacer(Modifier.height(10.dp))
+        MapEditDataCard(onEditData = onEditData)
 
         if (onDelete != null) {
             Spacer(Modifier.height(10.dp))
-            SettingsCard(
-                {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button, onClick = onDelete)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = ActionbarIconPack.Trash,
-                            contentDescription = null,
-                            tint = Notee.colors.error,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = stringResource(Res.string.composition_map_delete),
-                            style = NoteeStyle().copy(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Notee.colors.error,
-                            ),
-                        )
-                    }
-                },
-            )
+            MapDeleteCard(onDelete = onDelete)
         }
+    }
+}
+
+@Composable
+private fun MapEditDataCard(onEditData: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val hoverBg by animateColorAsState(
+        targetValue = if (isHovered) Notee.colors.accent.copy(alpha = 0.06f) else Color.Transparent,
+        animationSpec = tween(120),
+    )
+    val chevronColor = Notee.colors.accent.copy(alpha = 0.65f)
+    SettingsCard(
+        {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(hoverBg)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onEditData)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(horizontal = 12.dp, vertical = 10.5.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.composition_graph_edit_data),
+                    style = NoteeStyle().copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.accent,
+                    ),
+                )
+                Canvas(modifier = Modifier.size(width = 6.dp, height = 10.dp)) {
+                    val path = Path().apply {
+                        moveTo(1.dp.toPx(), 1.dp.toPx())
+                        lineTo(5.dp.toPx(), 5.dp.toPx())
+                        lineTo(1.dp.toPx(), 9.dp.toPx())
+                    }
+                    drawPath(
+                        path = path,
+                        color = chevronColor,
+                        style = Stroke(
+                            width = 1.5.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun MapDeleteCard(onDelete: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val tintBg by animateColorAsState(
+        targetValue = Notee.colors.error.copy(alpha = if (isHovered) 0.11f else 0.055f),
+        animationSpec = tween(120),
+    )
+    val borderColor by animateColorAsState(
+        targetValue = Notee.colors.error.copy(alpha = if (isHovered) 0.38f else 0.22f),
+        animationSpec = tween(120),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Notee.colors.cardBg)
+            .background(tintBg)
+            .border(0.5.dp, borderColor, shape)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onDelete)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 12.dp, vertical = 10.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(
+            imageVector = ActionbarIconPack.Trash,
+            contentDescription = null,
+            tint = Notee.colors.error,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(Res.string.composition_map_delete),
+            style = NoteeStyle().copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.error,
+            ),
+        )
     }
 }
 
