@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.86] - 2026-12-01
+
+Cleaner Map settings delete card, smoother mobile map gestures, and refreshed Keychain icon.
+
+### Fixed & Improved
+- **Sober Map settings delete card**: Updated the Delete map button in Map settings to use a clean, understated `SettingsCard` frame matching the rest of the sheet.
+- **Mobile map pinch zoom & pan**: Added two-finger pinch zoom and pan gestures for interactive maps on mobile.
+- **Keychain (Trousseau) icon**: Updated the Trousseau icon to a cleaner rounded keyhole badge.
+
 ## [1.0.85] - 2026-12-01
 
 Safer biometric unlock for encrypted vaults and refined Map settings cards.
