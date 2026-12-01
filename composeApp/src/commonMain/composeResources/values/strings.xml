@@ -1317,4 +1317,5 @@
     <string name="keychain_settings_mac_accessibility_granted">Accessibility granted — automatic typing is ready</string>
     <string name="keychain_settings_mac_accessibility_desc">Required by macOS to type credentials into browsers and apps</string>
     <string name="keychain_settings_mac_accessibility_allow">Authorize</string>
+    <string name="snackbar_select_text_to_format">Select text or place the cursor on a word</string>
 </resources>

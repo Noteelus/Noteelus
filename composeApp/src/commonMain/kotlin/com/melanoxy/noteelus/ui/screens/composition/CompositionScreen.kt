@@ -542,6 +542,7 @@ fun CompositionScreen(
                     if (kind == PaneInsertKind.Text) openTheEndParagraph()
                     else compositionUiState.onInsertBlock(lastBlockKey, kind)
                 }
+                floatingBarState.onFormatTool = compositionUiState.onFormatPaneTool
             }
         }
         val floatingScrollConnection = remember(floatingBarState, scrollState, isTouch) {
@@ -758,7 +759,7 @@ fun CompositionScreen(
                     start = BigPadding,
                     top = listTopPadding,
                     end = BigPadding,
-                    bottom = if (isTouch && floatingBarState != null) 88.dp else BigPadding,
+                    bottom = if (isTouch && floatingBarState != null) 100.dp else BigPadding,
                 )
             ) {
 

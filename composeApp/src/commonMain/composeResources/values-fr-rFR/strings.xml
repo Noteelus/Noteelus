@@ -1312,4 +1312,5 @@
     <string name="keychain_settings_mac_accessibility_granted">Accessibilité accordée — la saisie automatique est prête</string>
     <string name="keychain_settings_mac_accessibility_desc">Requise par macOS pour saisir les identifiants dans les navigateurs et apps</string>
     <string name="keychain_settings_mac_accessibility_allow">Autoriser</string>
+    <string name="snackbar_select_text_to_format">Sélectionnez du texte ou placez le curseur sur un mot</string>
 </resources>
