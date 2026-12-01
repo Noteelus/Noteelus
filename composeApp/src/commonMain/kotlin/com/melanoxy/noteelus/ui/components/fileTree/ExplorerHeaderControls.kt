@@ -294,7 +294,7 @@ fun ExplorerSearchAndSortRow(
         fontWeight = FontWeight.Normal,
         color = colors.text,
     )
-    val searchShape = RoundedCornerShape(7.dp)
+    val searchShape = RoundedCornerShape(if (isTouch) 8.dp else 7.dp)
 
     Row(
         modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -312,7 +312,7 @@ fun ExplorerSearchAndSortRow(
                     color = if (isFocused) colors.accent.copy(alpha = 0.65f) else colors.border,
                     shape = searchShape,
                 )
-                .padding(start = 8.dp, end = 6.dp),
+                .padding(start = if (isTouch) 10.dp else 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {

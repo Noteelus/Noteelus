@@ -71,16 +71,19 @@ class ActionPanelTest {
     // What a cell shows, what a screen reader says of it and what a click on it sends
     private class Cell(val label: String, val description: String, val action: ActionBarAction)
 
-    // In the order of the grid, the top row first
+    // In the order of the grid: 1 compact row of 4 cells
     private val cells = listOf(
         Cell("Favori", "Favoris", ActionBarAction.BookmarkCurrentNote),
-        Cell("Nouvelle", "Nouvelle note", ActionBarAction.CreateNewNote),
         Cell("Importer", "Importer une note", ActionBarAction.ImportNote),
-        Cell("Télécharger", "Télécharger note", ActionBarAction.DownloadCurrentNote),
-        Cell("Dossier", "Télécharger dossier", ActionBarAction.DownloadCurrentFolder),
-        Cell("Image", "Exporter en image", ActionBarAction.ExportCurrentNoteAsImage),
-        Cell("PDF", "Exporter en PDF", ActionBarAction.ExportCurrentNoteAsPdf),
+        Cell("Exporter", "Exporter", ActionBarAction.DownloadCurrentNote),
         Cell("Partager", "Partager", ActionBarAction.ShareCurrentNote),
+    )
+
+    private val exportMenuActions = listOf(
+        "Télécharger note" to ActionBarAction.DownloadCurrentNote,
+        "Télécharger dossier" to ActionBarAction.DownloadCurrentFolder,
+        "Exporter en image" to ActionBarAction.ExportCurrentNoteAsImage,
+        "Exporter en PDF" to ActionBarAction.ExportCurrentNoteAsPdf,
     )
 
     // An icon that fills its whole box
@@ -109,13 +112,14 @@ class ActionPanelTest {
         locale: Locale,
         items: List<ActionStateItem> = actionStateItems { sent += it },
         panelWidthDp: Float = PANEL_WIDTH_DP,
+        sceneHeightDp: Float = SCENE_HEIGHT_DP,
         fontScale: Float = 1f
     ) {
         Locale.setDefault(locale)
         SwingUtilities.invokeAndWait {
             scene = ImageComposeScene(
                 width = (panelWidthDp * DENSITY).roundToInt(),
-                height = (SCENE_HEIGHT_DP * DENSITY).roundToInt(),
+                height = (sceneHeightDp * DENSITY).roundToInt(),
                 density = Density(DENSITY, fontScale),
                 coroutineContext = Dispatchers.Main
             ) {
@@ -135,10 +139,10 @@ class ActionPanelTest {
     }
 
     @Test
-    fun eightCellsEachNamedByTheFullLabelOfItsAction() {
+    fun fourCellsEachNamedByTheFullLabelOfItsAction() {
         val cellNodes = cellNodes()
 
-        assertEquals(8, cellNodes.size)
+        assertEquals(4, cellNodes.size)
         assertEquals(
             cells.map { listOf(it.description) },
             cellNodes.map { it.config.getOrNull(SemanticsProperties.ContentDescription) }
@@ -256,11 +260,11 @@ class ActionPanelTest {
     // label's width, which follows its size, and at what it is laid out with
     @Test
     fun aLabelTooWideAtTheSmallestSizeEndsInAnEllipsis() {
-        val widthAtFullSize = labelLayout("Télécharger").multiParagraph.intrinsics.maxIntrinsicWidth
+        val widthAtFullSize = labelLayout("Partager").multiParagraph.intrinsics.maxIntrinsicWidth
         closeThePanel()
-        composeThePanel(Locale.FRANCE, panelWidthDp = 160f, fontScale = 2f)
+        composeThePanel(Locale.FRANCE, panelWidthDp = 120f, fontScale = 2f)
 
-        val layout = labelLayout("Télécharger")
+        val layout = labelLayout("Partager")
         assertEquals(
             LABEL_MIN_TEXT_SIZE_DP / LABEL_TEXT_SIZE_SP,
             layout.multiParagraph.intrinsics.maxIntrinsicWidth / widthAtFullSize,
@@ -289,19 +293,44 @@ class ActionPanelTest {
         composeThePanel(Locale.US)
 
         assertEquals(
-            listOf("Bookmark", "New", "Import", "Download", "Folder", "Image", "PDF", "Share"),
+            listOf("Bookmark", "Import", "Export", "Share"),
             cellNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
         )
-        assertEquals("Download folder", cellNodes()[4].config[SemanticsProperties.ContentDescription].single())
+        assertEquals("Export", cellNodes()[2].config[SemanticsProperties.ContentDescription].single())
     }
 
     @Test
     fun aClickOnACellSendsItsAction() {
         cellNodes().zip(cells).forEach { (node, cell) ->
+            if (cell.label == "Exporter") return@forEach
             clickAt(node.boundsInRoot.center)
             render()
 
             assertEquals(listOf(cell.action), sent, cell.label)
+            sent.clear()
+        }
+    }
+
+    @Test
+    fun clickingExporterOpensMenuWithAllFourExportActions() {
+        closeThePanel()
+        composeThePanel(Locale.FRANCE, sceneHeightDp = 360f)
+        exportMenuActions.forEach { (menuLabel, expectedAction) ->
+            val exportCell = cellNodes().single { it.label() == "Exporter" }
+            clickAt(exportCell.boundsInRoot.center)
+            render()
+
+            val menuItem = onUi {
+                scene.semanticsOwners.flatMap { allNodes(it.rootSemanticsNode) }
+                    .first {
+                        SemanticsActions.OnClick in it.config &&
+                            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == menuLabel } == true
+                    }
+            }
+            clickAt(menuItem.boundsInRoot.center)
+            render()
+
+            assertEquals(listOf(expectedAction), sent, menuLabel)
             sent.clear()
         }
     }

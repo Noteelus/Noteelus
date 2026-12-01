@@ -137,6 +137,7 @@
     <string name="action_item_import_note">Importer une note</string>
     <string name="action_item_export_note_as_image">Exporter en image</string>
     <string name="action_item_export_note_as_pdf">Exporter en PDF</string>
+    <string name="action_item_export">Exporter</string>
     <string name="action_item_share_note">Partager</string>
     <!-- Short forms, under the icons of the phone drawer -->
     <string name="action_item_new_note_short">Nouvelle</string>
@@ -146,6 +147,7 @@
     <string name="action_item_import_note_short">Importer</string>
     <string name="action_item_export_note_as_image_short">Image</string>
     <string name="action_item_export_note_as_pdf_short">PDF</string>
+    <string name="action_item_export_short">Exporter</string>
     <string name="action_item_share_note_short">Partager</string>
 
     <!-- SNACKBAR -->

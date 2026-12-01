@@ -185,7 +185,7 @@ class FilesGalleryLibraryTest {
     }
 
     // The phone drawer's icon, beside the gear: it says « Fichiers » to a screen reader and sends the
-    // action; and the drawer's grid of actions keeps its eight cells
+    // action; and the drawer's panel keeps its action cells without duplicating Fichiers
     @Test
     fun theDrawersIconSaysItsNameAndSendsTheAction() {
         val sent = mutableListOf<ActionBarAction>()
