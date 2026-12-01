@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.83] - 2026-12-01
+
+Encrypted Keychain vault across Desktop, Android, and iOS, refreshed mobile Pretty View floating controls, and drawer/map refinements.
+
+### New & Improved
+- **Encrypted Keychain Vault**: Store logins, bank cards, and secret notes/keys inside hardware-isolated encrypted Keychain containers with a built-in password & passphrase generator, TOTP 2FA codes, security audit, CSV import (Bitwarden, Chrome, Firefox, KeePassXC), Android Autofill service, and Desktop global Quick-Fill palette + auto-type.
+- **Mobile Pretty View floating controls**: Minimize the floating switch bubble to the right edge by default, enlarge the white floating island for easier tapping, and expand `+` into a two-row tools panel with icon-labeled inline formatting (bold, italic, underline, strikethrough, highlight, text colors, links, clear) and all block insertions.
+- **Drawer Export menu & Map settings polish**: Group mobile drawer export actions into a single Export menu, use a pencil icon for Map settings with a dedicated Delete map card, and show compact mobile snackbars with cleaner long-text handling.
+
 ## [1.0.82] - 2026-12-01
 
 Real-time LAN collaboration with live peer cursors and fluid keystroke-preserving sync, flexible combined biometrics + password lock, and mobile/photo refinements.
