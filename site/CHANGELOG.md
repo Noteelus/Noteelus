@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.88] - 2026-12-01
+
+Refined Drive storage mode labels in French and English.
+
+### Improved
+- **Drive storage labels**: Renamed the large-media storage option to *Large media on Drive* / *Large media* (French: *Médias volumineux sur Drive* / *Volumineux*) for clearer, more polished menus and settings.
+
 ## [1.0.87] - 2026-12-01
 
 Note details dialog, synced Drive online-only attachment storage, and individual media downloads.
