@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.82",
+  "version": "1.0.83",
   "publishedAt": "2026-12-01",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.82",
-  "summary": "Real-time LAN collaboration with live peer cursors and fluid keystroke-preserving sync, flexible combined biometrics + password lock, and mobile/photo refinements.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.83",
+  "summary": "Encrypted Keychain vault across Desktop, Android, and iOS, refreshed mobile Pretty View floating controls, and drawer/map refinements.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.82-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-mac-apple-silicon.pkg",
-      "size": 121868746,
-      "sha256": "3a1b1bc93abe17419f41cda97d51faa28edbef9a9775be54016df47cb44b8cc9"
+      "name": "Noteelus-1.0.83-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-mac-apple-silicon.pkg",
+      "size": 122817139,
+      "sha256": "b533baca686c2dc25863bce89d3006768ca36acd68235ca00449cbe6f1e19da5"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.82-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-mac-intel.pkg",
-      "size": 123886803,
-      "sha256": "63ddceefdf1083a84e7489aea956942b6e34f1a863c9f68ea9ce7b78a20c4a82"
+      "name": "Noteelus-1.0.83-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-mac-intel.pkg",
+      "size": 124827599,
+      "sha256": "886301e3178330b514126b92628b29c93e443577c591ef624c2efc09b0859e6c"
     },
     "windows": {
-      "name": "Noteelus-1.0.82-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-windows.exe",
-      "size": 89083180,
-      "sha256": "e59517e1286f59cc47e157feeeb1f58289083c35f77279c63c7e5e9a71913991"
+      "name": "Noteelus-1.0.83-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-windows.exe",
+      "size": 90023724,
+      "sha256": "03cd8967352b0dc8e282ca6fca0eb5d326bf629ef778fef8c521ac16a6032c49"
     },
     "android": {
-      "name": "Noteelus-1.0.82-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-android.apk",
-      "size": 14050659,
-      "sha256": "2c9a17d91e9e21d276def4d3a36ba36fc5f2a2467c3a9637e535af3f542f7416"
+      "name": "Noteelus-1.0.83-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.83/Noteelus-1.0.83-android.apk",
+      "size": 14236771,
+      "sha256": "90339c919d4d9950f61b229439258552b1dcbb35055a3c707a497fcef00dea21"
     }
   }
 }
