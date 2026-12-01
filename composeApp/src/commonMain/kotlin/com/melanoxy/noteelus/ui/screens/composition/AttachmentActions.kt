@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAudioState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,17 @@ internal class AttachmentActions(
         if (poster != null || vault()?.isSealedPath(file.path) != true) {
             posters[key] = poster
             if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
+        }
+        val picture = poster?.picture
+        if (picture != null && vault()?.isSealedPath(file.path) != true) {
+            scope.launch(Dispatchers.Default) {
+                runCatching {
+                    val store = storage()
+                    if (!store.posterFileExists(file.name)) {
+                        picture.encodePosterJpeg()?.let { jpeg -> store.savePosterFile(file.name, jpeg) }
+                    }
+                }
+            }
         }
         return poster
     }
@@ -248,4 +260,11 @@ internal class AttachmentActions(
             say(Res.string.snackbar_attachment_open_failed)
         }
     }
+}
+
+internal fun ImageBitmap.encodePosterJpeg(quality: Int = 82): ByteArray? {
+    if (width <= 0 || height <= 0) return null
+    val pixels = IntArray(width * height)
+    readArgb(pixels, 0)
+    return jpegOf(pixels, width, height, quality)
 }

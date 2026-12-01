@@ -392,4 +392,53 @@ class NoteMediaStorageSyncTest {
             b.close()
         }
     }
+
+    @Test
+    fun videoPosterDownloadsFromDriveThumbnailAndSurvivesEvictionWhileOrphanPosterIsPruned() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val folderId = a.folder("Ciné")
+            a.file(video, videoBytes)
+            a.database.noteDao().insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Bande-annonce",
+                    content = "![Teaser]($video)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY_LARGE,
+                )
+            )
+            a.syncedWithFiles()
+            val posterJpeg = byteArrayOf(-1, -40, -1, -39) // minimal JPEG header/trailer markers
+            drive.attachmentFiles().single().thumbnailBytes = posterJpeg
+
+            b.syncedWithFiles()
+            assertNull(b.fileOrNull(video))
+
+            val posterPath = b.sync.fetchVideoPoster(video)
+            assertEquals(b.storage.posterPathOf(video), posterPath)
+            assertTrue(b.storage.posterFileExists(video))
+            assertContentEquals(posterJpeg, b.storage.files[posterPath])
+
+            // Un poster orphelin sans note active est nettoyé au lancement tandis que le poster actif reste
+            val orphan = "00000000-0000-4000-8000-000000000999.mp4"
+            b.storage.savePosterFile(orphan, byteArrayOf(1, 2, 3))
+            assertTrue(b.storage.posterFileExists(orphan))
+
+            val noteFiles = NoteFiles(
+                b.storage,
+                b.database,
+                DocumentFileRepositoryImp(b.database.documentFileDao()),
+                b.vault,
+                session = { b.session },
+            )
+            noteFiles.cleanUpAtLaunch()
+            assertTrue(b.storage.posterFileExists(video))
+            assertFalse(b.storage.posterFileExists(orphan))
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
 }

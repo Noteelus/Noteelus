@@ -78,7 +78,7 @@ actual fun platformModule() = module {
     // A sealed file is opened into the open/ folder first, for its app or its player
     single<FileOpener> {
         val koinScope = this
-        SealedFileOpener(DesktopFileOpener()) { koinScope.getOrNull<ContainerVault>() }
+        SealedFileOpener(DesktopFileOpener()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<SystemClipboard> { AwtSystemClipboard() }
     // The recovery key printed through the system's print dialog
@@ -87,7 +87,7 @@ actual fun platformModule() = module {
     single<SoundPlayer> { JavaSoundPlayer() }
     single<VideoPlayer> {
         val koinScope = this
-        SealedVideoPlayer(JavaFxVideoPlayer()) { koinScope.getOrNull<ContainerVault>() }
+        SealedVideoPlayer(JavaFxVideoPlayer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
     // In the database's folder, out of the attachments' one, which the self-test and a test that

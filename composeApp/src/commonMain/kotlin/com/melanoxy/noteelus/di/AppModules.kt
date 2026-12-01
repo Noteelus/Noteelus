@@ -41,11 +41,13 @@ import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
+import com.melanoxy.noteelus.ui.screens.composition.encodePosterJpeg
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -58,6 +60,7 @@ import com.melanoxy.noteelus.data.cipher.CipherAvailability
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.SystemClipboard
@@ -122,7 +125,7 @@ val viewModelModule = module {
 val repositoryModule = module {
     single {
         val koinScope = this
-        CrashNet(get(), keepsNoMessage = { koinScope.getOrNull<ContainerVault>()?.isAnyOpen == true }) { get<NoteRepository>().noteEditorSession }
+        CrashNet(get(), keepsNoMessage = { koinScope.getOrNullIfOpen<ContainerVault>()?.isAnyOpen == true }) { get<NoteRepository>().noteEditorSession }
     }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
@@ -139,7 +142,7 @@ val repositoryModule = module {
             scope = get(),
             files = SealedFiles(
                 get<FileStorageManager>().getStoragePath(),
-                beforeDelete = { get<FileStorageManager>().releaseFilesIn(it.toString()) },
+                beforeDelete = { koinScope.getOrNullIfOpen<FileStorageManager>()?.releaseFilesIn(it.toString()) },
             ),
             settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
             clipboard = getOrNull<SystemClipboard>(),
@@ -155,9 +158,15 @@ val repositoryModule = module {
             vault.onLock { imageLoader?.memoryCache?.clear() }
             get<CoroutineScope>().launch {
                 // No opened copy outlives a run
-                runCatching { vault.cleanUpFiles() }
+                try {
+                    vault.cleanUpFiles()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+                ensureActive()
                 // Tried again while the app stays locked: see lockAllUntilLocked
-                koinScope.getOrNull<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
+                koinScope.getOrNullIfOpen<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
                     if (isLocked) vault.lockAllUntilLocked()
                 }
             }
@@ -168,11 +177,11 @@ val repositoryModule = module {
         val koinScope = this
         ContainerDialogs(
             vault = get(), scope = get(), noteeManager = get(),
-            driveSync = { koinScope.getOrNull<DriveSync>() },
-            autoBackup = { koinScope.getOrNull<AutoBackup>() },
+            driveSync = { koinScope.getOrNullIfOpen<DriveSync>() },
+            autoBackup = { koinScope.getOrNullIfOpen<AutoBackup>() },
             clipboard = getOrNull<SystemClipboard>(),
             printer = getOrNull<RecoveryKeyPrinter>(),
-            fileSaver = { koinScope.getOrNull<FileSaver>() },
+            fileSaver = { koinScope.getOrNullIfOpen<FileSaver>() },
         )
     }
     single<NoteRepository> {
@@ -185,17 +194,21 @@ val repositoryModule = module {
             spaceDao = get(),
             initialActiveSpaceId = get<UserPreferencesRepository>().activeSpaceIdFlow.value,
             defaultMediaStorage = {
-                val driveSync = koinScope.getOrNull<DriveSync>()
+                val driveSync = koinScope.getOrNullIfOpen<DriveSync>()
                 val driveAvailable = driveSync != null && driveSync.state.value !is DriveSyncState.Off
-                if (driveAvailable) get<UserPreferencesRepository>().defaultNoteMediaStorageFlow.value
-                else NoteMediaStorage.LOCAL
+                if (driveAvailable) {
+                    koinScope.getOrNullIfOpen<UserPreferencesRepository>()?.defaultNoteMediaStorageFlow?.value
+                        ?: NoteMediaStorage.LOCAL
+                } else {
+                    NoteMediaStorage.LOCAL
+                }
             },
         )
     }
     // The files of the notes: kept once, and as long as a note names them (docs/design/note-files.md)
     single {
         val koinScope = this
-        NoteFiles(get(), get(), documentFiles = get(), vault = get(), session = { koinScope.getOrNull<NoteRepository>()?.noteEditorSession })
+        NoteFiles(get(), get(), documentFiles = get(), vault = get(), session = { koinScope.getOrNullIfOpen<NoteRepository>()?.noteEditorSession })
     }
     // DriveAuth and DriveClient come from the platform's module
     single { DriveConflictQueue() }
@@ -208,10 +221,17 @@ val repositoryModule = module {
             database = get(),
             noteRepository = get(),
             scope = get(),
-            isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true },
+            isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
             storage = get(),
             vault = get(),
-            onAfterSync = { koinScope.getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() },
+            onAfterSync = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() },
+            captureVideoPoster = { filePath, storedName ->
+                val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
+                val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync
+                val poster = player.posterOf(filePath, 640) ?: return@MultiAccountDriveSync
+                val jpeg = poster.picture?.encodePosterJpeg() ?: return@MultiAccountDriveSync
+                storage.savePosterFile(storedName, jpeg)
+            },
         )
     }
     single {
@@ -223,8 +243,8 @@ val repositoryModule = module {
             noteRepository = get(),
             scope = get(),
             storage = get(),
-            isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true },
-            driveSync = { koinScope.getOrNull<DriveSync>() },
+            isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
+            driveSync = { koinScope.getOrNullIfOpen<DriveSync>() },
         )
     }
     single {
@@ -278,7 +298,7 @@ fun initKoin(
     val koin = koinApplication.koin
     koin.get<CoroutineScope>().launch {
         try {
-            koin.get<NoteFiles>().cleanUpAtLaunch()
+            koin.getOrNullIfOpen<NoteFiles>()?.cleanUpAtLaunch()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -286,3 +306,26 @@ fun initKoin(
         }
     }
 }
+
+// Deferred lookups inside background coroutines or shutdown callbacks may run concurrently with stopKoin().
+internal inline fun <reified T : Any> org.koin.core.scope.Scope.getOrNullIfOpen(): T? {
+    if (closed) return null
+    return try {
+        getOrNull<T>()
+    } catch (_: org.koin.core.error.ClosedScopeException) {
+        null
+    } catch (e: org.koin.core.error.InstanceCreationException) {
+        if (generateSequence<Throwable>(e) { it.cause }.any { it is org.koin.core.error.ClosedScopeException }) null
+        else throw e
+    }
+}
+
+internal inline fun <reified T : Any> org.koin.core.Koin.getOrNullIfOpen(): T? =
+    try {
+        getOrNull<T>()
+    } catch (_: org.koin.core.error.ClosedScopeException) {
+        null
+    } catch (e: org.koin.core.error.InstanceCreationException) {
+        if (generateSequence<Throwable>(e) { it.cause }.any { it is org.koin.core.error.ClosedScopeException }) null
+        else throw e
+    }

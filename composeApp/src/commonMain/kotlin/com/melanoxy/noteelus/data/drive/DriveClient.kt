@@ -9,7 +9,9 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.readRawBytes
 import io.ktor.client.request.prepareRequest
+import io.ktor.http.Url
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.client.request.HttpRequestBuilder
@@ -42,7 +44,7 @@ private const val ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
-private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size"
+private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size,thumbnailLink"
 private const val MAX_RETRIES = 5
 private const val DRIVE_TIMEOUT_MILLIS = 60_000L
 
@@ -110,6 +112,7 @@ data class DriveFile(
     val version: String = "",
     // Drive's MD5 hex checksum of file content bytes, empty for folders or when absent
     val md5Checksum: String = "",
+    val thumbnailLink: String? = null,
 )
 
 data class DrivePermission(
@@ -241,6 +244,80 @@ class DriveClient(
     // (docs/design/note-files.md): one a device still wants is taken back from there
     suspend fun listTrashedAttachments(): List<DriveFile> {
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = true").filter { it.trashed }
+    }
+
+    suspend fun findAttachment(storedName: String): DriveFile? {
+        return list(
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } " +
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$storedName' } and trashed = false"
+        ).firstOrNull()
+    }
+
+    suspend fun downloadThumbnail(thumbnailLink: String): ByteArray? {
+        val upgraded = thumbnailLink.replace(Regex("=s\\d+$"), "=s640")
+        val candidates = if (upgraded != thumbnailLink) listOf(upgraded, thumbnailLink) else listOf(thumbnailLink)
+        for (candidate in candidates) {
+            val bytes = fetchTrustedThumbnail(candidate)
+            if (bytes != null && bytes.isNotEmpty()) return bytes
+        }
+        return null
+    }
+
+    private suspend fun fetchTrustedThumbnail(initialUrl: String): ByteArray? {
+        var currentUrl = initialUrl
+        var refreshed = false
+        var forceRefresh = false
+        repeat(3) {
+            if (!isTrustedGoogleHost(currentUrl)) return null
+            val token = runCatching { auth.accessToken(forceRefresh) }.getOrNull() ?: return null
+            forceRefresh = false
+            var redirectTarget: String? = null
+            var retryUnauthorized = false
+            val bytes = try {
+                http.prepareRequest {
+                    method = HttpMethod.Get
+                    url.takeFrom(currentUrl)
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }.execute { response ->
+                    val code = response.status.value
+                    when {
+                        code in 200..299 -> response.readRawBytes()
+                        code == 401 && !refreshed -> {
+                            retryUnauthorized = true
+                            null
+                        }
+                        code in listOf(301, 302, 303, 307, 308) -> {
+                            redirectTarget = response.headers[HttpHeaders.Location]
+                            null
+                        }
+                        else -> null
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return null
+            }
+            if (bytes != null) return bytes
+            if (retryUnauthorized) {
+                refreshed = true
+                forceRefresh = true
+            } else if (redirectTarget != null) {
+                currentUrl = redirectTarget!!
+            } else {
+                return null
+            }
+        }
+        return null
+    }
+
+    private fun isTrustedGoogleHost(url: String): Boolean {
+        val parsed = runCatching { Url(url) }.getOrNull() ?: return false
+        if (parsed.protocol.name != "https") return false
+        val host = parsed.host.lowercase()
+        return host == "googleusercontent.com" || host.endsWith(".googleusercontent.com") ||
+            host == "google.com" || host.endsWith(".google.com") ||
+            host == "googleapis.com" || host.endsWith(".googleapis.com")
     }
 
     suspend fun findShareManifestsFolder(rootId: String): DriveFile? {
@@ -613,6 +690,7 @@ private data class FileJson(
     val createdTime: String? = null,
     val appProperties: Map<String, String> = emptyMap(),
     val size: String? = null, // Drive writes its int64 as a string
+    val thumbnailLink: String? = null,
 ) {
     fun toDriveFile() = DriveFile(
         id = id,
@@ -627,6 +705,7 @@ private data class FileJson(
         size = size?.toLongOrNull(),
         version = version.orEmpty(),
         md5Checksum = md5Checksum.orEmpty(),
+        thumbnailLink = thumbnailLink,
     )
 }
 

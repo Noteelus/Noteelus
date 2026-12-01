@@ -77,6 +77,7 @@ class NoteDetailsAndStorageUiTest {
         override val localMediaVersion = MutableStateFlow(0L)
 
         val fetchedTemp = CopyOnWriteArrayList<Set<String>>()
+        val fetchedPosters = CopyOnWriteArrayList<String>()
         val clearTempCalls = AtomicInteger()
         val downloadedLocally = CopyOnWriteArrayList<Pair<String, Long?>>()
         val evictedLocally = CopyOnWriteArrayList<Pair<String, Long?>>()
@@ -93,6 +94,11 @@ class NoteDetailsAndStorageUiTest {
 
         override fun clearTempAttachments() {
             clearTempCalls.incrementAndGet()
+        }
+
+        override suspend fun fetchVideoPoster(storedName: String): String? {
+            fetchedPosters += storedName
+            return null
         }
 
         override suspend fun downloadAttachmentLocally(name: String, noteId: Long?): Boolean {
@@ -347,6 +353,8 @@ class NoteDetailsAndStorageUiTest {
                 assertFalse(videoFile.isTempFetch)
 
                 scene.renderFrame()
+                app.waitUntil("online video poster requested") { video in driveSync.fetchedPosters }
+                assertTrue(driveSync.fetchedTemp.none { video in it })
 
                 // Clic Lecture sur la carte vidéo -> téléchargement temporaire à la demande
                 scene.clickOn(hasText(playLabel))

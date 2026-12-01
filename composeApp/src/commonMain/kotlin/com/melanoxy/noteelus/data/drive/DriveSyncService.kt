@@ -72,6 +72,7 @@ class DriveSyncService(
     private val readsQuota: Boolean = filesAfterNotes,
     private val accountKey: String = "",
     private val onForgetGone: (suspend (Set<String>) -> Unit)? = null,
+    private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
 ) : DriveSync {
 
     private data class ChangeStamp(val plain: Long, val sealed: Long)
@@ -213,6 +214,7 @@ class DriveSyncService(
             tempTransfersFlow = tempTransfersFlow,
             localMediaVersionFlow = localMediaVersionFlow,
             allLocalNotes = { accountDao.raw.allNotes() },
+            captureVideoPoster = captureVideoPoster,
         )
     }
     private val tempMutex = Mutex()
@@ -610,6 +612,11 @@ class DriveSyncService(
     override suspend fun readAttachmentBytesForExport(name: String, noteId: Long?): ByteArray? {
         val target = files ?: return null
         return withContext(context) { target.readBytesForExport(name) }
+    }
+
+    override suspend fun fetchVideoPoster(storedName: String): String? {
+        val target = files ?: return null
+        return withContext(context) { target.fetchPoster(storedName) }
     }
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {

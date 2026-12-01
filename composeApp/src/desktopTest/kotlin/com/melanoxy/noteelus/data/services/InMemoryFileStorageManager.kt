@@ -109,6 +109,33 @@ class InMemoryFileStorageManager : FileStorageManager {
         if (folder != "/memory") java.io.File(getTempStoragePath()).deleteRecursively()
     }
 
+    override suspend fun posterFileExists(storedName: String): Boolean {
+        requirePlainFileName(storedName)
+        return files.containsKey(posterPathOf(storedName))
+    }
+
+    override suspend fun savePosterFile(storedName: String, data: ByteArray): String {
+        requirePlainFileName(storedName)
+        val path = posterPathOf(storedName)
+        files[path] = data
+        if (folder != "/memory") {
+            java.io.File(getPosterStoragePath()).mkdirs()
+            java.io.File(path).writeBytes(data)
+        }
+        return path
+    }
+
+    override suspend fun prunePosterFiles(keepUuids: Set<String>) {
+        val prefix = "${getPosterStoragePath()}/"
+        files.keys.filter { it.startsWith(prefix) && it.endsWith(".jpg") }.forEach { path ->
+            val stored = path.removePrefix(prefix).removeSuffix(".jpg")
+            if (stored.substringBefore('.').lowercase() !in keepUuids) {
+                files.remove(path)
+                if (folder != "/memory") java.io.File(path).delete()
+            }
+        }
+    }
+
     // Kept as entries for the tests that count them, and as a file where the real ones write it
     override fun appendToCrashLog(entry: String) {
         crashLogFailure?.let { throw it }
