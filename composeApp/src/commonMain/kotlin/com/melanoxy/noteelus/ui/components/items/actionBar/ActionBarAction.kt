@@ -57,6 +57,10 @@ sealed class ActionBarAction {
     // An encrypted container's menu (docs/design/encrypted-containers.md, §7): each opens its dialog,
     // Verrouiller locks at once
     data class ContainerEncryption(val container: ContainerEntity, val action: EncryptionAction) : ActionBarAction()
+    // Keychain ("Trousseau") container actions
+    data class CreateKeychainEntryIn(val containerId: Long, val folderId: Long? = null) : ActionBarAction()
+    data class OpenKeychainAudit(val containerId: Long) : ActionBarAction()
+    data class ImportKeychainCsv(val containerId: Long) : ActionBarAction()
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()

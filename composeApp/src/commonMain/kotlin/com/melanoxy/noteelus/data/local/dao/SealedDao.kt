@@ -41,6 +41,12 @@ interface SealedDao {
     @Query("SELECT * FROM container WHERE isEncrypted = 1")
     fun encryptedContainersFlow(): Flow<List<ContainerEntity>>
 
+    @Query("SELECT * FROM container WHERE isKeychain = 1 AND deletedAt IS NULL ORDER BY position, id")
+    suspend fun keychainContainers(): List<ContainerEntity>
+
+    @Query("SELECT * FROM container WHERE isKeychain = 1 AND deletedAt IS NULL ORDER BY position, id")
+    fun keychainContainersFlow(): Flow<List<ContainerEntity>>
+
     @Query("SELECT LOWER(COALESCE(space.driveAccountEmail, '')) FROM container LEFT JOIN space ON space.id = container.spaceId WHERE container.id = :containerId")
     suspend fun accountKeyOfContainer(containerId: Long): String?
 

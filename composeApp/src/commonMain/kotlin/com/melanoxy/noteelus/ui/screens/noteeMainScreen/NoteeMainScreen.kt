@@ -80,6 +80,10 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEncryption
 import com.melanoxy.noteelus.ui.components.fileTree.isLockedContainer
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.keychain.KeychainRepository
+import com.melanoxy.noteelus.data.keychain.SecureClipboardController
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -220,6 +224,33 @@ fun NoteeMainScreen(
     val paneUiState = compositionViewModel.compositionUiState
     val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
+    val activeKeychain by sharedComponentViewModel.activeKeychainStateFlow.collectAsStateWithLifecycle()
+    val keychainUiTrigger by sharedComponentViewModel.keychainUiTriggerStateFlow.collectAsStateWithLifecycle()
+    val keychainRepository = currentKoinScope().getOrNull<KeychainRepository>()
+    val containerVault = currentKoinScope().getOrNull<ContainerVault>()
+    val containerDialogs = currentKoinScope().getOrNull<ContainerDialogs>()
+    val secureClipboardController = currentKoinScope().getOrNull<SecureClipboardController>()
+
+    val keychainSinglePane: (@Composable () -> Unit)? = activeKeychain?.let { state ->
+        if (keychainRepository != null && containerVault != null) {
+            {
+                KeychainScreen(
+                    container = state.container,
+                    selectedNoteId = state.selectedNoteId,
+                    selectedFolderId = state.selectedFolderId,
+                    isLocked = state.isLocked,
+                    keychainRepository = keychainRepository,
+                    vault = containerVault,
+                    containerDialogs = containerDialogs,
+                    clipboardController = secureClipboardController,
+                    uiTrigger = keychainUiTrigger,
+                    onConsumeTrigger = { sharedComponentViewModel.consumeKeychainUiTrigger() },
+                    onSelectNoteId = { noteId -> sharedComponentViewModel.openKeychainEntry(noteId) },
+                    onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
+                )
+            }
+        } else null
+    }
 
     val noteSnapshotter = currentKoinScope().get<NoteSnapshotter>()
     val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
@@ -354,6 +385,7 @@ fun NoteeMainScreen(
                     )
                 },
             ),
+            singlePaneContent = keychainSinglePane,
             firstContent = {
                 WithTextScale(textScale) {
                     EditorScreen(
@@ -392,8 +424,12 @@ fun NoteeMainScreen(
                 onBackCompleted = compositionUiState.onLeaveFullScreen
             )
 
-            WithTextScale(textScale) {
-                CompositionScreen(compositionUiState = compositionUiState)
+            if (keychainSinglePane != null) {
+                keychainSinglePane()
+            } else {
+                WithTextScale(textScale) {
+                    CompositionScreen(compositionUiState = compositionUiState)
+                }
             }
         }
 
@@ -598,8 +634,8 @@ fun ExplorerContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Notee.colors.windowBg)
-            .padding(bottom = if (platformIsDesktop()) SmallPadding else 0.dp),
+            .background(if (!isTouch) Notee.colors.windowBg else Color.Transparent)
+            .padding(bottom = if (!isTouch) SmallPadding else 0.dp),
     ) {
         ExplorerSearchAndSortRow(
             searchQuery = searchQuery,
@@ -617,16 +653,16 @@ fun ExplorerContent(
                 actionBarUiState.onToggleFavouritesOnly()
             },
             isTouch = isTouch,
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = if (!isTouch) 2.dp else 0.dp),
         )
 
         ResponsiveToolbar(
             modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
             responsiveToolbarStyle = ResponsiveToolbarStyle(
-                iconSize = if (platformIsDesktop()) SmallIconSize else IconSize,
+                iconSize = if (!isTouch) SmallIconSize else IconSize,
                 iconTint = Notee.colors.icon,
                 spacerTint = MaterialTheme.colorScheme.outline,
-                backgroundIconColor = Notee.colors.controlRestBg,
+                backgroundIconColor = if (!isTouch) Notee.colors.controlRestBg else Notee.colors.insetBgSoft,
                 iconTintAccent = Notee.colors.accent,
                 backgroundIconAccentColor = Notee.colors.selectedBg,
                 toolbarPadding = SmallPadding,
@@ -640,6 +676,7 @@ fun ExplorerContent(
                 )
             ),
             contentAlignment = Alignment.CenterEnd,
+            isTouch = isTouch,
             items = actionBarUiState.explorerToolItem,
         )
 
@@ -648,7 +685,7 @@ fun ExplorerContent(
             .fillMaxSize()
             .padding(bottom = if (isPicking) ExplorerSelectionBarRoom else 0.dp)
             .let {
-                if (platformIsDesktop()) {
+                if (!isTouch) {
                     it.clip(spaceCardShape)
                         .background(Notee.colors.cardBg, spaceCardShape)
                         .border(1.dp, Notee.colors.border, spaceCardShape)
@@ -1369,7 +1406,7 @@ fun BonsaiContent(
             anchor.value = node.content.key
             // The note opens with the cursor where the user left it, and the editor takes the
             // focus at once: the field of the note opened takes it over, see TextFieldWithLineCount
-            val takesTheUserIn = focusTheEditor != null && node.content is NoteElement
+            val takesTheUserIn = focusTheEditor != null && node.content is NoteElement && node.content.container?.isKeychain != true
             selectNode(node, takesTheUserIn)
             if (takesTheUserIn) focusTheEditor?.invoke() else if (!isTouch) takeTheKeys()
             // On a phone the drawer closes over the note that was chosen

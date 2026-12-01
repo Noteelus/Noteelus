@@ -14,6 +14,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.MIGRATION_10_11
 import com.melanoxy.noteelus.data.local.database.MIGRATION_11_12
 import com.melanoxy.noteelus.data.local.database.MIGRATION_12_13
+import com.melanoxy.noteelus.data.local.database.MIGRATION_13_14
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -87,7 +88,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -229,6 +230,16 @@ val repositoryModule = module {
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }
     single { PaneNoteHeaderController(get(), getOrNull(), get(), get()) }
+    single { com.melanoxy.noteelus.data.keychain.KeychainRepository(get(), get()) }
+    single {
+        com.melanoxy.noteelus.data.keychain.SecureClipboardController(
+            clipboard = getOrNull(),
+            settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
+            scope = get(),
+            vault = getOrNull(),
+            appLock = getOrNull(),
+        )
+    }
 }
 
 val serviceModule = module {

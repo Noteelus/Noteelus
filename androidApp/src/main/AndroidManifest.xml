@@ -39,6 +39,25 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Keychain Autofill biometric/unlock/picker sheet -->
+        <activity
+            android:name="com.melanoxy.noteelus.data.keychain.autofill.AutofillAuthActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Noteelus" />
+        <!-- Native Android AutofillService for Noteelus Keychain ("Trousseau") -->
+        <service
+            android:name="com.melanoxy.noteelus.data.keychain.autofill.NoteelusAutofillService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service_config" />
+        </service>
         <!-- Lends a file of a note to the app that opens it, for as long as it shows it -->
         <provider
             android:name="androidx.core.content.FileProvider"

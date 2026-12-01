@@ -708,6 +708,17 @@ class NoteEditorSession(
             if (sealed.isLocked(place)) {
                 // Nothing goes into a locked container: the note open stays
                 open.noteId ?: -1L
+            } else if (sealed.isKeychain(place)) {
+                val entryTitle = "Entry ${notesOf(place).size + 1}"
+                val initial = com.melanoxy.noteelus.data.keychain.KeychainCodec.encode(
+                    com.melanoxy.noteelus.data.keychain.KeychainEntry(
+                        kind = com.melanoxy.noteelus.data.keychain.KeychainEntryKind.LOGIN,
+                        title = entryTitle,
+                    )
+                )
+                val note = insertNote(place, content = initial, title = entryTitle)
+                save(swapTo(place, note))
+                note.id
             } else if (open.noteId == null) {
                 adoptDraft(open, place)
             } else {
@@ -1139,8 +1150,8 @@ class NoteEditorSession(
                 if (current.bufferId == state.bufferId) current.copy(savedText = text) else current
             }
         } else if (text.isNotBlank()) {
-            // A draft never lands in a locked container: it goes to the first plain folder instead
-            val place = state.place?.takeUnless { sealed.isLocked(it) } ?: NotePlace.Folder(firstFolderId())
+            // A draft never lands in a locked or Keychain container: it goes to the first plain folder instead
+            val place = state.place?.takeUnless { sealed.isLocked(it) || sealed.isKeychain(it) } ?: NotePlace.Folder(firstFolderId())
             adoptDraft(state, place)
         }
     }

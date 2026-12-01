@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +88,7 @@ actual fun TwoPaneLayout(
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
+    singlePaneContent: (@Composable () -> Unit)?,
 ) {
     TwoPaneLayout(
         modifier = modifier,
@@ -96,6 +98,7 @@ actual fun TwoPaneLayout(
         secondContent = secondContent,
         actionBar = actionBar,
         splitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.keptSplitPosition()),
+        singlePaneContent = singlePaneContent,
     )
 }
 
@@ -112,6 +115,7 @@ internal fun TwoPaneLayout(
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
     splitPaneState: SplitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.keptSplitPosition()),
+    singlePaneContent: (@Composable () -> Unit)? = null,
 ) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
@@ -203,7 +207,11 @@ internal fun TwoPaneLayout(
             modifier = Modifier,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
+            if (singlePaneContent != null) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    singlePaneContent()
+                }
+            } else {
             HorizontalSplitPane(
                 modifier = Modifier
                     .testTag("two_pane_split_pane")
@@ -360,7 +368,8 @@ internal fun TwoPaneLayout(
 
                 }
             }
-            if (!isOnMinimalist) Row(
+            }
+            if (!isOnMinimalist && singlePaneContent == null) Row(
                 modifier = Modifier.height(MaxPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End

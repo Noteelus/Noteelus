@@ -95,6 +95,9 @@ class ContainerBorder(private val vault: ContainerVault) {
         for (row in paste.rows) {
             val source = sourceOf(row)
             val target = targetOf(row, paste)
+            if (row !is PastedRow.Container && (source?.isKeychain == true) != (target?.isKeychain == true)) {
+                return BorderCrossing.Refused(PasteOutcome.KeychainBoundary)
+            }
             val carried = notesCarried(row, paste.isCut)
             notes += carried
             if (source?.uuid == target?.uuid) continue
@@ -166,6 +169,9 @@ class ContainerBorder(private val vault: ContainerVault) {
     private suspend fun inTurn(paste: RowsPaste, copySuffix: String, now: Instant, granted: Map<String, ExitPass>): PasteOutcome {
         // Planned again in the turn: what changed since the question counts
         val plans = paste.rows.map { Planned(it, sourceOf(it), targetOf(it, paste)) }
+        if (plans.any { it.row !is PastedRow.Container && (it.from?.isKeychain == true) != (it.to?.isKeychain == true) }) {
+            return PasteOutcome.KeychainBoundary
+        }
         val involved = plans.flatMap { listOfNotNull(it.from, it.to) }.distinctBy { it.uuid }
         val keys = mutableMapOf<String, ContainerKey>()
         for (container in involved) keys[container.uuid] = vault.keyOf(container.uuid) ?: return PasteOutcome.Locked

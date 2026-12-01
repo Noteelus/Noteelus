@@ -28,6 +28,9 @@ interface SealedNotes {
 
     // A place of a locked encrypted container: it never becomes the open place
     suspend fun isLocked(place: NotePlace): Boolean = false
+
+    // A place inside a Keychain ("Trousseau") container: raw Markdown drafts/notes never land here
+    suspend fun isKeychain(place: NotePlace): Boolean = false
 }
 
 // The session's own, for the notes of a device with no encrypted container (and the tests)

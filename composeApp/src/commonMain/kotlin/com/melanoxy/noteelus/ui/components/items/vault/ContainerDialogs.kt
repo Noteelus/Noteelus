@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -14,7 +15,11 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.ExitScope
+import com.melanoxy.noteelus.data.vault.KeychainCreation
+import com.melanoxy.noteelus.data.vault.KeychainPreparation
 import com.melanoxy.noteelus.data.vault.MergeAnswer
+import com.melanoxy.noteelus.data.vault.PreparedKeychainCreation
+import com.melanoxy.noteelus.data.vault.SystemKeychainPreparation
 import noteelus.composeapp.generated.resources.merge_done
 import com.melanoxy.noteelus.data.vault.Preparation
 import com.melanoxy.noteelus.data.vault.PreparedEncryption
@@ -99,6 +104,31 @@ sealed interface ContainerDialog {
 
     // « Retirer le chiffrement de « Coffre » ? », then its progress while isRemoving
     data class RemoveEncryption(override val container: ContainerEntity, val isRemoving: Boolean = false) : ContainerDialog
+
+    // Atomic creation of a Keychain container ("Trousseau"): password/biometric + recovery key before any DB insert
+    data class CreateKeychain(
+        val name: String,
+        val color: ContainerColor,
+        val spaceId: Long?,
+        val step: KeychainCreateStep,
+        val onCreated: (Long) -> Unit = {},
+        override val container: ContainerEntity = ContainerEntity(
+            name = name,
+            color = color,
+            isEncrypted = true,
+            isKeychain = true,
+            spaceId = spaceId,
+        ),
+    ) : ContainerDialog
+}
+
+sealed interface KeychainCreateStep {
+    data object Password : KeychainCreateStep
+    data class Refused(val message: StringResource) : KeychainCreateStep
+    class Key(val shown: String) : KeychainCreateStep {
+        override fun toString() = "Key"
+    }
+    data object Creating : KeychainCreateStep
 }
 
 // What the exit's question says
@@ -154,10 +184,14 @@ class ContainerDialogs(
 
     // Whether the recovery key is on the screen: the window is then kept out of Recents and of
     // screenshots, as while a container is open (the container is still plain at that step)
-    val showsARecoveryKey: Flow<Boolean> = dialogFlow.map { it is ContainerDialog.Encrypt && it.step is EncryptStep.Key }.distinctUntilChanged()
+    val showsARecoveryKey: Flow<Boolean> = dialogFlow.map {
+        (it is ContainerDialog.Encrypt && it.step is EncryptStep.Key) ||
+            (it is ContainerDialog.CreateKeychain && it.step is KeychainCreateStep.Key)
+    }.distinctUntilChanged()
 
     // The key made at step 1, until Continuer hands it to the vault or Annuler wipes it
     private val prepared = MutableStateFlow<PreparedEncryption?>(null)
+    private val preparedKeychain = MutableStateFlow<PreparedKeychainCreation?>(null)
     private var deletesTheBackups = false
 
     init {
@@ -268,7 +302,102 @@ class ContainerDialogs(
 
     internal fun show(dialog: ContainerDialog) {
         prepared.getAndUpdate { null }?.discard()
+        preparedKeychain.getAndUpdate { null }?.discard()
         dialogFlow.value = dialog
+    }
+
+    fun startCreateKeychain(
+        name: String,
+        color: ContainerColor,
+        spaceId: Long?,
+        onCreated: (Long) -> Unit = {},
+    ) {
+        if (!vault.isAvailable) {
+            return show(ContainerDialog.CreateKeychain(name, color, spaceId, KeychainCreateStep.Refused(Res.string.unlock_unavailable), onCreated))
+        }
+        show(ContainerDialog.CreateKeychain(name, color, spaceId, KeychainCreateStep.Password, onCreated))
+    }
+
+    suspend fun prepareKeychain(dialog: ContainerDialog.CreateKeychain, password: CharArray) {
+        val asking = dialogFlow.value
+        when (val prep = inTheAppsScope { vault.prepareKeychainCreation(dialog.name, dialog.color, dialog.spaceId, password) }) {
+            is KeychainPreparation.Prepared -> applyPreparedKeychain(asking, dialog, prep.creation)
+            is KeychainPreparation.Refused -> setKeychainStep(dialog, KeychainCreateStep.Refused(messageOf(prep.answer) ?: Res.string.unlock_unavailable))
+        }
+    }
+
+    suspend fun prepareKeychainWithSystem(dialog: ContainerDialog.CreateKeychain, reason: String): SystemAnswer {
+        val asking = dialogFlow.value
+        return when (val prep = inTheAppsScope { vault.prepareKeychainCreationWithSystem(dialog.name, dialog.color, dialog.spaceId, reason) }) {
+            is SystemKeychainPreparation.Prepared -> {
+                applyPreparedKeychain(asking, dialog, prep.creation)
+                SystemAnswer.Verified
+            }
+            is SystemKeychainPreparation.NotVerified -> prep.answer
+            is SystemKeychainPreparation.Refused -> {
+                setKeychainStep(dialog, KeychainCreateStep.Refused(messageOf(prep.answer) ?: Res.string.unlock_unavailable))
+                SystemAnswer.Unavailable
+            }
+        }
+    }
+
+    suspend fun prepareKeychainWithPasswordAndSystem(
+        dialog: ContainerDialog.CreateKeychain,
+        password: CharArray,
+        reason: String,
+    ): SystemAnswer {
+        val asking = dialogFlow.value
+        return when (val prep = inTheAppsScope { vault.prepareKeychainCreationWithPasswordAndSystem(dialog.name, dialog.color, dialog.spaceId, password, reason) }) {
+            is SystemKeychainPreparation.Prepared -> {
+                applyPreparedKeychain(asking, dialog, prep.creation)
+                SystemAnswer.Verified
+            }
+            is SystemKeychainPreparation.NotVerified -> prep.answer
+            is SystemKeychainPreparation.Refused -> {
+                setKeychainStep(dialog, KeychainCreateStep.Refused(messageOf(prep.answer) ?: Res.string.unlock_unavailable))
+                SystemAnswer.Unavailable
+            }
+        }
+    }
+
+    private fun applyPreparedKeychain(
+        asking: ContainerDialog?,
+        dialog: ContainerDialog.CreateKeychain,
+        made: PreparedKeychainCreation,
+    ) {
+        val chars = made.recoveryKey.formatted()
+        val shown = chars.concatToString()
+        chars.fill(' ')
+        val stillAsked = dialogFlow.value.let { it === asking && it is ContainerDialog.CreateKeychain && it.step == KeychainCreateStep.Password }
+        if (!stillAsked) return made.discard()
+        preparedKeychain.getAndUpdate { made }?.discard()
+        setKeychainStep(dialog, KeychainCreateStep.Key(shown))
+    }
+
+    fun confirmKeychainCreation(dialog: ContainerDialog.CreateKeychain) {
+        val made = preparedKeychain.getAndUpdate { null } ?: return
+        setKeychainStep(dialog, KeychainCreateStep.Creating)
+        scope.launch {
+            when (val res = inTheAppsScope { vault.commitKeychainCreation(made) }) {
+                is KeychainCreation.Created -> {
+                    res.recoveryKey.wipe()
+                    dialogFlow.update { shown -> if (shown is ContainerDialog.CreateKeychain && shown.name == dialog.name) null else shown }
+                    say(Res.string.encrypt_done, dialog.name)
+                    dialog.onCreated(res.containerId)
+                }
+                is KeychainCreation.Refused -> {
+                    setKeychainStep(dialog, KeychainCreateStep.Refused(messageOf(res.answer) ?: Res.string.unlock_unavailable))
+                }
+            }
+        }
+    }
+
+    private fun setKeychainStep(dialog: ContainerDialog.CreateKeychain, step: KeychainCreateStep) {
+        dialogFlow.update { shown ->
+            if (shown is ContainerDialog.CreateKeychain && shown.name == dialog.name && shown.color == dialog.color) {
+                shown.copy(step = step)
+            } else shown
+        }
     }
 
     // Annuler, Esc, a click beside it. Nothing stops the sealing of the notes once it started; the
@@ -276,9 +405,11 @@ class ContainerDialogs(
     fun dismiss() {
         val shown = dialogFlow.value
         if (shown is ContainerDialog.Encrypt && shown.step == EncryptStep.Sealing) return
+        if (shown is ContainerDialog.CreateKeychain && shown.step == KeychainCreateStep.Creating) return
         if (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) return
         if (shown is ContainerDialog.Merge && shown.isWorking) return
         prepared.getAndUpdate { null }?.discard()
+        preparedKeychain.getAndUpdate { null }?.discard()
         dialogFlow.value = null
     }
 
@@ -286,8 +417,10 @@ class ContainerDialogs(
     // is wiped, and nothing stays to come back over the lock
     fun leave() {
         prepared.getAndUpdate { null }?.discard()
+        preparedKeychain.getAndUpdate { null }?.discard()
         val shown = dialogFlow.value
         val isWorking = (shown is ContainerDialog.Encrypt && (shown.step == EncryptStep.Sealing || shown.step == EncryptStep.Files)) ||
+            (shown is ContainerDialog.CreateKeychain && shown.step == KeychainCreateStep.Creating) ||
             (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) || (shown is ContainerDialog.Merge && shown.isWorking)
         if (!isWorking) dialogFlow.value = null
     }

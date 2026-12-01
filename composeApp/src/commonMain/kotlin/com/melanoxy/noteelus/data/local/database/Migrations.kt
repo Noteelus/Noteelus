@@ -172,3 +172,9 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
         connection.execSQL("ALTER TABLE `sharedRemoteItem` ADD COLUMN `baseContent` TEXT NOT NULL DEFAULT ''")
     }
 }
+
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `container` ADD COLUMN `isKeychain` INTEGER NOT NULL DEFAULT 0")
+    }
+}

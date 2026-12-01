@@ -11,3 +11,8 @@
 -dontwarn java.lang.management.**
 -dontwarn java.awt.**
 -dontwarn javax.swing.**
+
+# Keychain Autofill & @Serializable models
+-keep class com.melanoxy.noteelus.data.keychain.autofill.NoteelusAutofillService { *; }
+-keep class com.melanoxy.noteelus.data.keychain.autofill.AutofillAuthActivity { *; }
+-keep class com.melanoxy.noteelus.data.keychain.** { *; }

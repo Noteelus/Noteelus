@@ -20,6 +20,8 @@ enum class PasteOutcome {
     // Across the border: a row leaves an encrypted container without its password typed for this
     // action (the owner's decision of 14 November), nothing changed
     PasswordFirst,
+    // Trying to move/copy a regular note into a Keychain container or vice versa
+    KeychainBoundary,
 }
 
 // Where a row dragged between two rows of the explorer lands: just before or just after this row

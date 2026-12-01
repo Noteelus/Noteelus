@@ -33,6 +33,7 @@ data class ContainerElement(
     override val created get() = containerEntity.creationInstant
     override val container: ContainerEntity? get() = null
     val isEncrypted: Boolean get() = containerEntity.isEncrypted
+    val isKeychain: Boolean get() = containerEntity.isKeychain
 }
 
 data class FolderElement(

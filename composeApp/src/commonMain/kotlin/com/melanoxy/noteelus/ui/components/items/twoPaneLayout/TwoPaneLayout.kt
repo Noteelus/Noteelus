@@ -12,4 +12,5 @@ expect fun TwoPaneLayout(
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
+    singlePaneContent: (@Composable () -> Unit)? = null,
 )

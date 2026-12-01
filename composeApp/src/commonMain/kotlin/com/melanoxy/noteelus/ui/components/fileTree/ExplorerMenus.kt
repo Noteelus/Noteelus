@@ -1,13 +1,40 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.icons.KeychainIcons
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.keychain_container_type_keychain
+import noteelus.composeapp.generated.resources.keychain_container_type_keychain_hint
+import noteelus.composeapp.generated.resources.keychain_container_type_notes
+import noteelus.composeapp.generated.resources.keychain_import_csv
+import noteelus.composeapp.generated.resources.keychain_new_entry
+import noteelus.composeapp.generated.resources.keychain_security_audit
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -20,6 +47,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
@@ -138,11 +166,49 @@ fun containerSwatches(): List<Pair<Color, String>> = ContainerColor.entries.map 
     )
 }
 
-// Nouveau conteneur's dialog: the name, then the colour dots under it
+// Nouveau conteneur's dialog: optional Notes | Trousseau toggle, the name, then the colour dots under it
 @Composable
-fun ContainerNameAndColorFields(name: MutableStateFlow<String>, color: MutableStateFlow<ContainerColor>) {
+fun ContainerNameAndColorFields(
+    name: MutableStateFlow<String>,
+    color: MutableStateFlow<ContainerColor>,
+    isKeychain: MutableStateFlow<Boolean>? = null,
+) {
     val chosen by color.collectAsState()
+    val keychainSelected = isKeychain?.collectAsState()?.value ?: false
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (isKeychain != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(CornerShapeInSize))
+                    .background(Notee.colors.insetBg)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ContainerTypePill(
+                    label = stringResource(Res.string.keychain_container_type_notes),
+                    icon = ActionbarIconPack.Box,
+                    selected = !keychainSelected,
+                    onClick = { isKeychain.value = false },
+                    modifier = Modifier.weight(1f),
+                )
+                ContainerTypePill(
+                    label = stringResource(Res.string.keychain_container_type_keychain),
+                    icon = KeychainIcons.ShieldKey,
+                    selected = keychainSelected,
+                    onClick = { isKeychain.value = true },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (keychainSelected) {
+                Text(
+                    text = stringResource(Res.string.keychain_container_type_keychain_hint),
+                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                )
+            }
+        }
         NoteeOutlinedTextField(
             textFieldValueMutableStateFlow = name,
             labelResourceId = Res.string.dialog_box_hint_container_name,
@@ -150,6 +216,46 @@ fun ContainerNameAndColorFields(name: MutableStateFlow<String>, color: MutableSt
         Column(Modifier.padding(top = MediumPadding)) {
             SettingsAccentDots(containerSwatches(), ContainerColor.entries.indexOf(chosen)) { color.value = ContainerColor.entries[it] }
         }
+    }
+}
+
+@Composable
+private fun ContainerTypePill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (selected) Notee.colors.dialogBg else Color.Transparent
+    val borderColor = if (selected) Notee.colors.accent.copy(alpha = 0.55f) else Color.Transparent
+    val contentColor = if (selected) Notee.colors.text else Notee.colors.textMuted
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) Notee.colors.accent else Notee.colors.textMuted,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = contentColor,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
@@ -185,8 +291,14 @@ fun explorerMenuEntries(
     }
     if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption, spaces, activeSpaceId, defaultAccent)
     val rename = NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil, onClick = on(ActionBarAction.EditExplorerSelectedItem))
+    val newNoteLabel = if (element.container?.isKeychain == true) {
+        stringResource(Res.string.keychain_new_entry)
+    } else {
+        stringResource(Res.string.explorer_menu_new_note)
+    }
     val newNote = NoteeMenuEntry.Action(
-        stringResource(Res.string.explorer_menu_new_note), NoteeIconPack.FilePlus2,
+        newNoteLabel,
+        if (element.container?.isKeychain == true) KeychainIcons.ShieldKey else NoteeIconPack.FilePlus2,
         onClick = on(ActionBarAction.CreateNewNoteIn(element.notePlace)),
     )
     val clipboard = listOf(
@@ -276,13 +388,13 @@ private fun encryptedContainerMenuEntries(
         isDestructive = true, onClick = on(ActionBarAction.DeleteExplorerSelectedItem),
     )
     val moveContainer = crossSpaceMenuEntries(element, spaces, activeSpaceId, defaultAccent = defaultAccent, allowCopy = false, onAction = onAction)
-    if (element.isLocked) return listOf(
+    if (element.isLocked) return listOfNotNull(
         NoteeMenuEntry.Action(stringResource(Res.string.container_unlock), ActionbarIconPack.LockOpen, onClick = encryption(EncryptionAction.Unlock)),
         NoteeMenuEntry.Divider,
         rename, color,
         NoteeMenuEntry.Divider,
         changePassword,
-        removeEncryption,
+        if (element.isKeychain) null else removeEncryption,
     ) + moveContainer + listOf(
         NoteeMenuEntry.Divider,
         delete,
@@ -302,23 +414,49 @@ private fun encryptedContainerMenuEntries(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_select), ActionbarIconPack.SelectAll, onClick = onSelect),
     )
+    val newEntryItem = if (element.isKeychain) {
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.keychain_new_entry),
+            KeychainIcons.ShieldKey,
+            onClick = { onAction(ActionBarAction.CreateKeychainEntryIn(element.id)) },
+        )
+    } else {
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.explorer_menu_new_note),
+            NoteeIconPack.FilePlus2,
+            onClick = on(ActionBarAction.CreateNewNoteIn(element.notePlace)),
+        )
+    }
+    val keychainTools = if (element.isKeychain) listOf(
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.keychain_security_audit),
+            KeychainIcons.SecurityAudit,
+            onClick = { onAction(ActionBarAction.OpenKeychainAudit(element.id)) },
+        ),
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.keychain_import_csv),
+            ActionbarIconPack.FileSymlink,
+            onClick = { onAction(ActionBarAction.ImportKeychainCsv(element.id)) },
+        ),
+    ) else emptyList()
     return listOf(
         rename, color,
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_new_folder), ActionbarIconPack.FolderPlus, onClick = on(ActionBarAction.CreateNewFolder)),
-        NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_new_note), NoteeIconPack.FilePlus2, onClick = on(ActionBarAction.CreateNewNoteIn(element.notePlace))),
+        newEntryItem,
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_cut), ActionbarIconPack.Cut, onClick = on(ActionBarAction.CutExplorerSelectedItem)),
         NoteeMenuEntry.Action(
             stringResource(Res.string.explorer_tool_paste), ActionbarIconPack.ClipboardPaste,
             isEnabled = hasSomethingToPaste, onClick = on(ActionBarAction.PasteExplorerSelectedItem),
         ),
-    ) + moveContainer + select + listOfNotNull(
+    ) + keychainTools + moveContainer + select + listOfNotNull(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.container_lock), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.Lock)),
         systemEntry,
         changePassword,
-        removeEncryption,
+        if (element.isKeychain) null else removeEncryption,
         paused?.let {
             NoteeMenuEntry.Action(stringResource(Res.string.container_resume_encryption, it), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.ResumeEncryption))
         },

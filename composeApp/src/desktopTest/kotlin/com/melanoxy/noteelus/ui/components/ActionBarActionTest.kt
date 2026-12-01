@@ -63,6 +63,7 @@ class ActionBarActionTest {
                     ActionBarAction.SetContainerColor::class.java -> ActionBarAction.SetContainerColor((element as? ContainerElement)?.id ?: 4242, ContainerColor.Blue)
                     // A tab's menu: the element's note, and a note that is not there for the others
                     ActionBarAction.RenameNote::class.java -> ActionBarAction.RenameNote((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.RenameNoteDirectly::class.java -> ActionBarAction.RenameNoteDirectly((element as? NoteElement)?.id ?: 4242, "Renamed")
                     ActionBarAction.DeleteNote::class.java -> ActionBarAction.DeleteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.ToggleFavouriteNote::class.java -> ActionBarAction.ToggleFavouriteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.RevealNote::class.java -> ActionBarAction.RevealNote((element as? NoteElement)?.id ?: 4242)
@@ -71,6 +72,10 @@ class ActionBarActionTest {
                     ActionBarAction.ContainerEncryption::class.java -> (element as? ContainerElement)?.let {
                         ActionBarAction.ContainerEncryption(it.containerEntity, com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction.Lock)
                     }
+                    // Keychain container actions
+                    ActionBarAction.CreateKeychainEntryIn::class.java -> ActionBarAction.CreateKeychainEntryIn((element as? ContainerElement)?.id ?: 4242)
+                    ActionBarAction.OpenKeychainAudit::class.java -> ActionBarAction.OpenKeychainAudit((element as? ContainerElement)?.id ?: 4242)
+                    ActionBarAction.ImportKeychainCsv::class.java -> ActionBarAction.ImportKeychainCsv((element as? ContainerElement)?.id ?: 4242)
                     // A row dropped on the root's empty space: a note is refused there, a folder goes
                     ActionBarAction.DropExplorerItems::class.java -> element?.let { ActionBarAction.DropExplorerItems(listOf(it), ExplorerDrop.Into(null)) }
                     // The selection: the element alone, then the phone's mode and what its bar does
@@ -91,6 +96,42 @@ class ActionBarActionTest {
                     ActionBarAction.MoveElementToSpace::class.java -> element?.let { ActionBarAction.MoveElementToSpace(it, 1) }
                     ActionBarAction.CopyElementToSpace::class.java -> element?.let { ActionBarAction.CopyElementToSpace(it, 1) }
                     ActionBarAction.DropExplorerItemsOnSpace::class.java -> element?.let { ActionBarAction.DropExplorerItemsOnSpace(listOf(it), 1) }
+                    // Public Drive sharing
+                    ActionBarAction.ShareNotePublicly::class.java -> ActionBarAction.ShareNotePublicly()
+                    ActionBarAction.ShareExplorerElementPublicly::class.java -> element?.let { ActionBarAction.ShareExplorerElementPublicly(it) }
+                    ActionBarAction.SetPublicShareMode::class.java -> {
+                        val out = com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity(
+                            itemKind = "note", itemUuid = "u-1", driveFileId = "d-1", manifestFileId = "m-1", shareUrl = "https://example.invalid", sharedAtMillis = 1L,
+                        )
+                        ActionBarAction.SetPublicShareMode(out, "read_only")
+                    }
+                    ActionBarAction.OpenAddCollaboratorDialog::class.java -> {
+                        val out = com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity(
+                            itemKind = "note", itemUuid = "u-1", driveFileId = "d-1", manifestFileId = "m-1", shareUrl = "https://example.invalid", sharedAtMillis = 1L,
+                        )
+                        ActionBarAction.OpenAddCollaboratorDialog(out)
+                    }
+                    ActionBarAction.CopyPublicShareUrl::class.java -> ActionBarAction.CopyPublicShareUrl("https://example.invalid")
+                    ActionBarAction.CopyCollaboratorReturnLink::class.java -> ActionBarAction.CopyCollaboratorReturnLink(4242)
+                    ActionBarAction.StopPublicSharing::class.java -> {
+                        val out = com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity(
+                            itemKind = "note", itemUuid = "u-1", driveFileId = "d-1", manifestFileId = "m-1", shareUrl = "https://example.invalid", sharedAtMillis = 1L,
+                        )
+                        ActionBarAction.StopPublicSharing(out)
+                    }
+                    ActionBarAction.ConnectSharedLink::class.java -> ActionBarAction.ConnectSharedLink("not-a-valid-id")
+                    ActionBarAction.SyncSharedLink::class.java -> ActionBarAction.SyncSharedLink(4242)
+                    ActionBarAction.DuplicateSharedItemToSpace::class.java -> ActionBarAction.DuplicateSharedItemToSpace(4242)
+                    ActionBarAction.DuplicateSharedNoteToSpace::class.java -> ActionBarAction.DuplicateSharedNoteToSpace(4242)
+                    ActionBarAction.DisconnectSharedLink::class.java -> ActionBarAction.DisconnectSharedLink(4242)
+                    ActionBarAction.OpenSharedNote::class.java -> ActionBarAction.OpenSharedNote(4242)
+                    // LAN Spaces
+                    ActionBarAction.CreateLanSpace::class.java -> ActionBarAction.CreateLanSpace(null)
+                    ActionBarAction.JoinLanRoom::class.java -> ActionBarAction.JoinLanRoom(
+                        room = com.melanoxy.noteelus.data.lan.LanRoomAnnouncement("r-1", "Room", null, "p-1"),
+                        peer = com.melanoxy.noteelus.data.lan.LanPeer("p-1", "Peer", "127.0.0.1", 0),
+                    )
+                    ActionBarAction.LeaveLanSpace::class.java -> ActionBarAction.LeaveLanSpace(4242)
                     else -> actionClass.fields.firstOrNull { it.name == "INSTANCE" }?.get(null) as? ActionBarAction
                         ?: fail("Give a sample of ${actionClass.simpleName}")
                 }
@@ -108,8 +149,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 52 actions: a list that misses some would let them through
-        assertEquals(52, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 75 actions (74 apply on a NoteElement since ContainerEncryption requires a ContainerElement)
+        assertEquals(74, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them

@@ -199,6 +199,7 @@ class CrashNetTest {
                     single { database.trashDao() }
                     single { database.containerDao() }
                     single { database.spaceDao() }
+                    single { database.userPreferencesDao() }
                 },
                 repositoryModule
             )
