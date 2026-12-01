@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.data.vault
 
 import androidx.room3.Room
 import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.cipher.RecoveryKey
+import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
 import com.melanoxy.noteelus.data.cipher.platformCipherSuite
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -158,5 +160,71 @@ class ContainerVaultBiometricTest {
         assertTrue(vault.isOpen(uuid))
         assertTrue(vault.hasSystemUnlock(uuid))
         assertTrue(vault.isSystemOnly(uuid))
+    }
+
+    @Test
+    fun removeEncryptionWithSystemWorksWhileContainerIsLocked() = runBlocking<Unit> {
+        val containerId = repository.createContainer("Verrouillé")
+        val noteId = repository.createNote(NotePlace.Container(containerId), "Titre", "Contenu secret", kotlin.uuid.Uuid.random().toString(), false)
+        system.answer = SystemAnswer.Verified
+        val prepared = assertIs<SystemPreparation.Prepared>(vault.prepareEncryptionWithSystem(containerId, "confirm")).encryption
+        assertIs<Encryption.Encrypted>(vault.encrypt(prepared)).recoveryKey.wipe()
+        val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
+
+        assertTrue(vault.lock(containerId))
+        assertFalse(vault.isOpen(uuid))
+
+        var verifiedCalls = 0
+        system.answer = SystemAnswer.Cancelled
+        val cancelled = assertIs<SystemVaultAnswer.NotVerified>(
+            vault.removeEncryptionWithSystem(containerId, "confirm") { verifiedCalls++ }
+        )
+        assertEquals(SystemAnswer.Cancelled, cancelled.answer)
+        assertEquals(0, verifiedCalls)
+        assertTrue(checkNotNull(database.sealedDao().container(containerId)).isEncrypted)
+
+        system.answer = SystemAnswer.Verified
+        val removed = vault.removeEncryptionWithSystem(containerId, "confirm") { verifiedCalls++ }
+        assertEquals(SystemVaultAnswer.Done, removed)
+        assertEquals(1, verifiedCalls)
+        assertFalse(checkNotNull(database.sealedDao().container(containerId)).isEncrypted)
+        assertFalse(vault.hasSystemUnlock(uuid))
+        assertEquals("Contenu secret", database.sealedDao().note(noteId)?.content)
+    }
+
+    @Test
+    fun removeEncryptionWithRecoveryKeyWorksWhileContainerIsLocked() = runBlocking<Unit> {
+        val containerId = repository.createContainer("Secours")
+        val noteId = repository.createNote(NotePlace.Container(containerId), "Titre", "Texte clair", kotlin.uuid.Uuid.random().toString(), false)
+        val encrypted = assertIs<Encryption.Encrypted>(vault.encrypt(containerId, "mot-de-passe-long".toCharArray()))
+        val recovery = encrypted.recoveryKey
+        val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
+
+        assertEquals(SystemAnswer.Verified, vault.enableSystemUnlock(containerId, "confirm"))
+        assertTrue(vault.hasSystemUnlock(uuid))
+        assertTrue(vault.lock(containerId))
+        assertFalse(vault.isOpen(uuid))
+
+        val formatted = recovery.formatted()
+        val wrongChars = formatted.copyOf().also { it[0] = if (it[0] == 'A') 'B' else 'A' }
+        val wrongKey = (RecoveryKey.read(wrongChars) as? RecoveryKeyReading.Read)?.key
+        wrongChars.fill(' ')
+        if (wrongKey != null) {
+            try {
+                assertIs<VaultAnswer.Wrong>(vault.removeEncryptionWithRecoveryKey(containerId, wrongKey))
+            } finally {
+                wrongKey.wipe()
+            }
+        }
+        assertTrue(checkNotNull(database.sealedDao().container(containerId)).isEncrypted)
+
+        try {
+            assertEquals(VaultAnswer.Done, vault.removeEncryptionWithRecoveryKey(containerId, recovery))
+        } finally {
+            recovery.wipe()
+        }
+        assertFalse(checkNotNull(database.sealedDao().container(containerId)).isEncrypted)
+        assertFalse(vault.hasSystemUnlock(uuid))
+        assertEquals("Texte clair", database.sealedDao().note(noteId)?.content)
     }
 }

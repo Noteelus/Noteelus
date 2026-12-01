@@ -47,6 +47,8 @@ import com.melanoxy.noteelus.data.lock.LOCK_AWAY_MINUTES
 import com.melanoxy.noteelus.data.lock.LockSettingsDialog
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.ui.components.items.lock.LockPasswordDialog
+import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
+import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
 import com.melanoxy.noteelus.ui.components.items.lock.lockCheckMessage
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -291,6 +293,11 @@ fun LockSettingsDialogHost(appLock: AppLock, dialog: LockSettingsDialog) {
             )
             return
         }
+        val systemKind = remember(appLock, state.systemUnlock) { if (state.systemUnlock) appLock.systemKind() else null }
+        val systemReason = systemKind?.let { stringResource(it.reason) }
+        val scope = rememberCoroutineScope()
+        var isVerifying by remember { mutableStateOf(false) }
+        var systemError by remember { mutableStateOf<String?>(null) }
         LockPasswordDialog(
             title = Res.string.lock_remove_title,
             text = Res.string.lock_remove_text,
@@ -304,6 +311,37 @@ fun LockSettingsDialogHost(appLock: AppLock, dialog: LockSettingsDialog) {
                 if (result == PasswordCheck.Right) close()
                 lockCheckMessage(result, appLock)
             },
+            headerContent = if (systemKind != null && systemReason != null) {
+                {
+                    SystemUnlockActionButton(
+                        kind = systemKind,
+                        isPrimary = false,
+                        isBusy = isVerifying,
+                        onClick = {
+                            if (isVerifying) return@SystemUnlockActionButton
+                            isVerifying = true
+                            systemError = null
+                            scope.launch {
+                                val answer = try {
+                                    appLock.removeLockWithSystem(systemReason)
+                                } finally {
+                                    isVerifying = false
+                                }
+                                if (answer == SystemAnswer.Verified) close()
+                                else systemError = getString(Res.string.lock_system_not_verified)
+                            }
+                        },
+                    )
+                    systemError?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    SystemOrDivider()
+                }
+            } else null,
         )
     }
 }
