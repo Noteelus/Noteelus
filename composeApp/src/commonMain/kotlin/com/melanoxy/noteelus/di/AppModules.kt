@@ -228,9 +228,24 @@ val repositoryModule = module {
             captureVideoPoster = { filePath, storedName ->
                 val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync
-                val poster = player.posterOf(filePath, 640) ?: return@MultiAccountDriveSync
-                val jpeg = poster.picture?.encodePosterJpeg() ?: return@MultiAccountDriveSync
-                storage.savePosterFile(storedName, jpeg)
+                val vault = koinScope.getOrNullIfOpen<ContainerVault>()
+                if (vault != null && vault.isSealedPath(filePath)) {
+                    val openCopy = vault.openedFilePathOf(filePath)
+                    val existedBefore = openCopy != null && vault.sealedFiles?.exists(openCopy) == true
+                    val poster = try {
+                        player.posterOf(filePath, 640)
+                    } finally {
+                        if (!existedBefore && openCopy != null) {
+                            runCatching { vault.sealedFiles?.delete(openCopy) }
+                        }
+                    } ?: return@MultiAccountDriveSync
+                    val jpeg = poster.picture?.encodePosterJpeg() ?: return@MultiAccountDriveSync
+                    vault.saveSealedPosterForShownPath(filePath, jpeg)
+                } else {
+                    val poster = player.posterOf(filePath, 640) ?: return@MultiAccountDriveSync
+                    val jpeg = poster.picture?.encodePosterJpeg() ?: return@MultiAccountDriveSync
+                    storage.savePosterFile(storedName, jpeg)
+                }
             },
         )
     }

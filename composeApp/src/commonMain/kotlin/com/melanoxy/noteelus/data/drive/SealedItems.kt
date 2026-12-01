@@ -13,6 +13,7 @@ const val SEALED_NOTE_EXTENSION = ".nnote"
 const val SEALED_FOLDER_EXTENSION = ".nfolder"
 const val CONTAINER_KEY_EXTENSION = ".nkey"
 const val SEALED_FILE_EXTENSION = ".nfile"
+const val SEALED_POSTER_EXTENSION = ".nposter"
 
 private const val SEALED_FORMAT = 1
 

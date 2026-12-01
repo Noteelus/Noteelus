@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.89] - 2026-12-01
+
+Zero-knowledge encrypted video thumbnails (`.nposter`) and Drive size badges for encrypted containers.
+
+### Improved & Fixed
+- **Encrypted video preview thumbnails (`.nposter`)**: Online-only videos inside encrypted containers now capture, cache, and sync encrypted thumbnail posters (unlocked in memory via Coil alongside container keys) before eviction or on first playback, and show their Google Drive byte size in preview cards and Note Details.
+- **Plain online-only video previews**: Capture thumbnails before manual local eviction, preserve Google Drive `thumbnailLink` across metadata refreshes, fall back cleanly on signed thumbnail URLs, and auto-play sealed videos immediately after clicking Play.
+
 ## [1.0.88] - 2026-12-01
 
 Refined Drive storage mode labels and fixed a shutdown crash on startup cleanup.

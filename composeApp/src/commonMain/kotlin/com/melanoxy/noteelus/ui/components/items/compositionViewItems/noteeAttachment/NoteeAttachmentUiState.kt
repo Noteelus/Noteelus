@@ -106,6 +106,8 @@ data class NoteeAttachedFile(
     val isTempFetch: Boolean = false,
     // Known byte size (from Google Drive metadata) for online-only cards
     val sizeBytes: Long? = null,
+    // Locally cached poster path (plain video-posters/ or encrypted .poster.jpg) when available
+    val posterPath: String? = null,
 )
 
 // An embed of a paragraph: the line that holds it, from lineStart until lineEnd in the paragraph's

@@ -4,6 +4,8 @@ import com.melanoxy.noteelus.data.cipher.ByteSink
 import com.melanoxy.noteelus.data.cipher.ByteSource
 import com.melanoxy.noteelus.data.cipher.OpenedFileSink
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.SEALED_FILE_EXTENSION
+import com.melanoxy.noteelus.data.drive.SEALED_POSTER_EXTENSION
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -45,9 +47,36 @@ class SealedFiles(
     fun sealedFileShownAt(path: String): Pair<String, String>? {
         val shown = path.toPath()
         val folder = shown.parent ?: return null
-        if (folder.parent != sealedRoot || shown.name.endsWith(".nfile")) return null
+        if (folder.parent != sealedRoot ||
+            shown.name.endsWith(SEALED_FILE_EXTENSION) ||
+            shown.name.endsWith(SEALED_POSTER_EXTENSION) ||
+            shown.name.endsWith(SEALED_POSTER_SHOWN_SUFFIX)
+        ) return null
         if (uuidPartOf(shown.name) == null) return null
         return folder.name to shown.name
+    }
+
+    fun sealedPosterOf(containerUuid: String, uuid: String): Path =
+        sealedFolder(containerUuid) / "$uuid$SEALED_POSTER_EXTENSION"
+
+    fun sealedPosterUuids(containerUuid: String): Set<String> {
+        val folder = sealedFolder(containerUuid)
+        if (!fileSystem.exists(folder)) return emptySet()
+        return fileSystem.list(folder).map { it.name }.filter { it.endsWith(SEALED_POSTER_EXTENSION) }
+            .map { it.removeSuffix(SEALED_POSTER_EXTENSION) }
+            .filter { uuidPartOf(it) == it }.toSet()
+    }
+
+    fun shownPosterPath(containerUuid: String, storedName: String): String =
+        (sealedFolder(containerUuid) / "$storedName$SEALED_POSTER_SHOWN_SUFFIX").toString()
+
+    fun sealedPosterShownAt(path: String): Pair<String, String>? {
+        val shown = path.toPath()
+        val folder = shown.parent ?: return null
+        if (folder.parent != sealedRoot || !shown.name.endsWith(SEALED_POSTER_SHOWN_SUFFIX)) return null
+        val storedName = shown.name.removeSuffix(SEALED_POSTER_SHOWN_SUFFIX)
+        if (uuidPartOf(storedName) == null) return null
+        return folder.name to storedName
     }
 
     fun openFolder(containerUuid: String): Path = openRoot / containerUuid
@@ -369,3 +398,4 @@ internal fun uuidPartOf(storedName: String): String? {
 
 private const val MERGE_MARK = "merge.key"
 private const val MERGE_FOLDER = "merge"
+private const val SEALED_POSTER_SHOWN_SUFFIX = ".poster.jpg"

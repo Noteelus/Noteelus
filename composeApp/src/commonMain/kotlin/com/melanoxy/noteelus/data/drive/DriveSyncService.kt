@@ -619,6 +619,17 @@ class DriveSyncService(
         return withContext(context) { target.fetchPoster(storedName) }
     }
 
+    override suspend fun fetchSealedVideoPoster(containerUuid: String, storedName: String): String? {
+        val target = files ?: return null
+        return withContext(context) { target.fetchSealedPoster(containerUuid, storedName) }
+    }
+
+    override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String) {
+        val target = files ?: return
+        if (auth.account.value !is DriveAccount.SignedIn) return
+        withContext(context) { target.uploadSealedPoster(containerUuid, storedName) }
+    }
+
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
         resolveAll(listOf(conflict), choice)
     }

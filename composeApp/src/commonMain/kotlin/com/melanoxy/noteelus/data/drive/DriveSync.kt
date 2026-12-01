@@ -168,6 +168,12 @@ interface DriveSync {
 
     // Fetches and caches a video's thumbnail poster in video-posters/<storedName>.jpg; returns local path or null.
     suspend fun fetchVideoPoster(storedName: String): String? = null
+
+    // Fetches and caches an encrypted video's sealed thumbnail poster (.nposter); returns shown path or null.
+    suspend fun fetchSealedVideoPoster(containerUuid: String, storedName: String): String? = null
+
+    // Uploads a newly captured sealed video poster (.nposter) to Google Drive for the given container.
+    suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String) {}
 }
 
 data class DriveAttachmentInfo(

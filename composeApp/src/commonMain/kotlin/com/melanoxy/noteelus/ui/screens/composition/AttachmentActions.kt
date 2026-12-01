@@ -48,6 +48,7 @@ internal class AttachmentActions(
     private val videos: () -> VideoPlayer,
     private val say: (StringResource) -> Unit,
     private val vault: () -> ContainerVault? = { null },
+    private val onSealedPosterSaved: ((containerUuid: String, storedName: String) -> Unit)? = null,
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -89,12 +90,29 @@ internal class AttachmentActions(
             if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
         }
         val picture = poster?.picture
-        if (picture != null && vault()?.isSealedPath(file.path) != true) {
-            scope.launch(Dispatchers.Default) {
-                runCatching {
-                    val store = storage()
-                    if (!store.posterFileExists(file.name)) {
-                        picture.encodePosterJpeg()?.let { jpeg -> store.savePosterFile(file.name, jpeg) }
+        if (picture != null) {
+            val currentVault = vault()
+            if (currentVault != null && currentVault.isSealedPath(file.path)) {
+                scope.launch(Dispatchers.Default) {
+                    runCatching {
+                        if (!currentVault.hasSealedPosterForShownPath(file.path)) {
+                            picture.encodePosterJpeg()?.let { jpeg ->
+                                if (currentVault.saveSealedPosterForShownPath(file.path, jpeg) != null) {
+                                    currentVault.containerUuidOfShownPath(file.path)?.let { cUuid ->
+                                        onSealedPosterSaved?.invoke(cUuid, file.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                scope.launch(Dispatchers.Default) {
+                    runCatching {
+                        val store = storage()
+                        if (!store.posterFileExists(file.name)) {
+                            picture.encodePosterJpeg()?.let { jpeg -> store.savePosterFile(file.name, jpeg) }
+                        }
                     }
                 }
             }
