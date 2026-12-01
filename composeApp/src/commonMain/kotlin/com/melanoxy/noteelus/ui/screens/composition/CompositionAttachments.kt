@@ -75,11 +75,25 @@ internal suspend fun attachmentItemsOf(
                     val kind = kindOf(embed.dest, isOnTheDevice = file != null, isOnlineOnlyMissing = isOnlineOnlyMissing)
                     if (kind == NoteeAttachmentKind.Gallery) gallery += requireNotNull(file) else {
                         endGallery()
+                        val localPosterPath = if (
+                            kind == NoteeAttachmentKind.OnlineOnly &&
+                            FileType.fromExtension(embed.dest.substringAfterLast('.', "")) == FileType.VIDEO
+                        ) {
+                            when {
+                                sealedIn != null -> sealedIn.posterPathOf(embed.dest)
+                                runCatching { storage.posterFileExists(embed.dest) }.getOrDefault(false) ->
+                                    storage.posterPathOf(embed.dest)
+                                else -> null
+                            }
+                        } else {
+                            null
+                        }
                         val fallback = attachedFile(
                             embed = embed,
                             path = "",
                             isTempFetch = isOnlineOnlyMissing && kind == NoteeAttachmentKind.Missing,
                             sizeBytes = sizeBytes,
+                            posterPath = localPosterPath,
                         ).copy(place = place)
                         items += CompositionItem.Attachment(
                             nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: fallback)))
@@ -131,6 +145,7 @@ private fun attachedFile(
     isTemporary: Boolean = false,
     isTempFetch: Boolean = false,
     sizeBytes: Long? = null,
+    posterPath: String? = null,
 ): NoteeAttachedFile {
     val type = FileType.fromExtension(embed.dest.substringAfterLast('.', ""))
     val look = when (type) {
@@ -145,6 +160,7 @@ private fun attachedFile(
         isTemporary = isTemporary,
         isTempFetch = isTempFetch,
         sizeBytes = sizeBytes,
+        posterPath = posterPath,
     )
 }
 

@@ -30,6 +30,8 @@ class SealedNoteFiles(
             else -> PaneFile.At(shown)
         }
     }
+
+    fun posterPathOf(storedName: String): String? = vault.shownPosterPathOf(containerUuid, storedName)
 }
 
 sealed interface PaneFile {

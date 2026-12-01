@@ -441,4 +441,92 @@ class NoteMediaStorageSyncTest {
             b.close()
         }
     }
+
+    @Test
+    fun manualPlainVideoEvictionCapturesPosterBeforeDeletingLocalFile() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val posterJpeg = "MANUAL-PLAIN-POSTER".encodeToByteArray()
+            a.onCaptureVideoPoster = { _, storedName ->
+                a.storage.savePosterFile(storedName, posterJpeg)
+            }
+            val folderId = a.folder("Local")
+            a.file(video, videoBytes)
+            val noteId = a.note(folderId, "Clip", "![Clip]($video)")
+            a.syncedWithFiles()
+            assertFalse(a.storage.posterFileExists(video))
+
+            assertTrue(a.sync.evictAttachmentLocally(video, noteId))
+            assertNull(a.fileOrNull(video))
+            assertTrue(a.storage.posterFileExists(video))
+            assertContentEquals(posterJpeg, a.storage.files[a.storage.posterPathOf(video)])
+        } finally {
+            a.close()
+        }
+    }
+
+    @Test
+    fun sealedOnlineOnlyVideoCapturesEncryptedPosterAndExposesRemoteSizeAcrossDevices() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "Secret", "Texte")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val stored = checkNotNull(a.vaultHere().sealNewFile(noteId, "secret.mp4", videoBytes))
+            val fileUuid = stored.substringBefore('.')
+            val vaultA = a.vaultHere()
+            a.type(noteId, "![Vidéo]($stored)\n")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+
+            val markerText = "SECRET-POSTER-BYTES-1234"
+            val posterJpeg = markerText.encodeToByteArray()
+            a.onCaptureVideoPoster = { filePath, _ ->
+                vaultA.saveSealedPosterForShownPath(filePath, posterJpeg)
+            }
+
+            a.syncedWithFiles()
+
+            // Sur A : la vidéo chiffrée est évincée après upload, mais sa miniature chiffrée est capturée et envoyée sur Drive
+            val sealedFilesA = checkNotNull(a.sealedFiles)
+            assertFalse(sealedFilesA.exists(sealedFilesA.sealedFileOf(containerUuid, fileUuid)))
+            val posterOnDiskA = sealedFilesA.sealedPosterOf(containerUuid, fileUuid)
+            assertTrue(sealedFilesA.exists(posterOnDiskA))
+            assertFalse(markerText in sealedFilesA.readBytes(posterOnDiskA).decodeToString())
+
+            val drivePosters = drive.files.values.filter {
+                it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid &&
+                    !drive.isTrashed(it)
+            }
+            assertEquals(1, drivePosters.size)
+            val drivePosterBytes = checkNotNull(drivePosters.single().bytes)
+            assertFalse(markerText in drivePosterBytes.decodeToString())
+            assertTrue((a.sync.remoteAttachments.value[stored]?.sizeBytes ?: 0L) > 0L)
+
+            // Sur B : déverrouillage -> la miniature chiffrée vient automatiquement, la vidéo reste en ligne uniquement, et la taille Drive est connue
+            b.syncedWithFiles()
+            val onB = b.containerNamed("Coffre")
+            b.unlock(onB.id)
+            b.syncedWithFiles()
+
+            val sealedFilesB = checkNotNull(b.sealedFiles)
+            assertFalse(sealedFilesB.exists(sealedFilesB.sealedFileOf(onB.uuid, fileUuid)))
+            assertTrue(sealedFilesB.exists(sealedFilesB.sealedPosterOf(onB.uuid, fileUuid)))
+            assertTrue((b.sync.remoteAttachments.value[stored]?.sizeBytes ?: 0L) > 0L)
+
+            val shownPoster = checkNotNull(b.vaultHere().shownPosterPathOf(onB.uuid, stored))
+            assertContentEquals(posterJpeg, b.vaultHere().openPicture(shownPoster))
+
+            // Verrouillé sur B : impossible d'ouvrir la miniature sans clé
+            b.lock(onB.id)
+            assertNull(b.vaultHere().openPicture(shownPoster))
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
 }

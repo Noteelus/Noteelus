@@ -96,8 +96,29 @@ internal class DriveAttachments(
 ) {
     private val posterTurns = Semaphore(4)
     private val tempSealedLock = Mutex()
+    private val remoteLock = Mutex()
+    private var plainRemoteAttachments: Map<String, DriveAttachmentInfo> = emptyMap()
+    private var sealedRemoteAttachments: Map<String, DriveAttachmentInfo> = emptyMap()
     // Sealed files temporarily downloaded for ONLINE_ONLY preview/playback: (containerUuid, fileUuid)
     private val tempSealedFiles = mutableSetOf<Pair<String, String>>()
+
+    private suspend fun updatePlainRemoteAttachments(
+        transform: (Map<String, DriveAttachmentInfo>) -> Map<String, DriveAttachmentInfo>,
+    ) {
+        remoteLock.withLock {
+            plainRemoteAttachments = transform(plainRemoteAttachments)
+            remoteAttachmentsFlow.value = sealedRemoteAttachments + plainRemoteAttachments
+        }
+    }
+
+    private suspend fun updateSealedRemoteAttachments(
+        transform: (Map<String, DriveAttachmentInfo>) -> Map<String, DriveAttachmentInfo>,
+    ) {
+        remoteLock.withLock {
+            sealedRemoteAttachments = transform(sealedRemoteAttachments)
+            remoteAttachmentsFlow.value = sealedRemoteAttachments + plainRemoteAttachments
+        }
+    }
 
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
     // the note on its own: the names add up, and each pass keeps those still missing
@@ -139,13 +160,22 @@ internal class DriveAttachments(
             // A merge of two encryptions on its way, or cut and finished at the next launch: its files
             // are not all under one key yet
             .filter { files.mergeMarkOf(it.uuid) == null }
-        if (rows.isEmpty()) return
-        val onDrive = drive.listSealedFiles()
+        if (rows.isEmpty()) {
+            updateSealedRemoteAttachments { emptyMap() }
+            return
+        }
+        val listedSealed = drive.listSealedFilesAndPosters()
+        val onDrive = listedSealed.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE }
+        val postersOnDrive = listedSealed.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER }
         // Only once its folder turned sealed: until then a device may still read the plain copy
         val sealedOnDrive = mutableSetOf<String>()
+        val nextSealedRemote = mutableMapOf<String, DriveAttachmentInfo>()
         for (row in rows) {
             val folderId = checkNotNull(row.fileId)
             val there = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
+                .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+                .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
+            val postersThere = postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
                 .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
                 .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
             val here = files.sealedFileUuids(row.uuid)
@@ -160,13 +190,14 @@ internal class DriveAttachments(
             var notToTake = gone
             // The container's texts are read again only when one is still to tell Drive, or is on
             // Drive again: one told and gone from Drive costs nothing at each pass
-            if (gone.any { it in there.keys } || files.goneNotToldOf(row.uuid).isNotEmpty()) {
+            if (gone.any { it in there.keys || it in postersThere.keys } || files.goneNotToldOf(row.uuid).isNotEmpty()) {
                 val named = vault?.fileUuidsNamedNowIn(row.uuid)
                 if (named != null) {
                     files.forgetGone(row.uuid, gone intersect (named + here))
                     notToTake = gone - named - here
                     val toTell = files.goneNotToldOf(row.uuid)
                     onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach { drive.trash(it.id) }
+                    postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach { drive.trash(it.id) }
                     files.goneTold(row.uuid, toTell)
                 }
             }
@@ -176,14 +207,16 @@ internal class DriveAttachments(
             val tempUuids = tempSealedLock.withLock {
                 tempSealedFiles.filter { it.first == row.uuid }.mapTo(mutableSetOf()) { it.second }
             }
+            val storedNameByUuid = mutableMapOf<String, String>()
             val toDownload = if (mediaEntries == null) {
                 there.keys - here - notToTake
             } else {
                 val liveLocalUuids = mutableSetOf<String>()
                 for (entry in mediaEntries) {
-                    if (entry.deleted) continue
                     for (name in entry.names) {
                         val uuid = uuidPartOf(name) ?: continue
+                        storedNameByUuid.putIfAbsent(uuid, name)
+                        if (entry.deleted) continue
                         val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: there[uuid]?.size
                         if (!entry.mode.isAttachmentOnlineOnly(name, size)) liveLocalUuids += uuid
                     }
@@ -195,26 +228,56 @@ internal class DriveAttachments(
             for (uuid in toDownload) {
                 if (downloadSealed(files, row.uuid, uuid, there.getValue(uuid))) sealedChanged = true
             }
-            val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
+            val uploaded = mutableMapOf<String, DriveFile>()
+            for (uuid in (here - there.keys)) {
+                uploadSealed(files, row.uuid, uuid, folderId)?.let { uploaded[uuid] = it }
+            }
             if (mediaEntries != null) {
                 val allLocalUuids = mutableSetOf<String>()
                 for (entry in mediaEntries) {
                     for (name in entry.names) {
                         val uuid = uuidPartOf(name) ?: continue
-                        val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: there[uuid]?.size
+                        val driveFile = there[uuid] ?: uploaded[uuid]
+                        if (driveFile != null) {
+                            nextSealedRemote[name] = DriveAttachmentInfo(name, driveFile.size)
+                        }
+                        val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: driveFile?.size
                         if (!entry.mode.isAttachmentOnlineOnly(name, size)) allLocalUuids += uuid
                     }
                 }
                 val keepSealed = (allLocalUuids - evictedUuids) + pinnedUuids + tempUuids
-                val confirmedOnDrive = there.keys + uploaded
+                val confirmedOnDrive = there.keys + uploaded.keys
                 val toEvict = (here intersect confirmedOnDrive) - keepSealed
+                val capture = captureVideoPoster
                 for (uuid in toEvict) {
+                    val storedName = storedNameByUuid[uuid]
+                    if (storedName != null &&
+                        capture != null &&
+                        FileType.fromExtension(storedName.substringAfterLast('.', "")) == FileType.VIDEO &&
+                        !files.exists(files.sealedPosterOf(row.uuid, uuid))
+                    ) {
+                        vault?.shownPathOf(row.uuid, storedName)?.let { shown ->
+                            runCatching { capture(shown, storedName) }
+                        }
+                    }
                     files.delete(files.sealedFileOf(row.uuid, uuid))
                     sealedChanged = true
                 }
             }
+            val postersHere = files.sealedPosterUuids(row.uuid)
+            for (uuid in (postersThere.keys - postersHere - notToTake)) {
+                if (downloadSealedTo(files, files.sealedPosterOf(row.uuid, uuid), postersThere.getValue(uuid))) {
+                    sealedChanged = true
+                }
+            }
+            for (uuid in (postersHere - postersThere.keys)) {
+                uploadSealedPosterFile(files, row.uuid, uuid, folderId)
+            }
             if (sealedChanged) localMediaVersionFlow.update { it + 1 }
-            if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
+            if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded.keys
+        }
+        if (rows.any { vault?.isOpen(it.uuid) == true }) {
+            updateSealedRemoteAttachments { nextSealedRemote }
         }
         // The plain twins of files sealed on Drive. Not while a crossing waits here: a note moved
         // out on another device may name one, and that copy is the only one a third device can read
@@ -227,8 +290,11 @@ internal class DriveAttachments(
         }
     }
 
-    private suspend fun downloadSealed(files: SealedFiles, containerUuid: String, uuid: String, file: DriveFile): Boolean {
-        val sink = files.openedSink(files.sealedFileOf(containerUuid, uuid))
+    private suspend fun downloadSealed(files: SealedFiles, containerUuid: String, uuid: String, file: DriveFile): Boolean =
+        downloadSealedTo(files, files.sealedFileOf(containerUuid, uuid), file)
+
+    private suspend fun downloadSealedTo(files: SealedFiles, target: okio.Path, file: DriveFile): Boolean {
+        val sink = files.openedSink(target)
         return try {
             drive.downloadTo(file.id) { channel ->
                 val buffer = ByteArray(64 * 1024)
@@ -256,21 +322,37 @@ internal class DriveAttachments(
         }
     }
 
-    private suspend fun uploadSealed(files: SealedFiles, containerUuid: String, uuid: String, folderId: String): Boolean {
+    private suspend fun uploadSealed(files: SealedFiles, containerUuid: String, uuid: String, folderId: String): DriveFile? {
         return try {
             val path = files.sealedFileOf(containerUuid, uuid)
-            val size = files.size(path) ?: return false
+            val size = files.size(path) ?: return null
             drive.uploadFile(
                 "$uuid$SEALED_FILE_EXTENSION", folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_FILE, DRIVE_STORED_NAME to uuid),
                 size, SEALED_MIME_TYPE,
             ) { offset, length -> files.readPiece(path, offset, length) }
-            true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
-            false
+            null
+        }
+    }
+
+    private suspend fun uploadSealedPosterFile(files: SealedFiles, containerUuid: String, uuid: String, folderId: String): DriveFile? {
+        return try {
+            val path = files.sealedPosterOf(containerUuid, uuid)
+            val size = files.size(path) ?: return null
+            drive.uploadFile(
+                "$uuid$SEALED_POSTER_EXTENSION", folderId,
+                mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_POSTER, DRIVE_STORED_NAME to uuid),
+                size, SEALED_MIME_TYPE,
+            ) { offset, length -> files.readPiece(path, offset, length) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            null
         }
     }
 
@@ -286,7 +368,7 @@ internal class DriveAttachments(
         if (used.isEmpty()) {
             notesJustSynced.value = false
             transfers.value = emptyMap()
-            remoteAttachmentsFlow.value = emptyMap()
+            updatePlainRemoteAttachments { emptyMap() }
             return
         }
         val pinned = storage.pinnedLocalFiles()
@@ -297,7 +379,7 @@ internal class DriveAttachments(
         // that knew of no note naming it deleted it (docs/design/note-files.md). Taken back
         val lost = used - here - live.keys
         val onDrive = if (lost.isEmpty() || !afterTheNotes) live else live + takenBackFromDrivesCorbeille(lost)
-        remoteAttachmentsFlow.value = onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) }
+        updatePlainRemoteAttachments { onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) } }
         notesJustSynced.value = false
         val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes (and small/image items of ONLINE_ONLY_LARGE), to have here
         for (note in notes) {
@@ -354,8 +436,10 @@ internal class DriveAttachments(
             }
         }
         if (uploadedConfirmed.isNotEmpty()) {
-            remoteAttachmentsFlow.update { current ->
-                current + uploadedConfirmed.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) }
+            updatePlainRemoteAttachments { current ->
+                current + uploadedConfirmed.mapValues { (name, f) ->
+                    DriveAttachmentInfo(name, f.size, f.thumbnailLink ?: current[name]?.thumbnailLink)
+                }
             }
         }
 
@@ -523,7 +607,9 @@ internal class DriveAttachments(
             tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Failed } }
             return
         }
-        remoteAttachmentsFlow.update { current -> current + onDrive.mapValues { (n, f) -> DriveAttachmentInfo(n, f.size) } }
+        updatePlainRemoteAttachments { current ->
+            current + onDrive.mapValues { (n, f) -> DriveAttachmentInfo(n, f.size, f.thumbnailLink ?: current[n]?.thumbnailLink) }
+        }
         val remainingForSealed = pending.filter { it !in onDrive }
         val sealedMatch = if (remainingForSealed.isNotEmpty() && vault != null && sealedDao != null) {
             findSealedOnDrive(remainingForSealed.toSet())
@@ -602,7 +688,9 @@ internal class DriveAttachments(
             val onDrive = oldestCopies(drive.listAttachments())
             val plainFile = onDrive[name]
             if (plainFile != null) {
-                remoteAttachmentsFlow.update { it + (name to DriveAttachmentInfo(name, plainFile.size)) }
+                updatePlainRemoteAttachments {
+                    it + (name to DriveAttachmentInfo(name, plainFile.size, plainFile.thumbnailLink ?: it[name]?.thumbnailLink))
+                }
                 val ok = download(name, plainFile)
                 if (ok) localMediaVersionFlow.update { it + 1 }
                 ok
@@ -611,6 +699,7 @@ internal class DriveAttachments(
                 val files = vault?.sealedFiles
                 val fileUuid = uuidPartOf(name)
                 if (sealedMatch != null && files != null && fileUuid != null) {
+                    updateSealedRemoteAttachments { it + (name to DriveAttachmentInfo(name, sealedMatch.second.size)) }
                     val ok = downloadSealed(files, sealedMatch.first, fileUuid, sealedMatch.second)
                     if (ok) localMediaVersionFlow.update { it + 1 }
                     ok
@@ -637,7 +726,9 @@ internal class DriveAttachments(
                     val rootId = dao.rootFolderId() ?: return false
                     val folderId = attachmentsFolder(rootId)
                     val uploaded = upload(name, folderId) ?: return false
-                    remoteAttachmentsFlow.update { it + (name to DriveAttachmentInfo(name, uploaded.size)) }
+                    updatePlainRemoteAttachments {
+                        it + (name to DriveAttachmentInfo(name, uploaded.size, uploaded.thumbnailLink ?: it[name]?.thumbnailLink))
+                    }
                     true
                 }
             } catch (cancelled: CancellationException) {
@@ -646,6 +737,13 @@ internal class DriveAttachments(
                 false
             }
             if (!confirmedOnDrive) return false
+            val capture = captureVideoPoster
+            if (capture != null &&
+                FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO &&
+                !runCatching { storage.posterFileExists(name) }.getOrDefault(false)
+            ) {
+                runCatching { capture(pathOf(name), name) }
+            }
             storage.evictLocalFiles(listOf(name))
             val deleted = runCatching { storage.deleteFile(pathOf(name)) }.getOrDefault(false)
             runCatching { storage.deleteTempFile(name) }
@@ -662,17 +760,29 @@ internal class DriveAttachments(
                 val sealedPath = files.sealedFileOf(row.uuid, fileUuid)
                 if (!files.exists(sealedPath)) continue
                 val folderId = row.fileId ?: continue
-                val confirmedOnDrive = try {
-                    val onDrive = drive.listSealedFiles().any {
+                val confirmedFile = try {
+                    val existing = drive.listSealedFiles().firstOrNull {
                         folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid
                     }
-                    onDrive || uploadSealed(files, row.uuid, fileUuid, folderId)
+                    existing ?: uploadSealed(files, row.uuid, fileUuid, folderId)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    false
+                    null
+                } ?: return false
+                updateSealedRemoteAttachments { it + (name to DriveAttachmentInfo(name, confirmedFile.size)) }
+                val capture = captureVideoPoster
+                if (capture != null &&
+                    FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO &&
+                    !files.exists(files.sealedPosterOf(row.uuid, fileUuid))
+                ) {
+                    vault.shownPathOf(row.uuid, name)?.let { shown ->
+                        runCatching { capture(shown, name) }
+                    }
+                    if (files.exists(files.sealedPosterOf(row.uuid, fileUuid))) {
+                        uploadSealedPoster(row.uuid, name)
+                    }
                 }
-                if (!confirmedOnDrive) return false
                 storage.evictLocalFiles(listOf(name))
                 files.delete(sealedPath)
                 tempSealedLock.withLock { tempSealedFiles.remove(row.uuid to fileUuid) }
@@ -733,6 +843,33 @@ internal class DriveAttachments(
             if (bytes.isEmpty()) return@withPermit null
             runCatching { storage.savePosterFile(storedName, bytes) }.getOrNull()
         }
+    }
+
+    suspend fun fetchSealedPoster(containerUuid: String, storedName: String): String? {
+        val vault = vault ?: return null
+        val files = vault.sealedFiles ?: return null
+        vault.shownPosterPathOf(containerUuid, storedName)?.let { return it }
+        val fileUuid = uuidPartOf(storedName) ?: return null
+        return posterTurns.withPermit {
+            vault.shownPosterPathOf(containerUuid, storedName)?.let { return@withPermit it }
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return@withPermit null
+            val remotePoster = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull() ?: return@withPermit null
+            val downloaded = runCatching {
+                downloadSealedTo(files, files.sealedPosterOf(containerUuid, fileUuid), remotePoster)
+            }.getOrDefault(false)
+            if (downloaded) vault.shownPosterPathOf(containerUuid, storedName) else null
+        }
+    }
+
+    suspend fun uploadSealedPoster(containerUuid: String, storedName: String) {
+        val files = vault?.sealedFiles ?: return
+        val fileUuid = uuidPartOf(storedName) ?: return
+        val posterPath = files.sealedPosterOf(containerUuid, fileUuid)
+        if (!files.exists(posterPath)) return
+        val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return
+        val existing = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()
+        if (existing != null) return
+        uploadSealedPosterFile(files, containerUuid, fileUuid, folderId)
     }
 
     private fun isSealedLocally(name: String): Boolean {

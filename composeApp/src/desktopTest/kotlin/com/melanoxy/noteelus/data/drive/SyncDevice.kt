@@ -56,10 +56,12 @@ class SyncDevice(
     val session get() = repository.noteEditorSession
     val dao = database.driveDao()
     val pauses = mutableListOf<Long>()
+    var onCaptureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null
     val sync = DriveSyncService(
         auth, DriveClient(driveHttpClient(drive.engine()), auth, pause = { pauses += it }, pieceBytes = pieceBytes), dao, session, scope, afterAnEdit = afterAnEdit, every = every, isHeld = syncHeld,
         storage = storage, filesAfterNotes = filesAfterNotes, lookAgainFirst = lookAgainFirst,
         vault = vault, database = if (encrypts) database else null, settlesAtUnlock = false,
+        captureVideoPoster = { filePath, storedName -> onCaptureVideoPoster?.invoke(filePath, storedName) },
     )
 
     // A sync of the notes, then a pass of their files

@@ -397,10 +397,12 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
     val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
     val transfer = tempTransfers[file.name]
     val colors = Notee.colors
-    var posterPath by remember(file.name) { mutableStateOf<String?>(null) }
+    var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
     var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
-    LaunchedEffect(file.name) {
-        uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
+    LaunchedEffect(file.name, file.posterPath, file.sizeBytes) {
+        if (posterPath == null) {
+            uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
+        }
     }
     val subtitle = when (transfer) {
         AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)

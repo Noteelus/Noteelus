@@ -83,6 +83,7 @@ const val DRIVE_KIND_CONTAINER_KEY = "container-key" // <container uuid>.nkey, t
 const val DRIVE_KIND_SEALED_FOLDER = "sealed-folder" // <folder uuid>.nfolder
 const val DRIVE_KIND_SEALED_NOTE = "sealed-note" // <note uuid>.nnote, in Drive's trash = in the Corbeille
 const val DRIVE_KIND_SEALED_FILE = "sealed-file" // <file uuid>.nfile, stored = the uuid part of its stored name
+const val DRIVE_KIND_SEALED_POSTER = "sealed-poster" // <file uuid>.nposter, stored = the uuid part of its stored name
 const val DRIVE_SEALED_NOTE_FOLDER = "folder" // a sealed note's folder uuid, empty directly in its container
 const val SEALED_MIME_TYPE = "application/octet-stream"
 
@@ -208,6 +209,22 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } and trashed = false")
     }
 
+    // Both sealed files (.nfile) and sealed video posters (.nposter) in one Drive listing request
+    suspend fun listSealedFilesAndPosters(): List<DriveFile> {
+        return list(
+            "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } or " +
+                "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' }) and trashed = false"
+        )
+    }
+
+    suspend fun findSealedPoster(folderId: String, fileUuid: String): DriveFile? {
+        return list(
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' } " +
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
+                "and '$folderId' in parents and trashed = false"
+        ).firstOrNull()
+    }
+
     private suspend fun list(query: String): List<DriveFile> {
         val files = mutableListOf<DriveFile>()
         var pageToken: String? = null
@@ -257,19 +274,22 @@ class DriveClient(
         val upgraded = thumbnailLink.replace(Regex("=s\\d+$"), "=s640")
         val candidates = if (upgraded != thumbnailLink) listOf(upgraded, thumbnailLink) else listOf(thumbnailLink)
         for (candidate in candidates) {
-            val bytes = fetchTrustedThumbnail(candidate)
+            val bytes = fetchTrustedThumbnail(candidate, withAuth = true)
+                ?: fetchTrustedThumbnail(candidate, withAuth = false)
             if (bytes != null && bytes.isNotEmpty()) return bytes
         }
         return null
     }
 
-    private suspend fun fetchTrustedThumbnail(initialUrl: String): ByteArray? {
+    private suspend fun fetchTrustedThumbnail(initialUrl: String, withAuth: Boolean = true): ByteArray? {
         var currentUrl = initialUrl
         var refreshed = false
         var forceRefresh = false
         repeat(3) {
             if (!isTrustedGoogleHost(currentUrl)) return null
-            val token = runCatching { auth.accessToken(forceRefresh) }.getOrNull() ?: return null
+            val token = if (withAuth) {
+                runCatching { auth.accessToken(forceRefresh) }.getOrNull() ?: return null
+            } else null
             forceRefresh = false
             var redirectTarget: String? = null
             var retryUnauthorized = false
@@ -277,12 +297,12 @@ class DriveClient(
                 http.prepareRequest {
                     method = HttpMethod.Get
                     url.takeFrom(currentUrl)
-                    header(HttpHeaders.Authorization, "Bearer $token")
+                    token?.let { header(HttpHeaders.Authorization, "Bearer $it") }
                 }.execute { response ->
                     val code = response.status.value
                     when {
                         code in 200..299 -> response.readRawBytes()
-                        code == 401 && !refreshed -> {
+                        code == 401 && withAuth && !refreshed -> {
                             retryUnauthorized = true
                             null
                         }

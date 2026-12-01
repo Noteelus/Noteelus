@@ -23,6 +23,7 @@ enum class PieceKind(internal val label: String) {
     NoteHead("note-head"),
     NoteBody("note-body"),
     FolderHead("folder-head"),
+    FilePoster("file-poster"),
 }
 
 internal const val FILE_LABEL = "file"

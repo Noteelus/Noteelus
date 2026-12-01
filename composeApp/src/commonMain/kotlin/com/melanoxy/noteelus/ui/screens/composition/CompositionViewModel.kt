@@ -462,6 +462,13 @@ class CompositionViewModel(
     private var pendingTempOpenName: String? = null
 
     private suspend fun onlinePosterPath(file: NoteeAttachedFile): String? {
+        val sealedContainerUuid = noteEditorSession.editorStateFlow.value.noteId?.let { noteId ->
+            vault?.containerOfNote(noteId)?.uuid
+        }
+        if (sealedContainerUuid != null) {
+            return vault?.shownPosterPathOf(sealedContainerUuid, file.name)
+                ?: driveSync?.fetchSealedVideoPoster(sealedContainerUuid, file.name)
+        }
         if (runCatching { fileStorageManager.posterFileExists(file.name) }.getOrDefault(false)) {
             return fileStorageManager.posterPathOf(file.name)
         }
@@ -477,6 +484,11 @@ class CompositionViewModel(
         videos = { videoPlayer },
         say = { text -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(text)) },
         vault = { vault },
+        onSealedPosterSaved = { containerUuid, storedName ->
+            driveSync?.let { sync ->
+                viewModelScope.launch { sync.uploadSealedVideoPoster(containerUuid, storedName) }
+            }
+        },
     )
 
     // An attachment with what its chip or its player does
@@ -911,7 +923,15 @@ class CompositionViewModel(
                             if (targetTemp != null) {
                                 val ready = items.filterIsInstance<CompositionItem.Attachment>()
                                     .firstNotNullOfOrNull { item ->
-                                        item.uiState.files.firstOrNull { it.name == targetTemp && it.isTemporary }?.let { file ->
+                                        item.uiState.files.firstOrNull {
+                                            it.name == targetTemp && (
+                                                it.isTemporary || (
+                                                    it.path.isNotEmpty() &&
+                                                        item.uiState.kind != NoteeAttachmentKind.OnlineOnly &&
+                                                        item.uiState.kind != NoteeAttachmentKind.Missing
+                                                    )
+                                                )
+                                        }?.let { file ->
                                             item.uiState.kind to file
                                         }
                                     }

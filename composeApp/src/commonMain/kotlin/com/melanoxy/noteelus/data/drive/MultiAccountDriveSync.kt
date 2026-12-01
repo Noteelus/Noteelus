@@ -477,6 +477,26 @@ class MultiAccountDriveSync(
         return null
     }
 
+    override suspend fun fetchSealedVideoPoster(containerUuid: String, storedName: String): String? {
+        val service = serviceForContainerUuid(containerUuid)
+        service.fetchSealedVideoPoster(containerUuid, storedName)?.let { return it }
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service) {
+                other.fetchSealedVideoPoster(containerUuid, storedName)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String) {
+        serviceForContainerUuid(containerUuid).uploadSealedVideoPoster(containerUuid, storedName)
+    }
+
+    private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService {
+        val container = database.sealedDao().containerByUuid(containerUuid) ?: return primary
+        return serviceForSpace(container.spaceId)
+    }
+
     private suspend fun serviceForNote(noteId: Long): DriveSyncService {
         val spaceId = noteRepository.spaceOfNote(noteId)
         return serviceForSpace(spaceId)

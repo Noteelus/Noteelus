@@ -2178,7 +2178,54 @@ class ContainerVault(
         return if (files.exists(sealedFile)) files.shownPath(containerUuid, storedName) else null
     }
 
-    fun isSealedPath(path: String): Boolean = files?.sealedFileShownAt(path) != null
+    fun isSealedPath(path: String): Boolean = files?.let {
+        it.sealedFileShownAt(path) != null || it.sealedPosterShownAt(path) != null
+    } == true
+
+    fun shownPosterPathOf(containerUuid: String?, storedName: String): String? {
+        val files = files ?: return null
+        if (containerUuid == null) return null
+        val uuid = uuidPartOf(storedName) ?: return null
+        return if (files.exists(files.sealedPosterOf(containerUuid, uuid))) {
+            files.shownPosterPath(containerUuid, storedName)
+        } else {
+            null
+        }
+    }
+
+    fun hasSealedPosterForShownPath(shownPath: String): Boolean {
+        val (containerUuid, storedName) = files?.sealedFileShownAt(shownPath) ?: return false
+        return shownPosterPathOf(containerUuid, storedName) != null
+    }
+
+    fun containerUuidOfShownPath(shownPath: String): String? = files?.sealedFileShownAt(shownPath)?.first
+
+    internal fun openedFilePathOf(shownPath: String): okio.Path? {
+        val files = files ?: return null
+        val (containerUuid, storedName) = files.sealedFileShownAt(shownPath) ?: return null
+        return files.openFolder(containerUuid) / storedName
+    }
+
+    suspend fun saveSealedPoster(containerUuid: String, storedName: String, jpegBytes: ByteArray): String? {
+        val files = files ?: return null
+        val cipher = cipher ?: return null
+        val uuid = uuidPartOf(storedName) ?: return null
+        val key = keyOf(containerUuid) ?: return null
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val sealed = cipher.seal(key, PieceKind.FilePoster, uuid, jpegBytes)
+                files.writeWhole(files.sealedPosterOf(containerUuid, uuid)) { sink ->
+                    sink.write(sealed, 0, sealed.size)
+                }
+                files.shownPosterPath(containerUuid, storedName)
+            }.getOrNull()
+        }
+    }
+
+    suspend fun saveSealedPosterForShownPath(shownVideoPath: String, jpegBytes: ByteArray): String? {
+        val (containerUuid, storedName) = files?.sealedFileShownAt(shownVideoPath) ?: return null
+        return saveSealedPoster(containerUuid, storedName, jpegBytes)
+    }
 
     suspend fun isSealedFilePresent(shownPath: String): Boolean {
         val files = files ?: return false
@@ -2218,11 +2265,23 @@ class ContainerVault(
         }
     }
 
-    // A picture, opened in memory only once the whole file is checked, for Coil: never a file in
-    // clear. null while its container is locked, or when it is damaged
+    // A picture or sealed video poster, opened in memory only once the whole file is checked, for Coil:
+    // never a file in clear. null while its container is locked, or when it is damaged
     suspend fun openPicture(path: String): ByteArray? {
         val files = files ?: return null
         val cipher = cipher ?: return null
+        files.sealedPosterShownAt(path)?.let { (containerUuid, storedName) ->
+            val key = keyOf(containerUuid) ?: return null
+            val uuid = uuidPartOf(storedName) ?: return null
+            val posterFile = files.sealedPosterOf(containerUuid, uuid)
+            if (!files.exists(posterFile)) return null
+            return withContext(Dispatchers.Default) {
+                runCatching {
+                    val bytes = files.readBytes(posterFile)
+                    (cipher.open(key, PieceKind.FilePoster, uuid, bytes) as? PieceOpening.Opened)?.bytes
+                }.getOrNull()
+            }
+        }
         val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null
         val key = keyOf(containerUuid) ?: return null
         val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
@@ -2360,12 +2419,15 @@ class ContainerVault(
     private suspend fun sweepSealedFiles(container: ContainerEntity, key: ContainerKey) {
         val files = files ?: return
         val here = files.sealedFileUuids(container.uuid)
-        if (here.isEmpty()) return
+        val postersHere = files.sealedPosterUuids(container.uuid)
+        if (here.isEmpty() && postersHere.isEmpty()) return
         val named = fileUuidsNamedIn(container, key) ?: return
         val gone = here - named
-        if (gone.isEmpty()) return
-        files.markGone(container.uuid, gone)
-        for (uuid in gone) runCatching { files.delete(files.sealedFileOf(container.uuid, uuid)) }
+        if (gone.isNotEmpty()) {
+            files.markGone(container.uuid, gone)
+            for (uuid in gone) runCatching { files.delete(files.sealedFileOf(container.uuid, uuid)) }
+        }
+        for (uuid in postersHere - named) runCatching { files.delete(files.sealedPosterOf(container.uuid, uuid)) }
     }
 
     // Every uuid the texts of an encrypted container hold: its notes (the Corbeille's and those
