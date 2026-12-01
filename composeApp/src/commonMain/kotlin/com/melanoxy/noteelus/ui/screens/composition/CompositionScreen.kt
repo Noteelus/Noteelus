@@ -88,6 +88,7 @@ import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.LocalIsDrawerOpen
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
@@ -271,6 +272,7 @@ fun CompositionScreen(
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isEditorFolded by compositionUiState.isEditorFoldedStateFlow.collectAsStateWithLifecycle()
     val isStandalonePane = isTouch || isFullScreen || isEditorFolded
+    val isDrawerOpen = LocalIsDrawerOpen.current
     val isDesktopChrome = platformIsDesktop() && !isTouch
     val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
     val floatingBarState = LocalPrettyViewFloatingBarState.current
@@ -437,8 +439,8 @@ fun CompositionScreen(
         }
         PaneDragFocus(
             blocks = paneBlocks,
-            takesFallbackKeys = takesFallbackKeys,
-            fallbackBufferId = activeBufferId.takeIf { takesFallbackKeys },
+            takesFallbackKeys = takesFallbackKeys && !isDrawerOpen,
+            fallbackBufferId = activeBufferId.takeIf { takesFallbackKeys && !isDrawerOpen },
             isSearchBarVisible = isSearchBarVisible,
             hasMultiSelection = paneSelection.hasAnySelection,
             otherHasFocus = { searchBarEditorUiState?.editorHasFocus == true },
@@ -571,9 +573,9 @@ fun CompositionScreen(
         // When a blank note opens in the standalone pane (or Pretty view takes over from the editor),
         // focus its first paragraph right away instead of drawing a fake cursor.
         var autoOpenedBlank by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
-        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty(), endParagraph) {
+        LaunchedEffect(builtBufferId, isNoteEmpty, isStandalonePane, canMoveBlocks, compositionItems.isEmpty(), endParagraph, isDrawerOpen) {
             val bufferId = builtBufferId?.takeIf { it >= 0 }
-            if (!isStandalonePane || !isNoteEmpty || !canMoveBlocks || compositionItems.isNotEmpty() || bufferId == null) {
+            if (isDrawerOpen || !isStandalonePane || !isNoteEmpty || !canMoveBlocks || compositionItems.isNotEmpty() || bufferId == null) {
                 if (!isStandalonePane || !isNoteEmpty) autoOpenedBlank = null
                 return@LaunchedEffect
             }

@@ -1371,7 +1371,7 @@ fun BonsaiContent(
             // focus at once: the field of the note opened takes it over, see TextFieldWithLineCount
             val takesTheUserIn = focusTheEditor != null && node.content is NoteElement
             selectNode(node, takesTheUserIn)
-            if (takesTheUserIn) focusTheEditor?.invoke() else takeTheKeys()
+            if (takesTheUserIn) focusTheEditor?.invoke() else if (!isTouch) takeTheKeys()
             // On a phone the drawer closes over the note that was chosen
             if (node.content is NoteElement && isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
             if (node is BranchNode) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
+import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,6 +74,7 @@ import noteelus.composeapp.generated.resources.drawer_button_close
 import noteelus.composeapp.generated.resources.drawer_button_settings
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 internal fun MobileTwoPaneLayout(
     modifier: Modifier,
@@ -141,41 +144,50 @@ internal fun MobileTwoPaneLayout(
         content = {
             val floatingBarState = remember { PrettyViewFloatingBarState() }
             val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
+            val isDrawerOpen by remember(drawerState) {
+                derivedStateOf {
+                    drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
+                }
+            }
             LaunchedEffect(index) {
                 if (index != 1) floatingBarState.collapse()
             }
 
-            Column(
-                modifier = Modifier.slidingIntoTheNavigationStrip(backdrop),
-            ) {
-                barBackdrop(drawerState, index)
+            CompositionLocalProvider(LocalIsDrawerOpen provides isDrawerOpen) {
+                Column(
+                    modifier = Modifier
+                        .slidingIntoTheNavigationStrip(backdrop)
+                        .noFocusWhileDrawerOpen(drawerState),
+                ) {
+                    barBackdrop(drawerState, index)
 
-                CompositionLocalProvider(LocalPrettyViewFloatingBarState provides floatingBarState) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        SwitchPaneContent(
-                            modifier = Modifier.fillMaxSize(),
-                            index = index,
-                            firstContent = firstContent,
-                            secondContent = secondContent,
-                        )
-
-                        if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
-                            PrettyViewFloatingIslands(
-                                state = floatingBarState,
-                                actionBarUiState = actionBarUiState,
+                    CompositionLocalProvider(LocalPrettyViewFloatingBarState provides floatingBarState) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            SwitchPaneContent(
+                                modifier = Modifier.fillMaxSize(),
+                                index = index,
+                                firstContent = firstContent,
+                                secondContent = secondContent,
                             )
+
+                            if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
+                                PrettyViewFloatingIslands(
+                                    state = floatingBarState,
+                                    actionBarUiState = actionBarUiState,
+                                )
+                            }
                         }
                     }
-                }
 
-                // On its side with the keyboard up, the phone has no height to spare for it.
-                // Pretty view uses the floating islands above instead of this bottom slab.
-                if (index == 0 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                ) {
-                    actionBar.invoke(actionBarUiState)
+                    // On its side with the keyboard up, the phone has no height to spare for it.
+                    // Pretty view uses the floating islands above instead of this bottom slab.
+                    if (index == 0 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                    ) {
+                        actionBar.invoke(actionBarUiState)
+                    }
                 }
             }
         },
