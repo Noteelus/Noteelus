@@ -1,10 +1,22 @@
 package com.melanoxy.noteelus.ui.components.items.lock
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -29,11 +42,14 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.SystemAnswer
+import com.melanoxy.noteelus.data.lock.SystemUnlockKind
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.launch
@@ -50,6 +66,7 @@ import noteelus.composeapp.generated.resources.lock_set_password_text
 import noteelus.composeapp.generated.resources.lock_set_password_title
 import noteelus.composeapp.generated.resources.lock_setup_system_text
 import noteelus.composeapp.generated.resources.lock_system_not_verified
+import noteelus.composeapp.generated.resources.lock_system_or
 import noteelus.composeapp.generated.resources.lock_wait
 import noteelus.composeapp.generated.resources.lock_wrong_password
 import org.jetbrains.compose.resources.StringResource
@@ -271,6 +288,7 @@ fun LockPasswordDialog(
     onConfirm: suspend (List<String>) -> String?,
     footnote: String? = null,
     isConfirmDestructive: Boolean = false,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val values = remember { mutableStateListOf(*Array(labels.size) { "" }) }
@@ -315,15 +333,88 @@ fun LockPasswordDialog(
         onAdditionalButtonClicked = {},
         isConfirmEnabled = canConfirm(),
         additionalContent = {
-            LockPasswordFieldsContent(
-                labels = labels,
-                values = values,
-                error = error,
-                differ = differ,
-                footnote = footnote,
-                onClearError = { error = null },
-                onConfirm = ::confirm,
-            )
+            val fields = @Composable {
+                LockPasswordFieldsContent(
+                    labels = labels,
+                    values = values,
+                    error = error,
+                    differ = differ,
+                    footnote = footnote,
+                    onClearError = { error = null },
+                    onConfirm = ::confirm,
+                )
+            }
+            if (headerContent != null) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    headerContent()
+                    fields()
+                }
+            } else {
+                fields()
+            }
         },
     )
+}
+
+// A button asking the OS to verify the user (Touch ID / Windows Hello / fingerprint), primary when
+// system-only or outlined when a password field is also shown
+@Composable
+internal fun SystemUnlockActionButton(
+    kind: SystemUnlockKind,
+    isPrimary: Boolean,
+    isBusy: Boolean,
+    onClick: () -> Unit,
+) {
+    if (isPrimary) {
+        Button(
+            onClick = onClick,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(CornerShapeInSize),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.Fingerprint,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(kind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium))
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(CornerShapeInSize),
+            border = BorderStroke(0.5.dp, Notee.colors.border),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Notee.colors.cardBg,
+                contentColor = Notee.colors.text,
+                disabledContainerColor = Notee.colors.cardBg,
+                disabledContentColor = Notee.colors.textHint,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = ActionbarIconPack.Fingerprint,
+                contentDescription = null,
+                tint = if (isBusy) Notee.colors.textHint else Notee.colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(kind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = if (isBusy) Notee.colors.textHint else Notee.colors.text))
+        }
+    }
+}
+
+@Composable
+internal fun SystemOrDivider() {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+        Text(
+            text = stringResource(Res.string.lock_system_or),
+            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textHint),
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+    }
 }

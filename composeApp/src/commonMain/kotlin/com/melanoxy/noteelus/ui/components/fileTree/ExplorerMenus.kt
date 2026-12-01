@@ -270,6 +270,7 @@ private fun encryptedContainerMenuEntries(
         onSelect = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.entries[it])) },
     )
     val changePassword = NoteeMenuEntry.Action(stringResource(Res.string.container_change_password), ActionbarIconPack.Key, onClick = encryption(EncryptionAction.ChangePassword))
+    val removeEncryption = NoteeMenuEntry.Action(stringResource(Res.string.container_remove_encryption), ActionbarIconPack.LockOff, onClick = encryption(EncryptionAction.RemoveEncryption))
     val delete = NoteeMenuEntry.Action(
         stringResource(Res.string.explorer_tool_delete), ActionbarIconPack.Trash,
         isDestructive = true, onClick = on(ActionBarAction.DeleteExplorerSelectedItem),
@@ -281,6 +282,7 @@ private fun encryptedContainerMenuEntries(
         rename, color,
         NoteeMenuEntry.Divider,
         changePassword,
+        removeEncryption,
     ) + moveContainer + listOf(
         NoteeMenuEntry.Divider,
         delete,
@@ -316,7 +318,7 @@ private fun encryptedContainerMenuEntries(
         NoteeMenuEntry.Action(stringResource(Res.string.container_lock), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.Lock)),
         systemEntry,
         changePassword,
-        NoteeMenuEntry.Action(stringResource(Res.string.container_remove_encryption), ActionbarIconPack.LockOff, onClick = encryption(EncryptionAction.RemoveEncryption)),
+        removeEncryption,
         paused?.let {
             NoteeMenuEntry.Action(stringResource(Res.string.container_resume_encryption, it), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.ResumeEncryption))
         },

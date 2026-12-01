@@ -769,12 +769,13 @@ class ContainerVault(
     }
 
     // Permanently decrypts a container after OS biometric/system verification
-    suspend fun removeEncryptionWithSystem(containerId: Long, reason: String): SystemVaultAnswer {
+    suspend fun removeEncryptionWithSystem(containerId: Long, reason: String, onVerified: () -> Unit = {}): SystemVaultAnswer {
         if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
         val existing = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return SystemVaultAnswer.Refused(VaultAnswer.NotThere)
         if (!hasSystemUnlock(existing.uuid)) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
         val verification = systemUnlock.verify(reason)
         if (verification != SystemAnswer.Verified) return SystemVaultAnswer.NotVerified(verification)
+        onVerified()
 
         return withContext(NonCancellable) {
             turns.withLock {
@@ -1766,6 +1767,26 @@ class ContainerVault(
         waiting(container.uuid)?.let { return@withLock it }
         val (keyFile, opening) = withContext(Dispatchers.Default) {
             firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+        } ?: return@withLock VaultAnswer.KeyFileDamaged
+        val key = when (opening) {
+            is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }
+            KeyFileOpening.Wrong -> return@withLock failed(container.uuid)
+            KeyFileOpening.Damaged -> return@withLock VaultAnswer.KeyFileDamaged
+            KeyFileOpening.NewerFormat -> return@withLock VaultAnswer.NewerFormat
+        }
+        adoptIfDrives(container.uuid, keyFile)
+        removeWith(container, key, ownsTheKey = true, isPlainOnDrive = false)
+    }
+
+    suspend fun removeEncryptionWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey): VaultAnswer =
+        withContext(NonCancellable) { removeEncryptionWithRecoveryKeyInTurn(containerId, recoveryKey) }
+
+    private suspend fun removeEncryptionWithRecoveryKeyInTurn(containerId: Long, recoveryKey: RecoveryKey): VaultAnswer = turns.withLock {
+        val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+        waiting(container.uuid)?.let { return@withLock it }
+        val (keyFile, opening) = withContext(Dispatchers.Default) {
+            firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, recoveryKey) }
         } ?: return@withLock VaultAnswer.KeyFileDamaged
         val key = when (opening) {
             is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }

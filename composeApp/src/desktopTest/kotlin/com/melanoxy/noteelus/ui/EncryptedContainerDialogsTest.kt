@@ -43,6 +43,7 @@ import noteelus.composeapp.generated.resources.lock_wait
 import noteelus.composeapp.generated.resources.lock_wrong_password
 import noteelus.composeapp.generated.resources.recovery_copied
 import noteelus.composeapp.generated.resources.recovery_copy
+import noteelus.composeapp.generated.resources.recovery_enter_label
 import noteelus.composeapp.generated.resources.recovery_group_wrong
 import noteelus.composeapp.generated.resources.recovery_kept
 import noteelus.composeapp.generated.resources.recovery_print
@@ -507,6 +508,31 @@ class EncryptedContainerDialogsTest {
             assertTrue(current(container).isEncrypted)
             delay(1_200)
             screen.typeInField(0, password)
+            screen.clickText(remove)
+            app.waitUntil("removed", WAIT) { snackbars().contains(getString(Res.string.decrypt_done, "Coffre")) }
+            assertFalse(current(container).isEncrypted)
+            assertEquals(noteTitle, app.noteDao.getNoteById(noteId).first()?.title)
+            assertEquals("le texte $marker", app.noteDao.getNoteById(noteId).first()?.content)
+        }
+    }
+
+    @Test
+    fun retirerLeChiffrementOnLockedContainerWithRecoveryKey() = runBlocking<Unit> {
+        val (container, noteId) = containerWithANote()
+        scene().use { screen ->
+            val key = screen.encryptThroughTheDialog(encrypted(container))
+            val sealed = current(container)
+            assertTrue(vault.lock(sealed.id))
+            app.waitUntil("locked", WAIT) { !vault.isOpen(sealed.uuid) }
+
+            ask(sealed, EncryptionAction.RemoveEncryption)
+            val remove = getString(Res.string.remove_encryption_button)
+            val useRecovery = getString(Res.string.unlock_use_recovery)
+            app.waitUntil("the question", WAIT) { screen.button(remove) != null && screen.shows(useRecovery) }
+            screen.clickText(useRecovery)
+            app.waitUntil("recovery key field", WAIT) { screen.shows(getString(Res.string.recovery_enter_label)) }
+            screen.typeInField(0, key)
+            app.waitUntil("remove button enabled", WAIT) { screen.isEnabled(remove) }
             screen.clickText(remove)
             app.waitUntil("removed", WAIT) { snackbars().contains(getString(Res.string.decrypt_done, "Coffre")) }
             assertFalse(current(container).isEncrypted)

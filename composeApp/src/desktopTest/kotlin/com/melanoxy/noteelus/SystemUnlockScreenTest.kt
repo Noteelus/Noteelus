@@ -318,4 +318,33 @@ class SystemUnlockScreenTest {
             app.waitUntil("lock removed", WAIT) { !lock.state.value.isEnabled }
         }
     }
+
+    @Test
+    fun settingsAllowsRemovingPasswordAndSystemLockWithBiometrics() = runBlocking {
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.TouchId, answer = SystemAnswer.Verified)
+        val lock = AppLock(InMemoryLockStore(), null, scope, iterations = 1_000, system = system)
+        assertTrue(lock.setPassword("mon-mot-de-passe", lockNow = false))
+        assertEquals(SystemAnswer.Verified, lock.setSystemUnlock(true, getString(Res.string.lock_system_reason_mac)))
+        val remove = getString(Res.string.lock_settings_remove)
+        val removeConfirm = getString(Res.string.lock_remove_button)
+        val useTouchId = getString(Res.string.lock_system_use_touch_id)
+        TestScene {
+            val state by lock.state.collectAsState()
+            NoteeTheme {
+                Column(Modifier.padding(16.dp)) {
+                    LockSection(lock)
+                    state.settingsDialog?.let { LockSettingsDialogHost(lock, it) }
+                }
+            }
+        }.use { screen ->
+            app.waitUntil("settings remove action", WAIT) { screen.shows(remove) }
+            screen.clickText(remove)
+            app.waitUntil("remove dialog with password field and Touch ID button", WAIT) {
+                screen.shows(removeConfirm) && screen.shows(useTouchId)
+            }
+            assertEquals(1, screen.textFields.size)
+            screen.clickText(useTouchId)
+            app.waitUntil("lock removed via biometrics", WAIT) { !lock.state.value.isEnabled }
+        }
+    }
 }

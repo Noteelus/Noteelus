@@ -445,9 +445,26 @@ class ContainerDialogs(
     }
 
     suspend fun removeEncryptionWithSystem(container: ContainerEntity, reason: String): SystemVaultAnswer {
-        dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
-        val answer = inTheAppsScope { vault.removeEncryptionWithSystem(container.id, reason) }
+        val answer = inTheAppsScope {
+            vault.removeEncryptionWithSystem(container.id, reason) {
+                dialogFlow.update { shown ->
+                    if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = true) else shown
+                }
+            }
+        }
         if (answer == SystemVaultAnswer.Done) {
+            dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+            say(Res.string.decrypt_done, container.name)
+        } else {
+            dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+        }
+        return answer
+    }
+
+    suspend fun removeEncryptionWithRecoveryKey(container: ContainerEntity, recoveryKey: RecoveryKey): VaultAnswer {
+        dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
+        val answer = inTheAppsScope { vault.removeEncryptionWithRecoveryKey(container.id, recoveryKey) }
+        if (answer == VaultAnswer.Done) {
             dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
             say(Res.string.decrypt_done, container.name)
         } else {

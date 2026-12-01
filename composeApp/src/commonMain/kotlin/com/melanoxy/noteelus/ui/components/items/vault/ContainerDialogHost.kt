@@ -81,6 +81,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
+import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
 import com.melanoxy.noteelus.ui.components.items.lock.buttonLabel
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
@@ -306,69 +308,6 @@ private fun SideLink(text: StringResource, onClick: () -> Unit) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(stringResource(text), style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.accent))
-    }
-}
-
-// A button asking the OS to verify the user (Touch ID / Windows Hello / fingerprint), primary when
-// system-only or outlined when a password field is also shown
-@Composable
-private fun SystemUnlockActionButton(
-    kind: SystemUnlockKind,
-    isPrimary: Boolean,
-    isBusy: Boolean,
-    onClick: () -> Unit,
-) {
-    if (isPrimary) {
-        Button(
-            onClick = onClick,
-            enabled = !isBusy,
-            shape = RoundedCornerShape(CornerShapeInSize),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(
-                imageVector = ActionbarIconPack.Fingerprint,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(kind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium))
-        }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = !isBusy,
-            shape = RoundedCornerShape(CornerShapeInSize),
-            border = BorderStroke(0.5.dp, Notee.colors.border),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = Notee.colors.cardBg,
-                contentColor = Notee.colors.text,
-                disabledContainerColor = Notee.colors.cardBg,
-                disabledContentColor = Notee.colors.textHint,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(
-                imageVector = ActionbarIconPack.Fingerprint,
-                contentDescription = null,
-                tint = if (isBusy) Notee.colors.textHint else Notee.colors.accent,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(kind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = if (isBusy) Notee.colors.textHint else Notee.colors.text))
-        }
-    }
-}
-
-@Composable
-private fun SystemOrDivider() {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
-        Text(
-            text = stringResource(Res.string.lock_system_or),
-            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textHint),
-            modifier = Modifier.padding(horizontal = 10.dp),
-        )
-        HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
     }
 }
 
@@ -1454,6 +1393,18 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
     var blocking by remember { mutableStateOf<String?>(null) }
     val seconds = secondsUntil(dialogs, retryAt)
     val damaged = stringResource(Res.string.remove_encryption_damaged, dialog.container.name)
+    val systemKind = remember(dialog.container.uuid) {
+        if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
+    }
+    val isSystemOnly = remember(dialog.container.uuid) { dialogs.vault.isSystemOnly(dialog.container.uuid) }
+    var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null || !isSystemOnly) }
+    var isAskingSystem by remember { mutableStateOf(false) }
+    var systemError by remember { mutableStateOf<String?>(null) }
+    var staleMessage by remember { mutableStateOf<String?>(null) }
+    var useRecovery by remember(dialog.container.uuid) { mutableStateOf(false) }
+    var typedKey by remember(dialog.container.uuid) { mutableStateOf(TextFieldValue("")) }
+    var recoveryMessage by remember(dialog.container.uuid) { mutableStateOf<(@Composable () -> String)?>(null) }
+
     blocking?.let { return MessageDialog(dialogs, ActionbarIconPack.LockOff, Res.string.remove_encryption_title, dialog.container, it) }
 
     if (dialog.isRemoving) {
@@ -1478,15 +1429,6 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         VaultAnswer.NewerFormat to stringResource(Res.string.unlock_newer, dialog.container.name),
         VaultAnswer.Unavailable to stringResource(Res.string.unlock_unavailable),
     )
-
-    val systemKind = remember(dialog.container.uuid) {
-        if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
-    }
-    val isSystemOnly = remember(dialog.container.uuid) { dialogs.vault.isSystemOnly(dialog.container.uuid) }
-    var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null || !isSystemOnly) }
-    var isAskingSystem by remember { mutableStateOf(false) }
-    var systemError by remember { mutableStateOf<String?>(null) }
-    var staleMessage by remember { mutableStateOf<String?>(null) }
 
     val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
     val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
@@ -1533,6 +1475,41 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
             }
         }
     }
+
+    fun canConfirmRecovery() = typedKey.text.isNotBlank() && secondsLeft(dialogs, retryAt) == 0
+    fun confirmRecovery() {
+        if (!canConfirmRecovery()) return
+        val chars = typedKey.text.toCharArray()
+        val reading = RecoveryKey.read(chars)
+        chars.fill(' ')
+        val recovery = when (reading) {
+            is RecoveryKeyReading.Read -> reading.key
+            is RecoveryKeyReading.GroupMistyped -> return run { recoveryMessage = { stringResource(Res.string.recovery_group_wrong, reading.group) } }
+            is RecoveryKeyReading.WrongLength -> return run { recoveryMessage = { stringResource(Res.string.recovery_wrong_length, reading.characters) } }
+        }
+        recoveryMessage = null
+        scope.launch {
+            val answer = try {
+                dialogs.removeEncryptionWithRecoveryKey(dialog.container, recovery)
+            } finally {
+                recovery.wipe()
+            }
+            when (answer) {
+                VaultAnswer.Done, VaultAnswer.NotThere -> Unit
+                is VaultAnswer.Wrong -> {
+                    retryAt = answer.retryAtMillis
+                    recoveryMessage = { stringResource(Res.string.recovery_wrong, dialog.container.name) }
+                }
+                is VaultAnswer.Waiting -> {
+                    retryAt = answer.retryAtMillis
+                    recoveryMessage = { stringResource(Res.string.recovery_wrong, dialog.container.name) }
+                }
+                VaultAnswer.RowsDamaged -> blocking = damaged
+                else -> blocking = messages[answer] ?: damaged
+            }
+        }
+    }
+
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.LockOff,
         dialogTitleResourceId = Res.string.remove_encryption_title,
@@ -1541,31 +1518,51 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = if (showPasswordField) Res.string.remove_encryption_button else null,
+        confirmTextResourceId = if (useRecovery || showPasswordField) Res.string.remove_encryption_button else null,
         isConfirmDestructive = true,
-        onConfirmation = ::confirm,
-        isConfirmEnabled = canConfirm(),
+        onConfirmation = if (useRecovery) ::confirmRecovery else ::confirm,
+        isConfirmEnabled = if (useRecovery) canConfirmRecovery() else canConfirm(),
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
+        footerLeadingContent = if (!useRecovery) {
+            {
+                SideLink(Res.string.unlock_use_recovery) {
+                    useRecovery = true
+                    systemError = null
+                    staleMessage = null
+                    isWrong = false
+                    recoveryMessage = null
+                }
+            }
+        } else null,
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (systemKind != null && staleMessage == null) {
-                    SystemUnlockActionButton(
-                        kind = systemKind,
-                        isPrimary = !showPasswordField,
-                        isBusy = isAskingSystem,
-                        onClick = ::askSystem,
+                if (useRecovery) {
+                    RecoveryKeyField(typedKey, onChange = { typedKey = it; recoveryMessage = null }, onDone = ::confirmRecovery)
+                    val shownMessage = recoveryMessage?.invoke()
+                    ErrorLine(
+                        if (seconds > 0) listOfNotNull(shownMessage, stringResource(Res.string.container_try_again_in, seconds.toString())).joinToString(" ") else shownMessage,
+                        room = listOf(wrongPasswordRoom()),
                     )
-                    if (!showPasswordField) {
-                        ErrorLine(systemError, room = listOf(notVerifiedText))
-                        SideLink(Res.string.container_system_use_password) { showPasswordField = true }
-                    } else {
-                        SystemOrDivider()
+                } else {
+                    if (systemKind != null && staleMessage == null) {
+                        SystemUnlockActionButton(
+                            kind = systemKind,
+                            isPrimary = !showPasswordField,
+                            isBusy = isAskingSystem,
+                            onClick = ::askSystem,
+                        )
+                        if (!showPasswordField) {
+                            ErrorLine(systemError, room = listOf(notVerifiedText))
+                            SideLink(Res.string.container_system_use_password) { showPasswordField = true }
+                        } else {
+                            SystemOrDivider()
+                        }
                     }
-                }
-                if (showPasswordField) {
-                    PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                    ErrorLine(staleMessage ?: waitText(isWrong, seconds) ?: systemError, room = listOf(wrongPasswordRoom()))
+                    if (showPasswordField) {
+                        PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
+                        ErrorLine(staleMessage ?: waitText(isWrong, seconds) ?: systemError, room = listOf(wrongPasswordRoom()))
+                    }
                 }
             }
         },

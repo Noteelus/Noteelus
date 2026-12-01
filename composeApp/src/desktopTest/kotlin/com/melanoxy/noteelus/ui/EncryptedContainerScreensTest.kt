@@ -118,8 +118,8 @@ class EncryptedContainerScreensTest {
         val unlock = getString(Res.string.container_unlock)
 
         assertEquals(
-            listOf(unlock, getString(Res.string.container_change_password), getString(Res.string.explorer_tool_delete)),
-            menuOf("Coffre") { unlock in it }.filter { it in listOf(unlock, getString(Res.string.container_change_password), getString(Res.string.explorer_tool_delete), getString(Res.string.explorer_tool_new_folder), getString(Res.string.explorer_tool_copy)) },
+            listOf(unlock, getString(Res.string.container_change_password), getString(Res.string.container_remove_encryption), getString(Res.string.explorer_tool_delete)),
+            menuOf("Coffre") { unlock in it }.filter { it in listOf(unlock, getString(Res.string.container_change_password), getString(Res.string.container_remove_encryption), getString(Res.string.explorer_tool_delete), getString(Res.string.explorer_tool_new_folder), getString(Res.string.explorer_tool_copy)) },
             "locked: nothing of what it holds",
         )
         val plain = menuOf("Travail") { encrypt in it }
