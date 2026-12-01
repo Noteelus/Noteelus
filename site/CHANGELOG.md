@@ -8,7 +8,7 @@ Note details dialog, synced Drive online-only attachment storage, and individual
 
 ### New & Improved
 - **Note Details dialog (right-click / long press)**: View note location, created and updated timestamps, word/character/line counts, Google Drive sync status, local vs. Drive media sizes, storage controls, and the full list of attachments.
-- **Synced per-note Drive storage (`Keep locally` / `Large files online only` / `Online only`)**: Set a note's media storage policy via the right-click menu or Note Details, plus configure the default for new notes in Settings → Google Drive (defaults to `Large files online only`: all videos and files ≥ 3 MB stored on Drive only while keeping images local when Drive is connected); once Google Drive confirms upload, evicted copies are removed across devices while preserving temporary image previews and on-demand temporary playback for videos, audio, and files (auto-cleaned on leave or exit).
+- **Synced per-note Drive storage (`Keep locally` / `Large media on Drive` / `Online only`)**: Set a note's media storage policy via the right-click menu or Note Details, plus configure the default for new notes in Settings → Google Drive (defaults to `Large media on Drive`: all videos and files ≥ 3 MB stored on Drive only while keeping images local when Drive is connected); once Google Drive confirms upload, evicted copies are removed across devices while preserving temporary image previews and on-demand temporary playback for videos, audio, and files (auto-cleaned on leave or exit).
 - **Per-attachment controls**: Download a specific file locally, free its local copy while keeping it safely on Google Drive, or export a copy directly from Note Details or online-only media cards.
 
 ## [1.0.86] - 2026-12-01
