@@ -103,6 +103,7 @@ import noteelus.composeapp.generated.resources.note_storage_download_all_local
 import noteelus.composeapp.generated.resources.note_storage_free_local
 import noteelus.composeapp.generated.resources.note_storage_local
 import noteelus.composeapp.generated.resources.note_storage_online_only
+import noteelus.composeapp.generated.resources.note_storage_online_only_large
 import noteelus.composeapp.generated.resources.explorer_tool_copy
 import noteelus.composeapp.generated.resources.explorer_tool_cut
 import noteelus.composeapp.generated.resources.explorer_tool_delete
@@ -359,6 +360,12 @@ fun explorerMenuEntries(
                                 icon = if (mode == NoteMediaStorage.LOCAL) Icons.Filled.Check else null,
                                 iconTint = if (mode == NoteMediaStorage.LOCAL) Notee.colors.accent else null,
                                 onClick = { onAction(ActionBarAction.SetNoteMediaStorage(element.id, NoteMediaStorage.LOCAL)) },
+                            ),
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.note_storage_online_only_large),
+                                icon = if (mode == NoteMediaStorage.ONLINE_ONLY_LARGE) Icons.Filled.Check else null,
+                                iconTint = if (mode == NoteMediaStorage.ONLINE_ONLY_LARGE) Notee.colors.accent else null,
+                                onClick = { onAction(ActionBarAction.SetNoteMediaStorage(element.id, NoteMediaStorage.ONLINE_ONLY_LARGE)) },
                             ),
                             NoteeMenuEntry.Action(
                                 label = stringResource(Res.string.note_storage_online_only),

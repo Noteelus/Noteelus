@@ -6,6 +6,8 @@ import noteelus.composeapp.generated.resources.Res
 import com.melanoxy.noteelus.utils.getString
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.data.drive.DriveSyncService
 import com.melanoxy.noteelus.ui.theme.AppearanceState
@@ -174,6 +176,7 @@ val repositoryModule = module {
         )
     }
     single<NoteRepository> {
+        val koinScope = this
         NoteRepositoryImp(
             get(), get(), get(), get(), get(), get(),
             appearanceState = get(),
@@ -181,7 +184,12 @@ val repositoryModule = module {
             vault = get(),
             spaceDao = get(),
             initialActiveSpaceId = get<UserPreferencesRepository>().activeSpaceIdFlow.value,
-            defaultMediaStorage = { get<UserPreferencesRepository>().defaultNoteMediaStorageFlow.value },
+            defaultMediaStorage = {
+                val driveSync = koinScope.getOrNull<DriveSync>()
+                val driveAvailable = driveSync != null && driveSync.state.value !is DriveSyncState.Off
+                if (driveAvailable) get<UserPreferencesRepository>().defaultNoteMediaStorageFlow.value
+                else NoteMediaStorage.LOCAL
+            },
         )
     }
     // The files of the notes: kept once, and as long as a note names them (docs/design/note-files.md)

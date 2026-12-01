@@ -1385,7 +1385,7 @@ class CompositionViewModel(
         fun paneBlock(start: Int, end: Int) = noteePaneBlockOf(text, start, end, buildRevision)
         val blocks = parseNote(text)
         val sealedIn = sealedFilesOf(openNoteId)
-        val isOnlineOnlyNote = starts != null && openNoteMediaStorageFlow.value == NoteMediaStorage.ONLINE_ONLY
+        val noteMediaStorage = if (starts != null) openNoteMediaStorageFlow.value else NoteMediaStorage.LOCAL
         val isDriveConnected = starts != null && isDriveConnectedFlow.value
         val evictedNames = if (isDriveConnected) fileStorageManager.evictedLocalFiles() else emptySet()
         val knownSizes = if (isDriveConnected) {
@@ -1514,7 +1514,7 @@ class CompositionViewModel(
             val parts = try {
                 attachmentItemsOf(
                     key, raw, fileStorageManager, ::styled, sealedIn,
-                    isOnlineOnlyNote = isOnlineOnlyNote,
+                    noteMediaStorage = noteMediaStorage,
                     isDriveConnected = isDriveConnected,
                     evictedNames = evictedNames,
                     knownSizes = knownSizes,
@@ -1585,7 +1585,7 @@ class CompositionViewModel(
                     val parts = try {
                         attachmentItemsOf(
                             key, raw, fileStorageManager, ::styled, sealedIn,
-                            isOnlineOnlyNote = isOnlineOnlyNote,
+                            noteMediaStorage = noteMediaStorage,
                             isDriveConnected = isDriveConnected,
                             evictedNames = evictedNames,
                             knownSizes = knownSizes,

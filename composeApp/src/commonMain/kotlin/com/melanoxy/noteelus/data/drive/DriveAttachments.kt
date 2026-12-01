@@ -5,7 +5,8 @@ import com.melanoxy.noteelus.data.local.dao.SealedDao
 import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
-import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.isAttachmentOnlineOnly
+import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.data.services.evictLocalFiles
@@ -166,16 +167,24 @@ internal class DriveAttachments(
                     files.goneTold(row.uuid, toTell)
                 }
             }
-            val mediaUuids = vault?.sealedMediaStorageUuids(row.uuid)
+            val mediaEntries = vault?.sealedMediaStorageEntries(row.uuid)
             val pinnedUuids = storage.pinnedLocalFiles().mapNotNull(::uuidPartOf).toSet()
             val evictedUuids = storage.evictedLocalFiles().mapNotNull(::uuidPartOf).toSet()
             val tempUuids = tempSealedLock.withLock {
                 tempSealedFiles.filter { it.first == row.uuid }.mapTo(mutableSetOf()) { it.second }
             }
-            val toDownload = if (mediaUuids == null) {
+            val toDownload = if (mediaEntries == null) {
                 there.keys - here - notToTake
             } else {
-                val (liveLocalUuids, _, _) = mediaUuids
+                val liveLocalUuids = mutableSetOf<String>()
+                for (entry in mediaEntries) {
+                    if (entry.deleted) continue
+                    for (name in entry.names) {
+                        val uuid = uuidPartOf(name) ?: continue
+                        val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: there[uuid]?.size
+                        if (!entry.mode.isAttachmentOnlineOnly(name, size)) liveLocalUuids += uuid
+                    }
+                }
                 val wantedSealed = (liveLocalUuids - evictedUuids) + pinnedUuids
                 (there.keys - here - notToTake) intersect wantedSealed
             }
@@ -184,8 +193,15 @@ internal class DriveAttachments(
                 if (downloadSealed(files, row.uuid, uuid, there.getValue(uuid))) sealedChanged = true
             }
             val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
-            if (mediaUuids != null) {
-                val (_, allLocalUuids, _) = mediaUuids
+            if (mediaEntries != null) {
+                val allLocalUuids = mutableSetOf<String>()
+                for (entry in mediaEntries) {
+                    for (name in entry.names) {
+                        val uuid = uuidPartOf(name) ?: continue
+                        val size = files.size(files.sealedFileOf(row.uuid, uuid)) ?: there[uuid]?.size
+                        if (!entry.mode.isAttachmentOnlineOnly(name, size)) allLocalUuids += uuid
+                    }
+                }
                 val keepSealed = (allLocalUuids - evictedUuids) + pinnedUuids + tempUuids
                 val confirmedOnDrive = there.keys + uploaded
                 val toEvict = (here intersect confirmedOnDrive) - keepSealed
@@ -257,14 +273,9 @@ internal class DriveAttachments(
 
     private suspend fun syncPlainFiles(rootId: String) {
         val notes = dao.allNotes()
-        val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes, to have here
         val used = mutableSetOf<String>() // by every note, the Corbeille's too, to have on Drive
         for (note in notes) {
-            val names = attachmentNamesOf(note.content)
-            used += names
-            if (note.deletedAt == null && note.mediaStorage != MEDIA_STORAGE_ONLINE_ONLY) {
-                liveLocalWanted += names
-            }
+            used += attachmentNamesOf(note.content)
         }
         val afterTheNotes = notesJustSynced.value
         if (afterTheNotes) deleteWhatWentHere(used)
@@ -277,7 +288,6 @@ internal class DriveAttachments(
         }
         val pinned = storage.pinnedLocalFiles()
         val evicted = storage.evictedLocalFiles()
-        val wanted = (liveLocalWanted - evicted) + (used intersect pinned)
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
         val live = oldestCopies(drive.listAttachments())
         // One a note names, that is neither here nor on Drive, may be in Drive's Corbeille: a device
@@ -286,6 +296,18 @@ internal class DriveAttachments(
         val onDrive = if (lost.isEmpty() || !afterTheNotes) live else live + takenBackFromDrivesCorbeille(lost)
         remoteAttachmentsFlow.value = onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size) }
         notesJustSynced.value = false
+        val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes (and small/image items of ONLINE_ONLY_LARGE), to have here
+        for (note in notes) {
+            if (note.deletedAt != null) continue
+            val mode = noteMediaStorageOf(note.mediaStorage)
+            for (name in attachmentNamesOf(note.content)) {
+                val size = storage.fileSize(pathOf(name)) ?: onDrive[name]?.size
+                if (!mode.isAttachmentOnlineOnly(name, size)) {
+                    liveLocalWanted += name
+                }
+            }
+        }
+        val wanted = (liveLocalWanted - evicted) + (used intersect pinned)
         val missing = wanted - here
         first.update { asked -> asked intersect missing }
         val downloads = missing.filter { it in onDrive }
@@ -339,8 +361,12 @@ internal class DriveAttachments(
         val allNotesEverywhere = allLocalNotes()
         val keepLocally = mutableSetOf<String>()
         for (note in allNotesEverywhere) {
-            if (note.mediaStorage != MEDIA_STORAGE_ONLINE_ONLY) {
-                keepLocally += attachmentNamesOf(note.content) - evicted
+            val mode = noteMediaStorageOf(note.mediaStorage)
+            for (name in attachmentNamesOf(note.content)) {
+                val size = storage.fileSize(pathOf(name)) ?: uploadedConfirmed[name]?.size ?: onDrive[name]?.size
+                if (!mode.isAttachmentOnlineOnly(name, size) && name !in evicted) {
+                    keepLocally += name
+                }
             }
         }
         keepLocally += pinned

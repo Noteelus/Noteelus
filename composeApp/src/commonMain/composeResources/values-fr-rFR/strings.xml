@@ -1315,8 +1315,13 @@
     <string name="explorer_menu_drive_storage">Stockage Drive</string>
     <string name="note_storage_local">Garder en local</string>
     <string name="note_storage_local_desc">Les pièces jointes restent sur cet appareil pour l’accès hors ligne</string>
+    <string name="note_storage_online_only_large">Gros fichiers en ligne (Drive)</string>
+    <string name="note_storage_online_only_large_desc">Vidéos et fichiers ≥ 3 Mo stockés sur Drive uniquement ; images et petits fichiers gardés en local</string>
     <string name="note_storage_online_only">En ligne uniquement (Drive)</string>
     <string name="note_storage_online_only_desc">Le texte reste en local ; les médias restent sur Drive et chargent temporairement à la lecture</string>
+    <string name="note_storage_local_short">Local</string>
+    <string name="note_storage_online_only_large_short">Gros fichiers</string>
+    <string name="note_storage_online_only_short">Tout en ligne</string>
     <string name="note_storage_free_local">Libérer l’espace local</string>
     <string name="note_storage_download_all_local">Télécharger tout en local</string>
     <string name="note_details_title">Détails de la note</string>
@@ -1354,5 +1359,5 @@
     <string name="snackbar_media_export_saved">Copie enregistrée</string>
     <string name="snackbar_media_export_failed">Impossible d’exporter la pièce jointe</string>
     <string name="drive_default_media_storage_title">Stockage par défaut des nouvelles notes</string>
-    <string name="drive_default_media_storage_desc">Choisir si les nouvelles notes gardent leurs médias en local ou uniquement sur Drive</string>
+    <string name="drive_default_media_storage_desc">Par défaut, les vidéos et fichiers ≥ 3 Mo sont stockés sur Drive uniquement et les images restent en local</string>
 </resources>

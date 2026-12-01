@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.isAttachmentOnlineOnly
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
@@ -23,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 internal suspend fun attachmentItemsOf(
     key: String, raw: String, storage: FileStorageManager, styled: (String) -> AnnotatedString = ::noteeStyledText,
     sealedIn: SealedNoteFiles? = null,
-    isOnlineOnlyNote: Boolean = false,
+    noteMediaStorage: NoteMediaStorage = NoteMediaStorage.LOCAL,
     isDriveConnected: Boolean = false,
     evictedNames: Set<String> = emptySet(),
     knownSizes: Map<String, Long> = emptyMap(),
@@ -66,7 +68,10 @@ internal suspend fun attachmentItemsOf(
                     items += CompositionItem.Text(nextKey(), styled("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))
                 } else {
                     val file = attachedFile(embed, storage, sealedIn)?.copy(place = place)
-                    val isOnlineOnlyMissing = file == null && isDriveConnected && (isOnlineOnlyNote || embed.dest in evictedNames)
+                    val sizeBytes = knownSizes[embed.dest]
+                    val isOnlineOnlyMissing = file == null && isDriveConnected && (
+                        noteMediaStorage.isAttachmentOnlineOnly(embed.dest, sizeBytes) || embed.dest in evictedNames
+                    )
                     val kind = kindOf(embed.dest, isOnTheDevice = file != null, isOnlineOnlyMissing = isOnlineOnlyMissing)
                     if (kind == NoteeAttachmentKind.Gallery) gallery += requireNotNull(file) else {
                         endGallery()
@@ -74,7 +79,7 @@ internal suspend fun attachmentItemsOf(
                             embed = embed,
                             path = "",
                             isTempFetch = isOnlineOnlyMissing && kind == NoteeAttachmentKind.Missing,
-                            sizeBytes = knownSizes[embed.dest],
+                            sizeBytes = sizeBytes,
                         ).copy(place = place)
                         items += CompositionItem.Attachment(
                             nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: fallback)))

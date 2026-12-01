@@ -85,7 +85,8 @@ class UserPreferencesRepositoryImp(
     }
 
     private val defaultNoteMediaStorage = MutableStateFlow(
-        noteMediaStorageOf(deviceSettings.string(DEFAULT_NOTE_MEDIA_STORAGE_KEY))
+        deviceSettings.string(DEFAULT_NOTE_MEDIA_STORAGE_KEY)?.let(::noteMediaStorageOf)
+            ?: NoteMediaStorage.ONLINE_ONLY_LARGE
     )
     override val defaultNoteMediaStorageFlow: StateFlow<NoteMediaStorage> = defaultNoteMediaStorage.asStateFlow()
 
