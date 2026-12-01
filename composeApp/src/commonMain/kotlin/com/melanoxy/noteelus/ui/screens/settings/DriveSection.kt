@@ -50,6 +50,11 @@ import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import noteelus.composeapp.generated.resources.drive_default_media_storage_desc
+import noteelus.composeapp.generated.resources.drive_default_media_storage_title
+import noteelus.composeapp.generated.resources.note_storage_local
+import noteelus.composeapp.generated.resources.note_storage_online_only
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
@@ -531,6 +536,8 @@ fun driveSettingsRows(
     onReconnectSecondary: (String) -> Unit = {},
     onRequestDisconnectSecondary: (SecondaryDriveStatus) -> Unit = {},
     onAddSecondaryAccount: (() -> Unit)? = null,
+    defaultMediaStorage: NoteMediaStorage = NoteMediaStorage.LOCAL,
+    onDefaultMediaStorageChange: ((NoteMediaStorage) -> Unit)? = null,
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -737,6 +744,29 @@ fun driveSettingsRows(
                 DrivePlusActionRow(
                     text = stringResource(Res.string.drive_secondary_add),
                     onClick = onAddSecondaryAccount,
+                )
+            }
+        }
+
+        if (onDefaultMediaStorageChange != null && (account is DriveAccount.SignedIn || account is DriveAccount.MustReconnect || secondaryAccounts.isNotEmpty())) {
+            rows.add {
+                SettingsRow(
+                    label = stringResource(Res.string.drive_default_media_storage_title),
+                    description = stringResource(Res.string.drive_default_media_storage_desc),
+                    below = {
+                        SettingsSegmented(
+                            options = listOf(
+                                stringResource(Res.string.note_storage_local),
+                                stringResource(Res.string.note_storage_online_only),
+                            ),
+                            selectedIndex = if (defaultMediaStorage == NoteMediaStorage.ONLINE_ONLY) 1 else 0,
+                            onSelect = { index ->
+                                onDefaultMediaStorageChange(
+                                    if (index == 1) NoteMediaStorage.ONLINE_ONLY else NoteMediaStorage.LOCAL
+                                )
+                            },
+                        )
+                    },
                 )
             }
         }

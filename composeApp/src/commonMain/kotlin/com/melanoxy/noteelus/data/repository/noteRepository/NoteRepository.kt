@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -182,6 +183,7 @@ interface NoteRepository {
         updatedInstant: Instant = Clock.System.now(),
     ): Long
     suspend fun renameNote(noteId: Long, title: String)
+    suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) = Unit
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>

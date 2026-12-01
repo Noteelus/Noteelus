@@ -354,4 +354,5 @@ private fun copyOf(note: NoteEntity, place: NotePlace, title: String, position: 
     updatedInstant = now,
     uuid = Uuid.random().toString(),
     position = position,
+    mediaStorage = note.mediaStorage,
 )

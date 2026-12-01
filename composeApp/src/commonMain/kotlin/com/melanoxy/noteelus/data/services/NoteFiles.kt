@@ -145,6 +145,7 @@ class NoteFiles(
     // the session's order, as the border: nothing crosses and nothing is saved meanwhile. Its names
     // go to the list Drive's pass deletes there, before they go here
     suspend fun cleanUpAtLaunch(): Set<String> {
+        runCatching { storage.clearTempFiles() }
         val vault = vault
         return if (vault == null) inSessionOrder { sweep() } else vault.turns.withLock { inSessionOrder { sweep() } }
     }

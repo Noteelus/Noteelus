@@ -63,6 +63,74 @@ interface FileStorageManager {
     fun releaseFilesIn(path: String) {}
     // Called while the app is crashing, see CrashNet
     fun appendToCrashLog(entry: String)
+
+    // Temporary folder for on-demand streaming/viewing of ONLINE_ONLY attachments; never counted as
+    // permanent local files in storedFileSizes() and cleared when leaving the note or app.
+    fun getTempStoragePath(): String = "${getStoragePath()}/temp-media"
+
+    suspend fun saveTempFile(fileName: String, data: ByteArray): String = withContext(Dispatchers.Default) {
+        requirePlainFileName(fileName)
+        val system = FileSystem.SYSTEM
+        val folder = getTempStoragePath().toPath()
+        system.createDirectories(folder)
+        val target = folder / fileName
+        val part = folder / "$fileName.part"
+        try {
+            system.write(part) { write(data) }
+            system.atomicMove(part, target)
+            target.toString()
+        } catch (t: Throwable) {
+            runCatching { system.delete(part, mustExist = false) }
+            throw t
+        }
+    }
+
+    suspend fun saveTempFile(fileName: String, data: ByteReadChannel, size: Long? = null): String {
+        val bytes = data.toByteArray()
+        if (size != null && bytes.size.toLong() != size) throw WrongSizeException(size, bytes.size.toLong())
+        return saveTempFile(fileName, bytes)
+    }
+
+    suspend fun tempFileExists(fileName: String): Boolean = withContext(Dispatchers.Default) {
+        requirePlainFileName(fileName)
+        val path = (getTempStoragePath().toPath() / fileName).toString()
+        fileExists(path)
+    }
+
+    suspend fun deleteTempFile(fileName: String): Boolean = withContext(Dispatchers.Default) {
+        requirePlainFileName(fileName)
+        val path = (getTempStoragePath().toPath() / fileName).toString()
+        releaseFilesIn(path)
+        deleteFile(path)
+    }
+
+    // Moves a verified temp file into permanent storage without loading it into memory.
+    suspend fun promoteTempFile(fileName: String): String? = withContext(Dispatchers.Default) {
+        requirePlainFileName(fileName)
+        val system = FileSystem.SYSTEM
+        val temp = getTempStoragePath().toPath() / fileName
+        if (!system.exists(temp)) return@withContext null
+        val target = getStoragePath().toPath() / fileName
+        releaseFilesIn(temp.toString())
+        try {
+            system.atomicMove(temp, target)
+            target.toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun clearTempFiles() {
+        withContext(Dispatchers.Default) {
+            val tempPath = getTempStoragePath()
+            releaseFilesIn(tempPath)
+            val folder = tempPath.toPath()
+            val system = FileSystem.SYSTEM
+            if (system.exists(folder)) {
+                runCatching { system.deleteRecursively(folder, mustExist = false) }
+            }
+        }
+    }
 }
 
 // A file that came at another size than the one it was said to have: thrown away, never put in place

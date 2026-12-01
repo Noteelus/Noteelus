@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.forgetFilesGone
@@ -200,6 +201,33 @@ class MultiAccountDriveSync(
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
+    override val remoteAttachments: StateFlow<Map<String, DriveAttachmentInfo>> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.remoteAttachments
+            else combine(listOf(primary.remoteAttachments) + workers.map { it.service.remoteAttachments }) { maps ->
+                buildMap { maps.forEach { putAll(it) } }
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    override val tempTransfers: StateFlow<Map<String, AttachmentTransfer>> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.tempTransfers
+            else combine(listOf(primary.tempTransfers) + workers.map { it.service.tempTransfers }) { maps ->
+                mergeAttachmentMaps(maps.toList())
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    override val localMediaVersion: StateFlow<Long> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.localMediaVersion
+            else combine(listOf(primary.localMediaVersion) + workers.map { it.service.localMediaVersion }) { versions ->
+                versions.sum()
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, 0L)
+
     val secondaryStatuses: StateFlow<List<SecondaryDriveStatus>> = combine(
         auth.secondaryAccounts,
         workersFlow,
@@ -371,6 +399,79 @@ class MultiAccountDriveSync(
     override fun retryAttachments(names: Set<String>) {
         primary.retryAttachments(names)
         workersFlow.value.forEach { it.service.retryAttachments(names) }
+    }
+
+    override fun fetchTempAttachments(names: Set<String>) {
+        if (names.isEmpty()) return
+        val workers = workersFlow.value
+        if (workers.isEmpty()) {
+            primary.fetchTempAttachments(names)
+            return
+        }
+        scope.launch(context) {
+            val allServices = listOf(primary) + workers.map { it.service }
+            val byService = mutableMapOf<DriveSyncService, MutableSet<String>>()
+            val notes = driveDao.allNotes()
+            for (name in names) {
+                val ownerNote = notes.firstOrNull { name in attachmentNamesOf(it.content) }
+                val target = if (ownerNote != null) serviceForNote(ownerNote.id) else primary
+                byService.getOrPut(target) { mutableSetOf() } += name
+            }
+            if (byService.isEmpty()) {
+                allServices.forEach { it.fetchTempAttachments(names) }
+            } else {
+                byService.forEach { (service, set) -> service.fetchTempAttachments(set) }
+            }
+        }
+    }
+
+    override fun clearTempAttachments() {
+        primary.clearTempAttachments()
+        workersFlow.value.forEach { it.service.clearTempAttachments() }
+    }
+
+    override suspend fun downloadAttachmentLocally(name: String, noteId: Long?): Boolean {
+        val service = serviceForAttachment(name, noteId)
+        if (service.downloadAttachmentLocally(name, noteId)) return true
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service && other.downloadAttachmentLocally(name, noteId)) return true
+        }
+        return false
+    }
+
+    override suspend fun evictAttachmentLocally(name: String, noteId: Long?): Boolean {
+        val service = serviceForAttachment(name, noteId)
+        if (service.evictAttachmentLocally(name, noteId)) return true
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service && other.evictAttachmentLocally(name, noteId)) return true
+        }
+        return false
+    }
+
+    override suspend fun applyNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {
+        serviceForNote(noteId).applyNoteMediaStorage(noteId, mode)
+    }
+
+    override suspend fun readAttachmentBytesForExport(name: String, noteId: Long?): ByteArray? {
+        val service = serviceForAttachment(name, noteId)
+        service.readAttachmentBytesForExport(name, noteId)?.let { return it }
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service) {
+                other.readAttachmentBytesForExport(name, noteId)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private suspend fun serviceForNote(noteId: Long): DriveSyncService {
+        val spaceId = noteRepository.spaceOfNote(noteId)
+        return serviceForSpace(spaceId)
+    }
+
+    private suspend fun serviceForAttachment(name: String, noteId: Long?): DriveSyncService {
+        if (noteId != null) return serviceForNote(noteId)
+        val owner = driveDao.allNotes().firstOrNull { name in attachmentNamesOf(it.content) }
+        return if (owner != null) serviceForNote(owner.id) else primary
     }
 
     // Disconnects one secondary Google account.

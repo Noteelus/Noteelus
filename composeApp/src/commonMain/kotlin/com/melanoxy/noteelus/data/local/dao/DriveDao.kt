@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPA
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import kotlinx.coroutines.flow.Flow
 
@@ -34,13 +35,14 @@ data class SyncedNoteRow(
     val folderUuid: String,
     val deletedAt: Long?,
     val updatedInstant: Long,
+    val mediaStorage: String = MEDIA_STORAGE_LOCAL,
 ) {
     val place: NotePlace get() = folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(containerId))
 }
 
 private const val SYNCED_NOTE_ROWS =
     "SELECT note.id, note.uuid, note.title, note.content, note.folderId, note.containerId, " +
-        "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant FROM note " +
+        "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage FROM note " +
         "LEFT JOIN folder ON folder.id = note.folderId LEFT JOIN container ON container.id = note.containerId"
 
 @Dao
@@ -54,7 +56,7 @@ interface DriveDao {
 
     @Query(
         "SELECT note.id, note.uuid, note.title, note.content, note.folderId, note.containerId, " +
-            "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant FROM note " +
+            "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage FROM note " +
             "LEFT JOIN folder ON folder.id = note.folderId " +
             "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
             "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
@@ -128,7 +130,8 @@ interface DriveDao {
     suspend fun oldPlainUuids(kind: String): List<String> = oldPlainUuids(kind, "")
 
     @Query(
-        "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM note) + " +
+        "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
+            "COALESCE(SUM(CASE WHEN mediaStorage = 'ONLINE_ONLY' THEN 1 ELSE 0 END), 0) FROM note) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM folder) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM container) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + COALESCE(SUM(position), 0) FROM space)"
@@ -193,6 +196,30 @@ interface DriveDao {
         readFolderId: Long?,
         readContainerId: Long?,
         readDeletedAt: Long?,
+    ): Int
+
+    @Query(
+        "UPDATE note SET title = :title, content = :content, folderId = :folderId, containerId = :containerId, " +
+            "deletedAt = :deletedAt, updatedInstant = :updatedAt, mediaStorage = :mediaStorage " +
+            "WHERE id = :id AND title = :readTitle AND content = :readContent " +
+            "AND folderId IS :readFolderId AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt " +
+            "AND mediaStorage = :readMediaStorage AND sealedHead IS NULL"
+    )
+    suspend fun updateNoteWithStorageIfUnchanged(
+        id: Long,
+        title: String,
+        content: String,
+        folderId: Long?,
+        containerId: Long?,
+        deletedAt: Long?,
+        updatedAt: Long,
+        mediaStorage: String,
+        readTitle: String,
+        readContent: String,
+        readFolderId: Long?,
+        readContainerId: Long?,
+        readDeletedAt: Long?,
+        readMediaStorage: String,
     ): Int
 
     @Query("DELETE FROM note WHERE id = :id AND deletedAt IS NOT NULL AND content = :readContent AND title = :readTitle AND sealedHead IS NULL")

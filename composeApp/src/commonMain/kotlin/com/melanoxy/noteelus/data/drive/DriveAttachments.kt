@@ -2,23 +2,34 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.SealedDao
+import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.WrongSizeException
+import com.melanoxy.noteelus.data.services.evictLocalFiles
+import com.melanoxy.noteelus.data.services.evictedLocalFiles
 import com.melanoxy.noteelus.data.services.forgetFilesGone
 import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.services.pinLocalFiles
+import com.melanoxy.noteelus.data.services.pinnedLocalFiles
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
-import com.melanoxy.noteelus.data.services.WrongSizeException
+import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 // The folder of « Noteelus » that holds the files of the notes, by their stored names
@@ -75,7 +86,14 @@ internal class DriveAttachments(
     // holds sealed may be plain on another device, which names the plain copy
     private val crossingsWait: () -> Boolean = { false },
     private val onForgetGone: suspend (Set<String>) -> Unit = { storage.forgetFilesGone(it) },
+    private val remoteAttachmentsFlow: MutableStateFlow<Map<String, DriveAttachmentInfo>> = MutableStateFlow(emptyMap()),
+    private val tempTransfersFlow: MutableStateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap()),
+    private val localMediaVersionFlow: MutableStateFlow<Long> = MutableStateFlow(0L),
+    private val allLocalNotes: suspend () -> List<SyncedNoteRow> = { dao.allNotes() },
 ) {
+    private val tempSealedLock = Mutex()
+    // Sealed files temporarily downloaded for ONLINE_ONLY preview/playback: (containerUuid, fileUuid)
+    private val tempSealedFiles = mutableSetOf<Pair<String, String>>()
 
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
     // the note on its own: the names add up, and each pass keeps those still missing
@@ -148,8 +166,35 @@ internal class DriveAttachments(
                     files.goneTold(row.uuid, toTell)
                 }
             }
-            for (uuid in there.keys - here - notToTake) downloadSealed(files, row.uuid, uuid, there.getValue(uuid))
+            val mediaUuids = vault?.sealedMediaStorageUuids(row.uuid)
+            val pinnedUuids = storage.pinnedLocalFiles().mapNotNull(::uuidPartOf).toSet()
+            val evictedUuids = storage.evictedLocalFiles().mapNotNull(::uuidPartOf).toSet()
+            val tempUuids = tempSealedLock.withLock {
+                tempSealedFiles.filter { it.first == row.uuid }.mapTo(mutableSetOf()) { it.second }
+            }
+            val toDownload = if (mediaUuids == null) {
+                there.keys - here - notToTake
+            } else {
+                val (liveLocalUuids, _, _) = mediaUuids
+                val wantedSealed = (liveLocalUuids - evictedUuids) + pinnedUuids
+                (there.keys - here - notToTake) intersect wantedSealed
+            }
+            var sealedChanged = false
+            for (uuid in toDownload) {
+                if (downloadSealed(files, row.uuid, uuid, there.getValue(uuid))) sealedChanged = true
+            }
             val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
+            if (mediaUuids != null) {
+                val (_, allLocalUuids, _) = mediaUuids
+                val keepSealed = (allLocalUuids - evictedUuids) + pinnedUuids + tempUuids
+                val confirmedOnDrive = there.keys + uploaded
+                val toEvict = (here intersect confirmedOnDrive) - keepSealed
+                for (uuid in toEvict) {
+                    files.delete(files.sealedFileOf(row.uuid, uuid))
+                    sealedChanged = true
+                }
+            }
+            if (sealedChanged) localMediaVersionFlow.update { it + 1 }
             if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
         }
         // The plain twins of files sealed on Drive. Not while a crossing waits here: a note moved
@@ -163,9 +208,9 @@ internal class DriveAttachments(
         }
     }
 
-    private suspend fun downloadSealed(files: SealedFiles, containerUuid: String, uuid: String, file: DriveFile) {
+    private suspend fun downloadSealed(files: SealedFiles, containerUuid: String, uuid: String, file: DriveFile): Boolean {
         val sink = files.openedSink(files.sealedFileOf(containerUuid, uuid))
-        try {
+        return try {
             drive.downloadTo(file.id) { channel ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
@@ -175,13 +220,20 @@ internal class DriveAttachments(
                 }
             }
             // A download cut short is never taken for the file: the next pass tries again
-            if (file.size != null && sink.written() != file.size) sink.discard() else sink.putInPlace()
+            if (file.size != null && sink.written() != file.size) {
+                sink.discard()
+                false
+            } else {
+                sink.putInPlace()
+                true
+            }
         } catch (cancelled: CancellationException) {
             sink.discard()
             throw cancelled
         } catch (failed: Exception) {
             sink.discard()
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            false
         }
     }
 
@@ -205,12 +257,14 @@ internal class DriveAttachments(
 
     private suspend fun syncPlainFiles(rootId: String) {
         val notes = dao.allNotes()
-        val wanted = mutableSetOf<String>() // by the live notes, to have here
+        val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes, to have here
         val used = mutableSetOf<String>() // by every note, the Corbeille's too, to have on Drive
         for (note in notes) {
             val names = attachmentNamesOf(note.content)
             used += names
-            if (note.deletedAt == null) wanted += names
+            if (note.deletedAt == null && note.mediaStorage != MEDIA_STORAGE_ONLINE_ONLY) {
+                liveLocalWanted += names
+            }
         }
         val afterTheNotes = notesJustSynced.value
         if (afterTheNotes) deleteWhatWentHere(used)
@@ -218,14 +272,19 @@ internal class DriveAttachments(
         if (used.isEmpty()) {
             notesJustSynced.value = false
             transfers.value = emptyMap()
+            remoteAttachmentsFlow.value = emptyMap()
             return
         }
+        val pinned = storage.pinnedLocalFiles()
+        val evicted = storage.evictedLocalFiles()
+        val wanted = (liveLocalWanted - evicted) + (used intersect pinned)
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
         val live = oldestCopies(drive.listAttachments())
         // One a note names, that is neither here nor on Drive, may be in Drive's Corbeille: a device
         // that knew of no note naming it deleted it (docs/design/note-files.md). Taken back
         val lost = used - here - live.keys
         val onDrive = if (lost.isEmpty() || !afterTheNotes) live else live + takenBackFromDrivesCorbeille(lost)
+        remoteAttachmentsFlow.value = onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size) }
         notesJustSynced.value = false
         val missing = wanted - here
         first.update { asked -> asked intersect missing }
@@ -237,16 +296,71 @@ internal class DriveAttachments(
         // Those of the open note before any other
         val firstNames = first.value
         val (firstOnes, others) = downloads.partition { it in firstNames }
+        var downloadedAny = false
+        val transferLock = Mutex()
         coroutineScope {
-            for (name in firstOnes) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
+            for (name in firstOnes) launch {
+                atOnce.withPermit {
+                    if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
+                }
+            }
         }
         val folderId = if (uploads.isEmpty()) null else attachmentsFolder(rootId)
+        val uploadedConfirmed = mutableMapOf<String, DriveFile>()
         coroutineScope {
-            for (name in others) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
+            for (name in others) launch {
+                atOnce.withPermit {
+                    if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
+                }
+            }
             // One upload at a time: each holds a piece of its file in memory, and a phone's
             // upload is what its network can carry anyway
             val oneUpload = Semaphore(1)
-            if (folderId != null) for (name in uploads) launch { oneUpload.withPermit { atOnce.withPermit { upload(name, folderId) } } }
+            if (folderId != null) {
+                for (name in uploads) launch {
+                    oneUpload.withPermit {
+                        atOnce.withPermit {
+                            upload(name, folderId)?.let { uploadedFile ->
+                                transferLock.withLock { uploadedConfirmed[name] = uploadedFile }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (uploadedConfirmed.isNotEmpty()) {
+            remoteAttachmentsFlow.update { current ->
+                current + uploadedConfirmed.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size) }
+            }
+        }
+
+        // Safely evict local copies of ONLINE_ONLY notes or individually evicted files once confirmed on Drive.
+        // Check ALL accounts so a deduplicated file shared with a LOCAL note in another Space stays local.
+        val allNotesEverywhere = allLocalNotes()
+        val keepLocally = mutableSetOf<String>()
+        for (note in allNotesEverywhere) {
+            if (note.mediaStorage != MEDIA_STORAGE_ONLINE_ONLY) {
+                keepLocally += attachmentNamesOf(note.content) - evicted
+            }
+        }
+        keepLocally += pinned
+        for (conflict in dao.conflicts()) {
+            keepLocally += attachmentNamesOf(conflict.localText)
+            keepLocally += attachmentNamesOf(conflict.driveText)
+        }
+        keepLocally += vault?.plainFilesTheBorderKeeps(here).orEmpty()
+
+        var evictedAny = false
+        for (name in (here intersect used) - keepLocally) {
+            val driveFile = uploadedConfirmed[name] ?: onDrive[name] ?: continue
+            val localSize = storage.fileSize(pathOf(name)) ?: continue
+            if (driveFile.size != null && localSize != driveFile.size) continue
+            if (runCatching { storage.deleteFile(pathOf(name)) }.getOrDefault(false)) {
+                evictedAny = true
+            }
+        }
+        if (downloadedAny || evictedAny) {
+            localMediaVersionFlow.update { it + 1 }
         }
     }
 
@@ -320,27 +434,29 @@ internal class DriveAttachments(
     // A download that fails says so in the pane and is tried again at the next pass. One cut by the
     // network stops the pass: the files left wait for the next one. One that came at another size
     // than Drive's is thrown away and tried once more at once
-    private suspend fun download(name: String, file: DriveFile) {
-        try {
+    private suspend fun download(name: String, file: DriveFile): Boolean {
+        return try {
             try {
                 drive.downloadTo(file.id) { storage.saveFileNamed(name, it, file.size) }
             } catch (_: WrongSizeException) {
                 drive.downloadTo(file.id) { storage.saveFileNamed(name, it, file.size) }
             }
             transfers.update { it - name }
+            true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
             transfers.update { it + (name to AttachmentTransfer.Failed) }
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            false
         }
     }
 
     // A file that cannot be read here, or that Drive refused, waits for the next pass
-    private suspend fun upload(name: String, folderId: String) {
-        try {
+    private suspend fun upload(name: String, folderId: String): DriveFile? {
+        return try {
             val path = pathOf(name)
-            val size = storage.fileSize(path) ?: return
+            val size = storage.fileSize(path) ?: return null
             drive.uploadFile(
                 name, folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
@@ -350,7 +466,249 @@ internal class DriveAttachments(
             throw cancelled
         } catch (failed: Exception) {
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            null
         }
+    }
+
+    // ---- ON-DEMAND / INDIVIDUAL MEDIA ----
+
+    suspend fun fetchTemp(names: Set<String>) {
+        if (names.isEmpty()) return
+        val pending = names.filterNot { name ->
+            isHere(name) || runCatching { storage.tempFileExists(name) }.getOrDefault(false) || isSealedLocally(name)
+        }.toSet()
+        if (pending.isEmpty()) return
+        tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Coming } }
+        val onDrive = try {
+            oldestCopies(drive.listAttachments())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Failed } }
+            return
+        }
+        remoteAttachmentsFlow.update { current -> current + onDrive.mapValues { (n, f) -> DriveAttachmentInfo(n, f.size) } }
+        val remainingForSealed = pending.filter { it !in onDrive }
+        val sealedMatch = if (remainingForSealed.isNotEmpty() && vault != null && sealedDao != null) {
+            findSealedOnDrive(remainingForSealed.toSet())
+        } else emptyMap()
+
+        for (name in pending) {
+            val plainFile = onDrive[name]
+            if (plainFile != null) {
+                try {
+                    try {
+                        drive.downloadTo(plainFile.id) { storage.saveTempFile(name, it, plainFile.size) }
+                    } catch (_: WrongSizeException) {
+                        drive.downloadTo(plainFile.id) { storage.saveTempFile(name, it, plainFile.size) }
+                    }
+                    tempTransfersFlow.update { it - name }
+                    localMediaVersionFlow.update { it + 1 }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
+                }
+            } else {
+                val sealedTarget = sealedMatch[name]
+                val files = vault?.sealedFiles
+                if (sealedTarget != null && files != null) {
+                    val (containerUuid, driveFile) = sealedTarget
+                    val fileUuid = uuidPartOf(name)
+                    if (fileUuid != null && downloadSealed(files, containerUuid, fileUuid, driveFile)) {
+                        tempSealedLock.withLock { tempSealedFiles += (containerUuid to fileUuid) }
+                        tempTransfersFlow.update { it - name }
+                        localMediaVersionFlow.update { it + 1 }
+                    } else {
+                        tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
+                    }
+                } else {
+                    tempTransfersFlow.update { it + (name to AttachmentTransfer.NotOnDrive) }
+                }
+            }
+        }
+    }
+
+    suspend fun clearTemp() {
+        tempTransfersFlow.value = emptyMap()
+        val files = vault?.sealedFiles
+        val pinnedUuids = storage.pinnedLocalFiles().mapNotNull(::uuidPartOf).toSet()
+        val toDelete = tempSealedLock.withLock { tempSealedFiles.toList().also { tempSealedFiles.clear() } }
+        if (files != null && toDelete.isNotEmpty()) {
+            for ((containerUuid, fileUuid) in toDelete) {
+                if (fileUuid !in pinnedUuids) {
+                    files.delete(files.sealedFileOf(containerUuid, fileUuid))
+                }
+            }
+        }
+        storage.clearTempFiles()
+        localMediaVersionFlow.update { it + 1 }
+    }
+
+    suspend fun downloadLocally(name: String): Boolean {
+        storage.pinLocalFiles(listOf(name))
+        if (isHere(name) || isSealedLocally(name)) {
+            tempSealedLock.withLock {
+                uuidPartOf(name)?.let { u -> tempSealedFiles.removeAll { it.second == u } }
+            }
+            localMediaVersionFlow.update { it + 1 }
+            return true
+        }
+        // Promote from temp-media/ instantaneously if already downloaded temporarily.
+        if (runCatching { storage.tempFileExists(name) }.getOrDefault(false)) {
+            if (storage.promoteTempFile(name) != null) {
+                tempTransfersFlow.update { it - name }
+                localMediaVersionFlow.update { it + 1 }
+                return true
+            }
+        }
+        return try {
+            val onDrive = oldestCopies(drive.listAttachments())
+            val plainFile = onDrive[name]
+            if (plainFile != null) {
+                remoteAttachmentsFlow.update { it + (name to DriveAttachmentInfo(name, plainFile.size)) }
+                val ok = download(name, plainFile)
+                if (ok) localMediaVersionFlow.update { it + 1 }
+                ok
+            } else {
+                val sealedMatch = findSealedOnDrive(setOf(name))[name]
+                val files = vault?.sealedFiles
+                val fileUuid = uuidPartOf(name)
+                if (sealedMatch != null && files != null && fileUuid != null) {
+                    val ok = downloadSealed(files, sealedMatch.first, fileUuid, sealedMatch.second)
+                    if (ok) localMediaVersionFlow.update { it + 1 }
+                    ok
+                } else {
+                    false
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun evictLocally(name: String): Boolean {
+        // Check plain local file first
+        if (isHere(name)) {
+            val confirmedOnDrive = try {
+                val existing = oldestCopies(drive.listAttachments())[name]
+                if (existing != null) {
+                    val localSize = storage.fileSize(pathOf(name))
+                    existing.size == null || localSize == existing.size
+                } else {
+                    val rootId = dao.rootFolderId() ?: return false
+                    val folderId = attachmentsFolder(rootId)
+                    val uploaded = upload(name, folderId) ?: return false
+                    remoteAttachmentsFlow.update { it + (name to DriveAttachmentInfo(name, uploaded.size)) }
+                    true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!confirmedOnDrive) return false
+            storage.evictLocalFiles(listOf(name))
+            val deleted = runCatching { storage.deleteFile(pathOf(name)) }.getOrDefault(false)
+            runCatching { storage.deleteTempFile(name) }
+            if (deleted) localMediaVersionFlow.update { it + 1 }
+            return deleted
+        }
+        // Check open encrypted container sealed file
+        val files = vault?.sealedFiles
+        val fileUuid = uuidPartOf(name)
+        if (files != null && fileUuid != null && sealedDao != null) {
+            val openUuids = vault.state.value.open
+            val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in openUuids && it.fileId != null }
+            for (row in rows) {
+                val sealedPath = files.sealedFileOf(row.uuid, fileUuid)
+                if (!files.exists(sealedPath)) continue
+                val folderId = row.fileId ?: continue
+                val confirmedOnDrive = try {
+                    val onDrive = drive.listSealedFiles().any {
+                        folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid
+                    }
+                    onDrive || uploadSealed(files, row.uuid, fileUuid, folderId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (!confirmedOnDrive) return false
+                storage.evictLocalFiles(listOf(name))
+                files.delete(sealedPath)
+                tempSealedLock.withLock { tempSealedFiles.remove(row.uuid to fileUuid) }
+                localMediaVersionFlow.update { it + 1 }
+                return true
+            }
+        }
+        return false
+    }
+
+    suspend fun readBytesForExport(name: String): ByteArray? {
+        if (isHere(name)) return storage.readFile(pathOf(name))
+        if (runCatching { storage.tempFileExists(name) }.getOrDefault(false)) {
+            return storage.readFile("${storage.getTempStoragePath()}/$name")
+        }
+        val vault = vault
+        if (vault != null) {
+            for (containerUuid in vault.state.value.open) {
+                val shown = vault.shownPathOf(containerUuid, name) ?: continue
+                vault.openPicture(shown)?.let { return it }
+            }
+        }
+        return try {
+            val plainFile = oldestCopies(drive.listAttachments())[name]
+            if (plainFile != null) {
+                var bytes: ByteArray? = null
+                drive.downloadTo(plainFile.id) { channel -> bytes = channel.toByteArray() }
+                bytes
+            } else {
+                val sealedMatch = findSealedOnDrive(setOf(name))[name] ?: return null
+                val (containerUuid, driveFile) = sealedMatch
+                val files = vault?.sealedFiles ?: return null
+                val fileUuid = uuidPartOf(name) ?: return null
+                if (!downloadSealed(files, containerUuid, fileUuid, driveFile)) return null
+                val opened = vault.shownPathOf(containerUuid, name)?.let { vault.openPicture(it) }
+                files.delete(files.sealedFileOf(containerUuid, fileUuid))
+                opened
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isSealedLocally(name: String): Boolean {
+        val vault = vault ?: return false
+        return vault.state.value.open.any { containerUuid -> vault.shownPathOf(containerUuid, name) != null }
+    }
+
+    private suspend fun findSealedOnDrive(names: Set<String>): Map<String, Pair<String, DriveFile>> {
+        val vault = vault ?: return emptyMap()
+        val sealedDao = sealedDao ?: return emptyMap()
+        val openUuids = vault.state.value.open
+        if (openUuids.isEmpty()) return emptyMap()
+        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in openUuids && it.fileId != null }
+        if (rows.isEmpty()) return emptyMap()
+        val byUuid = names.mapNotNull { name -> uuidPartOf(name)?.let { it to name } }.toMap()
+        if (byUuid.isEmpty()) return emptyMap()
+        val onDrive = drive.listSealedFiles()
+        val result = mutableMapOf<String, Pair<String, DriveFile>>()
+        for (row in rows) {
+            val folderId = row.fileId ?: continue
+            val matches = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in byUuid.keys }
+                .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+                .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
+            for ((fileUuid, file) in matches) {
+                val name = byUuid[fileUuid] ?: continue
+                result.putIfAbsent(name, row.uuid to file)
+            }
+        }
+        return result
     }
 }
 

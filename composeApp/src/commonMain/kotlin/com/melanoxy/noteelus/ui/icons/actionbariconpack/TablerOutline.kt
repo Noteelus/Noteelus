@@ -213,3 +213,46 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.LinkPlus: ImageVector
     ).also { linkPlus = it }
 
 private var linkPlus: ImageVector? = null
+
+// Tabler's « info-circle », for Note Details
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.InfoCircle: ImageVector
+    get() = infoCircle ?: tablerOutline(
+        "InfoCircle",
+        "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
+        "M12 9h.01",
+        "M11 12h1v4h1",
+    ).also { infoCircle = it }
+
+private var infoCircle: ImageVector? = null
+
+// Tabler's « cloud », for Drive media storage policy
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Cloud: ImageVector
+    get() = cloud ?: tablerOutline(
+        "Cloud",
+        "M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878",
+    ).also { cloud = it }
+
+private var cloud: ImageVector? = null
+
+// Tabler's « cloud-download », for downloading media locally from Drive
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.CloudDownload: ImageVector
+    get() = cloudDownload ?: tablerOutline(
+        "CloudDownload",
+        "M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4",
+        "M12 13l0 9",
+        "M9 19l3 3l3 -3",
+    ).also { cloudDownload = it }
+
+private var cloudDownload: ImageVector? = null
+
+// Tabler's « cloud-off », for removing local copy while keeping on Drive
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.CloudOff: ImageVector
+    get() = cloudOff ?: tablerOutline(
+        "CloudOff",
+        "M3 3l18 18",
+        "M18.745 14.749a3.5 3.5 0 0 0 .255 -3.749h-1a5 4.5 0 0 0 -9.974 -1.49",
+        "M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.165 1.594 -3.972 3.713 -4.391",
+        "M6.657 18h11.343",
+    ).also { cloudOff = it }
+
+private var cloudOff: ImageVector? = null

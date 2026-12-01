@@ -277,6 +277,7 @@ fun SettingsScreen(
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
     val paneLineSpacing by userPreferencesRepository.paneLineSpacingFlow.collectAsState()
+    val defaultNoteMediaStorage by userPreferencesRepository.defaultNoteMediaStorageFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
     val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
     val showSpaceInTrash = spaces.size >= 2
@@ -445,6 +446,10 @@ fun SettingsScreen(
                             }
                         }
                     } else null,
+                    defaultMediaStorage = defaultNoteMediaStorage,
+                    onDefaultMediaStorageChange = { mode ->
+                        coroutineScope.launch { userPreferencesRepository.setDefaultNoteMediaStorage(mode) }
+                    },
                 ))
 
                 // VERROUILLAGE

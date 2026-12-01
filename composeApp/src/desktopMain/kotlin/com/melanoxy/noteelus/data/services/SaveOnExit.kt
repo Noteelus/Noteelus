@@ -67,6 +67,7 @@ class SaveOnExit(
 
     private val emptied = lazy {
         runCatching { emptyOpenedCopies() }
+        runCatching { runBlocking { KoinPlatform.getKoinOrNull()?.getOrNull<FileStorageManager>()?.clearTempFiles() } }
     }
 
     private val saved = lazy {

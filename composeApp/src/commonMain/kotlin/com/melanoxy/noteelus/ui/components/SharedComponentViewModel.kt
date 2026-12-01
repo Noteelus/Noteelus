@@ -17,10 +17,14 @@ import kotlinx.coroutines.flow.flowOn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.drive.AddCollaboratorOutcome
+import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.drive.ConnectSharedOutcome
+import com.melanoxy.noteelus.data.drive.DriveAttachmentInfo
+import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SharePublicOutcome
 import com.melanoxy.noteelus.data.drive.SharedDriveService
 import com.melanoxy.noteelus.data.drive.SharedWithMeTree
+import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.lan.LanInvitePrompt
 import com.melanoxy.noteelus.data.lan.LanPeer
 import com.melanoxy.noteelus.data.lan.LanRoomAnnouncement
@@ -36,11 +40,30 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Link
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LinkPlus
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
+import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
+import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocalStatus
+import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsAttachmentItem
+import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsUiState
+import noteelus.composeapp.generated.resources.snackbar_media_download_failed
+import noteelus.composeapp.generated.resources.snackbar_media_downloaded_local
+import noteelus.composeapp.generated.resources.snackbar_media_export_failed
+import noteelus.composeapp.generated.resources.snackbar_media_export_saved
+import noteelus.composeapp.generated.resources.snackbar_media_free_failed
+import noteelus.composeapp.generated.resources.snackbar_media_freed_local
 import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.services.fileNameFor
@@ -468,6 +491,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val sharedDriveService: SharedDriveService? = getKoin().getOrNull()
     private val lanSpaceService: LanSpaceService? = getKoin().getOrNull()
+    private val fileStorageManager: FileStorageManager? = getKoin().getOrNull()
+    private val documentFileRepository: DocumentFileRepository? = getKoin().getOrNull()
+    private val vault: ContainerVault? = getKoin().getOrNull()
 
     private val lanPeersStateFlow: StateFlow<List<LanPeer>> = lanSpaceService?.discoveredPeersFlow
         ?: MutableStateFlow(emptyList())
@@ -609,6 +635,302 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             ?: return@combine null
         outMap[SHARED_KIND_NOTE to note.uuid]
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
+
+    private val noteDetailsNoteIdMutableStateFlow = MutableStateFlow<Long?>(null)
+    private val noteDetailsBusyMutableStateFlow = MutableStateFlow(false)
+
+    private data class NoteDetailsBaseSnapshot(
+        val note: NoteEntity?,
+        val editor: NoteEditorState,
+        val spacesTree: SpacesTree,
+        val legacyTree: NotesTree,
+        val docFiles: List<DocumentFileEntity>,
+    )
+
+    private data class NoteDetailsDriveSnapshot(
+        val state: DriveSyncState,
+        val transfers: Map<String, AttachmentTransfer>,
+        val tempTransfers: Map<String, AttachmentTransfer>,
+        val remoteAttachments: Map<String, DriveAttachmentInfo>,
+    )
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val noteDetailsStateFlow: StateFlow<NoteDetailsUiState?> = noteDetailsNoteIdMutableStateFlow
+        .flatMapLatest { noteId ->
+            if (noteId == null) flowOf(null)
+            else {
+                val driveStateFlow = driveSync?.state ?: MutableStateFlow(DriveSyncState.Off)
+                val transfersFlow = driveSync?.attachments ?: MutableStateFlow(emptyMap())
+                val tempTransfersFlow = driveSync?.tempTransfers ?: MutableStateFlow(emptyMap())
+                val remoteAttachmentsFlow = driveSync?.remoteAttachments ?: MutableStateFlow(emptyMap())
+                val mediaVersionFlow = driveSync?.localMediaVersion ?: MutableStateFlow(0L)
+                val docFilesFlow = documentFileRepository?.getAllDocumentFilesFlow() ?: flowOf(emptyList())
+                val noteFlow = combine(
+                    noteRepository.getNoteById(noteId),
+                    noteEditorSession.editorStateFlow,
+                    spacesTreeStateFlow,
+                    explorerTreeStateFlow,
+                    docFilesFlow,
+                ) { note, editor, spacesTree, legacyTree, docFiles ->
+                    NoteDetailsBaseSnapshot(note, editor, spacesTree, legacyTree, docFiles)
+                }
+                val driveInfoFlow = combine(
+                    driveStateFlow,
+                    transfersFlow,
+                    tempTransfersFlow,
+                    remoteAttachmentsFlow,
+                    mediaVersionFlow,
+                ) { dState, transfers, tempTransfers, remoteMap, _ ->
+                    NoteDetailsDriveSnapshot(dState, transfers, tempTransfers, remoteMap)
+                }
+                combine(
+                    noteFlow,
+                    driveInfoFlow,
+                    isAnyDriveConnectedStateFlow,
+                    readOnlyNoteIdsStateFlow,
+                    noteDetailsBusyMutableStateFlow,
+                ) { base, driveSnap, driveConnected, readOnlyIds, isBusy ->
+                    buildNoteDetailsUiState(
+                        noteId,
+                        base,
+                        driveSnap,
+                        driveConnected || driveSnap.state !is DriveSyncState.Off,
+                        readOnlyIds,
+                        isBusy,
+                    )
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private suspend fun buildNoteDetailsUiState(
+        noteId: Long,
+        base: NoteDetailsBaseSnapshot,
+        driveSnap: NoteDetailsDriveSnapshot,
+        driveConnected: Boolean,
+        readOnlyIds: Set<Long>,
+        isBusy: Boolean,
+    ): NoteDetailsUiState? = withContext(Dispatchers.Default) {
+        val note = base.note ?: return@withContext null
+        val liveText = if (base.editor.noteId == noteId) base.editor.textFieldValue.text else note.content
+        val (locationLabel, inLanSpace) = resolveNoteLocation(noteId, base.spacesTree, base.legacyTree)
+        val wordCount = if (liveText.isBlank()) 0 else liveText.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+        val charCount = liveText.length
+        val lineCount = if (liveText.isEmpty()) 0 else liveText.count { it == '\n' } + 1
+
+        val docByStoredName = base.docFiles.associateBy {
+            it.filePath.substringAfterLast('/').substringAfterLast('\\')
+        }
+        val captionsByStoredName = linkedMapOf<String, String>()
+        for (line in liveText.lineSequence()) {
+            if ("![" !in line) continue
+            readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+                if (embed.dest in attachmentNamesOf(line) && embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
+                    captionsByStoredName[embed.dest] = embed.alt
+                }
+            }
+        }
+        noteeMapEmbedsIn(liveText).forEach { embed ->
+            if (embed.dest !in captionsByStoredName && embed.alt.isNotBlank()) {
+                captionsByStoredName[embed.dest] = embed.alt
+            }
+        }
+
+        val orderedNames = linkedSetOf<String>()
+        orderedNames += captionsByStoredName.keys
+        orderedNames += attachmentNamesOf(liveText)
+
+        val storage = fileStorageManager
+        val sealedContainerUuid = vault?.containerOfNote(noteId)?.uuid
+        var totalLocal = 0L
+        var totalDrive = 0L
+
+        val items = orderedNames.map { storedName ->
+            val doc = docByStoredName[storedName]
+            val extension = storedName.substringAfterLast('.', doc?.fileExtension ?: "")
+            val displayName = captionsByStoredName[storedName]?.takeIf { it.isNotBlank() }
+                ?: doc?.fileName?.takeIf { it.isNotBlank() }
+                ?: storedName
+
+            val plainPath = storage?.let { "${it.getStoragePath()}/$storedName" }
+            val isPlainLocal = plainPath != null && runCatching { storage.fileExists(plainPath) }.getOrDefault(false)
+            val sealedShown = if (sealedContainerUuid != null) vault?.shownPathOf(sealedContainerUuid, storedName) else null
+            val isSealedLocal = sealedShown != null
+            val isLocal = isPlainLocal || isSealedLocal
+            val isTemp = !isLocal && storage != null && runCatching { storage.tempFileExists(storedName) }.getOrDefault(false)
+
+            val localSize: Long? = when {
+                isPlainLocal -> runCatching { storage?.fileSize(plainPath!!) }.getOrNull()
+                isSealedLocal && sealedContainerUuid != null -> {
+                    val sf = vault?.sealedFiles
+                    val uuid = com.melanoxy.noteelus.data.vault.uuidPartOf(storedName)
+                    if (sf != null && uuid != null) sf.size(sf.sealedFileOf(sealedContainerUuid, uuid)) else null
+                }
+                else -> null
+            }
+            val tempSize: Long? = if (isTemp && storage != null) {
+                runCatching { storage.fileSize("${storage.getTempStoragePath()}/$storedName") }.getOrNull()
+            } else null
+
+            val driveInfo = driveSnap.remoteAttachments[storedName]
+            val isOnDrive = driveInfo != null
+            val driveSize = driveInfo?.sizeBytes
+            if (localSize != null) totalLocal += localSize
+            if (driveSize != null) totalDrive += driveSize
+            else if (isOnDrive && localSize != null) totalDrive += localSize
+
+            val isDownloading = driveSnap.transfers[storedName] == AttachmentTransfer.Coming ||
+                driveSnap.tempTransfers[storedName] == AttachmentTransfer.Coming
+
+            val status = when {
+                isDownloading -> NoteAttachmentLocalStatus.DOWNLOADING
+                isLocal -> NoteAttachmentLocalStatus.LOCAL
+                isTemp -> NoteAttachmentLocalStatus.TEMPORARY
+                driveConnected && isOnDrive -> NoteAttachmentLocalStatus.ONLINE_ONLY
+                driveConnected -> NoteAttachmentLocalStatus.PENDING_UPLOAD
+                else -> NoteAttachmentLocalStatus.ONLINE_ONLY
+            }
+
+            NoteDetailsAttachmentItem(
+                storedName = storedName,
+                displayName = displayName,
+                extension = extension,
+                sizeBytes = localSize ?: tempSize ?: driveSize ?: doc?.fileSize,
+                status = status,
+                isOnDrive = isOnDrive,
+                canDownloadLocally = driveConnected && !isLocal && isOnDrive,
+                canRemoveLocally = driveConnected && isLocal && noteId !in readOnlyIds && !inLanSpace,
+                canExport = isLocal || isTemp || (driveConnected && isOnDrive),
+            )
+        }
+
+        NoteDetailsUiState(
+            noteId = noteId,
+            title = note.title,
+            locationLabel = locationLabel,
+            createdAt = note.creationInstant,
+            updatedAt = note.updatedInstant,
+            wordCount = wordCount,
+            charCount = charCount,
+            lineCount = lineCount,
+            isDriveConnected = driveConnected,
+            isNoteSynced = driveSnap.state is DriveSyncState.Synced,
+            mediaStorage = note.mediaStorageMode,
+            totalLocalBytes = totalLocal,
+            totalDriveBytes = totalDrive,
+            attachments = items,
+            isReadOnly = noteId in readOnlyIds || inLanSpace,
+            isBusy = isBusy,
+        )
+    }
+
+    private fun resolveNoteLocation(noteId: Long, spacesTree: SpacesTree, legacyTree: NotesTree): Pair<String, Boolean> {
+        if (spacesTree.spaces.isNotEmpty()) {
+            for (branch in spacesTree.spaces) {
+                val loc = findNoteInTree(noteId, branch.tree)
+                if (loc != null) {
+                    val parts = listOfNotNull(branch.space.name.takeIf { spacesTree.spaces.size > 1 }, loc)
+                    return parts.joinToString(" / ") to branch.space.isLanSpace
+                }
+            }
+        }
+        return (findNoteInTree(noteId, legacyTree) ?: "") to false
+    }
+
+    private fun findNoteInTree(noteId: Long, tree: NotesTree): String? {
+        for (containerBranch in tree.containers) {
+            if (containerBranch.notes.any { it.id == noteId }) return containerBranch.container.name
+            for (folderBranch in containerBranch.folders) {
+                if (folderBranch.notes.any { it.id == noteId }) {
+                    return "${containerBranch.container.name} / ${folderBranch.folder.name}"
+                }
+            }
+        }
+        for (folderBranch in tree.folders) {
+            if (folderBranch.notes.any { it.id == noteId }) return folderBranch.folder.name
+        }
+        return null
+    }
+
+    fun dismissNoteDetails() {
+        noteDetailsNoteIdMutableStateFlow.value = null
+    }
+
+    fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {
+        viewModelScope.launch {
+            noteDetailsBusyMutableStateFlow.value = true
+            try {
+                if (driveSync != null) {
+                    driveSync.applyNoteMediaStorage(noteId, mode)
+                } else {
+                    noteRepository.setNoteMediaStorage(noteId, mode)
+                }
+            } finally {
+                noteDetailsBusyMutableStateFlow.value = false
+            }
+        }
+    }
+
+    fun downloadAttachmentLocally(noteId: Long, storedName: String) {
+        val sync = driveSync ?: return
+        viewModelScope.launch {
+            noteDetailsBusyMutableStateFlow.value = true
+            try {
+                val ok = sync.downloadAttachmentLocally(storedName, noteId)
+                noteeManager.triggerNoteeSnackBar(
+                    NativeText.ResourceText(if (ok) Res.string.snackbar_media_downloaded_local else Res.string.snackbar_media_download_failed)
+                )
+            } finally {
+                noteDetailsBusyMutableStateFlow.value = false
+            }
+        }
+    }
+
+    fun removeAttachmentLocally(noteId: Long, storedName: String) {
+        val sync = driveSync ?: return
+        viewModelScope.launch {
+            noteDetailsBusyMutableStateFlow.value = true
+            try {
+                val ok = sync.evictAttachmentLocally(storedName, noteId)
+                noteeManager.triggerNoteeSnackBar(
+                    NativeText.ResourceText(if (ok) Res.string.snackbar_media_freed_local else Res.string.snackbar_media_free_failed)
+                )
+            } finally {
+                noteDetailsBusyMutableStateFlow.value = false
+            }
+        }
+    }
+
+    fun saveAttachmentCopy(noteId: Long, item: NoteDetailsAttachmentItem) {
+        viewModelScope.launch {
+            noteDetailsBusyMutableStateFlow.value = true
+            try {
+                val bytes = driveSync?.readAttachmentBytesForExport(item.storedName, noteId)
+                    ?: fileStorageManager?.let { storage ->
+                        val permPath = "${storage.getStoragePath()}/${item.storedName}"
+                        if (storage.fileExists(permPath)) storage.readFile(permPath)
+                        else if (storage.tempFileExists(item.storedName)) storage.readFile("${storage.getTempStoragePath()}/${item.storedName}")
+                        else null
+                    }
+                    ?: vault?.let { v ->
+                        v.containerOfNote(noteId)?.uuid?.let { cUuid ->
+                            v.shownPathOf(cUuid, item.storedName)?.let { v.openPicture(it) }
+                        }
+                    }
+                if (bytes == null) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+                    return@launch
+                }
+                val ext = item.extension.ifBlank { "bin" }
+                val base = item.displayName.substringBeforeLast('.').ifBlank { item.storedName.substringBeforeLast('.') }
+                if (fileSaver.saveFile(bytes, base, ext)) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_saved))
+                }
+            } finally {
+                noteDetailsBusyMutableStateFlow.value = false
+            }
+        }
+    }
 
     private val defaultAccentStateFlow = userPreferencesRepository.userPreferencesFlow
         .map { it.accentColor }
@@ -1120,6 +1442,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
             }
             is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
+            is ActionBarAction.OpenNoteDetails -> {
+                noteDetailsNoteIdMutableStateFlow.value = actionBarAction.noteId
+            }
+            is ActionBarAction.SetNoteMediaStorage -> {
+                setNoteMediaStorage(actionBarAction.noteId, actionBarAction.mode)
+            }
 
             // ---- SPACES ----
             is ActionBarAction.SelectSpace -> {

@@ -36,6 +36,31 @@ class FileStorageManagerImpl(
     override suspend fun saveFileNamed(fileName: String, data: ByteReadChannel, size: Long?): String =
         saveWhole(fileDir, fileName, size) { data.copyWholeTo(it) }
 
+    override suspend fun saveTempFile(fileName: String, data: ByteArray): String =
+        saveWhole(File(getTempStoragePath()), fileName) { it.write(data) }
+
+    override suspend fun saveTempFile(fileName: String, data: ByteReadChannel, size: Long?): String =
+        saveWhole(File(getTempStoragePath()), fileName, size) { data.copyWholeTo(it) }
+
+    override suspend fun tempFileExists(fileName: String): Boolean = withContext(Dispatchers.IO) {
+        requirePlainFileName(fileName)
+        val file = File(getTempStoragePath(), fileName)
+        file.isFile && isFileInAppDirectory(file)
+    }
+
+    override suspend fun deleteTempFile(fileName: String): Boolean = withContext(Dispatchers.IO) {
+        requirePlainFileName(fileName)
+        val file = File(getTempStoragePath(), fileName)
+        if (isFileInAppDirectory(file)) file.delete() else false
+    }
+
+    override suspend fun clearTempFiles() {
+        withContext(Dispatchers.IO) {
+            val tempDir = File(getTempStoragePath())
+            if (tempDir.exists()) tempDir.deleteRecursively()
+        }
+    }
+
     override suspend fun readFile(filePath: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
             val file = File(filePath)
@@ -100,6 +125,7 @@ class FileStorageManagerImpl(
 private suspend fun saveWhole(folder: File, fileName: String, size: Long? = null, write: suspend (java.io.OutputStream) -> Unit): String {
     requirePlainFileName(fileName)
     return withContext(Dispatchers.IO) {
+        folder.mkdirs()
         val file = File(folder, fileName)
         val part = File(folder, "$fileName.part")
         try {

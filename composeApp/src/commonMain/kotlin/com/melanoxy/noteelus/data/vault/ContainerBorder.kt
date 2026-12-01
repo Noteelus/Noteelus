@@ -435,7 +435,7 @@ class ContainerBorder(private val vault: ContainerVault) {
         } else {
             border.placeOpenedNote(
                 c.row.id, target.folderId, target.containerId, position, opened.title, opened.content,
-                opened.creationInstant.toEpochMilliseconds(), now.toEpochMilliseconds(),
+                opened.creationInstant.toEpochMilliseconds(), now.toEpochMilliseconds(), opened.mediaStorage,
             )
             noteCrossed(c, null, sourceAccountKey, border.accountKeyOfNoteUuid(c.row.uuid).orEmpty())
         }
@@ -450,7 +450,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             dao.sealNote(c.row.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
             noteCrossed(c, sealed, sourceAccountKey, targetAccountKey)
         } else {
-            dao.openNote(c.row.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds())
+            dao.openNote(c.row.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds(), opened.mediaStorage)
             noteCrossed(c, null, sourceAccountKey, targetAccountKey)
         }
     }

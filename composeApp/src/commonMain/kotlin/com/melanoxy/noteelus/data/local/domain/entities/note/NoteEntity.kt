@@ -11,6 +11,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_ID_A
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_ID_ALIAS_FK
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -68,6 +71,9 @@ data class NoteEntity(
     // Kept aside in clear by Drive until its container's first unlock here (lot K5)
     @ColumnInfo(defaultValue = "0")
     val waitsForSeal: Boolean = false,
+    // Per-note attachment storage policy synced across devices via Drive: LOCAL or ONLINE_ONLY.
+    @ColumnInfo(defaultValue = "LOCAL")
+    val mediaStorage: String = MEDIA_STORAGE_LOCAL,
 )
 
 // The body of an opened copy whose text was not opened: the explorer's rows, the tabs. One shared
@@ -76,3 +82,5 @@ val HEAD_ONLY = ByteArray(0)
 
 // A row as stored or a copy whose text was not opened: never a text to show or to save over
 val NoteEntity.holdsItsText: Boolean get() = sealedHead == null && sealedBody == null
+
+val NoteEntity.mediaStorageMode: NoteMediaStorage get() = noteMediaStorageOf(mediaStorage)

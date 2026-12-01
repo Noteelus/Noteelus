@@ -114,9 +114,16 @@ interface SealedDao {
 
     @Query(
         "UPDATE note SET title = :title, content = :content, creationInstant = :created, updatedInstant = :edited, " +
-            "sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
+            "mediaStorage = :mediaStorage, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
     )
-    suspend fun openNote(noteId: Long, title: String, content: String, created: Long, edited: Long): Int
+    suspend fun openNote(
+        noteId: Long,
+        title: String,
+        content: String,
+        created: Long,
+        edited: Long,
+        mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+    ): Int
 
     @Query("UPDATE folder SET name = :name, creationInstant = :created, updatedInstant = :edited, sealedHead = NULL WHERE id = :folderId")
     suspend fun openFolder(folderId: Long, name: String, created: Long, edited: Long): Int

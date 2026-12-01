@@ -9,7 +9,9 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
@@ -59,4 +61,10 @@ interface UserPreferencesRepository {
     // so that the Room database schema stays untouched
     val paneLineSpacingFlow: StateFlow<Float>
     suspend fun setPaneLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
+    // Default Google Drive attachment storage policy for newly created notes (LOCAL vs ONLINE_ONLY).
+    val defaultNoteMediaStorageFlow: StateFlow<NoteMediaStorage>
+        get() = defaultMediaStorageFallback
+    suspend fun setDefaultNoteMediaStorage(mode: NoteMediaStorage) = Unit
 }
+
+private val defaultMediaStorageFallback = MutableStateFlow(NoteMediaStorage.LOCAL)

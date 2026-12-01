@@ -1,0 +1,331 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.services.FILES_GONE_NAME
+import com.melanoxy.noteelus.data.services.NoteFiles
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class NoteMediaStorageSyncTest {
+
+    private val video = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
+    private val videoBytes = ByteArray(1024) { (it % 127).toByte() }
+    private val picture = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+    private val pictureBytes = byteArrayOf(10, 20, 30, 40, 50)
+
+    @Test
+    fun defaultSettingControlsNewlyCreatedNoteStorage() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val device = SyncDevice(drive)
+        try {
+            val prefs = UserPreferencesRepositoryImp(device.database.userPreferencesDao())
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            try {
+                val repo = NoteRepositoryImp(
+                    device.database.folderDao(),
+                    device.database.noteDao(),
+                    device.database.explorerOrderDao(),
+                    device.database.trashDao(),
+                    device.database.containerDao(),
+                    scope,
+                    vault = device.vault,
+                    spaceDao = device.database.spaceDao(),
+                    defaultMediaStorage = { prefs.defaultNoteMediaStorageFlow.value },
+                )
+                assertEquals(NoteMediaStorage.LOCAL, prefs.defaultNoteMediaStorageFlow.value)
+
+                val folderId = device.folder("Vidéos")
+                val localId = repo.createNote(
+                    NotePlace.Folder(folderId),
+                    "Locale",
+                    "texte",
+                    "11111111-1111-4111-8111-111111111111",
+                )
+                assertEquals(MEDIA_STORAGE_LOCAL, device.database.noteDao().getNoteById(localId).first()?.mediaStorage)
+
+                prefs.setDefaultNoteMediaStorage(NoteMediaStorage.ONLINE_ONLY)
+                assertEquals(NoteMediaStorage.ONLINE_ONLY, prefs.defaultNoteMediaStorageFlow.value)
+
+                val onlineId = repo.createNote(
+                    NotePlace.Folder(folderId),
+                    "En ligne",
+                    "texte",
+                    "22222222-2222-4222-8222-222222222222",
+                )
+                assertEquals(MEDIA_STORAGE_ONLINE_ONLY, device.database.noteDao().getNoteById(onlineId).first()?.mediaStorage)
+            } finally {
+                scope.cancel()
+            }
+        } finally {
+            device.close()
+        }
+    }
+
+    @Test
+    fun onlineOnlyNoteKeepsLocalWhileOfflineAndEvictsOnlyAfterDriveConfirmsUpload() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val folderId = a.folder("Voyages")
+            a.file(video, videoBytes)
+            a.database.noteDao().insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Clip",
+                    content = "![Vidéo]($video)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+
+            // Tant que Drive est hors ligne, rien n'est supprimé localement
+            drive.offline = true
+            a.sync.syncNow()
+            a.sync.syncFilesNow()
+            assertContentEquals(videoBytes, a.fileOrNull(video))
+            assertTrue(drive.attachmentFiles().isEmpty())
+
+            // Une fois en ligne, Drive reçoit le fichier puis le local est libéré sans marquer files-gone
+            drive.offline = false
+            a.syncedWithFiles()
+            assertNull(a.fileOrNull(video))
+            val remote = drive.attachmentFiles().single()
+            assertFalse(drive.isTrashed(remote))
+            assertContentEquals(videoBytes, remote.bytes)
+            assertNull(a.storage.files["${a.storage.getStoragePath()}/$FILES_GONE_NAME"])
+            assertTrue(video in a.sync.remoteAttachments.value)
+        } finally {
+            a.close()
+        }
+    }
+
+    @Test
+    fun switchingStorageModeSyncsAcrossDevicesAndUpdatesLocalAttachments() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            a.file(video, videoBytes)
+            val noteIdA = a.note(a.folder("Cours"), "Démo", "![Clip]($video)")
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+
+            assertContentEquals(videoBytes, a.fileOrNull(video))
+            assertContentEquals(videoBytes, b.fileOrNull(video))
+            val noteB = b.note("Démo")
+            assertEquals(MEDIA_STORAGE_LOCAL, noteB.mediaStorage)
+
+            // Passage en ligne uniquement sur A -> supprimé en local sur A et B, conservé sur Drive
+            a.sync.applyNoteMediaStorage(noteIdA, NoteMediaStorage.ONLINE_ONLY)
+            a.syncedWithFiles()
+            assertEquals(MEDIA_STORAGE_ONLINE_ONLY, a.note("Démo").mediaStorage)
+            assertNull(a.fileOrNull(video))
+
+            b.syncedWithFiles()
+            assertEquals(MEDIA_STORAGE_ONLINE_ONLY, b.note("Démo").mediaStorage)
+            assertNull(b.fileOrNull(video))
+            assertFalse(drive.isTrashed(drive.attachmentFiles().single()))
+
+            // Retour en local sur A -> retéléchargé sur A et B
+            a.sync.applyNoteMediaStorage(noteIdA, NoteMediaStorage.LOCAL)
+            a.syncedWithFiles()
+            assertContentEquals(videoBytes, a.fileOrNull(video))
+
+            b.syncedWithFiles()
+            assertEquals(MEDIA_STORAGE_LOCAL, b.note("Démo").mediaStorage)
+            assertContentEquals(videoBytes, b.fileOrNull(video))
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
+
+    @Test
+    fun changingMediaStorageWhileAnotherDeviceEditsTextMergesWithoutConflict() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            a.file(picture, pictureBytes)
+            val noteIdA = a.note(a.folder("Projets"), "Spec", "Initial\n![Photo]($picture)")
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+
+            val noteIdB = b.note("Spec").id
+            a.sync.applyNoteMediaStorage(noteIdA, NoteMediaStorage.ONLINE_ONLY)
+            b.edit(noteIdB, "Modifié sur B\n![Photo]($picture)")
+
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+            a.syncedWithFiles()
+
+            assertEquals(emptyList(), a.conflicts())
+            assertEquals(emptyList(), b.conflicts())
+            assertEquals(MEDIA_STORAGE_ONLINE_ONLY, b.note("Spec").mediaStorage)
+            assertTrue(b.note("Spec").content.startsWith("Modifié sur B"))
+            assertNull(b.fileOrNull(picture))
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
+
+    @Test
+    fun sharedAttachmentStaysLocalWhileAnotherLocalNoteReferencesIt() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val folderId = a.folder("Partagés")
+            a.file(video, videoBytes)
+            val onlineNoteId = a.database.noteDao().insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Note A",
+                    content = "![Clip]($video)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+            val localNoteId = a.note(folderId, "Note B", "![Même clip]($video)")
+
+            a.syncedWithFiles()
+            // Note B est locale : le fichier partagé reste sur le disque
+            assertContentEquals(videoBytes, a.fileOrNull(video))
+
+            // Quand Note B passe aussi en ligne uniquement, le fichier est libéré
+            a.sync.applyNoteMediaStorage(localNoteId, NoteMediaStorage.ONLINE_ONLY)
+            a.syncedWithFiles()
+            assertNull(a.fileOrNull(video))
+            assertEquals(MEDIA_STORAGE_ONLINE_ONLY, a.note("Note A").mediaStorage)
+            assertEquals(MEDIA_STORAGE_ONLINE_ONLY, a.note("Note B").mediaStorage)
+            assertNotNull(onlineNoteId)
+        } finally {
+            a.close()
+        }
+    }
+
+    @Test
+    fun individualDownloadAndEvictPersistAcrossSyncUntilRemoteNoteModeSwitches() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val folderId = a.folder("Médias")
+            a.file(video, videoBytes)
+            a.file(picture, pictureBytes)
+            val noteIdA = a.database.noteDao().insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Mix",
+                    content = "![V]($video)\n![P]($picture)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+
+            val noteIdB = b.note("Mix").id
+            assertNull(b.fileOrNull(video))
+            assertNull(b.fileOrNull(picture))
+
+            // Téléchargement individuel d'une vidéo dans une note en ligne uniquement : reste gardé au sync suivant
+            assertTrue(b.sync.downloadAttachmentLocally(video, noteIdB))
+            assertContentEquals(videoBytes, b.fileOrNull(video))
+            assertNull(b.fileOrNull(picture))
+            b.syncedWithFiles()
+            assertContentEquals(videoBytes, b.fileOrNull(video))
+
+            // Éviction individuelle dans une note locale : reste évincé même après sync
+            a.sync.applyNoteMediaStorage(noteIdA, NoteMediaStorage.LOCAL)
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+            assertContentEquals(pictureBytes, b.fileOrNull(picture))
+
+            assertTrue(b.sync.evictAttachmentLocally(picture, noteIdB))
+            assertNull(b.fileOrNull(picture))
+            b.syncedWithFiles()
+            assertNull(b.fileOrNull(picture))
+            assertContentEquals(videoBytes, b.fileOrNull(video))
+
+            // Un changement distant du mode de la note prime sur les choix individuels précédents
+            a.sync.applyNoteMediaStorage(noteIdA, NoteMediaStorage.ONLINE_ONLY)
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+            assertNull(b.fileOrNull(video))
+            assertNull(b.fileOrNull(picture))
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
+
+    @Test
+    fun tempFetchDownloadsOnlyToTempAndCleanUpRemovesTempWithoutDeletingUnuploadedMedia() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val folderId = a.folder("Temporaire")
+            a.file(video, videoBytes)
+            a.database.noteDao().insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Visionnage",
+                    content = "![V]($video)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+            a.syncedWithFiles()
+            assertNull(a.fileOrNull(video))
+
+            // Téléchargement temporaire sur demande
+            a.sync.fetchTempAttachments(setOf(video))
+            withTimeout(5_000) { while (!a.storage.tempFileExists(video)) delay(10) }
+            assertNull(a.fileOrNull(video))
+            assertContentEquals(videoBytes, a.sync.readAttachmentBytesForExport(video))
+
+            a.sync.clearTempAttachments()
+            withTimeout(5_000) { while (a.storage.tempFileExists(video)) delay(10) }
+            assertFalse(a.storage.tempFileExists(video))
+
+            // Ajoute un fichier temporaire + un média local pas encore envoyé, puis vérifie cleanUpAtLaunch
+            val pending = "0f5c7a52-2a43-4f6b-9a40-3d1f0c6e2b11.mp4"
+            val pendingBytes = byteArrayOf(7, 8, 9)
+            a.sync.fetchTempAttachments(setOf(video))
+            withTimeout(5_000) { while (!a.storage.tempFileExists(video)) delay(10) }
+            a.file(pending, pendingBytes)
+            val noteRow = a.note("Visionnage")
+            a.edit(noteRow.id, "![V]($video)\n![Local]($pending)")
+
+            val noteFiles = NoteFiles(
+                a.storage,
+                a.database,
+                DocumentFileRepositoryImp(a.database.documentFileDao()),
+                a.vault,
+                session = { a.session },
+            )
+            noteFiles.cleanUpAtLaunch()
+            assertFalse(a.storage.tempFileExists(video))
+            assertContentEquals(pendingBytes, a.fileOrNull(pending))
+        } finally {
+            a.close()
+        }
+    }
+}

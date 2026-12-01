@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.containerId
@@ -130,6 +131,7 @@ class NoteEditorSession(
     // The notes of encrypted containers: opened and sealed by the vault, the plain ones untouched
     private val sealed: SealedNotes = PlainNotesOnly,
     private val defaultFolderInActiveSpace: suspend (Long?) -> Long? = { null },
+    private val defaultMediaStorage: () -> NoteMediaStorage = { NoteMediaStorage.LOCAL },
     private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
 ) {
 
@@ -1202,6 +1204,7 @@ class NoteEditorSession(
             // "Note", never "Notee": Notee is the name of the language the notes are written in
             title = title ?: "Note ${notesOf(place).size + 1}",
             content = content,
+            mediaStorage = defaultMediaStorage().wireValue,
         )
         // Sealed by the vault in an encrypted container; the editor keeps this clear copy
         val id = when (val insertion = sealed.insert(note)) {

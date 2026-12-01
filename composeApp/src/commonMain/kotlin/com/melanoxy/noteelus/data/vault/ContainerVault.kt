@@ -32,6 +32,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntit
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import kotlin.uuid.Uuid
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -535,7 +537,12 @@ class ContainerVault(
     // A note's row sealed under the key, its clear columns emptied: the title, the text and the
     // dates go into its head and body
     internal fun sealedRow(key: ContainerKey, note: NoteEntity): NoteEntity {
-        val head = NoteHead(note.title, note.creationInstant.toEpochMilliseconds(), note.updatedInstant.toEpochMilliseconds())
+        val head = NoteHead(
+            note.title,
+            note.creationInstant.toEpochMilliseconds(),
+            note.updatedInstant.toEpochMilliseconds(),
+            note.mediaStorage,
+        )
         return note.copy(
             title = "", content = "", creationInstant = EPOCH, updatedInstant = EPOCH,
             sealedHead = seal(key, PieceKind.NoteHead, note.uuid, head.bytes()),
@@ -561,6 +568,16 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return true
         val head = openNoteHead(key, row) ?: return true
         dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(title = title, edited = now()).bytes()))
+        changed()
+        return true
+    }
+
+    suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage): Boolean {
+        val container = dao.encryptedContainerOfNote(noteId) ?: return false
+        val row = dao.note(noteId) ?: return true
+        val key = keyOf(container.uuid) ?: return true
+        val head = openNoteHead(key, row) ?: return true
+        dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(mediaStorage = mode.wireValue).bytes()))
         changed()
         return true
     }
@@ -603,6 +620,7 @@ class ContainerVault(
                     creationInstant = nowInstant,
                     updatedInstant = nowInstant,
                     position = position,
+                    mediaStorage = opened.mediaStorage,
                 ),
             )
         }
@@ -1932,7 +1950,7 @@ class ContainerVault(
             dao.setEncrypted(now.id, false)
             for ((folder, head) in folders) dao.openFolder(folder.id, head.name, head.created, head.edited)
             for ((note, opened) in notes) {
-                dao.openNote(note.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds())
+                dao.openNote(note.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds(), opened.mediaStorage)
             }
             // Drive, the mirror of the encryption (§6, lot K5): the sealed items Drive holds are
             // deleted for good once the plain ones are up into the same folder and it turned plain
@@ -2382,7 +2400,13 @@ class ContainerVault(
         return named
     }
 
-    private class CachedHead(val bytes: ByteArray, val title: String?, val created: Long, val edited: Long)
+    private class CachedHead(
+        val bytes: ByteArray,
+        val title: String?,
+        val created: Long,
+        val edited: Long,
+        val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    )
 
     internal fun seal(key: ContainerKey, kind: PieceKind, uuid: String, plain: ByteArray): ByteArray =
         checkNotNull(cipher) { "no cipher on this system" }.seal(key, kind, uuid, plain)
@@ -2398,10 +2422,21 @@ class ContainerVault(
 
     // Inside the mutex. A head opened once is kept while its bytes stay the same: the tree is read
     // again at every save of any note
-    private fun cachedHead(key: ContainerKey, cacheKey: String, bytes: ByteArray, opener: () -> Triple<String, Long, Long>?): CachedHead {
+    private fun cachedHead(
+        key: ContainerKey,
+        cacheKey: String,
+        bytes: ByteArray,
+        opener: () -> Pair<Triple<String, Long, Long>, String>?,
+    ): CachedHead {
         heads[cacheKey]?.takeIf { it.bytes.contentEquals(bytes) }?.let { return it }
         val opened = opener()
-        val cached = CachedHead(bytes, opened?.first, opened?.second ?: 0, opened?.third ?: 0)
+        val cached = CachedHead(
+            bytes = bytes,
+            title = opened?.first?.first,
+            created = opened?.first?.second ?: 0,
+            edited = opened?.first?.third ?: 0,
+            mediaStorage = opened?.second ?: MEDIA_STORAGE_LOCAL,
+        )
         heads[cacheKey] = cached
         return cached
     }
@@ -2415,13 +2450,14 @@ class ContainerVault(
     private fun headCopy(key: ContainerKey, note: NoteEntity): NoteEntity {
         val bytes = note.sealedHead ?: return note
         val head = cachedHead(key, "${key.containerUuid}/n/${note.uuid}", bytes) {
-            openNoteHead(key, note)?.let { Triple(it.title, it.created, it.edited) }
+            openNoteHead(key, note)?.let { Triple(it.title, it.created, it.edited) to it.mediaStorage }
         }
         markDamaged(note.uuid, head.title == null)
         return note.copy(
             title = head.title ?: "",
             creationInstant = Instant.fromEpochMilliseconds(head.created),
             updatedInstant = Instant.fromEpochMilliseconds(head.edited),
+            mediaStorage = head.mediaStorage,
             sealedHead = null,
             sealedBody = HEAD_ONLY,
         )
@@ -2436,15 +2472,38 @@ class ContainerVault(
             content = text,
             creationInstant = Instant.fromEpochMilliseconds(head.created),
             updatedInstant = Instant.fromEpochMilliseconds(head.edited),
+            mediaStorage = head.mediaStorage,
             sealedHead = null,
             sealedBody = null,
         )
     }
 
+    // For an open encrypted container: returns (liveLocalUuids, allLocalUuids, onlineOnlyUuids),
+    // or null if locked or any note fails to open. Used by DriveAttachments to respect per-note storage.
+    internal suspend fun sealedMediaStorageUuids(containerUuid: String): Triple<Set<String>, Set<String>, Set<String>>? {
+        val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return null
+        val key = keyOf(container.uuid) ?: return null
+        val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal }
+        val liveLocalUuids = mutableSetOf<String>()
+        val allLocalUuids = mutableSetOf<String>()
+        val onlineUuids = mutableSetOf<String>()
+        for (row in notes) {
+            val opened = fullCopy(key, row) ?: return null
+            val uuids = attachmentNamesOf(opened.content).mapNotNull(::uuidPartOf)
+            if (opened.mediaStorage == com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY) {
+                if (row.deletedAt == null) onlineUuids += uuids
+            } else {
+                allLocalUuids += uuids
+                if (row.deletedAt == null) liveLocalUuids += uuids
+            }
+        }
+        return Triple(liveLocalUuids, allLocalUuids, onlineUuids)
+    }
+
     private fun folderCopy(key: ContainerKey, folder: FolderEntity): FolderEntity {
         val bytes = folder.sealedHead ?: return folder
         val head = cachedHead(key, "${key.containerUuid}/f/${folder.uuid}", bytes) {
-            openFolderHead(key, folder)?.let { Triple(it.name, it.created, it.edited) }
+            openFolderHead(key, folder)?.let { Triple(it.name, it.created, it.edited) to MEDIA_STORAGE_LOCAL }
         }
         markDamaged(folder.uuid, head.title == null)
         return folder.copy(

@@ -14,6 +14,7 @@ enum class NoteeAttachmentKind {
     Video, // a video, in a player
     File, // any other file, in a chip that opens it
     Missing, // a file that is not on this device
+    OnlineOnly, // stored on Google Drive only; click Play/Open for temporary load or Download locally
 }
 
 // An attachment: one file, or the pictures of a gallery
@@ -59,6 +60,11 @@ data class NoteeAttachmentUiState(
     val onFetch: ((NoteeAttachedFile) -> Unit)? = null,
     // Réessayer of a file that failed to come
     val onRetry: ((NoteeAttachedFile) -> Unit)? = null,
+    // Temporary on-demand transfers for ONLINE_ONLY notes (into temp-media/)
+    val tempTransfers: StateFlow<Map<String, AttachmentTransfer>> = noTransfers,
+    val onFetchTemp: ((NoteeAttachedFile) -> Unit)? = null,
+    // Individual permanent local download & pin from an ONLINE_ONLY card
+    val onDownloadLocal: ((NoteeAttachedFile) -> Unit)? = null,
 )
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
@@ -92,6 +98,12 @@ data class NoteeAttachedFile(
     val look: NoteePictureLook = NoteePictureLook(),
     // Where its embed is in the paragraph that holds it, for the menu's writes
     val place: NoteeEmbedPlace? = null,
+    // True when loaded from temp-media/ for an ONLINE_ONLY note
+    val isTemporary: Boolean = false,
+    // True when missing image of an ONLINE_ONLY note should auto-fetch into temp-media/
+    val isTempFetch: Boolean = false,
+    // Known byte size (from Google Drive metadata) for online-only cards
+    val sizeBytes: Long? = null,
 )
 
 // An embed of a paragraph: the line that holds it, from lineStart until lineEnd in the paragraph's

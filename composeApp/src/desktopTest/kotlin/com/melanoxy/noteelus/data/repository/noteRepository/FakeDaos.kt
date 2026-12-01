@@ -87,6 +87,12 @@ class FakeNoteDao : NoteDao {
         }
     }
 
+    override suspend fun setMediaStorage(noteId: Long, mediaStorage: String) {
+        replace(noteId) {
+            if (it.deletedAt == null && it.sealedHead == null) it.copy(mediaStorage = mediaStorage) else it
+        }
+    }
+
     override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
         replace(noteId) { if (it.deletedAt == null) it.copy(isFavorite = isFavorite) else it }
     }
