@@ -46,6 +46,8 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntryIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderIconSize
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewDockedBar
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
@@ -145,6 +147,7 @@ internal fun MobileTwoPaneLayout(
         content = {
             val floatingBarState = remember { PrettyViewFloatingBarState() }
             val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
+            val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
             val isDrawerOpen by remember(drawerState) {
                 derivedStateOf {
                     drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
@@ -153,6 +156,12 @@ internal fun MobileTwoPaneLayout(
             LaunchedEffect(index) {
                 if (index != 1) floatingBarState.collapse()
             }
+            LaunchedEffect(isSoftKeyboardOpen) {
+                floatingBarState.isWhiteHiddenByScroll = false
+            }
+
+            val hasRoomForPrettyBar = !adaptToSoftKeyboard || !keyboardLeavesNoRoom()
+            val shouldDockPrettyBar = isSoftKeyboardOpen || floatingBarState.islandMode != PrettyIslandMode.Compact
 
             CompositionLocalProvider(LocalIsDrawerOpen provides isDrawerOpen) {
                 Column(
@@ -174,7 +183,7 @@ internal fun MobileTwoPaneLayout(
                                     secondContent = secondContent,
                                 )
 
-                                if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
+                                if (index == 1 && hasRoomForPrettyBar && !shouldDockPrettyBar) {
                                     PrettyViewFloatingIslands(
                                         state = floatingBarState,
                                         actionBarUiState = actionBarUiState,
@@ -182,11 +191,19 @@ internal fun MobileTwoPaneLayout(
                                 }
                             }
                         }
+
+                        if (singlePaneContent == null && index == 1 && hasRoomForPrettyBar && shouldDockPrettyBar) {
+                            PrettyViewDockedBar(
+                                state = floatingBarState,
+                                actionBarUiState = actionBarUiState,
+                                isSoftKeyboardOpen = isSoftKeyboardOpen,
+                            )
+                        }
                     }
 
                     // On its side with the keyboard up, the phone has no height to spare for it.
-                    // Pretty view uses the floating islands above instead of this bottom slab.
-                    if (singlePaneContent == null && index == 0 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) Box(
+                    // Pretty view uses the floating islands / docked bar above instead of this bottom slab.
+                    if (singlePaneContent == null && index == 0 && hasRoomForPrettyBar) Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),

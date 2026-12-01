@@ -89,6 +89,8 @@ import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyIslandMode
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.LocalIsDrawerOpen
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
@@ -623,6 +625,23 @@ fun CompositionScreen(
             val isOnAnEmptyLine = next != null && next.isAnEmptyLine && carets.take(next.key, caret = 0)
             if (!isOnAnEmptyLine) compositionUiState.onGapClicked(aboveKey, belowKey)
         }
+        val touchCaretTracker = remember { PaneTouchCaretTracker() }
+        val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
+        LaunchedEffect(activeBufferId) {
+            touchCaretTracker.clear()
+        }
+        LaunchedEffect(isSoftKeyboardOpen, floatingBarState?.islandMode) {
+            if (!isSoftKeyboardOpen && (floatingBarState == null || floatingBarState.islandMode == PrettyIslandMode.Compact)) {
+                touchCaretTracker.clear()
+            }
+        }
+        KeepsPaneCaretOverKeyboard(
+            scrollState = scrollState,
+            tracker = touchCaretTracker,
+            isTouch = isTouch,
+            marginPx = with(LocalDensity.current) { 60.dp.toPx() },
+        )
+
         CompositionLocalProvider(
             LocalUriHandler provides uriHandler,
             LocalPaneCarets provides carets,
@@ -637,6 +656,7 @@ fun CompositionScreen(
             // What the pictures' controls read, in a note that can change as in one that cannot
             LocalPaneIsTouch provides isTouch,
             LocalPaneLineSpacing provides paneLineSpacing,
+            LocalPaneTouchCaretTracker provides touchCaretTracker,
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f)
@@ -647,6 +667,7 @@ fun CompositionScreen(
                 LazyColumn(
                     state = scrollState,
                     modifier = Modifier.fillMaxSize()
+                        .onGloballyPositioned { touchCaretTracker.listCoordinates = it }
                         .let { if (floatingScrollConnection != null) it.nestedScroll(floatingScrollConnection) else it }
                         .paneBlocksList(paneBlocks)
                     .pointerInput(paneSelection) {
@@ -759,7 +780,7 @@ fun CompositionScreen(
                     start = BigPadding,
                     top = listTopPadding,
                     end = BigPadding,
-                    bottom = if (isTouch && floatingBarState != null) 100.dp else BigPadding,
+                    bottom = if (isTouch && floatingBarState != null) 140.dp else BigPadding,
                 )
             ) {
 

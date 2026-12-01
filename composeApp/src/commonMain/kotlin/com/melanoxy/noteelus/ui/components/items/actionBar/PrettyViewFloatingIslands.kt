@@ -922,6 +922,186 @@ private fun InsertIslandContent(
     }
 }
 
+/**
+ * Docked bottom bar for mobile Pretty View when the soft keyboard is open or when Search / Tools
+ * are expanded. Sits cleanly below the scrolling note pane instead of overlapping edited text.
+ */
+@Composable
+fun PrettyViewDockedBar(
+    state: PrettyViewFloatingBarState,
+    actionBarUiState: ActionBarUiState,
+    isSoftKeyboardOpen: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (state.islandMode != PrettyIslandMode.Compact) {
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = { state.collapse() },
+        )
+    }
+    val isTwoRowTools = !isSoftKeyboardOpen && state.islandMode == PrettyIslandMode.Insert
+    val contentHeight = if (isTwoRowTools) 100.dp else 52.dp
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Notee.colors.menuBg)
+            .semantics { testTag = "pretty_docked_bar" },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Notee.colors.menuBorder),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(contentHeight),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                isTwoRowTools -> InsertIslandContent(
+                    isInteractive = true,
+                    onPickFormat = { tool ->
+                        state.onFormatTool?.invoke(tool)
+                        if (tool == PrettyFormatTool.Link) state.collapse()
+                    },
+                    onPickBlock = { kind ->
+                        state.onInsertBlock?.invoke(kind)
+                        state.collapse()
+                    },
+                    onClose = { state.collapse() },
+                )
+                state.islandMode == PrettyIslandMode.Search -> SearchIslandContent(
+                    searchBarUiState = state.searchBarUiState,
+                    isInteractive = true,
+                    onClose = { state.collapse() },
+                )
+                state.islandMode == PrettyIslandMode.Insert -> DockedInsertBlocksRow(
+                    onPickBlock = { kind ->
+                        state.onInsertBlock?.invoke(kind)
+                        state.collapse()
+                    },
+                    onClose = { state.collapse() },
+                )
+                else -> DockedKeyboardCompactRow(
+                    canInsertBlocks = state.canInsertBlocks,
+                    onOpenDrawer = {
+                        actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                    },
+                    onOpenSearch = { state.openSearch() },
+                    onOpenInsert = { state.openInsert() },
+                    onPickFormat = { tool -> state.onFormatTool?.invoke(tool) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockedKeyboardCompactRow(
+    canInsertBlocks: Boolean,
+    onOpenDrawer: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenInsert: () -> Unit,
+    onPickFormat: (PrettyFormatTool) -> Unit,
+) {
+    val drawerDesc = stringResource(Res.string.action_bar_drawer)
+    val searchDesc = stringResource(Res.string.searchbar_search_hint)
+    val insertDesc = stringResource(Res.string.composition_insert_block)
+    Row(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IslandIconButton(
+            tag = "pretty_island_drawer",
+            description = drawerDesc,
+            size = 38.dp,
+            onClick = onOpenDrawer,
+        ) {
+            Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(20.dp))
+        }
+        IslandIconButton(
+            tag = "pretty_island_search",
+            description = searchDesc,
+            size = 38.dp,
+            onClick = onOpenSearch,
+        ) {
+            Icon(NoteeIconPack.Search, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(19.dp))
+        }
+        if (canInsertBlocks) {
+            IslandIconButton(
+                tag = "pretty_island_insert",
+                description = insertDesc,
+                size = 38.dp,
+                onClick = onOpenInsert,
+            ) {
+                Icon(ActionbarIconPack.Plus, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(21.dp))
+            }
+            Spacer(Modifier.width(4.dp))
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                QuickFormatChips.forEach { chip ->
+                    ToolChip(
+                        tag = "pretty_format_chip_${chip.tool.name}",
+                        icon = chip.icon,
+                        iconTint = chip.iconTint ?: Notee.colors.text,
+                        label = stringResource(chip.labelRes),
+                        enabled = true,
+                        height = 36.dp,
+                        iconSize = 16.dp,
+                        onClick = { onPickFormat(chip.tool) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockedInsertBlocksRow(
+    onPickBlock: (PaneInsertKind) -> Unit,
+    onClose: () -> Unit,
+) {
+    val closeDesc = stringResource(Res.string.drawer_button_close)
+    Row(
+        modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            QuickInsertKinds.forEach { kind ->
+                ToolChip(
+                    tag = "pretty_insert_chip_${kind.name}",
+                    icon = kind.icon,
+                    iconTint = Notee.colors.textMuted,
+                    label = stringResource(kind.label),
+                    enabled = true,
+                    height = 36.dp,
+                    iconSize = 16.dp,
+                    onClick = { onPickBlock(kind) },
+                )
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        IslandIconButton(
+            tag = "pretty_island_close",
+            description = closeDesc,
+            size = 38.dp,
+            onClick = onClose,
+        ) {
+            Icon(NoteeIconPack.X, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
 @Composable
 private fun ToolChip(
     tag: String,
@@ -929,11 +1109,13 @@ private fun ToolChip(
     iconTint: Color,
     label: String,
     enabled: Boolean,
+    height: Dp = 38.dp,
+    iconSize: Dp = 17.dp,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
-            .height(38.dp)
+            .height(height)
             .semantics { testTag = tag }
             .clip(CircleShape)
             .background(Notee.colors.insetBg)
@@ -947,7 +1129,7 @@ private fun ToolChip(
             imageVector = icon,
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(iconSize),
         )
         Text(
             text = label,
