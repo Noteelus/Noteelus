@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.81",
+  "version": "1.0.82",
   "publishedAt": "2026-12-01",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.81",
-  "summary": "Passwordless biometric and system unlock across macOS, Windows, and Android, double-click inline note renaming in the tree, and multi-format photo GPS EXIF/XMP import.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.82",
+  "summary": "Real-time LAN collaboration with live peer cursors and fluid keystroke-preserving sync, flexible combined biometrics + password lock, and mobile/photo refinements.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.81-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.81/Noteelus-1.0.81-mac-apple-silicon.pkg",
-      "size": 121672433,
-      "sha256": "2a87894f1d815ffb29428965f5289e37212848e00d52c4ce01d33e044856f3d6"
+      "name": "Noteelus-1.0.82-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-mac-apple-silicon.pkg",
+      "size": 121868746,
+      "sha256": "3a1b1bc93abe17419f41cda97d51faa28edbef9a9775be54016df47cb44b8cc9"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.81-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.81/Noteelus-1.0.81-mac-intel.pkg",
-      "size": 122754185,
-      "sha256": "659e57e7d3c182d36941302542f3e7de8201db4bf72ed302583d8c42fb60df57"
+      "name": "Noteelus-1.0.82-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-mac-intel.pkg",
+      "size": 123886803,
+      "sha256": "63ddceefdf1083a84e7489aea956942b6e34f1a863c9f68ea9ce7b78a20c4a82"
     },
     "windows": {
-      "name": "Noteelus-1.0.81-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.81/Noteelus-1.0.81-windows.exe",
-      "size": 88889585,
-      "sha256": "687465927c3c661642752f4ccf3ae18ef12ac58467b686965598f4bd27335751"
+      "name": "Noteelus-1.0.82-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-windows.exe",
+      "size": 89083180,
+      "sha256": "e59517e1286f59cc47e157feeeb1f58289083c35f77279c63c7e5e9a71913991"
     },
     "android": {
-      "name": "Noteelus-1.0.81-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.81/Noteelus-1.0.81-android.apk",
-      "size": 14017575,
-      "sha256": "b19d8e1f92f41823a1d87b7127166cbdb2a7d84fb931d53546fef8a05bcee414"
+      "name": "Noteelus-1.0.82-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.82/Noteelus-1.0.82-android.apk",
+      "size": 14050659,
+      "sha256": "2c9a17d91e9e21d276def4d3a36ba36fc5f2a2467c3a9637e535af3f542f7416"
     }
   }
 }
