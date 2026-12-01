@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -14,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -70,9 +74,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
@@ -363,6 +370,11 @@ internal fun NoteeShownTextField(
         }
     }
 
+    val touchCaretTracker = LocalPaneTouchCaretTracker.current
+    val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
+    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
+    val floatingBarState = LocalPrettyViewFloatingBarState.current
+
     if (!isEditing) {
         val rest = editor.restText(text, editing)
         if (rest.isEmpty() && showsNothingWhenEmpty) return
@@ -378,6 +390,16 @@ internal fun NoteeShownTextField(
                 editor.startAt(targetAt)
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
                 reportLocalCursor(editor.value.selection)
+                if (isTouch) {
+                    val listCoords = touchCaretTracker?.listCoordinates ?: around.blocks?.listCoordinates
+                    val fieldCoords = linkMenu.coordinates
+                    val laidOut = linkMenu.layout
+                    if (listCoords != null && listCoords.isAttached && fieldCoords != null && fieldCoords.isAttached && laidOut != null) {
+                        val caretBottomLocal = laidOut.getCursorRect(targetAt.coerceIn(0, laidOut.layoutInput.text.length)).bottom
+                        val bottomInViewport = listCoords.localPositionOf(fieldCoords, Offset(0f, caretBottomLocal)).y
+                        touchCaretTracker?.recordCaret(bottomInViewport)
+                    }
+                }
                 isEditing = true
                 carets?.tapped(editor)
             },
@@ -409,6 +431,10 @@ internal fun NoteeShownTextField(
     around.blocks?.let { PaneTextLabelsReader(it) }
     var hadFocus by remember { mutableStateOf(false) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val caretPadPx = with(density) { 60.dp.toPx() }
+    val maxPadTargetHeightPx = with(density) { 120.dp.toPx() }
     val dotsColor = Notee.colors.textFaded
     val latestCloseItemMenu by rememberUpdatedState(closeMenu)
     // Whether the last Tab pressed was taken, so that its other events are taken too
@@ -608,6 +634,12 @@ internal fun NoteeShownTextField(
                         drawRemoteCursorCarets(layout, cursors, paneRemoteCursors.labelCache)
                     }
                 }
+            )
+            .then(
+                if (!isTouch) Modifier
+                else Modifier
+                    .paneTouchBringIntoViewMargin(caretPadPx, caretPadPx, maxPadTargetHeightPx)
+                    .bringIntoViewRequester(bringIntoViewRequester)
             ),
         textStyle = fieldStyle,
         cursorBrush = SolidColor(Notee.colors.text),
@@ -624,6 +656,32 @@ internal fun NoteeShownTextField(
         },
     )
     linkMenu.text = editor.value.annotatedString
+
+    if (isTouch) {
+        val activeSelection = editor.value.selection
+        val activeIslandMode = floatingBarState?.islandMode
+        LaunchedEffect(hadFocus, isSoftKeyboardOpen, activeIslandMode, activeSelection, layout) {
+            if (!hadFocus) return@LaunchedEffect
+            withFrameNanos { }
+            val laidOut = layout ?: return@LaunchedEffect
+            val textLen = laidOut.layoutInput.text.length
+            val startRect = laidOut.getCursorRect(activeSelection.min.coerceIn(0, textLen))
+            val endRect = laidOut.getCursorRect(activeSelection.max.coerceIn(0, textLen))
+            val listCoords = touchCaretTracker?.listCoordinates ?: around.blocks?.listCoordinates
+            val fieldCoords = linkMenu.coordinates
+            if (listCoords != null && listCoords.isAttached && fieldCoords != null && fieldCoords.isAttached) {
+                val bottomInViewport = listCoords.localPositionOf(fieldCoords, Offset(0f, maxOf(startRect.bottom, endRect.bottom))).y
+                touchCaretTracker?.recordCaret(bottomInViewport)
+            }
+            val target = Rect(
+                left = minOf(startRect.left, endRect.left),
+                top = minOf(startRect.top, endRect.top),
+                right = maxOf(startRect.right, endRect.right),
+                bottom = maxOf(startRect.bottom, endRect.bottom),
+            )
+            runCatching { bringIntoViewRequester.bringIntoView(target) }
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (paneSelection?.hasAnySelection == true) {

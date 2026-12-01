@@ -1,22 +1,38 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.screens.composition.KeepsPaneCaretOverKeyboard
+import com.melanoxy.noteelus.ui.screens.composition.PaneTouchCaretTracker
+import com.melanoxy.noteelus.ui.screens.composition.paneTouchBringIntoViewMargin
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
@@ -329,6 +345,224 @@ class PrettyViewFloatingIslandsTest {
             scene.advanceFrames(4)
             assertEquals(listOf(PrettyFormatTool.Bold), formatted)
             assertTrue(isTextFocused && !everLostFocusAfterGain, "Tapping Bold chip must keep text focus")
+        }
+    }
+
+    @Test
+    fun dockedKeyboardBarIsSingleRowWithDirectFormattingAndPreservesFocus() {
+        val clicks = CopyOnWriteArrayList<ActionBarAction>()
+        val formatted = mutableListOf<PrettyFormatTool>()
+        val inserted = mutableListOf<PaneInsertKind>()
+        val state = PrettyViewFloatingBarState().apply {
+            canInsertBlocks = true
+            onFormatTool = { formatted += it }
+            onInsertBlock = { inserted += it }
+        }
+        var isTextFocused = false
+        var everLostFocusAfterGain = false
+        var gainedOnce = false
+
+        TestScene(360, 420) {
+            NoteeTheme {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        val focusRequester = remember { FocusRequester() }
+                        var text by remember { mutableStateOf("Hello world") }
+                        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                        BasicTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            modifier = Modifier
+                                .focusRequester(focusRequester)
+                                .onFocusChanged {
+                                    isTextFocused = it.isFocused
+                                    if (it.isFocused) gainedOnce = true
+                                    else if (gainedOnce) everLostFocusAfterGain = true
+                                }
+                                .semantics { testTag = "docked_editor_field" },
+                        )
+                    }
+                    PrettyViewDockedBar(
+                        state = state,
+                        actionBarUiState = actionBarState(clicks),
+                        isSoftKeyboardOpen = true,
+                    )
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            scene.advanceFrames(4)
+            assertTrue(isTextFocused, "Expected text field to start focused")
+
+            val compactBar = assertNotNull(scene.boundsOf(hasTag("pretty_docked_bar")))
+            assertTrue(compactBar.height <= 56f, "Expected single-row docked keyboard bar, got $compactBar")
+
+            // 1-tap formatting is directly available without opening +
+            scene.clickOn(hasTag("pretty_format_chip_Bold"))
+            scene.advanceFrames(4)
+            assertEquals(listOf(PrettyFormatTool.Bold), formatted)
+            assertTrue(isTextFocused && !everLostFocusAfterGain, "Tapping Bold in docked bar must keep text focus")
+
+            // Tapping + switches the single row to block insert chips
+            scene.clickOn(hasTag("pretty_island_insert"))
+            scene.advanceFrames(4)
+            assertEquals(PrettyIslandMode.Insert, state.islandMode)
+            val insertBar = assertNotNull(scene.boundsOf(hasTag("pretty_docked_bar")))
+            assertTrue(insertBar.height <= 56f, "Expected single-row docked block insert bar when keyboard is open, got $insertBar")
+
+            scene.clickOn(hasTag("pretty_insert_chip_Heading2"))
+            scene.advanceFrames(4)
+            assertEquals(listOf(PaneInsertKind.Heading2), inserted)
+            assertEquals(PrettyIslandMode.Compact, state.islandMode)
+        }
+    }
+
+    @Test
+    fun dockedBarWithoutKeyboardShowsTwoRowInsertTools() {
+        val clicks = CopyOnWriteArrayList<ActionBarAction>()
+        val formatted = mutableListOf<PrettyFormatTool>()
+        val inserted = mutableListOf<PaneInsertKind>()
+        val state = PrettyViewFloatingBarState().apply {
+            canInsertBlocks = true
+            islandMode = PrettyIslandMode.Insert
+            onFormatTool = { formatted += it }
+            onInsertBlock = { inserted += it }
+        }
+
+        TestScene(360, 640) {
+            NoteeTheme {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth())
+                    PrettyViewDockedBar(
+                        state = state,
+                        actionBarUiState = actionBarState(clicks),
+                        isSoftKeyboardOpen = false,
+                    )
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            val bar = assertNotNull(scene.boundsOf(hasTag("pretty_docked_bar")))
+            assertTrue(bar.height >= 96f, "Expected two-row docked tools bar without keyboard, got $bar")
+
+            scene.clickOn(hasTag("pretty_format_chip_Bold"))
+            scene.advanceFrames(3)
+            assertEquals(listOf(PrettyFormatTool.Bold), formatted)
+
+            scene.clickOn(hasTag("pretty_insert_chip_Heading2"))
+            scene.advanceFrames(3)
+            assertEquals(listOf(PaneInsertKind.Heading2), inserted)
+            assertEquals(PrettyIslandMode.Compact, state.islandMode)
+        }
+    }
+
+    @Test
+    fun touchBringIntoViewMarginKeepsEditedLineClearOfBottomEdge() {
+        var viewportHeight by mutableStateOf(500.dp)
+        var triggerScroll by mutableStateOf(0)
+
+        TestScene(360, 500) {
+            NoteeTheme {
+                Box(Modifier.fillMaxWidth().height(viewportHeight)) {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item { Spacer(Modifier.height(210.dp)) }
+                        item {
+                            val req = remember { BringIntoViewRequester() }
+                            var text by remember { mutableStateOf("Edited line near bottom") }
+                            LaunchedEffect(triggerScroll) {
+                                if (triggerScroll > 0) {
+                                    withFrameNanos { }
+                                    req.bringIntoView()
+                                }
+                            }
+                            BasicTextField(
+                                value = text,
+                                onValueChange = { text = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .paneTouchBringIntoViewMargin(60f, 60f, 120f)
+                                    .bringIntoViewRequester(req)
+                                    .semantics { testTag = "margin_edited_field" },
+                            )
+                        }
+                        item { Spacer(Modifier.height(140.dp)) }
+                    }
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            // Simulate keyboard + docked bar shrinking the viewport to 260dp while field remains composed
+            viewportHeight = 260.dp
+            triggerScroll++
+            scene.advanceFrames(10)
+
+            val fieldBounds = assertNotNull(scene.boundsOf(hasTag("margin_edited_field")))
+            assertTrue(
+                fieldBounds.bottom <= 260f - 50f,
+                "Expected edited line bottom (${fieldBounds.bottom}) to stay >=50px clear of shrunk viewport bottom (260f)",
+            )
+        }
+    }
+
+    @Test
+    fun keepsPaneCaretOverKeyboardScrollsItemFromBelowShrunkViewport() {
+        var viewportHeight by mutableStateOf(500.dp)
+        val tracker = PaneTouchCaretTracker()
+
+        TestScene(360, 500) {
+            NoteeTheme {
+                val scrollState = rememberLazyListState()
+                KeepsPaneCaretOverKeyboard(
+                    scrollState = scrollState,
+                    tracker = tracker,
+                    isTouch = true,
+                    marginPx = 60f,
+                )
+                Box(Modifier.fillMaxWidth().height(viewportHeight)) {
+                    LazyColumn(
+                        state = scrollState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned { tracker.listCoordinates = it },
+                    ) {
+                        item { Spacer(Modifier.height(340.dp)) }
+                        item {
+                            var text by remember { mutableStateOf("Lower paragraph") }
+                            var fieldCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                            LaunchedEffect(fieldCoords) {
+                                val listCoords = tracker.listCoordinates
+                                val coords = fieldCoords
+                                if (listCoords != null && listCoords.isAttached && coords != null && coords.isAttached) {
+                                    tracker.recordCaret(listCoords.localPositionOf(coords, Offset(0f, coords.size.height.toFloat())).y)
+                                }
+                            }
+                            BasicTextField(
+                                value = text,
+                                onValueChange = { text = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { fieldCoords = it }
+                                    .semantics { testTag = "lower_edited_field" },
+                            )
+                        }
+                        item { Spacer(Modifier.height(140.dp)) }
+                    }
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            scene.advanceFrames(4)
+            assertNotNull(scene.boundsOf(hasTag("lower_edited_field")))
+
+            // Shrink viewport so y=340dp falls below the 260dp fold; KeepsPaneCaretOverKeyboard must scroll it up
+            viewportHeight = 260.dp
+            scene.advanceFrames(10)
+
+            val fieldBounds = assertNotNull(scene.boundsOf(hasTag("lower_edited_field")))
+            assertTrue(
+                fieldBounds.bottom <= 260f - 50f,
+                "Expected lower edited field bottom (${fieldBounds.bottom}) to stay >=50px clear of shrunk viewport bottom (260f)",
+            )
         }
     }
 

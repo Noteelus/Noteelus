@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,10 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -29,19 +33,29 @@ import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.noteeFormattedCellOf
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneSelection
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTouchCaretTracker
 import com.melanoxy.noteelus.ui.screens.composition.formatOf
+import com.melanoxy.noteelus.ui.screens.composition.paneTouchBringIntoViewMargin
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.utils.platformIsDesktop
 
 // Where a key sends the focus from a cell: Tab to the next one, Shift+Tab to the one before, Enter
 // to the one below
@@ -197,6 +211,16 @@ internal fun NoteeTableCellField(
         }
     }
 
+    val isTouch = LocalPaneIsTouch.current ?: !platformIsDesktop()
+    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current == true
+    val touchCaretTracker = LocalPaneTouchCaretTracker.current
+    val paneBlocks = LocalPaneBlocks.current
+    var cellCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val caretPadPx = with(density) { 60.dp.toPx() }
+    val maxPadTargetHeightPx = with(density) { 120.dp.toPx() }
+
     BasicTextField(
         value = value,
         onValueChange = { changed ->
@@ -209,6 +233,7 @@ internal fun NoteeTableCellField(
         },
         modifier = Modifier
             .focusRequester(focusRequester)
+            .onGloballyPositioned { cellCoords = it }
             .onFocusChanged { state ->
                 if (state.isFocused) {
                     hadFocus = true
@@ -219,7 +244,13 @@ internal fun NoteeTableCellField(
                 }
             }
             .onInterceptKeyBeforeSoftKeyboard(keys)
-            .onPreviewKeyEvent(keys),
+            .onPreviewKeyEvent(keys)
+            .then(
+                if (!isTouch) Modifier
+                else Modifier
+                    .paneTouchBringIntoViewMargin(caretPadPx, caretPadPx, maxPadTargetHeightPx)
+                    .bringIntoViewRequester(bringIntoViewRequester)
+            ),
         textStyle = style,
         singleLine = true,
         cursorBrush = SolidColor(Notee.colors.text),
@@ -229,6 +260,20 @@ internal fun NoteeTableCellField(
 
     // A text that would break the row is not written: the cell says so with its ring
     SideEffect { onRefusedChange(isRefused) }
+
+    if (isTouch) {
+        LaunchedEffect(hadFocus, isSoftKeyboardOpen, cellCoords) {
+            if (!hadFocus) return@LaunchedEffect
+            withFrameNanos { }
+            val listCoords = touchCaretTracker?.listCoordinates ?: paneBlocks?.listCoordinates
+            val coords = cellCoords
+            if (listCoords != null && listCoords.isAttached && coords != null && coords.isAttached) {
+                val bottomInViewport = listCoords.localPositionOf(coords, Offset(0f, coords.size.height.toFloat())).y
+                touchCaretTracker?.recordCaret(bottomInViewport)
+            }
+            runCatching { bringIntoViewRequester.bringIntoView() }
+        }
+    }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     // A cell that goes from the screen with the focus tells no focus change: the toolbar goes back to
