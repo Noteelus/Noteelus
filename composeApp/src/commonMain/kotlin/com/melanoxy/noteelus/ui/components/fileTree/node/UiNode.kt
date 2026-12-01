@@ -201,6 +201,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
 
     val startIndent = style.nodeStartPadding?.invoke(node) ?: (node.depth * style.toggleIconSize)
     val showsToggle = node is BranchNode || style.nodeShowsToggleSlot(node)
+    val isEditing = style.isNodeEditing(node)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -212,7 +213,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
             }
             .hoverable(hoverInteraction)
             .then(selectionMod)
-            .then(clickableNode(node))
+            .then(if (isEditing) Modifier else clickableNode(node))
             .requiredHeight(style.nodeRowHeightFor(node))
             .padding(style.nodePadding)
     ) {
@@ -246,11 +247,16 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
             with(node) {
                 iconComponent(node)
                 Box(if (style.fillRowWidth) Modifier.weight(1f) else Modifier) {
-                    CompositionLocalProvider(LocalReportNameTruncated provides reportTruncated) {
-                        nameComponent(node)
-                    }
-                    if (tooltipShown.currentState || tooltipShown.targetState) {
-                        TruncatedNameTooltip(tooltipShown, node.name)
+                    val customName = style.nodeNameContent
+                    if (isEditing && customName != null) {
+                        customName(node)
+                    } else {
+                        CompositionLocalProvider(LocalReportNameTruncated provides reportTruncated) {
+                            nameComponent(node)
+                        }
+                        if (tooltipShown.currentState || tooltipShown.targetState) {
+                            TruncatedNameTooltip(tooltipShown, node.name)
+                        }
                     }
                 }
             }

@@ -337,6 +337,8 @@ fun Modifier.explorerDragRow(
     selection: State<Set<String>> = NoSelection,
     // A press with Cmd (Ctrl) or Shift: true when it was taken, and the row's own click then never comes
     onModifiedPress: (Node<ExplorerElement>, PointerKeyboardModifiers) -> Boolean = { _, _ -> false },
+    // Inline title editing: pointer events stay inside the text field instead of dragging/selecting the row
+    isEditing: (Node<ExplorerElement>) -> Boolean = { false },
 ): Modifier {
     val lit = Notee.colors.menuLit
     val corner = with(LocalDensity.current) { 4.dp.toPx() }
@@ -347,6 +349,7 @@ fun Modifier.explorerDragRow(
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     if (event.type != PointerEventType.Press || !event.buttons.isPrimaryPressed) continue
+                    if (isEditing(node)) continue
                     val modifiers = event.keyboardModifiers
                     if (!modifiers.isCommandPressed() && !modifiers.isShiftPressed) continue
                     if (onModifiedPress(node, modifiers)) event.changes.forEach { it.consume() }
@@ -374,6 +377,7 @@ fun Modifier.explorerDragRow(
         .pointerInput(drag, node) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                if (isEditing(node)) return@awaitEachGesture
                 val isTouch = down.type == PointerType.Touch
                 if (!isTouch && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
                 // A finger first stays down for a long press: one that moves before scrolls, one

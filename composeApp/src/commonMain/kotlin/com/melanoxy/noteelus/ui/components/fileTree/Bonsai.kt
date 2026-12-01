@@ -116,6 +116,8 @@ data class BonsaiStyle<T>(
     val nodeTopSpacing: (index: Int, node: Node<T>) -> Dp = { _, _ -> 0.dp },
     val nodeShowsToggleSlot: (Node<T>) -> Boolean = { true },
     val nodeTrailing: (@Composable RowScope.(Node<T>, isHovered: Boolean) -> Unit)? = null,
+    val isNodeEditing: (Node<T>) -> Boolean = { false },
+    val nodeNameContent: (@Composable (Node<T>) -> Unit)? = null,
 ) {
 
     fun nameStyleOf(node: Node<T>): TextStyle =

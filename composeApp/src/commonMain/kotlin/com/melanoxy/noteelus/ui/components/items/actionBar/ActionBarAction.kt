@@ -48,6 +48,7 @@ sealed class ActionBarAction {
     // What a tab's menu does to its note, which need not be the open one: the explorer's own
     // rename and delete, the favourite, and showing it in the explorer
     data class RenameNote(val noteId: Long) : ActionBarAction()
+    data class RenameNoteDirectly(val noteId: Long, val newTitle: String) : ActionBarAction()
     data class DeleteNote(val noteId: Long) : ActionBarAction()
     data class ToggleFavouriteNote(val noteId: Long) : ActionBarAction()
     data class RevealNote(val noteId: Long) : ActionBarAction()
