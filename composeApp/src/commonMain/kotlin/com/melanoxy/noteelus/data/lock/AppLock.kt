@@ -258,6 +258,26 @@ class AppLock(
         return answer
     }
 
+    // Sets both a Noteelus password and OS biometric/system unlock together
+    suspend fun setPasswordAndSystemLock(password: String, reason: String, lockNow: Boolean): SystemAnswer {
+        if (!canLock || hash != null || password.isEmpty() || stateFlow.value.isLocked || system.kind() == null) {
+            return SystemAnswer.Unavailable
+        }
+        val answer = system.verify(reason)
+        if (answer != SystemAnswer.Verified || stateFlow.value.isLocked) return answer
+        val made = withContext(Dispatchers.Default) { PasswordHash.of(password, iterations) }
+        val before = stateFlow.value
+        val email = before.accountEmail ?: driveAuth?.account?.value?.email
+        hash = made
+        if (!change { it.copy(hasPassword = true, systemUnlock = true, accountEmail = email, isAskingForPassword = false, locksOnceSet = false) }) {
+            hash = null
+            stateFlow.value = before
+            return SystemAnswer.Unavailable
+        }
+        if (lockNow) lock()
+        return SystemAnswer.Verified
+    }
+
     // Réglages' switch when a password exists. Turned on only once the system has verified the user,
     // to prove it works here; turned off at once. Never while locked or without a backup password
     suspend fun setSystemUnlock(on: Boolean, reason: String): SystemAnswer {

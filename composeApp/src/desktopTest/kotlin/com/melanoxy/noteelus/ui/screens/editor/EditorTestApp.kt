@@ -270,6 +270,8 @@ class EditorTestApp(
     lanSpaceServiceFactory: ((com.melanoxy.noteelus.data.local.database.NoteeDatabase, NoteRepository, CoroutineScope) -> com.melanoxy.noteelus.data.lan.LanSpaceService)? = null,
     // The vault of encrypted containers as the app has it, with a cipher of a small count
     withVault: Boolean = false,
+    systemUnlock: com.melanoxy.noteelus.data.lock.SystemUnlock = com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock,
+    biometricStore: com.melanoxy.noteelus.data.services.NoteeKeyStore? = null,
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
@@ -281,6 +283,8 @@ class EditorTestApp(
         com.melanoxy.noteelus.data.vault.ContainerVault(
             com.melanoxy.noteelus.data.cipher.ContainerCipher(checkNotNull(com.melanoxy.noteelus.data.cipher.platformCipherSuite()), 1_000),
             database, applicationScope, com.melanoxy.noteelus.data.vault.SealedFiles(it.path),
+            systemUnlock = systemUnlock,
+            biometricStore = biometricStore,
         )
     }
     val appearanceState = AppearanceState()

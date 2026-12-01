@@ -518,6 +518,7 @@
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Empreinte / Code</string>
     <string name="lock_setup_system_text">Noteelus se rouvre avec %1$s une fois verrouillé par le cadenas, sans mot de passe propre à l'app.</string>
+    <string name="lock_setup_password_optional_note">Laissez vide pour n'utiliser que %1$s, ou ajoutez un mot de passe comme autre méthode.</string>
     <string name="lock_settings_no_lock_system">Aucun pour l'instant : le cadenas propose %1$s ou un mot de passe</string>
     <string name="lock_settings_method">Méthode de déverrouillage</string>
     <string name="lock_settings_system_only">%1$s (sans mot de passe d'app)</string>
@@ -883,6 +884,8 @@
     <string name="container_system_disabled">%1$s désactivé pour « %2$s ».</string>
     <string name="container_system_remember">Déverrouiller avec %1$s sur cet appareil</string>
     <string name="container_system_use_password">Utiliser un mot de passe</string>
+    <string name="container_system_other_method">Autre méthode</string>
+    <string name="container_encrypt_password_optional_note">Laissez vide pour n'utiliser que %1$s sur cet appareil, ou ajoutez un mot de passe pour pouvoir aussi déchiffrer par mot de passe.</string>
     <string name="container_system_stale">La clé enregistrée sur cet appareil ne correspond plus à ce conteneur. Utilisez le mot de passe ou la clé de secours.</string>
     <string name="container_system_no_password_hint">Aucun mot de passe n'a été défini sur cet appareil : utilisez la clé de secours si besoin.</string>
     <string name="recovery_new_system_text">Choisissez %1$s ou un nouveau mot de passe pour « %2$s ».</string>

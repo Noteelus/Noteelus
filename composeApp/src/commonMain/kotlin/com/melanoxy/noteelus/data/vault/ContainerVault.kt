@@ -806,6 +806,29 @@ class ContainerVault(
         toChange: Boolean = false,
         atTheExit: Boolean = false,
         exitScope: ExitScope? = null,
+    ): Pair<SystemVaultAnswer, ExitPass?> =
+        recoverWithSystem(containerId, recoveryKey, password = null, reason = reason, toChange = toChange, atTheExit = atTheExit, exitScope = exitScope)
+
+    // Recovers a container with its Recovery Key, sets a new user password, and binds OS biometric/system unlock
+    suspend fun unlockWithRecoveryKeyAndPasswordWithSystem(
+        containerId: Long,
+        recoveryKey: RecoveryKey,
+        newPassword: CharArray,
+        reason: String,
+        toChange: Boolean = false,
+        atTheExit: Boolean = false,
+        exitScope: ExitScope? = null,
+    ): Pair<SystemVaultAnswer, ExitPass?> =
+        recoverWithSystem(containerId, recoveryKey, password = newPassword, reason = reason, toChange = toChange, atTheExit = atTheExit, exitScope = exitScope)
+
+    private suspend fun recoverWithSystem(
+        containerId: Long,
+        recoveryKey: RecoveryKey,
+        password: CharArray?,
+        reason: String,
+        toChange: Boolean,
+        atTheExit: Boolean,
+        exitScope: ExitScope?,
     ): Pair<SystemVaultAnswer, ExitPass?> {
         if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable) to null
         val verification = systemUnlock.verify(reason)
@@ -817,17 +840,18 @@ class ContainerVault(
             val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
             waiting(container.uuid)?.let { return@withLock SystemVaultAnswer.Refused(it) }
-            val generated = cipher.randomPasswordChars()
+            val generated = if (password == null) cipher.randomPasswordChars() else null
+            val wrapper = password ?: generated!!
             val change = try {
                 withContext(Dispatchers.Default) {
-                    firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, generated, now()) }
+                    firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, wrapper, now()) }
                 } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
             } finally {
-                generated.fill(' ')
+                generated?.fill(' ')
             }
             when (change) {
                 is KeyFileChange.Changed -> {
-                    val saved = saveBiometricKey(container.uuid, change.key, systemOnly = true)
+                    val saved = saveBiometricKey(container.uuid, change.key, systemOnly = password == null)
                     if (!saved) {
                         change.key.wipe()
                         return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
@@ -1623,6 +1647,19 @@ class ContainerVault(
             generated.fill(' ')
         }
         SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true, systemOnly = true))
+    }
+
+    // Prepares an encryption with both a user password and OS biometric/system unlock enrolled on this device
+    suspend fun prepareEncryptionWithPasswordAndSystem(containerId: Long, password: CharArray, reason: String): SystemPreparation = withContext(NonCancellable) {
+        val cipher = cipher ?: return@withContext SystemPreparation.Refused(VaultAnswer.Unavailable)
+        if (systemKind() == null) return@withContext SystemPreparation.NotVerified(SystemAnswer.Unavailable)
+        val container = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
+        if (dao.conflictCount(dao.notesOfContainer(container.id).map { it.uuid }) > 0) return@withContext SystemPreparation.Refused(VaultAnswer.ConflictsFirst)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return@withContext SystemPreparation.NotVerified(verification)
+        val stillPlain = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
+        val made = withContext(Dispatchers.Default) { cipher.newKey(stillPlain.uuid, password, now()) }
+        SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true, systemOnly = false))
     }
 
     // The second half: the prepared key seals the container, which then owns it. Its recovery key is
