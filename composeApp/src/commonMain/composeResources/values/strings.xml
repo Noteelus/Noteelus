@@ -1104,7 +1104,7 @@
     <string name="settings_updates">Updates</string>
     <string name="settings_updates_check">Check</string>
     <string name="settings_updates_checking">Checking for updates…</string>
-    <string name="settings_updates_up_to_date">You\'re up to date</string>
+    <string name="settings_updates_up_to_date">You're up to date</string>
     <string name="settings_updates_available">Version %1$s available</string>
     <string name="settings_updates_ready">Version %1$s ready to install</string>
     <string name="settings_updates_open_action">Update…</string>
@@ -1144,7 +1144,7 @@
     <string name="share_drive_write_link">Share with write access (collaborative)</string>
     <string name="share_drive_enable_write">Enable write access (collaborative)</string>
     <string name="share_drive_switch_read_only">Switch to read-only</string>
-    <string name="share_drive_mode_updated_rw">Write access enabled. Add a collaborator\'s return link to sync their edits.</string>
+    <string name="share_drive_mode_updated_rw">Write access enabled. Add a collaborator's return link to sync their edits.</string>
     <string name="share_drive_mode_updated_ro">Switched to read-only sharing.</string>
     <string name="share_drive_add_collaborator">Add collaborator…</string>
     <string name="share_drive_add_collaborator_title">Add a collaborator</string>
@@ -1200,10 +1200,10 @@
     <string name="lan_space_waiting">Waiting for peers</string>
     <string name="lan_space_create_with_peer">LAN Space with %1$s</string>
     <string name="lan_space_create_generic">New LAN Space…</string>
-    <string name="lan_space_join_room">Join \"%1$s\" (%2$s)</string>
+    <string name="lan_space_join_room">Join “%1$s” (%2$s)</string>
     <string name="lan_space_default_name">LAN Workspace</string>
     <string name="lan_space_invite_title">LAN Space invitation</string>
-    <string name="lan_space_invite_message">%1$s invited you to join the synchronous LAN Space \"%2$s\".</string>
+    <string name="lan_space_invite_message">%1$s invited you to join the synchronous LAN Space “%2$s”.</string>
     <string name="lan_space_invite_accept">Join</string>
     <string name="lan_space_invite_decline">Decline</string>
     <string name="lan_space_leave">Leave LAN Space</string>
