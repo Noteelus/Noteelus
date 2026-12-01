@@ -831,46 +831,42 @@ private fun MapEditDataCard(onEditData: () -> Unit) {
 
 @Composable
 private fun MapDeleteCard(onDelete: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
-    val tintBg by animateColorAsState(
-        targetValue = Notee.colors.error.copy(alpha = if (isHovered) 0.11f else 0.055f),
+    val hoverBg by animateColorAsState(
+        targetValue = if (isHovered) Notee.colors.error.copy(alpha = 0.06f) else Color.Transparent,
         animationSpec = tween(120),
     )
-    val borderColor by animateColorAsState(
-        targetValue = Notee.colors.error.copy(alpha = if (isHovered) 0.38f else 0.22f),
-        animationSpec = tween(120),
+    SettingsCard(
+        {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(hoverBg)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onDelete)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(horizontal = 12.dp, vertical = 10.5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Trash,
+                    contentDescription = null,
+                    tint = Notee.colors.error,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.composition_map_delete),
+                    style = NoteeStyle().copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Notee.colors.error,
+                    ),
+                )
+            }
+        },
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Notee.colors.cardBg)
-            .background(tintBg)
-            .border(0.5.dp, borderColor, shape)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onDelete)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 12.dp, vertical = 10.5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(
-            imageVector = ActionbarIconPack.Trash,
-            contentDescription = null,
-            tint = Notee.colors.error,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(
-            text = stringResource(Res.string.composition_map_delete),
-            style = NoteeStyle().copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = Notee.colors.error,
-            ),
-        )
-    }
 }
 
 @Composable
