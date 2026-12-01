@@ -26,6 +26,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_graph_settings
+import noteelus.composeapp.generated.resources.composition_map_delete
 import noteelus.composeapp.generated.resources.composition_map_settings
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
@@ -64,6 +65,7 @@ class PaneWidgetDeleteTest {
     private val editInEditorLabel = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
     private val graphSettingsLabel = runBlocking { getString(Res.string.composition_graph_settings) }
     private val mapSettingsLabel = runBlocking { getString(Res.string.composition_map_settings) }
+    private val mapDeleteLabel = runBlocking { getString(Res.string.composition_map_delete) }
 
     private fun isText(label: String) = { node: SemanticsNode ->
         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
@@ -235,12 +237,12 @@ class PaneWidgetDeleteTest {
             scene.boundsOf(isDescribed(mapSettingsLabel)) != null
         }
         scene.clickOn(isDescribed(mapSettingsLabel))
-        app.waitUntil("map settings panel shows Delete") {
+        app.waitUntil("map settings panel shows Delete map") {
             scene.clockMillis += 500
             scene.renderFrame()
-            scene.popupTexts.any { it.first == deleteLabel }
+            scene.popupTexts.any { it.first == mapDeleteLabel }
         }
-        scene.clickOn(isText(deleteLabel))
+        scene.clickOn(isText(mapDeleteLabel))
         app.waitForEditorText("Avant\n\nAprès")
     }
 

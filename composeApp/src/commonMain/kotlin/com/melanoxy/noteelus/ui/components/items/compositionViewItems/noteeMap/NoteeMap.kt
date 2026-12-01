@@ -83,8 +83,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
@@ -995,7 +995,7 @@ private fun HoverMicroToolbar(
             Box {
                 val settingsDesc = stringResource(Res.string.composition_map_settings)
                 MicroBarIconBtn(settingsDesc, onToggleSettings) {
-                    Icon(ActionbarIconPack.Settings, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(13.dp))
+                    Icon(ActionbarIconPack.Pencil, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(13.dp))
                 }
                 settingsPopoverContent()
             }
