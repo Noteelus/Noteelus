@@ -344,6 +344,142 @@ class NoteeMapExifAndAtlasTest {
         assertEquals("2026-01-01", dummyParsed.date)
     }
 
+    @Test
+    fun extractsGpsFromHeicWithFreeBoxAndZeroExifOffsetToExifPrefix() {
+        val tiff = buildSyntheticTiff(
+            littleEndian = true,
+            latRef = 'N', latDeg = 35, latMin = 0, latSecNum = 4176, latSecDen = 100, // 35.0116
+            lonRef = 'E', lonDeg = 135, lonMin = 46, lonSecNum = 516, lonSecDen = 100, // 135.7681
+            dateTime = "2026:06:15 09:30:00",
+        )
+        // Non-standard writer sets exif_tiff_header_offset = 0 pointing at "Exif\0\0" instead of 6
+        val exifItemPayload = be32(0) + "Exif\u0000\u0000".encodeToByteArray() + tiff
+
+        fun isoBox(type: String, payload: ByteArray): ByteArray =
+            be32(8 + payload.size) + type.encodeToByteArray() + payload
+
+        fun fullBox(type: String, version: Int, flags: Int, payload: ByteArray): ByteArray =
+            isoBox(type, byteArrayOf(version.toByte(), ((flags ushr 16) and 0xFF).toByte(), ((flags ushr 8) and 0xFF).toByte(), (flags and 0xFF).toByte()) + payload)
+
+        val freeBox = isoBox("free", ByteArray(8))
+        val infe = fullBox(
+            "infe",
+            version = 2,
+            flags = 0,
+            payload = be16(3) + be16(0) + "Exif".encodeToByteArray() + byteArrayOf(0),
+        )
+        val iinf = fullBox("iinf", version = 0, flags = 0, payload = be16(1) + infe)
+        val ftyp = isoBox("ftyp", "heic".encodeToByteArray() + be32(0) + "heicmif1".encodeToByteArray())
+
+        fun buildMeta(exifOffset: Int): ByteArray {
+            val ilocPayload = byteArrayOf(0x44, 0x00) +
+                be16(1) +
+                be16(3) +
+                be16(0) +
+                be16(1) +
+                be32(exifOffset) +
+                be32(exifItemPayload.size)
+            val iloc = fullBox("iloc", version = 0, flags = 0, payload = ilocPayload)
+            return fullBox("meta", version = 0, flags = 0, payload = freeBox + iinf + iloc)
+        }
+
+        val mdatOffset = ftyp.size + buildMeta(0).size + 8
+        val heic = ftyp + buildMeta(mdatOffset) + isoBox("mdat", exifItemPayload)
+
+        val parsed = readMapPhotoExif(heic)
+        assertTrue(parsed.hasCoordinates, "HEIC with leading free box + zero exif offset failed: $parsed")
+        assertTrue(abs(parsed.lat!! - 35.0116) < 0.001, "lat=${parsed.lat}")
+        assertTrue(abs(parsed.lon!! - 135.7681) < 0.001, "lon=${parsed.lon}")
+        assertEquals("2026-06-15", parsed.date)
+    }
+
+    @Test
+    fun extractsGpsFromHeicWithBareEmbeddedTiffViaFallbackScan() {
+        val tiff = buildSyntheticTiff(
+            littleEndian = false,
+            latRef = 'S', latDeg = 34, latMin = 36, latSecNum = 1332, latSecDen = 100, // -34.6037
+            lonRef = 'W', lonDeg = 58, lonMin = 22, lonSecNum = 5376, lonSecDen = 100, // -58.3816
+            dateTime = "2026:03:21 16:00:00",
+        )
+        fun isoBox(type: String, payload: ByteArray): ByteArray =
+            be32(8 + payload.size) + type.encodeToByteArray() + payload
+
+        val ftyp = isoBox("ftyp", "mif1".encodeToByteArray() + be32(0) + "heic".encodeToByteArray())
+        // Bare TIFF placed directly in mdat with no meta/iinf/iloc and no "Exif\0\0" prefix
+        val heic = ftyp + isoBox("mdat", byteArrayOf(0x11, 0x22, 0x33, 0x44) + tiff)
+
+        val parsed = readMapPhotoExif(heic)
+        assertTrue(parsed.hasCoordinates, "Bare TIFF fallback scan in HEIC failed: $parsed")
+        assertTrue(abs(parsed.lat!! - (-34.6037)) < 0.001, "lat=${parsed.lat}")
+        assertTrue(abs(parsed.lon!! - (-58.3816)) < 0.001, "lon=${parsed.lon}")
+        assertEquals("2026-03-21", parsed.date)
+    }
+
+    @Test
+    fun extractsGpsWhenGpsIfdPointerIsNestedInsideExifIfd() {
+        val tiff = ByteArray(256)
+        tiff[0] = 'I'.code.toByte(); tiff[1] = 'I'.code.toByte()
+        tiff[2] = 42; tiff[3] = 0
+        le32(8).copyInto(tiff, 4) // IFD0 = 8
+
+        val exifIfd = 40
+        val gpsIfd = 80
+        val dateOff = 140
+        val latRat = 176
+        val lonRat = 208
+
+        // IFD0: only points to ExifIFD (0x8769)
+        tiff[8] = 1; tiff[9] = 0
+        tiff[10] = 0x69; tiff[11] = 0x87.toByte(); tiff[12] = 4; tiff[13] = 0
+        le32(1).copyInto(tiff, 14)
+        le32(exifIfd).copyInto(tiff, 18)
+
+        // ExifIFD: DateTimeOriginal (0x9003) + nested GPSInfoIFDPointer (0x8825)
+        tiff[exifIfd] = 2; tiff[exifIfd + 1] = 0
+        val ex0 = exifIfd + 2
+        tiff[ex0] = 0x03; tiff[ex0 + 1] = 0x90.toByte(); tiff[ex0 + 2] = 2; tiff[ex0 + 3] = 0
+        le32(20).copyInto(tiff, ex0 + 4); le32(dateOff).copyInto(tiff, ex0 + 8)
+        val ex1 = ex0 + 12
+        tiff[ex1] = 0x25; tiff[ex1 + 1] = 0x88.toByte(); tiff[ex1 + 2] = 4; tiff[ex1 + 3] = 0
+        le32(1).copyInto(tiff, ex1 + 4); le32(gpsIfd).copyInto(tiff, ex1 + 8)
+
+        "2026:10:05 12:15:00\u0000".encodeToByteArray().copyInto(tiff, dateOff)
+
+        // GPS IFD: LatRef, Lat, LonRef, Lon
+        tiff[gpsIfd] = 4; tiff[gpsIfd + 1] = 0
+        var g = gpsIfd + 2
+        tiff[g] = 0x01; tiff[g + 1] = 0x00; tiff[g + 2] = 2; tiff[g + 3] = 0
+        le32(2).copyInto(tiff, g + 4); tiff[g + 8] = 'N'.code.toByte()
+        g += 12
+        tiff[g] = 0x02; tiff[g + 1] = 0x00; tiff[g + 2] = 5; tiff[g + 3] = 0
+        le32(3).copyInto(tiff, g + 4); le32(latRat).copyInto(tiff, g + 8)
+        g += 12
+        tiff[g] = 0x03; tiff[g + 1] = 0x00; tiff[g + 2] = 2; tiff[g + 3] = 0
+        le32(2).copyInto(tiff, g + 4); tiff[g + 8] = 'E'.code.toByte()
+        g += 12
+        tiff[g] = 0x04; tiff[g + 1] = 0x00; tiff[g + 2] = 5; tiff[g + 3] = 0
+        le32(3).copyInto(tiff, g + 4); le32(lonRat).copyInto(tiff, g + 8)
+
+        le32(48).copyInto(tiff, latRat); le32(1).copyInto(tiff, latRat + 4)
+        le32(51).copyInto(tiff, latRat + 8); le32(1).copyInto(tiff, latRat + 12)
+        le32(2376).copyInto(tiff, latRat + 16); le32(100).copyInto(tiff, latRat + 20)
+
+        le32(2).copyInto(tiff, lonRat); le32(1).copyInto(tiff, lonRat + 4)
+        le32(21).copyInto(tiff, lonRat + 8); le32(1).copyInto(tiff, lonRat + 12)
+        le32(792).copyInto(tiff, lonRat + 16); le32(100).copyInto(tiff, lonRat + 20)
+
+        val exifHeader = "Exif\u0000\u0000".encodeToByteArray()
+        val app1Len = 2 + exifHeader.size + tiff.size
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte()) +
+            be16(app1Len) + exifHeader + tiff + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+
+        val parsed = readMapPhotoExif(jpeg)
+        assertTrue(parsed.hasCoordinates, "Nested GPS IFD inside ExifIFD failed: $parsed")
+        assertTrue(abs(parsed.lat!! - 48.8566) < 0.001, "lat=${parsed.lat}")
+        assertTrue(abs(parsed.lon!! - 2.3522) < 0.001, "lon=${parsed.lon}")
+        assertEquals("2026-10-05", parsed.date)
+    }
+
     private fun be16(v: Int): ByteArray = byteArrayOf(((v ushr 8) and 0xFF).toByte(), (v and 0xFF).toByte())
 
     private fun be32(v: Int): ByteArray = byteArrayOf(

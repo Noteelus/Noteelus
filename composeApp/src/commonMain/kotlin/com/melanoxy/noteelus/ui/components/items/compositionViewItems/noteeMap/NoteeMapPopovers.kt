@@ -217,7 +217,8 @@ internal fun NoteeMapAddPopover(
             }
             val lat = preExif.lat!!
             val lon = preExif.lon!!
-            val stored = actions.onStorePhoto(picked.name, bytes) ?: return@launch
+            val fileName = runCatching { picked.name }.getOrNull()?.ifBlank { null } ?: "photo.jpg"
+            val stored = actions.onStorePhoto(fileName, bytes) ?: return@launch
             val iso = atlas.findCountryIso(lon.toFloat(), lat.toFloat())
             val nearest = nearestPlaceName(lat, lon, placeIndex)
             val stopName = nearest

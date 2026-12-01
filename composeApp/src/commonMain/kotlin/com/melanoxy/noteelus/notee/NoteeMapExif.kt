@@ -51,13 +51,18 @@ internal fun isHeifContainer(bytes: ByteArray): Boolean {
 
 fun readMapPhotoExif(bytes: ByteArray): MapPhotoExif {
     if (bytes.size < 8) return MapPhotoExif()
-    return when {
+    val parsed = when {
         isJpeg(bytes) -> readJpegExif(bytes)
         isPng(bytes) -> readPngExif(bytes)
         isWebp(bytes) -> readWebpExif(bytes)
         isIsobmff(bytes) -> readHeifExif(bytes)
         hasTiffHeaderAt(bytes, 0, bytes.size) -> parseTiffExif(bytes, 0, bytes.size)
         else -> MapPhotoExif()
+    }
+    return if (!parsed.hasCoordinates || parsed.date == null) {
+        parsed.merge(readPlatformPhotoExif(bytes))
+    } else {
+        parsed
     }
 }
 
@@ -102,6 +107,9 @@ private fun readJpegExif(bytes: ByteArray): MapPhotoExif {
             }
         }
         pos += segLen
+    }
+    if (!result.hasCoordinates) {
+        result = result.merge(scanEmbeddedExifAndXmp(bytes))
     }
     return result
 }
@@ -242,7 +250,7 @@ private fun parseHeifMetaBox(bytes: ByteArray, start: Int, end: Int): MapPhotoEx
 
 private fun looksLikeMetaChildBox(bytes: ByteArray, offset: Int, end: Int): Boolean {
     val first = nextIsoBox(bytes, offset, end) ?: return false
-    return first.type in setOf("hdlr", "pitm", "iinf", "iloc", "idat", "iprp", "iref", "dinf")
+    return first.type in setOf("hdlr", "pitm", "iinf", "iloc", "idat", "iprp", "iref", "dinf", "free", "skip", "uuid")
 }
 
 private fun parseIinfBox(
@@ -393,6 +401,11 @@ private fun findExifTiffStartInHeifItem(payload: ByteArray): Int? {
     if (offsetAfter in 0..(payload.size - 12).toLong()) {
         val candidate = 4 + offsetAfter.toInt()
         if (hasTiffHeaderAt(payload, candidate, payload.size)) return candidate
+        if (matchesBytes(payload, candidate, payload.size, EXIF_PREFIX) &&
+            hasTiffHeaderAt(payload, candidate + EXIF_PREFIX.size, payload.size)
+        ) {
+            return candidate + EXIF_PREFIX.size
+        }
     }
     if (matchesBytes(payload, 0, payload.size, EXIF_PREFIX) &&
         hasTiffHeaderAt(payload, EXIF_PREFIX.size, payload.size)
@@ -418,6 +431,25 @@ private fun scanEmbeddedExifAndXmp(bytes: ByteArray): MapPhotoExif {
             continue
         }
         i++
+    }
+    // Fallback scan for bare TIFF headers ("II*\0" / "MM\0*") without an "Exif\0\0" prefix
+    var j = 0
+    val tiffLimit = (bytes.size - 16).coerceAtLeast(0)
+    while (j < tiffLimit) {
+        if (hasTiffHeaderAt(bytes, j, bytes.size)) {
+            val littleEndian = bytes[j] == 'I'.code.toByte()
+            val ifd0Rel = u32(bytes, j + 4, littleEndian)
+            if (ifd0Rel in 8..65536 && j + ifd0Rel + 2 <= bytes.size) {
+                val entryCount = u16(bytes, j + ifd0Rel, littleEndian)
+                if (entryCount in 1..256) {
+                    val candidate = parseTiffExif(bytes, j, bytes.size)
+                    if (candidate.hasCoordinates) {
+                        return result.merge(candidate)
+                    }
+                }
+            }
+        }
+        j++
     }
     // Fallback scan for <x:xmpmeta ... </x:xmpmeta>
     val xmpStartTag = "<x:xmpmeta".encodeToByteArray()
@@ -493,6 +525,7 @@ private fun parseTiffExif(bytes: ByteArray, tiffStart: Int, tiffEnd: Int): MapPh
     if (exifIfdOffset in tiffStart until tiffEnd) {
         readIfdEntries(bytes, exifIfdOffset, tiffStart, tiffEnd, littleEndian) { tag, type, count, valueOffset ->
             when (tag) {
+                0x8825 -> if (gpsIfdOffset < 0) gpsIfdOffset = tiffStart + readIfdPointer(bytes, type, valueOffset, littleEndian)
                 0x9003 -> dateOriginal = readAsciiTag(bytes, tiffStart, tiffEnd, type, count, valueOffset, littleEndian)
                 0x9004 -> if (dateOriginal == null) dateOriginal = readAsciiTag(bytes, tiffStart, tiffEnd, type, count, valueOffset, littleEndian)
             }
@@ -700,7 +733,7 @@ private fun parseXmpCoordinate(raw: String, ref: String?, negRef: Char, maxAbs: 
 }
 
 // EXIF timestamps use "YYYY:MM:DD HH:MM:SS", XMP uses "YYYY-MM-DD..." -> convert cleanly to "YYYY-MM-DD"
-private fun formatExifDate(raw: String?): String? {
+internal fun formatExifDate(raw: String?): String? {
     if (raw == null || raw.length < 10) return null
     val sep1 = raw[4]
     val sep2 = raw[7]
