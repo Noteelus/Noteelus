@@ -7,6 +7,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.format.LinkEdit
 import com.melanoxy.noteelus.notee.format.TextAndSelection
@@ -90,6 +91,8 @@ data class NoteeShownToolbar(
     // Unique identifier of this pane text field, and mapping from a note source range to its shown range
     val textKey: String = "",
     val shownRangeOf: (expected: NoteePaneBlock, minSource: Int, maxSource: Int) -> TextRange? = { _, _, _ -> null },
+    val shownCaretOf: (expected: NoteePaneBlock, sourceOffset: Int) -> Int? = { _, _ -> null },
+    val onCursorChange: (startSource: Int, endSource: Int) -> Unit = { _, _ -> },
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it
@@ -197,12 +200,20 @@ internal class NoteeShownTextEditor(
         burst = null
     }
 
-    // A new parse of the note. While a text is composed, nothing it shows changes
+    // A new parse of the note. While a text is composed, nothing it shows changes, though an
+    // unchanged block's shifted start offset is kept up to date.
     fun onRead(shown: AnnotatedString, block: NoteePaneBlock?, editing: NoteeShownEditing) {
         this.shown = shown
         this.block = block
         this.editing = editing
-        if (!isComposing) followTheNote()
+        if (isComposing) {
+            val written = expected
+            if (block != null && written != null && block.text == written.text) {
+                expected = block
+            }
+        } else {
+            followTheNote()
+        }
     }
 
     // A text the pane kept from one reading of the note to the next is not read again, and its lines
@@ -233,12 +244,14 @@ internal class NoteeShownTextEditor(
         }
     }
 
-    // Shows the note's text again, the caret where it was
+    // Shows the note's text again, preserving the caret around remote insertions/deletions
     private fun takeTheNote() {
         expected = block
         burst = null
-        val selection = committed.selection
-        committed = TextFieldValue(shown, TextRange(selection.start.coerceAtMost(shown.length), selection.end.coerceAtMost(shown.length)))
+        val oldText = committed.text
+        val mapped = mapRangeAcrossDiff(oldText, shown.text, committed.selection)
+        val nextSelection = snappedSelection(committed.selection, mapped)
+        committed = TextFieldValue(shown, nextSelection)
         value = committed
     }
 

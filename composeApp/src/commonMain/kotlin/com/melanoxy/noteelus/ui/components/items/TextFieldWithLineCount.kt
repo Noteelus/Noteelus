@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 
 import com.melanoxy.noteelus.ui.components.utils.NoSuggestions
@@ -185,6 +186,7 @@ fun TextFieldWithLineCount(
     // Optional modifier appended to the editor's vertical scrollbar (e.g. ScrollSync)
     scrollbarModifier: Modifier = Modifier,
     readOnly: Boolean = false,
+    remoteCursors: List<LanRemoteCursor> = emptyList(),
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -597,6 +599,29 @@ fun TextFieldWithLineCount(
                     }
                     val nameHighlight = remember { EditorNameHighlight() }
                     nameHighlight.update(textFieldValue, isFieldFocused, namesOf, scope)
+                    val remoteCursorLabelCache = remember(textMeasurer) { RemoteCursorLabelCache(textMeasurer) }
+                    val latestRemoteCursors by rememberUpdatedState(remoteCursors)
+                    fun drawnRemoteCursors(layout: TextLayoutResult): List<DrawnRemoteCursor> {
+                        val list = latestRemoteCursors
+                        if (list.isEmpty()) return emptyList()
+                        val maxLen = layout.layoutInput.text.length
+                        return list.map { cursor ->
+                            val shownStart = toShown(cursor.selectionStart, layout).coerceIn(0, maxLen)
+                            val shownEnd = toShown(cursor.selectionEnd, layout).coerceIn(0, maxLen)
+                            val selRange = if (shownStart != shownEnd) {
+                                TextRange(minOf(shownStart, shownEnd), maxOf(shownStart, shownEnd))
+                            } else {
+                                null
+                            }
+                            DrawnRemoteCursor(
+                                deviceId = cursor.deviceId,
+                                deviceName = cursor.deviceName,
+                                color = lanPeerColor(cursor.colorIndex),
+                                caretOffset = shownEnd,
+                                selectionRange = selRange,
+                            )
+                        }
+                    }
                     SideEffect { tableKeys.composed() }
                     NoSuggestions {
                     CompositionLocalProvider(LocalEditorTextMenus provides remember(tableHelp, mapHelp) { { tableHelp.contextMenuEntries() + mapHelp.contextMenuEntries() } }) {
@@ -646,6 +671,7 @@ fun TextFieldWithLineCount(
                                 )
                                 if (layout != null) {
                                     nameHighlight.draw(this, layout, shown, textFieldValue, isFieldFocused, linePadding.toPx(), noteeColors.text, noteeColors.isDark)
+                                    drawRemoteCursorSelections(layout, drawnRemoteCursors(layout), xOffset = linePadding.toPx())
                                 }
                             }
                             .onGloballyPositioned { fileDrop.field = it }
@@ -662,6 +688,9 @@ fun TextFieldWithLineCount(
                                         currentLine = currentLine,
                                         currentBackground = onBackgroundColor.copy(alpha = 0.02f).compositeOver(editorBackground),
                                     )
+                                }
+                                if (layout != null) {
+                                    drawRemoteCursorCarets(layout, drawnRemoteCursors(layout), remoteCursorLabelCache, xOffset = linePadding.toPx())
                                 }
                                 fileDrop.at?.let { at -> landingLine(fileDropColor, at.y, startX = linePadding.toPx()) }
                             }
@@ -740,7 +769,7 @@ fun TextFieldWithLineCount(
                                 val isNearBottom = currentLine >= result.lineCount - 3
                                 val isAnUnfold = unfoldOfLastLayout[0] !== unfolded
                                 unfoldOfLastLayout[0] = unfolded
-                                if (isNearBottom && !isAnUnfold && textFieldValue.selection.collapsed) {
+                                if (isFieldFocused && isNearBottom && !isAnUnfold && textFieldValue.selection.collapsed) {
                                     scope.launch {
                                         scrollState.animateScrollTo(scrollState.maxValue)
                                     }

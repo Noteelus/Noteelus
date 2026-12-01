@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -47,6 +48,8 @@ data class EditorUiState(
     val isReadOnlyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val onCopyReadOnlyToSpace: () -> Unit = {},
     val onSyncReadOnly: () -> Unit = {},
+    val onFieldValueChange: ((bufferId: Long, baseText: String, value: TextFieldValue) -> Unit)? = null,
+    val remoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = MutableStateFlow(emptyList()),
 )
 
 // Where files dropped go: a line boundary at offset, in this text of this note. Once their copies

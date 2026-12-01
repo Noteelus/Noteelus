@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.lan.LanRemoteCursor
+import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
@@ -235,6 +237,26 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val documentFileRepository : DocumentFileRepository by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
     private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
+    private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = combine(
+        noteEditorSession.editorStateFlow
+            .map { it.noteId }
+            .distinctUntilChanged()
+            .flatMapLatest { id ->
+                if (id == null) flowOf(null)
+                else noteRepository.getNoteById(id).map { it?.uuid }.distinctUntilChanged()
+            },
+        lanSpaceService?.remoteCursorsFlow ?: flowOf(emptyList()),
+    ) { openUuid, cursors ->
+        if (openUuid == null || cursors.isEmpty()) emptyList()
+        else cursors.filter { it.noteUuid == openUuid }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(),
+        initialValue = emptyList(),
+    )
 
     private val isOpenNoteReadOnlyStateFlow: StateFlow<Boolean> = combine(
         noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
@@ -682,6 +704,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         isReadOnlyStateFlow = isOpenNoteReadOnlyStateFlow,
         onCopyReadOnlyToSpace = ::copyOpenReadOnlyNoteToSpace,
         onSyncReadOnly = ::syncOpenReadOnlyNote,
+        onFieldValueChange = ::onEditorFieldValueChange,
+        remoteCursorsStateFlow = openNoteRemoteCursorsStateFlow,
         ).also { uiState ->
             noteEditorSession.searchBarEditorUiState = uiState.searchBarEditorUiState
             viewModelScope.launch {
@@ -1243,7 +1267,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
         noteEditorSession.clearPaneEdit()
         noteEditorSession.edit(bufferId, EditKind.EditorKeys) { editorTextFieldValue }
         followAMatchTheUserSelects(bufferId)
+    }
 
+    private fun onEditorFieldValueChange(
+        bufferId: Long,
+        baseText: String,
+        editorTextFieldValue: TextFieldValue,
+    ) {
+        if (isOpenNoteReadOnlyStateFlow.value) return
+        noteEditorSession.clearPaneEdit()
+        noteEditorSession.editFromEditorField(bufferId, baseText, editorTextFieldValue)
+        followAMatchTheUserSelects(bufferId)
     }
 
     // A match the user selects, with a double-click or a long press, is the one Replace takes and

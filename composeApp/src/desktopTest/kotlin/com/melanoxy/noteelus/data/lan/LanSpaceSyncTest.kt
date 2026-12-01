@@ -45,11 +45,13 @@ import kotlin.test.assertTrue
 class InMemoryLanNetwork {
     private val transports = linkedMapOf<String, FakeLanTransport>()
 
+    @Synchronized
     fun register(transport: FakeLanTransport) {
         transports[transport.localDeviceId] = transport
         broadcastPeers()
     }
 
+    @Synchronized
     fun broadcastPeers() {
         val now = System.currentTimeMillis()
         for ((id, target) in transports) {
@@ -70,6 +72,7 @@ class InMemoryLanNetwork {
         }
     }
 
+    @Synchronized
     fun connect(host: String, port: Int): Pair<LanConnection, LanConnection>? {
         val target = transports[host] ?: return null
         if (!target.isStarted || target.tcpPort != port) return null
@@ -389,6 +392,119 @@ class LanSpaceSyncTest {
             t1.stop()
             t2.stop()
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun realTimeRemoteCursorSyncSameLineMergeImePreservationAndLocalShift(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-a", "MacBook", 5021)
+        val bob = createNode(network, "dev-b", "Pixel", 5022)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-b" }
+        val aliceSpaceId = alice.service.createLanSpace("Live Cursor LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { s ->
+                s.space.id == bobSpaceId && s.tree.folders.isNotEmpty()
+            }
+        }
+
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val aliceNoteId = alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Shared",
+            content = "Alpha Bravo Charlie",
+            uuid = "note-cursor-1",
+        )
+        alice.repo.openNoteAcrossSpaces(aliceNoteId)
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces
+                .firstOrNull { it.space.id == bobSpaceId }?.tree?.allNotes()?.any { it.uuid == "note-cursor-1" } == true
+        }
+        val bobNote = bob.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == bobSpaceId }.tree.allNotes().first { it.uuid == "note-cursor-1" }
+        bob.repo.openNoteAcrossSpaces(bobNote.id)
+
+        // Alice selects "Bravo" (6..11) in the source editor -> Bob receives Alice's live cursor & selection
+        val aliceBuf = alice.repo.noteEditorSession.editorStateFlow.value.bufferId
+        alice.repo.noteEditorSession.edit(aliceBuf) {
+            it.copy(selection = TextRange(6, 11))
+        }
+        waitUntil {
+            bob.service.remoteCursorsFlow.value.any {
+                it.deviceId == "dev-a" && it.noteUuid == "note-cursor-1" && it.selectionStart == 6 && it.selectionEnd == 11
+            }
+        }
+
+        // Bob has an active IME composition on "Charlie" (12..19) and types nothing yet;
+        // Alice inserts "XYZ " at the very beginning (index 0) -> Bob's text merges cleanly,
+        // Bob's IME composition shifts to 16..23 without being wiped, and Alice's cursor shifts with her edit.
+        val bobBuf = bob.repo.noteEditorSession.editorStateFlow.value.bufferId
+        bob.repo.noteEditorSession.edit(bobBuf) {
+            it.copy(selection = TextRange(19), composition = TextRange(12, 19))
+        }
+        alice.repo.noteEditorSession.edit(aliceBuf) {
+            val updated = "XYZ Alpha Bravo Charlie"
+            it.copy(text = updated, selection = TextRange(4))
+        }
+
+        waitUntil {
+            bob.repo.noteEditorSession.editorStateFlow.value.textFieldValue.text == "XYZ Alpha Bravo Charlie"
+        }
+        val bobAfterAliceEdit = bob.repo.noteEditorSession.editorStateFlow.value.textFieldValue
+        assertEquals(TextRange(23), bobAfterAliceEdit.selection)
+        assertEquals(TextRange(16, 23), bobAfterAliceEdit.composition)
+        waitUntil {
+            bob.service.remoteCursorsFlow.value.any {
+                it.deviceId == "dev-a" && it.selectionStart == 4 && it.selectionEnd == 4
+            }
+        }
+
+        // Now Bob moves his cursor via the rendered pane (`updatePaneCursor`) and types at the end of the SAME line
+        // while Alice's cursor is at offset 4 -> Alice's view immediately shifts Bob's cursor or preserves hers!
+        bob.repo.noteEditorSession.updatePaneCursor(bobBuf, 23, 23)
+        waitUntil {
+            alice.service.remoteCursorsFlow.value.any {
+                it.deviceId == "dev-b" && it.selectionStart == 23 && it.selectionEnd == 23
+            }
+        }
+
+        // Local typing before remote echo shifts Bob's stored cursor for Alice when Alice types before Bob's caret
+        alice.repo.noteEditorSession.edit(aliceBuf) {
+            val updated = "12345 XYZ Alpha Bravo Charlie"
+            it.copy(text = updated, selection = TextRange(6))
+        }
+        waitUntil {
+            alice.service.remoteCursorsFlow.value.firstOrNull { it.deviceId == "dev-b" }?.selectionEnd == 29
+        }
+
+        // Alice opens a different note -> Alice's cursor disappears from note-cursor-1 on Bob
+        val otherNoteId = alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Other",
+            content = "Second",
+            uuid = "note-cursor-2",
+        )
+        alice.repo.openNoteAcrossSpaces(otherNoteId)
+        waitUntil {
+            bob.service.remoteCursorsFlow.value.none { it.deviceId == "dev-a" && it.noteUuid == "note-cursor-1" }
+        }
+
+        // Bob disconnects -> Bob's cursor disappears immediately on Alice
+        bob.service.stop()
+        waitUntil {
+            alice.service.remoteCursorsFlow.value.none { it.deviceId == "dev-b" }
         }
     }
 }

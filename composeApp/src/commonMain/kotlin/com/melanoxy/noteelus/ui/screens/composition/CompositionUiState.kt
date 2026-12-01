@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
@@ -96,6 +97,8 @@ data class CompositionUiState(
     val isReadOnlyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val onCopyReadOnlyToSpace: () -> Unit = {},
     val onSyncReadOnly: () -> Unit = {},
+    val remoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = MutableStateFlow(emptyList()),
+    val onPaneCursorChange: (bufferId: Long, startSource: Int, endSource: Int) -> Unit = { _, _, _ -> },
 )
 
 // An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet

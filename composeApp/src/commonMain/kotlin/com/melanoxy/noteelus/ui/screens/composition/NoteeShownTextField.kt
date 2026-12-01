@@ -22,6 +22,12 @@ import androidx.compose.ui.input.pointer.isShiftPressed as isPointerShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import com.melanoxy.noteelus.ui.components.items.DrawnRemoteCursor
+import com.melanoxy.noteelus.ui.components.items.LocalPaneRemoteCursors
+import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorCarets
+import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorSelections
+import com.melanoxy.noteelus.ui.components.items.lanPeerColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -228,6 +234,7 @@ internal fun NoteeShownTextField(
     // How this text takes the caret that ↑ or ↓ sends it, told to the pane each time it is placed
     val focusRequester = remember { FocusRequester() }
     val paneSelection = LocalPaneSelection.current
+    val paneRemoteCursors = LocalPaneRemoteCursors.current
     val textKey = editing.toolbar?.textKey.orEmpty()
     fun pointAtShown(shownOffset: Int): PaneSelectionPoint? {
         val tb = editor.editing.toolbar ?: return null
@@ -235,6 +242,45 @@ internal fun NoteeShownTextField(
         val clamped = shownOffset.coerceIn(0, editor.value.text.length)
         val source = tb.sourceOffsetOf(block, clamped) ?: return null
         return PaneSelectionPoint(sourceOffset = source, textKey = tb.textKey.ifEmpty { null }, shownOffset = clamped)
+    }
+    fun reportLocalCursor(selection: TextRange) {
+        val tb = editor.editing.toolbar ?: return
+        val block = editor.expectedBlock ?: return
+        val len = editor.value.text.length
+        val startSrc = tb.sourceOffsetOf(block, selection.start.coerceIn(0, len)) ?: return
+        val endSrc = tb.sourceOffsetOf(block, selection.end.coerceIn(0, len)) ?: startSrc
+        tb.onCursorChange(startSrc, endSrc)
+    }
+    val resolveRemoteCursors: () -> List<DrawnRemoteCursor> = remember(editor, paneRemoteCursors) {
+        {
+            val cursors = paneRemoteCursors?.cursors.orEmpty()
+            val tb = editor.editing.toolbar
+            val block = editor.expectedBlock
+            if (cursors.isEmpty() || tb == null || block == null) {
+                emptyList()
+            } else {
+                cursors.mapNotNull { cursor ->
+                    val caretOffset = tb.shownCaretOf(block, cursor.selectionEnd)
+                    val selRange = if (cursor.selectionStart != cursor.selectionEnd) {
+                        tb.shownRangeOf(
+                            block,
+                            minOf(cursor.selectionStart, cursor.selectionEnd),
+                            maxOf(cursor.selectionStart, cursor.selectionEnd),
+                        )
+                    } else {
+                        null
+                    }
+                    if (caretOffset == null && selRange == null) null
+                    else DrawnRemoteCursor(
+                        deviceId = cursor.deviceId,
+                        deviceName = cursor.deviceName,
+                        color = lanPeerColor(cursor.colorIndex),
+                        caretOffset = caretOffset,
+                        selectionRange = selRange,
+                    )
+                }
+            }
+        }
     }
     val textTarget = remember(editor, textKey) {
         PaneTextTarget(
@@ -268,6 +314,7 @@ internal fun NoteeShownTextField(
             paneSelection?.clear()
             editor.startAt(caret)
             pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+            reportLocalCursor(editor.value.selection)
             isEditing = true
             runCatching { focusRequester.requestFocus() }
             Unit
@@ -302,6 +349,7 @@ internal fun NoteeShownTextField(
                 }
                 editor.startAt(targetAt)
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+                reportLocalCursor(editor.value.selection)
                 isEditing = true
                 carets?.tapped(editor)
             }
@@ -329,6 +377,7 @@ internal fun NoteeShownTextField(
                 val targetAt = if (showsPlaceholder) rest.length else at
                 editor.startAt(targetAt)
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+                reportLocalCursor(editor.value.selection)
                 isEditing = true
                 carets?.tapped(editor)
             },
@@ -348,6 +397,8 @@ internal fun NoteeShownTextField(
                 { paneSelection.shownRangeFor(textKey, rest.length, editor.expectedBlock, editor.editing.toolbar) }
             },
             onTextLayout = { linkMenu.layout = it; laysOutRows?.laidOut(it) },
+            remoteCursors = if (paneRemoteCursors == null) null else resolveRemoteCursors,
+            remoteCursorLabelCache = paneRemoteCursors?.labelCache,
         )
         return
     }
@@ -481,7 +532,10 @@ internal fun NoteeShownTextField(
         value = editor.value,
         onValueChange = { changed ->
             editor.onValueChange(changed)
-            if (hadFocus) pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+            if (hadFocus) {
+                pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
+                reportLocalCursor(editor.value.selection)
+            }
         },
         modifier = modifier
             .fillMaxWidth()
@@ -492,6 +546,7 @@ internal fun NoteeShownTextField(
                     if (paneSelection != null && textKey.isNotEmpty()) {
                         paneSelection.setFocusedAnchorProvider(textKey) { pointAtShown(editor.value.selection.start) }
                     }
+                    reportLocalCursor(editor.value.selection)
                     editor.editing.onFocusChange(true, editor.expectedBlock)
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, true)
                     // What was typed before the focus came here, as just after Enter or a tap
@@ -542,7 +597,18 @@ internal fun NoteeShownTextField(
                 val shown = editor.value.annotatedString
                 val unknown = shown.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, shown.length)
                 if (unknown.isNotEmpty()) layout?.let { drawDotsUnder(it, unknown, dotsColor) }
-            },
+                layout?.let { drawRemoteCursorSelections(it, resolveRemoteCursors()) }
+            }
+            .then(
+                if (paneRemoteCursors == null) Modifier
+                else Modifier.drawWithContent {
+                    drawContent()
+                    val cursors = resolveRemoteCursors()
+                    if (cursors.isNotEmpty()) {
+                        drawRemoteCursorCarets(layout, cursors, paneRemoteCursors.labelCache)
+                    }
+                }
+            ),
         textStyle = fieldStyle,
         cursorBrush = SolidColor(Notee.colors.text),
         visualTransformation = NoteeShownTransformation,

@@ -92,6 +92,10 @@ import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.LocalIsDrawerOpen
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.ui.components.items.LocalPaneRemoteCursors
+import com.melanoxy.noteelus.ui.components.items.PaneRemoteCursors
+import com.melanoxy.noteelus.ui.components.items.RemoteCursorLabelCache
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -171,8 +175,22 @@ fun CompositionScreen(
     val scrollState = rememberKeptLazyListState("pane")
     // The large view of the note's pictures, gifs and videos: in the pane's composition, under the
     // lock, so that the app lock takes it out with the screens and it never comes back after it
+    val textMeasurer = rememberTextMeasurer()
+    val paneRemoteCursors = remember(textMeasurer) { PaneRemoteCursors(RemoteCursorLabelCache(textMeasurer)) }
+    LaunchedEffect(compositionUiState.remoteCursorsStateFlow) {
+        compositionUiState.remoteCursorsStateFlow.collect { cursors ->
+            paneRemoteCursors.cursors = cursors
+        }
+    }
+
     val largeViewer = remember { NoteeLargeViewer() }
     val paneSelection = remember { PaneNoteSelection() }
+    LaunchedEffect(paneSelection.active) {
+        val sel = paneSelection.active
+        if (sel != null && sel.singleBlockKey == null) {
+            compositionUiState.onPaneCursorChange(sel.bufferId, sel.anchor.sourceOffset, sel.end.sourceOffset)
+        }
+    }
     val clipboardManager = LocalClipboardManager.current
     // Closed at the lock of a container, before its key goes. Remembered rather than an effect, so
     // that the pane composes nothing more for it
@@ -608,6 +626,7 @@ fun CompositionScreen(
             LocalUriHandler provides uriHandler,
             LocalPaneCarets provides carets,
             LocalPaneSelection provides paneSelection,
+            LocalPaneRemoteCursors provides paneRemoteCursors,
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneMapPanels provides mapPanels,
