@@ -6,8 +6,6 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
@@ -39,7 +37,6 @@ actual fun TwoPaneLayout(
         firstContent = firstContent,
         secondContent = secondContent,
         actionBar = actionBar,
-        screenWidthDp = LocalConfiguration.current.screenWidthDp.dp,
         adaptToSoftKeyboard = true,
         barBackdrop = { drawerState, paneIndex -> BarBackdrop(drawerState, paneIndex) },
         beforeFilesIcon = {

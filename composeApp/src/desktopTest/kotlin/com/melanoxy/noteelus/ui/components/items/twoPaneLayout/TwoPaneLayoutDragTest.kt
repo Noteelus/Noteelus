@@ -42,7 +42,6 @@ class TwoPaneLayoutDragTest {
             isOnMinimalistVersionStateFlow = MutableStateFlow(false),
             isSecondScreenToFoldStateFlow = MutableStateFlow(false),
             onUnFoldSecondScreen = {},
-            onSwipeDetected = {},
             paneIndexStateFlow = MutableStateFlow(0),
         )
         val actionBarUiState = ActionBarUiState(

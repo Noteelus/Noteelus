@@ -21,7 +21,6 @@ data class TwoPaneLayoutUiState (
     val splitPositionStateFlow: StateFlow<Float>? = null,
     val onSplitPositionChange: (Float) -> Unit = {},
     // ---- MOBILE ----
-    val onSwipeDetected: () -> Unit,
     val paneIndexStateFlow: StateFlow<Int>,
     // ---- DESKTOP FOOTER ----
     val noteCountsStateFlow: StateFlow<NoteCounts> = MutableStateFlow(NoteCounts(0, 0, 0)),
