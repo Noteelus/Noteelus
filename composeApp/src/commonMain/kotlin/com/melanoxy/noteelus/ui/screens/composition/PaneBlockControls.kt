@@ -728,6 +728,7 @@ internal fun PaneBlockFrame(
                             if (!blocks.isTouch && event.type == PointerEventType.Enter) blocks.hovered = null
                         } else if (blocks.isTouch) {
                             if (event.type != PointerEventType.Press) continue
+                            if (event.changes.count { it.pressed } != 1) continue
                             if (blocks.selected == key) blocks.isPressOnTheSelected = true
                             val down = event.changes.firstOrNull { it.pressed } ?: continue
                             // A line or an item a long press holds moves with the finger after it, as
@@ -1175,8 +1176,10 @@ internal suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInput
     withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
         var staysDown = true
         while (staysDown) {
-            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-            staysDown = change != null && change.pressed &&
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id }
+            staysDown = event.changes.count { it.pressed } == 1 &&
+                change != null && change.pressed &&
                 (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
         }
         false

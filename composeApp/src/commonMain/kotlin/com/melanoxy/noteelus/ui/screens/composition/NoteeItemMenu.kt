@@ -446,7 +446,7 @@ private fun PaneMenuBox(
                             event.changes.forEach { it.consume() }
                         } else if (!opensOnLongPress) {
                             menus.suppressedDown = down.uptimeMillis
-                        } else if (staysDownAndStill(down)) {
+                        } else if (event.changes.count { it.pressed } == 1 && staysDownAndStill(down)) {
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)
                         }
                     }

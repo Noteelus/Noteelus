@@ -4,7 +4,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -37,9 +41,11 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -333,6 +339,99 @@ internal class NoteeMapCameraState(initialView: NoteeMapView? = null) {
             }
         }
     }
+
+    suspend fun stopAnimations() {
+        yaw.stop()
+        pitch.stop()
+        zoom3d.stop()
+        panX.stop()
+        panY.stop()
+        lon2d.stop()
+        lat2d.stop()
+        zoom2d.stop()
+    }
+
+    suspend fun pan3dBy(dx: Float, dy: Float, width: Float, height: Float) {
+        val w = width.coerceAtLeast(1f)
+        val h = height.coerceAtLeast(1f)
+        panX.snapTo((panX.value + dx / w).coerceIn(-0.85f, 0.85f))
+        panY.snapTo((panY.value + dy / h).coerceIn(-0.85f, 0.85f))
+    }
+
+    suspend fun rotate3dBy(dx: Float, dy: Float) {
+        val sens = 0.28f / zoom3d.value
+        yaw.snapTo(normDeg(yaw.value + dx * sens))
+        pitch.snapTo((pitch.value + dy * sens * 0.8f).coerceIn(-72f, 72f))
+    }
+
+    suspend fun pan2dBy(dx: Float, dy: Float, width: Float) {
+        val w = width.coerceAtLeast(1f)
+        val scale = (w / (2f * PI.toFloat())) * zoom2d.value
+        val dLon = dx / (scale * DEG.toFloat())
+        lon2d.snapTo(normDeg(lon2d.value - dLon))
+        val nextLat = invMercY(mercY(lat2d.value) + dy / scale).coerceIn(-68f, 68f)
+        lat2d.snapTo(nextLat)
+    }
+
+    suspend fun transformBy(
+        zoomChange: Float,
+        pan: Offset,
+        centroid: Offset,
+        width: Float,
+        height: Float,
+        is3d: Boolean,
+    ) {
+        val w = width.coerceAtLeast(1f)
+        val h = height.coerceAtLeast(1f)
+        val safeZoom = if (zoomChange.isFinite() && zoomChange > 0f) zoomChange else 1f
+        val safePanX = if (pan.x.isFinite()) pan.x else 0f
+        val safePanY = if (pan.y.isFinite()) pan.y else 0f
+        val hasCentroid = centroid != Offset.Unspecified && centroid.x.isFinite() && centroid.y.isFinite()
+
+        if (is3d) {
+            val oldZoom = zoom3d.value
+            val newZoom = (oldZoom * safeZoom).coerceIn(0.50f, 6.5f)
+            val effZoom = if (oldZoom > 0f) newZoom / oldZoom else 1f
+            val oldCx = w * (0.5f + panX.value)
+            val oldCy = h * (0.5f + panY.value)
+            val newCx: Float
+            val newCy: Float
+            if (hasCentroid) {
+                val prevCx = centroid.x - safePanX
+                val prevCy = centroid.y - safePanY
+                newCx = centroid.x + (oldCx - prevCx) * effZoom
+                newCy = centroid.y + (oldCy - prevCy) * effZoom
+            } else {
+                newCx = oldCx + safePanX
+                newCy = oldCy + safePanY
+            }
+            zoom3d.snapTo(newZoom)
+            panX.snapTo((newCx / w - 0.5f).coerceIn(-0.85f, 0.85f))
+            panY.snapTo((newCy / h - 0.5f).coerceIn(-0.85f, 0.85f))
+        } else {
+            val oldZoom = zoom2d.value
+            val newZoom = (oldZoom * safeZoom).coerceIn(1.0f, 14.0f)
+            val oldScale = (w / (2f * PI.toFloat())) * oldZoom
+            val newScale = (w / (2f * PI.toFloat())) * newZoom
+            val nextLon: Float
+            val nextLat: Float
+            if (hasCentroid) {
+                val prevX = centroid.x - safePanX
+                val prevY = centroid.y - safePanY
+                val focusLon = lon2d.value + (prevX - w * 0.5f) / (oldScale * DEG.toFloat())
+                val focusMercY = mercY(lat2d.value) - (prevY - h * 0.5f) / oldScale
+                nextLon = normDeg(focusLon - (centroid.x - w * 0.5f) / (newScale * DEG.toFloat()))
+                nextLat = invMercY(focusMercY + (centroid.y - h * 0.5f) / newScale).coerceIn(-68f, 68f)
+            } else {
+                val dLon = safePanX / (newScale * DEG.toFloat())
+                nextLon = normDeg(lon2d.value - dLon)
+                nextLat = invMercY(mercY(lat2d.value) + safePanY / newScale).coerceIn(-68f, 68f)
+            }
+            zoom2d.snapTo(newZoom)
+            lon2d.snapTo(nextLon)
+            lat2d.snapTo(nextLat)
+        }
+    }
 }
 
 @Composable
@@ -411,11 +510,10 @@ internal fun NoteeMapCanvas(
                                     val delta = first.position - prev
                                     middlePrev = first.position
                                     first.consume()
-                                    val w = size.width.toFloat().coerceAtLeast(1f)
-                                    val h = size.height.toFloat().coerceAtLeast(1f)
+                                    val w = size.width.toFloat()
+                                    val h = size.height.toFloat()
                                     scope.launch {
-                                        camera.panX.snapTo((camera.panX.value + delta.x / w).coerceIn(-0.85f, 0.85f))
-                                        camera.panY.snapTo((camera.panY.value + delta.y / h).coerceIn(-0.85f, 0.85f))
+                                        camera.pan3dBy(delta.x, delta.y, w, h)
                                     }
                                 }
                             }
@@ -483,51 +581,92 @@ internal fun NoteeMapCanvas(
                 }
             }
             .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = {
-                        scope.launch {
-                            camera.yaw.stop()
-                            camera.pitch.stop()
-                            camera.panX.stop()
-                            camera.panY.stop()
-                            camera.lon2d.stop()
-                            camera.lat2d.stop()
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = true)
+                    if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) {
+                        return@awaitEachGesture
+                    }
+                    var singleDragging = false
+                    var multiTouch = false
+                    var stoppedAnimations = false
+                    var didMutate = false
+                    var singleAccum = Offset.Zero
+                    val touchSlop = viewConfiguration.touchSlop
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressedChanges = event.changes.filter { it.pressed }
+                        if (pressedChanges.isEmpty()) {
+                            if (multiTouch || singleDragging) {
+                                event.changes.forEach { it.consume() }
+                            }
+                            break
                         }
-                    },
-                    onDrag = { change, drag ->
-                        change.consume()
-                        val doPan3d = latestIs3d && (latestPanMode3d || altDragActive)
-                        scope.launch {
-                            if (doPan3d) {
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                val h = size.height.toFloat().coerceAtLeast(1f)
-                                camera.panX.snapTo((camera.panX.value + drag.x / w).coerceIn(-0.85f, 0.85f))
-                                camera.panY.snapTo((camera.panY.value + drag.y / h).coerceIn(-0.85f, 0.85f))
-                            } else if (latestIs3d) {
-                                val sens = 0.28f / camera.zoom3d.value
-                                camera.yaw.snapTo(normDeg(camera.yaw.value + drag.x * sens))
-                                camera.pitch.snapTo((camera.pitch.value + drag.y * sens * 0.8f).coerceIn(-72f, 72f))
-                            } else {
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                val scale = (w / (2f * PI.toFloat())) * camera.zoom2d.value
-                                val dLon = drag.x / (scale * DEG.toFloat())
-                                camera.lon2d.snapTo(normDeg(camera.lon2d.value - dLon))
-                                val nextLat = invMercY(mercY(camera.lat2d.value) + drag.y / scale).coerceIn(-68f, 68f)
-                                camera.lat2d.snapTo(nextLat)
+
+                        if (pressedChanges.size >= 2) {
+                            multiTouch = true
+                            singleDragging = false
+                            if (!stoppedAnimations) {
+                                stoppedAnimations = true
+                                scope.launch { camera.stopAnimations() }
+                            }
+                            val zoomChange = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            if (zoomChange != 1f || pan != Offset.Zero) {
+                                didMutate = true
+                                val w = size.width.toFloat()
+                                val h = size.height.toFloat()
+                                val is3dNow = latestIs3d
+                                scope.launch {
+                                    camera.transformBy(zoomChange, pan, centroid, w, h, is3dNow)
+                                }
+                            }
+                            event.changes.forEach { it.consume() }
+                        } else if (multiTouch) {
+                            // Keep consuming until all fingers lift so staggered release never jerks rotation or 2D pan
+                            event.changes.forEach { it.consume() }
+                        } else {
+                            val change = pressedChanges.first()
+                            if (change.isConsumed) continue
+                            val drag = change.positionChange()
+                            if (!singleDragging) {
+                                singleAccum += drag
+                                if (singleAccum.getDistance() > touchSlop) {
+                                    singleDragging = true
+                                    if (!stoppedAnimations) {
+                                        stoppedAnimations = true
+                                        scope.launch { camera.stopAnimations() }
+                                    }
+                                }
+                            }
+                            if (singleDragging) {
+                                change.consume()
+                                if (drag != Offset.Zero) {
+                                    didMutate = true
+                                    val w = size.width.toFloat()
+                                    val h = size.height.toFloat()
+                                    val is3dNow = latestIs3d
+                                    val doPan3d = is3dNow && (latestPanMode3d || altDragActive)
+                                    scope.launch {
+                                        when {
+                                            doPan3d -> camera.pan3dBy(drag.x, drag.y, w, h)
+                                            is3dNow -> camera.rotate3dBy(drag.x, drag.y)
+                                            else -> camera.pan2dBy(drag.x, drag.y, w)
+                                        }
+                                    }
+                                }
                             }
                         }
-                    },
-                    onDragEnd = {
+                    }
+
+                    if (didMutate) {
+                        val is3dNow = latestIs3d
                         scope.launch {
-                            latestOnCommitView(camera.currentView(latestIs3d))
+                            latestOnCommitView(camera.currentView(is3dNow))
                         }
-                    },
-                    onDragCancel = {
-                        scope.launch {
-                            latestOnCommitView(camera.currentView(latestIs3d))
-                        }
-                    },
-                )
+                    }
+                }
             }
     }
 
