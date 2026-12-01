@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 30 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 1 December 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Commit and push when finished (owner rule, 18 November):** every completed task or batch must be committed on `main` and pushed to `origin/main` as soon as its checks pass — never leave finished changes uncommitted in the working tree.
@@ -11,6 +11,12 @@ Last updated: 30 November 2026. This file is the one place that says where the a
 
 ## Done
 
+- **Dedicated Keychain (« Conteneur Trousseau ») Password Manager (Option 1), merged on 1 December:**
+  - **Schema v14 & always-encrypted SQLite invariants (`isKeychain = true`):** explicit forward `MIGRATION_13_14` preserving all user data; `sealedKeychainInsert`/`sealedKeychainUpdate` SQLite triggers aborting any unencrypted keychain container; `ContainerVault` atomic prepare/commit/discard creation (password, OS biometric/system unlock, or both) and structural refusal of `removeEncryption*`, plain sync, plain export, and copy/move across the Keychain boundary (`PasteOutcome.KeychainBoundary`); synced end-to-end encrypted over Google Drive (`appProperties["noteelusKeychain"] = "1"`).
+  - **Domain engine & entry types (`data/keychain/`):** Logins (URLs, Android app packages, live RFC 6238/4226 2FA TOTP countdown, password history up to 20 versions), Payment Cards (virtual card badge, masked pan, expiry, CVV, PIN), Secure Notes/API keys, custom fields, CSPRNG password & FR/EN passphrase generator, strength & reuse/2FA security audit, domain/package URL matcher, and Bitwarden/Chrome/Edge/Firefox/KeePassXC/1Password CSV import/export.
+  - **Concealed clipboard & auto-clear:** macOS `NSPasteboard` transient/concealed markers, Windows `ExcludeClipboardContentFromMonitorProcessing`/`CanIncludeInClipboardHistory`/`CanUploadDataToCloudClipboard` flags, Android `ClipDescription.EXTRA_IS_SENSITIVE`, and automatic timer/lock wipe (`SecureClipboardController`).
+  - **Android Autofill & Desktop Quick-Fill / Auto-Type:** native `NoteelusAutofillService` + `AutofillAuthActivity` (FLAG_SECURE + biometric/vault unlock + web domain & Android package matching + save prompt); Desktop global hotkey (`Cmd+Shift+L` / `Ctrl+Shift+L`), floating spotlight Quick-Fill palette (`QuickFillPaletteContent`), and Unicode/layout-independent Keystroke Auto-Type (macOS Quartz CGEvent + Accessibility prompt, Windows `SendInput`, X11/xdotool fallback).
+  - **Verification & visual previews:** Unit, UI, vault, migration (v13→v14), SQLite trigger, Drive sync tests, EN/FR strings parity, `ActionBarActionTest`, `NoteeDatabaseUpgradeTest`, `CrashNetTest`, and Light/Dark UI previews (`docs/design/keychain/*.png`) generated cleanly; `:androidApp:assembleDebug` and `:androidApp:assembleRelease` built cleanly with R8. Version bump & release deferred until user validation of the Light/Dark previews.
 - **Toolchain:** Kotlin 2.4.21, Compose Multiplatform 1.12.2, Gradle 9.7.0; desktop, Android and iOS build.
 - **Notes and explorer:** folders, manual order, Nom | Date sort, favourites and their filter, search, Corbeille with restore and automatic emptying, undo and redo per note, find and replace.
 - **Note actions:** download a note or a folder, export everything as a zip, import `.md` and `.txt` and the encrypted containers of a zip (lot K6), share the text.
