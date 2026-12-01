@@ -2,6 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.82] - 2026-12-01
+
+Real-time LAN collaboration with live peer cursors and fluid keystroke-preserving sync, flexible combined biometrics + password lock, and mobile/photo refinements.
+
+### New & Improved
+- **Live LAN remote peer cursors & smooth real-time sync**: Display connected peers' colored vertical carets, name pills, and translucent selection highlights across both the Source Editor and Pretty View; merge concurrent edits at character level (`TCP_NODELAY`, throttled updates, and non-blocking saves) while preserving local caret, selection, IME composition, and focus.
+- **Combined biometrics and password lock**: Allow configuring biometrics and a password together without conflicting rules, and switch unlock method directly when decrypting.
+
+### Fixed
+- **Android photo GPS EXIF permission**: Request `ACCESS_MEDIA_LOCATION` and resolve the original MediaStore URI so imported photos retain GPS coordinates.
+- **Mobile navigation & video controls**: Prevent the software keyboard from opening when switching spaces in the drawer, allow toggling mobile video overlay controls off on quick tap, remove accidental horizontal swipe between editor and Pretty View, and fix escaped quotes in Compose string resources.
+
 ## [1.0.81] - 2026-12-01
 
 Passwordless biometric and system unlock across macOS, Windows, and Android, double-click inline note renaming in the tree, and multi-format photo GPS EXIF/XMP import.
