@@ -87,8 +87,6 @@ class ContainerCipher internal constructor(
     fun openKeyFile(keyFile: String, containerUuid: String, recoveryKey: RecoveryKey): KeyFileOpening =
         keyFiles.open(keyFile, containerUuid, recoveryKey)
 
-    fun randomPasswordChars(): CharArray = keyFiles.randomPasswordChars()
-
     fun verifyKey(keyFile: String, key: ContainerKey): KeyFileOpening = keyFiles.verifyKey(keyFile, key)
 
     fun keyFromBytes(containerUuid: String, bytes: ByteArray): ContainerKey =
