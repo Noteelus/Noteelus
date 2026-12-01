@@ -7,7 +7,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,17 +29,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -70,7 +64,6 @@ import com.melanoxy.noteelus.ui.theme.clearOfTheBottomEdge
 import com.melanoxy.noteelus.ui.theme.reachingTheBottomEdge
 import com.melanoxy.noteelus.ui.theme.slidingIntoTheNavigationStrip
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -87,7 +80,6 @@ internal fun MobileTwoPaneLayout(
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
-    screenWidthDp: Dp,
     adaptToSoftKeyboard: Boolean,
     barBackdrop: @Composable (DrawerState, Int) -> Unit = { _, _ -> },
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
@@ -163,10 +155,8 @@ internal fun MobileTwoPaneLayout(
                         SwitchPaneContent(
                             modifier = Modifier.fillMaxSize(),
                             index = index,
-                            screenWidthDp = screenWidthDp,
                             firstContent = firstContent,
                             secondContent = secondContent,
-                            onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected,
                         )
 
                         if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
@@ -311,47 +301,11 @@ internal fun ActionBarDrawerContent(
 internal fun SwitchPaneContent(
     modifier: Modifier,
     index: Int,
-    screenWidthDp: Dp,
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
-    onSwipeDetected: () -> Unit,
 ) {
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    val screenWidth = with(LocalDensity.current) { screenWidthDp.toPx() }
-
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .pointerInput(screenWidth) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        // If dragged more than 1/3 of the screen width, switch content
-                        if (abs(offsetX) > screenWidth / 3) {
-                            if (offsetX > 0 && index > 0) {
-                                // Swiping right, go back
-                                onSwipeDetected()
-                            } else if (offsetX < 0 && index == 0) {
-                                // Swiping left, go forward
-                                onSwipeDetected()
-                            }
-                        }
-                        // Reset offset
-                        offsetX = 0f
-                    },
-                    onDragCancel = {
-                        offsetX = 0f
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        // Only allow dragging in valid directions
-                        when {
-                            index == 0 && dragAmount > 0 -> return@detectHorizontalDragGestures // Can't swipe right on first page
-                            index == 1 && dragAmount < 0 -> return@detectHorizontalDragGestures // Can't swipe left on last page
-                            else -> offsetX += dragAmount
-                        }
-                    },
-                )
-            },
+        modifier = modifier.fillMaxSize(),
     ) {
         AnimatedContent(
             modifier = Modifier.fillMaxSize(),

@@ -422,7 +422,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         onUnFoldSecondScreen = { noteeManager.toggleIsSecondScreenToFold() },
         splitPositionStateFlow = noteeManager.splitPositionStateFlow,
         onSplitPositionChange = noteeManager::setSplitPosition,
-        onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow,
         noteCountsStateFlow = noteCountsStateFlow,

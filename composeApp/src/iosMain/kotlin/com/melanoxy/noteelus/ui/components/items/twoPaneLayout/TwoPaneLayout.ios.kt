@@ -6,7 +6,6 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
 import com.melanoxy.noteelus.ui.theme.BehindTheStatusBar
@@ -28,7 +27,6 @@ actual fun TwoPaneLayout(
         firstContent = firstContent,
         secondContent = secondContent,
         actionBar = actionBar,
-        screenWidthDp = LocalAppConfiguration.current.screenWidthInDp,
         adaptToSoftKeyboard = false,
         barBackdrop = { drawerState, paneIndex -> IosBarBackdrop(drawerState, paneIndex) },
     )
