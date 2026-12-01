@@ -1,25 +1,48 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
@@ -61,6 +84,10 @@ fun ExplorerBonsaiStyle(
     openNoteId: Long? = null,
     onHoverNewNote: ((ExplorerElement) -> Unit)? = null,
     onHoverMenu: ((Node<ExplorerElement>) -> Unit)? = null,
+    editingNoteId: Long? = null,
+    editingDraftState: MutableState<TextFieldValue>? = null,
+    onCommitInlineRename: ((noteId: Long, originalName: String, newName: String, allowEmptySnackbar: Boolean) -> Unit)? = null,
+    onCancelInlineRename: (() -> Unit)? = null,
 ): BonsaiStyle<ExplorerElement> {
     val colors = Notee.colors
     val favourite = stringResource(Res.string.a11y_node_favourite)
@@ -105,6 +132,10 @@ fun ExplorerBonsaiStyle(
     val toggleFilter = remember(colors.textMuted) { ColorFilter.tint(colors.textMuted) }
     val rowHoverBg = remember(colors.menuLit) { colors.menuLit.copy(alpha = colors.menuLit.alpha * 0.75f) }
 
+    val latestDraftState by rememberUpdatedState(editingDraftState)
+    val latestCommit by rememberUpdatedState(onCommitInlineRename)
+    val latestCancel by rememberUpdatedState(onCancelInlineRename)
+
     return remember(
         showDates,
         clipboard,
@@ -124,6 +155,7 @@ fun ExplorerBonsaiStyle(
         openNoteId,
         onHoverNewNote,
         onHoverMenu,
+        editingNoteId,
     ) {
         fun isVisuallyHighlighted(node: Node<ExplorerElement>): Boolean {
             val content = node.content as? NoteElement ?: return false
@@ -301,8 +333,93 @@ fun ExplorerBonsaiStyle(
                     )
                 }
             },
-        )
+        isNodeEditing = { node -> editingNoteId != null && (node.content as? NoteElement)?.id == editingNoteId },
+        nodeNameContent = if (editingNoteId != null) {
+            { node ->
+                val note = node.content as? NoteElement
+                val draftState = latestDraftState
+                if (note != null && draftState != null) {
+                    ExplorerInlineNoteNameField(
+                        noteId = note.id,
+                        originalName = node.name,
+                        draftState = draftState,
+                        textStyle = selectedNoteTextStyle.copy(color = colors.text),
+                        cardBg = colors.cardBg,
+                        accent = colors.accent,
+                        onCommit = { id, orig, updated, allowEmpty ->
+                            latestCommit?.invoke(id, orig, updated, allowEmpty)
+                        },
+                        onCancel = { latestCancel?.invoke() },
+                    )
+                }
+            }
+        } else null,
+    )
+}
+}
+
+@Composable
+private fun ExplorerInlineNoteNameField(
+    noteId: Long,
+    originalName: String,
+    draftState: MutableState<TextFieldValue>,
+    textStyle: TextStyle,
+    cardBg: Color,
+    accent: Color,
+    onCommit: ((noteId: Long, originalName: String, newName: String, allowEmptySnackbar: Boolean) -> Unit)?,
+    onCancel: (() -> Unit)?,
+) {
+    val focusRequester = remember(noteId) { FocusRequester() }
+    var hadFocus by remember(noteId) { mutableStateOf(false) }
+    var finished by remember(noteId) { mutableStateOf(false) }
+    LaunchedEffect(noteId) {
+        runCatching { focusRequester.requestFocus() }
+        withFrameNanos {}
+        if (!hadFocus) runCatching { focusRequester.requestFocus() }
     }
+    BasicTextField(
+        value = draftState.value,
+        onValueChange = { draftState.value = it },
+        singleLine = true,
+        textStyle = textStyle,
+        cursorBrush = SolidColor(accent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 6.dp)
+            .background(cardBg, RoundedCornerShape(4.dp))
+            .border(1.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.dp, vertical = 1.dp)
+            .focusRequester(focusRequester)
+            .semantics { testTag = "explorer_note_rename_field" }
+            .onFocusChanged { focusState ->
+                if (focusState.isFocused) {
+                    hadFocus = true
+                } else if (hadFocus && !finished) {
+                    finished = true
+                    onCommit?.invoke(noteId, originalName, draftState.value.text, false)
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.Enter, Key.NumPadEnter -> {
+                        if (!finished) {
+                            finished = true
+                            onCommit?.invoke(noteId, originalName, draftState.value.text, true)
+                        }
+                        true
+                    }
+                    Key.Escape -> {
+                        if (!finished) {
+                            finished = true
+                            onCancel?.invoke()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            },
+    )
 }
 
 private fun dateStyle(base: TextStyle): TextStyle = base

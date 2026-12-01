@@ -36,12 +36,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1150,6 +1155,13 @@ fun BonsaiContent(
     var shownMenu by remember { mutableStateOf<ExplorerRowMenu?>(null) }
     val showMenu: (ExplorerRowMenu) -> Unit = { openMenu = it; shownMenu = it }
 
+    // Inline note rename state (via double-click on a note row; keeps onDoubleClick = null for 0 ms single-click latency)
+    val editingNoteIdState = remember { mutableStateOf<Long?>(null) }
+    val editingDraftState = remember { mutableStateOf(TextFieldValue("")) }
+    val lastNoteClickState = remember { mutableStateOf<Pair<Long, TimeMark>?>(null) }
+    val viewConfiguration = LocalViewConfiguration.current
+    val doubleClickWindowMillis = viewConfiguration.doubleTapTimeoutMillis.coerceIn(300L, 500L)
+
     // A row dragged onto another or between two: a move as Couper and Coller make. A row of the
     // selection carries the whole selection
     drag.tree = tree
@@ -1160,9 +1172,40 @@ fun BonsaiContent(
     }
     val takeTheKeys = { runCatching { drag.focus.requestFocus() } }
 
+    fun commitInlineRename(noteId: Long, originalName: String, newName: String, allowEmptySnackbar: Boolean) {
+        editingNoteIdState.value = null
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) {
+            if (allowEmptySnackbar) onAction(ActionBarAction.RenameNoteDirectly(noteId, trimmed))
+        } else if (trimmed != originalName) {
+            onAction(ActionBarAction.RenameNoteDirectly(noteId, trimmed))
+        }
+    }
+
+    fun cancelInlineRename() {
+        editingNoteIdState.value = null
+        takeTheKeys()
+    }
+
+    fun commitActiveInlineEdit() {
+        val editingId = editingNoteIdState.value ?: return
+        val editingElement = tree.nodes.firstOrNull { (it.content as? NoteElement)?.id == editingId }?.content as? NoteElement
+        if (editingElement != null) {
+            commitInlineRename(editingElement.id, editingElement.name, editingDraftState.value.text, false)
+        } else {
+            editingNoteIdState.value = null
+        }
+    }
+
+    LaunchedEffect(isPicking, activeSpaceId) {
+        editingNoteIdState.value = null
+        lastNoteClickState.value = null
+    }
+
     // A row's menu: the selection's when the row is one of several selected, else the row's own,
     // the selection then back to that one row
     val openMenuOf = { node: Node<ExplorerElement>, offset: Offset?, byFinger: Boolean ->
+        commitActiveInlineEdit()
         val keys = currentSelection()
         val isSeveral = node.content.key in keys && keys.size > 1
         if (!isSeveral) {
@@ -1184,6 +1227,7 @@ fun BonsaiContent(
     // Cmd+click (Ctrl+click) takes the row or leaves it; Shift+click takes the rows from the last
     // one clicked. Neither opens the row, and the keys then go to the explorer
     val onModifiedPress by rememberUpdatedState { node: Node<ExplorerElement>, modifiers: PointerKeyboardModifiers ->
+        commitActiveInlineEdit()
         val key = node.content.key
         if (modifiers.isShiftPressed) {
             setSelection(rangeSelection(tree.nodes, anchor.value ?: highlightedKey(), key))
@@ -1202,6 +1246,10 @@ fun BonsaiContent(
                 onLongPressLifted = { onLongPressLifted(it) },
                 selection = selectionState,
                 onModifiedPress = { pressed, modifiers -> onModifiedPress(pressed, modifiers) },
+                isEditing = { node ->
+                    val editingId = editingNoteIdState.value
+                    editingId != null && (node.content as? NoteElement)?.id == editingId
+                },
             )
         }
     }
@@ -1212,6 +1260,7 @@ fun BonsaiContent(
     LaunchedEffect(drag.dragged != null) {
         if (drag.dragged != null) {
             openMenu = null
+            editingNoteIdState.value = null
             if (dragKeys == null || !dragKeys.hasKeys) takeTheKeys()
         }
     }
@@ -1220,9 +1269,12 @@ fun BonsaiContent(
     // With the keys in the explorer: Cmd+A takes the rows of the last one clicked's level, Esc goes
     // back to one row, Suppr or Backspace deletes after the usual question
     val onKey: (KeyEvent) -> Boolean = { event ->
-        val isDown = event.type == KeyEventType.KeyDown
-        val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed && !event.isShiftPressed
-        when {
+        if (editingNoteIdState.value != null) {
+            false
+        } else {
+            val isDown = event.type == KeyEventType.KeyDown
+            val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed && !event.isShiftPressed
+            when {
             event.key == Key.Escape && (currentSelection().isNotEmpty() || isPicking) -> {
                 if (isDown) onAction(ActionBarAction.SetExplorerPicking(false))
                 true
@@ -1255,6 +1307,7 @@ fun BonsaiContent(
             }
             else -> false
         }
+        }
     }
 
     val latestOpenMenuOf by rememberUpdatedState(openMenuOf)
@@ -1276,6 +1329,10 @@ fun BonsaiContent(
             openNoteId = openNoteId,
             onHoverNewNote = hoverNewNote,
             onHoverMenu = hoverMenu,
+            editingNoteId = editingNoteIdState.value,
+            editingDraftState = editingDraftState,
+            onCommitInlineRename = ::commitInlineRename,
+            onCancelInlineRename = ::cancelInlineRename,
         ),
         modifier = modifier.explorerDragList(drag, onKey),
         listState = listState,
@@ -1284,11 +1341,29 @@ fun BonsaiContent(
         // No double click: a click on a row acts at once instead of waiting 300 ms for a second one
         onDoubleClick = null,
         onClick = { node ->
+            commitActiveInlineEdit()
             if (isPicking) {
                 // The phone's selection mode: a tap takes the row or leaves it, and opens nothing
                 setSelection(toggledSelection(currentSelection(), node.content.key, null))
                 return@Bonsai
             }
+            val noteElement = node.content as? NoteElement
+            val nowClick = lastNoteClickState.value
+            if (!isTouch && noteElement != null && nowClick != null &&
+                nowClick.first == noteElement.id &&
+                nowClick.second.elapsedNow().inWholeMilliseconds <= doubleClickWindowMillis
+            ) {
+                lastNoteClickState.value = null
+                if (currentSelection().isNotEmpty()) setSelection(emptySet())
+                anchor.value = node.content.key
+                selectNode(node, false)
+                editingDraftState.value = TextFieldValue(node.name, TextRange(0, node.name.length))
+                editingNoteIdState.value = noteElement.id
+                return@Bonsai
+            }
+            lastNoteClickState.value = if (!isTouch && noteElement != null) {
+                noteElement.id to TimeSource.Monotonic.markNow()
+            } else null
             // A plain click goes back to one row
             if (currentSelection().isNotEmpty()) setSelection(emptySet())
             anchor.value = node.content.key

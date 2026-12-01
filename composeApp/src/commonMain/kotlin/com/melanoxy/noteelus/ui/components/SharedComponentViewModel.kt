@@ -1006,6 +1006,17 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.RenameNote -> withNoteHighlighted(actionBarAction.noteId) {
                 onActionClick(ActionBarAction.EditExplorerSelectedItem)
             }
+            is ActionBarAction.RenameNoteDirectly -> {
+                if (actionBarAction.noteId in readOnlyNoteIdsStateFlow.value) return
+                val trimmed = actionBarAction.newTitle.trim()
+                if (trimmed.isEmpty()) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
+                } else {
+                    viewModelScope.launch {
+                        noteRepository.renameNote(actionBarAction.noteId, trimmed)
+                    }
+                }
+            }
             is ActionBarAction.DeleteNote -> withNoteHighlighted(actionBarAction.noteId) {
                 onActionClick(ActionBarAction.DeleteExplorerSelectedItem)
             }
