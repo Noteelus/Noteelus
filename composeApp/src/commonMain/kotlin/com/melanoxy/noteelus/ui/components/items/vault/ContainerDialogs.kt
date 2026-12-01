@@ -315,16 +315,31 @@ class ContainerDialogs(
     // Step 1 using OS biometric/system unlock instead of a password
     suspend fun prepareWithSystem(container: ContainerEntity, reason: String, deleteBackups: Boolean): SystemAnswer {
         val asking = dialogFlow.value
-        return when (val preparation = inTheAppsScope { vault.prepareEncryptionWithSystem(container.id, reason) }) {
-            is SystemPreparation.Prepared -> {
-                applyPreparedEncryption(asking, container, preparation.encryption, deleteBackups)
-                SystemAnswer.Verified
-            }
-            is SystemPreparation.NotVerified -> preparation.answer
-            is SystemPreparation.Refused -> {
-                refuse(container, preparation.answer)
-                SystemAnswer.Unavailable
-            }
+        val preparation = inTheAppsScope { vault.prepareEncryptionWithSystem(container.id, reason) }
+        return applySystemPreparation(asking, container, preparation, deleteBackups)
+    }
+
+    // Step 1 using both a user password and OS biometric/system unlock
+    suspend fun prepareWithPasswordAndSystem(container: ContainerEntity, password: CharArray, reason: String, deleteBackups: Boolean): SystemAnswer {
+        val asking = dialogFlow.value
+        val preparation = inTheAppsScope { vault.prepareEncryptionWithPasswordAndSystem(container.id, password, reason) }
+        return applySystemPreparation(asking, container, preparation, deleteBackups)
+    }
+
+    private suspend fun applySystemPreparation(
+        asking: ContainerDialog?,
+        container: ContainerEntity,
+        preparation: SystemPreparation,
+        deleteBackups: Boolean,
+    ): SystemAnswer = when (preparation) {
+        is SystemPreparation.Prepared -> {
+            applyPreparedEncryption(asking, container, preparation.encryption, deleteBackups)
+            SystemAnswer.Verified
+        }
+        is SystemPreparation.NotVerified -> preparation.answer
+        is SystemPreparation.Refused -> {
+            refuse(container, preparation.answer)
+            SystemAnswer.Unavailable
         }
     }
 
@@ -381,6 +396,17 @@ class ContainerDialogs(
         exitScope: ExitScope?,
     ): Pair<SystemVaultAnswer, ExitPass?> =
         inTheAppsScope { vault.unlockWithRecoveryKeyAndSystem(container.id, recoveryKey, reason, toChange, atTheExit, exitScope) }
+
+    suspend fun unlockWithRecoveryKeyAndPasswordWithSystem(
+        container: ContainerEntity,
+        recoveryKey: RecoveryKey,
+        newPassword: CharArray,
+        reason: String,
+        toChange: Boolean,
+        atTheExit: Boolean,
+        exitScope: ExitScope?,
+    ): Pair<SystemVaultAnswer, ExitPass?> =
+        inTheAppsScope { vault.unlockWithRecoveryKeyAndPasswordWithSystem(container.id, recoveryKey, newPassword, reason, toChange, atTheExit, exitScope) }
 
     // Step 2's Continuer, once the box is ticked: the container is sealed with the key shown
     fun confirmEncryption(container: ContainerEntity) {

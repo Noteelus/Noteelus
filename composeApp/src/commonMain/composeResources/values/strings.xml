@@ -526,6 +526,7 @@
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Biometrics</string>
     <string name="lock_setup_system_text">Noteelus opens with %1$s once locked by the padlock, with no separate app password.</string>
+    <string name="lock_setup_password_optional_note">Leave empty to use only %1$s, or add a password as another method.</string>
     <string name="lock_settings_no_lock_system">None yet: the padlock sets %1$s or a password</string>
     <string name="lock_settings_method">Unlock method</string>
     <string name="lock_settings_system_only">%1$s (no app password)</string>
@@ -888,6 +889,8 @@
     <string name="container_system_disabled">%1$s disabled for “%2$s”.</string>
     <string name="container_system_remember">Unlock with %1$s on this device</string>
     <string name="container_system_use_password">Use a password</string>
+    <string name="container_system_other_method">Other method</string>
+    <string name="container_encrypt_password_optional_note">Leave empty to use only %1$s on this device, or add a password to also decrypt by password.</string>
     <string name="container_system_stale">The key stored on this device no longer matches this container. Use the password or recovery key.</string>
     <string name="container_system_no_password_hint">No password was set on this device: use the recovery key if needed.</string>
     <string name="recovery_new_system_text">Choose %1$s or a new password for “%2$s”.</string>

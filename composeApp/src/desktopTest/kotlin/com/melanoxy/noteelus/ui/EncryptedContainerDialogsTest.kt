@@ -207,7 +207,7 @@ class EncryptedContainerDialogsTest {
 
     // ---- THE TESTS ----
 
-    // Step 1 waits for two passwords that match and are 8 characters long; step 2 shows the key once,
+    // Step 1 accepts any non-empty matching password (no minimum length rule); step 2 shows the key once,
     // Continuer waiting for the box; Annuler there encrypts nothing and wipes the key it made
     @Test
     fun chiffrerWaitsForItsRulesAndAnnulerAtTheKeyEncryptsNothing() = runBlocking<Unit> {
@@ -219,8 +219,7 @@ class EncryptedContainerDialogsTest {
             val continuer = getString(Res.string.encrypt_continue)
             screen.typeInField(1, "court")
             screen.typeInField(0, "court")
-            app.settle()
-            assertFalse(screen.isEnabled(continuer), "5 characters are not enough")
+            app.waitUntil("short password is allowed", WAIT) { screen.isEnabled(continuer) }
             screen.clearField(1)
             screen.clearField(0)
             screen.typeInField(1, password)

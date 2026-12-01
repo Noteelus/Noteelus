@@ -38,6 +38,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_cant_unlock
 import noteelus.composeapp.generated.resources.lock_forgot
 import noteelus.composeapp.generated.resources.lock_remove_button
+import noteelus.composeapp.generated.resources.lock_set_password
 import noteelus.composeapp.generated.resources.lock_settings_add_password
 import noteelus.composeapp.generated.resources.lock_settings_remove
 import noteelus.composeapp.generated.resources.lock_system_name_windows_hello
@@ -45,6 +46,7 @@ import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.lock_system_reason_mac
 import noteelus.composeapp.generated.resources.lock_system_switch_phone
 import noteelus.composeapp.generated.resources.lock_system_switch_touch_id
+import noteelus.composeapp.generated.resources.lock_system_switch_windows_hello
 import noteelus.composeapp.generated.resources.lock_system_use_touch_id
 import noteelus.composeapp.generated.resources.lock_system_use_windows_hello
 import noteelus.composeapp.generated.resources.lock_title
@@ -266,9 +268,9 @@ class SystemUnlockScreenTest {
         scene().use { screen ->
             app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
             lock.onPadlock()
-            val helloName = getString(Res.string.lock_system_name_windows_hello)
+            val helloSwitch = getString(Res.string.lock_system_switch_windows_hello)
             val useHello = getString(Res.string.lock_system_use_windows_hello)
-            app.waitUntil("setup dialog shows Windows Hello", WAIT) { screen.shows(helloName) && screen.shows(useHello) }
+            app.waitUntil("setup dialog shows Windows Hello", WAIT) { screen.shows(helloSwitch) && screen.shows(useHello) }
 
             // Confirming verifies once and locks without a password
             system.answer = SystemAnswer.Verified
@@ -345,6 +347,36 @@ class SystemUnlockScreenTest {
             assertEquals(1, screen.textFields.size)
             screen.clickText(useTouchId)
             app.waitUntil("lock removed via biometrics", WAIT) { !lock.state.value.isEnabled }
+        }
+    }
+
+    @Test
+    fun setupDialogCanSetBothPasswordAndSystemUnlock() = runBlocking {
+        val system = FakeSystemUnlock(kind = SystemUnlockKind.TouchId, answer = SystemAnswer.Verified)
+        val lock = appWithLock(system)
+        scene().use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            lock.onPadlock()
+            val setBtn = getString(Res.string.lock_set_password)
+            val touchSwitch = getString(Res.string.lock_system_switch_touch_id)
+            app.waitUntil("setup dialog shows Touch ID option", WAIT) { screen.shows(touchSwitch) && screen.textFields.size >= 2 }
+
+            // Enter short matching password while biometric checkbox remains checked
+            val fields = screen.textFields.reversed()
+            screen.clickAt(fields[1].second.x, fields[1].second.y)
+            screen.typeText("12")
+            app.waitUntil("first field filled", WAIT) { screen.textFields.reversed()[1].first.length == 2 }
+            val fields2 = screen.textFields.reversed()
+            screen.clickAt(fields2[0].second.x, fields2[0].second.y)
+            screen.typeText("12")
+            app.waitUntil("second field filled", WAIT) { screen.textFields.reversed()[0].first.length == 2 }
+            app.waitUntil("confirm button switches to set password", WAIT) { screen.shows(setBtn) }
+            app.settle()
+
+            screen.clickText(setBtn)
+            app.waitUntil("locked with both password and biometrics", WAIT) { lock.state.value.isLocked }
+            assertTrue(lock.state.value.hasPassword)
+            assertTrue(lock.state.value.systemUnlock)
         }
     }
 }

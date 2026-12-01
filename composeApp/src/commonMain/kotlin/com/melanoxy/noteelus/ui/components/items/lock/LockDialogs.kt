@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.lock
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,10 +20,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,11 +45,11 @@ import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
 import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
+import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -64,7 +65,7 @@ import noteelus.composeapp.generated.resources.lock_passwords_differ
 import noteelus.composeapp.generated.resources.lock_set_password
 import noteelus.composeapp.generated.resources.lock_set_password_text
 import noteelus.composeapp.generated.resources.lock_set_password_title
-import noteelus.composeapp.generated.resources.lock_setup_system_text
+import noteelus.composeapp.generated.resources.lock_setup_password_optional_note
 import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.lock_system_or
 import noteelus.composeapp.generated.resources.lock_wait
@@ -104,47 +105,76 @@ fun SetPasswordDialog(appLock: AppLock) {
     val scope = rememberCoroutineScope()
     val methodName = stringResource(systemKind.methodName)
     val systemReason = stringResource(systemKind.reason)
-    var modeIndex by remember { mutableIntStateOf(0) }
+    var useSystem by remember { mutableStateOf(true) }
     var isVerifying by remember { mutableStateOf(false) }
     var systemError by remember { mutableStateOf<String?>(null) }
 
     val values = remember { mutableStateListOf("", "") }
+    DisposableEffect(Unit) { onDispose { for (index in values.indices) values[index] = "" } }
     var pwError by remember { mutableStateOf<String?>(null) }
     var isWorking by remember { mutableStateOf(false) }
     val differ = values[1].isNotEmpty() && values[1] != values[0]
+    val hasPasswordInput = values[0].isNotEmpty() || values[1].isNotEmpty()
 
-    fun canConfirmPassword(): Boolean {
-        val typed = values.toList()
-        return typed.all { it.isNotEmpty() } && typed[0] == typed[1] && !isWorking
-    }
-
-    fun confirmPassword() {
-        if (!canConfirmPassword()) return
-        val chosen = values[0]
-        isWorking = true
-        scope.launch {
-            val saved = appLock.setPassword(chosen, lockNow = state.locksOnceSet)
-            isWorking = false
-            if (!saved) {
-                pwError = getString(Res.string.lock_could_not_save)
-                values[0] = ""
-                values[1] = ""
-            }
+    fun canConfirm(): Boolean {
+        if (isVerifying || isWorking) return false
+        return if (hasPasswordInput) {
+            values[0].isNotEmpty() && values[0] == values[1]
+        } else {
+            useSystem
         }
     }
 
-    fun confirmSystem() {
-        if (isVerifying) return
-        isVerifying = true
+    fun confirm() {
+        if (!canConfirm()) return
         systemError = null
-        scope.launch {
-            val answer = try {
-                appLock.enableSystemLock(systemReason, lockNow = state.locksOnceSet)
-            } finally {
-                isVerifying = false
+        pwError = null
+        when {
+            useSystem && hasPasswordInput -> {
+                val chosen = values[0]
+                isVerifying = true
+                scope.launch {
+                    val answer = try {
+                        appLock.setPasswordAndSystemLock(chosen, systemReason, lockNow = state.locksOnceSet)
+                    } finally {
+                        isVerifying = false
+                    }
+                    if (answer == SystemAnswer.Verified) {
+                        values[0] = ""
+                        values[1] = ""
+                    } else {
+                        systemError = getString(Res.string.lock_system_not_verified)
+                    }
+                }
             }
-            if (answer != SystemAnswer.Verified) {
-                systemError = getString(Res.string.lock_system_not_verified)
+            useSystem -> {
+                isVerifying = true
+                scope.launch {
+                    val answer = try {
+                        appLock.enableSystemLock(systemReason, lockNow = state.locksOnceSet)
+                    } finally {
+                        isVerifying = false
+                    }
+                    if (answer != SystemAnswer.Verified) {
+                        systemError = getString(Res.string.lock_system_not_verified)
+                    }
+                }
+            }
+            else -> {
+                val chosen = values[0]
+                isWorking = true
+                scope.launch {
+                    val saved = appLock.setPassword(chosen, lockNow = state.locksOnceSet)
+                    isWorking = false
+                    if (saved) {
+                        values[0] = ""
+                        values[1] = ""
+                    } else {
+                        pwError = getString(Res.string.lock_could_not_save)
+                        values[0] = ""
+                        values[1] = ""
+                    }
+                }
             }
         }
     }
@@ -152,58 +182,56 @@ fun SetPasswordDialog(appLock: AppLock) {
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Lock,
         dialogTitleResourceId = Res.string.lock_set_password_title,
-        dialogTextResourceId = null,
+        dialogTextResourceId = Res.string.lock_set_password_text,
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = appLock::dismissPasswordRequest,
-        confirmTextResourceId = if (modeIndex == 0) systemKind.buttonLabel else Res.string.lock_set_password,
-        onConfirmation = { if (modeIndex == 0) confirmSystem() else confirmPassword() },
+        confirmTextResourceId = if (useSystem && !hasPasswordInput) systemKind.buttonLabel else Res.string.lock_set_password,
+        onConfirmation = ::confirm,
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
-        isConfirmEnabled = if (modeIndex == 0) !isVerifying else canConfirmPassword(),
+        isConfirmEnabled = canConfirm(),
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsSegmented(
-                    options = listOf(methodName, stringResource(Res.string.lock_password)),
-                    selectedIndex = modeIndex,
-                    onSelect = {
-                        modeIndex = it
-                        systemError = null
+                LockPasswordFieldsContent(
+                    labels = listOf(Res.string.lock_password, Res.string.lock_confirm_password),
+                    values = values,
+                    error = pwError ?: systemError,
+                    differ = differ,
+                    footnote = null,
+                    onClearError = {
                         pwError = null
+                        systemError = null
                     },
+                    onConfirm = ::confirm,
                 )
-                if (modeIndex == 0) {
-                    Text(
-                        text = stringResource(Res.string.lock_setup_system_text, methodName),
-                        style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    RoundedCornerCheckbox(
+                        label = stringResource(systemKind.switchLabel),
+                        isChecked = useSystem,
+                        size = 18f,
+                        checkedColor = Notee.colors.accent,
+                        backgroundColor = Notee.colors.dialogBg,
+                        onValueChange = {
+                            useSystem = it
+                            systemError = null
+                        },
                     )
-                    if (systemError != null) {
-                        Text(
-                            text = systemError!!,
-                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                }
+                if (useSystem) {
                     Text(
-                        text = footnote,
+                        text = stringResource(Res.string.lock_setup_password_optional_note, methodName),
                         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
                         textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                } else {
-                    LockPasswordFieldsContent(
-                        labels = listOf(Res.string.lock_password, Res.string.lock_confirm_password),
-                        values = values,
-                        error = pwError,
-                        differ = differ,
-                        footnote = footnote,
-                        onClearError = { pwError = null },
-                        onConfirm = ::confirmPassword,
-                    )
                 }
+                Text(
+                    text = footnote,
+                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
     )

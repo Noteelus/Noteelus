@@ -227,4 +227,71 @@ class ContainerVaultBiometricTest {
         assertFalse(vault.hasSystemUnlock(uuid))
         assertEquals("Texte clair", database.sealedDao().note(noteId)?.content)
     }
+
+    @Test
+    fun encryptWithBothPasswordAndSystemUnlockAllowsEitherToUnlockAndDecrypt() = runBlocking<Unit> {
+        val containerId = repository.createContainer("Double")
+        val noteId = repository.createNote(NotePlace.Container(containerId), "Titre", "Note mixte", kotlin.uuid.Uuid.random().toString(), false)
+        system.answer = SystemAnswer.Verified
+        val prepared = assertIs<SystemPreparation.Prepared>(
+            vault.prepareEncryptionWithPasswordAndSystem(containerId, "123".toCharArray(), "confirm")
+        ).encryption
+        assertIs<Encryption.Encrypted>(vault.encrypt(prepared)).recoveryKey.wipe()
+        val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
+
+        assertTrue(vault.hasSystemUnlock(uuid))
+        assertFalse(vault.isSystemOnly(uuid))
+        assertTrue(vault.lock(containerId))
+        assertFalse(vault.isOpen(uuid))
+
+        // Unlock with biometrics
+        assertEquals(SystemVaultAnswer.Done, vault.unlockWithSystem(containerId, "unlock"))
+        assertTrue(vault.isOpen(uuid))
+        assertTrue(vault.lock(containerId))
+
+        // Unlock with the short password
+        assertEquals(VaultAnswer.Done, vault.unlock(containerId, "123".toCharArray()))
+        assertTrue(vault.isOpen(uuid))
+        assertEquals("Note mixte", vault.fullOf(listOf(checkNotNull(database.sealedDao().note(noteId)))).single().content)
+
+        // Remove encryption with the short password
+        assertTrue(vault.lock(containerId))
+        assertEquals(VaultAnswer.Done, vault.removeEncryption(containerId, "123".toCharArray()))
+        assertFalse(checkNotNull(database.sealedDao().container(containerId)).isEncrypted)
+        assertFalse(vault.hasSystemUnlock(uuid))
+
+        // Second container: remove encryption with biometrics
+        val secondId = repository.createContainer("Double2")
+        repository.createNote(NotePlace.Container(secondId), "Titre2", "Bio", kotlin.uuid.Uuid.random().toString(), false)
+        val prep2 = assertIs<SystemPreparation.Prepared>(
+            vault.prepareEncryptionWithPasswordAndSystem(secondId, "a".toCharArray(), "confirm")
+        ).encryption
+        assertIs<Encryption.Encrypted>(vault.encrypt(prep2)).recoveryKey.wipe()
+        assertTrue(vault.lock(secondId))
+        assertEquals(SystemVaultAnswer.Done, vault.removeEncryptionWithSystem(secondId, "confirm"))
+        assertFalse(checkNotNull(database.sealedDao().container(secondId)).isEncrypted)
+    }
+
+    @Test
+    fun recoveryKeyCanSetBothPasswordAndSystemUnlock() = runBlocking<Unit> {
+        val containerId = repository.createContainer("SecoursMixte")
+        repository.createNote(NotePlace.Container(containerId), "Note", "Texte", kotlin.uuid.Uuid.random().toString(), false)
+        val encrypted = assertIs<Encryption.Encrypted>(vault.encrypt(containerId, "ancien".toCharArray()))
+        val recovery = encrypted.recoveryKey
+        val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
+
+        assertTrue(vault.lock(containerId))
+        val (answer, _) = vault.unlockWithRecoveryKeyAndPasswordWithSystem(containerId, recovery, "ok".toCharArray(), "confirm")
+        recovery.wipe()
+        assertEquals(SystemVaultAnswer.Done, answer)
+        assertTrue(vault.isOpen(uuid))
+        assertTrue(vault.hasSystemUnlock(uuid))
+        assertFalse(vault.isSystemOnly(uuid))
+
+        assertTrue(vault.lock(containerId))
+        assertEquals(SystemVaultAnswer.Done, vault.unlockWithSystem(containerId, "unlock"))
+        assertTrue(vault.lock(containerId))
+        assertEquals(VaultAnswer.Done, vault.unlock(containerId, "ok".toCharArray()))
+        assertTrue(vault.isOpen(uuid))
+    }
 }
