@@ -253,6 +253,24 @@ internal class NoteePictureControls(val isTouch: Boolean) {
 
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
+
+    // Toggles tap-shown controls for a video on touch devices
+    fun toggleTap(index: Int) {
+        if (isBusy) return
+        val currentBlocks = blocks
+        val isTapShown = isTapped && (currentBlocks == null || currentBlocks.selected == itemKey)
+        val isCurrentlyShown = (isTapShown || isHovered || isPillHovered) && pointed == index
+        if (isCurrentlyShown) {
+            isTapped = false
+            isHovered = false
+            isPillHovered = false
+            if (currentBlocks != null && currentBlocks.selected == itemKey) currentBlocks.selected = null
+        } else {
+            isTapped = true
+            pointed = index
+            currentBlocks?.selected = itemKey
+        }
+    }
 }
 
 // The controls of an attachment, or null where it has none: in an export, in a read-only note, or
@@ -366,6 +384,7 @@ internal fun Modifier.noteePicturePointed(controls: NoteePictureControls?, index
                     if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) controls.pointed = index
                     continue
                 }
+                if (controls.uiState?.kind == NoteeAttachmentKind.Video) continue
                 if (event.type != PointerEventType.Press) continue
                 var isTap = true
                 while (true) {
@@ -489,6 +508,15 @@ internal fun noteePaneIsTouch(): Boolean = LocalPaneIsTouch.current ?: LocalPane
 internal class NoteeTapShown {
     var taps by mutableIntStateOf(0)
     var isShown by mutableStateOf(false)
+
+    fun toggle() {
+        if (isShown) {
+            isShown = false
+            taps = 0
+        } else {
+            taps++
+        }
+    }
 }
 
 @Composable
@@ -609,8 +637,10 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
             .pointerInput(controls) {
                 awaitPointerEventScope {
                     while (true) {
-                        when (awaitPointerEvent(PointerEventPass.Initial).type) {
-                            PointerEventType.Enter, PointerEventType.Move -> controls.isPillHovered = true
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val isMouse = event.changes.firstOrNull()?.type != PointerType.Touch
+                        when (event.type) {
+                            PointerEventType.Enter, PointerEventType.Move -> if (isMouse) controls.isPillHovered = true
                             PointerEventType.Exit -> controls.isPillHovered = false
                             // A finger on the pill, out of its block's bounds, keeps the block selected
                             PointerEventType.Press -> controls.blocks?.isPressOnTheSelected = true

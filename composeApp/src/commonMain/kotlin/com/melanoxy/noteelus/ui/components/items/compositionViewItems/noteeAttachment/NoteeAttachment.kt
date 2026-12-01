@@ -139,7 +139,11 @@ fun NoteeAttachment(
                                 file = file,
                                 uiState = uiState,
                                 onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
-                                onShowOpenButton = tap?.let { t -> { t.taps++ } },
+                                onTouchTap = when {
+                                    shown != null -> { { shown.toggleTap(index) } }
+                                    tap != null -> { { tap.toggle() } }
+                                    else -> null
+                                },
                                 onOpenLargeForScreenReaders = open,
                                 onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
                             ) {

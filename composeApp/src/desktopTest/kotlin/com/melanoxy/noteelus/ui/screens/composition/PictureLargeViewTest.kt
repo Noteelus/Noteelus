@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -607,6 +608,95 @@ class PictureLargeViewTest {
         assertFalse(screen.isLarge(), "the mark plays in place")
         screen.tapOn(assertNotNull(screen.boundsOf(described(OPEN))))
         screen.waitLarge("the button opens it large")
+    }
+
+    private suspend fun TestScene.waitHidden(what: String, vararg values: String) {
+        try {
+            app.waitUntil("$what hides") { clockMillis += 100; renderFrame(); values.none { boundsOf(described(it)) != null } }
+        } catch (e: AssertionError) {
+            throw AssertionError("$what: still showing ${values.filter { boundsOf(described(it)) != null }}", e)
+        }
+    }
+
+    @Test
+    fun onAPhoneAQuickTapOnAVideoTogglesItsOverlayControlsOffAndOn() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![film](v.mp4)\n\nAprès")
+        assertNull(screen.boundsOf(described(OPTIONS)), "controls hidden at rest")
+        assertNull(screen.boundsOf(described(OPEN)), "open button hidden at rest")
+
+        // First quick tap shows all overlay controls
+        val pictureSpot = Offset(60f, 60f)
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitShown("video overlay controls", OPTIONS, OPEN, GRIP)
+        app.waitUntil("size pill shows") { screen.renderFrame(); screen.boundsOf(text(MEDIUM)) != null }
+
+        // Second quick tap hides all overlay controls
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitHidden("video overlay controls", OPTIONS, OPEN, GRIP)
+        assertNull(screen.boundsOf(text(MEDIUM)), "size pill hidden after second tap")
+
+        // Third quick tap shows them again
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitShown("video overlay controls", OPTIONS, OPEN, GRIP)
+
+        // Tapping outside hides them, then a tap on the video shows them and the next hides them
+        val after = screen.texts.first { it.first == "Après" }.second
+        screen.tapOn(after)
+        screen.waitHidden("video overlay controls after tap outside", OPTIONS, OPEN, GRIP)
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitShown("video overlay controls after tap outside", OPTIONS, OPEN, GRIP)
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitHidden("video overlay controls after toggle", OPTIONS, OPEN, GRIP)
+    }
+
+    @Test
+    fun onAPhoneCenterPlayMarkDoesNotShowOverlaysAndQuickTapTogglesThemWhilePlaying() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![film](v.mp4)")
+        val mark = assertNotNull(
+            screen.boundsOf { SemanticsActions.OnClick in it.config && abs(it.boundsInRoot.width - 52f) < 2f },
+            "center play mark",
+        )
+        // Tapping center play mark while overlays are hidden plays without showing overlays
+        screen.tapOn(mark)
+        app.waitUntil("the mark plays the video") { app.videoPlayer.loaded.any { it.isPlaying } }
+        repeat(5) { screen.clockMillis += 100; screen.renderFrame() }
+        assertNull(screen.boundsOf(described(OPTIONS)), "center play mark does not show options")
+        assertNull(screen.boundsOf(described(OPEN)), "center play mark does not show open button")
+        assertNull(screen.boundsOf(described(GRIP)), "center play mark does not show grip")
+        assertNull(screen.boundsOf(text(MEDIUM)), "center play mark does not show size pill")
+
+        // Quick tap on playing video shows overlays without stopping playback
+        val pictureSpot = Offset(60f, 60f)
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitShown("video overlay controls while playing", OPTIONS, OPEN, GRIP)
+        assertTrue(app.videoPlayer.loaded.any { it.isPlaying }, "video keeps playing when showing controls")
+
+        // Second quick tap hides overlays without stopping playback
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitHidden("video overlay controls while playing", OPTIONS, OPEN, GRIP)
+        assertNull(screen.boundsOf(text(MEDIUM)), "size pill hidden while playing")
+        assertTrue(app.videoPlayer.loaded.any { it.isPlaying }, "video keeps playing when hiding controls")
+    }
+
+    @Test
+    fun onAPhoneAReadOnlyVideoTogglesOpenButtonImmediatelyOnSecondQuickTap() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("::notee{v=2}\n\n![film](v.mp4)")
+        assertNull(screen.boundsOf(described(OPEN)), "open button hidden at rest")
+        val mark = assertNotNull(
+            screen.boundsOf { SemanticsActions.OnClick in it.config && abs(it.boundsInRoot.width - 52f) < 2f },
+            "center play mark",
+        )
+        val pictureSpot = Offset(60f, mark.center.y)
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitShown("read-only open button", OPEN)
+
+        // Second quick tap hides Agrandir right away without waiting 3s
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        repeat(5) { screen.clockMillis += 100; screen.renderFrame() }
+        assertNull(screen.boundsOf(described(OPEN)), "open button hides immediately on second quick tap")
     }
 
     // ---- THE LOCK OF A CONTAINER ----

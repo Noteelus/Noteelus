@@ -87,19 +87,21 @@ internal fun Modifier.noteeLongPress(
     key: Any?,
     onLongPress: ((Offset) -> Unit)?,
     onTap: ((Offset) -> Unit)? = null,
+    onTouchTap: ((Offset) -> Unit)? = null,
     shows: () -> Boolean = { true },
-): Modifier = if (onLongPress == null && onTap == null) this else this then NoteeHoldElement(key, onLongPress, onTap, shows)
+): Modifier = if (onLongPress == null && onTap == null && onTouchTap == null) this else this then NoteeHoldElement(key, onLongPress, onTap, onTouchTap, shows)
 
 private class NoteeHoldElement(
     val key: Any?,
     val onLongPress: ((Offset) -> Unit)?,
     val onTap: ((Offset) -> Unit)?,
+    val onTouchTap: ((Offset) -> Unit)?,
     val shows: () -> Boolean,
 ) : ModifierNodeElement<NoteeHoldNode>() {
-    override fun create() = NoteeHoldNode(key, onLongPress, onTap, shows)
-    override fun update(node: NoteeHoldNode) = node.update(key, onLongPress, onTap, shows)
+    override fun create() = NoteeHoldNode(key, onLongPress, onTap, onTouchTap, shows)
+    override fun update(node: NoteeHoldNode) = node.update(key, onLongPress, onTap, onTouchTap, shows)
     override fun equals(other: Any?) =
-        other is NoteeHoldElement && key == other.key && onLongPress === other.onLongPress && onTap === other.onTap && shows === other.shows
+        other is NoteeHoldElement && key == other.key && onLongPress === other.onLongPress && onTap === other.onTap && onTouchTap === other.onTouchTap && shows === other.shows
     override fun hashCode() = key.hashCode()
 }
 
@@ -107,6 +109,7 @@ private class NoteeHoldNode(
     private var key: Any?,
     private var onLongPress: ((Offset) -> Unit)?,
     private var onTap: ((Offset) -> Unit)?,
+    private var onTouchTap: ((Offset) -> Unit)?,
     private var shows: () -> Boolean,
 ) : DelegatingNode(), DrawModifierNode, CompositionLocalConsumerModifierNode {
 
@@ -159,18 +162,22 @@ private class NoteeHoldNode(
                     }
                     else -> {
                         stopCue()
-                        if (release.durationMillis < hold) onTap?.invoke(release.up.position)
+                        if (release.durationMillis < hold) {
+                            onTap?.invoke(release.up.position)
+                            if (byFinger) onTouchTap?.invoke(release.up.position)
+                        }
                     }
                 }
             }
         }
     })
 
-    fun update(key: Any?, onLongPress: ((Offset) -> Unit)?, onTap: ((Offset) -> Unit)?, shows: () -> Boolean) {
+    fun update(key: Any?, onLongPress: ((Offset) -> Unit)?, onTap: ((Offset) -> Unit)?, onTouchTap: ((Offset) -> Unit)?, shows: () -> Boolean) {
         val isAnother = key != this.key
         this.key = key
         this.onLongPress = onLongPress
         this.onTap = onTap
+        this.onTouchTap = onTouchTap
         this.shows = shows
         if (isAnother) {
             stopCue()
