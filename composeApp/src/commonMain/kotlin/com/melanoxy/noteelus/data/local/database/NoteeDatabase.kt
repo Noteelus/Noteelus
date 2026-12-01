@@ -61,7 +61,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 11: Spaces above containers + multi-account Drive sync scoping, migrated forward from v10 via MIGRATION_10_11.
     // 12: Public Drive share manifests + read-only « Partagés avec moi » sync tables, migrated via MIGRATION_11_12.
     // 13: Collaborative read/write Drive mirror columns & 3-way auto-merge baseline, migrated via MIGRATION_12_13.
-    version = 13,
+    // 14: Dedicated Keychain containers (`container.isKeychain`), migrated via MIGRATION_13_14.
+    version = 14,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

@@ -470,8 +470,11 @@ class NoteRepositoryImp(
     // One row that crosses the border goes through it, its questions asked by the explorer before
     private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>): PasteOutcome? {
         val border = border ?: return null
-        if (border.crossingOf(paste) == BorderCrossing.None) return null
-        return pasteAcross(paste, copySuffix, exits)
+        return when (val crossing = border.crossingOf(paste)) {
+            BorderCrossing.None -> null
+            is BorderCrossing.Refused -> crossing.outcome
+            else -> pasteAcross(paste, copySuffix, exits)
+        }
     }
 
     override suspend fun pasteNote(
@@ -480,9 +483,12 @@ class NoteRepositoryImp(
         acrossOrNull(RowsPaste(listOf(PastedRow.Note(noteId)), isCut, target, null, beside), copySuffix, exits)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
-            val from = vault?.containerOfNote(noteId)?.uuid
-            val to = vault?.containerOf(target)?.uuid
+            val fromContainer = vault?.containerOfNote(noteId)
+            val toContainer = vault?.containerOf(target)
+            val from = fromContainer?.uuid
+            val to = toContainer?.uuid
             when {
+                (fromContainer?.isKeychain == true) != (toContainer?.isKeychain == true) -> PasteOutcome.KeychainBoundary
                 !sameSideOf(from, to) -> PasteOutcome.Encrypted
                 isCut -> explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now(), beside).also {
                     if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, target)
@@ -500,9 +506,12 @@ class NoteRepositoryImp(
         acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside), copySuffix, exits)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
-            val from = vault?.containerOfFolder(folderId)?.uuid
-            val to = containerId?.let { vault?.containerOf(NotePlace.Container(it))?.uuid }
+            val fromContainer = vault?.containerOfFolder(folderId)
+            val toContainer = containerId?.let { vault?.containerOf(NotePlace.Container(it)) }
+            val from = fromContainer?.uuid
+            val to = toContainer?.uuid
             when {
+                (fromContainer?.isKeychain == true) != (toContainer?.isKeychain == true) -> PasteOutcome.KeychainBoundary
                 !sameSideOf(from, to) -> PasteOutcome.Encrypted
                 isCut -> explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now(), beside)
                 from != null -> checkNotNull(vault).copyFolder(folderId, checkNotNull(containerId), copySuffix, Clock.System.now())

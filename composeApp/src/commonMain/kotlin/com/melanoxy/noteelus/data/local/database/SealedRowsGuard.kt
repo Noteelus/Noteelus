@@ -29,12 +29,15 @@ private const val FOLDER_RULE =
 
 // The message holds no text of the row
 private const val REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a row of an encrypted container written in clear')"
+private const val KEYCHAIN_REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a keychain container must be encrypted')"
 
 internal val SEALED_ROW_TRIGGERS = listOf(
     "CREATE TRIGGER IF NOT EXISTS sealedNoteInsert BEFORE INSERT ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedNoteUpdate BEFORE UPDATE ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedFolderInsert BEFORE INSERT ON folder WHEN $FOLDER_RULE BEGIN $REFUSAL; END",
     "CREATE TRIGGER IF NOT EXISTS sealedFolderUpdate BEFORE UPDATE ON folder WHEN $FOLDER_RULE BEGIN $REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedKeychainInsert BEFORE INSERT ON container WHEN NEW.isKeychain = 1 AND NEW.isEncrypted = 0 BEGIN $KEYCHAIN_REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedKeychainUpdate BEFORE UPDATE ON container WHEN NEW.isKeychain = 1 AND NEW.isEncrypted = 0 BEGIN $KEYCHAIN_REFUSAL; END",
 )
 
 // Made each time the database opens: Room's schema does not hold triggers, and a file made empty

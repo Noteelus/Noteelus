@@ -45,6 +45,10 @@ data class ContainerEntity(
     // in clear: only its name and its padlock show while it is locked
     @ColumnInfo(defaultValue = "0")
     val isEncrypted: Boolean = false,
+    // A dedicated password-manager container ("Trousseau"): always encrypted (isEncrypted = true),
+    // holds structured KeychainEntry JSON payloads rather than freeform Markdown notes.
+    @ColumnInfo(defaultValue = "0")
+    val isKeychain: Boolean = false,
     // Owning Space (null attaches to the default Space when created in isolated unit tests).
     val spaceId: Long? = null,
 )

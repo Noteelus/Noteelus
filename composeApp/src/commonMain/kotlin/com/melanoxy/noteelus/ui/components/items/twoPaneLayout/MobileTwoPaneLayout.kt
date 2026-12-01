@@ -84,6 +84,7 @@ internal fun MobileTwoPaneLayout(
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
     adaptToSoftKeyboard: Boolean,
+    singlePaneContent: (@Composable () -> Unit)? = null,
     barBackdrop: @Composable (DrawerState, Int) -> Unit = { _, _ -> },
     beforeFilesIcon: @Composable RowScope.() -> Unit = {},
     beforeSettingsIcon: @Composable RowScope.() -> Unit = {},
@@ -163,25 +164,29 @@ internal fun MobileTwoPaneLayout(
 
                     CompositionLocalProvider(LocalPrettyViewFloatingBarState provides floatingBarState) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            SwitchPaneContent(
-                                modifier = Modifier.fillMaxSize(),
-                                index = index,
-                                firstContent = firstContent,
-                                secondContent = secondContent,
-                            )
-
-                            if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
-                                PrettyViewFloatingIslands(
-                                    state = floatingBarState,
-                                    actionBarUiState = actionBarUiState,
+                            if (singlePaneContent != null) {
+                                singlePaneContent()
+                            } else {
+                                SwitchPaneContent(
+                                    modifier = Modifier.fillMaxSize(),
+                                    index = index,
+                                    firstContent = firstContent,
+                                    secondContent = secondContent,
                                 )
+
+                                if (index == 1 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) {
+                                    PrettyViewFloatingIslands(
+                                        state = floatingBarState,
+                                        actionBarUiState = actionBarUiState,
+                                    )
+                                }
                             }
                         }
                     }
 
                     // On its side with the keyboard up, the phone has no height to spare for it.
                     // Pretty view uses the floating islands above instead of this bottom slab.
-                    if (index == 0 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) Box(
+                    if (singlePaneContent == null && index == 0 && (!adaptToSoftKeyboard || !keyboardLeavesNoRoom())) Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -301,7 +306,7 @@ internal fun ActionBarDrawerContent(
         // ---- EXPLORER ----
         Column(
             modifier = Modifier
-                .padding(DefaultPadding)
+                .padding(horizontal = DefaultPadding)
                 .fillMaxSize(),
         ) {
             actionBarUiState.explorerContent.invoke(actionBarUiState)

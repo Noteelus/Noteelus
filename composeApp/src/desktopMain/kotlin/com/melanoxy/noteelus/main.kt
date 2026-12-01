@@ -21,6 +21,8 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +74,10 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.data.keychain.DesktopAutoType
+import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
+import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
+import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.SaveOnExit
@@ -144,6 +150,39 @@ fun main(args: Array<String>) {
         // The title band follows Réglages' theme, as the app does
         val appearance by remember { koin.get<UserPreferencesRepository>().userPreferencesFlow }
             .collectAsState(initial = UserPreferencesEntity())
+
+        var isQuickFillVisible by remember { mutableStateOf(false) }
+        if (perfRun == null) {
+            DisposableEffect(Unit) {
+                KeychainPlatformActions.onAutoTypeCredentials = DesktopAutoType::autoTypeCredentials
+                KeychainPlatformActions.onAutoTypeText = DesktopAutoType::autoTypeText
+                KeychainPlatformActions.onCheckMacAccessibility = DesktopAutoType::isMacAccessibilityGranted
+                KeychainPlatformActions.onRequestMacAccessibility = DesktopAutoType::requestMacAccessibilityPermission
+                val openPalette = {
+                    DesktopAutoType.capturePreviousTarget()
+                    isQuickFillVisible = true
+                }
+                KeychainPlatformActions.onOpenQuickFill = openPalette
+                val hotkey = DesktopGlobalHotkey {
+                    javax.swing.SwingUtilities.invokeLater { openPalette() }
+                }
+                if (KeychainPlatformActions.isDesktopGlobalHotkeyEnabled()) hotkey.start()
+                KeychainPlatformActions.onHotkeyPreferenceChanged = { enabled ->
+                    if (enabled) hotkey.start() else hotkey.stop()
+                }
+                onDispose {
+                    hotkey.stop()
+                    KeychainPlatformActions.onHotkeyPreferenceChanged = null
+                    KeychainPlatformActions.onOpenQuickFill = null
+                }
+            }
+            DesktopQuickFillWindow(
+                visible = isQuickFillVisible,
+                onDismiss = { isQuickFillVisible = false },
+                appearance = appearance,
+                koin = koin,
+            )
+        }
 
         // The Mac's app menu gets « Réglages… » with Cmd+, as every Mac app does, and Cmd+Q goes
         // through closeWindow so the Drive sync dialog can show while recent edits go up

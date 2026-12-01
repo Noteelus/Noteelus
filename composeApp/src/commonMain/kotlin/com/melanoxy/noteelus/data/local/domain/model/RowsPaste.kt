@@ -37,6 +37,9 @@ sealed interface BorderCrossing {
     // to a plain place or into another one, whose password is asked first (the owner's decision of
     // 14 November), in the order of the rows
     data class Crosses(val leaving: Int, val notes: Int, val from: ContainerEntity?, val exits: List<BorderExit> = emptyList()) : BorderCrossing
+
+    // Blocked before asking for any password (e.g. mixing regular notes and Keychain entries)
+    data class Refused(val outcome: PasteOutcome) : BorderCrossing
 }
 
 // An encrypted container that rows leave: the notes that leave it (0 for an empty folder, whose name

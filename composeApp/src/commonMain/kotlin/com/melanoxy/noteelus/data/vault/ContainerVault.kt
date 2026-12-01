@@ -31,7 +31,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import kotlin.uuid.Uuid
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.dao.copyTitleOf
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
@@ -191,6 +193,49 @@ sealed interface SystemExitAnswer {
     data class NotVerified(val answer: SystemAnswer) : SystemExitAnswer
     data class Refused(val answer: VaultAnswer) : SystemExitAnswer
     data object StaleKey : SystemExitAnswer
+}
+
+// Prepared atomic creation of an always-encrypted Keychain container ("Trousseau"):
+// no ContainerEntity row exists in SQLite until commitKeychainCreation() runs.
+class PreparedKeychainCreation internal constructor(
+    val name: String,
+    val color: ContainerColor,
+    val spaceId: Long?,
+    val uuid: String,
+    internal val made: NewContainerKey,
+    internal val saveBiometric: Boolean = false,
+    internal val systemOnly: Boolean = false,
+) {
+    val recoveryKey: RecoveryKey get() = made.recoveryKey
+
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    private val isHandedOver = kotlin.concurrent.atomics.AtomicBoolean(false)
+
+    fun discard() {
+        if (handOver()) {
+            made.key.wipe()
+            made.recoveryKey.wipe()
+        }
+    }
+
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    internal fun handOver(): Boolean = isHandedOver.compareAndSet(false, true)
+}
+
+sealed interface KeychainPreparation {
+    class Prepared(val creation: PreparedKeychainCreation) : KeychainPreparation
+    class Refused(val answer: VaultAnswer) : KeychainPreparation
+}
+
+sealed interface SystemKeychainPreparation {
+    class Prepared(val creation: PreparedKeychainCreation) : SystemKeychainPreparation
+    data class NotVerified(val answer: SystemAnswer) : SystemKeychainPreparation
+    data class Refused(val answer: VaultAnswer) : SystemKeychainPreparation
+}
+
+sealed interface KeychainCreation {
+    class Created(val containerId: Long, val recoveryKey: RecoveryKey) : KeychainCreation
+    class Refused(val answer: VaultAnswer) : KeychainCreation
 }
 
 // A container locking: its uuid and the rows it holds, for what has to forget them
@@ -366,6 +411,7 @@ class ContainerVault(
 
     override suspend fun writeText(noteId: Long, text: String, nowMillis: Long): Writing {
         val container = dao.encryptedContainerOfNote(noteId) ?: return Writing.Plain
+        if (container.isKeychain) return Writing.Sealed
         val row = dao.note(noteId) ?: return Writing.Sealed
         val key = keyOf(container.uuid) ?: throw ContainerLockedException()
         val head = openNoteHead(key, row) ?: throw IllegalStateException("the head of the note does not open")
@@ -459,6 +505,8 @@ class ContainerVault(
         val container = containerOf(place) ?: return false
         return keyOf(container.uuid) == null
     }
+
+    override suspend fun isKeychain(place: NotePlace): Boolean = containerOf(place)?.isKeychain == true
 
     // The open key of a container, during its lock too: what the lock saves is still sealed
     internal suspend fun keyOf(containerUuid: String): ContainerKey? = mutex.withLock { keys[containerUuid] }
@@ -771,7 +819,7 @@ class ContainerVault(
     // Permanently decrypts a container after OS biometric/system verification
     suspend fun removeEncryptionWithSystem(containerId: Long, reason: String, onVerified: () -> Unit = {}): SystemVaultAnswer {
         if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
-        val existing = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+        val existing = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return SystemVaultAnswer.Refused(VaultAnswer.NotThere)
         if (!hasSystemUnlock(existing.uuid)) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable)
         val verification = systemUnlock.verify(reason)
         if (verification != SystemAnswer.Verified) return SystemVaultAnswer.NotVerified(verification)
@@ -780,7 +828,7 @@ class ContainerVault(
         return withContext(NonCancellable) {
             turns.withLock {
                 val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
-                val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
+                val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
                 when (val verified = verifyStoredBiometricKey(container.uuid, cipher)) {
                     is BiometricKeyResult.Opened -> {
                         succeeded(container.uuid)
@@ -1800,7 +1848,7 @@ class ContainerVault(
 
     private suspend fun removeEncryptionInTurn(containerId: Long, password: CharArray): VaultAnswer = turns.withLock {
         val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
         val (keyFile, opening) = withContext(Dispatchers.Default) {
             firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
@@ -1820,7 +1868,7 @@ class ContainerVault(
 
     private suspend fun removeEncryptionWithRecoveryKeyInTurn(containerId: Long, recoveryKey: RecoveryKey): VaultAnswer = turns.withLock {
         val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
         val (keyFile, opening) = withContext(Dispatchers.Default) {
             firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, recoveryKey) }
@@ -1840,7 +1888,7 @@ class ContainerVault(
     // what was sealed here and never sent becomes an edit or a conflict of the plain notes
     suspend fun openInPlaceForDrive(containerId: Long): VaultAnswer = withContext(NonCancellable) {
         turns.withLock {
-            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted && !it.isKeychain } ?: return@withLock VaultAnswer.NotThere
             val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing } } ?: return@withLock VaultAnswer.NotThere
             removeWith(container, key, ownsTheKey = false, isPlainOnDrive = true)
         }
@@ -2469,6 +2517,170 @@ class ContainerVault(
         return folders.mapNotNull { folder -> openFolderHead(key, folder)?.let { folder.copy(name = it.name, sealedHead = null) } } to
             notes.mapNotNull { fullCopy(key, it) }
     }
+
+    // ---- KEYCHAIN CONTAINERS ("TROUSSEAU") ----
+
+    suspend fun keychainContainers(): List<ContainerEntity> = dao.keychainContainers()
+
+    fun keychainContainersFlow() = dao.keychainContainersFlow()
+
+    suspend fun isKeychainNote(noteId: Long): Boolean = dao.encryptedContainerOfNote(noteId)?.isKeychain == true
+
+    suspend fun prepareKeychainCreation(
+        name: String,
+        color: ContainerColor,
+        spaceId: Long?,
+        password: CharArray,
+    ): KeychainPreparation = withContext(NonCancellable) {
+        val cipher = cipher ?: return@withContext KeychainPreparation.Refused(VaultAnswer.Unavailable)
+        val uuid = Uuid.random().toString()
+        val made = withContext(Dispatchers.Default) { cipher.newKey(uuid, password, now()) }
+        KeychainPreparation.Prepared(PreparedKeychainCreation(name, color, spaceId, uuid, made))
+    }
+
+    suspend fun prepareKeychainCreationWithSystem(
+        name: String,
+        color: ContainerColor,
+        spaceId: Long?,
+        reason: String,
+    ): SystemKeychainPreparation = withContext(NonCancellable) {
+        val cipher = cipher ?: return@withContext SystemKeychainPreparation.Refused(VaultAnswer.Unavailable)
+        if (systemKind() == null) return@withContext SystemKeychainPreparation.NotVerified(SystemAnswer.Unavailable)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return@withContext SystemKeychainPreparation.NotVerified(verification)
+        val uuid = Uuid.random().toString()
+        val generated = cipher.randomPasswordChars()
+        val made = try {
+            withContext(Dispatchers.Default) { cipher.newKey(uuid, generated, now()) }
+        } finally {
+            generated.fill(' ')
+        }
+        SystemKeychainPreparation.Prepared(
+            PreparedKeychainCreation(name, color, spaceId, uuid, made, saveBiometric = true, systemOnly = true)
+        )
+    }
+
+    suspend fun prepareKeychainCreationWithPasswordAndSystem(
+        name: String,
+        color: ContainerColor,
+        spaceId: Long?,
+        password: CharArray,
+        reason: String,
+    ): SystemKeychainPreparation = withContext(NonCancellable) {
+        val cipher = cipher ?: return@withContext SystemKeychainPreparation.Refused(VaultAnswer.Unavailable)
+        if (systemKind() == null) return@withContext SystemKeychainPreparation.NotVerified(SystemAnswer.Unavailable)
+        val verification = systemUnlock.verify(reason)
+        if (verification != SystemAnswer.Verified) return@withContext SystemKeychainPreparation.NotVerified(verification)
+        val uuid = Uuid.random().toString()
+        val made = withContext(Dispatchers.Default) { cipher.newKey(uuid, password, now()) }
+        SystemKeychainPreparation.Prepared(
+            PreparedKeychainCreation(name, color, spaceId, uuid, made, saveBiometric = true, systemOnly = false)
+        )
+    }
+
+    suspend fun commitKeychainCreation(prepared: PreparedKeychainCreation): KeychainCreation {
+        if (!prepared.handOver()) return KeychainCreation.Refused(VaultAnswer.NotThere)
+        val made = prepared.made
+        return withContext(NonCancellable) {
+            turns.withLock {
+                val nowMillis = now()
+                val nowInstant = Instant.fromEpochMilliseconds(nowMillis)
+                val containerId = try {
+                    database.withWriteTransaction<Long> {
+                        this.requireSecureDelete()
+                        val driveDao = database.driveDao()
+                        val insertedId = driveDao.insertContainer(
+                            ContainerEntity(
+                                name = prepared.name,
+                                color = prepared.color,
+                                uuid = prepared.uuid,
+                                creationInstant = nowInstant,
+                                updatedInstant = nowInstant,
+                                position = driveDao.nextContainerPosition(prepared.spaceId),
+                                isEncrypted = true,
+                                isKeychain = true,
+                                spaceId = prepared.spaceId,
+                            )
+                        )
+                        dao.upsertKey(ContainerKeyEntity(prepared.uuid, made.keyFile))
+                        insertedId
+                    }
+                } catch (failure: Throwable) {
+                    made.key.wipe()
+                    made.recoveryKey.wipe()
+                    throw failure
+                }
+                mutex.withLock {
+                    keys[prepared.uuid] = made.key
+                    openedAt[prepared.uuid] = nowMillis
+                }
+                stateFlow.update { it.copy(open = it.open + prepared.uuid) }
+                if (prepared.saveBiometric) {
+                    saveBiometricKey(prepared.uuid, made.key, systemOnly = prepared.systemOnly)
+                }
+                changed()
+                KeychainCreation.Created(containerId, made.recoveryKey)
+            }
+        }
+    }
+
+    // Returns all live decrypted entries inside an unlocked keychain container (null if locked or missing).
+    suspend fun openKeychainNotes(containerId: Long): List<NoteEntity>? {
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted && it.isKeychain && it.deletedAt == null } ?: return null
+        val key = keyOf(container.uuid) ?: return null
+        return dao.notesOfContainer(containerId)
+            .filter { it.deletedAt == null && !it.waitsForSeal }
+            .mapNotNull { fullCopy(key, it) }
+    }
+
+    suspend fun openKeychainNote(noteId: Long): Pair<ContainerEntity, NoteEntity>? {
+        val container = dao.encryptedContainerOfNote(noteId)?.takeIf { it.isKeychain && it.deletedAt == null } ?: return null
+        val key = keyOf(container.uuid) ?: return null
+        val row = dao.note(noteId)?.takeIf { it.deletedAt == null && !it.waitsForSeal } ?: return null
+        val opened = fullCopy(key, row) ?: return null
+        return container to opened
+    }
+
+    // Creates or updates a sealed keychain entry inside an unlocked keychain container.
+    suspend fun saveKeychainEntry(
+        containerId: Long,
+        folderId: Long?,
+        existingNoteId: Long?,
+        title: String,
+        content: String,
+    ): Long? {
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted && it.isKeychain && it.deletedAt == null } ?: return null
+        val key = keyOf(container.uuid) ?: return null
+        val nowMillis = now()
+        val nowInstant = Instant.fromEpochMilliseconds(nowMillis)
+        if (existingNoteId == null) {
+            val row = NoteEntity(
+                folderId = folderId,
+                containerId = if (folderId == null) containerId else null,
+                title = title,
+                content = content,
+                creationInstant = nowInstant,
+                updatedInstant = nowInstant,
+            )
+            return noteDao.insertLast(sealedRow(key, row)).also { changed() }
+        }
+        val existingContainer = dao.encryptedContainerOfNote(existingNoteId) ?: return null
+        if (existingContainer.id != containerId) return null
+        val row = dao.note(existingNoteId)?.takeIf { it.deletedAt == null } ?: return null
+        val existingHead = openNoteHead(key, row)
+        val newHead = NoteHead(
+            title = title,
+            created = existingHead?.created ?: nowMillis,
+            edited = nowMillis,
+        )
+        dao.writeSealedText(
+            existingNoteId,
+            seal(key, PieceKind.NoteHead, row.uuid, newHead.bytes()),
+            seal(key, PieceKind.NoteBody, row.uuid, content.encodeToByteArray()),
+        )
+        changed()
+        return existingNoteId
+    }
 }
 
 // What the lock reads and empties of the system's clipboard: its text, where the system lets the
@@ -2480,6 +2692,9 @@ interface SystemClipboard {
     // The recovery key's Copier (lot K3), marked as sensitive where the system hides such a text
     // from its own preview of what was copied (Android 13 and later)
     fun copy(text: String)
+
+    // Copies a keychain secret with platform-concealed / transient markers when supported
+    fun copySensitive(text: String) = copy(text)
 
     // Read only by the app in front (Android 10 and later): text() is then null in the background,
     // whatever the clipboard holds. Elsewhere null means it holds no text

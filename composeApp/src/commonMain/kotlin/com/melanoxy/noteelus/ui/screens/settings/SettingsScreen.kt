@@ -68,6 +68,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.melanoxy.noteelus.data.keychain.SecureClipboardController
+import com.melanoxy.noteelus.ui.screens.keychain.KeychainSettingsSection
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
@@ -265,6 +267,7 @@ fun SettingsScreen(
     containerDialogs: ContainerDialogs? = currentKoinScope().getOrNull(),
     phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
+    clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -448,6 +451,9 @@ fun SettingsScreen(
                 if (appLock != null) LockSection(appLock)
                 // The encrypted containers' time away, where the system can open them
                 containerVault?.takeIf { it.isAvailable }?.let { ContainersLockCard(it, withHeader = appLock == null) }
+
+                // TROUSSEAU
+                KeychainSettingsSection(clipboardController)
 
                 // APPARENCE
                 SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))

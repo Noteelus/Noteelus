@@ -45,6 +45,7 @@ internal class SealedIndex(
     val folders: List<String>,
     val notes: List<SealedIndexNote>,
     val files: List<String>,
+    val keychain: Boolean = false,
 )
 
 @Serializable
@@ -92,6 +93,7 @@ internal suspend fun ContainerVault.sealedExportEntries(
             folders = folders.map { it.uuid },
             notes = notes.map { SealedIndexNote(it.uuid, it.folderId?.let(uuidOfFolder::get)) },
             files = fileUuids,
+            keychain = container.isKeychain,
         )
         entries += ZipEntry("$dir/index.json", indexJson.encodeToString(SealedIndex.serializer(), index).encodeToByteArray(), at)
         entries += ZipEntry("$dir/$readmeName", readme(container.name).encodeToByteArray(), at)

@@ -19,6 +19,7 @@ actual fun TwoPaneLayout(
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
+    singlePaneContent: (@Composable () -> Unit)?,
 ) {
     MobileTwoPaneLayout(
         modifier = modifier,
@@ -27,6 +28,7 @@ actual fun TwoPaneLayout(
         firstContent = firstContent,
         secondContent = secondContent,
         actionBar = actionBar,
+        singlePaneContent = singlePaneContent,
         adaptToSoftKeyboard = false,
         barBackdrop = { drawerState, paneIndex -> IosBarBackdrop(drawerState, paneIndex) },
     )

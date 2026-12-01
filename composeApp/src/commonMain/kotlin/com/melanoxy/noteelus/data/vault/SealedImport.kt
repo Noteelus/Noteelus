@@ -315,6 +315,7 @@ private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checke
         val containerId = driveDao.insertContainer(
             ContainerEntity(
                 name = name, color = containerColorOf(index.color), uuid = uuid, isEncrypted = true,
+                isKeychain = index.keychain,
                 position = driveDao.nextContainerPosition(spaceId), spaceId = spaceId, updatedInstant = now, creationInstant = now,
             )
         )

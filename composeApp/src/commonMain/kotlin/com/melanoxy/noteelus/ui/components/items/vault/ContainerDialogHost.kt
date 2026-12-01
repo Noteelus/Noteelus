@@ -88,6 +88,7 @@ import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key as KeyIcon
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
@@ -193,6 +194,7 @@ fun ContainerDialogHost(dialogs: ContainerDialogs, appLockState: StateFlow<AppLo
         null -> Unit
         // Each dialog's fields are its own: a new dialog starts empty
         is ContainerDialog.Encrypt -> key(shown.container.id, "encrypt") { EncryptDialog(dialogs, shown) }
+        is ContainerDialog.CreateKeychain -> key(shown.name, "create_keychain") { CreateKeychainDialog(dialogs, shown) }
         is ContainerDialog.Unlock -> key(shown.container.id, "unlock") { UnlockDialog(dialogs, shown) }
         is ContainerDialog.Recovery -> key(shown.container.id, "recovery", shown.toChange) { RecoveryDialog(dialogs, shown) }
         is ContainerDialog.ChangePassword -> key(shown.container.id, "change") { ChangePasswordDialog(dialogs, shown) }
@@ -418,6 +420,146 @@ private fun EncryptDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Enc
         is EncryptStep.Key -> RecoveryKeyStep(dialogs, dialog, step.shown)
         EncryptStep.Sealing -> EncryptProgress(dialogs, dialog, null, canStop = false, isCancellable = false)
         EncryptStep.Files -> EncryptProgress(dialogs, dialog, null, canStop = true, isCancellable = true)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CreateKeychainDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.CreateKeychain) {
+    when (val step = dialog.step) {
+        KeychainCreateStep.Password -> {
+            val scope = rememberCoroutineScope()
+            val systemKind = remember(dialogs) { dialogs.vault.systemKind() }
+            var useSystem by remember(systemKind) { mutableStateOf(systemKind != null) }
+            val values = remember { mutableStateListOf("", "") }
+            DisposableEffect(Unit) { onDispose { values.empty() } }
+            var isWorking by remember { mutableStateOf(false) }
+            var systemError by remember { mutableStateOf<String?>(null) }
+            val methodName = systemKind?.let { stringResource(it.methodName) }
+            val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.name) }
+            val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
+            val hasPasswordInput = values[0].isNotEmpty() || values[1].isNotEmpty()
+
+            fun canConfirm() = !isWorking && if (hasPasswordInput) newPasswordsAreGood(values[0], values[1]) else (systemKind != null && useSystem)
+            fun confirm() {
+                if (!canConfirm()) return
+                isWorking = true
+                systemError = null
+                scope.launch {
+                    try {
+                        when {
+                            systemKind != null && useSystem && hasPasswordInput -> {
+                                val reason = systemReason ?: return@launch
+                                val answer = dialogs.withPasswords(values) { dialogs.prepareKeychainWithPasswordAndSystem(dialog, it[0], reason) }
+                                if (answer == SystemAnswer.Verified) values.empty() else systemError = notVerifiedText
+                            }
+                            systemKind != null && useSystem -> {
+                                val reason = systemReason ?: return@launch
+                                val answer = dialogs.prepareKeychainWithSystem(dialog, reason)
+                                if (answer != SystemAnswer.Verified) systemError = notVerifiedText
+                            }
+                            else -> {
+                                try {
+                                    dialogs.withPasswords(values) { dialogs.prepareKeychain(dialog, it[0]) }
+                                } finally {
+                                    values.empty()
+                                }
+                            }
+                        }
+                    } finally {
+                        isWorking = false
+                    }
+                }
+            }
+
+            NoteeDialogBox(
+                topCenterImageVector = KeychainIcons.ShieldKey,
+                headerIconTint = containerSwatchOf(dialog.color),
+                dialogTitleResourceId = Res.string.encrypt_title,
+                dialogTitleArgument = dialog.name,
+                dialogTextResourceId = Res.string.encrypt_text,
+                dialogTextArgument = null,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                onDismissRequest = dialogs::dismiss,
+                confirmTextResourceId = if (systemKind != null && useSystem && !hasPasswordInput) systemKind.buttonLabel else Res.string.encrypt_continue,
+                onConfirmation = ::confirm,
+                isConfirmEnabled = canConfirm(),
+                additionalButtonTextResourceId = null,
+                onAdditionalButtonClicked = {},
+                additionalContent = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PasswordFields(listOf(Res.string.lock_password, Res.string.lock_confirm_password), values, onChange = { systemError = null }, onDone = ::confirm, isEnabled = !isWorking)
+                        ErrorLine(newPasswordProblem(values[0], values[1]) ?: systemError, room = listOf(stringResource(Res.string.lock_passwords_differ), notVerifiedText))
+                        if (systemKind != null && methodName != null) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                RoundedCornerCheckbox(
+                                    label = stringResource(Res.string.container_system_remember, methodName),
+                                    isChecked = useSystem,
+                                    size = 18f,
+                                    checkedColor = Notee.colors.accent,
+                                    backgroundColor = Notee.colors.dialogBg,
+                                    onValueChange = {
+                                        useSystem = it
+                                        systemError = null
+                                    },
+                                )
+                            }
+                            if (useSystem) {
+                                NoteLine(stringResource(Res.string.container_encrypt_password_optional_note, methodName))
+                            }
+                        }
+                    }
+                },
+            )
+        }
+        is KeychainCreateStep.Refused -> MessageDialog(dialogs, KeychainIcons.ShieldKey, Res.string.encrypt_title, dialog.container, stringResource(step.message))
+        is KeychainCreateStep.Key -> {
+            val scope = rememberCoroutineScope()
+            var isKept by remember { mutableStateOf(false) }
+            NoteeDialogBox(
+                topCenterImageVector = ActionbarIconPack.KeyIcon,
+                headerIconTint = containerSwatchOf(dialog.color),
+                dialogTitleResourceId = Res.string.recovery_title,
+                dialogTextResourceId = Res.string.recovery_text,
+                dialogTextArgument = dialog.name,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                onDismissRequest = dialogs::dismiss,
+                confirmTextResourceId = Res.string.encrypt_continue,
+                onConfirmation = { if (isKept) dialogs.confirmKeychainCreation(dialog) },
+                isConfirmEnabled = isKept,
+                additionalButtonTextResourceId = null,
+                onAdditionalButtonClicked = {},
+                additionalContent = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.Start) {
+                        RecoveryKeyBlock(step.shown)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start), modifier = Modifier.fillMaxWidth()) {
+                            if (dialogs.clipboard != null) KeyAction(Res.string.recovery_copy) { dialogs.copyRecoveryKey(step.shown) }
+                            KeyAction(Res.string.recovery_save) { scope.launch { dialogs.saveRecoveryKey(dialog.container, step.shown) } }
+                            if (dialogs.printer != null) KeyAction(Res.string.recovery_print) { scope.launch { dialogs.printRecoveryKey(dialog.container, step.shown) } }
+                        }
+                        RoundedCornerCheckbox(
+                            label = stringResource(Res.string.recovery_kept),
+                            isChecked = isKept,
+                            size = 18f,
+                            checkedColor = Notee.colors.accent,
+                            backgroundColor = Notee.colors.dialogBg,
+                            onValueChange = { isKept = it },
+                        )
+                    }
+                },
+            )
+        }
+        KeychainCreateStep.Creating -> EncryptProgressBox(
+            name = dialog.name,
+            line = null,
+            done = null,
+            total = null,
+            isSyncing = false,
+            onStop = null,
+            onDismiss = null,
+            onDismissRequest = dialogs::dismiss,
+            headerIconTint = containerSwatchOf(dialog.color),
+        )
     }
 }
 

@@ -53,6 +53,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
@@ -120,6 +121,7 @@ fun ExplorerBonsaiStyle(
     // Cache every vector painter once so tree rows do not allocate painters on scroll/open.
     val togglePainter = rememberVectorPainter(Icons.AutoMirrored.Filled.KeyboardArrowRight)
     val boxPainter = rememberVectorPainter(ActionbarIconPack.Box)
+    val shieldKeyPainter = rememberVectorPainter(KeychainIcons.ShieldKey)
     val lockPainter = rememberVectorPainter(ActionbarIconPack.Lock)
     val lockOpenPainter = rememberVectorPainter(ActionbarIconPack.LockOpen)
     val folderPainter = rememberVectorPainter(ActionbarIconPack.Folder)
@@ -201,6 +203,7 @@ fun ExplorerBonsaiStyle(
                 when (val content = node.content) {
                     is ContainerElement -> when {
                         content.isLocked -> lockPainter
+                        content.isKeychain -> shieldKeyPainter
                         content.isEncrypted -> lockOpenPainter
                         else -> boxPainter
                     }
@@ -212,6 +215,7 @@ fun ExplorerBonsaiStyle(
                 when (val content = node.content) {
                     is ContainerElement -> when {
                         content.isLocked -> lockPainter
+                        content.isKeychain -> shieldKeyPainter
                         content.isEncrypted -> lockOpenPainter
                         else -> boxPainter
                     }

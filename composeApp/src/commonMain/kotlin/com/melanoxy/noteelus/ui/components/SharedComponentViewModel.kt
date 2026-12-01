@@ -88,6 +88,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
 import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsPaste
 import com.melanoxy.noteelus.ui.components.items.vault.ExitQuestion
 import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.ui.screens.keychain.KeychainUiTrigger
+import noteelus.composeapp.generated.resources.keychain_export_blocked
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
 import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
@@ -112,6 +115,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanelSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
@@ -285,6 +289,7 @@ import noteelus.composeapp.generated.resources.snackbar_paste_conflicts_first
 import noteelus.composeapp.generated.resources.snackbar_paste_damaged
 import noteelus.composeapp.generated.resources.snackbar_paste_no_room
 import noteelus.composeapp.generated.resources.snackbar_paste_password_first
+import noteelus.composeapp.generated.resources.snackbar_paste_keychain_boundary
 import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import noteelus.composeapp.generated.resources.space_create_title
@@ -508,6 +513,27 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         initialValue = SpacesTree(),
     )
 
+    // Keychain ("Trousseau") active container state for NoteeMainScreen routing
+    data class ActiveKeychainState(
+        val container: com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity,
+        val selectedNoteId: Long?,
+        val selectedFolderId: Long?,
+        val isLocked: Boolean,
+    )
+
+    private val keychainUiTriggerMutableStateFlow = MutableStateFlow<KeychainUiTrigger?>(null)
+    val keychainUiTriggerStateFlow: StateFlow<KeychainUiTrigger?> = keychainUiTriggerMutableStateFlow.asStateFlow()
+
+    fun consumeKeychainUiTrigger() {
+        keychainUiTriggerMutableStateFlow.value = null
+    }
+
+    fun openKeychainEntry(noteId: Long) {
+        viewModelScope.launch {
+            noteEditorSession.openNote(noteId)
+        }
+    }
+
     private val canShareCurrentNotePubliclyStateFlow: StateFlow<Boolean> = combine(
         noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
         readOnlyNoteIdsStateFlow,
@@ -543,6 +569,33 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = NotesTree(),
     )
+
+    val activeKeychainStateFlow: StateFlow<ActiveKeychainState?> = combine(
+        noteEditorSession.editorStateFlow,
+        spacesTreeStateFlow,
+        explorerTreeStateFlow,
+        containerDialogs?.vault?.state ?: MutableStateFlow(VaultState()),
+    ) { editorState, spacesTree, legacyTree, vaultState ->
+        val tree = if (spacesTree.spaces.isNotEmpty()) spacesTree.activeBranch()?.tree ?: legacyTree else legacyTree
+        val noteId = editorState.noteId
+        val place = editorState.place
+        val branch = when {
+            noteId != null -> tree.containers.firstOrNull { b ->
+                b.notes.any { it.id == noteId } || b.folders.any { f -> f.notes.any { it.id == noteId } }
+            }
+            place is NotePlace.Container -> tree.containers.firstOrNull { it.container.id == place.containerId }
+            place is NotePlace.Folder -> tree.containers.firstOrNull { b -> b.folders.any { it.folder.id == place.folderId } }
+            else -> null
+        } ?: return@combine null
+        if (!branch.container.isKeychain) return@combine null
+        val isLocked = branch.isLocked || (branch.container.uuid !in vaultState.open)
+        ActiveKeychainState(
+            container = branch.container,
+            selectedNoteId = noteId,
+            selectedFolderId = (place as? NotePlace.Folder)?.folderId,
+            isLocked = isLocked,
+        )
+    }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
 
     private val currentNoteSharedOutStateFlow: StateFlow<SharedOutEntity?> = combine(
         noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
@@ -789,6 +842,31 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     EncryptionAction.EnableSystemUnlock -> dialogs.enableSystemUnlock(container)
                     EncryptionAction.DisableSystemUnlock -> dialogs.disableSystemUnlock(container)
                 }
+            }
+            is ActionBarAction.CreateKeychainEntryIn -> {
+                viewModelScope.launch {
+                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
+                    val fid = actionBarAction.folderId
+                    if (fid != null) noteEditorSession.selectFolder(fid) else noteEditorSession.selectContainer(actionBarAction.containerId)
+                    keychainUiTriggerMutableStateFlow.value = KeychainUiTrigger.CreateNewEntry(actionBarAction.containerId, fid)
+                }
+                closeDrawer()
+            }
+            is ActionBarAction.OpenKeychainAudit -> {
+                viewModelScope.launch {
+                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
+                    noteEditorSession.selectContainer(actionBarAction.containerId)
+                    keychainUiTriggerMutableStateFlow.value = KeychainUiTrigger.OpenAudit(actionBarAction.containerId)
+                }
+                closeDrawer()
+            }
+            is ActionBarAction.ImportKeychainCsv -> {
+                viewModelScope.launch {
+                    if (containerDialogs?.vault?.isKeychain(com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(actionBarAction.containerId)) != true) return@launch
+                    noteEditorSession.selectContainer(actionBarAction.containerId)
+                    keychainUiTriggerMutableStateFlow.value = KeychainUiTrigger.OpenImportCsv(actionBarAction.containerId)
+                }
+                closeDrawer()
             }
             ActionBarAction.CreateNewContainer -> createContainer()
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
@@ -1103,6 +1181,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // The open note as « <titre>.md », its text as it is. The save on the way writes the last
     // keys, and makes a draft with text a note: only an empty draft is « Sans titre.md »
     private fun downloadCurrentNote() {
+        if (activeKeychainStateFlow.value != null) {
+            showSnackbar(Res.string.keychain_export_blocked)
+            return
+        }
         launchWithFileDialog {
             noteEditorSession.flush()
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
@@ -1121,6 +1203,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // as Télécharger saves it. A note with nothing in it is not exported: its picture would be blank
     // The screen draws the note, then the file is written from what it drew
     private fun exportCurrentNote(extension: String, draw: suspend (NoteEditorState) -> () -> ByteArray) {
+        if (activeKeychainStateFlow.value != null) {
+            showSnackbar(Res.string.keychain_export_blocked)
+            return
+        }
         launchWithFileDialog {
             noteEditorSession.flush()
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
@@ -1457,6 +1543,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // text its title, as for Télécharger. A note with nothing in it is not shared, so that the
     // Mac's clipboard keeps what it held
     private fun shareCurrentNote() {
+        if (activeKeychainStateFlow.value != null) {
+            showSnackbar(Res.string.keychain_export_blocked)
+            return
+        }
         viewModelScope.launch {
             noteEditorSession.flush()
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
@@ -1752,6 +1842,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             PasteOutcome.Damaged -> showSnackbar(Res.string.snackbar_paste_damaged)
             PasteOutcome.NoRoom -> showSnackbar(Res.string.snackbar_paste_no_room)
             PasteOutcome.PasswordFirst -> showSnackbar(Res.string.snackbar_paste_password_first)
+            PasteOutcome.KeychainBoundary -> showSnackbar(Res.string.snackbar_paste_keychain_boundary)
         }
     }
 
@@ -1782,6 +1873,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     ) {
         when (crossing) {
             BorderCrossing.None -> onPassesReady(passes)
+            is BorderCrossing.Refused -> sayWhyNothingMoved(crossing.outcome)
             is BorderCrossing.Locked -> {
                 val dialogs = containerDialogs ?: return sayWhyNothingMoved(PasteOutcome.Locked)
                 dialogs.unlock(crossing.container) {
@@ -2231,6 +2323,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private fun createContainer() {
         val nameMutableStateFlow = MutableStateFlow("")
         val colorMutableStateFlow = MutableStateFlow(ContainerColor.Grey)
+        val isKeychainMutableStateFlow = if (containerDialogs?.vault?.isAvailable == true) MutableStateFlow(false) else null
         noteeManager.triggerNoteeDialogBox(
             noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
                 topCenterImageVector = ActionbarIconPack.BoxPlus,
@@ -2240,11 +2333,22 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 onConfirmation = {
                     if (nameMutableStateFlow.value.isEmpty()) {
                         showSnackbar(Res.string.snackbar_field_empty)
+                    } else if (isKeychainMutableStateFlow?.value == true) {
+                        containerDialogs?.startCreateKeychain(
+                            name = nameMutableStateFlow.value,
+                            color = colorMutableStateFlow.value,
+                            spaceId = noteRepository.activeSpaceIdFlow.value,
+                        ) { createdId ->
+                            viewModelScope.launch {
+                                noteEditorSession.selectContainer(createdId)
+                                emitExplorerEvent(ExplorerEvent.ExpandOnceOpen(containerKey(createdId)))
+                            }
+                        }
                     } else {
                         noteRepository.createContainer(nameMutableStateFlow.value, colorMutableStateFlow.value)
                     }
                 },
-                additionalContent = { ContainerNameAndColorFields(nameMutableStateFlow, colorMutableStateFlow) }
+                additionalContent = { ContainerNameAndColorFields(nameMutableStateFlow, colorMutableStateFlow, isKeychainMutableStateFlow) }
             )
         )
     }
@@ -2396,6 +2500,7 @@ fun actionStateItems(
     ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
         labelResourceId = Res.string.action_item_new_note,
         shortLabelResourceId = Res.string.action_item_new_note_short,
+        panelSlot = ActionPanelSlot.InExplorerToolbar,
         onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
     ActionStateItem(
         imageVector = ActionbarIconPack.Dots,
@@ -2407,10 +2512,12 @@ fun actionStateItems(
     ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
         labelResourceId = Res.string.action_item_download_note,
         shortLabelResourceId = Res.string.action_item_download_note_short,
+        panelSlot = ActionPanelSlot.ExportMenu,
         onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
     ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
         labelResourceId = Res.string.action_item_download_folder,
         shortLabelResourceId = Res.string.action_item_download_folder_short,
+        panelSlot = ActionPanelSlot.ExportMenu,
         onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
     ActionStateItem(
         imageVector = ActionbarIconPack.Dots,
@@ -2418,14 +2525,17 @@ fun actionStateItems(
     ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
         labelResourceId = Res.string.action_item_export_note_as_image,
         shortLabelResourceId = Res.string.action_item_export_note_as_image_short,
+        panelSlot = ActionPanelSlot.ExportMenu,
         onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
     ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
         labelResourceId = Res.string.action_item_export_note_as_pdf,
         shortLabelResourceId = Res.string.action_item_export_note_as_pdf_short,
+        panelSlot = ActionPanelSlot.ExportMenu,
         onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
     ActionStateItem(imageVector = ActionbarIconPack.Share,
         labelResourceId = Res.string.action_item_share_note,
         shortLabelResourceId = Res.string.action_item_share_note_short,
+        panelSlot = ActionPanelSlot.Share,
         onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
     ActionStateItem(
         imageVector = ActionbarIconPack.Dots,

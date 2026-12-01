@@ -38,6 +38,7 @@ internal const val FOLDER_GONE = "gone"
 
 // A container's colour, by its name: a container is a folder of « Noteelus » marked as one
 internal const val CONTAINER_COLOR = "color"
+internal const val CONTAINER_KEYCHAIN = "noteelusKeychain"
 
 // When the note was last edited, by the device that sent it: Drive's own time is when it was sent,
 // and « keep the most recent » is about the edits

@@ -477,6 +477,7 @@ internal class SealedDrivePass(
         val key = tree.keyOf(folder.id, null) ?: return
         val keyText = drive.download(key.id)
         val color = folder.appProperties[CONTAINER_COLOR] ?: ContainerColor.Grey.name
+        val isKeychain = folder.appProperties[CONTAINER_KEYCHAIN] == "1"
         val spaceUuid = spaceContext.remoteSpaceUuidOf(folder)
         val spaceId = spaceContext.localSpaceIdForRemoteUuid(spaceUuid)
         database.withWriteTransaction {
@@ -487,6 +488,7 @@ internal class SealedDrivePass(
                     deletedAt = if (folder.isMarkedDeleted) folder.modifiedTime else null,
                     updatedInstant = folder.modifiedTime, creationInstant = folder.createdTime,
                     position = driveDao.nextContainerPosition(spaceId), spaceId = spaceId, isEncrypted = true,
+                    isKeychain = isKeychain,
                 )
             )
             dao.upsertKey(ContainerKeyEntity(uuid, keyText))
@@ -562,6 +564,7 @@ internal class SealedDrivePass(
                 folder = drive.createFolder(
                     container.name, parent,
                     mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_CONTAINER, DRIVE_UUID to container.uuid, CONTAINER_COLOR to container.color.name) +
+                        (if (container.isKeychain) mapOf(CONTAINER_KEYCHAIN to "1") else emptyMap()) +
                         (if (deleted) mapOf(FOLDER_DELETED to "1") else emptyMap()),
                 )
             }
@@ -665,7 +668,7 @@ internal class SealedDrivePass(
             }
             if (written == 0) return row
         }
-        if (merged != onDrive) {
+        if (merged != onDrive || (container.isKeychain && folder.appProperties[CONTAINER_KEYCHAIN] != "1")) {
             val moved = spaceContext.active && merged.spaceUuid != onDrive.spaceUuid
             val moveTo = if (moved) spaceContext.spaceFolderIds[merged.spaceUuid] else null
             val moveFrom = if (moved && moveTo != null) folder.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == rootId } else null
@@ -674,7 +677,10 @@ internal class SealedDrivePass(
                 name = merged.name,
                 moveFrom = moveFrom,
                 moveTo = if (moveFrom != null) moveTo else null,
-                appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null, CONTAINER_COLOR to merged.color),
+                appProperties = mapOf(
+                    FOLDER_DELETED to if (merged.deleted) "1" else null,
+                    CONTAINER_COLOR to merged.color,
+                ) + if (container.isKeychain) mapOf(CONTAINER_KEYCHAIN to "1") else emptyMap(),
             )
         }
         val next = row.copy(parentUuid = merged.spaceUuid, name = merged.name, color = merged.color, deleted = merged.deleted)
