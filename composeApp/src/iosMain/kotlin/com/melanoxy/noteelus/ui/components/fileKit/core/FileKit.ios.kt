@@ -48,6 +48,7 @@ actual object FileKit {
     ): Out? = when (type) {
         // Use PHPickerViewController for images and videos
         is PickerType.Image,
+        is PickerType.ImageWithMetadata,
         is PickerType.Video,
         is PickerType.ImageAndVideo -> callPhPicker(
             mode = mode,
@@ -194,7 +195,8 @@ actual object FileKit {
 
             // Filter configuration
             configuration.filter = when (type) {
-                is PickerType.Image -> PHPickerFilter.imagesFilter
+                is PickerType.Image,
+                is PickerType.ImageWithMetadata -> PHPickerFilter.imagesFilter
                 is PickerType.Video -> PHPickerFilter.videosFilter
                 is PickerType.ImageAndVideo -> PHPickerFilter.anyFilterMatchingSubfilters(
                     listOf(
@@ -226,7 +228,8 @@ actual object FileKit {
                 suspendCoroutine<NSURL?> { continuation ->
                     result.itemProvider.loadFileRepresentationForTypeIdentifier(
                         typeIdentifier = when (type) {
-                            is PickerType.Image -> UTTypeImage.identifier
+                            is PickerType.Image,
+                            is PickerType.ImageWithMetadata -> UTTypeImage.identifier
                             is PickerType.Video -> UTTypeMovie.identifier
                             is PickerType.ImageAndVideo -> UTTypeContent.identifier
                             else -> throw IllegalArgumentException("Unsupported type: $type")
@@ -270,7 +273,8 @@ actual object FileKit {
 
     private val PickerType.contentTypes: List<UTType>
         get() = when (this) {
-            is PickerType.Image -> listOf(UTTypeImage)
+            is PickerType.Image,
+            is PickerType.ImageWithMetadata -> listOf(UTTypeImage)
             is PickerType.Video -> listOf(UTTypeMovie)
             is PickerType.ImageAndVideo -> listOf(UTTypeImage, UTTypeMovie)
             is PickerType.File -> extensions

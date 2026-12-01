@@ -114,7 +114,9 @@ import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.EditorFontFamily
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_graph_color_blue
 import noteelus.composeapp.generated.resources.composition_graph_color_gold
@@ -199,7 +201,7 @@ internal fun NoteeMapAddPopover(
     }
 
     val exifPhotoPicker = rememberFilePickerLauncher(
-        type = PickerType.Image,
+        type = PickerType.ImageWithMetadata,
         mode = PickerMode.Single,
         platformSettings = LocalAppConfiguration.current.platformSettings,
     ) { picked ->
@@ -208,7 +210,7 @@ internal fun NoteeMapAddPopover(
             exifError = false
             val bytes = runCatching { picked.readBytes() }.getOrNull() ?: return@launch
             // Inspect EXIF GPS BEFORE storing so a photo without GPS never creates an orphan attachment
-            val preExif = readMapPhotoExif(bytes)
+            val preExif = withContext(Dispatchers.Default) { readMapPhotoExif(bytes) }
             if (!preExif.hasCoordinates) {
                 exifError = true
                 return@launch
@@ -226,7 +228,7 @@ internal fun NoteeMapAddPopover(
                 lat = lat,
                 lon = lon,
                 iso = iso,
-                date = stored.exif.date.orEmpty(),
+                date = preExif.date.orEmpty().ifBlank { stored.exif.date.orEmpty() },
                 photos = listOf(NoteeMapPhotoRef(alt = stored.caption, dest = stored.storedName)),
             )
             onAdded(stop)
