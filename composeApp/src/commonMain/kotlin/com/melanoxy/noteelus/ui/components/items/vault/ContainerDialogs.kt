@@ -326,21 +326,6 @@ class ContainerDialogs(
         }
     }
 
-    suspend fun prepareKeychainWithSystem(dialog: ContainerDialog.CreateKeychain, reason: String): SystemAnswer {
-        val asking = dialogFlow.value
-        return when (val prep = inTheAppsScope { vault.prepareKeychainCreationWithSystem(dialog.name, dialog.color, dialog.spaceId, reason) }) {
-            is SystemKeychainPreparation.Prepared -> {
-                applyPreparedKeychain(asking, dialog, prep.creation)
-                SystemAnswer.Verified
-            }
-            is SystemKeychainPreparation.NotVerified -> prep.answer
-            is SystemKeychainPreparation.Refused -> {
-                setKeychainStep(dialog, KeychainCreateStep.Refused(messageOf(prep.answer) ?: Res.string.unlock_unavailable))
-                SystemAnswer.Unavailable
-            }
-        }
-    }
-
     suspend fun prepareKeychainWithPasswordAndSystem(
         dialog: ContainerDialog.CreateKeychain,
         password: CharArray,
@@ -445,13 +430,6 @@ class ContainerDialogs(
         }
     }
 
-    // Step 1 using OS biometric/system unlock instead of a password
-    suspend fun prepareWithSystem(container: ContainerEntity, reason: String, deleteBackups: Boolean): SystemAnswer {
-        val asking = dialogFlow.value
-        val preparation = inTheAppsScope { vault.prepareEncryptionWithSystem(container.id, reason) }
-        return applySystemPreparation(asking, container, preparation, deleteBackups)
-    }
-
     // Step 1 using both a user password and OS biometric/system unlock
     suspend fun prepareWithPasswordAndSystem(container: ContainerEntity, password: CharArray, reason: String, deleteBackups: Boolean): SystemAnswer {
         val asking = dialogFlow.value
@@ -519,16 +497,6 @@ class ContainerDialogs(
 
     suspend fun passToLeaveWithSystem(container: ContainerEntity, reason: String, scope: ExitScope?): SystemExitAnswer =
         inTheAppsScope { vault.passToLeaveWithSystem(container.id, reason, scope) }
-
-    suspend fun unlockWithRecoveryKeyAndSystem(
-        container: ContainerEntity,
-        recoveryKey: RecoveryKey,
-        reason: String,
-        toChange: Boolean,
-        atTheExit: Boolean,
-        exitScope: ExitScope?,
-    ): Pair<SystemVaultAnswer, ExitPass?> =
-        inTheAppsScope { vault.unlockWithRecoveryKeyAndSystem(container.id, recoveryKey, reason, toChange, atTheExit, exitScope) }
 
     suspend fun unlockWithRecoveryKeyAndPasswordWithSystem(
         container: ContainerEntity,

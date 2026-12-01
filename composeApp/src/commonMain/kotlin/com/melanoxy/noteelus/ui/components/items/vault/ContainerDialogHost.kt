@@ -83,7 +83,6 @@ import com.melanoxy.noteelus.ui.components.items.NoteeDialogTextField
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.components.items.lock.SystemOrDivider
 import com.melanoxy.noteelus.ui.components.items.lock.SystemUnlockActionButton
-import com.melanoxy.noteelus.ui.components.items.lock.buttonLabel
 import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
@@ -105,8 +104,8 @@ import noteelus.composeapp.generated.resources.change_password_current
 import noteelus.composeapp.generated.resources.change_password_forgot
 import noteelus.composeapp.generated.resources.change_password_new
 import noteelus.composeapp.generated.resources.change_password_title
-import noteelus.composeapp.generated.resources.container_encrypt_password_optional_note
 import noteelus.composeapp.generated.resources.container_system_no_password_hint
+import noteelus.composeapp.generated.resources.container_system_other_devices_note
 import noteelus.composeapp.generated.resources.container_system_other_method
 import noteelus.composeapp.generated.resources.container_system_remember
 import noteelus.composeapp.generated.resources.container_system_stale
@@ -438,32 +437,23 @@ private fun CreateKeychainDialog(dialogs: ContainerDialogs, dialog: ContainerDia
             val methodName = systemKind?.let { stringResource(it.methodName) }
             val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.name) }
             val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
-            val hasPasswordInput = values[0].isNotEmpty() || values[1].isNotEmpty()
 
-            fun canConfirm() = !isWorking && if (hasPasswordInput) newPasswordsAreGood(values[0], values[1]) else (systemKind != null && useSystem)
+            fun canConfirm() = !isWorking && newPasswordsAreGood(values[0], values[1])
             fun confirm() {
                 if (!canConfirm()) return
                 isWorking = true
                 systemError = null
                 scope.launch {
                     try {
-                        when {
-                            systemKind != null && useSystem && hasPasswordInput -> {
-                                val reason = systemReason ?: return@launch
-                                val answer = dialogs.withPasswords(values) { dialogs.prepareKeychainWithPasswordAndSystem(dialog, it[0], reason) }
-                                if (answer == SystemAnswer.Verified) values.empty() else systemError = notVerifiedText
-                            }
-                            systemKind != null && useSystem -> {
-                                val reason = systemReason ?: return@launch
-                                val answer = dialogs.prepareKeychainWithSystem(dialog, reason)
-                                if (answer != SystemAnswer.Verified) systemError = notVerifiedText
-                            }
-                            else -> {
-                                try {
-                                    dialogs.withPasswords(values) { dialogs.prepareKeychain(dialog, it[0]) }
-                                } finally {
-                                    values.empty()
-                                }
+                        if (systemKind != null && useSystem) {
+                            val reason = systemReason ?: return@launch
+                            val answer = dialogs.withPasswords(values) { dialogs.prepareKeychainWithPasswordAndSystem(dialog, it[0], reason) }
+                            if (answer == SystemAnswer.Verified) values.empty() else systemError = notVerifiedText
+                        } else {
+                            try {
+                                dialogs.withPasswords(values) { dialogs.prepareKeychain(dialog, it[0]) }
+                            } finally {
+                                values.empty()
                             }
                         }
                     } finally {
@@ -481,7 +471,7 @@ private fun CreateKeychainDialog(dialogs: ContainerDialogs, dialog: ContainerDia
                 dialogTextArgument = null,
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 onDismissRequest = dialogs::dismiss,
-                confirmTextResourceId = if (systemKind != null && useSystem && !hasPasswordInput) systemKind.buttonLabel else Res.string.encrypt_continue,
+                confirmTextResourceId = Res.string.encrypt_continue,
                 onConfirmation = ::confirm,
                 isConfirmEnabled = canConfirm(),
                 additionalButtonTextResourceId = null,
@@ -505,7 +495,7 @@ private fun CreateKeychainDialog(dialogs: ContainerDialogs, dialog: ContainerDia
                                 )
                             }
                             if (useSystem) {
-                                NoteLine(stringResource(Res.string.container_encrypt_password_optional_note, methodName))
+                                NoteLine(stringResource(Res.string.container_system_other_devices_note))
                             }
                         }
                     }
@@ -563,7 +553,7 @@ private fun CreateKeychainDialog(dialogs: ContainerDialogs, dialog: ContainerDia
     }
 }
 
-// Step 1: password (optional when OS biometric/system auth is enabled), OS biometric/system checkbox, and old backups
+// Step 1: required password, optional OS biometric/system checkbox on this device, and old backups
 @Composable
 private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDialog.Encrypt, isChecking: Boolean) {
     val scope = rememberCoroutineScope()
@@ -577,32 +567,23 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
     val methodName = systemKind?.let { stringResource(it.methodName) }
     val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
     val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
-    val hasPasswordInput = values[0].isNotEmpty() || values[1].isNotEmpty()
 
-    fun canConfirm() = !isChecking && !isWorking && if (hasPasswordInput) newPasswordsAreGood(values[0], values[1]) else (systemKind != null && useSystem)
+    fun canConfirm() = !isChecking && !isWorking && newPasswordsAreGood(values[0], values[1])
     fun confirm() {
         if (!canConfirm()) return
         isWorking = true
         systemError = null
         scope.launch {
             try {
-                when {
-                    systemKind != null && useSystem && hasPasswordInput -> {
-                        val reason = systemReason ?: return@launch
-                        val answer = dialogs.withPasswords(values) { dialogs.prepareWithPasswordAndSystem(dialog.container, it[0], reason, deleteBackups) }
-                        if (answer == SystemAnswer.Verified) values.empty() else systemError = notVerifiedText
-                    }
-                    systemKind != null && useSystem -> {
-                        val reason = systemReason ?: return@launch
-                        val answer = dialogs.prepareWithSystem(dialog.container, reason, deleteBackups)
-                        if (answer != SystemAnswer.Verified) systemError = notVerifiedText
-                    }
-                    else -> {
-                        try {
-                            dialogs.withPasswords(values) { dialogs.prepare(dialog.container, it[0], deleteBackups) }
-                        } finally {
-                            values.empty()
-                        }
+                if (systemKind != null && useSystem) {
+                    val reason = systemReason ?: return@launch
+                    val answer = dialogs.withPasswords(values) { dialogs.prepareWithPasswordAndSystem(dialog.container, it[0], reason, deleteBackups) }
+                    if (answer == SystemAnswer.Verified) values.empty() else systemError = notVerifiedText
+                } else {
+                    try {
+                        dialogs.withPasswords(values) { dialogs.prepare(dialog.container, it[0], deleteBackups) }
+                    } finally {
+                        values.empty()
                     }
                 }
             } finally {
@@ -619,7 +600,7 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = if (systemKind != null && useSystem && !hasPasswordInput) systemKind.buttonLabel else Res.string.encrypt_continue,
+        confirmTextResourceId = Res.string.encrypt_continue,
         onConfirmation = ::confirm,
         isConfirmEnabled = canConfirm(),
         additionalButtonTextResourceId = null,
@@ -643,7 +624,7 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
                         )
                     }
                     if (useSystem) {
-                        NoteLine(stringResource(Res.string.container_encrypt_password_optional_note, methodName))
+                        NoteLine(stringResource(Res.string.container_system_other_devices_note))
                     }
                 }
                 NoteLine(stringResource(Res.string.encrypt_old_backups))
@@ -1285,7 +1266,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             },
         )
     } else {
-        // Step B: new password (optional when OS biometric/system auth is enabled) and/or OS biometric/system auth
+        // Step B: new required password and optional OS biometric/system auth on this device
         val systemKind = remember(dialog.container.uuid) { dialogs.vault.systemKind() }
         var useSystem by remember(systemKind) { mutableStateOf(systemKind != null) }
         DisposableEffect(Unit) { onDispose { values.empty() } }
@@ -1293,9 +1274,8 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
         val methodName = systemKind?.let { stringResource(it.methodName) }
         val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }
         val notVerifiedText = stringResource(Res.string.lock_system_not_verified)
-        val hasPasswordInput = values[0].isNotEmpty() || values[1].isNotEmpty()
 
-        fun canConfirm() = !isWorking && if (hasPasswordInput) newPasswordsAreGood(values[0], values[1]) else (systemKind != null && useSystem)
+        fun canConfirm() = !isWorking && newPasswordsAreGood(values[0], values[1])
         fun confirm() {
             if (!canConfirm()) return
             isWorking = true
@@ -1304,22 +1284,11 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
                 if (systemKind != null && useSystem) {
                     val reason = systemReason ?: return@launch
                     val (answer, given) = try {
-                        if (hasPasswordInput) {
-                            dialogs.withPasswords(values) { passwords ->
-                                dialogs.unlockWithRecoveryKeyAndPasswordWithSystem(
-                                    dialog.container,
-                                    key,
-                                    passwords[0],
-                                    reason,
-                                    toChange = dialog.toChange,
-                                    atTheExit = dialog.atTheExit != null,
-                                    exitScope = dialog.exitScope,
-                                )
-                            }
-                        } else {
-                            dialogs.unlockWithRecoveryKeyAndSystem(
+                        dialogs.withPasswords(values) { passwords ->
+                            dialogs.unlockWithRecoveryKeyAndPasswordWithSystem(
                                 dialog.container,
                                 key,
+                                passwords[0],
                                 reason,
                                 toChange = dialog.toChange,
                                 atTheExit = dialog.atTheExit != null,
@@ -1407,11 +1376,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             dialogTextArgument = null,
             dismissTextResourceId = Res.string.dialog_box_dismiss_button,
             onDismissRequest = dialogs::dismiss,
-            confirmTextResourceId = when {
-                systemKind != null && useSystem && !hasPasswordInput -> systemKind.buttonLabel
-                dialog.toChange -> Res.string.lock_change_button
-                else -> Res.string.unlock_button
-            },
+            confirmTextResourceId = if (dialog.toChange) Res.string.lock_change_button else Res.string.unlock_button,
             confirmText = if (isWorking) stringResource(Res.string.unlock_checking) else null,
             onConfirmation = ::confirm,
             isConfirmEnabled = canConfirm() || isWorking,
@@ -1436,7 +1401,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
                             )
                         }
                         if (useSystem) {
-                            NoteLine(stringResource(Res.string.container_encrypt_password_optional_note, methodName))
+                            NoteLine(stringResource(Res.string.container_system_other_devices_note))
                         }
                     }
                 }

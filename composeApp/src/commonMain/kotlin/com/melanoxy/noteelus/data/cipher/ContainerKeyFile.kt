@@ -157,15 +157,6 @@ internal class KeyFiles(private val suite: CipherSuite, private val iterations: 
         }
     }
 
-    fun randomPasswordChars(): CharArray {
-        val raw = suite.random.nextBytes(KEY_BYTES)
-        return try {
-            Base64.encode(raw).toCharArray()
-        } finally {
-            raw.fill(0)
-        }
-    }
-
     fun verifyKey(keyFile: String, key: ContainerKey): KeyFileOpening {
         val file = when (val read = read(keyFile, key.containerUuid)) {
             is Read.Whole -> read.file

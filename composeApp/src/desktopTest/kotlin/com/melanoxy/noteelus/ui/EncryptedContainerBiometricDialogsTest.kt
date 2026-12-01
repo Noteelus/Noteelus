@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.lock.FakeSystemUnlock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
@@ -23,6 +24,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.container_system_other_devices_note
 import noteelus.composeapp.generated.resources.container_system_other_method
 import noteelus.composeapp.generated.resources.container_system_remember
 import noteelus.composeapp.generated.resources.decrypt_done
@@ -107,12 +109,15 @@ class EncryptedContainerBiometricDialogsTest {
 
             val touchIdName = getString(Res.string.lock_system_name_touch_id)
             val rememberBio = getString(Res.string.container_system_remember, touchIdName)
+            val otherDevicesNote = getString(Res.string.container_system_other_devices_note)
+            val continuer = getString(Res.string.encrypt_continue)
             assertTrue(screen.shows(rememberBio))
+            assertTrue(screen.shows(otherDevicesNote))
+            assertFalse(screen.isEnabled(continuer), "Continuer stays disabled without a password even when biometrics are checked")
 
             // Enter short password "12" while keeping biometrics checked
             screen.typeInField(1, "12")
             screen.typeInField(0, "12")
-            val continuer = getString(Res.string.encrypt_continue)
             app.waitUntil("Continuer enabled", WAIT) { screen.isEnabled(continuer) }
             screen.clickText(continuer)
 
@@ -167,6 +172,35 @@ class EncryptedContainerBiometricDialogsTest {
             assertFalse(current(container).isEncrypted)
             assertEquals(noteTitle, app.noteDao.getNoteById(noteId).first()?.title)
             assertEquals("texte $marker", app.noteDao.getNoteById(noteId).first()?.content)
+        }
+    }
+
+    @Test
+    fun createKeychainRequiresPasswordEvenWhenBiometricsChecked() = runBlocking<Unit> {
+        val dialogs = checkNotNull(app.containerDialogs)
+        scene().use { screen ->
+            app.waitUntil("App listens to the events", WAIT) { app.noteeManager.isListenedTo }
+            app.ui { dialogs.startCreateKeychain("Trousseau", ContainerColor.Blue, spaceId = null) }
+            app.waitUntil("keychain dialog step 1", WAIT) { screen.shows(getString(Res.string.encrypt_title, "Trousseau")) }
+
+            val touchIdName = getString(Res.string.lock_system_name_touch_id)
+            val rememberBio = getString(Res.string.container_system_remember, touchIdName)
+            val otherDevicesNote = getString(Res.string.container_system_other_devices_note)
+            val continuer = getString(Res.string.encrypt_continue)
+            assertTrue(screen.shows(rememberBio))
+            assertTrue(screen.shows(otherDevicesNote))
+            assertFalse(screen.isEnabled(continuer), "Continuer stays disabled without a password on Keychain creation")
+
+            screen.typeInField(1, "mot-de-passe")
+            screen.typeInField(0, "mot-de-passe")
+            app.waitUntil("Continuer enabled once matching passwords are typed", WAIT) { screen.isEnabled(continuer) }
+            screen.clickText(continuer)
+
+            app.waitUntil("step 2 recovery key", WAIT) { screen.shows(getString(Res.string.recovery_title)) }
+            screen.toggles.first { it.first == ToggleableState.Off }.second.let { screen.clickAt(it.x, it.y) }
+            app.waitUntil("Continuer enabled on step 2", WAIT) { screen.isEnabled(continuer) }
+            screen.clickText(continuer)
+            app.waitUntil("keychain created", WAIT) { snackbars().contains(getString(Res.string.encrypt_done, "Trousseau")) }
         }
     }
 }

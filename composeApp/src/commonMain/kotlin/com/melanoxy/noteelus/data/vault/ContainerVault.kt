@@ -147,7 +147,6 @@ class PreparedEncryption internal constructor(
     val containerId: Long,
     internal val made: NewContainerKey,
     internal val saveBiometric: Boolean = false,
-    internal val systemOnly: Boolean = false,
 ) {
     val recoveryKey: RecoveryKey get() = made.recoveryKey
 
@@ -204,7 +203,6 @@ class PreparedKeychainCreation internal constructor(
     val uuid: String,
     internal val made: NewContainerKey,
     internal val saveBiometric: Boolean = false,
-    internal val systemOnly: Boolean = false,
 ) {
     val recoveryKey: RecoveryKey get() = made.recoveryKey
 
@@ -845,18 +843,6 @@ class ContainerVault(
         }
     }
 
-    // Recovers a container with its Recovery Key and binds it to OS biometric/system unlock instead
-    // of a password (using a high-entropy random wrapper password for the key file)
-    suspend fun unlockWithRecoveryKeyAndSystem(
-        containerId: Long,
-        recoveryKey: RecoveryKey,
-        reason: String,
-        toChange: Boolean = false,
-        atTheExit: Boolean = false,
-        exitScope: ExitScope? = null,
-    ): Pair<SystemVaultAnswer, ExitPass?> =
-        recoverWithSystem(containerId, recoveryKey, password = null, reason = reason, toChange = toChange, atTheExit = atTheExit, exitScope = exitScope)
-
     // Recovers a container with its Recovery Key, sets a new user password, and binds OS biometric/system unlock
     suspend fun unlockWithRecoveryKeyAndPasswordWithSystem(
         containerId: Long,
@@ -866,17 +852,6 @@ class ContainerVault(
         toChange: Boolean = false,
         atTheExit: Boolean = false,
         exitScope: ExitScope? = null,
-    ): Pair<SystemVaultAnswer, ExitPass?> =
-        recoverWithSystem(containerId, recoveryKey, password = newPassword, reason = reason, toChange = toChange, atTheExit = atTheExit, exitScope = exitScope)
-
-    private suspend fun recoverWithSystem(
-        containerId: Long,
-        recoveryKey: RecoveryKey,
-        password: CharArray?,
-        reason: String,
-        toChange: Boolean,
-        atTheExit: Boolean,
-        exitScope: ExitScope?,
     ): Pair<SystemVaultAnswer, ExitPass?> {
         if (systemKind() == null) return SystemVaultAnswer.NotVerified(SystemAnswer.Unavailable) to null
         val verification = systemUnlock.verify(reason)
@@ -888,18 +863,12 @@ class ContainerVault(
             val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
             waiting(container.uuid)?.let { return@withLock SystemVaultAnswer.Refused(it) }
-            val generated = if (password == null) cipher.randomPasswordChars() else null
-            val wrapper = password ?: generated!!
-            val change = try {
-                withContext(Dispatchers.Default) {
-                    firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, wrapper, now()) }
-                } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
-            } finally {
-                generated?.fill(' ')
-            }
+            val change = withContext(Dispatchers.Default) {
+                firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, newPassword, now()) }
+            } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
             when (change) {
                 is KeyFileChange.Changed -> {
-                    val saved = saveBiometricKey(container.uuid, change.key, systemOnly = password == null)
+                    val saved = saveBiometricKey(container.uuid, change.key, systemOnly = false)
                     if (!saved) {
                         change.key.wipe()
                         return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
@@ -1678,25 +1647,6 @@ class ContainerVault(
         Preparation.Prepared(PreparedEncryption(containerId, made))
     }
 
-    // Prepares an encryption bound to OS biometric/system unlock instead of a user password,
-    // generating a random high-entropy wrapper password for the key file and keeping the recovery key
-    suspend fun prepareEncryptionWithSystem(containerId: Long, reason: String): SystemPreparation = withContext(NonCancellable) {
-        val cipher = cipher ?: return@withContext SystemPreparation.Refused(VaultAnswer.Unavailable)
-        if (systemKind() == null) return@withContext SystemPreparation.NotVerified(SystemAnswer.Unavailable)
-        val container = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
-        if (dao.conflictCount(dao.notesOfContainer(container.id).map { it.uuid }) > 0) return@withContext SystemPreparation.Refused(VaultAnswer.ConflictsFirst)
-        val verification = systemUnlock.verify(reason)
-        if (verification != SystemAnswer.Verified) return@withContext SystemPreparation.NotVerified(verification)
-        val stillPlain = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
-        val generated = cipher.randomPasswordChars()
-        val made = try {
-            withContext(Dispatchers.Default) { cipher.newKey(stillPlain.uuid, generated, now()) }
-        } finally {
-            generated.fill(' ')
-        }
-        SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true, systemOnly = true))
-    }
-
     // Prepares an encryption with both a user password and OS biometric/system unlock enrolled on this device
     suspend fun prepareEncryptionWithPasswordAndSystem(containerId: Long, password: CharArray, reason: String): SystemPreparation = withContext(NonCancellable) {
         val cipher = cipher ?: return@withContext SystemPreparation.Refused(VaultAnswer.Unavailable)
@@ -1707,7 +1657,7 @@ class ContainerVault(
         if (verification != SystemAnswer.Verified) return@withContext SystemPreparation.NotVerified(verification)
         val stillPlain = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext SystemPreparation.Refused(VaultAnswer.NotThere)
         val made = withContext(Dispatchers.Default) { cipher.newKey(stillPlain.uuid, password, now()) }
-        SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true, systemOnly = false))
+        SystemPreparation.Prepared(PreparedEncryption(containerId, made, saveBiometric = true))
     }
 
     // The second half: the prepared key seals the container, which then owns it. Its recovery key is
@@ -1746,7 +1696,7 @@ class ContainerVault(
                     return@withLock Encryption.Refused(outcome)
                 }
                 if (prepared.saveBiometric) {
-                    saveBiometricKey(container.uuid, made.key, systemOnly = prepared.systemOnly)
+                    saveBiometricKey(container.uuid, made.key, systemOnly = false)
                 }
                 // The rows are sealed and the key file is written: nothing that fails from here (a
                 // disk too full for VACUUM) may lose the recovery key. What was not cleaned is
@@ -2538,28 +2488,6 @@ class ContainerVault(
         KeychainPreparation.Prepared(PreparedKeychainCreation(name, color, spaceId, uuid, made))
     }
 
-    suspend fun prepareKeychainCreationWithSystem(
-        name: String,
-        color: ContainerColor,
-        spaceId: Long?,
-        reason: String,
-    ): SystemKeychainPreparation = withContext(NonCancellable) {
-        val cipher = cipher ?: return@withContext SystemKeychainPreparation.Refused(VaultAnswer.Unavailable)
-        if (systemKind() == null) return@withContext SystemKeychainPreparation.NotVerified(SystemAnswer.Unavailable)
-        val verification = systemUnlock.verify(reason)
-        if (verification != SystemAnswer.Verified) return@withContext SystemKeychainPreparation.NotVerified(verification)
-        val uuid = Uuid.random().toString()
-        val generated = cipher.randomPasswordChars()
-        val made = try {
-            withContext(Dispatchers.Default) { cipher.newKey(uuid, generated, now()) }
-        } finally {
-            generated.fill(' ')
-        }
-        SystemKeychainPreparation.Prepared(
-            PreparedKeychainCreation(name, color, spaceId, uuid, made, saveBiometric = true, systemOnly = true)
-        )
-    }
-
     suspend fun prepareKeychainCreationWithPasswordAndSystem(
         name: String,
         color: ContainerColor,
@@ -2574,7 +2502,7 @@ class ContainerVault(
         val uuid = Uuid.random().toString()
         val made = withContext(Dispatchers.Default) { cipher.newKey(uuid, password, now()) }
         SystemKeychainPreparation.Prepared(
-            PreparedKeychainCreation(name, color, spaceId, uuid, made, saveBiometric = true, systemOnly = false)
+            PreparedKeychainCreation(name, color, spaceId, uuid, made, saveBiometric = true)
         )
     }
 
@@ -2616,7 +2544,7 @@ class ContainerVault(
                 }
                 stateFlow.update { it.copy(open = it.open + prepared.uuid) }
                 if (prepared.saveBiometric) {
-                    saveBiometricKey(prepared.uuid, made.key, systemOnly = prepared.systemOnly)
+                    saveBiometricKey(prepared.uuid, made.key, systemOnly = false)
                 }
                 changed()
                 KeychainCreation.Created(containerId, made.recoveryKey)
