@@ -100,6 +100,7 @@ fun EditorScreen(
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
     val linkField by editorUiState.linkFieldStateFlow.collectAsState()
     val isReadOnly by editorUiState.isReadOnlyStateFlow.collectAsStateWithLifecycle()
+    val remoteCursors by editorUiState.remoteCursorsStateFlow.collectAsStateWithLifecycle()
     val results = editorResults?.collectAsState()?.value
     val names = fileNames?.collectAsState()?.value.orEmpty()
 
@@ -168,7 +169,14 @@ fun EditorScreen(
                 .padding(start = MediumPadding, end = DefaultPadding),
             bufferId = editorState.bufferId,
             textFieldValue = editorState.textFieldValue,
-            onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
+            onValueChange = { newValue ->
+                val baseChange = editorUiState.onFieldValueChange
+                if (baseChange != null) {
+                    baseChange(editorState.bufferId, editorState.textFieldValue.text, newValue)
+                } else {
+                    onEditorTextFieldValueChange(editorState.bufferId, newValue)
+                }
+            },
             onKeyShortcutPressed = onKeyShortcutPressed,
             focusRequester = focusRequester,
             scrollState = textScrollState,
@@ -191,6 +199,7 @@ fun EditorScreen(
             onStep = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
             scrollbarModifier = Modifier.leadsTheScrollbar(scrollSync, SyncSide.Editor),
             readOnly = isReadOnly,
+            remoteCursors = remoteCursors,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----

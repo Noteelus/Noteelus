@@ -12,13 +12,28 @@ import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 
 // The whole lines of the note that one item of the pane writes into: where they start, and their
 // text as the parse saw them
-class NoteePaneBlock(val start: Int, val text: String)
+class NoteePaneBlock(val start: Int, val text: String, val revision: Long = 0L)
 
 // The block of the note from start to the end of the line that holds end
-internal fun noteePaneBlockOf(note: String, start: Int, end: Int): NoteePaneBlock {
+internal fun noteePaneBlockOf(note: String, start: Int, end: Int, revision: Long = 0L): NoteePaneBlock {
     var lineEnd = end
     while (!isNoteeLineEnd(note, lineEnd)) lineEnd++
-    return NoteePaneBlock(start, note.substring(start, lineEnd))
+    return NoteePaneBlock(start, note.substring(start, lineEnd), revision)
+}
+
+internal fun NoteEditorSession.resolveBlock(
+    bufferId: Long,
+    note: String,
+    block: NoteePaneBlock,
+    owned: IntRange?,
+): Pair<NoteePaneBlock, String>? {
+    currentBlockOf(note, block, owned)?.let { return block to it }
+    val shifted = mapOffsetSince(bufferId, block.revision, block.start, biasRight = true)
+    if (shifted != block.start) {
+        val moved = NoteePaneBlock(shifted, block.text, currentRemoteRevision())
+        currentBlockOf(note, moved, owned)?.let { return moved to it }
+    }
+    return null
 }
 
 // The one writer of the pane. It finds the block again where it was seen, as many whole lines, and
@@ -47,24 +62,39 @@ internal fun NoteEditorSession.writeIntoBlockOfNote(
     kind: EditKind = EditKind.Step,
     burst: Any? = null,
     edits: (note: String, current: String) -> List<NoteeEdit>?,
+): String? = writeIntoResolvedBlockOfNote(bufferId, block, owned, kind, burst) { note, _, current -> edits(note, current) }
+
+internal fun NoteEditorSession.writeIntoResolvedBlockOfNote(
+    bufferId: Long,
+    block: NoteePaneBlock,
+    owned: IntRange? = null,
+    kind: EditKind = EditKind.Step,
+    burst: Any? = null,
+    edits: (note: String, resolvedBlock: NoteePaneBlock, current: String) -> List<NoteeEdit>?,
 ): String? {
     // Set by the last run of the change, the one the session keeps: it can run again on a race
     var written: String? = null
     var editedOffset: Int? = null
     edit(bufferId, kind, burst) { value ->
-        val current = currentBlockOf(value.text, block, owned)
-        val changes = current?.let { edits(value.text, it) }?.sortedBy { it.start }
-        if (current == null || changes == null || !changes.areApartWithin(current.length)) {
+        val resolved = resolveBlock(bufferId, value.text, block, owned)
+        val resolvedBlock = resolved?.first
+        val current = resolved?.second
+        val changes = if (resolvedBlock != null && current != null) {
+            edits(value.text, resolvedBlock, current)?.sortedBy { it.start }
+        } else {
+            null
+        }
+        if (resolvedBlock == null || current == null || changes == null || !changes.areApartWithin(current.length)) {
             written = null
             editedOffset = null
             value
         } else {
             written = current.withEdits(changes)
             val resultValue = changes.asReversed().fold(value) { changed, edit ->
-                changed.replaceKeepingSelection(block.start + edit.start, block.start + edit.end, edit.text)
+                changed.replaceKeepingSelection(resolvedBlock.start + edit.start, resolvedBlock.start + edit.end, edit.text)
             }
             changes.lastOrNull()?.let { last ->
-                editedOffset = (block.start + last.start + last.text.length).coerceIn(0, resultValue.text.length)
+                editedOffset = (resolvedBlock.start + last.start + last.text.length).coerceIn(0, resultValue.text.length)
             }
             resultValue
         }

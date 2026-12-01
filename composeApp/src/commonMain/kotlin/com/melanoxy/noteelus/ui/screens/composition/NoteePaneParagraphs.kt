@@ -73,16 +73,16 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         if (expected == null) return create(bufferId, base, from, to, typed, burst, valueOf, styled, writing, place)
         if (expected.text.isEmpty()) return onAnEmptyLine(bufferId, expected.start, base, from, to, typed, burst, valueOf, styled, writing)
         var result: NoteeShownWritten = NoteeShownWritten.Stale
-        val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, current ->
+        val written = session.writeIntoResolvedBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, resolved, current ->
             val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
-                keepsItsBlocks(note, expected.start, current.length, changed)
+                keepsItsBlocks(note, resolved.start, current.length, changed)
             }
             if (edit == null) {
                 result = NoteeShownWritten.Refused
-                return@writeIntoBlockOfNote null
+                return@writeIntoResolvedBlockOfNote null
             }
             val text = base.replaceRange(edit.start, edit.end, edit.text)
-            result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, text).also(writing), styled(text))
+            result = NoteeShownWritten.Written(NoteePaneBlock(resolved.start, text, session.currentRemoteRevision()).also(writing), styled(text))
             listOf(changeOf(current, text))
         }
         return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result

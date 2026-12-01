@@ -290,6 +290,10 @@ private class SocketLanConnection(
     private val socket: Socket,
 ) : LanConnection {
 
+    init {
+        runCatching { socket.tcpNoDelay = true }
+    }
+
     override val remoteHost: String = socket.inetAddress?.hostAddress.orEmpty()
     private val sendMutex = Mutex()
     private val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))

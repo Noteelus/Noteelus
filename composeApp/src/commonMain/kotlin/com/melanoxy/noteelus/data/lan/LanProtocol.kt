@@ -46,6 +46,20 @@ data class LanRoomStatus(
     val connectedCount: Int get() = connectedPeerNames.size
 }
 
+data class LanRemoteCursor(
+    val deviceId: String,
+    val deviceName: String,
+    val roomUuid: String,
+    val noteUuid: String,
+    val selectionStart: Int,
+    val selectionEnd: Int,
+    val colorIndex: Int,
+    val updatedAtMillis: Long,
+)
+
+fun lanPeerColorIndex(deviceId: String): Int =
+    (deviceId.hashCode() and Int.MAX_VALUE) % 6
+
 @Serializable
 data class LanInvitePrompt(
     val roomUuid: String,
@@ -146,6 +160,22 @@ sealed interface LanMessage {
         val baseContentMd5: String,
         val updatedAtMillis: Long,
         val senderDeviceId: String,
+        val cursorStart: Int? = null,
+        val cursorEnd: Int? = null,
+        val senderDeviceName: String? = null,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("cursor")
+    data class NoteCursorUpdate(
+        val roomUuid: String,
+        val noteUuid: String? = null,
+        val selectionStart: Int = 0,
+        val selectionEnd: Int = 0,
+        val contentMd5: String = "",
+        val senderDeviceId: String,
+        val senderDeviceName: String = "",
+        val updatedAtMillis: Long = 0L,
     ) : LanMessage
 
     @Serializable

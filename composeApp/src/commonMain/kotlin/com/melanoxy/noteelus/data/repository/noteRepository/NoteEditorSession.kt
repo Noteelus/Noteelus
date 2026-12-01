@@ -9,6 +9,10 @@ import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.lan.diffEditSpan
+import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
+import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
+import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -50,6 +54,7 @@ data class NoteEditorState(
     // Reached by Précédent or Suivant: the pane shows it where it was left, as a note opened any other
     // way starts at its top
     val byHistory: Boolean = false,
+    val remoteRevision: Long = 0L,
 ) {
     // Where Nouvelle note, Importer and Télécharger go: the open note's folder or container
     val place: NotePlace? get() = folderId?.let { NotePlace.Folder(it) } ?: containerId?.let { NotePlace.Container(it) }
@@ -87,6 +92,32 @@ data class PaneEditLocation(val bufferId: Long, val offset: Int)
 // The note the lock of a container left, and the editor's buffer right after it
 data class LeftNote(val noteId: Long, val bufferId: Long)
 
+data class LocalCursorLocation(
+    val noteId: Long,
+    val bufferId: Long,
+    val selectionStart: Int,
+    val selectionEnd: Int,
+    val fromPane: Boolean,
+)
+
+data class RemoteTextShift(
+    val revision: Long,
+    val bufferId: Long,
+    val start: Int,
+    val oldEnd: Int,
+    val newEnd: Int,
+)
+
+sealed interface LiveRemoteMergeResult {
+    data object NotOpen : LiveRemoteMergeResult
+    data class Unchanged(val text: String) : LiveRemoteMergeResult
+    data class Applied(
+        val previousText: String,
+        val mergedText: String,
+        val bufferId: Long,
+    ) : LiveRemoteMergeResult
+}
+
 // The open note. All its text goes through here and it alone writes that text to the database
 class NoteEditorSession(
     private val noteDao: NoteDao,
@@ -112,6 +143,67 @@ class NoteEditorSession(
         )
     )
     val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
+
+    private val localCursorMutableStateFlow = MutableStateFlow<LocalCursorLocation?>(null)
+    val localCursorFlow: StateFlow<LocalCursorLocation?> = localCursorMutableStateFlow.asStateFlow()
+
+    @kotlin.concurrent.Volatile
+    var lastLocalEditMillis: Long = 0L
+        private set
+
+    private data class RemoteShiftLog(
+        val revision: Long = 0L,
+        val bufferId: Long = LAUNCH_BUFFER_ID,
+        val shifts: List<RemoteTextShift> = emptyList(),
+    )
+
+    private val remoteShiftLog = MutableStateFlow(RemoteShiftLog())
+
+    fun currentRemoteRevision(): Long = remoteShiftLog.value.revision
+
+    fun mapOffsetSince(bufferId: Long, sinceRevision: Long, offset: Int, biasRight: Boolean = false): Int {
+        val log = remoteShiftLog.value
+        if (log.bufferId != bufferId) return offset.coerceAtLeast(0)
+        var pos = offset.coerceAtLeast(0)
+        for (shift in log.shifts) {
+            if (shift.bufferId == bufferId && shift.revision > sinceRevision) {
+                val delta = shift.newEnd - shift.oldEnd
+                pos = when {
+                    if (biasRight && shift.start == shift.oldEnd) pos < shift.start else pos <= shift.start -> pos
+                    pos >= shift.oldEnd -> (pos + delta).coerceAtLeast(0)
+                    else -> shift.newEnd.coerceAtLeast(0)
+                }
+            }
+        }
+        return pos
+    }
+
+    fun updatePaneCursor(bufferId: Long, selectionStart: Int, selectionEnd: Int) {
+        val state = editorStateMutableStateFlow.value
+        val noteId = state.noteId ?: return
+        if (state.bufferId != bufferId) return
+        val len = state.textFieldValue.text.length
+        val start = selectionStart.coerceIn(0, len)
+        val end = selectionEnd.coerceIn(0, len)
+        lastPaneEdit = PaneEditLocation(bufferId, end)
+        localCursorMutableStateFlow.value = LocalCursorLocation(
+            noteId = noteId,
+            bufferId = bufferId,
+            selectionStart = start,
+            selectionEnd = end,
+            fromPane = true,
+        )
+    }
+
+    fun markOpenNoteSaved(noteId: Long, savedContent: String) {
+        editorStateMutableStateFlow.update { current ->
+            if (current.noteId == noteId && current.textFieldValue.text == savedContent && current.savedText != savedContent) {
+                current.copy(savedText = savedContent)
+            } else {
+                current
+            }
+        }
+    }
 
     // The notes opened in this run, for Précédent and Suivant. Written under the lock, where the
     // open note changes
@@ -213,20 +305,125 @@ class NoteEditorSession(
     // with one burst token, which the pane keeps while it types at one caret, are one step together
     fun edit(bufferId: Long, kind: EditKind = EditKind.Step, burst: Any? = null, change: (TextFieldValue) -> TextFieldValue) {
         val now = timeSource.markNow()
+        var appliedState: NoteEditorState? = null
+        var textChanged = false
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == bufferId) {
                 val changed = change(current.textFieldValue)
                 if (isCurrentNoteReadOnly(current) && changed.text != current.textFieldValue.text) {
-                    current.copy(textFieldValue = current.textFieldValue.copy(selection = changed.selection))
+                    val next = current.copy(textFieldValue = current.textFieldValue.copy(selection = changed.selection))
+                    appliedState = next
+                    textChanged = false
+                    next
                 } else {
-                    current.copy(
+                    val next = current.copy(
                         textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
                         undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
                     )
+                    appliedState = next
+                    textChanged = changed.text != current.textFieldValue.text
+                    next
                 }
             } else {
+                appliedState = null
+                textChanged = false
                 current
             }
+        }
+        val state = appliedState ?: return
+        if (textChanged) lastLocalEditMillis = now()
+        val noteId = state.noteId
+        if (noteId != null && (kind == EditKind.EditorKeys || paneFocus == null)) {
+            val sel = state.textFieldValue.selection
+            localCursorMutableStateFlow.value = LocalCursorLocation(
+                noteId = noteId,
+                bufferId = state.bufferId,
+                selectionStart = sel.start,
+                selectionEnd = sel.end,
+                fromPane = false,
+            )
+        }
+    }
+
+    /**
+     * Source-editor `onValueChange` entry point that rebases local typing/selection on top of any
+     * concurrent remote edit that landed between the last Compose frame and this input event.
+     */
+    fun editFromEditorField(bufferId: Long, baseText: String, incoming: TextFieldValue) {
+        val now = timeSource.markNow()
+        var appliedState: NoteEditorState? = null
+        var textChanged = false
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId != bufferId) {
+                appliedState = null
+                textChanged = false
+                return@update current
+            }
+            val currentText = current.textFieldValue.text
+            if (currentText == baseText) {
+                if (isCurrentNoteReadOnly(current) && incoming.text != currentText) {
+                    val next = current.copy(textFieldValue = current.textFieldValue.copy(selection = incoming.selection))
+                    appliedState = next
+                    textChanged = false
+                    return@update next
+                }
+                val next = current.copy(
+                    textFieldValue = incoming.copy(annotatedString = highlight(incoming.text)),
+                    undoHistory = current.undoHistory.after(current.textFieldValue, incoming, EditKind.EditorKeys, now, null),
+                )
+                appliedState = next
+                textChanged = incoming.text != currentText
+                return@update next
+            }
+
+            // A concurrent remote merge changed the note text since this frame was composed: rebase!
+            if (isCurrentNoteReadOnly(current) || incoming.text == baseText) {
+                val mappedSel = mapRangeAcrossDiff(baseText, currentText, incoming.selection)
+                val mappedComp = mapCompositionAcrossDiff(baseText, currentText, incoming.composition)
+                val next = current.copy(
+                    textFieldValue = current.textFieldValue.copy(selection = mappedSel, composition = mappedComp)
+                )
+                appliedState = next
+                textChanged = false
+                return@update next
+            }
+
+            val (editStart, editEnd, typed) = editorDiffOf(baseText, incoming.text, incoming.selection.min)
+            val mappedStart = mapOffsetAcrossDiff(baseText, currentText, editStart).coerceIn(0, currentText.length)
+            val mappedEnd = mapOffsetAcrossDiff(baseText, currentText, editEnd).coerceIn(mappedStart, currentText.length)
+            val rebasedText = currentText.replaceRange(mappedStart, mappedEnd, typed)
+            val rebasedCaret = (mappedStart + typed.length).coerceIn(0, rebasedText.length)
+            val rebasedComposition = incoming.composition?.let { comp ->
+                val shift = mappedStart - editStart
+                TextRange(
+                    (comp.start + shift).coerceIn(0, rebasedText.length),
+                    (comp.end + shift).coerceIn(0, rebasedText.length),
+                )
+            }
+            val rebasedValue = TextFieldValue(
+                annotatedString = highlight(rebasedText),
+                selection = TextRange(rebasedCaret),
+                composition = rebasedComposition,
+            )
+            val next = current.copy(
+                textFieldValue = rebasedValue,
+                undoHistory = current.undoHistory.after(current.textFieldValue, rebasedValue, EditKind.EditorKeys, now, null),
+            )
+            appliedState = next
+            textChanged = rebasedText != currentText
+            next
+        }
+        val state = appliedState ?: return
+        if (textChanged) lastLocalEditMillis = now()
+        state.noteId?.let { noteId ->
+            val sel = state.textFieldValue.selection
+            localCursorMutableStateFlow.value = LocalCursorLocation(
+                noteId = noteId,
+                bufferId = state.bufferId,
+                selectionStart = sel.start,
+                selectionEnd = sel.end,
+                fromPane = false,
+            )
         }
     }
 
@@ -643,6 +840,77 @@ class NoteEditorSession(
         replaceOpenTextOnly(noteId, expected, text, isSaved = true) != null
 
     /**
+     * Atomically computes and applies a live remote merge against the open editor state, preserving
+     * caret/selection, active IME composition (when non-overlapping), and recording a revision shift.
+     */
+    fun applyLiveRemoteMerge(
+        noteId: Long,
+        markSaved: Boolean = false,
+        merge: (currentText: String) -> String,
+    ): LiveRemoteMergeResult {
+        while (true) {
+            val current = editorStateMutableStateFlow.value
+            if (current.noteId != noteId) return LiveRemoteMergeResult.NotOpen
+            val currentText = current.textFieldValue.text
+            val mergedText = merge(currentText)
+            if (mergedText == currentText) {
+                if (markSaved && current.savedText != mergedText) {
+                    val synced = current.copy(savedText = mergedText)
+                    if (!editorStateMutableStateFlow.compareAndSet(current, synced)) continue
+                }
+                return LiveRemoteMergeResult.Unchanged(mergedText)
+            }
+            val span = diffEditSpan(currentText, mergedText)
+            val nextSelection = mapRangeAcrossDiff(currentText, mergedText, current.textFieldValue.selection)
+            val nextComposition = mapCompositionAcrossDiff(currentText, mergedText, current.textFieldValue.composition)
+            val next = current.copy(
+                textFieldValue = TextFieldValue(highlight(mergedText), nextSelection, nextComposition),
+                savedText = if (markSaved) mergedText else current.savedText,
+                remoteRevision = current.remoteRevision + 1L,
+            )
+            if (editorStateMutableStateFlow.compareAndSet(current, next)) {
+                if (span != null) {
+                    remoteShiftLog.update { log ->
+                        val nextRev = log.revision + 1L
+                        val entry = RemoteTextShift(
+                            revision = nextRev,
+                            bufferId = current.bufferId,
+                            start = span.start,
+                            oldEnd = span.oldEnd,
+                            newEnd = span.newEnd,
+                        )
+                        val baseShifts = if (log.bufferId == current.bufferId) log.shifts else emptyList()
+                        val updatedShifts = (baseShifts + entry).let { list ->
+                            if (list.size > 128) list.takeLast(128) else list
+                        }
+                        RemoteShiftLog(revision = nextRev, bufferId = current.bufferId, shifts = updatedShifts)
+                    }
+                }
+                localCursorMutableStateFlow.update { cursor ->
+                    if (cursor != null && cursor.bufferId == current.bufferId && cursor.fromPane) {
+                        val mappedStart = mapOffsetAcrossDiff(currentText, mergedText, cursor.selectionStart)
+                        val mappedEnd = mapOffsetAcrossDiff(currentText, mergedText, cursor.selectionEnd)
+                        cursor.copy(selectionStart = mappedStart, selectionEnd = mappedEnd)
+                    } else {
+                        LocalCursorLocation(
+                            noteId = noteId,
+                            bufferId = current.bufferId,
+                            selectionStart = nextSelection.start,
+                            selectionEnd = nextSelection.end,
+                            fromPane = false,
+                        )
+                    }
+                }
+                return LiveRemoteMergeResult.Applied(
+                    previousText = currentText,
+                    mergedText = mergedText,
+                    bufferId = current.bufferId,
+                )
+            }
+        }
+    }
+
+    /**
      * Live remote merge helper for LAN synchronous Spaces: swaps the open editor's text while
      * shifting caret/selection around the changed span instead of pushing an undo step or clamping
      * to a stale offset.
@@ -657,31 +925,10 @@ class NoteEditorSession(
                 if (editorStateMutableStateFlow.compareAndSet(current, synced)) return true
                 continue
             }
-            val minLen = minOf(expectedText.length, newText.length)
-            var prefix = 0
-            while (prefix < minLen && expectedText[prefix] == newText[prefix]) prefix++
-            var suffix = 0
-            while (
-                suffix < minLen - prefix &&
-                expectedText[expectedText.length - 1 - suffix] == newText[newText.length - 1 - suffix]
-            ) {
-                suffix++
+            val res = applyLiveRemoteMerge(noteId, markSaved = true) { currentText ->
+                if (currentText == expectedText) newText else currentText
             }
-            val delta = newText.length - expectedText.length
-            val oldChangeEnd = expectedText.length - suffix
-            val newChangeEnd = (prefix + (newText.length - prefix - suffix)).coerceIn(0, newText.length)
-            fun mapPos(pos: Int): Int = when {
-                pos <= prefix -> pos.coerceIn(0, newText.length)
-                pos >= oldChangeEnd -> (pos + delta).coerceIn(0, newText.length)
-                else -> newChangeEnd
-            }
-            val sel = current.textFieldValue.selection
-            val nextSelection = TextRange(mapPos(sel.start), mapPos(sel.end))
-            val next = current.copy(
-                textFieldValue = TextFieldValue(highlight(newText), nextSelection),
-                savedText = newText,
-            )
-            if (editorStateMutableStateFlow.compareAndSet(current, next)) return true
+            return res is LiveRemoteMergeResult.Applied || res is LiveRemoteMergeResult.Unchanged
         }
     }
 
@@ -859,6 +1106,16 @@ class NoteEditorSession(
             )
             if (editorStateMutableStateFlow.compareAndSet(current, next)) {
                 lastPaneEdit = null
+                remoteShiftLog.update { log -> RemoteShiftLog(revision = log.revision + 1L, bufferId = next.bufferId, shifts = emptyList()) }
+                localCursorMutableStateFlow.value = note?.let {
+                    LocalCursorLocation(
+                        noteId = it.id,
+                        bufferId = next.bufferId,
+                        selectionStart = caret.start,
+                        selectionEnd = caret.end,
+                        fromPane = false,
+                    )
+                }
                 current.noteId?.let { caretOfNotes[it] = current.textFieldValue.selection }
                 // Every way the open note changes comes here: the history never names another note
                 when (arrival) {
@@ -952,4 +1209,19 @@ class NoteEditorSession(
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()
+}
+
+private fun editorDiffOf(old: String, new: String, caret: Int): Triple<Int, Int, String> {
+    val after = new.length - caret
+    if (caret in 0..new.length && after <= old.length && old.endsWith(new.substring(caret))) {
+        val to = old.length - after
+        var from = 0
+        while (from < to && from < caret && old[from] == new[from]) from++
+        return Triple(from, to, new.substring(from, caret))
+    }
+    var from = 0
+    while (from < old.length && from < new.length && old[from] == new[from]) from++
+    var end = 0
+    while (end < old.length - from && end < new.length - from && old[old.length - 1 - end] == new[new.length - 1 - end]) end++
+    return Triple(from, old.length - end, new.substring(from, new.length - end))
 }

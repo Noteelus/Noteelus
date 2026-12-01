@@ -112,6 +112,59 @@ fun noteeShownCaretInBlock(
     return size
 }
 
+private fun lineStartAt(text: String, offset: Int): Int {
+    var i = offset.coerceIn(0, text.length)
+    while (i > 0 && text[i - 1] != '\n' && text[i - 1] != '\r') i--
+    return i
+}
+
+/**
+ * Maps a note source offset to the shown caret offset within this specific sub-block, returning
+ * null when [sourceOffset] falls outside this text sub-block (so sibling list items or callout
+ * title vs body never double-draw a remote cursor).
+ */
+fun noteeShownCaretIfInBlock(
+    blockStart: Int,
+    block: String,
+    kind: NoteePaneText?,
+    sourceOffset: Int,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+): Int? {
+    if (kind == null && block.isEmpty()) {
+        return if (sourceOffset == blockStart) 0 else null
+    }
+    if (kind == null) {
+        val blockEnd = blockStart + block.length
+        if (sourceOffset !in blockStart..blockEnd) return null
+        return noteeShownCaretInBlock(blockStart, block, null, sourceOffset, valueOf)
+    }
+    val lines = kind.linesOf(block) ?: return null
+    if (lines.ranges.isEmpty()) return null
+    val partLast = blockStart + lines.ranges.last().end
+    val blockEnd = blockStart + block.length
+    val (minAllowed, maxAllowed) = when (kind) {
+        NoteePaneText.Title, NoteePaneText.Quote, NoteePaneText.Code, NoteePaneText.DetailsLabel ->
+            blockStart to blockEnd
+        NoteePaneText.CalloutTitle ->
+            blockStart to partLast
+        NoteePaneText.CalloutBody -> {
+            val lineStart = blockStart + lineStartAt(block, lines.ranges.first().start)
+            val titleLines = NoteePaneText.CalloutTitle.linesOf(block)
+            val afterTitle = titleLines?.ranges?.lastOrNull()?.end?.let { blockStart + it + 1 } ?: blockStart
+            maxOf(lineStart, afterTitle) to blockEnd
+        }
+        is NoteePaneText.ListItem -> {
+            val lineStart = blockStart + lineStartAt(block, lines.ranges.first().start)
+            val nextLines = NoteePaneText.ListItem(kind.index + 1).linesOf(block)
+            val nextStart = nextLines?.ranges?.firstOrNull()?.start?.let { blockStart + lineStartAt(block, it) }
+            val upper = if (nextStart != null) minOf(partLast, nextStart - 1) else partLast
+            lineStart to upper
+        }
+    }
+    if (sourceOffset < minAllowed || sourceOffset > maxAllowed) return null
+    return noteeShownCaretInBlock(blockStart, block, kind, sourceOffset, valueOf)
+}
+
 // Clean human-readable text copied to the system clipboard for [minSource, maxSource) of note.
 fun noteePaneSelectionCopiedText(
     note: String,
