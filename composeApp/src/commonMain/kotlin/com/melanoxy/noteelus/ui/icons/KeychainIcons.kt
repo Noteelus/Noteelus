@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.icons
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -35,15 +36,24 @@ object KeychainIcons {
             }
         }.build()
 
-    // Shield + key icon for Trousseau / Keychain containers
+    // Rounded keyhole badge icon for Trousseau / Keychain containers
     val ShieldKey: ImageVector by lazy {
-        outline(
-            "KeychainShieldKey",
-            "M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3",
-            "M12 11a1.5 1.5 0 1 0 0 -3a1.5 1.5 0 0 0 0 3",
-            "M12 11v5",
-            "M12 14h2",
-        )
+        ImageVector.Builder(
+            name = "KeychainShieldKey",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(
+                pathData = addPathNodes(
+                    "M3 8 a5 5 0 0 1 5 -5 h8 a5 5 0 0 1 5 5 v8 a5 5 0 0 1 -5 5 h-8 a5 5 0 0 1 -5 -5 Z " +
+                        "M10.35 12.54 A3.2 3.2 0 1 1 13.65 12.54 L13.65 16.05 A1.65 1.65 0 0 1 10.35 16.05 Z"
+                ),
+                pathFillType = PathFillType.EvenOdd,
+                fill = SolidColor(Color(0xFF000000)),
+            )
+        }.build()
     }
 
     // Globe / web login badge

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -480,7 +481,7 @@ class KeychainPreviewCaptureTest {
         )
 
         listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark).forEach { (suffix, mode) ->
-            TestScene(width = 1120, height = 880, density = 2f) {
+            TestScene(width = 1120, height = 920, density = 2f) {
                 NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
                     val accentSwatch = containerSwatchOf(ContainerColor.Coral)
                     Column(
@@ -579,6 +580,211 @@ class KeychainPreviewCaptureTest {
             }.use { scene ->
                 val bytes = scene.png()
                 dir?.let { File(it, "keychain-icon-d-proposals-$suffix.png").writeBytes(bytes) }
+            }
+        }
+    }
+
+    @Test
+    fun renderKeyholeBadgeProposals() {
+        val writeToDisk = System.getenv("NOTEELUS_CAPTURE_KEYCHAIN") == "1"
+        val dir = if (writeToDisk) outDir() else null
+
+        val trapezoidPath =
+            "M5.6 3.2 H18.4 Q21.1 3.2 20.65 5.9 L19.05 18.1 Q18.7 20.8 16.0 20.8 H8.0 Q5.3 20.8 4.95 18.1 L3.35 5.9 Q2.9 3.2 5.6 3.2 Z"
+        val squirclePath =
+            "M3 8 a5 5 0 0 1 5 -5 h8 a5 5 0 0 1 5 5 v8 a5 5 0 0 1 -5 5 h-8 a5 5 0 0 1 -5 -5 Z"
+        val largeKeyholeCutout =
+            "M10.35 12.54 A3.2 3.2 0 1 1 13.65 12.54 L13.65 16.05 A1.65 1.65 0 0 1 10.35 16.05 Z"
+        val innerKeyhole =
+            "M10.75 12.11 A2.45 2.45 0 1 1 13.25 12.11 L13.25 15.65 A1.25 1.25 0 0 1 10.75 15.65 Z"
+
+        fun buildVector(
+            name: String,
+            build: ImageVector.Builder.() -> Unit,
+        ): ImageVector = ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply(build).build()
+
+        data class KeyholeCandidate(
+            val code: String,
+            val title: String,
+            val subtitle: String,
+            val vector: ImageVector,
+        )
+
+        val candidates = listOf(
+            KeyholeCandidate(
+                code = "K1",
+                title = "Trapèze plein + serrure",
+                subtitle = "Le plus proche du style Enpass",
+                vector = buildVector("KeyholeK1") {
+                    addPath(
+                        pathData = addPathNodes("$trapezoidPath $largeKeyholeCutout"),
+                        pathFillType = PathFillType.EvenOdd,
+                        fill = SolidColor(Color(0xFF000000)),
+                    )
+                },
+            ),
+            KeyholeCandidate(
+                code = "K2",
+                title = "Carré arrondi plein + serrure",
+                subtitle = "Variante badge symétrique arrondi",
+                vector = buildVector("KeyholeK2") {
+                    addPath(
+                        pathData = addPathNodes("$squirclePath $largeKeyholeCutout"),
+                        pathFillType = PathFillType.EvenOdd,
+                        fill = SolidColor(Color(0xFF000000)),
+                    )
+                },
+            ),
+            KeyholeCandidate(
+                code = "K3",
+                title = "Contour + serrure pleine",
+                subtitle = "Hybride trait fin Noteelus",
+                vector = buildVector("KeyholeK3") {
+                    addPath(
+                        pathData = addPathNodes(trapezoidPath),
+                        fill = SolidColor(Color.Transparent),
+                        stroke = SolidColor(Color(0xFF000000)),
+                        strokeLineWidth = 2f,
+                        strokeLineCap = StrokeCap.Round,
+                        strokeLineJoin = StrokeJoin.Round,
+                    )
+                    addPath(
+                        pathData = addPathNodes(innerKeyhole),
+                        fill = SolidColor(Color(0xFF000000)),
+                    )
+                },
+            ),
+            KeyholeCandidate(
+                code = "K4",
+                title = "Tout contour (Tabler)",
+                subtitle = "100 % filaire comme Box et Lock",
+                vector = buildVector("KeyholeK4") {
+                    addPath(
+                        pathData = addPathNodes(trapezoidPath),
+                        fill = SolidColor(Color.Transparent),
+                        stroke = SolidColor(Color(0xFF000000)),
+                        strokeLineWidth = 2f,
+                        strokeLineCap = StrokeCap.Round,
+                        strokeLineJoin = StrokeJoin.Round,
+                    )
+                    addPath(
+                        pathData = addPathNodes(innerKeyhole),
+                        fill = SolidColor(Color.Transparent),
+                        stroke = SolidColor(Color(0xFF000000)),
+                        strokeLineWidth = 1.85f,
+                        strokeLineCap = StrokeCap.Round,
+                        strokeLineJoin = StrokeJoin.Round,
+                    )
+                },
+            ),
+        )
+
+        listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark).forEach { (suffix, mode) ->
+            TestScene(width = 1120, height = 920, density = 2f) {
+                NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
+                    val accentSwatch = containerSwatchOf(ContainerColor.Coral)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Notee.colors.windowBg)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "Propositions style badge serrure",
+                            style = NoteeStyle().copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Notee.colors.text),
+                        )
+                        val rows = candidates.chunked(2)
+                        for (rowItems in rows) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                for (item in rowItems) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(CornerShapeInSize))
+                                            .background(Notee.colors.cardBg)
+                                            .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(CornerShapeInSize))
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            ) {
+                                                Text(
+                                                    text = item.code,
+                                                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Notee.colors.accent),
+                                                )
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = item.title,
+                                                    style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                                                )
+                                                Text(
+                                                    text = item.subtitle,
+                                                    style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textMuted),
+                                                )
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Notee.colors.insetBg)
+                                                .padding(vertical = 10.dp, horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                        ) {
+                                            Icon(item.vector, contentDescription = null, tint = Notee.colors.accent, modifier = Modifier.size(36.dp))
+                                            Icon(item.vector, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(22.dp))
+                                            Icon(item.vector, contentDescription = null, tint = accentSwatch, modifier = Modifier.size(16.dp))
+                                        }
+
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Notee.colors.windowBg)
+                                                .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Icon(ActionbarIconPack.BoxIcon, contentDescription = null, tint = containerSwatchOf(ContainerColor.Blue), modifier = Modifier.size(15.dp))
+                                                Text("Notes Perso", style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted))
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Icon(item.vector, contentDescription = null, tint = accentSwatch, modifier = Modifier.size(15.dp))
+                                                Text("Trousseau", style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text))
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Icon(ActionbarIconPack.Lock, contentDescription = null, tint = containerSwatchOf(ContainerColor.Green), modifier = Modifier.size(15.dp))
+                                                Text("Coffre chiffré", style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }.use { scene ->
+                val bytes = scene.png()
+                dir?.let { File(it, "keychain-icon-keyhole-proposals-$suffix.png").writeBytes(bytes) }
             }
         }
     }
