@@ -99,6 +99,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
@@ -159,8 +160,8 @@ import noteelus.composeapp.generated.resources.composition_map_timeline_full
 import noteelus.composeapp.generated.resources.composition_map_timeline_minimal
 import noteelus.composeapp.generated.resources.composition_map_timeline_off
 import noteelus.composeapp.generated.resources.composition_map_unit
+import noteelus.composeapp.generated.resources.composition_map_delete
 import noteelus.composeapp.generated.resources.composition_map_visited_countries
-import noteelus.composeapp.generated.resources.composition_menu_delete
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -758,19 +759,40 @@ private fun MapSettingsContent(
             },
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             SettingsAction(stringResource(Res.string.composition_graph_edit_data), onClick = onEditData)
-            if (onDelete != null) {
-                SettingsAction(
-                    text = stringResource(Res.string.composition_menu_delete),
-                    color = Notee.colors.error,
-                    onClick = onDelete,
-                )
-            }
+        }
+
+        if (onDelete != null) {
+            Spacer(Modifier.height(10.dp))
+            SettingsCard(
+                {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button, onClick = onDelete)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Trash,
+                            contentDescription = null,
+                            tint = Notee.colors.error,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.composition_map_delete),
+                            style = NoteeStyle().copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Notee.colors.error,
+                            ),
+                        )
+                    }
+                },
+            )
         }
     }
 }

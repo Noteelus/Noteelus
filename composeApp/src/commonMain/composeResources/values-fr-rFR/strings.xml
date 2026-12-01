@@ -1079,6 +1079,7 @@
     <string name="composition_map_move_globe">Déplacer le globe (X / Y)</string>
     <string name="composition_map_unresolved_place">Lieu introuvable : %1$s</string>
     <string name="composition_map_edit">Modifier</string>
+    <string name="composition_map_delete">Supprimer la carte</string>
     <string name="editor_map_add_step">Ajouter une étape</string>
     <string name="editor_map_step_section">Étape</string>
     <string name="editor_map_step_insert_above">Insérer une étape au-dessus</string>
