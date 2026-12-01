@@ -15,6 +15,7 @@ actual object FileKit {
         // Filter by extension
         val extensions = when (type) {
             PickerType.Image -> imageExtensions
+            PickerType.ImageWithMetadata -> imageWithMetadataExtensions
             PickerType.Video -> videoExtensions
             PickerType.ImageAndVideo -> imageExtensions + videoExtensions
             is PickerType.File -> type.extensions

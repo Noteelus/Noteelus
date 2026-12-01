@@ -246,6 +246,7 @@ import com.melanoxy.noteelus.notee.noteeMapTitleOf
 import com.melanoxy.noteelus.notee.noteeMapTitleWrite
 import com.melanoxy.noteelus.notee.noteeMapUnitWrite
 import com.melanoxy.noteelus.notee.noteeMapUpdateStopWrite
+import com.melanoxy.noteelus.notee.normalizeMapPhotoForDisplay
 import com.melanoxy.noteelus.notee.readMapPhotoExif
 import com.melanoxy.noteelus.notee.readNoteeMap
 import com.melanoxy.noteelus.notee.readNoteeMapSettings
@@ -2011,25 +2012,26 @@ class CompositionViewModel(
     private suspend fun storeMapPhotoForOpenNote(fileName: String, bytes: ByteArray): StoredMapPhoto? {
         if (getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true) return null
         val open = noteEditorSession.editorStateFlow.value
-        val exif = readMapPhotoExif(bytes)
+        val exif = withContext(Dispatchers.Default) { readMapPhotoExif(bytes) }
         val caption = fileName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.').trim()
-        val ext = fileName.substringAfterLast('.', "jpg").lowercase().ifBlank { "jpg" }
+        val (finalName, finalBytes) = normalizeMapPhotoForDisplay(fileName, bytes)
+        val ext = finalName.substringAfterLast('.', "jpg").lowercase().ifBlank { "jpg" }
         val noteFiles = getKoin().getOrNull<NoteFiles>()
         if (noteFiles != null) {
-            val stored = noteFiles.batch(open.noteId, open.place, open.textFieldValue.text, caption).store(fileName, ext, bytes)
+            val stored = noteFiles.batch(open.noteId, open.place, open.textFieldValue.text, caption).store(finalName, ext, finalBytes)
             return StoredMapPhoto(storedName = stored.storedName, caption = caption, exif = exif)
         }
-        val sealedName = vault?.sealNewFile(open.noteId, fileName, bytes, draftPlace = open.place)
+        val sealedName = vault?.sealNewFile(open.noteId, finalName, finalBytes, draftPlace = open.place)
         if (sealedName != null) {
             return StoredMapPhoto(storedName = sealedName, caption = caption, exif = exif)
         }
-        val filePath = fileStorageManager.saveFile(fileName = fileName, data = bytes)
+        val filePath = fileStorageManager.saveFile(fileName = finalName, data = finalBytes)
         getKoin().getOrNull<DocumentFileRepository>()?.createDocumentFileEntry(
             DocumentFileEntity(
                 filePath = filePath,
-                fileName = fileName,
+                fileName = finalName,
                 fileExtension = ext,
-                fileSize = bytes.size.toLong(),
+                fileSize = finalBytes.size.toLong(),
                 fileDescription = caption,
             ),
         )

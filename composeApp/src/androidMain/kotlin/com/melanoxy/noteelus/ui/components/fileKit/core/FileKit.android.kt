@@ -93,6 +93,31 @@ actual object FileKit {
                     launcher.launch(request)
                 }
 
+                // PickVisualMedia strips GPS EXIF by design on Android; OpenDocument with image/* preserves original EXIF bytes
+                PickerType.ImageWithMetadata -> {
+                    when {
+                        mode is PickerMode.Single || mode is PickerMode.Multiple && mode.maxItems == 1 -> {
+                            val contract = ActivityResultContracts.OpenDocument()
+                            val launcher = registry.register(key, contract) { uri ->
+                                val result = uri?.let { listOf(PlatformFile(it, context)) }
+                                continuation.resume(result)
+                            }
+                            launcher.launch(arrayOf("image/*"))
+                        }
+
+                        mode is PickerMode.Multiple -> {
+                            val contract = ActivityResultContracts.OpenMultipleDocuments()
+                            val launcher = registry.register(key, contract) { uris ->
+                                val result = uris.map { PlatformFile(it, context) }
+                                continuation.resume(result)
+                            }
+                            launcher.launch(arrayOf("image/*"))
+                        }
+
+                        else -> throw IllegalArgumentException("Unsupported mode: $mode")
+                    }
+                }
+
                 // Every type, whatever the extensions: a document provider may give a .md file any
                 // MIME type, and an older Android may not know md at all. The caller keeps the
                 // extensions it wants
