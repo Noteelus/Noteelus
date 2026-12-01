@@ -5,9 +5,16 @@ import com.melanoxy.noteelus.data.cipher.ContainerKey
 import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
 import com.melanoxy.noteelus.data.drive.SealedNoteBytes
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 
 // A note of an encrypted container opened in memory: its head and its body
-data class OpenedNote(val title: String, val text: String, val created: Long, val edited: Long)
+data class OpenedNote(
+    val title: String,
+    val text: String,
+    val created: Long,
+    val edited: Long,
+    val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+)
 
 data class OpenedFolder(val name: String, val created: Long, val edited: Long)
 
@@ -23,14 +30,14 @@ class OpenContainer internal constructor(private val cipher: ContainerCipher, pr
     fun openNote(uuid: String, head: ByteArray, body: ByteArray): OpenedNote? {
         val opened = open(PieceKind.NoteHead, uuid, head)?.let(::noteHeadOf) ?: return null
         val text = open(PieceKind.NoteBody, uuid, body)?.let(::textOf) ?: return null
-        return OpenedNote(opened.title, text, opened.created, opened.edited)
+        return OpenedNote(opened.title, text, opened.created, opened.edited, opened.mediaStorage)
     }
 
     fun openFolder(uuid: String, head: ByteArray): OpenedFolder? =
         open(PieceKind.FolderHead, uuid, head)?.let(::folderHeadOf)?.let { OpenedFolder(it.name, it.created, it.edited) }
 
     fun sealNote(uuid: String, note: OpenedNote): SealedNoteBytes = SealedNoteBytes(
-        cipher.seal(key, PieceKind.NoteHead, uuid, NoteHead(note.title, note.created, note.edited).bytes()),
+        cipher.seal(key, PieceKind.NoteHead, uuid, NoteHead(note.title, note.created, note.edited, note.mediaStorage).bytes()),
         cipher.seal(key, PieceKind.NoteBody, uuid, note.text.encodeToByteArray()),
     )
 

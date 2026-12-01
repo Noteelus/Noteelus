@@ -158,6 +158,7 @@ import androidx.compose.ui.layout.LocalPinnableContainer
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
@@ -220,6 +221,7 @@ fun NoteeMainScreen(
 
 
     val isOpenNoteFavorite by sharedComponentViewModel.isOpenNoteFavoriteStateFlow.collectAsStateWithLifecycle()
+    val noteDetailsState by sharedComponentViewModel.noteDetailsStateFlow.collectAsStateWithLifecycle()
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
     val paneUiState = compositionViewModel.compositionUiState
     val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
@@ -435,6 +437,17 @@ fun NoteeMainScreen(
 
         // Where Exporter en image and en PDF draw the open note, out of sight
         NoteSnapshotHost(snapshotter = noteSnapshotter, itemsOf = compositionViewModel::lightItemsOf)
+
+        noteDetailsState?.let { details ->
+            NoteDetailsDialog(
+                state = details,
+                onDismiss = { sharedComponentViewModel.dismissNoteDetails() },
+                onSetMediaStorage = { mode -> sharedComponentViewModel.setNoteMediaStorage(details.noteId, mode) },
+                onDownloadAttachmentLocally = { storedName -> sharedComponentViewModel.downloadAttachmentLocally(details.noteId, storedName) },
+                onRemoveAttachmentLocally = { storedName -> sharedComponentViewModel.removeAttachmentLocally(details.noteId, storedName) },
+                onSaveAttachmentCopy = { item -> sharedComponentViewModel.saveAttachmentCopy(details.noteId, item) },
+            )
+        }
 
         // The phones keep Réglages over the whole screen; the Mac shows them in its left panel
         if (isSettingsOpen && !platformIsDesktop()) {

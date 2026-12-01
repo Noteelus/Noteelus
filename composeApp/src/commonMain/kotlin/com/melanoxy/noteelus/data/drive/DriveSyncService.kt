@@ -3,11 +3,14 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.forgetFilesGone
+import com.melanoxy.noteelus.data.services.unevictLocalFiles
+import com.melanoxy.noteelus.data.services.unpinLocalFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -80,7 +83,28 @@ class DriveSyncService(
     private val rawSealedDao = database?.sealedDao()
     private val accountSealedDao = rawSealedDao?.let { AccountSealedDao(it, accountDao, accountKey) }
     private val sealedDao = accountSealedDao
-    private val engine = DriveSyncEngine(drive, accountDao, session, clock, sealed)
+    private val remoteAttachmentsFlow = MutableStateFlow<Map<String, DriveAttachmentInfo>>(emptyMap())
+    override val remoteAttachments: StateFlow<Map<String, DriveAttachmentInfo>> = remoteAttachmentsFlow.asStateFlow()
+    private val tempTransfersFlow = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+    override val tempTransfers: StateFlow<Map<String, AttachmentTransfer>> = tempTransfersFlow.asStateFlow()
+    private val localMediaVersionFlow = MutableStateFlow(0L)
+    override val localMediaVersion: StateFlow<Long> = localMediaVersionFlow.asStateFlow()
+    private val dbRef = database
+    private val engine = DriveSyncEngine(
+        drive = drive,
+        dao = accountDao,
+        session = session,
+        clock = clock,
+        sealed = sealed,
+        onRemoteMediaStorageChanged = { names, newMode ->
+            val mgr = storage
+            if (mgr != null && names.isNotEmpty()) {
+                if (newMode == NoteMediaStorage.ONLINE_ONLY) mgr.unpinLocalFiles(names)
+                else mgr.unevictLocalFiles(names)
+                localMediaVersionFlow.update { it + 1 }
+            }
+        },
+    )
     private val oneAtATime = Mutex()
     private var started = false
     @kotlin.concurrent.Volatile
@@ -179,8 +203,14 @@ class DriveSyncService(
             sealedDao = accountSealedDao,
             crossingsWait = { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() || c.takenOut.value.isNotEmpty() } == true },
             onForgetGone = onForgetGone ?: { gone -> it.forgetFilesGone(gone) },
+            remoteAttachmentsFlow = remoteAttachmentsFlow,
+            tempTransfersFlow = tempTransfersFlow,
+            localMediaVersionFlow = localMediaVersionFlow,
+            allLocalNotes = { accountDao.raw.allNotes() },
         )
     }
+    private val tempMutex = Mutex()
+    private var tempJob: Job? = null
 
     init {
         // A container that opens or locks shows or hides what of it waits for its password
@@ -492,6 +522,82 @@ class DriveSyncService(
         files.wantFirst(names)
         lookAgainIn = Duration.ZERO
         startFiles()
+    }
+
+    override fun fetchTempAttachments(names: Set<String>) {
+        val target = files ?: return
+        if (names.isEmpty()) return
+        if (auth.account.value !is DriveAccount.SignedIn) return
+        val previous = tempJob
+        tempJob = scope.launch(context) {
+            previous?.join()
+            tempMutex.withLock {
+                target.fetchTemp(names)
+            }
+        }
+    }
+
+    override fun clearTempAttachments() {
+        val target = files ?: return
+        tempJob?.cancel()
+        tempJob = null
+        scope.launch(context) {
+            tempMutex.withLock {
+                target.clearTemp()
+            }
+        }
+    }
+
+    override suspend fun downloadAttachmentLocally(name: String, noteId: Long?): Boolean {
+        val target = files ?: return false
+        return withContext(context) {
+            tempMutex.withLock { target.downloadLocally(name) }
+        }
+    }
+
+    override suspend fun evictAttachmentLocally(name: String, noteId: Long?): Boolean {
+        val target = files ?: return false
+        return withContext(context) {
+            tempMutex.withLock { target.evictLocally(name) }
+        }
+    }
+
+    override suspend fun applyNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {
+        val noteContent: String? = withContext(context) {
+            val isSealed = vault != null && vault.containerOfNote(noteId) != null
+            if (isSealed) {
+                session.afterSavingTheOpenNote { vault?.setNoteMediaStorage(noteId, mode) }
+            } else {
+                dbRef?.noteDao()?.setMediaStorage(noteId, mode.wireValue)
+            }
+            val openState = session.editorStateFlow.value
+            if (openState.noteId == noteId) {
+                openState.textFieldValue.text
+            } else if (isSealed) {
+                val row = rawSealedDao?.note(noteId)
+                val container = vault?.containerOfNote(noteId)
+                val key = container?.let { vault?.keyOf(it.uuid) }
+                if (row != null && key != null) vault?.fullCopy(key, row)?.content else null
+            } else {
+                rawSealedDao?.note(noteId)?.content
+            }
+        }
+        val names = noteContent?.let(::attachmentNamesOf).orEmpty()
+        val mgr = storage
+        if (mgr != null && names.isNotEmpty()) {
+            if (mode == NoteMediaStorage.ONLINE_ONLY) mgr.unpinLocalFiles(names)
+            else mgr.unevictLocalFiles(names)
+        }
+        localMediaVersionFlow.update { it + 1 }
+        if (auth.account.value is DriveAccount.SignedIn) {
+            syncNow()
+            if (filesAfterNotes) withContext(context) { finishFilesPasses() }
+        }
+    }
+
+    override suspend fun readAttachmentBytesForExport(name: String, noteId: Long?): ByteArray? {
+        val target = files ?: return null
+        return withContext(context) { target.readBytesForExport(name) }
     }
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +26,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudOff
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -88,7 +96,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.container_color_grey
 import noteelus.composeapp.generated.resources.explorer_menu_color
+import noteelus.composeapp.generated.resources.explorer_menu_details
+import noteelus.composeapp.generated.resources.explorer_menu_drive_storage
 import noteelus.composeapp.generated.resources.explorer_menu_new_note
+import noteelus.composeapp.generated.resources.note_storage_download_all_local
+import noteelus.composeapp.generated.resources.note_storage_free_local
+import noteelus.composeapp.generated.resources.note_storage_local
+import noteelus.composeapp.generated.resources.note_storage_online_only
 import noteelus.composeapp.generated.resources.explorer_tool_copy
 import noteelus.composeapp.generated.resources.explorer_tool_cut
 import noteelus.composeapp.generated.resources.explorer_tool_delete
@@ -329,10 +343,45 @@ fun explorerMenuEntries(
         )
         is FolderElement -> listOf(rename, NoteeMenuEntry.Divider, newNote)
         // Dupliquer: a copy of the note beside it, in one go
-        is NoteElement -> listOf(
-            rename,
-            NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus, onClick = on(ActionBarAction.DuplicateNote(element.id))),
-        )
+        is NoteElement -> buildList {
+            add(rename)
+            add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus, onClick = on(ActionBarAction.DuplicateNote(element.id))))
+            add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_details), ActionbarIconPack.InfoCircle, onClick = on(ActionBarAction.OpenNoteDetails(element.id))))
+            if (isDriveConnected) {
+                val mode = element.noteEntity.mediaStorageMode
+                add(
+                    NoteeMenuEntry.SubMenu(
+                        label = stringResource(Res.string.explorer_menu_drive_storage),
+                        icon = ActionbarIconPack.Cloud,
+                        entries = listOf(
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.note_storage_local),
+                                icon = if (mode == NoteMediaStorage.LOCAL) Icons.Filled.Check else null,
+                                iconTint = if (mode == NoteMediaStorage.LOCAL) Notee.colors.accent else null,
+                                onClick = { onAction(ActionBarAction.SetNoteMediaStorage(element.id, NoteMediaStorage.LOCAL)) },
+                            ),
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.note_storage_online_only),
+                                icon = if (mode == NoteMediaStorage.ONLINE_ONLY) Icons.Filled.Check else null,
+                                iconTint = if (mode == NoteMediaStorage.ONLINE_ONLY) Notee.colors.accent else null,
+                                onClick = { onAction(ActionBarAction.SetNoteMediaStorage(element.id, NoteMediaStorage.ONLINE_ONLY)) },
+                            ),
+                            NoteeMenuEntry.Divider,
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.note_storage_free_local),
+                                icon = ActionbarIconPack.CloudOff,
+                                onClick = { onAction(ActionBarAction.SetNoteMediaStorage(element.id, NoteMediaStorage.ONLINE_ONLY)) },
+                            ),
+                            NoteeMenuEntry.Action(
+                                label = stringResource(Res.string.note_storage_download_all_local),
+                                icon = ActionbarIconPack.CloudDownload,
+                                onClick = { onAction(ActionBarAction.SetNoteMediaStorage(element.id, NoteMediaStorage.LOCAL)) },
+                            ),
+                        ),
+                    )
+                )
+            }
+        }
     }
     // A finger has no Cmd key: Sélectionner starts the selection of several rows with this one
     val select = if (onSelect == null) emptyList() else listOf(

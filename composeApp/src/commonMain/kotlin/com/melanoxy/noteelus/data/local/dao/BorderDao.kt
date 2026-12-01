@@ -19,9 +19,19 @@ interface BorderDao {
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = :title, content = :content, " +
-            "creationInstant = :created, updatedInstant = :edited, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
+            "creationInstant = :created, updatedInstant = :edited, mediaStorage = :mediaStorage, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
     )
-    suspend fun placeOpenedNote(noteId: Long, folderId: Long?, containerId: Long?, position: Int, title: String, content: String, created: Long, edited: Long): Int
+    suspend fun placeOpenedNote(
+        noteId: Long,
+        folderId: Long?,
+        containerId: Long?,
+        position: Int,
+        title: String,
+        content: String,
+        created: Long,
+        edited: Long,
+        mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+    ): Int
 
     @Query(
         "UPDATE folder SET containerId = :containerId, position = :position, name = '', creationInstant = 0, updatedInstant = 0, " +

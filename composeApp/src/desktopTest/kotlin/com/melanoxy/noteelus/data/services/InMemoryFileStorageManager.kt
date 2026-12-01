@@ -57,8 +57,57 @@ class InMemoryFileStorageManager : FileStorageManager {
         return files.containsKey(filePath)
     }
 
-    override suspend fun storedFileSizes(): Map<String, Long> =
-        files.entries.filter { it.key.startsWith("${getStoragePath()}/") }.associate { it.key.substringAfterLast('/') to it.value.size.toLong() }
+    override suspend fun storedFileSizes(): Map<String, Long> {
+        val prefix = "${getStoragePath()}/"
+        return files.entries
+            .filter { it.key.startsWith(prefix) && '/' !in it.key.removePrefix(prefix) }
+            .associate { it.key.substringAfterLast('/') to it.value.size.toLong() }
+    }
+
+    override suspend fun saveTempFile(fileName: String, data: ByteArray): String {
+        requirePlainFileName(fileName)
+        beforeWrite()
+        writeFailure?.let { throw it }
+        val path = "${getTempStoragePath()}/$fileName"
+        files[path] = data
+        if (folder != "/memory") {
+            java.io.File(getTempStoragePath()).mkdirs()
+            java.io.File(path).writeBytes(data)
+        }
+        return path
+    }
+
+    override suspend fun tempFileExists(fileName: String): Boolean {
+        requirePlainFileName(fileName)
+        beforeExists()
+        return files.containsKey("${getTempStoragePath()}/$fileName")
+    }
+
+    override suspend fun deleteTempFile(fileName: String): Boolean {
+        requirePlainFileName(fileName)
+        val path = "${getTempStoragePath()}/$fileName"
+        if (folder != "/memory") java.io.File(path).delete()
+        return files.remove(path) != null
+    }
+
+    override suspend fun promoteTempFile(fileName: String): String? {
+        requirePlainFileName(fileName)
+        val tempPath = "${getTempStoragePath()}/$fileName"
+        val bytes = files.remove(tempPath) ?: return null
+        val permPath = "${getStoragePath()}/$fileName"
+        files[permPath] = bytes
+        if (folder != "/memory") {
+            java.io.File(tempPath).delete()
+            java.io.File(permPath).writeBytes(bytes)
+        }
+        return permPath
+    }
+
+    override suspend fun clearTempFiles() {
+        val prefix = "${getTempStoragePath()}/"
+        files.keys.filter { it.startsWith(prefix) }.forEach { files.remove(it) }
+        if (folder != "/memory") java.io.File(getTempStoragePath()).deleteRecursively()
+    }
 
     // Kept as entries for the tests that count them, and as a file where the real ones write it
     override fun appendToCrashLog(entry: String) {

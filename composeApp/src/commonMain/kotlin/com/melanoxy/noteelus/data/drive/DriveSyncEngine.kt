@@ -19,7 +19,11 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
@@ -45,7 +49,13 @@ internal const val CONTAINER_KEYCHAIN = "noteelusKeychain"
 internal const val NOTE_EDITED_AT = "editedAt"
 
 // A note on one side, what sync compares with its sync row
-internal data class NoteState(val title: String, val content: String, val folderUuid: String, val deleted: Boolean)
+internal data class NoteState(
+    val title: String,
+    val content: String,
+    val folderUuid: String,
+    val deleted: Boolean,
+    val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+)
 
 // containerUuid: the container it is in, null at the Space/Drive root
 internal data class FolderState(val name: String, val deleted: Boolean, val containerUuid: String? = null, val spaceUuid: String? = null)
@@ -129,11 +139,14 @@ private fun ContainerEntity.state(spaceUuid: String? = null) = ContainerState(na
 private fun ContainerSyncEntity.state(defaultSpaceUuid: String? = null) =
     ContainerState(name, color, deleted, if (defaultSpaceUuid != null) spaceUuid ?: defaultSpaceUuid else spaceUuid)
 
-private fun SyncedNoteRow.state() = NoteState(title, content, folderUuid, deletedAt != null)
+private fun SyncedNoteRow.state() = NoteState(title, content, folderUuid, deletedAt != null, mediaStorage)
 
-private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, deleted)
+private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, deleted, mediaStorage)
 
 private val DriveFile.uuid: String? get() = appProperties[DRIVE_UUID]
+
+private val DriveFile.mediaStorage: String
+    get() = if (appProperties[NOTE_MEDIA_STORAGE] == MEDIA_STORAGE_ONLINE_ONLY) MEDIA_STORAGE_ONLINE_ONLY else MEDIA_STORAGE_LOCAL
 
 private val DriveFile.editedAt: Long
     get() {
@@ -228,6 +241,7 @@ internal class DriveSyncEngine(
     private val clock: Clock = Clock.System,
     // The encrypted containers' pass (lot K5); none on a device without them, as in some tests
     private val sealed: SealedDrivePass? = null,
+    private val onRemoteMediaStorageChanged: suspend (Set<String>, NoteMediaStorage) -> Unit = { _, _ -> },
 ) {
     private val rawDao: DriveDao = (dao as? AccountDriveDao)?.raw ?: dao
     private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
@@ -1064,45 +1078,68 @@ internal class DriveSyncEngine(
                 val localChanged = localState != baseState
                 if (!localChanged && !contentChangedOnDrive && driveState(remote, base.content) == baseState) return
                 val driveState = driveState(remote, if (contentChangedOnDrive) drive.download(remote.id) else base.content)
-                val driveChanged = driveState != baseState
-                // The owner's rule: changed on both sides is a conflict, whatever changed, unless
-                // both sides ended up the same, as after a sync cut once Drive had taken the change
-                val merged = when {
-                    !driveChanged -> localState
-                    !localChanged || localState == driveState -> driveState
-                    else -> null
-                }
-                if (merged == null) {
+                val localContentChanged = localState.copy(mediaStorage = baseState.mediaStorage) != baseState
+                val driveContentChanged = driveState.copy(mediaStorage = baseState.mediaStorage) != baseState
+                val sameContent = localState.copy(mediaStorage = baseState.mediaStorage) == driveState.copy(mediaStorage = baseState.mediaStorage)
+                // The owner's rule: content/title/folder/deleted changed on both sides is a conflict,
+                // while mediaStorage merges independently without creating a text conflict.
+                if (localContentChanged && driveContentChanged && !sameContent) {
                     setAside(uuid, local, remote, driveState)
                     return
                 }
+                val contentMerged = when {
+                    !driveContentChanged -> localState
+                    !localContentChanged || sameContent -> driveState
+                    else -> localState
+                }
+                val merged = contentMerged.copy(
+                    mediaStorage = keptPart(baseState.mediaStorage, localState.mediaStorage, driveState.mediaStorage),
+                )
                 val editedAt = when {
-                    !driveChanged -> local.updatedInstant
-                    !localChanged -> remote.editedAt
+                    !driveContentChanged -> local.updatedInstant
+                    !localContentChanged -> remote.editedAt
                     else -> maxOf(local.updatedInstant, remote.editedAt)
                 }
-                if (merged != localState && !pull(local, merged, editedAt)) return
+                if (merged != localState) {
+                    if (!pull(local, merged, editedAt)) return
+                    if (merged.mediaStorage != localState.mediaStorage) {
+                        onRemoteMediaStorageChanged(attachmentNamesOf(merged.content), noteMediaStorageOf(merged.mediaStorage))
+                    }
+                }
                 if (merged != driveState) push(uuid, merged, remote, driveState, editedAt) else saveRow(uuid, remote, merged)
             }
         }
     }
 
     private fun Pass.driveState(remote: DriveFile, content: String) =
-        NoteState(noteTitleOf(remote.name), content, tree.folderUuidOf(remote), remote.trashed)
+        NoteState(noteTitleOf(remote.name), content, tree.folderUuidOf(remote), remote.trashed, remote.mediaStorage)
 
     private suspend fun saveRow(uuid: String, file: DriveFile, state: NoteState) {
-        dao.upsertNoteSyncRow(NoteSyncEntity(uuid, file.id, file.revision, state.title, state.content, state.folderUuid, state.deleted, file.version))
+        dao.upsertNoteSyncRow(
+            NoteSyncEntity(
+                uuid = uuid,
+                fileId = file.id,
+                revision = file.revision,
+                title = state.title,
+                content = state.content,
+                folderUuid = state.folderUuid,
+                deleted = state.deleted,
+                version = file.version,
+                mediaStorage = state.mediaStorage,
+            )
+        )
     }
 
     private suspend fun Pass.createNote(local: SyncedNoteRow) {
         val state = local.state()
         val parent = folderFileIds[state.folderUuid] ?: return // its folder is not on Drive yet
-        val properties = mapOf(
-            DRIVE_KIND to DRIVE_KIND_NOTE,
-            DRIVE_UUID to local.uuid,
-            NOTE_EDITED_AT to local.updatedInstant.toString(),
-            NOTE_CONTENT_MD5 to md5Hex(state.content),
-        )
+        val properties = buildMap {
+            put(DRIVE_KIND, DRIVE_KIND_NOTE)
+            put(DRIVE_UUID, local.uuid)
+            put(NOTE_EDITED_AT, local.updatedInstant.toString())
+            put(NOTE_CONTENT_MD5, md5Hex(state.content))
+            if (state.mediaStorage == MEDIA_STORAGE_ONLINE_ONLY) put(NOTE_MEDIA_STORAGE, MEDIA_STORAGE_ONLINE_ONLY)
+        }
         val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
         made += file.id
         val created = state.copy(deleted = false)
@@ -1125,9 +1162,13 @@ internal class DriveSyncEngine(
                 updatedInstant = Instant.fromEpochMilliseconds(remote.editedAt),
                 deletedAt = if (state.deleted) remote.modifiedTime else null,
                 position = dao.nextNotePosition(place),
+                mediaStorage = state.mediaStorage,
             )
         )
         saveRow(uuid, remote, state)
+        if (state.mediaStorage == MEDIA_STORAGE_ONLINE_ONLY) {
+            onRemoteMediaStorageChanged(attachmentNamesOf(state.content), NoteMediaStorage.ONLINE_ONLY)
+        }
     }
 
     private suspend fun Pass.push(uuid: String, target: NoteState, remote: DriveFile, driveState: NoteState, editedAt: Long) {
@@ -1135,6 +1176,7 @@ internal class DriveSyncEngine(
         if (target.content != driveState.content && drive.changedSinceTheListing(remote)) return
         val moved = target.folderUuid != driveState.folderUuid
         val updatedContent = target.content.takeIf { it != driveState.content }
+        val storageChanged = target.mediaStorage != driveState.mediaStorage
         touched += remote.id
         val file = drive.update(
             remote.id,
@@ -1146,6 +1188,9 @@ internal class DriveSyncEngine(
             appProperties = buildMap {
                 put(NOTE_EDITED_AT, editedAt.toString())
                 if (updatedContent != null) put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
+                if (storageChanged) {
+                    put(NOTE_MEDIA_STORAGE, if (target.mediaStorage == MEDIA_STORAGE_ONLINE_ONLY) MEDIA_STORAGE_ONLINE_ONLY else null)
+                }
             },
         )
         saveRow(uuid, file, target)
@@ -1170,9 +1215,9 @@ internal class DriveSyncEngine(
             }
         }
         val deletedAt = if (target.deleted) read.deletedAt ?: now() else null
-        val written = dao.updateNoteIfUnchanged(
-            read.id, target.title, target.content, place.folderId, place.containerId, deletedAt, editedAt,
-            read.title, content, read.folderId, read.containerId, read.deletedAt,
+        val written = dao.updateNoteWithStorageIfUnchanged(
+            read.id, target.title, target.content, place.folderId, place.containerId, deletedAt, editedAt, target.mediaStorage,
+            read.title, content, read.folderId, read.containerId, read.deletedAt, read.mediaStorage,
         ) == 1
         if (written && place != read.place) session.noteMoved(read.id, place)
         return written
@@ -1190,13 +1235,13 @@ internal class DriveSyncEngine(
         val now = now()
         val trashed = session.holdForDrive {
             if (session.openNoteId == local.id && !session.leaveOpenNote(local.id, local.content)) return@holdForDrive false
-            dao.updateNoteIfUnchanged(
-                local.id, local.title, local.content, local.folderId, local.containerId, now, now,
-                local.title, local.content, local.folderId, local.containerId, null,
+            dao.updateNoteWithStorageIfUnchanged(
+                local.id, local.title, local.content, local.folderId, local.containerId, now, now, local.mediaStorage,
+                local.title, local.content, local.folderId, local.containerId, null, local.mediaStorage,
             ) == 1
         }
         if (trashed) {
-            dao.upsertNoteSyncRow(NoteSyncEntity(local.uuid, "", "", local.title, local.content, local.folderUuid, deleted = true))
+            dao.upsertNoteSyncRow(NoteSyncEntity(local.uuid, "", "", local.title, local.content, local.folderUuid, deleted = true, mediaStorage = local.mediaStorage))
         }
     }
 
@@ -1356,10 +1401,11 @@ internal class DriveSyncEngine(
     // Drive's side of the conflict into the note, as a download is. false when keys typed since win
     private suspend fun writeDriveSide(conflict: DriveConflictEntity): Boolean {
         val places = places()
-        val target = NoteState(conflict.driveTitle, conflict.driveText, conflict.driveFolderUuid, conflict.driveDeleted)
+        val read = dao.note(conflict.noteUuid)
+        val target = NoteState(conflict.driveTitle, conflict.driveText, conflict.driveFolderUuid, conflict.driveDeleted, read?.mediaStorage ?: MEDIA_STORAGE_LOCAL)
         val written = session.holdForDrive {
-            val read = dao.note(conflict.noteUuid) ?: return@holdForDrive false
-            writeNote(read, target, places[target.folderUuid] ?: read.place, conflict.driveMillis ?: now())
+            val current = dao.note(conflict.noteUuid) ?: return@holdForDrive false
+            writeNote(current, target, places[target.folderUuid] ?: current.place, conflict.driveMillis ?: now())
         }
         if (written) dao.restoreFoldersOfLiveNotes(now())
         return written

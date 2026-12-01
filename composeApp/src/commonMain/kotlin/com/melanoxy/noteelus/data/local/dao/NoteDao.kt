@@ -80,5 +80,8 @@ interface NoteDao {
     @Query("UPDATE $NOTE_TABLE_NAME SET title = :title, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL AND sealedHead IS NULL")
     suspend fun rename(noteId: Long, title: String, updatedInstant: Long)
 
+    // Updates per-note attachment storage policy without altering updatedInstant (the edit timestamp).
+    @Query("UPDATE $NOTE_TABLE_NAME SET mediaStorage = :mediaStorage WHERE id = :noteId AND deletedAt IS NULL AND sealedHead IS NULL")
+    suspend fun setMediaStorage(noteId: Long, mediaStorage: String)
 
 }

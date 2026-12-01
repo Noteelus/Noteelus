@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ private const val ANIMATE_GIFS_KEY = "animateGifs"
 private const val SHOW_IDENTIFIERS_KEY = "showIdentifiers"
 private const val ACTIVE_SPACE_ID_KEY = "activeSpaceId"
 private const val PANE_LINE_SPACING_KEY = "paneLineSpacing"
+private const val DEFAULT_NOTE_MEDIA_STORAGE_KEY = "default_note_media_storage"
 
 class UserPreferencesRepositoryImp(
     private val userPreferencesDao: UserPreferencesDao,
@@ -79,6 +82,16 @@ class UserPreferencesRepositoryImp(
         val coerced = spacing.coerceIn(EDITOR_LINE_SPACING_RANGE)
         paneLineSpacing.value = coerced
         withContext(Dispatchers.Default) { deviceSettings.setFloat(PANE_LINE_SPACING_KEY, coerced) }
+    }
+
+    private val defaultNoteMediaStorage = MutableStateFlow(
+        noteMediaStorageOf(deviceSettings.string(DEFAULT_NOTE_MEDIA_STORAGE_KEY))
+    )
+    override val defaultNoteMediaStorageFlow: StateFlow<NoteMediaStorage> = defaultNoteMediaStorage.asStateFlow()
+
+    override suspend fun setDefaultNoteMediaStorage(mode: NoteMediaStorage) {
+        defaultNoteMediaStorage.value = mode
+        withContext(Dispatchers.Default) { deviceSettings.setString(DEFAULT_NOTE_MEDIA_STORAGE_KEY, mode.wireValue) }
     }
 
     override suspend fun setSortMode(sortMode: SortMode) {

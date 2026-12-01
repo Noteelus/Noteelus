@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,9 +138,45 @@ interface DriveSync {
 
     // Réessayer of a file that failed to come: tried again now, however often it was asked
     fun retryAttachments(names: Set<String>) = fetchAttachments(names)
+
+    // Known attachment metadata on Google Drive, by stored name (e.g. file size for online-only cards & Details).
+    val remoteAttachments: StateFlow<Map<String, DriveAttachmentInfo>> get() = noRemoteAttachments
+
+    // Temporary on-demand transfers for ONLINE_ONLY notes (into temp-media/, cleaned on note exit).
+    val tempTransfers: StateFlow<Map<String, AttachmentTransfer>> get() = noTransfers
+
+    // Increments whenever local/temp/override attachment state changes so the pane and Details dialog refresh.
+    val localMediaVersion: StateFlow<Long> get() = zeroVersion
+
+    // Requests temporary on-demand download of attachments (into temp-media/) for an ONLINE_ONLY note.
+    fun fetchTempAttachments(names: Set<String>) {}
+
+    // Clears temporary on-demand media cache (when leaving a note or locking).
+    fun clearTempAttachments() {}
+
+    // Downloads and pins a specific attachment into permanent local storage for this device.
+    suspend fun downloadAttachmentLocally(name: String, noteId: Long? = null): Boolean = false
+
+    // Deletes the local copy of an attachment while keeping it safely on Google Drive.
+    suspend fun evictAttachmentLocally(name: String, noteId: Long? = null): Boolean = false
+
+    // Updates a note's mediaStorage policy, adjusts local overrides for its attachments, and syncs/evicts now.
+    suspend fun applyNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {}
+
+    // Reads raw bytes of an attachment (local, temp, sealed, or directly from Drive) for exporting a copy.
+    suspend fun readAttachmentBytesForExport(name: String, noteId: Long? = null): ByteArray? = null
 }
 
+data class DriveAttachmentInfo(
+    val storedName: String,
+    val sizeBytes: Long?,
+)
+
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
+
+private val noRemoteAttachments: StateFlow<Map<String, DriveAttachmentInfo>> = MutableStateFlow(emptyMap())
+
+private val zeroVersion: StateFlow<Long> = MutableStateFlow(0L)
 
 private val noQuota: StateFlow<DriveQuota?> = MutableStateFlow(null)
 

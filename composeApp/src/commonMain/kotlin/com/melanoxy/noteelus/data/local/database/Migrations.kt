@@ -178,3 +178,10 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
         connection.execSQL("ALTER TABLE `container` ADD COLUMN `isKeychain` INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `note` ADD COLUMN `mediaStorage` TEXT NOT NULL DEFAULT 'LOCAL'")
+        connection.execSQL("ALTER TABLE `noteSync` ADD COLUMN `mediaStorage` TEXT NOT NULL DEFAULT 'LOCAL'")
+    }
+}

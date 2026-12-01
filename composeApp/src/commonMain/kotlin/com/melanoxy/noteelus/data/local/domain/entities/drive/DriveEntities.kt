@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.local.domain.entities.drive
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 
 // What Google Drive sync remembers, in tables of their own keyed by accountKey + uuid with no foreign key:
 // a note deleted for good here loses its row, and the sync row left behind is what tells sync to
@@ -22,6 +23,8 @@ data class NoteSyncEntity(
     val version: String = "", // its file's Drive `version` then, empty when not known: any change there, its title too
     @ColumnInfo(defaultValue = "")
     val accountKey: String = "",
+    @ColumnInfo(defaultValue = "LOCAL")
+    val mediaStorage: String = MEDIA_STORAGE_LOCAL,
 )
 
 // The revision of a note's row that keeps only its file on Drive, not what it held: a note moved

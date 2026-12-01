@@ -7,13 +7,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -23,7 +27,31 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import noteelus.composeapp.generated.resources.composition_attachment_coming
+import noteelus.composeapp.generated.resources.composition_attachment_failed
+import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
+import noteelus.composeapp.generated.resources.composition_attachment_online_only
+import noteelus.composeapp.generated.resources.composition_attachment_online_only_sized
+import noteelus.composeapp.generated.resources.composition_attachment_open
+import noteelus.composeapp.generated.resources.composition_attachment_play
+import noteelus.composeapp.generated.resources.composition_attachment_retry
+import noteelus.composeapp.generated.resources.note_details_action_download_local
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -175,6 +203,10 @@ fun NoteeAttachment(
                 NoteeMissingAttachment(file, uiState)
             }
 
+            NoteeAttachmentKind.OnlineOnly -> uiState.files.forEach { file ->
+                NoteeOnlineOnlyAttachment(file, uiState)
+            }
+
         }
 
         if (uiState.files.any { it.hasIgnoredAttributes }) {
@@ -197,6 +229,20 @@ fun NoteeAttachment(
 // name and the word that it is absent
 @Composable
 private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    if (file.isTempFetch) {
+        val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
+        LaunchedEffect(file.name) { uiState.onFetchTemp?.invoke(file) }
+        when (val transfer = tempTransfers[file.name]) {
+            null -> NoteeAbsentAttachment(file)
+            else -> NoteeAttachmentOnItsWay(
+                label = file.alt.ifEmpty { file.name },
+                failed = transfer == AttachmentTransfer.Failed,
+                notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
+                onRetry = { uiState.onFetchTemp?.invoke(file) },
+            )
+        }
+        return
+    }
     val transfers by uiState.transfers.collectAsStateWithLifecycle()
     // Its note opened: Drive is asked for it first
     LaunchedEffect(file.name) { uiState.onFetch?.invoke(file) }
@@ -208,6 +254,121 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
             notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
             onRetry = { uiState.onRetry?.invoke(file) },
         )
+    }
+}
+
+@Composable
+private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
+    val transfer = tempTransfers[file.name]
+    val fileType = FileType.fromExtension(file.name.substringAfterLast('.', ""))
+    val isPlayable = fileType == FileType.VIDEO || fileType == FileType.AUDIO
+    val subtitle = when (transfer) {
+        AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
+        AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
+        AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
+        null -> if (file.sizeBytes != null) {
+            stringResource(Res.string.composition_attachment_online_only_sized, driveSizeText(file.sizeBytes))
+        } else {
+            stringResource(Res.string.composition_attachment_online_only)
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg)
+            .padding(horizontal = MediumPadding + 4.dp, vertical = MediumPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MediumPadding + 4.dp),
+    ) {
+        when (transfer) {
+            AttachmentTransfer.Failed -> Icon(
+                ActionbarIconPack.AlertTriangle,
+                contentDescription = null,
+                tint = Notee.colors.textMuted,
+                modifier = Modifier.size(18.dp),
+            )
+            AttachmentTransfer.Coming -> Icon(
+                ActionbarIconPack.FileDownload,
+                contentDescription = null,
+                tint = Notee.colors.accent,
+                modifier = Modifier.size(18.dp).noteeQuietWait(),
+            )
+            else -> Icon(
+                ActionbarIconPack.Cloud,
+                contentDescription = null,
+                tint = Notee.colors.textMuted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = file.alt.ifEmpty { file.name },
+                color = Notee.colors.text,
+                style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                color = Notee.colors.textMuted,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (transfer == AttachmentTransfer.Failed) {
+            val retryInteraction = remember { MutableInteractionSource() }
+            Text(
+                text = stringResource(Res.string.composition_attachment_retry),
+                color = Notee.colors.accent,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+                    .background(iconButtonBackground(retryInteraction))
+                    .hoverable(retryInteraction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = retryInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { uiState.onFetchTemp?.invoke(file) },
+                    )
+                    .padding(horizontal = MediumPadding, vertical = 4.dp),
+            )
+        } else if (transfer != AttachmentTransfer.Coming) {
+            val actionInteraction = remember { MutableInteractionSource() }
+            val actionLabel = stringResource(
+                if (isPlayable) Res.string.composition_attachment_play else Res.string.composition_attachment_open
+            )
+            Text(
+                text = actionLabel,
+                color = Notee.colors.accent,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+                    .background(iconButtonBackground(actionInteraction))
+                    .hoverable(actionInteraction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = actionInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { uiState.onFetchTemp?.invoke(file) },
+                    )
+                    .padding(horizontal = MediumPadding, vertical = 4.dp),
+            )
+            if (uiState.onDownloadLocal != null) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.CloudDownload,
+                    onClick = { uiState.onDownloadLocal.invoke(file) },
+                    tooltip = Res.string.note_details_action_download_local,
+                    size = 26.dp,
+                    iconSize = 15.dp,
+                    tint = Notee.colors.textMuted,
+                )
+            }
+        }
     }
 }
 

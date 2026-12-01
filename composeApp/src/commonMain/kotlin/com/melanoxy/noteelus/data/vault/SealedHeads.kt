@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -9,7 +10,12 @@ import kotlinx.serialization.json.Json
 // that removing the encryption gives back the very rows that were sealed
 
 @Serializable
-internal data class NoteHead(val title: String, val created: Long, val edited: Long)
+internal data class NoteHead(
+    val title: String,
+    val created: Long,
+    val edited: Long,
+    val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+)
 
 @Serializable
 internal data class FolderHead(val name: String, val created: Long, val edited: Long)

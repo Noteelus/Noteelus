@@ -1,8 +1,14 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.lan.LanRemoteCursor
 import com.melanoxy.noteelus.data.lan.LanSpaceService
+import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.services.evictedLocalFiles
+import noteelus.composeapp.generated.resources.snackbar_media_download_failed
+import noteelus.composeapp.generated.resources.snackbar_media_downloaded_local
 import com.melanoxy.noteelus.notee.noteeShownCaretIfInBlock
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
@@ -431,7 +437,29 @@ class CompositionViewModel(
     // Brings the files of a note from Drive; none where Drive is not in the graph
     private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
     private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+    private val driveTempTransfers = driveSync?.tempTransfers ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+    private val driveLocalMediaVersion = driveSync?.localMediaVersion ?: kotlinx.coroutines.flow.MutableStateFlow(0L)
+    private val driveRemoteAttachments = driveSync?.remoteAttachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+    private val isDriveConnectedFlow = (driveSync?.state ?: kotlinx.coroutines.flow.MutableStateFlow(DriveSyncState.Off))
+        .map { it !is DriveSyncState.Off }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val noteEditorSession = noteRepository.noteEditorSession
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val openNoteMediaStorageFlow: StateFlow<NoteMediaStorage> = noteEditorSession.editorStateFlow
+        .map { it.noteId }
+        .distinctUntilChanged()
+        .flatMapLatest { noteId ->
+            if (noteId == null) flowOf(NoteMediaStorage.LOCAL)
+            else noteRepository.getNoteById(noteId).map { it?.mediaStorageMode ?: NoteMediaStorage.LOCAL }
+        }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteMediaStorage.LOCAL)
+
+    @Volatile
+    private var pendingTempOpenName: String? = null
 
     // The file chips, the sound players and the video players of the pane
     private val attachments = AttachmentActions(
@@ -488,6 +516,25 @@ class CompositionViewModel(
                 },
                 onRetry = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }?.let { drive ->
                     calls.of1(item.key, "retry") { file -> drive.retryAttachments(setOf(file.name)) }
+                },
+                tempTransfers = driveTempTransfers,
+                onFetchTemp = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing || item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let { drive ->
+                    calls.of1(item.key, "fetch temp") { file ->
+                        if (item.uiState.kind == NoteeAttachmentKind.OnlineOnly) {
+                            pendingTempOpenName = file.name
+                        }
+                        drive.fetchTempAttachments(setOf(file.name))
+                    }
+                },
+                onDownloadLocal = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let { drive ->
+                    calls.of1(item.key, "download local") { file ->
+                        viewModelScope.launch {
+                            val ok = drive.downloadAttachmentLocally(file.name, noteEditorSession.editorStateFlow.value.noteId)
+                            noteeManager.triggerNoteeSnackBar(
+                                NativeText.ResourceText(if (ok) Res.string.snackbar_media_downloaded_local else Res.string.snackbar_media_download_failed)
+                            )
+                        }
+                    }
                 },
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->
@@ -611,10 +658,13 @@ class CompositionViewModel(
 
     // What the lock of a container takes from the pane: active media stops and the answers of its notes go
     private val stopListeningToLocks = vault?.onLock { locked ->
+        pendingTempOpenName = null
         withContext(Dispatchers.Main) {
             attachments.stop()
             attachments.clearPosters()
         }
+        driveSync?.clearTempAttachments()
+        if (driveSync == null) runCatching { fileStorageManager.clearTempFiles() }
         apiAnswers.update { answers -> answers.filterKeys { key -> key.substringBefore(':').toLongOrNull() !in locked.noteIds } }
     }
 
@@ -650,12 +700,16 @@ class CompositionViewModel(
     init {
         refreshKeys()
         loadSavedApiAnswers()
-        // A sound stops when its note is left
+        // A sound stops and temporary online-only media clears when its note is left
         viewModelScope.launch {
             noteEditorSession.editorStateFlow.map { it.bufferId }.distinctUntilChanged().drop(1).collect {
                 pinnedBlock = null
                 pinnedParagraph = null
+                pendingTempOpenName = null
                 attachments.stop()
+                attachments.clearPosters()
+                driveSync?.clearTempAttachments()
+                if (driveSync == null) runCatching { fileStorageManager.clearTempFiles() }
             }
         }
     }
@@ -808,6 +862,10 @@ class CompositionViewModel(
             .combine(linkedRowsFlow) { state, rows -> paneLinkedRows = rows; state }
             // A file that came from Drive leaves the transfers: its note is read again to show it
             .combine(driveTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
+            .combine(driveTempTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
+            .combine(driveLocalMediaVersion) { state, _ -> state }
+            .combine(openNoteMediaStorageFlow) { state, _ -> state }
+            .combine(isDriveConnectedFlow) { state, _ -> state }
             // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
             // maybe: its files are where its new side keeps them, the old copies deleted
             .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { state, _ -> state }
@@ -836,7 +894,29 @@ class CompositionViewModel(
                         )
                     }
                         // Nothing suspends from here on: a newer text cannot cancel it half way
-                        .let { items -> itemsKept.keep(items, calls) }
+                        .let { items ->
+                            val targetTemp = pendingTempOpenName
+                            if (targetTemp != null) {
+                                val ready = items.filterIsInstance<CompositionItem.Attachment>()
+                                    .firstNotNullOfOrNull { item ->
+                                        item.uiState.files.firstOrNull { it.name == targetTemp && it.isTemporary }?.let { file ->
+                                            item.uiState.kind to file
+                                        }
+                                    }
+                                if (ready != null) {
+                                    pendingTempOpenName = null
+                                    val (kind, readyFile) = ready
+                                    viewModelScope.launch(Dispatchers.Main) {
+                                        when (kind) {
+                                            NoteeAttachmentKind.Video, NoteeAttachmentKind.Audio -> attachments.playOrPause(readyFile)
+                                            NoteeAttachmentKind.File -> attachments.open(readyFile)
+                                            else -> Unit
+                                        }
+                                    }
+                                }
+                            }
+                            itemsKept.keep(items, calls)
+                        }
                 }
             }
             // While the pane is built, the editor's results are its build's
@@ -1305,6 +1385,12 @@ class CompositionViewModel(
         fun paneBlock(start: Int, end: Int) = noteePaneBlockOf(text, start, end, buildRevision)
         val blocks = parseNote(text)
         val sealedIn = sealedFilesOf(openNoteId)
+        val isOnlineOnlyNote = starts != null && openNoteMediaStorageFlow.value == NoteMediaStorage.ONLINE_ONLY
+        val isDriveConnected = starts != null && isDriveConnectedFlow.value
+        val evictedNames = if (isDriveConnected) fileStorageManager.evictedLocalFiles() else emptySet()
+        val knownSizes = if (isDriveConnected) {
+            driveRemoteAttachments.value.mapNotNull { (k, v) -> v.sizeBytes?.let { k to it } }.toMap()
+        } else emptyMap()
         // The build of the open note watches the notes it links to
         val linked = linkedNotesOf(blocks, openNoteId, isWatched = starts != null)
         val values = noteeValuesOf(blocks, answerOf = { name -> answers[apiKeyOf(note, name)]?.data }, linkedOf = linked::of)
@@ -1426,7 +1512,13 @@ class CompositionViewModel(
             starts?.put(key, source)
             val lines = paneBlock(span.start, span.end)
             val parts = try {
-                attachmentItemsOf(key, raw, fileStorageManager, ::styled, sealedIn)
+                attachmentItemsOf(
+                    key, raw, fileStorageManager, ::styled, sealedIn,
+                    isOnlineOnlyNote = isOnlineOnlyNote,
+                    isDriveConnected = isDriveConnected,
+                    evictedNames = evictedNames,
+                    knownSizes = knownSizes,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1491,7 +1583,13 @@ class CompositionViewModel(
                 // A paragraph with lines of embeds gives the text around them and the attachments
                 if (block is NoteeBlock.Paragraph) {
                     val parts = try {
-                        attachmentItemsOf(key, raw, fileStorageManager, ::styled, sealedIn)
+                        attachmentItemsOf(
+                            key, raw, fileStorageManager, ::styled, sealedIn,
+                            isOnlineOnlyNote = isOnlineOnlyNote,
+                            isDriveConnected = isDriveConnected,
+                            evictedNames = evictedNames,
+                            knownSizes = knownSizes,
+                        )
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

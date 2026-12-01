@@ -23,6 +23,10 @@ import kotlinx.coroutines.CancellationException
 internal suspend fun attachmentItemsOf(
     key: String, raw: String, storage: FileStorageManager, styled: (String) -> AnnotatedString = ::noteeStyledText,
     sealedIn: SealedNoteFiles? = null,
+    isOnlineOnlyNote: Boolean = false,
+    isDriveConnected: Boolean = false,
+    evictedNames: Set<String> = emptySet(),
+    knownSizes: Map<String, Long> = emptyMap(),
 ): List<CompositionItem>? {
     val items = mutableListOf<CompositionItem>()
     val gallery = mutableListOf<NoteeAttachedFile>()
@@ -62,11 +66,18 @@ internal suspend fun attachmentItemsOf(
                     items += CompositionItem.Text(nextKey(), styled("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))
                 } else {
                     val file = attachedFile(embed, storage, sealedIn)?.copy(place = place)
-                    val kind = kindOf(embed.dest, isOnTheDevice = file != null)
+                    val isOnlineOnlyMissing = file == null && isDriveConnected && (isOnlineOnlyNote || embed.dest in evictedNames)
+                    val kind = kindOf(embed.dest, isOnTheDevice = file != null, isOnlineOnlyMissing = isOnlineOnlyMissing)
                     if (kind == NoteeAttachmentKind.Gallery) gallery += requireNotNull(file) else {
                         endGallery()
+                        val fallback = attachedFile(
+                            embed = embed,
+                            path = "",
+                            isTempFetch = isOnlineOnlyMissing && kind == NoteeAttachmentKind.Missing,
+                            sizeBytes = knownSizes[embed.dest],
+                        ).copy(place = place)
                         items += CompositionItem.Attachment(
-                            nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: attachedFile(embed, path = "").copy(place = place))))
+                            nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: fallback)))
                     }
                 }
             }
@@ -96,12 +107,26 @@ private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager,
     } catch (e: Exception) {
         false
     }
-    return if (exists) attachedFile(embed, path) else null
+    if (exists) return attachedFile(embed, path)
+    val tempExists = try {
+        storage.tempFileExists(embed.dest)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+    return if (tempExists) attachedFile(embed, "${storage.getTempStoragePath()}/${embed.dest}", isTemporary = true) else null
 }
 
 // A picture reads its {…} and ignores only what does not read in it, a video reads its width and
 // side; a sound or a file ignores it all
-private fun attachedFile(embed: NoteeEmbed, path: String): NoteeAttachedFile {
+private fun attachedFile(
+    embed: NoteeEmbed,
+    path: String,
+    isTemporary: Boolean = false,
+    isTempFetch: Boolean = false,
+    sizeBytes: Long? = null,
+): NoteeAttachedFile {
     val type = FileType.fromExtension(embed.dest.substringAfterLast('.', ""))
     val look = when (type) {
         FileType.PICTURE -> embed.look
@@ -112,16 +137,22 @@ private fun attachedFile(embed: NoteeEmbed, path: String): NoteeAttachedFile {
         alt = embed.alt, name = embed.dest, path = path,
         hasIgnoredAttributes = look?.hasIgnoredKeys ?: (embed.attributes != null),
         look = look ?: NoteePictureLook(),
+        isTemporary = isTemporary,
+        isTempFetch = isTempFetch,
+        sizeBytes = sizeBytes,
     )
 }
 
-private fun kindOf(name: String, isOnTheDevice: Boolean): NoteeAttachmentKind = when {
-    !isOnTheDevice -> NoteeAttachmentKind.Missing
-    else -> when (FileType.fromExtension(name.substringAfterLast('.', ""))) {
-        FileType.PICTURE -> NoteeAttachmentKind.Gallery
-        FileType.AUDIO -> NoteeAttachmentKind.Audio
-        FileType.VIDEO -> NoteeAttachmentKind.Video
-        FileType.RAW -> NoteeAttachmentKind.File
+private fun kindOf(name: String, isOnTheDevice: Boolean, isOnlineOnlyMissing: Boolean = false): NoteeAttachmentKind {
+    val type = FileType.fromExtension(name.substringAfterLast('.', ""))
+    return when {
+        !isOnTheDevice -> if (isOnlineOnlyMissing && type != FileType.PICTURE) NoteeAttachmentKind.OnlineOnly else NoteeAttachmentKind.Missing
+        else -> when (type) {
+            FileType.PICTURE -> NoteeAttachmentKind.Gallery
+            FileType.AUDIO -> NoteeAttachmentKind.Audio
+            FileType.VIDEO -> NoteeAttachmentKind.Video
+            FileType.RAW -> NoteeAttachmentKind.File
+        }
     }
 }
 

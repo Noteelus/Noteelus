@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
@@ -101,6 +102,7 @@ class NoteRepositoryImp(
     private val spaceDao: SpaceDao? = null,
     // Seeded synchronously from DeviceSettings so Frame 0 already shows the last active Space.
     initialActiveSpaceId: Long? = null,
+    private val defaultMediaStorage: () -> NoteMediaStorage = { NoteMediaStorage.LOCAL },
 ) : NoteRepository {
 
     // Every view of the rows is read again when a container opens or locks
@@ -657,6 +659,7 @@ class NoteRepositoryImp(
             val targetSpaceId = spaceId ?: resolvedLiveSpaceId()
             if (targetSpaceId == null) null else firstPlainFolderInSpace(targetSpaceId, createIfMissing = false)
         },
+        defaultMediaStorage = defaultMediaStorage,
         highlight = { noteContent ->
             val colors = appearanceState.colorsStateFlow.value
             highlightNotee(noteContent, colors, codeThemeOf(colors))
@@ -763,6 +766,7 @@ class NoteRepositoryImp(
             uuid = uuid,
             isFavorite = isFavorite,
             updatedInstant = updatedInstant,
+            mediaStorage = defaultMediaStorage().wireValue,
         )
         return when (val insertion = vault?.insert(note) ?: Insertion.Plain) {
             Insertion.Plain -> noteDao.insertLast(note)
@@ -779,6 +783,15 @@ class NoteRepositoryImp(
             noteEditorSession.afterSavingTheOpenNote { vault.renameNote(noteId, title) }
         } else {
             noteDao.rename(noteId, title, Clock.System.now().toEpochMilliseconds())
+        }
+    }
+
+    override suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {
+        val vault = vault
+        if (vault != null && vault.containerOfNote(noteId) != null) {
+            noteEditorSession.afterSavingTheOpenNote { vault.setNoteMediaStorage(noteId, mode) }
+        } else {
+            noteDao.setMediaStorage(noteId, mode.wireValue)
         }
     }
 
