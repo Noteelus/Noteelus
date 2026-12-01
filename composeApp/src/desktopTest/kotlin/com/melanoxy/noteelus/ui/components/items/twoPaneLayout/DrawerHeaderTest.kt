@@ -1,11 +1,14 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.rememberDrawerState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
@@ -19,8 +22,11 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.FilesEntrySign
 import com.melanoxy.noteelus.ui.components.items.actionBar.MobileDrawerHeaderButtonSize
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +35,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_files
 import noteelus.composeapp.generated.resources.drawer_button_close
 import noteelus.composeapp.generated.resources.drawer_button_settings
+import noteelus.composeapp.generated.resources.searchbar_search_hint
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.math.abs
@@ -127,6 +134,62 @@ class DrawerHeaderTest {
         } finally {
             scene.close()
             app.close()
+        }
+    }
+
+    @Test
+    fun mobileDrawerSearchBarSitsDirectlyOnDrawerBackgroundWithoutOuterFrame(): Unit = runBlocking {
+        for (themeMode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
+            val app = EditorTestApp()
+            val searchHint = getString(Res.string.searchbar_search_hint)
+            var expectedDrawerBg = Color.Unspecified
+            val scene = TestScene(width = 320, height = 560, density = 1f) {
+                CompositionLocalProvider(LocalPaneIsTouch provides true) {
+                    NoteeTheme(themeMode = themeMode, darkBackground = DarkBackground.Graphite) {
+                        expectedDrawerBg = Notee.colors.drawerBg
+                        val drawerState = rememberDrawerState(DrawerValue.Open)
+                        val scope = rememberCoroutineScope()
+                        Box(Modifier.width(320.dp).background(Notee.colors.drawerBg)) {
+                            ActionBarDrawerContent(
+                                actionBarUiState = app.sharedComponentViewModel.actionBarUiState.copy(
+                                    explorerContent = { state -> ExplorerContent(state) },
+                                ),
+                                drawerState = drawerState,
+                                scope = scope,
+                                adaptToSoftKeyboard = false,
+                            )
+                        }
+                    }
+                }
+            }
+            try {
+                scene.renderFrame()
+                val searchIconBounds = assertNotNull(
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(searchHint) == true },
+                    "Search icon should be present in mobile drawer ($themeMode)",
+                )
+                // 38.dp search box with centered 16.dp search icon -> top edge is 11.dp above icon top;
+                // 14.dp above icon top and 14.dp below icon bottom sit outside the search border on drawerBg.
+                val x = searchIconBounds.center.x.toInt()
+                val aboveSearch = scene.colorAt(x, searchIconBounds.top.toInt() - 14)
+                val belowSearch = scene.colorAt(x, searchIconBounds.bottom.toInt() + 14)
+
+                assertTrue(
+                    abs(aboveSearch.red - expectedDrawerBg.red) < 0.02f &&
+                        abs(aboveSearch.green - expectedDrawerBg.green) < 0.02f &&
+                        abs(aboveSearch.blue - expectedDrawerBg.blue) < 0.02f,
+                    "Expected drawerBg ($expectedDrawerBg) above search bar in $themeMode, got $aboveSearch",
+                )
+                assertTrue(
+                    abs(belowSearch.red - expectedDrawerBg.red) < 0.02f &&
+                        abs(belowSearch.green - expectedDrawerBg.green) < 0.02f &&
+                        abs(belowSearch.blue - expectedDrawerBg.blue) < 0.02f,
+                    "Expected drawerBg ($expectedDrawerBg) below search bar in $themeMode, got $belowSearch",
+                )
+            } finally {
+                scene.close()
+                app.close()
+            }
         }
     }
 }

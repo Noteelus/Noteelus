@@ -46,11 +46,13 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_export
+import noteelus.composeapp.generated.resources.action_item_export_short
 import org.jetbrains.compose.resources.stringResource
 
 private val ActionCellHeight = 56.dp
@@ -61,6 +63,61 @@ private val ActionLabelPadding = 2.dp
 private val ActionLabelMinTextSize = 9.dp
 private val ActionLabelTextSizeStep = 0.25.sp
 
+private sealed interface PanelCell {
+    data class Direct(val item: ActionStateItem) : PanelCell
+    data class ExportMenu(val anchorItem: ActionStateItem, val entries: List<ExportMenuRow>) : PanelCell
+    data class Share(val item: ActionStateItem) : PanelCell
+}
+
+private sealed interface ExportMenuRow {
+    data class Action(val item: ActionStateItem) : ExportMenuRow
+    data object Divider : ExportMenuRow
+}
+
+private fun buildPanelCells(actionStateItems: List<ActionStateItem>): List<PanelCell> {
+    val exportEntries = buildList {
+        var seenExport = false
+        var pendingDivider = false
+        actionStateItems.forEach { item ->
+            if (item.imageVector == ActionbarIconPack.Dots) {
+                if (seenExport) pendingDivider = true
+            } else if (!item.isAPlace && item.panelSlot == ActionPanelSlot.ExportMenu) {
+                if (pendingDivider && isNotEmpty()) add(ExportMenuRow.Divider)
+                pendingDivider = false
+                seenExport = true
+                add(ExportMenuRow.Action(item))
+            } else if (!item.isAPlace) {
+                pendingDivider = false
+            }
+        }
+    }
+
+    var exportCellInserted = false
+    return buildList {
+        actionStateItems.forEach { item ->
+            // « Fichiers », a place of the app, is no cell: it is an icon of the drawer's header
+            // (FilesEntry.kt). Items marked InExplorerToolbar live in the explorer strip below.
+            if (item.imageVector == ActionbarIconPack.Dots ||
+                item.isAPlace ||
+                item.panelSlot == ActionPanelSlot.InExplorerToolbar
+            ) {
+                return@forEach
+            }
+            when (item.panelSlot) {
+                ActionPanelSlot.Direct -> add(PanelCell.Direct(item))
+                ActionPanelSlot.ExportMenu -> {
+                    if (!exportCellInserted) {
+                        exportCellInserted = true
+                        add(PanelCell.ExportMenu(anchorItem = item, entries = exportEntries))
+                    }
+                }
+                ActionPanelSlot.Share -> add(PanelCell.Share(item))
+                ActionPanelSlot.InExplorerToolbar -> Unit
+            }
+        }
+    }
+}
+
 // The action items of the phone drawer in a grid, one place for Android and iOS
 @Composable
 fun ActionPanel(
@@ -68,52 +125,80 @@ fun ActionPanel(
     actionStateItems: List<ActionStateItem>,
     shareMenuEntries: (@Composable () -> List<NoteeMenuEntry>)? = null,
 ) {
+    val cells = remember(actionStateItems) { buildPanelCells(actionStateItems) }
+    val rows = ((cells.size + 3) / 4).coerceAtLeast(1)
 
     Card(
         modifier = modifier
             .padding(horizontal = DefaultPadding)
             .fillMaxWidth(),
-        shape = CardDefaults.shape,
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(
             containerColor = Notee.colors.cardBg
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceTint),
+        border = BorderStroke(1.dp, Notee.colors.border),
     ){
 
         VerticalGrid(
-            // Two rows of cells, the grid's padding around them and its line between them
             modifier = Modifier
-                .height(ActionCellHeight * 2 + DefaultPadding * 2 + 1.dp),
+                .height(ActionCellHeight * rows + DefaultPadding * 2 + (rows - 1).dp),
             columns = 4,
             gridLineColor = Color.Transparent,
             gridPadding = DefaultPadding,
         ) {
-            actionStateItems.forEach { actionItem ->
-
-                // « Fichiers », a place of the app, is no ninth cell: it is an icon of the
-                // drawer's header (FilesEntry.kt)
-                if (actionItem.imageVector != ActionbarIconPack.Dots && !actionItem.isAPlace) {
-                    if (shareMenuEntries != null && actionItem.imageVector == ActionbarIconPack.Share) {
-                        var shareMenuOpen by remember { mutableStateOf(false) }
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            ActionCell(
-                                actionItem = actionItem.copy(onClick = { shareMenuOpen = true }),
-                            )
-                            if (shareMenuOpen) {
-                                NoteeMenu(
-                                    expanded = true,
-                                    onDismissRequest = { shareMenuOpen = false },
-                                    entries = shareMenuEntries(),
+            cells.forEach { cell ->
+                when (cell) {
+                    is PanelCell.Direct -> ActionCell(cell.item)
+                    is PanelCell.ExportMenu -> {
+                        var exportMenuOpen by remember { mutableStateOf(false) }
+                        val entries = cell.entries.map { row ->
+                            when (row) {
+                                ExportMenuRow.Divider -> NoteeMenuEntry.Divider
+                                is ExportMenuRow.Action -> NoteeMenuEntry.Action(
+                                    label = row.item.labelResourceId?.let { stringResource(it) } ?: "",
+                                    icon = row.item.imageVector,
+                                    onClick = { row.item.onClick?.invoke() },
                                 )
                             }
                         }
-                    } else {
-                        ActionCell(actionItem)
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            ActionCell(
+                                actionItem = cell.anchorItem.copy(
+                                    labelResourceId = Res.string.action_item_export,
+                                    shortLabelResourceId = Res.string.action_item_export_short,
+                                    onClick = { exportMenuOpen = true },
+                                ),
+                            )
+                            if (exportMenuOpen) {
+                                NoteeMenu(
+                                    expanded = true,
+                                    onDismissRequest = { exportMenuOpen = false },
+                                    entries = entries,
+                                )
+                            }
+                        }
+                    }
+                    is PanelCell.Share -> {
+                        if (shareMenuEntries != null) {
+                            var shareMenuOpen by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                ActionCell(
+                                    actionItem = cell.item.copy(onClick = { shareMenuOpen = true }),
+                                )
+                                if (shareMenuOpen) {
+                                    NoteeMenu(
+                                        expanded = true,
+                                        onDismissRequest = { shareMenuOpen = false },
+                                        entries = shareMenuEntries(),
+                                    )
+                                }
+                            }
+                        } else {
+                            ActionCell(cell.item)
+                        }
                     }
                 }
-
             }
-
         }
 
     }
