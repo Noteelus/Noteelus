@@ -59,7 +59,7 @@ actual fun platformModule(
     // A sealed file is opened into the open/ folder first, for the app that opens it
     single<FileOpener> {
         val koinScope = this
-        SealedFileOpener(IntentFileOpener()) { koinScope.getOrNull<ContainerVault>() }
+        SealedFileOpener(IntentFileOpener()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<SystemClipboard> { AndroidSystemClipboard(androidContext()) }
     // The recovery key printed through Android's print screen
@@ -68,11 +68,11 @@ actual fun platformModule(
     single<ClipboardAttachments> { AndroidClipboardAttachments(androidContext()) }
     single<SoundPlayer> {
         val koinScope = this
-        MediaSoundPlayer { koinScope.getOrNull<ContainerVault>() }
+        MediaSoundPlayer { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<VideoPlayer> {
         val koinScope = this
-        MediaVideoPlayer { koinScope.getOrNull<ContainerVault>() }
+        MediaVideoPlayer { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }

@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
 import com.melanoxy.noteelus.data.services.ClipboardSharer
 import com.melanoxy.noteelus.data.services.FileKitPicker
@@ -27,8 +29,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
-import kotlin.test.assertTrue
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
@@ -145,5 +149,21 @@ class InitKoinTest {
         val sync = koin.get<DriveSync>()
         runBlocking { sync.syncNow() }
         assertEquals(DriveSyncState.Off, sync.state.value)
+    }
+
+    @Test
+    fun closingScopeWhileVaultStartupRunsDoesNotCrashOnLazyAppLock() {
+        initKoin()
+
+        val koin = KoinPlatform.getKoin()
+        // Instantiate ContainerVault so its launch coroutine runs while AppLock has not yet been created
+        koin.get<ContainerVault>()
+        koin.get<CoroutineScope>().cancel()
+        koin.get<NoteeDatabase>().close()
+        stopKoin()
+
+        assertNull(koin.getOrNullIfOpen<AppLock>())
+        val crashLog = File(FileStorageManagerImpl().getStoragePath(), CRASH_LOG_FILE_NAME)
+        assertFalse(crashLog.exists(), "Unexpected crash log after clean shutdown: ${if (crashLog.exists()) crashLog.readText() else ""}")
     }
 }

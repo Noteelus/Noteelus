@@ -41,6 +41,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         var explicitlyTrashed: Boolean = false,
         var content: String = "",
         var bytes: ByteArray? = null, // a file sent as bytes, an attachment
+        var thumbnailBytes: ByteArray? = null,
         var revision: Int = 1,
         var version: Int = 1, // any change, as Drive's `version`
         var modifiedTime: Instant,
@@ -178,6 +179,20 @@ class FakeDrive(private val idPrefix: String = "file") {
                     (request.url.host == "drive.usercontent.google.com" && request.url.encodedPath == "/download")) ->
                 answerPublicDownload(request)
             token !in validTokens -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
+            request.method == HttpMethod.Get &&
+                request.url.host == "lh3.googleusercontent.com" &&
+                request.url.encodedPath.startsWith("/drive/thumb/") -> {
+                val idAndSize = request.url.encodedPath.removePrefix("/drive/thumb/")
+                val targetId = idAndSize.substringBefore('=')
+                val thumb = files[targetId]?.thumbnailBytes
+                if (thumb != null) {
+                    mediaBytes = thumb
+                    mediaContentType = "image/jpeg"
+                    200 to ""
+                } else {
+                    404 to "{}"
+                }
+            }
             else -> answer(request)
         }
         requests += "${request.method.value} ${request.url.encodedPath}"
@@ -445,6 +460,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         }
         put("version", file.version.toString())
         file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
+        if (file.thumbnailBytes != null) put("thumbnailLink", "https://lh3.googleusercontent.com/drive/thumb/${file.id}=s220")
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())
         put("appProperties", buildJsonObject { file.appProperties.forEach { (key, value) -> put(key, value) } })

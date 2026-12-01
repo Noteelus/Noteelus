@@ -70,6 +70,7 @@ class MultiAccountDriveSync(
     private val settlesAtUnlock: Boolean = true,
     private val readsQuota: Boolean = filesAfterNotes,
     private val onAfterSync: (suspend () -> Unit)? = null,
+    private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -138,6 +139,7 @@ class MultiAccountDriveSync(
         readsQuota = readsQuota,
         accountKey = "",
         onForgetGone = { names -> forgetGoneForAccount("", names) },
+        captureVideoPoster = captureVideoPoster,
     )
 
     val primaryState: StateFlow<DriveSyncState> = primary.state
@@ -299,6 +301,7 @@ class MultiAccountDriveSync(
                         readsQuota = readsQuota,
                         accountKey = key,
                         onForgetGone = { names -> forgetGoneForAccount(key, names) },
+                        captureVideoPoster = captureVideoPoster,
                     )
                     val worker = Worker(sec.email, key, childAuth, workerScope, service)
                     workersMap[key] = worker
@@ -458,6 +461,17 @@ class MultiAccountDriveSync(
         for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
             if (other !== service) {
                 other.readAttachmentBytesForExport(name, noteId)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    override suspend fun fetchVideoPoster(storedName: String): String? {
+        val service = serviceForAttachment(storedName, null)
+        service.fetchVideoPoster(storedName)?.let { return it }
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service) {
+                other.fetchVideoPoster(storedName)?.let { return it }
             }
         }
         return null

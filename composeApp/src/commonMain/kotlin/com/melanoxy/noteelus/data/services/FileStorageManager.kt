@@ -131,6 +131,53 @@ interface FileStorageManager {
             }
         }
     }
+
+    // Persistent JPEG thumbnail posters for videos (including online-only videos whose full video is evicted).
+    fun getPosterStoragePath(): String = "${getStoragePath()}/video-posters"
+
+    fun posterPathOf(storedName: String): String {
+        requirePlainFileName(storedName)
+        return (getPosterStoragePath().toPath() / "$storedName.jpg").toString()
+    }
+
+    suspend fun posterFileExists(storedName: String): Boolean = withContext(Dispatchers.Default) {
+        fileExists(posterPathOf(storedName))
+    }
+
+    suspend fun savePosterFile(storedName: String, data: ByteArray): String = withContext(Dispatchers.Default) {
+        requirePlainFileName(storedName)
+        val system = FileSystem.SYSTEM
+        val folder = getPosterStoragePath().toPath()
+        system.createDirectories(folder)
+        val target = folder / "$storedName.jpg"
+        val part = folder / "$storedName.jpg.part"
+        try {
+            system.write(part) { write(data) }
+            system.atomicMove(part, target)
+            target.toString()
+        } catch (t: Throwable) {
+            runCatching { system.delete(part, mustExist = false) }
+            throw t
+        }
+    }
+
+    suspend fun prunePosterFiles(keepUuids: Set<String>) {
+        withContext(Dispatchers.Default) {
+            val system = FileSystem.SYSTEM
+            val folder = getPosterStoragePath().toPath()
+            if (!system.exists(folder)) return@withContext
+            val entries = runCatching { system.list(folder) }.getOrNull() ?: return@withContext
+            for (path in entries) {
+                val fileName = path.name
+                if (!fileName.endsWith(".jpg")) continue
+                val stored = fileName.removeSuffix(".jpg")
+                val uuid = stored.substringBefore('.').lowercase()
+                if (uuid !in keepUuids) {
+                    runCatching { deleteFile(path.toString()) }
+                }
+            }
+        }
+    }
 }
 
 // A file that came at another size than the one it was said to have: thrown away, never put in place

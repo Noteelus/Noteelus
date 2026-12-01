@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -27,14 +30,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
@@ -43,6 +52,8 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
+import com.melanoxy.noteelus.ui.theme.BigIconSize
+import com.melanoxy.noteelus.ui.theme.IconSize
 import noteelus.composeapp.generated.resources.composition_attachment_coming
 import noteelus.composeapp.generated.resources.composition_attachment_failed
 import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
@@ -204,7 +215,16 @@ fun NoteeAttachment(
             }
 
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEach { file ->
-                NoteeOnlineOnlyAttachment(file, uiState)
+                if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
+                    val minWidth = noteeVideoCardMinWidth()
+                    Box(Modifier.fillMaxWidth()) {
+                        NoteePictureFrame(look = file.look, minWidth = minWidth) {
+                            NoteeOnlineOnlyVideoCard(file, uiState)
+                        }
+                    }
+                } else {
+                    NoteeOnlineOnlyAttachment(file, uiState)
+                }
             }
 
         }
@@ -366,6 +386,195 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                     size = 26.dp,
                     iconSize = 15.dp,
                     tint = Notee.colors.textMuted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
+    val transfer = tempTransfers[file.name]
+    val colors = Notee.colors
+    var posterPath by remember(file.name) { mutableStateOf<String?>(null) }
+    var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
+    LaunchedEffect(file.name) {
+        uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
+    }
+    val subtitle = when (transfer) {
+        AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
+        AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
+        AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
+        null -> if (file.sizeBytes != null) {
+            stringResource(Res.string.composition_attachment_online_only_sized, driveSizeText(file.sizeBytes))
+        } else {
+            stringResource(Res.string.composition_attachment_online_only)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(colors.insetBg),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(ratio)
+                .background(colors.inverseBar)
+                .then(
+                    if (transfer != AttachmentTransfer.Coming) {
+                        Modifier
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(role = Role.Button) { uiState.onFetchTemp?.invoke(file) }
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            posterPath?.let { path ->
+                NoteePicture(
+                    path = path,
+                    look = NoteePictureLook(),
+                    fill = true,
+                    modifier = Modifier.fillMaxSize(),
+                    onSize = { size ->
+                        if (size.width > 0f && size.height > 0f) {
+                            ratio = (size.width / size.height).coerceIn(0.4f, 3f)
+                        }
+                    },
+                    placeholderColor = colors.inverseBar,
+                )
+            }
+            // Top-right Drive badge so online-only status stays clear at a glance
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(MediumPadding)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.58f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Cloud,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = file.sizeBytes?.let { driveSizeText(it) } ?: "Drive",
+                    color = Color.White,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
+            }
+            // Centered Play / Downloading / Retry emblem
+            Box(
+                modifier = Modifier
+                    .size(BigIconSize)
+                    .clip(CircleShape)
+                    .background(colors.cardBg.copy(alpha = 0.88f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (transfer) {
+                    AttachmentTransfer.Coming -> Icon(
+                        imageVector = ActionbarIconPack.FileDownload,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(IconSize).noteeQuietWait(),
+                    )
+                    AttachmentTransfer.Failed -> Icon(
+                        imageVector = ActionbarIconPack.AlertTriangle,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(IconSize),
+                    )
+                    else -> Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = colors.icon,
+                        modifier = Modifier.size(IconSize),
+                    )
+                }
+            }
+        }
+
+        // Compact footer matching the card style: Play / Title + size / Download locally
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = MediumPadding, vertical = MediumPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+        ) {
+            if (transfer == AttachmentTransfer.Failed) {
+                val retryInteraction = remember { MutableInteractionSource() }
+                Text(
+                    text = stringResource(Res.string.composition_attachment_retry),
+                    color = colors.accent,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+                        .background(iconButtonBackground(retryInteraction))
+                        .hoverable(retryInteraction)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(
+                            interactionSource = retryInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { uiState.onFetchTemp?.invoke(file) },
+                        )
+                        .padding(horizontal = MediumPadding, vertical = 4.dp),
+                )
+            } else if (transfer != AttachmentTransfer.Coming) {
+                val playInteraction = remember { MutableInteractionSource() }
+                Text(
+                    text = stringResource(Res.string.composition_attachment_play),
+                    color = colors.accent,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+                        .background(iconButtonBackground(playInteraction))
+                        .hoverable(playInteraction)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(
+                            interactionSource = playInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { uiState.onFetchTemp?.invoke(file) },
+                        )
+                        .padding(horizontal = MediumPadding, vertical = 4.dp),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = file.alt.ifEmpty { file.name },
+                    color = colors.text,
+                    style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    color = colors.textMuted,
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (uiState.onDownloadLocal != null) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.CloudDownload,
+                    onClick = { uiState.onDownloadLocal.invoke(file) },
+                    tooltip = Res.string.note_details_action_download_local,
+                    size = 26.dp,
+                    iconSize = 15.dp,
+                    tint = colors.textMuted,
                 )
             }
         }

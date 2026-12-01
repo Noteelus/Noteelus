@@ -4,10 +4,14 @@ All notable releases of Noteelus are documented here.
 
 ## [1.0.88] - 2026-12-01
 
-Refined Drive storage mode labels in French and English.
+Refined Drive storage mode labels and fixed a shutdown crash on startup cleanup.
 
 ### Improved
+- **Online-only video preview cards**: Render online-only videos as rich video preview cards in Pretty View with locally cached thumbnails or Google Drive video thumbnails, aspect-ratio frame, Drive badge, one-click temporary playback, and local pin button.
 - **Drive storage labels**: Renamed the large-media storage option to *Large media on Drive* / *Large media* (French: *Médias volumineux sur Drive* / *Volumineux*) for clearer, more polished menus and settings.
+
+### Fixed
+- **Shutdown crash on lazy `AppLock` lookup**: Prevented `ContainerVault` and deferred Koin lookups from resolving uninitialized singletons (like `AppLock`) after Koin stops or its coroutine scope is cancelled.
 
 ## [1.0.87] - 2026-12-01
 

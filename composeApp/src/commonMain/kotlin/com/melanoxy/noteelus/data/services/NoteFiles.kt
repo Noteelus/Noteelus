@@ -154,7 +154,6 @@ class NoteFiles(
 
     private suspend fun sweep(): Set<String> {
         val names = storage.storedFileSizes().keys.filter(::isAStoredName)
-        if (names.isEmpty()) return emptySet()
         // A database that holds no note at all judges nothing: one just emptied (an older version's,
         // wiped at this launch) knows none of the notes Drive is about to bring back, whose files
         // are here and may not all be on Drive yet. When in doubt, a file stays
@@ -167,6 +166,8 @@ class NoteFiles(
             open.undoHistory.undoSteps.forEach { uuidsIn(it.text, named) }
             open.undoHistory.redoSteps.forEach { uuidsIn(it.text, named) }
         }
+        runCatching { storage.prunePosterFiles(named) }
+        if (names.isEmpty()) return emptySet()
         // Not those the border keeps: the plain copy of a file sealed in an encrypted container is
         // the border's to delete and Drive's sealed pass's to delete there, under their own rules,
         // and one a container may still need (its files' job not done, or sealed notes come from

@@ -165,11 +165,15 @@ interface DriveSync {
 
     // Reads raw bytes of an attachment (local, temp, sealed, or directly from Drive) for exporting a copy.
     suspend fun readAttachmentBytesForExport(name: String, noteId: Long? = null): ByteArray? = null
+
+    // Fetches and caches a video's thumbnail poster in video-posters/<storedName>.jpg; returns local path or null.
+    suspend fun fetchVideoPoster(storedName: String): String? = null
 }
 
 data class DriveAttachmentInfo(
     val storedName: String,
     val sizeBytes: Long?,
+    val thumbnailLink: String? = null,
 )
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

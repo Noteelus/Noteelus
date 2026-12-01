@@ -461,6 +461,13 @@ class CompositionViewModel(
     @Volatile
     private var pendingTempOpenName: String? = null
 
+    private suspend fun onlinePosterPath(file: NoteeAttachedFile): String? {
+        if (runCatching { fileStorageManager.posterFileExists(file.name) }.getOrDefault(false)) {
+            return fileStorageManager.posterPathOf(file.name)
+        }
+        return driveSync?.fetchVideoPoster(file.name)
+    }
+
     // The file chips, the sound players and the video players of the pane
     private val attachments = AttachmentActions(
         scope = viewModelScope,
@@ -535,6 +542,11 @@ class CompositionViewModel(
                             )
                         }
                     }
+                },
+                onlinePosterPathOf = if (item.uiState.kind == NoteeAttachmentKind.OnlineOnly && driveSync != null) {
+                    ::onlinePosterPath
+                } else {
+                    null
                 },
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->

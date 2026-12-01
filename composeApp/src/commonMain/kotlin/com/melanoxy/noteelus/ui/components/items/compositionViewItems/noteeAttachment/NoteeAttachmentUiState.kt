@@ -65,6 +65,8 @@ data class NoteeAttachmentUiState(
     val onFetchTemp: ((NoteeAttachedFile) -> Unit)? = null,
     // Individual permanent local download & pin from an ONLINE_ONLY card
     val onDownloadLocal: ((NoteeAttachedFile) -> Unit)? = null,
+    // Fetches/looks up cached thumbnail poster path for an ONLINE_ONLY video card
+    val onlinePosterPathOf: (suspend (NoteeAttachedFile) -> String?)? = null,
 )
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.toByteArray
@@ -91,7 +92,9 @@ internal class DriveAttachments(
     private val tempTransfersFlow: MutableStateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap()),
     private val localMediaVersionFlow: MutableStateFlow<Long> = MutableStateFlow(0L),
     private val allLocalNotes: suspend () -> List<SyncedNoteRow> = { dao.allNotes() },
+    private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
 ) {
+    private val posterTurns = Semaphore(4)
     private val tempSealedLock = Mutex()
     // Sealed files temporarily downloaded for ONLINE_ONLY preview/playback: (containerUuid, fileUuid)
     private val tempSealedFiles = mutableSetOf<Pair<String, String>>()
@@ -294,7 +297,7 @@ internal class DriveAttachments(
         // that knew of no note naming it deleted it (docs/design/note-files.md). Taken back
         val lost = used - here - live.keys
         val onDrive = if (lost.isEmpty() || !afterTheNotes) live else live + takenBackFromDrivesCorbeille(lost)
-        remoteAttachmentsFlow.value = onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size) }
+        remoteAttachmentsFlow.value = onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) }
         notesJustSynced.value = false
         val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes (and small/image items of ONLINE_ONLY_LARGE), to have here
         for (note in notes) {
@@ -352,7 +355,7 @@ internal class DriveAttachments(
         }
         if (uploadedConfirmed.isNotEmpty()) {
             remoteAttachmentsFlow.update { current ->
-                current + uploadedConfirmed.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size) }
+                current + uploadedConfirmed.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) }
             }
         }
 
@@ -381,6 +384,13 @@ internal class DriveAttachments(
             val driveFile = uploadedConfirmed[name] ?: onDrive[name] ?: continue
             val localSize = storage.fileSize(pathOf(name)) ?: continue
             if (driveFile.size != null && localSize != driveFile.size) continue
+            captureVideoPoster?.let { capture ->
+                if (FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO &&
+                    !runCatching { storage.posterFileExists(name) }.getOrDefault(false)
+                ) {
+                    runCatching { capture(pathOf(name), name) }
+                }
+            }
             if (runCatching { storage.deleteFile(pathOf(name)) }.getOrDefault(false)) {
                 evictedAny = true
             }
@@ -705,6 +715,23 @@ internal class DriveAttachments(
             throw cancelled
         } catch (_: Exception) {
             null
+        }
+    }
+
+    suspend fun fetchPoster(storedName: String): String? {
+        if (runCatching { storage.posterFileExists(storedName) }.getOrDefault(false)) {
+            return storage.posterPathOf(storedName)
+        }
+        return posterTurns.withPermit {
+            if (runCatching { storage.posterFileExists(storedName) }.getOrDefault(false)) {
+                return@withPermit storage.posterPathOf(storedName)
+            }
+            val link = remoteAttachmentsFlow.value[storedName]?.thumbnailLink
+                ?: runCatching { drive.findAttachment(storedName)?.thumbnailLink }.getOrNull()
+                ?: return@withPermit null
+            val bytes = drive.downloadThumbnail(link) ?: return@withPermit null
+            if (bytes.isEmpty()) return@withPermit null
+            runCatching { storage.savePosterFile(storedName, bytes) }.getOrNull()
         }
     }
 
