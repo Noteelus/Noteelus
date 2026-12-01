@@ -195,6 +195,15 @@ import com.melanoxy.noteelus.notee.noteeBlockAt
 import com.melanoxy.noteelus.notee.noteeFormatKeepsTheName
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellToolbar
 import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.TextColor
+import com.melanoxy.noteelus.notee.format.clearFormatting
+import com.melanoxy.noteelus.notee.format.toggleBold
+import com.melanoxy.noteelus.notee.format.toggleHighlight
+import com.melanoxy.noteelus.notee.format.toggleItalic
+import com.melanoxy.noteelus.notee.format.toggleStrikethrough
+import com.melanoxy.noteelus.notee.format.toggleTextColor
+import com.melanoxy.noteelus.notee.format.toggleUnderline
+import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyFormatTool
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.notee.noteeDirectiveAt
@@ -312,6 +321,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
+import noteelus.composeapp.generated.resources.snackbar_select_text_to_format
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_container_never_closed
@@ -876,6 +886,7 @@ class CompositionViewModel(
         onMovePiece = ::movePiece,
         paneBuiltText = { sourceStarts.text },
         onInsertBlock = ::insertAfterItem,
+        onFormatPaneTool = ::applyPaneFormatTool,
         onDeleteBlock = ::deleteItem,
         isOneBlock = ::isOneBlock,
         canMoveBlocksStateFlow = combine(
@@ -929,6 +940,36 @@ class CompositionViewModel(
     private fun syncOpenReadOnlyNote() {
         val service = sharedDriveService ?: return
         viewModelScope.launch { service.syncAllSharedLinks() }
+    }
+
+    private fun applyPaneFormatTool(tool: PrettyFormatTool) {
+        val state = noteEditorSession.editorStateFlow.value
+        val focus = noteEditorSession.paneFocus?.takeIf { it.bufferId == state.bufferId }
+        if (focus == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_select_text_to_format))
+            return
+        }
+        if (tool == PrettyFormatTool.Link) {
+            focus.link()
+            return
+        }
+        val fn: (TextAndSelection) -> TextAndSelection = when (tool) {
+            PrettyFormatTool.Bold -> TextAndSelection::toggleBold
+            PrettyFormatTool.Italic -> TextAndSelection::toggleItalic
+            PrettyFormatTool.Underline -> TextAndSelection::toggleUnderline
+            PrettyFormatTool.Strikethrough -> TextAndSelection::toggleStrikethrough
+            PrettyFormatTool.Highlight -> TextAndSelection::toggleHighlight
+            PrettyFormatTool.ColorRed -> { it -> it.toggleTextColor(TextColor.Red) }
+            PrettyFormatTool.ColorGreen -> { it -> it.toggleTextColor(TextColor.Green) }
+            PrettyFormatTool.ColorBlue -> { it -> it.toggleTextColor(TextColor.Blue) }
+            PrettyFormatTool.Clear -> TextAndSelection::clearFormatting
+            PrettyFormatTool.Link -> return
+        }
+        val before = state.textFieldValue.text
+        focus.format(fn)
+        if (noteEditorSession.editorStateFlow.value.textFieldValue.text == before && tool != PrettyFormatTool.Clear) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_select_text_to_format))
+        }
     }
 
 

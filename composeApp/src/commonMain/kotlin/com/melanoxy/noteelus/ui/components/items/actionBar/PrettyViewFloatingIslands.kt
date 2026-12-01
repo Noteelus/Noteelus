@@ -16,9 +16,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -47,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +78,7 @@ import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiStat
 import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
@@ -81,29 +86,39 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Bold
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.InnerShadowBottomLeft
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Italic
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Strikethrough
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_bar_drawer
 import noteelus.composeapp.generated.resources.action_bar_switch_view
 import noteelus.composeapp.generated.resources.composition_insert_block
-import noteelus.composeapp.generated.resources.composition_insert_divider
-import noteelus.composeapp.generated.resources.composition_insert_list
-import noteelus.composeapp.generated.resources.composition_insert_picture
-import noteelus.composeapp.generated.resources.composition_insert_text
-import noteelus.composeapp.generated.resources.composition_insert_title
 import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.drawer_button_close
 import noteelus.composeapp.generated.resources.searchbar_search_hint
-import noteelus.composeapp.generated.resources.toolbar_blockquote
-import noteelus.composeapp.generated.resources.toolbar_checkbox
-import noteelus.composeapp.generated.resources.toolbar_code
-import noteelus.composeapp.generated.resources.toolbar_collapsed_section
-import noteelus.composeapp.generated.resources.toolbar_note_link
-import noteelus.composeapp.generated.resources.toolbar_table
+import noteelus.composeapp.generated.resources.toolbar_bold
+import noteelus.composeapp.generated.resources.toolbar_color_blue
+import noteelus.composeapp.generated.resources.toolbar_color_green
+import noteelus.composeapp.generated.resources.toolbar_color_red
+import noteelus.composeapp.generated.resources.toolbar_highlight
+import noteelus.composeapp.generated.resources.toolbar_italic
+import noteelus.composeapp.generated.resources.toolbar_link
+import noteelus.composeapp.generated.resources.toolbar_remove_syntax
+import noteelus.composeapp.generated.resources.toolbar_strikethrough
+import noteelus.composeapp.generated.resources.toolbar_underline
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
@@ -113,6 +128,19 @@ import kotlin.math.sin
 enum class PrettyIslandMode { Compact, Search, Insert }
 
 enum class PillEdgeSide { Left, Right }
+
+enum class PrettyFormatTool {
+    Bold,
+    Italic,
+    Underline,
+    Strikethrough,
+    Highlight,
+    ColorRed,
+    ColorGreen,
+    ColorBlue,
+    Link,
+    Clear,
+}
 
 /**
  * Shared scroll and expansion state for the two floating Pretty View islands on mobile.
@@ -124,6 +152,7 @@ class PrettyViewFloatingBarState {
     var canInsertBlocks by mutableStateOf(true)
     var searchBarUiState by mutableStateOf<SearchBarEditorUiState?>(null)
     var onInsertBlock by mutableStateOf<((PaneInsertKind) -> Unit)?>(null)
+    var onFormatTool by mutableStateOf<((PrettyFormatTool) -> Unit)?>(null)
 
     private var accumDownPx = 0f
     private var accumUpPx = 0f
@@ -234,36 +263,61 @@ internal fun resolvePillRelease(
     )
 }
 
-private data class QuickInsertChip(
-    val kind: PaneInsertKind,
+private data class QuickFormatChip(
+    val tool: PrettyFormatTool,
     val labelRes: StringResource,
+    val icon: ImageVector,
+    val iconTint: Color? = null,
 )
 
-private val QuickInsertChips = listOf(
-    QuickInsertChip(PaneInsertKind.Text, Res.string.composition_insert_text),
-    QuickInsertChip(PaneInsertKind.Heading2, Res.string.composition_insert_title),
-    QuickInsertChip(PaneInsertKind.BulletList, Res.string.composition_insert_list),
-    QuickInsertChip(PaneInsertKind.Checklist, Res.string.toolbar_checkbox),
-    QuickInsertChip(PaneInsertKind.Table, Res.string.toolbar_table),
-    QuickInsertChip(PaneInsertKind.Picture, Res.string.composition_insert_picture),
-    QuickInsertChip(PaneInsertKind.Quote, Res.string.toolbar_blockquote),
-    QuickInsertChip(PaneInsertKind.Code, Res.string.toolbar_code),
-    QuickInsertChip(PaneInsertKind.Section, Res.string.toolbar_collapsed_section),
-    QuickInsertChip(PaneInsertKind.NoteLink, Res.string.toolbar_note_link),
-    QuickInsertChip(PaneInsertKind.Divider, Res.string.composition_insert_divider),
+private val QuickFormatChips = listOf(
+    QuickFormatChip(PrettyFormatTool.Bold, Res.string.toolbar_bold, ToolbarIconPack.Bold),
+    QuickFormatChip(PrettyFormatTool.Italic, Res.string.toolbar_italic, ToolbarIconPack.Italic),
+    QuickFormatChip(PrettyFormatTool.Underline, Res.string.toolbar_underline, ToolbarIconPack.Underline),
+    QuickFormatChip(PrettyFormatTool.Strikethrough, Res.string.toolbar_strikethrough, ToolbarIconPack.Strikethrough),
+    QuickFormatChip(PrettyFormatTool.Highlight, Res.string.toolbar_highlight, ToolbarIconPack.ColorSwatch),
+    QuickFormatChip(PrettyFormatTool.ColorRed, Res.string.toolbar_color_red, ToolbarIconPack.InnerShadowBottomLeft, PhoenixRedColor),
+    QuickFormatChip(PrettyFormatTool.ColorGreen, Res.string.toolbar_color_green, ToolbarIconPack.InnerShadowBottomLeft, ForestGreenColor),
+    QuickFormatChip(PrettyFormatTool.ColorBlue, Res.string.toolbar_color_blue, ToolbarIconPack.InnerShadowBottomLeft, ElectricBlueColor),
+    QuickFormatChip(PrettyFormatTool.Link, Res.string.toolbar_link, ToolbarIconPack.Link),
+    QuickFormatChip(PrettyFormatTool.Clear, Res.string.toolbar_remove_syntax, ToolbarIconPack.Eraser),
 )
 
-private val IslandHeight = 46.dp
+private val QuickInsertKinds = listOf(
+    PaneInsertKind.Text,
+    PaneInsertKind.Heading1,
+    PaneInsertKind.Heading2,
+    PaneInsertKind.Heading3,
+    PaneInsertKind.BulletList,
+    PaneInsertKind.NumberedList,
+    PaneInsertKind.Checklist,
+    PaneInsertKind.Table,
+    PaneInsertKind.Picture,
+    PaneInsertKind.File,
+    PaneInsertKind.Quote,
+    PaneInsertKind.Code,
+    PaneInsertKind.Section,
+    PaneInsertKind.Graph,
+    PaneInsertKind.Map,
+    PaneInsertKind.Field,
+    PaneInsertKind.NoteLink,
+    PaneInsertKind.Divider,
+)
+
+private val WhiteIslandHeight = 58.dp
+private val ToolsIslandHeight = 108.dp
+private val PillHeight = 48.dp
 private val IslandMarginX = 14.dp
-private val IslandBottomMargin = 14.dp
+private val IslandBottomMargin = 16.dp
 private val PillWidth = 58.dp
-private val PillPeekWidth = 22.dp
+private val PillPeekWidth = 24.dp
 private val PillTopMargin = 16.dp
 
 /**
  * Mobile Pretty View floating controls:
  * - Left frosted white island (`☰ • 🔍 • +`) that hides on scroll and expands with a liquid volume spring.
- * - Right draggable accent pill (`⇄`) with magnetic edge-snap, YouTube PiP half-stash, and automatic vanish when the white island expands.
+ * - Right draggable accent pill (`⇄`) that starts minimized on the right edge, with magnetic edge-snap,
+ *   YouTube PiP half-stash, and automatic vanish when the white island expands.
  */
 @Composable
 fun PrettyViewFloatingIslands(
@@ -279,14 +333,23 @@ fun PrettyViewFloatingIslands(
         )
     }
 
-    val expandProgress = remember { Animatable(0f) }
+    val expandProgress = remember { Animatable(if (state.islandMode != PrettyIslandMode.Compact) 1f else 0f) }
+    val toolsHeightProgress = remember { Animatable(if (state.islandMode == PrettyIslandMode.Insert) 1f else 0f) }
     val hideProgress = remember { Animatable(0f) }
 
     LaunchedEffect(state.islandMode) {
-        expandProgress.animateTo(
-            targetValue = if (state.islandMode != PrettyIslandMode.Compact) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.68f, stiffness = 280f),
-        )
+        launch {
+            expandProgress.animateTo(
+                targetValue = if (state.islandMode != PrettyIslandMode.Compact) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = 280f),
+            )
+        }
+        launch {
+            toolsHeightProgress.animateTo(
+                targetValue = if (state.islandMode == PrettyIslandMode.Insert) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = 280f),
+            )
+        }
     }
 
     LaunchedEffect(state.isWhiteHiddenByScroll, state.islandMode) {
@@ -302,19 +365,21 @@ fun PrettyViewFloatingIslands(
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
         val pillWPx = with(density) { PillWidth.toPx() }
-        val pillHPx = with(density) { IslandHeight.toPx() }
+        val pillHPx = with(density) { PillHeight.toPx() }
+        val whiteIslandHPx = with(density) { WhiteIslandHeight.toPx() }
         val marginXPx = with(density) { IslandMarginX.toPx() }
         val bottomMarginPx = with(density) { IslandBottomMargin.toPx() }
         val peekPx = with(density) { PillPeekWidth.toPx() }
         val topLimitPx = with(density) { PillTopMargin.toPx() }.coerceAtMost((heightPx - pillHPx).coerceAtLeast(0f))
-        val bottomLimitPx = (heightPx - bottomMarginPx - pillHPx).coerceAtLeast(topLimitPx)
-        val whiteIslandTopLimitPx = (bottomLimitPx - with(density) { (IslandHeight + 12.dp).toPx() }).coerceAtLeast(topLimitPx)
+        val bottomLimitPx = (heightPx - bottomMarginPx - (whiteIslandHPx + pillHPx) / 2f).coerceAtLeast(topLimitPx)
+        val whiteIslandTopLimitPx = (heightPx - bottomMarginPx - whiteIslandHPx - with(density) { 12.dp.toPx() } - pillHPx)
+            .coerceAtLeast(topLimitPx)
         val stashThresholdPx = with(density) { 8.dp.toPx() }
         val flickVelocityPxPerSec = with(density) { 420.dp.toPx() }
 
         val scope = rememberCoroutineScope()
         var pillSide by remember { mutableStateOf(PillEdgeSide.Right) }
-        var isStashed by remember { mutableStateOf(false) }
+        var isStashed by remember { mutableStateOf(true) }
         var isDragging by remember { mutableStateOf(false) }
         var draggingOverEdge by remember { mutableStateOf<PillEdgeSide?>(null) }
         var hasInitializedPos by remember { mutableStateOf(false) }
@@ -324,7 +389,13 @@ fun PrettyViewFloatingIslands(
         LaunchedEffect(widthPx, heightPx) {
             if (widthPx <= 0f || heightPx <= 0f) return@LaunchedEffect
             if (!hasInitializedPos) {
-                pillX.snapTo((widthPx - marginXPx - pillWPx).coerceAtLeast(0f))
+                val initX = when {
+                    isStashed && pillSide == PillEdgeSide.Left -> -(pillWPx - peekPx)
+                    isStashed && pillSide == PillEdgeSide.Right -> widthPx - peekPx
+                    pillSide == PillEdgeSide.Left -> marginXPx
+                    else -> (widthPx - marginXPx - pillWPx).coerceAtLeast(0f)
+                }
+                pillX.snapTo(initX)
                 pillY.snapTo(bottomLimitPx)
                 hasInitializedPos = true
             } else if (!isDragging) {
@@ -352,11 +423,15 @@ fun PrettyViewFloatingIslands(
         )
 
         // Left frosted white island
-        val compactWidth = if (state.canInsertBlocks) 144.dp else 100.dp
+        val compactWidth = if (state.canInsertBlocks) 196.dp else 136.dp
         val expandedWidth = (maxWidth - IslandMarginX * 2).coerceAtLeast(compactWidth)
         val tExpand = expandProgress.value.coerceIn(0f, 1f)
+        val tTools = toolsHeightProgress.value.coerceIn(0f, 1f)
         val tHide = hideProgress.value.coerceIn(0f, 1f)
         val currentWidth: Dp = lerp(compactWidth, expandedWidth, tExpand)
+        val currentHeight: Dp = lerp(WhiteIslandHeight, ToolsIslandHeight, tTools)
+        val currentCornerRadius: Dp = lerp(WhiteIslandHeight / 2, 24.dp, tTools)
+        val islandShape = RoundedCornerShape(currentCornerRadius)
         val swell = sin(tExpand * PI).toFloat()
         val hideOffsetPx = tHide * with(density) { 80.dp.toPx() }
         val whiteAlpha = (1f - tHide * 1.15f).coerceIn(0f, 1f)
@@ -374,11 +449,11 @@ fun PrettyViewFloatingIslands(
                     transformOrigin = TransformOrigin(0f, 0.5f)
                 }
                 .width(currentWidth)
-                .height(IslandHeight)
-                .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
-                .clip(CircleShape)
+                .height(currentHeight)
+                .shadow(elevation = 8.dp, shape = islandShape, clip = false)
+                .clip(islandShape)
                 .background(glassSurface)
-                .border(1.dp, Notee.colors.menuBorder, CircleShape)
+                .border(1.dp, Notee.colors.menuBorder, islandShape)
                 .drawWithContent {
                     drawContent()
                     if (swell > 0.02f) {
@@ -416,6 +491,10 @@ fun PrettyViewFloatingIslands(
                     )
                     PrettyIslandMode.Insert -> InsertIslandContent(
                         isInteractive = modeInteractive,
+                        onPickFormat = { tool ->
+                            state.onFormatTool?.invoke(tool)
+                            if (tool == PrettyFormatTool.Link) state.collapse()
+                        },
                         onPickBlock = { kind ->
                             state.onInsertBlock?.invoke(kind)
                             state.collapse()
@@ -436,9 +515,10 @@ fun PrettyViewFloatingIslands(
                 -vanish * with(density) { 48.dp.toPx() }
             }
             val pillScale = 1f - 0.28f * vanish
+            val pillHalf = PillHeight / 2
             val pillShape = when {
-                isStashed && pillSide == PillEdgeSide.Right -> RoundedCornerShape(topStart = 23.dp, bottomStart = 23.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-                isStashed && pillSide == PillEdgeSide.Left -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 23.dp, bottomEnd = 23.dp)
+                isStashed && pillSide == PillEdgeSide.Right -> RoundedCornerShape(topStart = pillHalf, bottomStart = pillHalf, topEnd = 6.dp, bottomEnd = 6.dp)
+                isStashed && pillSide == PillEdgeSide.Left -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = pillHalf, bottomEnd = pillHalf)
                 else -> CircleShape
             }
             val switchLabel = stringResource(Res.string.action_bar_switch_view)
@@ -456,7 +536,7 @@ fun PrettyViewFloatingIslands(
                             y = pillY.value.roundToInt(),
                         )
                     }
-                    .size(width = PillWidth, height = IslandHeight)
+                    .size(width = PillWidth, height = PillHeight)
                     .graphicsLayer {
                         alpha = pillAlpha
                         scaleX = pillScale
@@ -554,6 +634,7 @@ fun PrettyViewFloatingIslands(
                                     },
                                 )
                             }
+                            .focusProperties { canFocus = false }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -587,19 +668,19 @@ fun PrettyViewFloatingIslands(
                         imageVector = ActionbarIconPack.ChevronLeft,
                         contentDescription = null,
                         tint = Notee.colors.onAccent,
-                        modifier = Modifier.padding(start = 4.dp).size(16.dp),
+                        modifier = Modifier.padding(start = 4.dp).size(18.dp),
                     )
                     isStashed && pillSide == PillEdgeSide.Left -> Icon(
                         imageVector = ActionbarIconPack.ChevronRight,
                         contentDescription = null,
                         tint = Notee.colors.onAccent,
-                        modifier = Modifier.padding(end = 4.dp).size(16.dp),
+                        modifier = Modifier.padding(end = 4.dp).size(18.dp),
                     )
                     else -> Icon(
                         imageVector = ActionbarIconPack.Transfer,
                         contentDescription = null,
                         tint = Notee.colors.onAccent,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
@@ -646,7 +727,7 @@ private fun CompactIslandContent(
     val searchDesc = stringResource(Res.string.searchbar_search_hint)
     val insertDesc = stringResource(Res.string.composition_insert_block)
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
@@ -656,7 +737,7 @@ private fun CompactIslandContent(
             enabled = isInteractive,
             onClick = onOpenDrawer,
         ) {
-            Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(19.dp))
+            Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(24.dp))
         }
         AccentDot()
         IslandIconButton(
@@ -665,7 +746,7 @@ private fun CompactIslandContent(
             enabled = isInteractive,
             onClick = onOpenSearch,
         ) {
-            Icon(NoteeIconPack.Search, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(17.dp))
+            Icon(NoteeIconPack.Search, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(22.dp))
         }
         if (canInsertBlocks) {
             AccentDot()
@@ -675,7 +756,7 @@ private fun CompactIslandContent(
                 enabled = isInteractive,
                 onClick = onOpenInsert,
             ) {
-                Icon(ActionbarIconPack.Plus, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(18.dp))
+                Icon(ActionbarIconPack.Plus, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -699,16 +780,16 @@ private fun SearchIslandContent(
     val closeDesc = stringResource(Res.string.drawer_button_close)
 
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(NoteeIconPack.Search, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
+        Icon(NoteeIconPack.Search, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
                 Text(
                     text = hint,
-                    style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+                    style = NoteeStyle().copy(fontSize = 15.sp, color = Notee.colors.textMuted),
                     maxLines = 1,
                 )
             }
@@ -716,7 +797,7 @@ private fun SearchIslandContent(
                 value = query,
                 onValueChange = { searchBarUiState?.searchBarUiState?.onSearchBarTextFieldValueChange?.invoke(it) },
                 singleLine = true,
-                textStyle = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                textStyle = NoteeStyle().copy(fontSize = 15.sp, color = Notee.colors.text),
                 cursorBrush = SolidColor(Notee.colors.accent),
                 modifier = Modifier
                     .fillMaxSize()
@@ -730,7 +811,7 @@ private fun SearchIslandContent(
         if (trailingHint.isNotEmpty()) {
             Text(
                 text = trailingHint,
-                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted),
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
@@ -739,29 +820,29 @@ private fun SearchIslandContent(
                 tag = "pretty_island_search_prev",
                 description = prevDesc,
                 enabled = isInteractive,
-                size = 28.dp,
+                size = 38.dp,
                 onClick = { searchBarUiState.onNavigateToNextOrPreviousFoundItemClicked(-1) },
             ) {
-                Icon(ActionbarIconPack.ChevronLeft, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(16.dp))
+                Icon(ActionbarIconPack.ChevronLeft, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(20.dp))
             }
             IslandIconButton(
                 tag = "pretty_island_search_next",
                 description = nextDesc,
                 enabled = isInteractive,
-                size = 28.dp,
+                size = 38.dp,
                 onClick = { searchBarUiState.onNavigateToNextOrPreviousFoundItemClicked(1) },
             ) {
-                Icon(ActionbarIconPack.ChevronRight, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(16.dp))
+                Icon(ActionbarIconPack.ChevronRight, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(20.dp))
             }
         }
         IslandIconButton(
             tag = "pretty_island_close",
             description = closeDesc,
             enabled = isInteractive,
-            size = 30.dp,
+            size = 42.dp,
             onClick = onClose,
         ) {
-            Icon(NoteeIconPack.X, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(16.dp))
+            Icon(NoteeIconPack.X, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -769,52 +850,114 @@ private fun SearchIslandContent(
 @Composable
 private fun InsertIslandContent(
     isInteractive: Boolean,
+    onPickFormat: (PrettyFormatTool) -> Unit,
     onPickBlock: (PaneInsertKind) -> Unit,
     onClose: () -> Unit,
 ) {
     val closeDesc = stringResource(Res.string.drawer_button_close)
-    Row(
-        modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().height(40.dp).padding(start = 10.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            QuickInsertChips.forEach { chip ->
-                val label = stringResource(chip.labelRes)
-                Box(
-                    modifier = Modifier
-                        .semantics { testTag = "pretty_insert_chip_${chip.kind.name}" }
-                        .clip(CircleShape)
-                        .background(Notee.colors.insetBg)
-                        .clickable(enabled = isInteractive, role = Role.Button) { onPickBlock(chip.kind) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = NoteeStyle().copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Notee.colors.text,
-                        ),
-                        maxLines = 1,
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                QuickFormatChips.forEach { chip ->
+                    ToolChip(
+                        tag = "pretty_format_chip_${chip.tool.name}",
+                        icon = chip.icon,
+                        iconTint = chip.iconTint ?: Notee.colors.text,
+                        label = stringResource(chip.labelRes),
+                        enabled = isInteractive,
+                        onClick = { onPickFormat(chip.tool) },
                     )
                 }
             }
+            Spacer(Modifier.width(6.dp))
+            IslandIconButton(
+                tag = "pretty_island_close",
+                description = closeDesc,
+                enabled = isInteractive,
+                size = 40.dp,
+                onClick = onClose,
+            ) {
+                Icon(NoteeIconPack.X, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(19.dp))
+            }
         }
-        Spacer(Modifier.width(4.dp))
-        IslandIconButton(
-            tag = "pretty_island_close",
-            description = closeDesc,
-            enabled = isInteractive,
-            size = 30.dp,
-            onClick = onClose,
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .height(1.dp)
+                .background(Notee.colors.menuBorder.copy(alpha = 0.55f)),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(NoteeIconPack.X, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(16.dp))
+            QuickInsertKinds.forEach { kind ->
+                ToolChip(
+                    tag = "pretty_insert_chip_${kind.name}",
+                    icon = kind.icon,
+                    iconTint = Notee.colors.textMuted,
+                    label = stringResource(kind.label),
+                    enabled = isInteractive,
+                    onClick = { onPickBlock(kind) },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ToolChip(
+    tag: String,
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .height(38.dp)
+            .semantics { testTag = tag }
+            .clip(CircleShape)
+            .background(Notee.colors.insetBg)
+            .focusProperties { canFocus = false }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(17.dp),
+        )
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.text,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
@@ -822,7 +965,7 @@ private fun InsertIslandContent(
 private fun AccentDot() {
     Box(
         modifier = Modifier
-            .size(4.dp)
+            .size(5.dp)
             .clip(CircleShape)
             .background(Notee.colors.accent),
     )
@@ -833,7 +976,7 @@ private fun IslandIconButton(
     tag: String,
     description: String,
     enabled: Boolean = true,
-    size: Dp = 34.dp,
+    size: Dp = 48.dp,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -845,6 +988,7 @@ private fun IslandIconButton(
                 testTag = tag
                 contentDescription = description
             }
+            .focusProperties { canFocus = false }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,10 +1,22 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
@@ -154,11 +166,13 @@ class PrettyViewFloatingIslandsTest {
     fun compactIslandAndSwitchPillWorkAndVanishOnExpand() {
         val clicks = CopyOnWriteArrayList<ActionBarAction>()
         val inserted = mutableListOf<PaneInsertKind>()
+        val formatted = mutableListOf<PrettyFormatTool>()
         val searchVisible = MutableStateFlow(false)
         val state = PrettyViewFloatingBarState().apply {
             canInsertBlocks = true
             searchBarUiState = searchState(searchVisible)
             onInsertBlock = { inserted += it }
+            onFormatTool = { formatted += it }
         }
 
         TestScene(360, 640) {
@@ -172,13 +186,26 @@ class PrettyViewFloatingIslandsTest {
         }.use { scene ->
             scene.renderFrame()
 
+            // White island is enlarged for easy mobile tapping, and orange pill starts stashed on right edge
+            val whiteBounds = assertNotNull(scene.boundsOf(hasTag("pretty_white_island")))
+            assertTrue(whiteBounds.width >= 190f && whiteBounds.height >= 54f, "Expected enlarged white island, got $whiteBounds")
+            val stashedPillBounds = assertNotNull(scene.boundsOf(hasTag("pretty_accent_pill")))
+            assertTrue(stashedPillBounds.left >= 360f - 26f, "Expected pill stashed on right edge, got $stashedPillBounds")
+
             // Tap drawer button inside white island
             scene.clickOn(hasTag("pretty_island_drawer"))
             scene.advanceFrames(3)
             assertEquals(listOf(ActionBarAction.OnToggleDrawerButtonClicked), clicks.toList())
             clicks.clear()
 
-            // Tap accent pill in compact mode switches view
+            // First tap on stashed accent pill un-stashes it without switching views
+            scene.clickAt(350f, stashedPillBounds.center.y)
+            scene.advanceFrames(16)
+            assertEquals(emptyList(), clicks.toList())
+            val unstashedPillBounds = assertNotNull(scene.boundsOf(hasTag("pretty_accent_pill")))
+            assertTrue(unstashedPillBounds.left < 360f - 58f, "Expected pill unstashed, got $unstashedPillBounds")
+
+            // Second tap on unstashed accent pill switches view
             scene.clickOn(hasTag("pretty_accent_pill"))
             scene.advanceFrames(3)
             assertEquals(listOf(ActionBarAction.OnToggleSwitchViewButtonClicked), clicks.toList())
@@ -199,16 +226,109 @@ class PrettyViewFloatingIslandsTest {
             assertFalse(searchVisible.value)
             assertNotNull(scene.boundsOf(hasTag("pretty_accent_pill")))
 
-            // Expand to Insert and pick a chip
+            // Expand to Insert: height grows to 2-row tools card and accent pill disappears
             scene.clickOn(hasTag("pretty_island_insert"))
             scene.advanceFrames(16)
             assertEquals(PrettyIslandMode.Insert, state.islandMode)
             assertEquals(null, scene.boundsOf(hasTag("pretty_accent_pill")))
+            val expandedWhiteBounds = assertNotNull(scene.boundsOf(hasTag("pretty_white_island")))
+            assertTrue(expandedWhiteBounds.height >= 100f, "Expected 2-row tools island height, got $expandedWhiteBounds")
+
+            // Tap Bold format chip: invokes onFormatTool and keeps Insert tools open
+            scene.clickOn(hasTag("pretty_format_chip_Bold"))
+            scene.advanceFrames(4)
+            assertEquals(listOf(PrettyFormatTool.Bold), formatted)
+            assertEquals(PrettyIslandMode.Insert, state.islandMode)
+
+            // Pick a block chip: invokes onInsertBlock and collapses back to compact
             scene.clickOn(hasTag("pretty_insert_chip_Heading2"))
             scene.advanceFrames(16)
             assertEquals(listOf(PaneInsertKind.Heading2), inserted)
             assertEquals(PrettyIslandMode.Compact, state.islandMode)
             assertNotNull(scene.boundsOf(hasTag("pretty_accent_pill")))
+        }
+    }
+
+    @Test
+    fun linkFormatToolInvokesCallbackAndCollapses() {
+        val clicks = CopyOnWriteArrayList<ActionBarAction>()
+        val formatted = mutableListOf<PrettyFormatTool>()
+        val state = PrettyViewFloatingBarState().apply {
+            canInsertBlocks = true
+            onFormatTool = { formatted += it }
+        }
+
+        TestScene(1200, 640) {
+            NoteeTheme {
+                PrettyViewFloatingIslands(
+                    state = state,
+                    actionBarUiState = actionBarState(clicks),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            scene.clickOn(hasTag("pretty_island_insert"))
+            scene.advanceFrames(16)
+            assertEquals(PrettyIslandMode.Insert, state.islandMode)
+
+            scene.clickOn(hasTag("pretty_format_chip_Link"))
+            scene.advanceFrames(16)
+            assertEquals(listOf(PrettyFormatTool.Link), formatted)
+            assertEquals(PrettyIslandMode.Compact, state.islandMode)
+        }
+    }
+
+    @Test
+    fun tappingInsertAndFormatChipPreservesTextFocus() {
+        val clicks = CopyOnWriteArrayList<ActionBarAction>()
+        val formatted = mutableListOf<PrettyFormatTool>()
+        val state = PrettyViewFloatingBarState().apply {
+            canInsertBlocks = true
+            onFormatTool = { formatted += it }
+        }
+        var isTextFocused = false
+        var everLostFocusAfterGain = false
+        var gainedOnce = false
+
+        TestScene(360, 640) {
+            NoteeTheme {
+                Box(Modifier.fillMaxSize()) {
+                    val focusRequester = remember { FocusRequester() }
+                    var text by remember { mutableStateOf("Hello world") }
+                    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                    BasicTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        modifier = Modifier
+                            .focusRequester(focusRequester)
+                            .onFocusChanged {
+                                isTextFocused = it.isFocused
+                                if (it.isFocused) gainedOnce = true
+                                else if (gainedOnce) everLostFocusAfterGain = true
+                            }
+                            .semantics { testTag = "editor_field" },
+                    )
+                    PrettyViewFloatingIslands(
+                        state = state,
+                        actionBarUiState = actionBarState(clicks),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            scene.advanceFrames(4)
+            assertTrue(isTextFocused, "Expected text field to start focused")
+
+            scene.clickOn(hasTag("pretty_island_insert"))
+            scene.advanceFrames(16)
+            assertTrue(isTextFocused && !everLostFocusAfterGain, "Opening + tools must keep text focus")
+
+            scene.clickOn(hasTag("pretty_format_chip_Bold"))
+            scene.advanceFrames(4)
+            assertEquals(listOf(PrettyFormatTool.Bold), formatted)
+            assertTrue(isTextFocused && !everLostFocusAfterGain, "Tapping Bold chip must keep text focus")
         }
     }
 
