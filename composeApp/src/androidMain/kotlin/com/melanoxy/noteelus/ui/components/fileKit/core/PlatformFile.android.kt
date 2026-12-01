@@ -7,12 +7,15 @@ import android.provider.OpenableColumns
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 
 actual data class PlatformFile(
     val uri: Uri,
     private val context: Context,
 ) {
+    internal var preloadedBytes: ByteArray? = null
+
     actual val name: String by lazy {
         context.getFileName(uri) ?: throw IllegalStateException("Failed to get file name")
     }
@@ -30,6 +33,7 @@ actual data class PlatformFile(
         }
 
     actual suspend fun readBytes(): ByteArray = withContext(Dispatchers.IO) {
+        preloadedBytes?.let { return@withContext it }
         context
             .contentResolver
             .openInputStream(uri)
@@ -38,6 +42,7 @@ actual data class PlatformFile(
     }
 
     actual fun getStream(): PlatformInputStream {
+        preloadedBytes?.let { return PlatformInputStream(ByteArrayInputStream(it)) }
         return context
             .contentResolver
             .openInputStream(uri)?.let {
