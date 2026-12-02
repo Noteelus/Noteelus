@@ -44,6 +44,7 @@ import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -94,7 +95,7 @@ class JavaFxVideoPlayer : VideoPlayer {
 
     override suspend fun load(path: String): Video = open(path)
 
-    override suspend fun loadStream(name: String, source: RandomAccessByteSource): Video {
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video {
         if (!playsItself(name)) {
             runCatching { source.close() }
             throw IllegalArgumentException("Unsupported streaming format: $name")
@@ -106,9 +107,10 @@ class JavaFxVideoPlayer : VideoPlayer {
             server = LocalVideoStreamServer(name, source)
             val activeServer = server
             val mediaUri = activeServer.url
-            openedInTries {
+            val targetFile = sourcePath?.let { File(it).absoluteFile }
+            val loaded = openedInTries {
                 val video = withContext(JavaFx) {
-                    JavaFxVideo(mediaUri, file = null, turn = turn, onRelease = { activeServer.close() })
+                    JavaFxVideo(mediaUri, file = targetFile, turn = turn)
                 }
                 try {
                     withTimeoutOrNull(STREAM_OPEN_TIMEOUT_MILLIS) { video.ready.await() }
@@ -119,9 +121,27 @@ class JavaFxVideoPlayer : VideoPlayer {
                 }
                 video
             }
+            loaded.attachOnRelease { activeServer.close() }
+            loaded
         } catch (t: Throwable) {
             if (server != null) runCatching { server.close() } else runCatching { source.close() }
             throw t
+        }
+    }
+
+    override suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int): VideoPoster? {
+        if (!playsItself(name)) {
+            runCatching { source.close() }
+            return null
+        }
+        val video = loadStream(name, source) as JavaFxVideo
+        return try {
+            if (video.width <= 0 || video.height <= 0) return null
+            video.fitTo(maxWidth)
+            val picture = video.firstPicture()
+            VideoPoster(picture, video.width, video.height, video.durationMillis)
+        } finally {
+            withContext(NonCancellable) { video.letGo() }
         }
     }
 
@@ -219,8 +239,9 @@ private class JavaFxVideo(
     mediaUri: String,
     val file: File?,
     private val turn: Int,
-    private val onRelease: () -> Unit = {},
 ) : Video {
+
+    private val releaseHook = AtomicReference<(() -> Unit)?>(null)
 
     val ready = CompletableDeferred<Unit>()
 
@@ -361,11 +382,28 @@ private class JavaFxVideo(
         }
     }
 
+    fun attachOnRelease(hook: () -> Unit) {
+        if (isReleased) {
+            dispatchReleaseHook(hook)
+        } else {
+            releaseHook.set(hook)
+            if (isReleased) {
+                releaseHook.getAndSet(null)?.let(::dispatchReleaseHook)
+            }
+        }
+    }
+
+    private fun dispatchReleaseHook(hook: () -> Unit) {
+        Thread({ runCatching { hook() } }, "noteelus-video-release").apply {
+            isDaemon = true
+        }.start()
+    }
+
     override fun release() {
         playing = false
         if (isReleased) return
         isReleased = true
-        runCatching { onRelease() }
+        releaseHook.getAndSet(null)?.let(::dispatchReleaseHook)
         Platform.runLater {
             try {
                 pulses.stop()

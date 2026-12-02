@@ -76,19 +76,16 @@ internal suspend fun attachmentItemsOf(
                     if (kind == NoteeAttachmentKind.Gallery) gallery += requireNotNull(file) else {
                         endGallery()
                         val localPosterPath = if (
-                            kind == NoteeAttachmentKind.OnlineOnly &&
+                            (kind == NoteeAttachmentKind.Video || kind == NoteeAttachmentKind.OnlineOnly) &&
                             FileType.fromExtension(embed.dest.substringAfterLast('.', "")) == FileType.VIDEO
                         ) {
-                            when {
-                                sealedIn != null -> sealedIn.posterPathOf(embed.dest)
-                                runCatching { storage.posterFileExists(embed.dest) }.getOrDefault(false) ->
-                                    storage.posterPathOf(embed.dest)
-                                else -> null
-                            }
+                            resolveLocalVideoPosterPath(embed.dest, storage, sealedIn)
                         } else {
                             null
                         }
-                        val fallback = attachedFile(
+                        val resolvedFile = file?.let {
+                            if (localPosterPath != null && it.posterPath == null) it.copy(posterPath = localPosterPath) else it
+                        } ?: attachedFile(
                             embed = embed,
                             path = "",
                             isTempFetch = isOnlineOnlyMissing && kind == NoteeAttachmentKind.Missing,
@@ -96,7 +93,7 @@ internal suspend fun attachmentItemsOf(
                             posterPath = localPosterPath,
                         ).copy(place = place)
                         items += CompositionItem.Attachment(
-                            nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: fallback)))
+                            nextKey(), NoteeAttachmentUiState(kind, listOf(resolvedFile)))
                     }
                 }
             }
@@ -175,6 +172,16 @@ private fun kindOf(name: String, isOnTheDevice: Boolean, isOnlineOnlyMissing: Bo
             FileType.RAW -> NoteeAttachmentKind.File
         }
     }
+}
+
+private suspend fun resolveLocalVideoPosterPath(
+    storedName: String,
+    storage: FileStorageManager,
+    sealedIn: SealedNoteFiles?,
+): String? = when {
+    sealedIn != null -> sealedIn.posterPathOf(storedName)
+    runCatching { storage.posterFileExists(storedName) }.getOrDefault(false) -> storage.posterPathOf(storedName)
+    else -> null
 }
 
 private fun isWebAddress(dest: String) = dest.startsWith("https://", ignoreCase = true) || dest.startsWith("http://", ignoreCase = true)

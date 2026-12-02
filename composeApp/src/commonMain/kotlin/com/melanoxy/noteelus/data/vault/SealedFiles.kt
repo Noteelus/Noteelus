@@ -81,6 +81,18 @@ class SealedFiles(
 
     fun openFolder(containerUuid: String): Path = openRoot / containerUuid
 
+    fun ensureFolder(path: Path) {
+        fileSystem.createDirectories(path)
+    }
+
+    fun deleteOpenedCopies(containerUuid: String, fileUuid: String) {
+        val folder = openFolder(containerUuid)
+        if (!fileSystem.exists(folder)) return
+        fileSystem.list(folder)
+            .filter { uuidPartOf(it.name) == fileUuid }
+            .forEach { delete(it) }
+    }
+
     fun exists(path: Path): Boolean = fileSystem.exists(path)
 
     fun delete(path: Path) {

@@ -39,6 +39,7 @@ import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GallerySide
@@ -226,6 +227,8 @@ import org.jetbrains.compose.resources.StringResource
 import com.melanoxy.noteelus.utils.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+
+private const val STREAM_ATTACHMENT_THRESHOLD_BYTES = 16L * 1024L * 1024L
 
 class EditorViewModel : ViewModel(), KoinComponent {
 
@@ -738,7 +741,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     files.forEach {
 
                         try {
-                            attachments.add(storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes()))
+                            val size = if (it.supportsStreams()) runCatching { it.getSize() }.getOrNull() else null
+                            if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
+                                attachments.add(
+                                    storeAttachmentStream(batch, noteId, place, it.name, it.extension, size, it::getStream)
+                                        ?: storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
+                                )
+                            } else {
+                                attachments.add(storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes()))
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) { // a file too big for memory is one more failed read
@@ -811,6 +822,48 @@ class EditorViewModel : ViewModel(), KoinComponent {
         return StoredAttachment(storedName = storedName, originalName = name)
     }
 
+    private suspend fun storeAttachmentStream(
+        batch: NoteFiles.Batch?,
+        noteId: Long?,
+        place: NotePlace?,
+        name: String,
+        extension: String,
+        size: Long?,
+        openStream: () -> PlatformInputStream,
+    ): StoredAttachment? {
+        if (batch != null) return batch.storeStream(name, extension, size, openStream)
+        val vault = getKoin().getOrNull<ContainerVault>() ?: return null
+        val added = vault.sealNewFileFromStream(
+            noteId = noteId,
+            originalName = name,
+            openSource = {
+                object : com.melanoxy.noteelus.data.cipher.ByteSource, AutoCloseable {
+                    private val input = openStream()
+                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                        if (length <= 0) return 0
+                        val read = kotlinx.coroutines.runBlocking {
+                            if (offset == 0) {
+                                input.readInto(buffer, length)
+                            } else {
+                                val tmp = ByteArray(length)
+                                val n = input.readInto(tmp, length)
+                                if (n > 0) tmp.copyInto(buffer, offset, 0, n)
+                                n
+                            }
+                        }
+                        return if (read <= 0) -1 else read
+                    }
+
+                    override fun close() {
+                        input.close()
+                    }
+                }
+            },
+            draftPlace = place,
+        ) ?: return null
+        return StoredAttachment(storedName = added.storedName, originalName = name)
+    }
+
     private fun noteFiles(): NoteFiles? = getKoin().getOrNull<NoteFiles>()
 
     private fun isLocked() = getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true
@@ -844,7 +897,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // this with their files, as a real drop does
     fun dropFiles(files: List<PlatformFile>, place: FileDropPlace?) {
         if (!acceptsFiles() || files.isEmpty()) return
-        joinTogether(files.map { file -> FileToJoin(file.name, file.extension) { file.readBytes() } }, place, pane = null)
+        joinTogether(files.map { file -> FileToJoin(file.name, file.extension, platformFile = file) { file.readBytes() } }, place, pane = null)
     }
 
     // Cmd+V or Ctrl+V: files copied in the Finder, or a picture, go into the note as if dropped,
@@ -860,13 +913,25 @@ class EditorViewModel : ViewModel(), KoinComponent {
     fun paste(paste: ClipboardPaste) {
         if (!acceptsFiles()) return
         val files = when (paste) {
-            is ClipboardPaste.Files -> paste.files.map { file -> FileToJoin(file.name, file.extension) { file.readBytes() } }
+            is ClipboardPaste.Files -> paste.files.map { file -> FileToJoin(file.name, file.extension, platformFile = file) { file.readBytes() } }
             is ClipboardPaste.Picture -> listOf(FileToJoin(paste.fileName, "png") { paste.png })
         }
         if (files.isNotEmpty()) joinTogether(files, place = null, pane = paneFocus())
     }
 
-    private class FileToJoin(val name: String, val extension: String, val read: suspend () -> ByteArray)
+    private class FileToJoin(
+        val name: String,
+        val extension: String,
+        val platformFile: PlatformFile? = null,
+        val read: suspend () -> ByteArray,
+    ) {
+        fun streamSizeIfEligible(): Long? {
+            val pf = platformFile ?: return null
+            if (!pf.supportsStreams()) return null
+            val size = runCatching { pf.getSize() }.getOrNull() ?: return null
+            return size.takeIf { it >= STREAM_ATTACHMENT_THRESHOLD_BYTES }
+        }
+    }
 
     // Files that come in at once: every one is read before any is kept, so that a folder or a file
     // that cannot be read leaves the note and the attachments as they were. Then all are written in
@@ -879,7 +944,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
         viewModelScope.launch {
             val read = files.map { file ->
                 try {
-                    file to file.read()
+                    val streamSize = file.streamSizeIfEligible()
+                    if (streamSize != null) {
+                        val pf = checkNotNull(file.platformFile)
+                        pf.getStream().close()
+                        Triple(file, null as ByteArray?, streamSize)
+                    } else {
+                        Triple(file, file.read(), null as Long?)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -895,7 +967,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
             // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
             // its file is then refused, as a drop that failed, and nothing is written
             val attachments = try {
-                read.filterNotNull().map { (file, bytes) -> storeAttachment(batch, noteId, draftPlace, file.name, file.extension, bytes) }
+                read.filterNotNull().map { (file, bytes, streamSize) ->
+                    if (streamSize != null && file.platformFile != null) {
+                        storeAttachmentStream(batch, noteId, draftPlace, file.name, file.extension, streamSize, file.platformFile::getStream)
+                            ?: storeAttachment(batch, noteId, draftPlace, file.name, file.extension, file.read())
+                    } else {
+                        storeAttachment(batch, noteId, draftPlace, file.name, file.extension, checkNotNull(bytes))
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

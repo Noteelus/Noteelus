@@ -91,7 +91,7 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
         MediaVideo(player, dataSource, isTurned)
     }
 
-    override suspend fun loadStream(name: String, source: RandomAccessByteSource): Video = withContext(Dispatchers.IO) {
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video = withContext(Dispatchers.IO) {
         val isTurned = readStreamRotationTurned(source)
         val dataSource = RandomAccessMediaDataSource(source)
         val player = MediaPlayer().apply { setAudioAttributes(mediaAudioAttributes()) }

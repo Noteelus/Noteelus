@@ -58,9 +58,15 @@ interface VideoPlayer {
     suspend fun load(path: String): Video
 
     // Plays a progressive stream from a RandomAccessByteSource; owns and closes `source`
-    suspend fun loadStream(name: String, source: RandomAccessByteSource): Video {
+    suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String? = null): Video {
         runCatching { source.close() }
         throw UnsupportedOperationException("Streaming is not supported by this VideoPlayer")
+    }
+
+    // Reads the video's first picture, dimensions, and duration from a progressive stream; owns and closes `source`
+    suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int): VideoPoster? {
+        runCatching { source.close() }
+        return null
     }
 }
 

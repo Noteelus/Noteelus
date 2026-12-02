@@ -804,7 +804,7 @@ internal fun noteeTimeOf(millis: Long): String {
 // A wait that says nothing aloud: what waits breathes between faint and half seen. Read in its
 // layer, so that the breath draws again and composes nothing
 @Composable
-private fun Modifier.noteeQuietWait(): Modifier {
+internal fun Modifier.noteeQuietWait(): Modifier {
     val breath = rememberInfiniteTransition()
     val alpha = breath.animateFloat(
         initialValue = 0.25f,

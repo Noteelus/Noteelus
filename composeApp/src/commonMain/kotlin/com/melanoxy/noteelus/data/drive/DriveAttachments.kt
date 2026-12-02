@@ -660,6 +660,7 @@ internal class DriveAttachments(
             for ((containerUuid, fileUuid) in toDelete) {
                 if (fileUuid !in pinnedUuids) {
                     files.delete(files.sealedFileOf(containerUuid, fileUuid))
+                    vault.deleteOpenedCopy(containerUuid, fileUuid)
                 }
             }
         }

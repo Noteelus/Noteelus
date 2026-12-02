@@ -2121,6 +2121,31 @@ class ContainerVault(
     suspend fun sealNewFile(noteId: Long?, originalName: String, bytes: ByteArray, draftPlace: NotePlace? = null): String? =
         sealNewFileOrTwin(noteId, originalName, bytes, draftPlace, lookForTwin = false)?.storedName
 
+    suspend fun sealNewFileFromStream(
+        noteId: Long?,
+        originalName: String,
+        openSource: () -> com.melanoxy.noteelus.data.cipher.ByteSource,
+        draftPlace: NotePlace? = null,
+    ): AddedFile? {
+        val container = (if (noteId != null) dao.encryptedContainerOfNote(noteId) else draftPlace?.let { containerOf(it) }) ?: return null
+        val files = files ?: throw IllegalStateException("no folder for the sealed files")
+        val cipher = cipher ?: throw IllegalStateException("no cipher on this system")
+        val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in removing } } ?: throw ContainerLockedException()
+        val storedName = storageFileName(originalName)
+        val uuid = checkNotNull(uuidPartOf(storedName))
+        withContext(Dispatchers.Default) {
+            files.writeWhole(checkNotNull(files.sealedFile(container.uuid, storedName))) { sink ->
+                val source = openSource()
+                try {
+                    cipher.sealFile(key, uuid, source, sink)
+                } finally {
+                    runCatching { (source as? AutoCloseable)?.close() }
+                }
+            }
+        }
+        return AddedFile(storedName, wasThere = false)
+    }
+
     // The same, unless the container holds a sealed file of these very bytes already: then no second
     // copy, the note's line names that one (docs/design/note-files.md). Only the container's own
     // folder is looked at, with its key already open, and nothing is written to find it
@@ -2208,6 +2233,17 @@ class ContainerVault(
         shownPosterPathOf(containerUuid, storedName) != null
 
     fun containerUuidOfShownPath(shownPath: String): String? = files?.sealedFileShownAt(shownPath)?.first
+
+    fun sealedFilePathOf(shownPath: String): String? {
+        val files = files ?: return null
+        val (containerUuid, storedName) = files.sealedFileShownAt(shownPath) ?: return null
+        return files.sealedFile(containerUuid, storedName)?.toString()
+    }
+
+    suspend fun deleteOpenedCopy(containerUuid: String, fileUuid: String) {
+        val files = files ?: return
+        runCatching { files.deleteOpenedCopies(containerUuid, fileUuid) }
+    }
 
     internal fun openedFilePathOf(shownPath: String): okio.Path? {
         val files = files ?: return null
@@ -2312,10 +2348,20 @@ class ContainerVault(
         if (!files.exists(sealedFile)) return null
         val uuid = uuidPartOf(storedName) ?: return null
         return withContext(Dispatchers.Default) {
+            var source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
             runCatching {
-                val source = files.openRandomAccess(sealedFile)
-                (cipher.openFileReader(key, uuid, source) as? FileReaderOpening.Opened)?.reader
-            }.getOrNull()
+                source = files.openRandomAccess(sealedFile)
+                when (val opening = cipher.openFileReader(key, uuid, checkNotNull(source))) {
+                    is FileReaderOpening.Opened -> opening.reader
+                    else -> {
+                        runCatching { source?.close() }
+                        null
+                    }
+                }
+            }.getOrElse {
+                runCatching { source?.close() }
+                null
+            }
         }
     }
 
@@ -2362,6 +2408,7 @@ class ContainerVault(
         val cipher = cipher ?: return null
         keyOf(containerUuid) ?: return null
         val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
+        if (!files.exists(sealedFile)) return null
         val opened = files.openFolder(containerUuid) / storedName
         if (files.exists(opened)) return opened.toString()
         val pathLock = openingGuard.withLock { openingPaths.getOrPut(opened.toString()) { Mutex() } }
@@ -2379,8 +2426,16 @@ class ContainerVault(
                     null
                 }
                 if (opening is FileOpening.Opened && keyOf(containerUuid) != null) {
-                    sink.putInPlace()
-                    opened.toString()
+                    val moved = runCatching {
+                        opened.parent?.let { files.ensureFolder(it) }
+                        sink.putInPlace()
+                    }.isSuccess
+                    if (moved) {
+                        opened.toString()
+                    } else {
+                        sink.discard()
+                        null
+                    }
                 } else {
                     sink.discard()
                     null

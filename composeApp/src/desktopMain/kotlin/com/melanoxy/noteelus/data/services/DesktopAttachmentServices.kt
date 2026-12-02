@@ -16,8 +16,18 @@ import kotlin.math.log10
 class DesktopFileOpener : FileOpener {
 
     override suspend fun open(path: String) = withContext(Dispatchers.IO) {
-        check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) { "Nothing opens files here" }
-        Desktop.getDesktop().open(File(path))
+        val file = File(path)
+        check(file.exists()) { "File does not exist: $path" }
+        try {
+            check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) { "Nothing opens files here" }
+            Desktop.getDesktop().open(file)
+        } catch (primary: Exception) {
+            if (System.getProperty("os.name").orEmpty().contains("mac", ignoreCase = true)) {
+                val exit = ProcessBuilder("/usr/bin/open", file.absolutePath).start().waitFor()
+                if (exit == 0) return@withContext
+            }
+            throw primary
+        }
     }
 }
 
