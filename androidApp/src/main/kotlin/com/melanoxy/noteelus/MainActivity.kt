@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -30,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
@@ -88,11 +92,31 @@ class MainActivity : FragmentActivity() {
                 NavigationBarBackdrop(navigationBars, tappableElement, ime, statusBars)
             }
 
+            val defaultUriHandler = LocalUriHandler.current
+            val uriHandler = remember(defaultUriHandler) {
+                object : UriHandler {
+                    override fun openUri(uri: String) {
+                        if (uri.startsWith("mailto:", ignoreCase = true)) {
+                            try {
+                                startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(uri)))
+                                return
+                            } catch (_: ActivityNotFoundException) {
+                                // Fall through to default ACTION_VIEW handler, which also throws if no app handles it
+                            }
+                        }
+                        defaultUriHandler.openUri(uri)
+                    }
+                }
+            }
+
             // A phone has a soft keyboard: the editor keeps its focus only while it is open.
             // Judged by where it is going: a note opened while it slides down after Back would
             // take the focus and bring it back up. The system names the keyboard in use: it has
             // already changed when a switch to another one closes the first
-            CompositionLocalProvider(LocalNavigationBarBackdrop provides navigationBarBackdrop) {
+            CompositionLocalProvider(
+                LocalNavigationBarBackdrop provides navigationBarBackdrop,
+                LocalUriHandler provides uriHandler,
+            ) {
             ProvideSoftKeyboard(
                 ime = WindowInsets.imeAnimationTarget,
                 keyboardInUse = { Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) }

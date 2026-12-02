@@ -111,7 +111,7 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
             } else {
                 confirmRes = Res.string.update_dialog_download_website
                 onConfirm = {
-                    uriHandler.openUri(DOWNLOAD_PAGE_URL)
+                    runCatching { uriHandler.openUri(DOWNLOAD_PAGE_URL) }
                     onDismiss()
                 }
             }
@@ -166,11 +166,11 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                 confirmRes = Res.string.update_dialog_retry
                 onConfirm = { updater.downloadAndInstall() }
                 additionalRes = Res.string.update_dialog_download_website
-                onAdditional = { uriHandler.openUri(DOWNLOAD_PAGE_URL) }
+                onAdditional = { runCatching { uriHandler.openUri(DOWNLOAD_PAGE_URL) } }
             } else if (u != null) {
                 confirmRes = Res.string.update_dialog_download_website
                 onConfirm = {
-                    uriHandler.openUri(DOWNLOAD_PAGE_URL)
+                    runCatching { uriHandler.openUri(DOWNLOAD_PAGE_URL) }
                     onDismiss()
                 }
                 additionalRes = null
@@ -252,7 +252,7 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(role = Role.Button) { uriHandler.openUri(activeUpdate.releaseNotesUrl) }
+                                .clickable(role = Role.Button) { runCatching { uriHandler.openUri(activeUpdate.releaseNotesUrl) } }
                                 .padding(vertical = 2.dp),
                         )
                         if (activeUpdate.canInstallInApp) {
@@ -267,7 +267,7 @@ fun AppUpdateDialog(updater: AppUpdater, onDismiss: () -> Unit) {
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
                                     .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Button) { uriHandler.openUri(DOWNLOAD_PAGE_URL) }
+                                    .clickable(role = Role.Button) { runCatching { uriHandler.openUri(DOWNLOAD_PAGE_URL) } }
                                     .padding(vertical = 2.dp),
                             )
                         }

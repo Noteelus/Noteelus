@@ -1,11 +1,14 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
@@ -22,6 +25,7 @@ import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.settings_always_on_top
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_contact_support
+import noteelus.composeapp.generated.resources.settings_contact_support_copied
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
@@ -463,6 +467,53 @@ class SettingsScreenTest {
 
             app.waitUntil("support mailto opened") { openedUri.get() != null }
             assertEquals("mailto:noteelus-support@googlegroups.com", openedUri.get())
+        }
+    }
+
+    @Test
+    fun contactSupportCopiesEmailWhenNoMailAppCanOpenUri() = runBlocking {
+        val copiedText = AtomicReference<String?>()
+        val failingUriHandler = object : UriHandler {
+            override fun openUri(uri: String) {
+                throw IllegalArgumentException("Can't open $uri.")
+            }
+        }
+        val fakeClipboard = object : ClipboardManager {
+            override fun getText(): AnnotatedString? = copiedText.get()?.let { AnnotatedString(it) }
+            override fun setText(annotatedString: AnnotatedString) {
+                copiedText.set(annotatedString.text)
+            }
+        }
+
+        TestScene {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalUriHandler provides failingUriHandler,
+                LocalClipboardManager provides fakeClipboard,
+            ) {
+                NoteeTheme {
+                    SettingsScreen(
+                        onClose = {},
+                        userPreferencesRepository = preferences,
+                        noteRepository = app.noteRepository,
+                        sharedComponentViewModel = app.sharedComponentViewModel,
+                        fileStorageManager = app.fileStorageManager
+                    )
+                }
+            }
+        }.use { scene ->
+            val contactText = getString(Res.string.settings_contact_support)
+            val copiedMessage = getString(Res.string.settings_contact_support_copied, "noteelus-support@googlegroups.com")
+            scene.scrollIntoView { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == contactText } == true
+            }
+            showTheAnimationsToTheEnd(scene)
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == contactText } == true
+            }
+
+            app.waitUntil("support email copied") { copiedText.get() != null }
+            assertEquals("noteelus-support@googlegroups.com", copiedText.get())
+            app.waitUntil("copied description shown") { scene.texts.any { it.first == copiedMessage } }
         }
     }
 }

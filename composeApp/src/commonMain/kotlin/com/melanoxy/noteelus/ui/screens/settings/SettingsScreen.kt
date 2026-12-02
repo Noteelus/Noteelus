@@ -181,6 +181,7 @@ import noteelus.composeapp.generated.resources.settings_auto_backup_where_androi
 import noteelus.composeapp.generated.resources.settings_auto_backup_where_ios
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_contact_support
+import noteelus.composeapp.generated.resources.settings_contact_support_copied
 import noteelus.composeapp.generated.resources.settings_updates
 import noteelus.composeapp.generated.resources.settings_updates_auto_check
 import noteelus.composeapp.generated.resources.settings_updates_auto_check_detail
@@ -250,6 +251,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.lock.AppLock
 
+private const val SUPPORT_EMAIL = "noteelus-support@googlegroups.com"
+
 @Composable
 fun SettingsScreen(
     onClose: () -> Unit,
@@ -273,6 +276,7 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     var isUpdateDialogOpen by remember { mutableStateOf(false) }
+    var supportEmailCopied by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
@@ -420,7 +424,7 @@ fun SettingsScreen(
                     onOpenConflict = { conflict -> driveConflictQueue.reopen(conflict.noteUuid) },
                     onOpenAllConflicts = { list -> driveConflictQueue.reopenAll(list.map { it.noteUuid }, applyToAll = true) },
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },
-                    onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
+                    onOpenFolder = { id -> runCatching { uriHandler.openUri("https://drive.google.com/drive/folders/$id") } },
                     keptOutOfDrive = keptOutOfDrive,
                     onMerge = containerDialogs?.let { dialogs -> { name -> dialogs.mergeByName(name) } },
                     takenOutElsewhere = takenOutElsewhere,
@@ -890,9 +894,18 @@ fun SettingsScreen(
                         }
                     },
                     {
+                        val supportCopiedMessage = stringResource(Res.string.settings_contact_support_copied, SUPPORT_EMAIL)
                         SettingsRow(
                             label = stringResource(Res.string.settings_contact_support),
-                            modifier = Modifier.clickable(role = Role.Button) { uriHandler.openUri("mailto:noteelus-support@googlegroups.com") },
+                            description = if (supportEmailCopied) supportCopiedMessage else null,
+                            modifier = Modifier.clickable(role = Role.Button) {
+                                val opened = runCatching { uriHandler.openUri("mailto:$SUPPORT_EMAIL") }.isSuccess
+                                if (!opened) {
+                                    clipboardManager.setText(AnnotatedString(SUPPORT_EMAIL))
+                                    supportEmailCopied = true
+                                    noteeManager?.triggerNoteeSnackBar(NativeText.StringText(supportCopiedMessage))
+                                }
+                            },
                             trailing = { Text("›", style = NoteeStyle().copy(fontSize = 16.sp, color = Notee.colors.textMuted)) },
                         )
                     },
