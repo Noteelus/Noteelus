@@ -2,6 +2,16 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.90] - 2026-12-02
+
+Progressive HTTP Range video streaming for plain and encrypted Drive attachments, plus Android mobile video playback fixes.
+
+### New & Improved
+- **Progressive video streaming from Google Drive**: Start playing online-only `.mp4`, `.m4v`, and `.mov` videos immediately via HTTP `Range` requests without waiting for full download — including zero-knowledge chunked decryption inside encrypted containers (`LocalVideoStreamServer` loopback Range proxy on Desktop, `RandomAccessMediaDataSource` on Android), complete with inline scrub/volume controls and automatic first-frame thumbnail capture.
+
+### Fixed
+- **Android mobile video playback**: Opened private local files via `FileDescriptor` instead of raw path strings for `MediaPlayer` and `MediaMetadataRetriever`, deferred `MediaPlayer.start()` until `TextureView`'s `Surface` is attached, configured `USAGE_MEDIA` `AudioAttributes`, and stacked volume controls cleanly on narrow portrait cards.
+
 ## [1.0.89] - 2026-12-01
 
 Zero-knowledge encrypted video thumbnails (`.nposter`) and Drive size badges for encrypted containers.

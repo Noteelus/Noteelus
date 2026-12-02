@@ -630,6 +630,15 @@ class DriveSyncService(
         withContext(context) { target.uploadSealedPoster(containerUuid, storedName) }
     }
 
+    override suspend fun openVideoStream(
+        storedName: String,
+        sealedContainerUuid: String?,
+    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+        val target = files ?: return null
+        if (auth.account.value !is DriveAccount.SignedIn) return null
+        return withContext(context) { target.openVideoStream(storedName, sealedContainerUuid) }
+    }
+
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
         resolveAll(listOf(conflict), choice)
     }

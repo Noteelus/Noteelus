@@ -1250,7 +1250,7 @@ private class LargeViewerLocks(
 private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set<String> {
     items.forEach { item ->
         when (item) {
-            is CompositionItem.Attachment -> item.uiState.files.mapTo(into) { it.path }
+            is CompositionItem.Attachment -> item.uiState.files.mapTo(into) { it.playbackKey }
             is CompositionItem.Map -> item.uiState.allViewerFiles.mapTo(into) { it.path }
             is CompositionItem.Details -> filesOf(item.items, into)
             is CompositionItem.Frame -> filesOf(item.items, into)

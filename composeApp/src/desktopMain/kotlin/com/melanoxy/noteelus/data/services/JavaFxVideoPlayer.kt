@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ImageInfo
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -50,6 +51,7 @@ import kotlin.math.roundToInt
 
 // How long a video may take to open, and its first picture to show
 private const val OPEN_TIMEOUT_MILLIS = 10_000L
+private const val STREAM_OPEN_TIMEOUT_MILLIS = 30_000L
 
 // How many times a video's opening is tried before it is said unreadable, and the wait between two
 internal const val OPEN_TRIES = 3
@@ -72,6 +74,8 @@ class JavaFxVideoPlayer : VideoPlayer {
 
     override fun playsItself(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("mp4", "m4v", "mov")
 
+    override val supportsStreaming: Boolean = true
+
     // The video plays without sound until its first picture is drawn, then is let go
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
         if (!playsItself(path)) return null
@@ -90,14 +94,46 @@ class JavaFxVideoPlayer : VideoPlayer {
 
     override suspend fun load(path: String): Video = open(path)
 
-    private suspend fun open(path: String): JavaFxVideo {
-        startJavaFx()
-        val turn = withContext(Dispatchers.IO) { mp4QuarterTurnOf(File(path)) }
-        return openedInTries { openedOnce(path, turn) }
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource): Video {
+        if (!playsItself(name)) {
+            runCatching { source.close() }
+            throw IllegalArgumentException("Unsupported streaming format: $name")
+        }
+        var server: LocalVideoStreamServer? = null
+        return try {
+            startJavaFx()
+            val turn = withContext(Dispatchers.IO) { mp4QuarterTurnOf(source) }
+            server = LocalVideoStreamServer(name, source)
+            val activeServer = server
+            val mediaUri = activeServer.url
+            openedInTries {
+                val video = withContext(JavaFx) {
+                    JavaFxVideo(mediaUri, file = null, turn = turn, onRelease = { activeServer.close() })
+                }
+                try {
+                    withTimeoutOrNull(STREAM_OPEN_TIMEOUT_MILLIS) { video.ready.await() }
+                        ?: error("The streaming video did not open")
+                } catch (e: Exception) {
+                    withContext(NonCancellable) { video.letGo() }
+                    throw e
+                }
+                video
+            }
+        } catch (t: Throwable) {
+            if (server != null) runCatching { server.close() } else runCatching { source.close() }
+            throw t
+        }
     }
 
-    private suspend fun openedOnce(path: String, turn: Int): JavaFxVideo {
-        val video = withContext(JavaFx) { JavaFxVideo(path, turn) }
+    private suspend fun open(path: String): JavaFxVideo {
+        startJavaFx()
+        val file = File(path).absoluteFile
+        val turn = withContext(Dispatchers.IO) { mp4QuarterTurnOf(file) }
+        return openedInTries { openedOnce(file, turn) }
+    }
+
+    private suspend fun openedOnce(file: File, turn: Int): JavaFxVideo {
+        val video = withContext(JavaFx) { JavaFxVideo(file.toURI().toString(), file = file, turn = turn) }
         try {
             // A timeout is an error, not a cancellation, so that the pane opens the video in the
             // system's player instead
@@ -147,7 +183,9 @@ internal val heldVideoCount: Int get() = heldVideos.size
 suspend fun letGoOfVideos(path: String? = null) {
     if (heldVideos.isEmpty()) return
     val root = path?.let { File(it).absoluteFile.toPath().normalize() }
-    heldVideos.filter { root == null || it.file.toPath().normalize().startsWith(root) }.forEach { it.letGo() }
+    heldVideos.filter {
+        root == null || (it.file != null && it.file.toPath().normalize().startsWith(root))
+    }.forEach { it.letGo() }
 }
 
 // The JavaFX thread, which alone touches a player or a view
@@ -177,16 +215,19 @@ private class Frame(val bitmap: ImageBitmap)
 // A video opened by JavaFX, made on its thread. The getters of Sound are read on the pane's thread:
 // they read what the JavaFX thread last wrote. JavaFX ignores the turn a phone records with a
 // portrait video: the view is turned by it, and its pictures are copied turned
-private class JavaFxVideo(path: String, private val turn: Int) : Video {
-
-    val file: File = File(path).absoluteFile
+private class JavaFxVideo(
+    mediaUri: String,
+    val file: File?,
+    private val turn: Int,
+    private val onRelease: () -> Unit = {},
+) : Video {
 
     val ready = CompletableDeferred<Unit>()
 
     // Completed once JavaFX has disposed of the player, which then no longer holds the file
     private val gone = CompletableDeferred<Unit>()
 
-    private val media = Media(file.toURI().toString())
+    private val media = Media(mediaUri)
     private val player = MediaPlayer(media)
     private val view = MediaView(player).apply {
         isPreserveRatio = true
@@ -324,6 +365,7 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
         playing = false
         if (isReleased) return
         isReleased = true
+        runCatching { onRelease() }
         Platform.runLater {
             try {
                 pulses.stop()
@@ -334,6 +376,19 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
                 heldVideos -= this
                 gone.complete(Unit)
             }
+        }
+    }
+
+    override suspend fun captureCurrentFrame(): ImageBitmap? {
+        if (isReleased) return null
+        return withContext(JavaFx) {
+            if (isReleased) return@withContext null
+            val image = snapshot ?: view.snapshot(transparent, null)
+            if (image.width < 1 || image.height < 1) return@withContext null
+            val pixels = pixelsOf(image)
+            val middle = (image.height.toInt() / 2 * image.width.toInt() + image.width.toInt() / 2) * 4
+            if (middle + 3 >= pixels.size || pixels[middle + 3] == 0.toByte()) return@withContext null
+            Bitmap().apply { allocPixels(infoOf(image)) }.also { it.installPixels(pixels) }.asComposeImageBitmap()
         }
     }
 
@@ -432,28 +487,79 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
 // not read. Only the boxes on the way are read, never the pictures
 internal fun mp4QuarterTurnOf(file: File): Int = try {
     RandomAccessFile(file, "r").use { input ->
-        val moov = boxesOf(input, 0, input.length()).firstOrNull { it.type == "moov" } ?: return 0
-        boxesOf(input, moov.start, moov.end).filter { it.type == "trak" }.firstNotNullOfOrNull { trak ->
-            boxesOf(input, trak.start, trak.end).firstOrNull { it.type == "tkhd" }?.let { quarterTurnOf(input, it) }
-        } ?: 0
+        mp4QuarterTurnOf(object : Mp4Cursor {
+            override val length: Long = input.length()
+            override fun readFully(position: Long, buffer: ByteArray) {
+                input.seek(position)
+                input.readFully(buffer)
+            }
+        })
     }
-} catch (e: IOException) {
+} catch (_: Exception) {
     0
+}
+
+internal fun mp4QuarterTurnOf(source: RandomAccessByteSource): Int = try {
+    mp4QuarterTurnOf(object : Mp4Cursor {
+        override val length: Long = source.size
+        override fun readFully(position: Long, buffer: ByteArray) {
+            var read = 0
+            while (read < buffer.size) {
+                val n = source.readAt(position + read, buffer, read, buffer.size - read)
+                if (n <= 0) throw IOException("unexpected EOF")
+                read += n
+            }
+        }
+    })
+} catch (_: Exception) {
+    0
+}
+
+private interface Mp4Cursor {
+    val length: Long
+    fun readFully(position: Long, buffer: ByteArray)
+    fun readInt(position: Long): Int {
+        val b = ByteArray(4)
+        readFully(position, b)
+        return ((b[0].toInt() and 0xFF) shl 24) or
+            ((b[1].toInt() and 0xFF) shl 16) or
+            ((b[2].toInt() and 0xFF) shl 8) or
+            (b[3].toInt() and 0xFF)
+    }
+    fun readLong(position: Long): Long {
+        val b = ByteArray(8)
+        readFully(position, b)
+        var v = 0L
+        for (i in 0 until 8) v = (v shl 8) or (b[i].toLong() and 0xFFL)
+        return v
+    }
+    fun readUnsignedByte(position: Long): Int {
+        val b = ByteArray(1)
+        readFully(position, b)
+        return b[0].toInt() and 0xFF
+    }
+}
+
+private fun mp4QuarterTurnOf(input: Mp4Cursor): Int {
+    val moov = boxesOf(input, 0L, input.length).firstOrNull { it.type == "moov" } ?: return 0
+    return boxesOf(input, moov.start, moov.end).filter { it.type == "trak" }.firstNotNullOfOrNull { trak ->
+        boxesOf(input, trak.start, trak.end).firstOrNull { it.type == "tkhd" }?.let { quarterTurnOf(input, it) }
+    } ?: 0
 }
 
 private class Mp4Box(val type: String, val start: Long, val end: Long)
 
 // The boxes from start to end: each is its size, its four letters, and what it holds
-private fun boxesOf(input: RandomAccessFile, from: Long, to: Long): List<Mp4Box> {
+private fun boxesOf(input: Mp4Cursor, from: Long, to: Long): List<Mp4Box> {
     val boxes = mutableListOf<Mp4Box>()
     var at = from
     while (at + 8 <= to) {
-        input.seek(at)
-        var size = input.readInt().toLong() and 0xFFFFFFFFL
-        val type = ByteArray(4).also { input.readFully(it) }.decodeToString()
+        var size = input.readInt(at).toLong() and 0xFFFFFFFFL
+        val type = ByteArray(4).also { input.readFully(at + 4, it) }.decodeToString()
         var header = 8L
         if (size == 1L) {
-            size = input.readLong()
+            if (at + 16 > to) break
+            size = input.readLong(at + 8)
             header = 16L
         } else if (size == 0L) {
             size = to - at
@@ -467,16 +573,13 @@ private fun boxesOf(input: RandomAccessFile, from: Long, to: Long): List<Mp4Box>
 
 // A track's header: its matrix, after the times, then its width. A track of sound has no width,
 // and asks for no turn
-private fun quarterTurnOf(input: RandomAccessFile, tkhd: Mp4Box): Int? {
-    input.seek(tkhd.start)
-    val version = input.readUnsignedByte()
+private fun quarterTurnOf(input: Mp4Cursor, tkhd: Mp4Box): Int? {
+    val version = input.readUnsignedByte(tkhd.start)
     val matrixAt = tkhd.start + 4 + (if (version == 1) 32 else 20) + 16
     if (matrixAt + 44 > tkhd.end) return null
-    input.seek(matrixAt)
-    val a = input.readInt()
-    val b = input.readInt()
-    input.seek(matrixAt + 36)
-    if (input.readInt() == 0) return null
+    val a = input.readInt(matrixAt)
+    val b = input.readInt(matrixAt + 4)
+    if (input.readInt(matrixAt + 36) == 0) return null
     val degrees = Math.toDegrees(atan2(b.toDouble(), a.toDouble())).roundToInt()
     return ((degrees + 360 + 45) / 90 * 90) % 360
 }

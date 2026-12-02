@@ -43,7 +43,11 @@ class MediaSoundPlayer(private val vault: () -> ContainerVault? = { null }) : So
         val dataSource = openSealedMediaDataSource(vault(), path)
         val player = MediaPlayer()
         try {
-            if (dataSource != null) player.setDataSource(dataSource) else player.setDataSource(path)
+            if (dataSource != null) {
+                player.setDataSource(dataSource)
+            } else {
+                java.io.FileInputStream(path).use { player.setDataSource(it.fd) }
+            }
             player.prepare()
         } catch (e: Throwable) {
             runCatching { player.release() }

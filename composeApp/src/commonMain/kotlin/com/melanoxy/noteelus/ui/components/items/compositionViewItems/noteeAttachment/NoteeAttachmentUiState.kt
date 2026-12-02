@@ -65,6 +65,8 @@ data class NoteeAttachmentUiState(
     val onFetchTemp: ((NoteeAttachedFile) -> Unit)? = null,
     // Individual permanent local download & pin from an ONLINE_ONLY card
     val onDownloadLocal: ((NoteeAttachedFile) -> Unit)? = null,
+    // Starts/toggles progressive HTTP Range streaming for an ONLINE_ONLY video card
+    val onPlayStream: ((NoteeAttachedFile) -> Unit)? = null,
     // Fetches/looks up cached thumbnail poster path for an ONLINE_ONLY video card
     val onlinePosterPathOf: (suspend (NoteeAttachedFile) -> String?)? = null,
 )
@@ -108,7 +110,10 @@ data class NoteeAttachedFile(
     val sizeBytes: Long? = null,
     // Locally cached poster path (plain video-posters/ or encrypted .poster.jpg) when available
     val posterPath: String? = null,
-)
+) {
+    // Unique key identifying playback state for both local files (`path`) and online-only streams (`stream:<name>`)
+    val playbackKey: String get() = path.ifEmpty { "stream:$name" }
+}
 
 // An embed of a paragraph: the line that holds it, from lineStart until lineEnd in the paragraph's
 // text, and its rank among the embeds of that line

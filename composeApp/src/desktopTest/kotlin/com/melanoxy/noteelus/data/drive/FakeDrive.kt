@@ -116,6 +116,9 @@ class FakeDrive(private val idPrefix: String = "file") {
     private val uploadedSoFar = mutableMapOf<String, java.io.ByteArrayOutputStream>()
     private var location: String? = null
     private var range: String? = null // the Range of a 308, Resume Incomplete
+    private var responseContentRange: String? = null
+
+    val rangeRequests = mutableListOf<LongRange>()
 
     // The size of the body of each piece of an upload, in order
     val pieceSizes = mutableListOf<Int>()
@@ -170,6 +173,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
         location = null
         range = null
+        responseContentRange = null
         mediaBytes = null
         mediaContentType = null
         val answer = when {
@@ -203,6 +207,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         val extra = buildMap {
             location?.let { put(HttpHeaders.Location, it) }
             range?.let { put("Range", it) }
+            responseContentRange?.let { put(HttpHeaders.ContentRange, it) }
         }
         return Triple(answer, extra, mediaBytes)
     }
@@ -325,8 +330,30 @@ class FakeDrive(private val idPrefix: String = "file") {
         return when (request.method) {
             HttpMethod.Get -> if (file == null) 200 to list(parameters["q"].orEmpty(), parameters["pageToken"], parameters["pageSize"]?.toInt() ?: error("no pageSize in ${request.url}"))
             else if (parameters["alt"] == "media" && file.bytes != null) {
-                if (failDownloads) 503 to """{"error":{"code":503,"errors":[{"reason":"backendError"}]}}"""
-                else 200 to "".also { mediaBytes = file.bytes }
+                if (failDownloads) {
+                    503 to """{"error":{"code":503,"errors":[{"reason":"backendError"}]}}"""
+                } else {
+                    val allBytes = file.bytes!!
+                    val rangeHeader = request.headers[HttpHeaders.Range]
+                    if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                        val spec = rangeHeader.removePrefix("bytes=").trim()
+                        val start = spec.substringBefore('-').toLongOrNull() ?: 0L
+                        val endInclusive = spec.substringAfter('-', "").toLongOrNull()
+                            ?.coerceAtMost(allBytes.size.toLong() - 1L)
+                            ?: (allBytes.size.toLong() - 1L)
+                        if (start >= allBytes.size || endInclusive < start) {
+                            responseContentRange = "bytes */${allBytes.size}"
+                            416 to ""
+                        } else {
+                            rangeRequests += start..endInclusive
+                            mediaBytes = allBytes.copyOfRange(start.toInt(), endInclusive.toInt() + 1)
+                            responseContentRange = "bytes $start-$endInclusive/${allBytes.size}"
+                            206 to ""
+                        }
+                    } else {
+                        200 to "".also { mediaBytes = allBytes }
+                    }
+                }
             }
             else if (parameters["alt"] == "media") 200 to file.content
             else 200 to json(file).toString()

@@ -492,6 +492,24 @@ class MultiAccountDriveSync(
         serviceForContainerUuid(containerUuid).uploadSealedVideoPoster(containerUuid, storedName)
     }
 
+    override suspend fun openVideoStream(
+        storedName: String,
+        sealedContainerUuid: String?,
+    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+        val primaryService = if (sealedContainerUuid != null) {
+            serviceForContainerUuid(sealedContainerUuid)
+        } else {
+            serviceForAttachment(storedName, null)
+        }
+        primaryService.openVideoStream(storedName, sealedContainerUuid)?.let { return it }
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== primaryService) {
+                other.openVideoStream(storedName, sealedContainerUuid)?.let { return it }
+            }
+        }
+        return null
+    }
+
     private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService {
         val container = database.sealedDao().containerByUuid(containerUuid) ?: return primary
         return serviceForSpace(container.spaceId)
