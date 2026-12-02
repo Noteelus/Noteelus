@@ -497,4 +497,80 @@ class ContainerVaultTest {
             audioReader.close()
         }
     }
+
+    @Test
+    fun sealedVideoPlayerStreamsWithoutOpeningPlainCopyAndStreamsLargeAttach() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Titre", "texte")
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+
+        val rawBytes = Random(99).nextBytes(180_000)
+        var sourceClosed = false
+        var pos = 0
+        val added = assertNotNull(
+            app.vault.sealNewFileFromStream(
+                noteId = noteId,
+                originalName = "movie.mp4",
+                openSource = {
+                    object : com.melanoxy.noteelus.data.cipher.ByteSource, AutoCloseable {
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                            if (pos >= rawBytes.size) return -1
+                            val take = minOf(length, rawBytes.size - pos)
+                            rawBytes.copyInto(buffer, offset, pos, pos + take)
+                            pos += take
+                            return take
+                        }
+                        override fun close() { sourceClosed = true }
+                    }
+                },
+            )
+        )
+        assertTrue(sourceClosed, "sealNewFileFromStream must close its ByteSource")
+
+        val shownPath = assertNotNull(app.vault.shownPathOf(uuid, added.storedName))
+        val capturedLoadBytes = mutableListOf<ByteArray>()
+        var capturedSourcePath: String? = null
+        var posterStreamCalled = false
+        val streamingFake = object : com.melanoxy.noteelus.data.services.VideoPlayer {
+            override fun playsItself(name: String) = name.endsWith(".mp4")
+            override val supportsStreaming: Boolean = true
+            override suspend fun posterOf(path: String, maxWidth: Int) = error("must stream poster")
+            override suspend fun load(path: String) = error("must stream video")
+            override suspend fun posterOfStream(
+                name: String,
+                source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+                maxWidth: Int,
+            ): com.melanoxy.noteelus.data.services.VideoPoster? {
+                posterStreamCalled = true
+                source.close()
+                return com.melanoxy.noteelus.data.services.VideoPoster(null, 640, 360, 1_000L)
+            }
+            override suspend fun loadStream(
+                name: String,
+                source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+                sourcePath: String?,
+            ): com.melanoxy.noteelus.data.services.Video {
+                capturedSourcePath = sourcePath
+                val out = ByteArray(source.size.toInt())
+                var offset = 0
+                while (offset < out.size) {
+                    val n = source.readAt(offset.toLong(), out, offset, out.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                capturedLoadBytes += out
+                source.close()
+                return com.melanoxy.noteelus.data.services.FakeVideoPlayer.FakeVideo(sourcePath ?: name)
+            }
+        }
+        val sealedPlayer = SealedVideoPlayer(streamingFake) { app.vault }
+        val poster = assertNotNull(sealedPlayer.posterOf(shownPath, 640))
+        assertEquals(640 to 360, poster.width to poster.height)
+        assertTrue(posterStreamCalled)
+        sealedPlayer.load(shownPath)
+        assertContentEquals(rawBytes, capturedLoadBytes.single())
+        assertEquals(app.vault.sealedFilePathOf(shownPath), capturedSourcePath)
+        assertTrue(app.files.openContainers().isEmpty(), "streaming SealedVideoPlayer must write nothing to open/")
+    }
 }

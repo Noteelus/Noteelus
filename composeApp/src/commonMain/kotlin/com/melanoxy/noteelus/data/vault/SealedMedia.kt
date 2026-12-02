@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.vault
 
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
@@ -54,28 +55,49 @@ class SealedFileOpener(internal val opener: FileOpener, private val vault: () ->
     }
 }
 
-// The desktop's video player, which needs a path: a sealed video is opened into open/ first
+// The desktop's video player: streams sealed videos chunk by chunk when supported, or opens into open/
 class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () -> ContainerVault?) : VideoPlayer {
     override fun playsItself(name: String) = player.playsItself(name)
 
     override val supportsStreaming: Boolean get() = player.supportsStreaming
 
-    override suspend fun loadStream(name: String, source: RandomAccessByteSource): Video =
-        player.loadStream(name, source)
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video =
+        player.loadStream(name, source, sourcePath)
+
+    override suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int): VideoPoster? =
+        player.posterOfStream(name, source, maxWidth)
 
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
         if (!playsItself(path)) return null
         val targetVault = vault()
-        val opened = if (targetVault != null && targetVault.isSealedPath(path)) {
-            targetVault.openedCopyOf(path) ?: return null
-        } else {
-            path
+        if (targetVault != null && targetVault.isSealedPath(path)) {
+            if (player.supportsStreaming) {
+                val reader = targetVault.openSealedFileReader(path) ?: return null
+                val storedName = path.substringAfterLast('/').substringAfterLast('\\')
+                return player.posterOfStream(storedName, reader.asThreadSafeSource(), maxWidth)
+            }
+            val opened = targetVault.openedCopyOf(path) ?: return null
+            return player.posterOf(opened, maxWidth)
         }
-        return player.posterOf(opened, maxWidth)
+        return player.posterOf(path, maxWidth)
     }
 
     override suspend fun load(path: String): Video {
-        val opened = vault()?.let { it.openedCopyOf(path) ?: throw IllegalStateException("the video does not open") } ?: path
-        return player.load(opened)
+        val targetVault = vault()
+        if (targetVault != null && targetVault.isSealedPath(path)) {
+            if (player.supportsStreaming) {
+                val reader = targetVault.openSealedFileReader(path)
+                    ?: throw IllegalStateException("the video does not open")
+                val storedName = path.substringAfterLast('/').substringAfterLast('\\')
+                return player.loadStream(
+                    name = storedName,
+                    source = reader.asThreadSafeSource(),
+                    sourcePath = targetVault.sealedFilePathOf(path),
+                )
+            }
+            val opened = targetVault.openedCopyOf(path) ?: throw IllegalStateException("the video does not open")
+            return player.load(opened)
+        }
+        return player.load(path)
     }
 }

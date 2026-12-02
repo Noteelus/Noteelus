@@ -281,6 +281,45 @@ class JavaFxVideoPlayerTest {
         }
     }
 
+    @Test
+    fun posterOfStreamAndLoadStreamReadFromRandomAccessSourceAndCloseItOnRelease() = runBlocking {
+        val bytes = video.readBytes()
+        var posterClosed = false
+        val posterSource = object : com.melanoxy.noteelus.data.cipher.RandomAccessByteSource {
+            override val size: Long = bytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position >= size) return -1
+                val n = minOf(length.toLong(), size - position).toInt()
+                bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + n)
+                return n
+            }
+            override fun close() { posterClosed = true }
+        }
+        val poster = assertNotNull(player.posterOfStream("v.mp4", posterSource, 640))
+        assertEquals(64 to 36, poster.width to poster.height)
+        assertTrue(isBlue(assertNotNull(poster.picture).toPixelMap()[32, 18].toArgb()))
+        withTimeoutOrNull(3_000) { while (!posterClosed) delay(20) }
+        assertTrue(posterClosed, "posterOfStream must close its RandomAccessByteSource")
+
+        var playClosed = false
+        val playSource = object : com.melanoxy.noteelus.data.cipher.RandomAccessByteSource {
+            override val size: Long = bytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position >= size) return -1
+                val n = minOf(length.toLong(), size - position).toInt()
+                bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + n)
+                return n
+            }
+            override fun close() { playClosed = true }
+        }
+        val streamVideo = player.loadStream("v.mp4", playSource, sourcePath = video.path)
+        assertEquals(64 to 36, streamVideo.width to streamVideo.height)
+        assertFalse(playClosed, "source remains open while video is loaded")
+        streamVideo.release()
+        withTimeoutOrNull(3_000) { while (!playClosed) delay(20) }
+        assertTrue(playClosed, "release() must close the stream source asynchronously")
+    }
+
     private fun isDark(argb: Int) = (argb shr 16 and 0xFF) < 60 && (argb shr 8 and 0xFF) < 60 && (argb and 0xFF) < 60
     private fun isWhite(argb: Int) = (argb shr 16 and 0xFF) > 220 && (argb shr 8 and 0xFF) > 220 && (argb and 0xFF) > 220
 

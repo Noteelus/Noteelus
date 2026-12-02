@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.cipher.ByteSource
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -10,7 +11,15 @@ import com.melanoxy.noteelus.data.vault.isAStoredName
 import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.data.vault.uuidsIn
 import com.melanoxy.noteelus.notee.format.StoredAttachment
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.close
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -71,6 +80,85 @@ class NoteFiles(
                 )
             )
             return StoredAttachment(storedName = storedName, originalName = name)
+        }
+
+        suspend fun storeStream(
+            name: String,
+            extension: String,
+            size: Long?,
+            openStream: () -> PlatformInputStream,
+        ): StoredAttachment {
+            vault?.sealNewFileFromStream(
+                noteId = noteId,
+                originalName = name,
+                openSource = { platformInputByteSource(openStream()) },
+                draftPlace = draftPlace,
+            )?.let { return StoredAttachment(it.storedName, name) }
+
+            val storedName = storageFileName(name)
+            val filePath = coroutineScope {
+                val channel = ByteChannel(autoFlush = false)
+                val producer = launch(Dispatchers.Default) {
+                    val input = openStream()
+                    try {
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.readInto(buf, buf.size)
+                            if (n <= 0) break
+                            channel.writeFully(buf, 0, n)
+                        }
+                        channel.flushAndClose()
+                    } catch (t: Throwable) {
+                        channel.close(t)
+                        throw t
+                    } finally {
+                        runCatching { input.close() }
+                    }
+                }
+                try {
+                    lock.withLock {
+                        storage.saveFileNamed(fileName = storedName, data = channel, size = size).also {
+                            keptThisRun += storedNameOf(it)
+                        }
+                    }
+                } catch (t: Throwable) {
+                    producer.cancel()
+                    throw t
+                }
+            }
+            stored += storedName
+            val savedSize = size ?: storage.fileSize(filePath) ?: 0L
+            documentFiles?.createDocumentFileEntry(
+                DocumentFileEntity(
+                    filePath = filePath,
+                    fileName = name,
+                    fileExtension = extension,
+                    fileSize = savedSize,
+                    fileDescription = legend,
+                )
+            )
+            return StoredAttachment(storedName = storedName, originalName = name)
+        }
+    }
+
+    private fun platformInputByteSource(input: PlatformInputStream): ByteSource = object : ByteSource, AutoCloseable {
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (length <= 0) return 0
+            val read = runBlocking {
+                if (offset == 0) {
+                    input.readInto(buffer, length)
+                } else {
+                    val tmp = ByteArray(length)
+                    val n = input.readInto(tmp, length)
+                    if (n > 0) tmp.copyInto(buffer, offset, 0, n)
+                    n
+                }
+            }
+            return if (read <= 0) -1 else read
+        }
+
+        override fun close() {
+            input.close()
         }
     }
 

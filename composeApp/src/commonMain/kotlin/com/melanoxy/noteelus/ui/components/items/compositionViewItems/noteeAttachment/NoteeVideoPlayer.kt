@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -67,9 +68,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.PictureLoad
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.VolumeDown
@@ -178,6 +183,7 @@ internal fun NoteeVideoPlayer(
     // pictures from the pane
     val own = playback?.takeIf { it.path == file.path && !forExport }
     val isPlaying = own?.isPlaying == true
+    val isLoading = own?.isLoading == true
     val colors = Notee.colors
     val isTouch = LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
     val pointer = remember { VideoPointer() }
@@ -188,9 +194,14 @@ internal fun NoteeVideoPlayer(
         val cardWidth = maxWidth
         val posterWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else UNBOUNDED_POSTER_WIDTH
         var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
-        var isLooking by remember(file.path) { mutableStateOf(true) }
-        LaunchedEffect(file.path, posterWidth) {
-            uiState.posterOf(file, posterWidth)?.let { poster = it }
+        var posterRatio by remember(file.path, file.posterPath) { mutableStateOf<Float?>(null) }
+        var isLooking by remember(file.path, file.posterPath, forExport) {
+            mutableStateOf(forExport || file.posterPath == null)
+        }
+        LaunchedEffect(file.path, file.posterPath, posterWidth, forExport) {
+            if (forExport || file.posterPath == null) {
+                uiState.posterOf(file, posterWidth)?.let { poster = it }
+            }
             isLooking = false
         }
         PictureLoad(isLoading = isLooking)
@@ -199,6 +210,7 @@ internal fun NoteeVideoPlayer(
         val loadedVideo = own?.video
         val ratio = shown?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: loadedVideo?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            ?: posterRatio
             ?: USUAL_VIDEO_RATIO
         val name = file.alt.ifEmpty { file.name }
 
@@ -221,6 +233,7 @@ internal fun NoteeVideoPlayer(
             ) {
                 val video = loadedVideo?.takeIf { !isShownLarge }
                 val picture = shown?.picture
+                val savedPosterPath = file.posterPath
                 when {
                     video != null -> video.Picture(Modifier.fillMaxSize())
                     picture != null -> Image(
@@ -229,6 +242,18 @@ internal fun NoteeVideoPlayer(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit
                     )
+                    savedPosterPath != null -> NoteePicture(
+                        path = savedPosterPath,
+                        look = NoteePictureLook(),
+                        fill = false,
+                        modifier = Modifier.fillMaxSize(),
+                        onSize = { size ->
+                            if (size.width > 0f && size.height > 0f) {
+                                posterRatio = (size.width / size.height).coerceIn(0.4f, 3f)
+                            }
+                        },
+                        placeholderColor = colors.inverseBar,
+                    )
                 }
                 if (!isPlaying) {
                     // The round mark over the picture plays it too, as the button under it does. It
@@ -236,22 +261,31 @@ internal fun NoteeVideoPlayer(
                     // drawn: a hidden mark is a faded one, and a focused one is drawn
                     val interactions = remember { MutableInteractionSource() }
                     val isFocused by interactions.collectIsFocusedAsState()
-                    val shows = forExport || isTouch || pointer.isTouched || pointer.isHovered || isFocused
+                    val shows = isLoading || forExport || isTouch || pointer.isTouched || pointer.isHovered || isFocused
                     val alpha by animateFloatAsState(if (shows) 1f else 0f)
                     Box(
                         modifier = Modifier.size(BigIconSize)
                             .alpha(alpha)
                             .clip(CircleShape)
                             .background(colors.cardBg.copy(alpha = PLAY_MARK_ALPHA))
-                            .then(if (forExport) Modifier else Modifier.clickable(interactionSource = interactions, indication = LocalIndication.current) { uiState.onPlayOrPause(file) }),
+                            .then(if (forExport || isLoading) Modifier else Modifier.clickable(interactionSource = interactions, indication = LocalIndication.current) { uiState.onPlayOrPause(file) }),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            modifier = Modifier.size(IconSize),
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            tint = colors.icon
-                        )
+                        if (isLoading) {
+                            Icon(
+                                modifier = Modifier.size(IconSize).noteeQuietWait(),
+                                imageVector = ActionbarIconPack.FileDownload,
+                                contentDescription = null,
+                                tint = colors.accent,
+                            )
+                        } else {
+                            Icon(
+                                modifier = Modifier.size(IconSize),
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = colors.icon
+                            )
+                        }
                     }
                 }
                 overlay()

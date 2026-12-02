@@ -88,7 +88,10 @@ internal class AttachmentActions(
             // so it does when the player's native code does not load, an Error on the JVM
             null
         }
-        if (poster != null || vault()?.isSealedPath(file.path) != true) {
+        val canCacheMissingPoster = vault()?.let { v ->
+            !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path)
+        } ?: true
+        if (poster != null || canCacheMissingPoster) {
             posters[key] = poster
             if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
         }
@@ -169,6 +172,7 @@ internal class AttachmentActions(
     fun playOrPause(file: NoteeAttachedFile) {
         val current = sound
         val played = playbackFlow.value?.takeIf { it.path == file.playbackKey }
+        if (played != null && played.isLoading) return
         // One that played to its end is loaded and played again, from the start
         if (current != null && played != null && !played.hasEnded) {
             if (current.isPlaying) current.pause() else current.play()
@@ -279,9 +283,7 @@ internal class AttachmentActions(
             if (!isOnTheDevice(file.path) || mine != request) return@launch
             if (!playsItself(file.name)) return@launch openOutside(file.path)
             val isSound = !isVideo(file.name)
-            // A sound is read whole before it plays: a long one would hold the window, so it is
-            // read off the main thread, its chip waiting quietly meanwhile
-            if (isSound) playbackFlow.value = NoteePlayback(file.path, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true)
+            playbackFlow.value = NoteePlayback(file.path, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true)
             val loaded = try {
                 if (isSound) withContext(Dispatchers.IO) { player().load(file.path) } else videos().load(file.path)
             } catch (e: CancellationException) {
