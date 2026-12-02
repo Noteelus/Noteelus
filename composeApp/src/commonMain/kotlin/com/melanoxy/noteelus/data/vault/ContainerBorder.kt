@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.local.domain.model.place
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -224,7 +225,7 @@ class ContainerBorder(private val vault: ContainerVault) {
 
         val carried = crossing.values.flatMap { c -> attachmentNamesOf(c.opened.content).map { Carried(it, c.from?.uuid, c.to?.uuid, c.isMove) } }.distinct()
         val made = mutableListOf<Path>()
-        val outcome: PasteOutcome = try {
+        val (outcome, sealedMutated) = try {
             // 3. The files where they go, the old copies kept
             // A file that cannot be written (a full disk) is a refusal like another: said, never thrown
             val allMade = try {
@@ -234,7 +235,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             }
             if (!allMade) throw Refused(PasteOutcome.Damaged)
             // 4. Every row in one transaction
-            database.withWriteTransaction<PasteOutcome> {
+            database.withWriteTransaction<Pair<PasteOutcome, Boolean>> {
                 with(vault) { this@withWriteTransaction.requireSecureDelete() }
                 writeRows(paste, plans, crossing, keys, copySuffix, now)
             }
@@ -267,6 +268,7 @@ class ContainerBorder(private val vault: ContainerVault) {
         }
         // 7. The pane reads the open note again: its files are on its new side, the old copies gone
         if (outcome == PasteOutcome.Pasted && crossing.isNotEmpty()) vault.crossed()
+        if (outcome == PasteOutcome.Pasted && sealedMutated) vault.changed()
         return outcome
     }
 
@@ -341,17 +343,21 @@ class ContainerBorder(private val vault: ContainerVault) {
         keys: Map<String, ContainerKey>,
         copySuffix: String,
         now: Instant,
-    ): PasteOutcome {
+    ): Pair<PasteOutcome, Boolean> {
         var beside = paste.beside
         var moved = false
+        var sealedMutated = false
         for (plan in plans) {
-            val outcome = when (val row = plan.row) {
-                is PastedRow.Container -> containerRow(row.id, paste.isCut, beside, copySuffix, now)
+            val (outcome, mutated) = when (val row = plan.row) {
+                is PastedRow.Container -> containerRow(row.id, paste.isCut, beside, copySuffix, now) to false
                 is PastedRow.Folder -> folderRow(row.id, plan, paste, beside, crossing, keys, copySuffix, now)
                 is PastedRow.Note -> noteRow(row.id, plan, paste, beside, crossing, keys, copySuffix, now)
             }
             when (outcome) {
-                PasteOutcome.Pasted -> moved = true
+                PasteOutcome.Pasted -> {
+                    moved = true
+                    if (mutated) sealedMutated = true
+                }
                 PasteOutcome.AlreadyThere -> Unit
                 // Never by halves: a row gone, a target gone, a container that is not copied
                 else -> throw Refused(outcome)
@@ -359,7 +365,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             if (beside != null) beside = ExplorerNeighbour(plan.row.id, isAfter = true)
             step("row")
         }
-        return if (moved) PasteOutcome.Pasted else PasteOutcome.AlreadyThere
+        return (if (moved) PasteOutcome.Pasted else PasteOutcome.AlreadyThere) to sealedMutated
     }
 
     // As the repository's pasteContainer: a container goes beside another one, a plain one is copied
@@ -379,18 +385,26 @@ class ContainerBorder(private val vault: ContainerVault) {
         keys: Map<String, ContainerKey>,
         copySuffix: String,
         now: Instant,
-    ): PasteOutcome {
-        val target = paste.notePlace ?: return PasteOutcome.TargetGone
+    ): Pair<PasteOutcome, Boolean> {
+        val target = paste.notePlace ?: return PasteOutcome.TargetGone to false
         if (!plan.crosses) {
             return when {
-                paste.isCut -> order.moveNoteTo(noteId, target, now, beside)
-                plan.from != null -> sameContainerCopy(noteId, target, keys.getValue(plan.from.uuid), copySuffix, now)
-                else -> order.copyNote(noteId, target, copySuffix, now)
+                paste.isCut -> {
+                    val previousPlace = if (plan.from != null) order.liveNote(noteId)?.place else null
+                    val outcome = order.moveNoteTo(noteId, target, now, beside)
+                    val mutated = outcome == PasteOutcome.Pasted && plan.from != null && previousPlace != null && previousPlace != target
+                    outcome to mutated
+                }
+                plan.from != null -> {
+                    val outcome = sameContainerCopy(noteId, target, keys.getValue(plan.from.uuid), copySuffix, now)
+                    outcome to (outcome == PasteOutcome.Pasted)
+                }
+                else -> order.copyNote(noteId, target, copySuffix, now) to false
             }
         }
-        order.liveNote(noteId) ?: return PasteOutcome.SourceGone
-        if (!order.isLive(target)) return PasteOutcome.TargetGone
-        val c = crossing[noteId] ?: return PasteOutcome.SourceGone
+        order.liveNote(noteId) ?: return PasteOutcome.SourceGone to false
+        if (!order.isLive(target)) return PasteOutcome.TargetGone to false
+        val c = crossing[noteId] ?: return PasteOutcome.SourceGone to false
         val toKey = plan.to?.let { keys.getValue(it.uuid) }
         if (paste.isCut) {
             placeNote(c, target, order.nextNotePosition(target), toKey, now)
@@ -407,7 +421,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             )
             order.insertNote(toKey?.let { vault.sealedRow(it, copy) } ?: copy)
         }
-        return PasteOutcome.Pasted
+        return PasteOutcome.Pasted to true
     }
 
     // A copy inside one open encrypted container, as K2 makes it: sealed again under its new uuid
@@ -561,20 +575,23 @@ class ContainerBorder(private val vault: ContainerVault) {
         keys: Map<String, ContainerKey>,
         copySuffix: String,
         now: Instant,
-    ): PasteOutcome {
+    ): Pair<PasteOutcome, Boolean> {
         val containerId = paste.folderLevel
         if (!plan.crosses) {
             return when {
-                paste.isCut -> order.moveFolderTo(folderId, containerId, now, beside)
-                plan.from != null -> vault.copyFolder(folderId, checkNotNull(containerId), copySuffix, now)
-                else -> order.copyFolder(folderId, containerId, copySuffix, now)
+                paste.isCut -> order.moveFolderTo(folderId, containerId, now, beside) to false
+                plan.from != null -> {
+                    val outcome = vault.copyFolder(folderId, checkNotNull(containerId), copySuffix, now)
+                    outcome to (outcome == PasteOutcome.Pasted)
+                }
+                else -> order.copyFolder(folderId, containerId, copySuffix, now) to false
             }
         }
-        val folder = order.liveFolder(folderId) ?: return PasteOutcome.SourceGone
-        if (containerId != null && order.liveContainer(containerId) == null) return PasteOutcome.TargetGone
+        val folder = order.liveFolder(folderId) ?: return PasteOutcome.SourceGone to false
+        if (containerId != null && order.liveContainer(containerId) == null) return PasteOutcome.TargetGone to false
         val fromKey = plan.from?.let { keys.getValue(it.uuid) }
         val toKey = plan.to?.let { keys.getValue(it.uuid) }
-        val head = if (fromKey != null) vault.openFolderHead(fromKey, folder) ?: return PasteOutcome.Damaged
+        val head = if (fromKey != null) vault.openFolderHead(fromKey, folder) ?: return PasteOutcome.Damaged to false
             else FolderHead(folder.name, folder.creationInstant.toEpochMilliseconds(), folder.updatedInstant.toEpochMilliseconds())
         val position = order.nextFolderPosition(containerId)
         if (paste.isCut) {
@@ -607,7 +624,7 @@ class ContainerBorder(private val vault: ContainerVault) {
                 order.insertNote(toKey?.let { vault.sealedRow(it, noteCopy) } ?: noteCopy)
             }
         }
-        return PasteOutcome.Pasted
+        return PasteOutcome.Pasted to true
     }
 
     // ---- ONCE COMMITTED ----

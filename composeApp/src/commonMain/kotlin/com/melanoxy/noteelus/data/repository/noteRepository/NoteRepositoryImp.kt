@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
+import com.melanoxy.noteelus.data.local.domain.model.place
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.notesTreeOf
 import com.melanoxy.noteelus.data.local.domain.model.SpaceBranch
@@ -492,8 +493,16 @@ class NoteRepositoryImp(
             when {
                 (fromContainer?.isKeychain == true) != (toContainer?.isKeychain == true) -> PasteOutcome.KeychainBoundary
                 !sameSideOf(from, to) -> PasteOutcome.Encrypted
-                isCut -> explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now(), beside).also {
-                    if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, target)
+                isCut -> {
+                    val previousPlace = if (from != null) explorerOrderDao.liveNote(noteId)?.place else null
+                    explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now(), beside).also {
+                        if (it == PasteOutcome.Pasted) {
+                            noteEditorSession.noteMoved(noteId, target)
+                            if (from != null && previousPlace != null && previousPlace != target) {
+                                checkNotNull(vault).changed()
+                            }
+                        }
+                    }
                 }
                 from != null -> checkNotNull(vault).copyNote(noteId, target, copySuffix, Clock.System.now())
                 else -> explorerOrderDao.copyNote(noteId, target, copySuffix, Clock.System.now())

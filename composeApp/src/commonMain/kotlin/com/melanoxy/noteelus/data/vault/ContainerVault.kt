@@ -653,7 +653,7 @@ class ContainerVault(
                 ?: return@withWriteTransaction PasteOutcome.SourceGone
             order.insertNote(copy)
             PasteOutcome.Pasted
-        }
+        }.also { if (it == PasteOutcome.Pasted) changed() }
     }
 
     // Dupliquer of a sealed note: its copy beside it, last in its place
@@ -665,7 +665,7 @@ class ContainerVault(
             if (!order.isLive(place)) return@withWriteTransaction null
             val copy = copyOfNote(noteId, place, { copyTitleOf(it, copySuffix) }, nowInstant, order.nextNotePosition(place)) ?: return@withWriteTransaction null
             order.insertNote(copy)
-        }
+        }?.also { changed() }
     }
 
     // A copy of a folder inside its own encrypted container, with a copy of each of its notes not
@@ -683,7 +683,7 @@ class ContainerVault(
                 copyOfNote(note.id, target, { it }, nowInstant, position)?.let { order.insertNote(it) }
             }
             PasteOutcome.Pasted
-        }
+        }.also { if (it == PasteOutcome.Pasted) changed() }
     }
 
     // ---- UNLOCK ----
