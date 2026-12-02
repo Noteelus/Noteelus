@@ -54,12 +54,20 @@ val LocalDriveConflictQueue = compositionLocalOf { DriveConflictQueue() }
 
 // Asks the conflicts one after the other, never two dialogs at once. Nothing is drawn without one
 @Composable
-fun DriveConflictHost(driveSync: DriveSync?, queue: DriveConflictQueue) {
+fun DriveConflictHost(
+    driveSync: DriveSync?,
+    queue: DriveConflictQueue,
+    suppressed: Boolean = false,
+) {
     if (driveSync == null) return
     val conflicts by remember(driveSync) { driveSync.conflicts }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(conflicts) { queue.keepOnly(conflicts.map { it.noteUuid }.toSet()) }
+    LaunchedEffect(conflicts, suppressed) {
+        if (!suppressed) queue.keepOnly(conflicts.map { it.noteUuid }.toSet())
+    }
+
+    if (suppressed) return
 
     // Those merged by hand are in the note already: the owner edits them, nothing to ask
     val pending = conflicts.filter { !it.mergingByHand && it.noteUuid !in queue.putOff }

@@ -116,6 +116,9 @@ data class VaultState(
     val crossings: Int = 0,
     // Containers enrolled for OS biometric/system unlock on this device
     val biometricContainers: Set<String> = emptySet(),
+    // Incremented when an open container adopts another key in place (mergeInto), so collectors
+    // combining VaultState with sealedConflictsFlow re-decrypt with the swapped key.
+    val keySwaps: Int = 0,
 )
 
 // What a password, a recovery key or an encryption gave
@@ -1208,10 +1211,13 @@ class ContainerVault(
                 return VaultAnswer.RowsDamaged
             }
             // The commit is made: the rows are under the first's key, whatever fails from here
-            if (swapsTheOpenKey) mutex.withLock {
-                heads.keys.removeAll { it.startsWith("$uuid/") }
-                keys.remove(uuid)?.wipe()
-                keys[uuid] = firstKey
+            if (swapsTheOpenKey) {
+                mutex.withLock {
+                    heads.keys.removeAll { it.startsWith("$uuid/") }
+                    keys.remove(uuid)?.wipe()
+                    keys[uuid] = firstKey
+                }
+                stateFlow.update { it.copy(keySwaps = it.keySwaps + 1) }
             }
             mergeStep("committed")
             // 4. The files in place, then the mark goes. A disk that refuses leaves them to the next

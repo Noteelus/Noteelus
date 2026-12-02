@@ -3,7 +3,12 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.vault.MergeAnswer
 import com.melanoxy.noteelus.data.vault.VaultAnswer
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -265,6 +270,44 @@ class MergeEncryptionsTest {
         assertEquals(VaultAnswer.Done, b.vaultHere().unlock(box.id, "nouveau de B".toCharArray()))
         assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))), "the file opens after a launch")
         assertEquals(emptyList(), drive.holding(marker))
+    }
+
+    @Test
+    fun mergingIdenticalNotesNeverEmitsTransientConflicts() = runBlocking<Unit> {
+        encryptedTwice(bChangesTheShared = false)
+        val box = b.containerNamed("Coffre")
+        b.lock(box.id)
+        val collected = CopyOnWriteArrayList<List<DriveConflict>>()
+        val subscribed = CompletableDeferred<Unit>()
+        val collector = launch(Dispatchers.Default) {
+            b.sync.conflicts.collect { list ->
+                collected.add(list)
+                subscribed.complete(Unit)
+            }
+        }
+        subscribed.await()
+        try {
+            assertEquals(MergeAnswer.Done, merge(passwordOfB, passwordOfA))
+            delay(50)
+        } finally {
+            collector.cancel()
+        }
+        assertEquals(emptyList(), b.conflicts())
+        assertEquals(emptyList(), b.database.sealedDao().sealedConflicts())
+        assertTrue(collected.all { it.isEmpty() }, "Unexpected transient conflicts emitted during merge: $collected")
+    }
+
+    @Test
+    fun mergingWithRealConflictKeepsOnlyTheDifferingNoteAcrossFollowUpSyncs() = runBlocking<Unit> {
+        encryptedTwice(bChangesTheShared = true)
+        val swapsBefore = b.vaultHere().state.value.keySwaps
+        assertEquals(MergeAnswer.Done, merge(null, passwordOfA))
+        assertEquals(swapsBefore + 1, b.vaultHere().state.value.keySwaps)
+        assertEquals(listOf(shared), b.conflicts().map { it.noteUuid })
+        val boxUuid = b.containerNamed("Coffre").uuid
+        b.sync.settleNow(boxUuid)
+        b.synced()
+        assertEquals(listOf(shared), b.conflicts().map { it.noteUuid })
     }
 
     private class KilledHere : RuntimeException()
