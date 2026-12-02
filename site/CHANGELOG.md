@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.93] - 2026-12-02
+
+One-click file copy download in Pretty View, plus encrypted container merge re-sealing and damaged-file recovery.
+
+### New & Improved
+- **One-click download on Pretty View file cards**: Added a trailing *Save a copy…* download button on local and online-only file attachment cards so you can export any file (`.zip`, `.exe`, `.pdf`, etc.) directly to disk while clicking the card still opens it.
+- **Damaged encrypted file recovery dialog**: Added a guided recovery dialog to inspect and recover encrypted container files sealed under an older key during merges.
+
+### Fixed
+- **Encrypted container merge file re-sealing**: Fixed file re-sealing when merging concurrently encrypted containers across devices so attachments remain readable after merge.
+
 ## [1.0.92] - 2026-12-02
 
 Zero-copy streaming for large encrypted videos, expanded diagnostic error logging, reliable LAN attachment & folder tree sync, unobstructed remote cursors, and blue LAN status indicator.
