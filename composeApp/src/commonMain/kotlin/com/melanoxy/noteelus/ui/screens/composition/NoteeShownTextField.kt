@@ -420,7 +420,6 @@ internal fun NoteeShownTextField(
             },
             onTextLayout = { linkMenu.layout = it; laysOutRows?.laidOut(it) },
             remoteCursors = if (paneRemoteCursors == null) null else resolveRemoteCursors,
-            remoteCursorLabelCache = paneRemoteCursors?.labelCache,
         )
         return
     }
@@ -631,7 +630,7 @@ internal fun NoteeShownTextField(
                     drawContent()
                     val cursors = resolveRemoteCursors()
                     if (cursors.isNotEmpty()) {
-                        drawRemoteCursorCarets(layout, cursors, paneRemoteCursors.labelCache)
+                        drawRemoteCursorCarets(layout, cursors)
                     }
                 }
             )

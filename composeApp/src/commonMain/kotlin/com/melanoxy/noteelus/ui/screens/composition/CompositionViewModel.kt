@@ -445,6 +445,10 @@ class CompositionViewModel(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
+    private val lanTransfers = lanSpaceService?.attachmentTransfersFlow ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+    private val lanLocalMediaVersion = lanSpaceService?.localMediaVersionFlow ?: kotlinx.coroutines.flow.MutableStateFlow(0L)
+
     private val noteEditorSession = noteRepository.noteEditorSession
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -502,8 +506,16 @@ class CompositionViewModel(
 
     // An attachment with what its chip or its player does
     // paragraph is the block of the embeds, null when they are read-only
-    private fun withActions(item: CompositionItem, bufferId: Long, paragraph: NoteePaneBlock?, calls: PaneCalls): CompositionItem =
-        if (item !is CompositionItem.Attachment) item else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph, calls), calls)
+    private fun withActions(
+        item: CompositionItem,
+        bufferId: Long,
+        paragraph: NoteePaneBlock?,
+        calls: PaneCalls,
+        openNoteId: Long?,
+        isLanNote: Boolean,
+    ): CompositionItem =
+        if (item !is CompositionItem.Attachment) item
+        else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph, calls), calls, openNoteId, isLanNote)
 
     private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, calls: PaneCalls): NoteeGalleryPlace? {
         if (paragraph == null || item.uiState.kind != NoteeAttachmentKind.Gallery) return null
@@ -511,7 +523,15 @@ class CompositionViewModel(
         return NoteeGalleryPlace(bufferId, calls.of1(item.key, "spans") { note -> gallerySpansIn(note, paragraph, files) })
     }
 
-    private fun withActions(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, gallery: NoteeGalleryPlace?, calls: PaneCalls): CompositionItem =
+    private fun withActions(
+        item: CompositionItem.Attachment,
+        bufferId: Long,
+        paragraph: NoteePaneBlock?,
+        gallery: NoteeGalleryPlace?,
+        calls: PaneCalls,
+        openNoteId: Long?,
+        isLanNote: Boolean,
+    ): CompositionItem =
         item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
@@ -540,15 +560,32 @@ class CompositionViewModel(
                 onPictureKey = paragraph?.let { block -> calls.of3(item.key, "picture key") { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
                 onPictureReset = paragraph?.let { block -> calls.of1(item.key, "picture reset") { file -> writePictureReset(bufferId, block, file) } },
                 onPictureOrder = paragraph?.let { block -> calls.of2(item.key, "picture order") { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
-                transfers = driveTransfers,
-                onFetch = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }?.let { drive ->
-                    calls.of1(item.key, "fetch") { file -> drive.fetchAttachments(setOf(file.name)) }
+                isLanSpace = isLanNote,
+                transfers = if (isLanNote) lanTransfers else driveTransfers,
+                onFetch = if (item.uiState.kind != NoteeAttachmentKind.Missing) null else if (isLanNote) {
+                    lanSpaceService?.let { lan ->
+                        calls.of1(item.key, "lan fetch") { file ->
+                            openNoteId?.let { id -> lan.requestAttachmentForNote(id, file.name, forceRetry = false) }
+                        }
+                    }
+                } else {
+                    driveSync?.let { drive ->
+                        calls.of1(item.key, "fetch") { file -> drive.fetchAttachments(setOf(file.name)) }
+                    }
                 },
-                onRetry = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }?.let { drive ->
-                    calls.of1(item.key, "retry") { file -> drive.retryAttachments(setOf(file.name)) }
+                onRetry = if (item.uiState.kind != NoteeAttachmentKind.Missing) null else if (isLanNote) {
+                    lanSpaceService?.let { lan ->
+                        calls.of1(item.key, "lan retry") { file ->
+                            openNoteId?.let { id -> lan.requestAttachmentForNote(id, file.name, forceRetry = true) }
+                        }
+                    }
+                } else {
+                    driveSync?.let { drive ->
+                        calls.of1(item.key, "retry") { file -> drive.retryAttachments(setOf(file.name)) }
+                    }
                 },
                 tempTransfers = driveTempTransfers,
-                onFetchTemp = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing || item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let { drive ->
+                onFetchTemp = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing || item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let { drive ->
                     calls.of1(item.key, "fetch temp") { file ->
                         if (item.uiState.kind == NoteeAttachmentKind.OnlineOnly) {
                             pendingTempOpenName = file.name
@@ -556,7 +593,7 @@ class CompositionViewModel(
                         drive.fetchTempAttachments(setOf(file.name))
                     }
                 },
-                onDownloadLocal = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let { drive ->
+                onDownloadLocal = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let { drive ->
                     calls.of1(item.key, "download local") { file ->
                         viewModelScope.launch {
                             val ok = drive.downloadAttachmentLocally(file.name, noteEditorSession.editorStateFlow.value.noteId)
@@ -566,7 +603,7 @@ class CompositionViewModel(
                         }
                     }
                 },
-                onPlayStream = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
+                onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
                         viewModelScope.launch {
                             val noteId = noteEditorSession.editorStateFlow.value.noteId
@@ -575,7 +612,7 @@ class CompositionViewModel(
                         }
                     }
                 },
-                onlinePosterPathOf = if (item.uiState.kind == NoteeAttachmentKind.OnlineOnly && driveSync != null) {
+                onlinePosterPathOf = if (!isLanNote && item.uiState.kind == NoteeAttachmentKind.OnlineOnly && driveSync != null) {
                     ::onlinePosterPath
                 } else {
                     null
@@ -663,7 +700,6 @@ class CompositionViewModel(
     }
 
     private val sharedDriveService = getKoin().getOrNull<com.melanoxy.noteelus.data.drive.SharedDriveService>()
-    private val lanSpaceService = getKoin().getOrNull<LanSpaceService>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val openNoteRemoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = combine(
@@ -904,10 +940,12 @@ class CompositionViewModel(
             // A paragraph that leaves the focus gives back the key it kept
             .combine(paragraphPinChanges) { state, _ -> state }
             .combine(linkedRowsFlow) { state, rows -> paneLinkedRows = rows; state }
-            // A file that came from Drive leaves the transfers: its note is read again to show it
+            // A file that came from Drive or LAN leaves the transfers: its note is read again to show it
             .combine(driveTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
             .combine(driveTempTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
             .combine(driveLocalMediaVersion) { state, _ -> state }
+            .combine(lanTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
+            .combine(lanLocalMediaVersion) { state, _ -> state }
             .combine(openNoteMediaStorageFlow) { state, _ -> state }
             .combine(isDriveConnectedFlow) { state, _ -> state }
             // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
@@ -1437,8 +1475,9 @@ class CompositionViewModel(
         fun paneBlock(start: Int, end: Int) = noteePaneBlockOf(text, start, end, buildRevision)
         val blocks = parseNote(text)
         val sealedIn = sealedFilesOf(openNoteId)
+        val isLanNote = starts != null && openNoteId != null && lanSpaceService?.isNoteInLanSpace(openNoteId) == true
         val noteMediaStorage = if (starts != null) openNoteMediaStorageFlow.value else NoteMediaStorage.LOCAL
-        val isDriveConnected = starts != null && isDriveConnectedFlow.value
+        val isDriveConnected = starts != null && isDriveConnectedFlow.value && !isLanNote
         val evictedNames = if (isDriveConnected) fileStorageManager.evictedLocalFiles() else emptySet()
         val knownSizes = if (isDriveConnected) {
             driveRemoteAttachments.value.mapNotNull { (k, v) -> v.sizeBytes?.let { k to it } }.toMap()
@@ -1578,7 +1617,7 @@ class CompositionViewModel(
             }
             if (parts != null) return parts.map { part ->
                 starts?.put(part.key, source)
-                withActions(part, bufferId, lines.takeIf { !isTooNew }, calls)
+                withActions(part, bufferId, lines.takeIf { !isTooNew }, calls, openNoteId, isLanNote)
             }.also { items ->
                 val last = items.lastOrNull()
                 previousFocus = last?.let(::caretKeyOf) ?: previousFocus
@@ -1650,7 +1689,7 @@ class CompositionViewModel(
                     val lines = paneBlock(block.start, block.start + raw.length)
                     if (parts != null) return parts.map { part ->
                         starts?.put(part.key, source)
-                        withActions(part, bufferId, lines.takeIf { !isTooNew }, calls)
+                        withActions(part, bufferId, lines.takeIf { !isTooNew }, calls, openNoteId, isLanNote)
                     }
                 }
 

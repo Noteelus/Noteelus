@@ -272,6 +272,7 @@ class EditorTestApp(
     withVault: Boolean = false,
     systemUnlock: com.melanoxy.noteelus.data.lock.SystemUnlock = com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock,
     biometricStore: com.melanoxy.noteelus.data.services.NoteeKeyStore? = null,
+    val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
@@ -302,7 +303,6 @@ class EditorTestApp(
     )
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
-    val fileStorageManager = InMemoryFileStorageManager()
     val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet

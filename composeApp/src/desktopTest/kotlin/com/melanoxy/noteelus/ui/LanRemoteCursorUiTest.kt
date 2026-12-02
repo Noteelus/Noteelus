@@ -13,7 +13,9 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.allNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -42,6 +44,7 @@ class LanRemoteCursorUiTest {
         deviceId: String,
         deviceName: String,
         port: Int,
+        storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     ): Triple<LanSpaceService, NoteRepositoryImp, () -> Unit> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val db = inMemoryNoteeDatabase()
@@ -57,7 +60,7 @@ class LanRemoteCursorUiTest {
             spaceDao = db.spaceDao(),
         )
         val transport = FakeLanTransport(network, deviceId, deviceName, port)
-        val service = LanSpaceService(transport, db, repo, scope, InMemoryFileStorageManager())
+        val service = LanSpaceService(transport, db, repo, scope, storage)
         service.start()
         return Triple(service, repo) {
             service.stop()
@@ -263,6 +266,95 @@ class LanRemoteCursorUiTest {
                     titleLine != null && '!' in titleLine
                 }
                 assertTrue(app1.noteRepository.noteEditorSession.paneFocus != null)
+            } finally {
+                scene.close()
+            }
+        } finally {
+            closeBob()
+            app1.lanSpaceService?.stop()
+            app1.close()
+        }
+    }
+
+    @Test
+    fun compositionPaneRefreshesMissingLanAttachmentWhenBytesArriveOverLan(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val aliceStorage = InMemoryFileStorageManager()
+        val bobStorage = InMemoryFileStorageManager()
+        val app1 = EditorTestApp(
+            fileStorageManager = aliceStorage,
+            lanSpaceServiceFactory = { db, repo, scope ->
+                LanSpaceService(
+                    FakeLanTransport(network, "ui-att-1", "MacBook", 6221),
+                    db,
+                    repo,
+                    scope,
+                    aliceStorage,
+                ).also { it.start() }
+            }
+        )
+        val (bobService, bobRepo, closeBob) = createPeerBackend(network, "ui-att-2", "Pixel 9", 6222, storage = bobStorage)
+        try {
+            app1.noteRepository.ensureDefaultSpace("Personal")
+            bobRepo.ensureDefaultSpace("Personal")
+            app1.waitUntil("peer discovered") {
+                app1.lanSpaceService!!.discoveredPeersFlow.value.any { it.deviceId == "ui-att-2" }
+            }
+            val bobPeer = app1.lanSpaceService!!.discoveredPeersFlow.value.single { it.deviceId == "ui-att-2" }
+            val spaceId = app1.lanSpaceService!!.createLanSpace("LAN Media", invitePeer = bobPeer)
+
+            app1.waitUntil("bob invited") { bobService.pendingInvitesFlow.value.isNotEmpty() }
+            val bobSpaceId = bobService.acceptInvite(bobService.pendingInvitesFlow.value.single())
+            app1.waitUntil("bob default folder") {
+                bobRepo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+            }
+
+            val picName = "cccccccc-1111-2222-3333-444444444444.png"
+            val picBytes = byteArrayOf(137.toByte(), 80, 78, 71, 13, 10, 26, 10)
+            val bobFolderId = bobRepo.getSpacesTreeFlow().first().spaces
+                .first { it.space.id == bobSpaceId }.tree.folders.first().folder.id
+            bobRepo.createNote(
+                place = NotePlace.Folder(bobFolderId),
+                title = "Image Note",
+                content = "![pic]($picName)",
+                uuid = "ui-note-att-1",
+            )
+
+            app1.waitUntil("alice gets note") {
+                app1.noteRepository.getSpacesTreeFlow().first().spaces
+                    .firstOrNull { it.space.id == spaceId }?.tree?.allNotes()?.any { it.uuid == "ui-note-att-1" } == true
+            }
+            val aliceNote = app1.noteRepository.getSpacesTreeFlow().first().spaces
+                .first { it.space.id == spaceId }.tree.allNotes().first { it.uuid == "ui-note-att-1" }
+            app1.noteRepository.openNoteAcrossSpaces(aliceNote.id)
+
+            val scene = TestScene {
+                ProvideNoteeContextMenus {
+                    NoteeTheme {
+                        CompositionScreen(compositionUiState = app1.compositionViewModel.compositionUiState)
+                    }
+                }
+            }
+            try {
+                app1.waitUntil("pane shows missing attachment") {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    app1.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                        .any { it.uiState.kind == NoteeAttachmentKind.Missing && it.uiState.isLanSpace }
+                }
+
+                // Bob gets the bytes and Alice retries -> pane automatically refreshes to Gallery!
+                bobStorage.saveFileNamed(picName, picBytes)
+                val missingItem = app1.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                    .first { it.uiState.kind == NoteeAttachmentKind.Missing }
+                missingItem.uiState.onRetry?.invoke(missingItem.uiState.files.first())
+
+                app1.waitUntil("pane refreshes to Gallery once LAN attachment arrives") {
+                    scene.clockMillis += 16
+                    scene.renderFrame()
+                    app1.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                        .any { it.uiState.kind == NoteeAttachmentKind.Gallery && it.uiState.files.any { f -> f.name == picName } }
+                }
             } finally {
                 scene.close()
             }

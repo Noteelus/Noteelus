@@ -280,6 +280,7 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
             label = file.alt.ifEmpty { file.name },
             failed = transfer == AttachmentTransfer.Failed,
             notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
+            isLanSpace = uiState.isLanSpace,
             onRetry = { uiState.onRetry?.invoke(file) },
         )
     }

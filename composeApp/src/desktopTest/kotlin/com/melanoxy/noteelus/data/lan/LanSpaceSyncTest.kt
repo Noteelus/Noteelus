@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.lan
 
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
@@ -9,6 +10,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.allNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
@@ -41,9 +43,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+class FakeClock(var nowMillis: Long) : Clock {
+    override fun now(): Instant = Instant.fromEpochMilliseconds(nowMillis)
+}
 
 class InMemoryLanNetwork {
     private val transports = linkedMapOf<String, FakeLanTransport>()
+    private val connections = mutableListOf<Pair<String, ChannelLanConnection>>()
 
     @Synchronized
     fun register(transport: FakeLanTransport) {
@@ -73,6 +82,12 @@ class InMemoryLanNetwork {
     }
 
     @Synchronized
+    fun dropAllConnections() {
+        connections.forEach { (_, conn) -> conn.close() }
+        connections.clear()
+    }
+
+    @Synchronized
     fun connect(host: String, port: Int): Pair<LanConnection, LanConnection>? {
         val target = transports[host] ?: return null
         if (!target.isStarted || target.tcpPort != port) return null
@@ -80,6 +95,8 @@ class InMemoryLanNetwork {
         val bToA = Channel<ByteArray>(Channel.UNLIMITED)
         val clientSide = ChannelLanConnection("fake-$host", outbound = aToB, inbound = bToA)
         val serverSide = ChannelLanConnection("fake-client", outbound = bToA, inbound = aToB)
+        connections += host to serverSide
+        connections += host to clientSide
         target.acceptIncoming(serverSide)
         return clientSide to serverSide
     }
@@ -157,7 +174,7 @@ class LanSpaceSyncTest {
         val scope: CoroutineScope,
     ) : AutoCloseable {
         override fun close() {
-            service.stop()
+            runBlocking { service.stopAndAwait() }
             scope.cancel()
             db.close()
         }
@@ -171,7 +188,13 @@ class LanSpaceSyncTest {
         toClose.clear()
     }
 
-    private fun createNode(network: InMemoryLanNetwork, deviceId: String, name: String, port: Int): PeerNode {
+    private fun createNode(
+        network: InMemoryLanNetwork,
+        deviceId: String,
+        name: String,
+        port: Int,
+        clock: Clock = Clock.System,
+    ): PeerNode {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val db = inMemoryNoteeDatabase()
         val storage = InMemoryFileStorageManager()
@@ -193,16 +216,27 @@ class LanSpaceSyncTest {
             noteRepository = repo,
             scope = scope,
             storage = storage,
+            clock = clock,
         )
         service.start()
         return PeerNode(db, storage, repo, transport, service, scope).also { toClose += it }
     }
 
-    private suspend fun waitUntil(timeoutMs: Long = 5_000L, predicate: suspend () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!predicate()) {
-                delay(20)
+    private suspend fun waitUntil(
+        timeoutMs: Long = 5_000L,
+        onTimeout: (suspend () -> String)? = null,
+        predicate: suspend () -> Boolean,
+    ) {
+        try {
+            withTimeout(timeoutMs) {
+                while (!predicate()) {
+                    delay(20)
+                }
             }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            val extra = onTimeout?.let { runCatching { it() }.getOrNull() }
+            if (extra != null) throw AssertionError("Timeout after ${timeoutMs}ms: $extra", e)
+            throw e
         }
     }
 
@@ -506,5 +540,316 @@ class LanSpaceSyncTest {
         waitUntil {
             alice.service.remoteCursorsFlow.value.none { it.deviceId == "dev-b" }
         }
+    }
+
+    @Test
+    fun attachmentTransferLifecycleRetryAndReconnectRecovery(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-att-a", "Mac", 5031)
+        val bob = createNode(network, "dev-att-b", "Phone", 5032)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-att-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-att-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Files LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+
+        // Alice references pic1 BEFORE saving its bytes -> Bob receives AttachmentUnavailable -> Failed
+        val pic1 = "aaaaaaaa-1111-2222-3333-444444444444.png"
+        val pic1Bytes = byteArrayOf(1, 2, 3, 4, 5, 6)
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Media Note",
+            content = "![photo]($pic1)",
+            uuid = "note-att-1",
+        )
+
+        waitUntil {
+            bob.service.attachmentTransfersFlow.value[pic1] == AttachmentTransfer.Failed
+        }
+        val bobNote = bob.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == bobSpaceId }.tree.allNotes().first { it.uuid == "note-att-1" }
+
+        // Save bytes on Alice and explicitly retry on Bob -> transfer succeeds & increments localMediaVersionFlow
+        alice.storage.saveFileNamed(pic1, pic1Bytes)
+        val prevMediaVer = bob.service.localMediaVersionFlow.value
+        bob.service.requestAttachmentForNote(bobNote.id, pic1, forceRetry = true)
+
+        waitUntil {
+            bob.storage.fileExists("${bob.storage.getStoragePath()}/$pic1") &&
+                bob.service.attachmentTransfersFlow.value[pic1] == null &&
+                bob.service.localMediaVersionFlow.value > prevMediaVer
+        }
+        assertContentEquals(pic1Bytes, bob.storage.readFile("${bob.storage.getStoragePath()}/$pic1"))
+
+        // Now create pic2 unavailable, let it fail, put pic2 on Alice, drop & reconnect -> auto-recovers!
+        val pic2 = "bbbbbbbb-1111-2222-3333-444444444444.png"
+        val pic2Bytes = byteArrayOf(9, 8, 7, 6)
+        alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Media Note 2",
+            content = "![photo2]($pic2)",
+            uuid = "note-att-2",
+        )
+        waitUntil(onTimeout = {
+            val bobNotes = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes().map { it.uuid }
+            "transfers=${bob.service.attachmentTransfersFlow.value}, bobNotes=$bobNotes, aliceConnected=${alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount}, bobConnected=${bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount}"
+        }) {
+            bob.service.attachmentTransfersFlow.value[pic2] == AttachmentTransfer.Failed
+        }
+
+        alice.storage.saveFileNamed(pic2, pic2Bytes)
+        network.dropAllConnections()
+        waitUntil {
+            (bob.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 0 &&
+                (alice.service.roomStatusByUuidFlow.value[aliceSpace.uuid]?.connectedCount ?: 0) == 0
+        }
+        delay(10)
+        // Trigger peer discovery broadcast to re-establish session
+        network.broadcastPeers()
+        waitUntil {
+            bob.storage.fileExists("${bob.storage.getStoragePath()}/$pic2") &&
+                bob.service.attachmentTransfersFlow.value[pic2] == null
+        }
+        assertContentEquals(pic2Bytes, bob.storage.readFile("${bob.storage.getStoragePath()}/$pic2"))
+    }
+
+    @Test
+    fun folderMovesAndContainerNoteReorderSyncConverge(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-tree-a", "Mac", 5041)
+        val bob = createNode(network, "dev-tree-b", "Phone", 5042)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-tree-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-tree-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Tree LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+
+        val c1 = alice.db.containerDao().insertLast(ContainerEntity(name = "Box A", color = ContainerColor.Blue, spaceId = aliceSpaceId, uuid = "c-1"))
+        val c2 = alice.db.containerDao().insertLast(ContainerEntity(name = "Box B", color = ContainerColor.Green, spaceId = aliceSpaceId, uuid = "c-2"))
+        val rootFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val rootFolderUuid = alice.db.folderDao().getFolderById(rootFolderId).first()!!.uuid
+        val n1 = alice.repo.createNote(NotePlace.Folder(rootFolderId), "Note 1", "one", uuid = "n-1")
+        val n2 = alice.repo.createNote(NotePlace.Folder(rootFolderId), "Note 2", "two", uuid = "n-2")
+
+        waitUntil {
+            val bobTree = bob.repo.getSpacesTreeFlow().first().spaces.firstOrNull { it.space.id == bobSpaceId }?.tree
+            bobTree != null && bobTree.containers.size == 2 && bobTree.folders.firstOrNull()?.notes?.size == 2
+        }
+
+        // Move root folder INTO container c1, reorder containers (c2 before c1), and reorder notes (n2 before n1)
+        alice.db.explorerOrderDao().moveFolderTo(rootFolderId, c1, kotlin.time.Clock.System.now())
+        alice.repo.moveContainer(c2, MoveDirection.Up)
+        alice.repo.moveNote(n2, MoveDirection.Up)
+
+        waitUntil(onTimeout = {
+            val bobTree = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree
+            val aliceTree = alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }.tree
+            "aliceContainers=${aliceTree.containers.map { it.container.uuid to it.folders.map { f -> f.folder.uuid to f.notes.map { n -> n.uuid } } }}, " +
+                "bobContainers=${bobTree.containers.map { it.container.uuid to it.folders.map { f -> f.folder.uuid to f.notes.map { n -> n.uuid } } }}, " +
+                "bobRootFolders=${bobTree.folders.map { it.folder.uuid to it.notes.map { n -> n.uuid } }}"
+        }) {
+            val bobTree = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree
+            val boxA = bobTree.containers.firstOrNull { it.container.uuid == "c-1" }
+            val movedFolder = boxA?.folders?.firstOrNull { it.folder.uuid == rootFolderUuid }
+            bobTree.folders.none { it.folder.uuid == rootFolderUuid } &&
+                bobTree.containers.map { it.container.uuid } == listOf("c-2", "c-1") &&
+                movedFolder?.notes?.map { it.uuid } == listOf("n-2", "n-1")
+        }
+
+        // Move folder BACK to root of LAN space
+        alice.db.explorerOrderDao().moveFolderTo(rootFolderId, null, kotlin.time.Clock.System.now(), spaceId = aliceSpaceId)
+        waitUntil {
+            val bobTree = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree
+            bobTree.folders.any { it.folder.uuid == rootFolderUuid } &&
+                bobTree.containers.first { it.container.uuid == "c-1" }.folders.none { it.folder.uuid == rootFolderUuid }
+        }
+    }
+
+    @Test
+    fun deleteAndMutateWith60sClockSkewNeverResurrects(): Unit = runBlocking {
+        val baseTime = System.currentTimeMillis()
+        val aliceClock = FakeClock(baseTime + 60_000L) // Alice's clock is 60s ahead of Bob
+        val bobClock = FakeClock(baseTime)
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-skew-a", "Mac", 5051, clock = aliceClock)
+        val bob = createNode(network, "dev-skew-b", "Phone", 5052, clock = bobClock)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-skew-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-skew-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Skew LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        alice.repo.createNote(NotePlace.Folder(aliceFolderId), "To Delete", "bye", uuid = "note-skew-del")
+        alice.repo.createNote(NotePlace.Folder(aliceFolderId), "To Rename", "keep", uuid = "note-skew-ren")
+
+        waitUntil {
+            val notes = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+            notes.any { it.uuid == "note-skew-del" } && notes.any { it.uuid == "note-skew-ren" }
+        }
+
+        val bobNotes = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+        val bobDelNote = bobNotes.first { it.uuid == "note-skew-del" }
+        val bobRenNote = bobNotes.first { it.uuid == "note-skew-ren" }
+
+        // Bob (whose clock is 60s behind Alice) deletes one note and renames the other
+        bob.repo.deleteNote(bobDelNote.id)
+        bob.repo.renameNote(bobRenNote.id, "Renamed By Bob")
+
+        waitUntil {
+            val notes = alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }.tree.allNotes()
+            notes.none { it.uuid == "note-skew-del" } &&
+                notes.firstOrNull { it.uuid == "note-skew-ren" }?.title == "Renamed By Bob"
+        }
+
+        // Alice triggers another tree change; deleted note must NEVER resurrect on either peer
+        alice.repo.createNote(NotePlace.Folder(aliceFolderId), "Fresh Note", "hi", uuid = "note-skew-fresh")
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-skew-fresh" }
+        }
+        delay(300)
+        assertTrue(alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }.tree.allNotes().none { it.uuid == "note-skew-del" })
+        assertTrue(bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes().none { it.uuid == "note-skew-del" })
+    }
+
+    @Test
+    fun leaveAndRejoinLanSpaceDoesNotWipeRoom(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-leave-a", "Mac", 5061)
+        val bob = createNode(network, "dev-leave-b", "Phone", 5062)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-leave-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-leave-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Rejoin LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        alice.repo.createNote(NotePlace.Folder(aliceFolderId), "Precious", "Must survive", uuid = "note-precious-1")
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-precious-1" }
+        }
+
+        // Bob leaves the LAN Space, then rejoins it from Alice's peer announcement
+        bob.service.leaveLanSpace(bobSpaceId)
+        waitUntil {
+            bob.db.spaceDao().liveSpaces().none { it.uuid == aliceSpace.uuid }
+        }
+
+        val alicePeer = bob.service.discoveredPeersFlow.value.single { it.deviceId == "dev-leave-a" }
+        val roomAnnouncement = alicePeer.activeRooms.single { it.roomUuid == aliceSpace.uuid }
+        val rejoinedSpaceId = bob.service.joinLanRoom(roomAnnouncement, alicePeer)
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces
+                .firstOrNull { it.space.id == rejoinedSpaceId }?.tree?.allNotes()
+                ?.any { it.uuid == "note-precious-1" && it.content == "Must survive" } == true
+        }
+        delay(300)
+        // Alice's note is intact too!
+        assertTrue(
+            alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }
+                .tree.allNotes().any { it.uuid == "note-precious-1" && it.content == "Must survive" }
+        )
+    }
+
+    @Test
+    fun moveNoteOutOfLanSpaceToPersonalSpaceDoesNotStealBack(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-move-a", "Mac", 5071)
+        val bob = createNode(network, "dev-move-b", "Phone", 5072)
+
+        val personalSpace = alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-move-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-move-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("MoveOut LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val noteId = alice.repo.createNote(NotePlace.Folder(aliceFolderId), "Moving Out", "Bye LAN", uuid = "note-moveout-1")
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-moveout-1" }
+        }
+
+        // Alice moves the note out of LAN Space into her Personal Space
+        val moveRes = alice.repo.moveNoteToSpace(noteId, personalSpace.id, "copy")
+        waitUntil(onTimeout = {
+            val aliceLan = alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }.tree.allNotes().map { it.uuid }
+            val alicePersonal = alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == personalSpace.id }.tree.allNotes().map { it.uuid }
+            val bobLan = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes().map { it.uuid }
+            "moveRes=$moveRes, aliceLan=$aliceLan, alicePersonal=$alicePersonal, bobLan=$bobLan"
+        }) {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .none { it.uuid == "note-moveout-1" }
+        }
+
+        // Bob makes a structural change in LAN Space -> Alice's note stays in Personal Space!
+        val bobFolderId = bob.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == bobSpaceId }.tree.folders.first().folder.id
+        bob.repo.createNote(NotePlace.Folder(bobFolderId), "New In LAN", "hello", uuid = "note-stay-lan")
+        waitUntil {
+            alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-stay-lan" }
+        }
+        assertTrue(
+            alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == personalSpace.id }
+                .tree.allNotes().any { it.uuid == "note-moveout-1" }
+        )
+        assertTrue(
+            alice.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == aliceSpaceId }
+                .tree.allNotes().none { it.uuid == "note-moveout-1" }
+        )
     }
 }

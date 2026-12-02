@@ -43,7 +43,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_coming
+import noteelus.composeapp.generated.resources.composition_attachment_coming_lan
 import noteelus.composeapp.generated.resources.composition_attachment_failed
+import noteelus.composeapp.generated.resources.composition_attachment_failed_lan
 import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
 import noteelus.composeapp.generated.resources.composition_attachment_retry
 import org.jetbrains.compose.resources.stringResource
@@ -59,6 +61,7 @@ internal fun NoteeAttachmentOnItsWay(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     notOnDriveYet: Boolean = false,
+    isLanSpace: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth()
@@ -97,8 +100,10 @@ internal fun NoteeAttachmentOnItsWay(
             Text(
                 text = stringResource(
                     when {
+                        failed && isLanSpace -> Res.string.composition_attachment_failed_lan
                         failed -> Res.string.composition_attachment_failed
                         notOnDriveYet -> Res.string.composition_attachment_not_on_drive
+                        isLanSpace -> Res.string.composition_attachment_coming_lan
                         else -> Res.string.composition_attachment_coming
                     }
                 ),

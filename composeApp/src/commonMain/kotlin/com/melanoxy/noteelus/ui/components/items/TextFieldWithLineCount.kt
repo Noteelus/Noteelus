@@ -599,7 +599,6 @@ fun TextFieldWithLineCount(
                     }
                     val nameHighlight = remember { EditorNameHighlight() }
                     nameHighlight.update(textFieldValue, isFieldFocused, namesOf, scope)
-                    val remoteCursorLabelCache = remember(textMeasurer) { RemoteCursorLabelCache(textMeasurer) }
                     val latestRemoteCursors by rememberUpdatedState(remoteCursors)
                     fun drawnRemoteCursors(layout: TextLayoutResult): List<DrawnRemoteCursor> {
                         val list = latestRemoteCursors
@@ -690,7 +689,7 @@ fun TextFieldWithLineCount(
                                     )
                                 }
                                 if (layout != null) {
-                                    drawRemoteCursorCarets(layout, drawnRemoteCursors(layout), remoteCursorLabelCache, xOffset = linePadding.toPx())
+                                    drawRemoteCursorCarets(layout, drawnRemoteCursors(layout), xOffset = linePadding.toPx())
                                 }
                                 fileDrop.at?.let { at -> landingLine(fileDropColor, at.y, startX = linePadding.toPx()) }
                             }

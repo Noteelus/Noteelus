@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import com.melanoxy.noteelus.ui.components.items.DrawnRemoteCursor
-import com.melanoxy.noteelus.ui.components.items.RemoteCursorLabelCache
 import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorCarets
 import com.melanoxy.noteelus.ui.components.items.drawRemoteCursorSelections
 import androidx.compose.ui.graphics.Color
@@ -149,7 +148,6 @@ internal fun NoteeInlineText(
     selectionRange: (() -> TextRange?)? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     remoteCursors: (() -> List<DrawnRemoteCursor>)? = null,
-    remoteCursorLabelCache: RemoteCursorLabelCache? = null,
 ) {
     val unknown = remember(text) { text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length) }
     // The name of the directive whose hint is shown, after a tap on its text. A second tap hides it
@@ -247,12 +245,12 @@ internal fun NoteeInlineText(
                     }
                 }
                 .then(
-                    if (remoteCursors == null || remoteCursorLabelCache == null) Modifier
+                    if (remoteCursors == null) Modifier
                     else Modifier.drawWithContent {
                         drawContent()
                         val cursors = remoteCursors.invoke()
                         if (cursors.isNotEmpty()) {
-                            drawRemoteCursorCarets(layout, cursors, remoteCursorLabelCache)
+                            drawRemoteCursorCarets(layout, cursors)
                         }
                     }
                 ),

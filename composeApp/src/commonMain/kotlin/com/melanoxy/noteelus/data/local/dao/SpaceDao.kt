@@ -165,6 +165,38 @@ interface SpaceDao {
         softDeleteSpaceRow(spaceId, deletedInstant)
     }
 
+    @Query(
+        "DELETE FROM $NOTE_TABLE_NAME WHERE " +
+            "containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId) " +
+            "OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE (containerId IS NULL AND spaceId = :spaceId) OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId))"
+    )
+    suspend fun hardDeleteNotesOfSpace(spaceId: Long)
+
+    @Query(
+        "DELETE FROM $FOLDER_TABLE_NAME WHERE " +
+            "(containerId IS NULL AND spaceId = :spaceId) OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)"
+    )
+    suspend fun hardDeleteFoldersOfSpace(spaceId: Long)
+
+    @Query("DELETE FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId")
+    suspend fun hardDeleteContainersOfSpace(spaceId: Long)
+
+    @Query("DELETE FROM $SPACE_TABLE_NAME WHERE id = :spaceId")
+    suspend fun hardDeleteSpaceRow(spaceId: Long)
+
+    @Transaction
+    suspend fun hardDeleteSpaceContents(spaceId: Long) {
+        hardDeleteNotesOfSpace(spaceId)
+        hardDeleteFoldersOfSpace(spaceId)
+        hardDeleteContainersOfSpace(spaceId)
+    }
+
+    @Transaction
+    suspend fun hardDeleteSpaceData(spaceId: Long) {
+        hardDeleteSpaceContents(spaceId)
+        hardDeleteSpaceRow(spaceId)
+    }
+
     // ---- DISCONNECT SECONDARY DRIVE ACCOUNT ----
 
     @Query("DELETE FROM $SPACE_TABLE_NAME WHERE driveAccountEmail = :email")

@@ -175,8 +175,14 @@ interface SharedDriveDao {
     @Query("UPDATE $FOLDER_TABLE_NAME SET name = :name, position = :position, deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id")
     suspend fun updateFolderFromShared(id: Long, name: String, position: Int, deletedAt: Long?, updatedAt: Long)
 
+    @Query("UPDATE $FOLDER_TABLE_NAME SET name = :name, containerId = :containerId, spaceId = :spaceId, position = :position, deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id")
+    suspend fun updateFolderFromLan(id: Long, name: String, containerId: Long?, spaceId: Long?, position: Int, deletedAt: Long?, updatedAt: Long)
+
     @Query("UPDATE $CONTAINER_TABLE_NAME SET name = :name, color = :color, deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id")
     suspend fun updateContainerFromShared(id: Long, name: String, color: ContainerColor, deletedAt: Long?, updatedAt: Long)
+
+    @Query("UPDATE $CONTAINER_TABLE_NAME SET name = :name, color = :color, position = :position, deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id")
+    suspend fun updateContainerFromLan(id: Long, name: String, color: ContainerColor, position: Int, deletedAt: Long?, updatedAt: Long)
 
     @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id = :id")
     suspend fun hardDeleteNote(id: Long)

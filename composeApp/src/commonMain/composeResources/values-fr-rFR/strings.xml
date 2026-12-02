@@ -212,6 +212,8 @@
     <string name="composition_attachment_missing">fichier absent de cet appareil</string>
     <string name="composition_attachment_coming">Arrive de Google Drive…</string>
     <string name="composition_attachment_failed">N'a pas pu venir de Google Drive</string>
+    <string name="composition_attachment_coming_lan">Arrive du réseau local…</string>
+    <string name="composition_attachment_failed_lan">N'a pas pu venir du réseau local</string>
     <string name="composition_attachment_not_on_drive">Pas encore sur Google Drive : il arrivera dès qu'il y sera</string>
     <string name="composition_attachment_retry">Réessayer</string>
     <string name="composition_audio_play">Lire</string>
