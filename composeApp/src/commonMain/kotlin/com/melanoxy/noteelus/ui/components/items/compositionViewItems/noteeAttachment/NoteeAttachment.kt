@@ -70,6 +70,7 @@ import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.composition_video_unmute
 import noteelus.composeapp.generated.resources.composition_video_volume
 import noteelus.composeapp.generated.resources.note_details_action_download_local
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import kotlin.math.roundToLong
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,18 +205,9 @@ fun NoteeAttachment(
                 }
             }
 
-            // A file chip: its alt text, or its name when it has none. A tap opens the file
+            // A file chip: its alt text, or its name when it has none. A tap opens the file; trailing download button saves a copy
             NoteeAttachmentKind.File -> uiState.files.forEach { file ->
-                Text(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(CornerShapeInSize))
-                        .background(Notee.colors.insetBg)
-                        .clickable { uiState.onOpen(file) }
-                        .padding(MediumPadding),
-                    text = file.alt.ifEmpty { file.name },
-                    color = Notee.colors.text,
-                    style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
-                )
+                NoteeFileAttachmentChip(file = file, uiState = uiState)
             }
 
             NoteeAttachmentKind.Missing -> uiState.files.forEach { file ->
@@ -251,6 +243,38 @@ fun NoteeAttachment(
 
     }
 
+}
+
+// A file chip: its alt text, or its name when it has none. A tap opens the file; a trailing button saves a copy
+@Composable
+private fun NoteeFileAttachmentChip(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg)
+            .clickable { uiState.onOpen(file) }
+            .padding(horizontal = MediumPadding, vertical = MediumPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+    ) {
+        Text(
+            modifier = Modifier.weight(1f),
+            text = file.alt.ifEmpty { file.name },
+            color = Notee.colors.text,
+            style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+        )
+        val onSaveCopy = uiState.onSaveCopy
+        if (onSaveCopy != null) {
+            NoteeIconButton(
+                icon = ActionbarIconPack.FileDownload,
+                onClick = { onSaveCopy(file) },
+                tooltip = Res.string.note_details_action_save_copy,
+                size = 26.dp,
+                iconSize = 15.dp,
+                tint = Notee.colors.textMuted,
+            )
+        }
+    }
 }
 
 // A file not on this device: on its way from Drive, failed to come, or simply not here, its
@@ -392,6 +416,16 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
                     icon = ActionbarIconPack.CloudDownload,
                     onClick = { uiState.onDownloadLocal.invoke(file) },
                     tooltip = Res.string.note_details_action_download_local,
+                    size = 26.dp,
+                    iconSize = 15.dp,
+                    tint = Notee.colors.textMuted,
+                )
+            }
+            if (uiState.onSaveCopy != null) {
+                NoteeIconButton(
+                    icon = ActionbarIconPack.FileDownload,
+                    onClick = { uiState.onSaveCopy.invoke(file) },
+                    tooltip = Res.string.note_details_action_save_copy,
                     size = 26.dp,
                     iconSize = 15.dp,
                     tint = Notee.colors.textMuted,

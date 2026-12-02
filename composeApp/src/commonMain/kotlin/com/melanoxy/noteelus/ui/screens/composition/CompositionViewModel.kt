@@ -52,8 +52,12 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import noteelus.composeapp.generated.resources.snackbar_media_export_failed
+import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
@@ -301,6 +305,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -432,6 +437,8 @@ class CompositionViewModel(
     private val noteeManager: NoteeManager by inject()
     private val fileStorageManager: FileStorageManager by inject()
     private val fileOpener: FileOpener by inject()
+    private val fileSaver: FileSaver? = getKoin().getOrNull()
+    private val savingCopyNames = mutableSetOf<String>()
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
     // Brings the files of a note from Drive; none where Drive is not in the graph
@@ -606,6 +613,11 @@ class CompositionViewModel(
                             )
                         }
                     }
+                },
+                onSaveCopy = fileSaver?.takeIf {
+                    item.uiState.kind == NoteeAttachmentKind.File || item.uiState.kind == NoteeAttachmentKind.OnlineOnly
+                }?.let {
+                    calls.of1(item.key, "save copy") { file -> saveAttachmentCopy(file, openNoteId) }
                 },
                 onPlayStream = if (isLanNote) null else driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
                     calls.of1(item.key, "play stream") { file ->
@@ -3593,6 +3605,78 @@ class CompositionViewModel(
                 else -> noteeLineRemoved(note, start, end)
             }
         }
+    }
+
+    // Saves a copy of an attached file through the system save dialog, using its caption as default filename
+    private fun saveAttachmentCopy(file: NoteeAttachedFile, noteId: Long?) {
+        val saver = fileSaver ?: return
+        if (!savingCopyNames.add(file.name)) return
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) { readAttachmentBytesForCopy(file, noteId) }
+                if (bytes == null) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+                    return@launch
+                }
+                val ext = file.name.substringAfterLast('.', "").ifBlank { "bin" }
+                val base = sanitizedCopyBaseName(file, ext)
+                try {
+                    if (saver.saveFile(bytes, base, ext)) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_saved))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    AppDiagnostics.recordError(
+                        tag = "attach",
+                        event = "save_copy_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                        throwable = e,
+                    )
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+                }
+            } finally {
+                savingCopyNames.remove(file.name)
+            }
+        }
+    }
+
+    private suspend fun readAttachmentBytesForCopy(file: NoteeAttachedFile, noteId: Long?): ByteArray? {
+        if (file.path.isNotEmpty()) {
+            if (vault?.isSealedPath(file.path) == true) {
+                vault.openPicture(file.path)?.let { return it }
+            } else if (fileStorageManager.fileExists(file.path)) {
+                fileStorageManager.readFile(file.path)?.let { return it }
+            }
+        }
+        driveSync?.readAttachmentBytesForExport(file.name, noteId)?.let { return it }
+        val permPath = "${fileStorageManager.getStoragePath()}/${file.name}"
+        if (fileStorageManager.fileExists(permPath)) {
+            fileStorageManager.readFile(permPath)?.let { return it }
+        }
+        if (fileStorageManager.tempFileExists(file.name)) {
+            fileStorageManager.readFile("${fileStorageManager.getTempStoragePath()}/${file.name}")?.let { return it }
+        }
+        if (noteId != null) {
+            vault?.containerOfNote(noteId)?.uuid?.let { containerUuid ->
+                vault.shownPathOf(containerUuid, file.name)?.let { shown ->
+                    vault.openPicture(shown)?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun sanitizedCopyBaseName(file: NoteeAttachedFile, ext: String): String {
+        val candidate = file.alt.trim().let { alt ->
+            if (alt.endsWith(".$ext", ignoreCase = true)) alt.dropLast(ext.length + 1) else alt
+        }
+        val cleaned = buildString(candidate.length) {
+            for (ch in candidate) {
+                append(if (ch in "/\\:*?\"<>|" || ch.code < 32) '_' else ch)
+            }
+        }.trim().trim('.')
+        return cleaned.ifBlank { file.name.substringBeforeLast('.') }
     }
 
     // Modifier la légende: a dialog with the caption as it is, which rewrites the alt text only
