@@ -131,8 +131,10 @@ interface DriveDao {
 
     @Query(
         "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
-            "COALESCE(SUM(CASE WHEN mediaStorage = 'ONLINE_ONLY' THEN 1 ELSE 0 END), 0) FROM note) + " +
-            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM folder) + " +
+            "COALESCE(SUM(CASE WHEN mediaStorage = 'ONLINE_ONLY' THEN 1 ELSE 0 END), 0) + " +
+            "COALESCE(SUM(COALESCE(folderId, 0) * 31 + COALESCE(containerId, 0) * 17 + id * (COALESCE(folderId, 0) + COALESCE(containerId, 0) * 3)), 0) FROM note) + " +
+            "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
+            "COALESCE(SUM(COALESCE(containerId, 0) * 31 + COALESCE(spaceId, 0) * 17 + id * (COALESCE(containerId, 0) + COALESCE(spaceId, 0) * 3)), 0) FROM folder) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) FROM container) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + COALESCE(SUM(position), 0) FROM space)"
     )
