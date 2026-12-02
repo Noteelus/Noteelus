@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.ExitScope
+import com.melanoxy.noteelus.data.vault.FileRecoveryResult
 import com.melanoxy.noteelus.data.vault.KeychainCreation
 import com.melanoxy.noteelus.data.vault.KeychainPreparation
 import com.melanoxy.noteelus.data.vault.MergeAnswer
@@ -56,6 +57,7 @@ import noteelus.composeapp.generated.resources.encrypt_needs_drive
 import noteelus.composeapp.generated.resources.encrypt_paused
 import noteelus.composeapp.generated.resources.lock_system_not_verified
 import noteelus.composeapp.generated.resources.recovery_copied
+import noteelus.composeapp.generated.resources.recover_files_done
 import noteelus.composeapp.generated.resources.recovery_file_line_1
 import noteelus.composeapp.generated.resources.recovery_file_line_2
 import noteelus.composeapp.generated.resources.recovery_file_name
@@ -99,6 +101,14 @@ sealed interface ContainerDialog {
     // « Fusionner « Coffre » »: a container encrypted on two devices, merged here under the first
     // device's key with its password (the owner's answer of 14 November). isWorking: the re-seal runs
     data class Merge(override val container: ContainerEntity, val isWorking: Boolean = false) : ContainerDialog
+
+    // « Récupérer des fichiers illisibles… »: re-seals unreadable .nfile / .nposter files using
+    // archived/Drive historical keys, other open containers, or user-supplied old credentials
+    data class RecoverFiles(
+        override val container: ContainerEntity,
+        val damagedNames: Set<String> = emptySet(),
+        val isWorking: Boolean = false,
+    ) : ContainerDialog
 
     data class ChangePassword(override val container: ContainerEntity) : ContainerDialog
 
@@ -162,6 +172,11 @@ sealed interface EncryptStep {
     data object Sealing : EncryptStep
     data object Files : EncryptStep
 }
+
+data class RecoveryScanInfo(
+    val damagedNames: Set<String>,
+    val candidateKeyFiles: List<String>,
+)
 
 // What the dialogs of the encrypted containers show and do, one per app: the explorer's menus, the
 // Corbeille's lines and a link's chip open the same ones, and what an encryption or its removal does
@@ -253,6 +268,88 @@ class ContainerDialogs(
 
     private fun setMerging(container: ContainerEntity, isWorking: Boolean) = dialogFlow.update { shown ->
         if (shown is ContainerDialog.Merge && shown.container.id == container.id) shown.copy(isWorking = isWorking) else shown
+    }
+
+    fun recoverFiles(container: ContainerEntity) {
+        val known = vault.damagedFiles.value[container.uuid].orEmpty()
+        show(ContainerDialog.RecoverFiles(container, damagedNames = known))
+    }
+
+    fun recoverFilesByUuid(containerUuid: String, damagedName: String? = null) {
+        scope.launch {
+            val container = vault.encryptedContainers().firstOrNull { it.uuid == containerUuid } ?: return@launch
+            val combined = vault.damagedFiles.value[containerUuid].orEmpty() + listOfNotNull(damagedName)
+            val current = dialogFlow.value
+            if (current is ContainerDialog.RecoverFiles && current.container.id == container.id) {
+                dialogFlow.value = current.copy(damagedNames = current.damagedNames + combined)
+            } else {
+                show(ContainerDialog.RecoverFiles(container, damagedNames = combined))
+            }
+        }
+    }
+
+    private fun setRecovering(
+        container: ContainerEntity,
+        isWorking: Boolean,
+        damagedNames: Set<String>? = null,
+    ) = dialogFlow.update { shown ->
+        if (shown is ContainerDialog.RecoverFiles && shown.container.id == container.id) {
+            shown.copy(
+                isWorking = isWorking,
+                damagedNames = damagedNames ?: shown.damagedNames,
+            )
+        } else {
+            shown
+        }
+    }
+
+    suspend fun prepareRecoveryScan(containerUuid: String, knownDamaged: Set<String>): RecoveryScanInfo =
+        inTheAppsScope {
+            val sync = driveSync()
+            if (sync != null && knownDamaged.isNotEmpty()) {
+                sync.downloadSealedFilesForRecovery(containerUuid, knownDamaged)
+            }
+            val scanned = vault.scanDamagedFiles(containerUuid)
+            val combined = knownDamaged + scanned
+            val keys = (vault.archivedKeyFilesOf(containerUuid) + sync?.fetchCandidateKeyFiles(containerUuid).orEmpty()).distinct()
+            RecoveryScanInfo(damagedNames = combined, candidateKeyFiles = keys)
+        }
+
+    suspend fun runRecovery(
+        container: ContainerEntity,
+        passwords: List<CharArray>,
+        recoveryKeys: List<RecoveryKey>,
+        extraKeyFiles: List<String>,
+        tryOtherOpenContainers: Boolean = true,
+    ): FileRecoveryResult {
+        setRecovering(container, isWorking = true)
+        val result = try {
+            inTheAppsScope {
+                vault.recoverDamagedFiles(
+                    containerId = container.id,
+                    passwords = passwords,
+                    recoveryKeys = recoveryKeys,
+                    extraKeyFiles = extraKeyFiles,
+                    tryOtherOpenContainers = tryOtherOpenContainers,
+                )
+            }
+        } finally {
+            passwords.forEach { it.fill('\u0000') }
+            recoveryKeys.forEach { it.wipe() }
+        }
+        val remaining = vault.damagedFiles.value[container.uuid].orEmpty()
+        if (result.recovered > 0) {
+            scope.launch { driveSync()?.syncNow() }
+        }
+        if (result.recovered > 0 && result.remainingDamaged == 0) {
+            dialogFlow.update { shown ->
+                if (shown is ContainerDialog.RecoverFiles && shown.container.id == container.id) null else shown
+            }
+            say(Res.string.recover_files_done, result.recovered)
+        } else {
+            setRecovering(container, isWorking = false, damagedNames = remaining)
+        }
+        return result
     }
 
     // The exit's question answered: closed, and what asked for it goes on with the pass
@@ -393,6 +490,7 @@ class ContainerDialogs(
         if (shown is ContainerDialog.CreateKeychain && shown.step == KeychainCreateStep.Creating) return
         if (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) return
         if (shown is ContainerDialog.Merge && shown.isWorking) return
+        if (shown is ContainerDialog.RecoverFiles && shown.isWorking) return
         prepared.getAndUpdate { null }?.discard()
         preparedKeychain.getAndUpdate { null }?.discard()
         dialogFlow.value = null
@@ -406,7 +504,9 @@ class ContainerDialogs(
         val shown = dialogFlow.value
         val isWorking = (shown is ContainerDialog.Encrypt && (shown.step == EncryptStep.Sealing || shown.step == EncryptStep.Files)) ||
             (shown is ContainerDialog.CreateKeychain && shown.step == KeychainCreateStep.Creating) ||
-            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) || (shown is ContainerDialog.Merge && shown.isWorking)
+            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) ||
+            (shown is ContainerDialog.Merge && shown.isWorking) ||
+            (shown is ContainerDialog.RecoverFiles && shown.isWorking)
         if (!isWorking) dialogFlow.value = null
     }
 

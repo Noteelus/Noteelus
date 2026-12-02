@@ -226,11 +226,53 @@ class DriveClient(
     }
 
     suspend fun findSealedFile(folderId: String, fileUuid: String): DriveFile? {
+        return listSealedFileCopies(folderId, fileUuid).firstOrNull()
+    }
+
+    suspend fun listSealedFileCopies(folderId: String, fileUuid: String): List<DriveFile> {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
                 "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
                 "and '$folderId' in parents and trashed = false"
-        ).firstOrNull()
+        )
+    }
+
+    suspend fun listRevisions(fileId: String): List<String> {
+        return try {
+            json.decodeFromString<RevisionListJson>(
+                call {
+                    method = HttpMethod.Get
+                    url.takeFrom("$FILES_URL/$fileId/revisions")
+                    parameter("fields", "revisions(id)")
+                }
+            ).revisions.map { it.id }.filter { it.isNotBlank() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun downloadRevision(fileId: String, revisionId: String): String {
+        return call {
+            method = HttpMethod.Get
+            url.takeFrom("$FILES_URL/$fileId/revisions/$revisionId")
+            parameter("alt", "media")
+        }
+    }
+
+    suspend fun listCandidateKeyFiles(containerUuid: String): List<String> {
+        val candidates = linkedSetOf<String>()
+        val keyFiles = runCatching {
+            list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_CONTAINER_KEY' } and appProperties has { key='$DRIVE_UUID' and value='$containerUuid' }")
+        }.getOrElse { emptyList() }
+        for (file in keyFiles) {
+            runCatching { download(file.id) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { candidates += it }
+            for (revId in listRevisions(file.id)) {
+                runCatching { downloadRevision(file.id, revId) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { candidates += it }
+            }
+        }
+        return candidates.toList()
     }
 
     private suspend fun list(query: String): List<DriveFile> {
@@ -795,6 +837,12 @@ private data class PermissionJson(
 private data class PermissionListJson(
     val permissions: List<PermissionJson> = emptyList(),
 )
+
+@Serializable
+private data class RevisionJson(val id: String = "")
+
+@Serializable
+private data class RevisionListJson(val revisions: List<RevisionJson> = emptyList())
 
 // A text sent over one another device sent since the listing would be lost: the next sync
 // sees both changes instead

@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.uuidPartOf
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAudioState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
@@ -53,6 +54,7 @@ internal class AttachmentActions(
     private val onSealedPosterSaved: ((containerUuid: String, storedName: String) -> Unit)? = null,
     private val openStream: (suspend (storedName: String, sealedContainerUuid: String?) -> RandomAccessByteSource?)? = null,
     private val onStreamFallback: ((NoteeAttachedFile) -> Unit)? = null,
+    private val onSealedFileDamaged: ((containerUuid: String, storedName: String) -> Unit)? = null,
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -223,7 +225,15 @@ internal class AttachmentActions(
                     details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${sealedContainerUuid != null}",
                 )
                 playbackFlow.value = null
-                onStreamFallback?.invoke(file)
+                val damaged = sealedContainerUuid != null && vault()?.let { v ->
+                    val set = v.damagedFiles.value[sealedContainerUuid].orEmpty()
+                    file.name in set || (uuidPartOf(file.name)?.let { it in set } == true)
+                } == true
+                if (damaged && onSealedFileDamaged != null) {
+                    onSealedFileDamaged.invoke(sealedContainerUuid, file.name)
+                } else {
+                    onStreamFallback?.invoke(file)
+                }
                 return@launch
             }
             val loaded = try {
@@ -406,12 +416,24 @@ internal class AttachmentActions(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val currentVault = vault()
+            val isSealed = currentVault?.isSealedPath(path) == true
             AppDiagnostics.recordError(
                 tag = "opener",
                 event = "open_outside_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealed=${vault()?.isSealedPath(path) == true}",
+                details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealed=$isSealed",
                 throwable = e,
             )
+            if (isSealed && onSealedFileDamaged != null) {
+                val cUuid = currentVault.containerUuidOfShownPath(path)
+                val storedName = path.substringAfterLast('/').substringAfterLast('\\')
+                val set = cUuid?.let { currentVault.damagedFiles.value[it] }.orEmpty()
+                val u = uuidPartOf(storedName)
+                if (cUuid != null && (storedName in set || (u != null && u in set))) {
+                    onSealedFileDamaged.invoke(cUuid, storedName)
+                    return
+                }
+            }
             say(Res.string.snackbar_attachment_open_failed)
         }
     }

@@ -191,4 +191,96 @@ class DriveVideoStreamingTest {
         }
         assertTrue(sourceClosed, "Closing LocalVideoStreamServer must close its RandomAccessByteSource")
     }
+
+    @Test
+    fun resealedUploadTrashesOlderCopiesAndOpenVideoStreamSkipsBrokenCopy() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "ResealStream", "Base")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val videoBytes = ByteArray(180_000) { i -> ((i * 53 + 11) and 0xFF).toByte() }
+            val sealedVideo = checkNotNull(a.vaultHere().sealNewFile(noteId, "clip.mp4", videoBytes))
+            val fileUuid = sealedVideo.substringBefore('.')
+            val validSealedBytes = okio.FileSystem.SYSTEM.read(a.sealedFiles!!.sealedFileOf(containerUuid, fileUuid)) { readByteArray() }
+            a.type(noteId, "![Clip]($sealedVideo)\n")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+
+            // Create a second encrypted container to borrow real NEF1 bytes sealed with the WRONG key
+            val foreign = a.container("Autre")
+            val foreignNote = a.noteIn(foreign, "Foreign", "Texte")
+            a.encrypt(foreign)
+            val foreignUuid = checkNotNull(a.database.sealedDao().container(foreign)).uuid
+            val foreignStored = checkNotNull(a.vaultHere().sealNewFile(foreignNote, "bad.mp4", ByteArray(16_384) { 9 }))
+            val brokenBytes = okio.FileSystem.SYSTEM.read(a.sealedFiles!!.sealedFileOf(foreignUuid, foreignStored.substringBefore('.'))) { readByteArray() }
+
+            val containerFolderId = checkNotNull(drive.files.values.firstOrNull {
+                !drive.isTrashed(it) && it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_CONTAINER
+            }).id
+            val existingValidCopy = drive.files.values.single {
+                !drive.isTrashed(it) &&
+                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid
+            }
+            // Add a newer broken duplicate copy on Drive so newest-first sees a broken copy first and must fall back
+            val brokenDupTime = existingValidCopy.createdTime + kotlin.time.Duration.parse("10s")
+            drive.files["broken-dup"] = FakeDrive.File(
+                id = "broken-dup",
+                name = "$fileUuid.nfile",
+                isFolder = false,
+                parents = mutableListOf(containerFolderId),
+                bytes = brokenBytes,
+                modifiedTime = brokenDupTime,
+                createdTime = brokenDupTime,
+                appProperties = mutableMapOf(
+                    DRIVE_KIND to DRIVE_KIND_SEALED_FILE,
+                    DRIVE_STORED_NAME to fileUuid,
+                ),
+            )
+
+            b.syncedWithFiles()
+            val onB = b.containerNamed("Coffre")
+            b.unlock(onB.id)
+            b.syncedWithFiles()
+
+            val stream = assertNotNull(b.sync.openVideoStream(sealedVideo, containerUuid))
+            try {
+                assertEquals(videoBytes.size.toLong(), stream.size)
+                val readBack = ByteArray(videoBytes.size)
+                var offset = 0
+                while (offset < readBack.size) {
+                    val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                assertContentEquals(videoBytes, readBack)
+            } finally {
+                stream.close()
+            }
+            assertTrue(b.vaultHere().damagedFiles.value[containerUuid].isNullOrEmpty())
+
+            // Re-sealed upload on A: write freshly re-sealed file locally, mark resealed, sync -> old copies are trashed
+            val localSealedPath = a.sealedFiles!!.sealedFileOf(containerUuid, fileUuid)
+            a.sealedFiles!!.writeWhole(localSealedPath) { sink -> sink.write(validSealedBytes, 0, validSealedBytes.size) }
+            a.sealedFiles!!.markResealed(containerUuid, setOf(fileUuid))
+            a.syncedWithFiles()
+
+            assertTrue(a.sealedFiles!!.resealedUuidsOf(containerUuid).isEmpty())
+            assertTrue(drive.isTrashed(existingValidCopy), "Previous valid copy must be trashed after resealed upload")
+            assertTrue(drive.isTrashed(drive.files.getValue("broken-dup")), "Previous broken duplicate must be trashed after resealed upload")
+            val activeCopies = drive.files.values.filter {
+                !drive.isTrashed(it) &&
+                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid
+            }
+            assertEquals(1, activeCopies.size)
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
 }

@@ -310,5 +310,23 @@ class MergeEncryptionsTest {
         assertEquals(listOf(shared), b.conflicts().map { it.noteUuid })
     }
 
+    @Test
+    fun mergeArchivesOldKeyResealsPostersAndReuploadsResealedFiles() = runBlocking<Unit> {
+        encryptedTwice()
+        val box = b.containerNamed("Coffre")
+        val oldKeyFile = checkNotNull(b.database.sealedDao().key(box.uuid)).keyFile
+        val fileUuid = fileOfB.substringBefore('.')
+        val posterBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x11, 0x22, 0xFF.toByte(), 0xD9.toByte())
+        assertNotNull(b.vaultHere().saveSealedPoster(box.uuid, fileOfB, posterBytes))
+
+        assertEquals(MergeAnswer.Done, merge(passwordOfB, passwordOfA))
+        assertTrue(oldKeyFile in b.vaultHere().archivedKeyFilesOf(box.uuid))
+        assertTrue(fileUuid in b.sealedFiles!!.resealedUuidsOf(box.uuid))
+        assertTrue(posterBytes.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPosterPath(box.uuid, fileOfB))))
+
+        b.syncedWithFiles()
+        assertTrue(b.sealedFiles!!.resealedUuidsOf(box.uuid).isEmpty())
+    }
+
     private class KilledHere : RuntimeException()
 }

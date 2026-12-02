@@ -53,6 +53,7 @@ import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
@@ -79,6 +80,7 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
 import noteelus.composeapp.generated.resources.container_change_password
 import noteelus.composeapp.generated.resources.container_encrypt
 import noteelus.composeapp.generated.resources.container_lock
+import noteelus.composeapp.generated.resources.container_recover_files
 import noteelus.composeapp.generated.resources.container_remove_encryption
 import noteelus.composeapp.generated.resources.container_resume_encryption
 import noteelus.composeapp.generated.resources.container_unlock
@@ -508,6 +510,8 @@ private fun encryptedContainerMenuEntries(
             isEnabled = hasSomethingToPaste, onClick = on(ActionBarAction.PasteExplorerSelectedItem),
         ),
     ) + keychainTools + moveContainer + select + listOfNotNull(
+        if (element.isKeychain) null else NoteeMenuEntry.Divider,
+        if (element.isKeychain) null else NoteeMenuEntry.Action(stringResource(Res.string.container_recover_files), ActionbarIconPack.AlertTriangle, onClick = encryption(EncryptionAction.RecoverFiles)),
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.container_lock), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.Lock)),
         systemEntry,

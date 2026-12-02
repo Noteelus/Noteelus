@@ -562,6 +562,33 @@ class MultiAccountDriveSync(
         return null
     }
 
+    override suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> {
+        val service = serviceForContainerUuid(containerUuid)
+        val out = linkedSetOf<String>()
+        out += service.fetchCandidateKeyFiles(containerUuid)
+        if (out.isEmpty()) {
+            for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+                if (other !== service) {
+                    out += other.fetchCandidateKeyFiles(containerUuid)
+                }
+            }
+        }
+        return out.toList()
+    }
+
+    override suspend fun downloadSealedFilesForRecovery(containerUuid: String, storedNames: Set<String>): Int {
+        val service = serviceForContainerUuid(containerUuid)
+        val count = service.downloadSealedFilesForRecovery(containerUuid, storedNames)
+        if (count > 0) return count
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service) {
+                val n = other.downloadSealedFilesForRecovery(containerUuid, storedNames)
+                if (n > 0) return n
+            }
+        }
+        return 0
+    }
+
     private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService {
         val container = database.sealedDao().containerByUuid(containerUuid) ?: return primary
         return serviceForSpace(container.spaceId)
