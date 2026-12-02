@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.90",
+  "version": "1.0.91",
   "publishedAt": "2026-12-02",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.90",
-  "summary": "Progressive HTTP Range video streaming for plain and encrypted Drive attachments, plus Android mobile video playback fixes.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.91",
+  "summary": "Durable background Google Drive sync on Android, hardened Desktop exit sync, and encrypted container sync fixes.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.90-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.90/Noteelus-1.0.90-mac-apple-silicon.pkg",
-      "size": 123457239,
-      "sha256": "5040316d03772ae2887cc9a64b05b5a8ff238460dbba643535e91841b9bf61f8"
+      "name": "Noteelus-1.0.91-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.91/Noteelus-1.0.91-mac-apple-silicon.pkg",
+      "size": 123609286,
+      "sha256": "05707f5742aa845ae9609802187d45273f3173311d70c9615a682546a07c6800"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.90-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.90/Noteelus-1.0.90-mac-intel.pkg",
-      "size": 125472439,
-      "sha256": "ffd2fd4a80755a3f5a43c8fb8d462624b503d976a4bba1c38fe079a26346c325"
+      "name": "Noteelus-1.0.91-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.91/Noteelus-1.0.91-mac-intel.pkg",
+      "size": 125624734,
+      "sha256": "321ea18844c906e8b6ab74f2a2de28dbb316c9bfa86e8b8014f56e71aa39750f"
     },
     "windows": {
-      "name": "Noteelus-1.0.90-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.90/Noteelus-1.0.90-windows.exe",
-      "size": 90658381,
-      "sha256": "0b7756c967f2417d78619a20b81018869f87b86757b9676b652d0a8ebb89b99b"
+      "name": "Noteelus-1.0.91-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.91/Noteelus-1.0.91-windows.exe",
+      "size": 90805292,
+      "sha256": "07863ec135246c53f60810dbe8d572bc62ad5abfe0b6bc1164c5f7ff08cdc11f"
     },
     "android": {
-      "name": "Noteelus-1.0.90-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.90/Noteelus-1.0.90-android.apk",
-      "size": 14320235,
-      "sha256": "693f7b45239a9bf3972f03f717d67b7a4e2b11c1d95af72631fa6a47425f5c8d"
+      "name": "Noteelus-1.0.91-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.91/Noteelus-1.0.91-android.apk",
+      "size": 14456928,
+      "sha256": "89401b14848fe1250ee0ac440ac0ae836c74dbec8d30e6c8dbdd4ef4264fb05e"
     }
   }
 }
