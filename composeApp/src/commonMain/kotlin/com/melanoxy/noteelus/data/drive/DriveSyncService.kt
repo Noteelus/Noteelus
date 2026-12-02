@@ -729,6 +729,17 @@ class DriveSyncService(
         return withContext(context) { target.openVideoStream(storedName, sealedContainerUuid) }
     }
 
+    override suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> {
+        if (auth.account.value !is DriveAccount.SignedIn) return emptyList()
+        return withContext(context) { drive.listCandidateKeyFiles(containerUuid) }
+    }
+
+    override suspend fun downloadSealedFilesForRecovery(containerUuid: String, storedNames: Set<String>): Int {
+        val target = files ?: return 0
+        if (auth.account.value !is DriveAccount.SignedIn) return 0
+        return withContext(context) { target.downloadUnreadableForRecovery(containerUuid, storedNames) }
+    }
+
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
         resolveAll(listOf(conflict), choice)
     }

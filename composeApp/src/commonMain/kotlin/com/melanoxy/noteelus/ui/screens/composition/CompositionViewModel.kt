@@ -502,6 +502,10 @@ class CompositionViewModel(
                 sync.fetchTempAttachments(setOf(file.name))
             }
         },
+        onSealedFileDamaged = { containerUuid, storedName ->
+            getKoin().getOrNull<com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs>()
+                ?.recoverFilesByUuid(containerUuid, storedName)
+        },
     )
 
     // An attachment with what its chip or its player does

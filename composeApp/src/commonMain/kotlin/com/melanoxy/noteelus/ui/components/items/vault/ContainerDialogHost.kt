@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +90,7 @@ import com.melanoxy.noteelus.ui.components.items.lock.containerReason
 import com.melanoxy.noteelus.ui.components.items.lock.methodName
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key as KeyIcon
@@ -162,6 +166,21 @@ import noteelus.composeapp.generated.resources.merge_this_device_password
 import noteelus.composeapp.generated.resources.merge_title
 import noteelus.composeapp.generated.resources.merge_understood
 import noteelus.composeapp.generated.resources.merging
+import noteelus.composeapp.generated.resources.recover_files_action
+import noteelus.composeapp.generated.resources.recover_files_damaged_count
+import noteelus.composeapp.generated.resources.recover_files_intro
+import noteelus.composeapp.generated.resources.recover_files_key_json_label
+import noteelus.composeapp.generated.resources.recover_files_keys_found
+import noteelus.composeapp.generated.resources.recover_files_no_keys_found
+import noteelus.composeapp.generated.resources.recover_files_none_damaged
+import noteelus.composeapp.generated.resources.recover_files_nothing_recovered
+import noteelus.composeapp.generated.resources.recover_files_partial
+import noteelus.composeapp.generated.resources.recover_files_password_label
+import noteelus.composeapp.generated.resources.recover_files_recovery_label
+import noteelus.composeapp.generated.resources.recover_files_scanning
+import noteelus.composeapp.generated.resources.recover_files_title
+import noteelus.composeapp.generated.resources.recover_files_working
+import noteelus.composeapp.generated.resources.recover_files_wrong_credentials
 import com.melanoxy.noteelus.data.vault.MergeAnswer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -201,6 +220,7 @@ fun ContainerDialogHost(dialogs: ContainerDialogs, appLockState: StateFlow<AppLo
         // A new question is a new dialog: its field starts empty, even for the same container
         is ContainerDialog.Exit -> key(shown) { ExitDialog(dialogs, shown) }
         is ContainerDialog.Merge -> key(shown.container.id, "merge") { MergeDialog(dialogs, shown) }
+        is ContainerDialog.RecoverFiles -> key(shown.container.id, "recover_files") { RecoverFilesDialog(dialogs, shown) }
     }
 }
 
@@ -1718,3 +1738,172 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
 // The rows and the count a question at the border asked for: its pass moves nothing more
 private fun exitScopeOf(question: ExitQuestion): com.melanoxy.noteelus.data.vault.ExitScope? =
     (question as? ExitQuestion.ByHand)?.rows?.let { com.melanoxy.noteelus.data.vault.ExitScope(it, question.notes) }
+
+@Composable
+private fun RecoverFilesDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.RecoverFiles) {
+    val scope = rememberCoroutineScope()
+    var scanning by remember(dialog.container.uuid) { mutableStateOf(true) }
+    var scannedDamaged by remember(dialog.container.uuid) { mutableStateOf<Set<String>>(emptySet()) }
+    var candidateKeyFiles by remember(dialog.container.uuid) { mutableStateOf<List<String>>(emptyList()) }
+    var password by remember(dialog.container.uuid) { mutableStateOf("") }
+    var typedRecovery by remember(dialog.container.uuid) { mutableStateOf(TextFieldValue("")) }
+    var keyFileJson by remember(dialog.container.uuid) { mutableStateOf("") }
+    var errorText by remember(dialog.container.uuid) { mutableStateOf<(@Composable () -> String)?>(null) }
+
+    val damagedNames = dialog.damagedNames + scannedDamaged
+
+    LaunchedEffect(dialog.container.uuid) {
+        scanning = true
+        val info = dialogs.prepareRecoveryScan(dialog.container.uuid, dialog.damagedNames)
+        scannedDamaged = info.damagedNames
+        candidateKeyFiles = info.candidateKeyFiles
+        scanning = false
+    }
+
+    fun confirm() {
+        if (scanning || dialog.isWorking || damagedNames.isEmpty()) return
+        val recoveryList = if (typedRecovery.text.isNotBlank()) {
+            val chars = typedRecovery.text.toCharArray()
+            try {
+                when (val reading = RecoveryKey.read(chars)) {
+                    is RecoveryKeyReading.Read -> listOf(reading.key)
+                    is RecoveryKeyReading.GroupMistyped -> {
+                        errorText = { stringResource(Res.string.recovery_group_wrong, reading.group) }
+                        return
+                    }
+                    is RecoveryKeyReading.WrongLength -> {
+                        errorText = { stringResource(Res.string.recovery_wrong_length, reading.characters) }
+                        return
+                    }
+                }
+            } finally {
+                chars.fill('\u0000')
+            }
+        } else {
+            emptyList()
+        }
+        val passwordsList = if (password.isNotEmpty()) listOf(password.toCharArray()) else emptyList()
+        val extraKeys = buildList {
+            addAll(candidateKeyFiles)
+            val pasted = keyFileJson.trim()
+            if (pasted.isNotEmpty()) add(pasted)
+        }
+        errorText = null
+        scope.launch {
+            val result = dialogs.runRecovery(
+                container = dialog.container,
+                passwords = passwordsList,
+                recoveryKeys = recoveryList,
+                extraKeyFiles = extraKeys,
+                tryOtherOpenContainers = true,
+            )
+            scannedDamaged = dialogs.vault.damagedFiles.value[dialog.container.uuid].orEmpty()
+            errorText = when {
+                result.recovered > 0 && result.remainingDamaged > 0 -> {
+                    password = ""
+                    typedRecovery = TextFieldValue("")
+                    keyFileJson = ""
+                    { stringResource(Res.string.recover_files_partial, result.recovered, result.remainingDamaged) }
+                }
+                result.wrongCredentials -> { { stringResource(Res.string.recover_files_wrong_credentials) } }
+                result.recovered == 0 && result.remainingDamaged > 0 -> { { stringResource(Res.string.recover_files_nothing_recovered) } }
+                else -> null
+            }
+        }
+    }
+
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.AlertTriangle,
+        dialogTitleResourceId = Res.string.recover_files_title,
+        dialogTitleArgument = dialog.container.name,
+        dialogTextResourceId = Res.string.recover_files_intro,
+        dialogTextArgument = null,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+        onDismissRequest = dialogs::dismiss,
+        confirmTextResourceId = Res.string.recover_files_action,
+        confirmText = if (dialog.isWorking) stringResource(Res.string.recover_files_working) else null,
+        onConfirmation = ::confirm,
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        isConfirmEnabled = !scanning && !dialog.isWorking && damagedNames.isNotEmpty(),
+        maxWidth = 480.dp,
+        additionalContent = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                NoteLine(
+                    when {
+                        scanning -> stringResource(Res.string.recover_files_scanning)
+                        damagedNames.isEmpty() -> stringResource(Res.string.recover_files_none_damaged)
+                        else -> stringResource(Res.string.recover_files_damaged_count, damagedNames.size)
+                    }
+                )
+                if (!scanning) {
+                    NoteLine(
+                        if (candidateKeyFiles.isNotEmpty()) {
+                            stringResource(Res.string.recover_files_keys_found, candidateKeyFiles.size)
+                        } else {
+                            stringResource(Res.string.recover_files_no_keys_found)
+                        }
+                    )
+                }
+                if (!scanning && damagedNames.isNotEmpty()) {
+                    NoteeDialogTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            errorText = null
+                        },
+                        label = stringResource(Res.string.recover_files_password_label),
+                        enabled = !dialog.isWorking,
+                        isPassword = true,
+                        onEnter = ::confirm,
+                    )
+                    NoteeDialogTextField(
+                        value = typedRecovery,
+                        onValueChange = {
+                            typedRecovery = groupedKey(it)
+                            errorText = null
+                        },
+                        label = stringResource(Res.string.recover_files_recovery_label),
+                        enabled = !dialog.isWorking,
+                        textStyle = NoteeStyle().copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.text,
+                        ),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            capitalization = KeyboardCapitalization.Characters,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                        onEnter = ::confirm,
+                    )
+                    NoteeDialogTextField(
+                        value = keyFileJson,
+                        onValueChange = {
+                            keyFileJson = it
+                            errorText = null
+                        },
+                        label = stringResource(Res.string.recover_files_key_json_label),
+                        enabled = !dialog.isWorking,
+                        singleLine = false,
+                        textStyle = NoteeStyle().copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Notee.colors.text,
+                        ),
+                        modifier = Modifier.heightIn(min = 64.dp, max = 110.dp),
+                    )
+                }
+                ErrorLine(errorText?.invoke())
+            }
+        },
+    )
+}

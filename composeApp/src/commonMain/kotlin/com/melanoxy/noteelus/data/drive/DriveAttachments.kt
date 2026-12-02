@@ -230,7 +230,15 @@ internal class DriveAttachments(
                 if (downloadSealed(files, row.uuid, uuid, there.getValue(uuid))) sealedChanged = true
             }
             val uploaded = mutableMapOf<String, DriveFile>()
-            for (uuid in (here - there.keys)) {
+            val resealed = files.resealedUuidsOf(row.uuid)
+            for (uuid in (resealed intersect here)) {
+                val fresh = uploadSealed(files, row.uuid, uuid, folderId) ?: continue
+                onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != fresh.id }
+                    .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
+                uploaded[uuid] = fresh
+                files.forgetResealed(row.uuid, listOf(uuid))
+            }
+            for (uuid in (here - there.keys - uploaded.keys)) {
                 uploadSealed(files, row.uuid, uuid, folderId)?.let { uploaded[uuid] = it }
             }
             if (mediaEntries != null) {
@@ -912,20 +920,27 @@ internal class DriveAttachments(
             val vault = vault ?: return null
             val fileUuid = uuidPartOf(storedName) ?: return null
             val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId ?: return null
-            val remote = runCatching { drive.findSealedFile(folderId, fileUuid) }.getOrNull() ?: return null
-            val sealedSize = remote.size ?: return null
-            updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
-            val raw = DriveRangeSource(drive, remote.id, sealedSize)
-            val reader = vault.openSealedFileReader(sealedContainerUuid, storedName, raw) ?: run {
+            val copies = runCatching { drive.listSealedFileCopies(folderId, fileUuid) }.getOrDefault(emptyList())
+            if (copies.isEmpty()) return null
+            // Prefer newest copy first so re-sealed replacements take precedence if an older copy also exists
+            val orderedCopies = copies.sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
+            for (remote in orderedCopies) {
+                val sealedSize = remote.size ?: continue
+                updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
+                val raw = DriveRangeSource(drive, remote.id, sealedSize)
+                val reader = vault.openSealedFileReader(sealedContainerUuid, storedName, raw)
+                if (reader != null) {
+                    vault.clearDamagedFile(sealedContainerUuid, storedName)
+                    return reader.asThreadSafeSource()
+                }
                 AppDiagnostics.recordError(
                     tag = "drive",
                     event = "open_video_stream_reader_null",
                     details = "ext=${AppDiagnostics.safeExtensionOf(storedName)} sealedSize=$sealedSize",
                 )
                 runCatching { raw.close() }
-                return null
             }
-            return reader.asThreadSafeSource()
+            return null
         }
         val remote = runCatching { drive.findAttachment(storedName) }.getOrNull() ?: return null
         val size = remote.size ?: return null
@@ -933,6 +948,26 @@ internal class DriveAttachments(
             it + (storedName to DriveAttachmentInfo(storedName, size, remote.thumbnailLink ?: it[storedName]?.thumbnailLink))
         }
         return DriveRangeSource(drive, remote.id, size)
+    }
+
+    suspend fun downloadUnreadableForRecovery(containerUuid: String, storedNames: Set<String>): Int {
+        val vault = vault ?: return 0
+        val files = vault.sealedFiles ?: return 0
+        val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return 0
+        var downloaded = 0
+        for (storedName in storedNames) {
+            val fileUuid = uuidPartOf(storedName) ?: continue
+            val localFile = files.sealedFileOf(containerUuid, fileUuid)
+            if (files.exists(localFile)) continue
+            val newestCopy = runCatching { drive.listSealedFileCopies(folderId, fileUuid) }
+                .getOrDefault(emptyList())
+                .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+                ?: continue
+            if (downloadSealed(files, containerUuid, fileUuid, newestCopy)) {
+                downloaded++
+            }
+        }
+        return downloaded
     }
 
     private fun isSealedLocally(name: String): Boolean {

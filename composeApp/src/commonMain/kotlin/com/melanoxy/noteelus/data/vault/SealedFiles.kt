@@ -140,11 +140,17 @@ class SealedFiles(
 
     fun mergeMarkOf(containerUuid: String): String? = mergeMark(containerUuid).takeIf { fileSystem.exists(it) }?.let { readBytes(it).decodeToString() }
 
-    // A file sealed again under the adopted key, beside its old one until the commit
+    // A file or poster sealed again under the adopted key, beside its old one until the commit
     fun mergedFileOf(containerUuid: String, uuid: String): Path = mergeFolder(containerUuid) / "$uuid.nfile"
 
     fun mergedFiles(containerUuid: String): List<Path> = mergeFolder(containerUuid).let { folder ->
         if (fileSystem.exists(folder)) fileSystem.list(folder).filter { it.name.endsWith(".nfile") } else emptyList()
+    }
+
+    fun mergedPosterOf(containerUuid: String, uuid: String): Path = mergeFolder(containerUuid) / "$uuid$SEALED_POSTER_EXTENSION"
+
+    fun mergedPosters(containerUuid: String): List<Path> = mergeFolder(containerUuid).let { folder ->
+        if (fileSystem.exists(folder)) fileSystem.list(folder).filter { it.name.endsWith(SEALED_POSTER_EXTENSION) } else emptyList()
     }
 
     fun putMergedInPlace(containerUuid: String, staged: Path) = fileSystem.atomicMove(staged, sealedFolder(containerUuid) / staged.name)
@@ -153,6 +159,27 @@ class SealedFiles(
     fun forgetMerge(containerUuid: String) {
         fileSystem.deleteRecursively(mergeFolder(containerUuid), mustExist = false)
         fileSystem.delete(mergeMark(containerUuid), mustExist = false)
+    }
+
+    // Encrypted .nkey JSONs archived before merges/rotations so damaged files from an old key can
+    // still be decrypted and recovered later with their password or recovery key
+    private fun archivedKeysFolder(containerUuid: String): Path = sealedFolder(containerUuid) / ARCHIVED_KEYS_FOLDER
+
+    fun saveArchivedKeyFile(containerUuid: String, keyFileText: String, sha256: String) {
+        val target = archivedKeysFolder(containerUuid) / "$sha256.nkey"
+        if (fileSystem.exists(target)) return
+        writeWhole(target) { sink ->
+            val bytes = keyFileText.encodeToByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
+    }
+
+    fun archivedKeyFiles(containerUuid: String): List<String> {
+        val folder = archivedKeysFolder(containerUuid)
+        if (!fileSystem.exists(folder)) return emptyList()
+        return fileSystem.list(folder)
+            .filter { it.name.endsWith(".nkey") }
+            .mapNotNull { path -> runCatching { readBytes(path).decodeToString() }.getOrNull()?.takeIf { it.isNotBlank() } }
     }
 
     fun size(path: Path): Long? = fileSystem.metadataOrNull(path)?.size
@@ -257,6 +284,33 @@ class SealedFiles(
     fun forgetGone(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
         writeGone(containerUuid, gone(containerUuid) - uuids.toSet())
+    }
+
+    // ---- THE FILES RE-SEALED UNDER A NEW KEY (merge or recovery) ----
+    // DriveAttachments uploads these locally re-encrypted .nfile copies and trashes older Drive copies
+    private fun filesResealedMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_RESEALED_MARK
+
+    fun resealedUuidsOf(containerUuid: String): Set<String> {
+        val mark = filesResealedMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptySet()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    private fun writeResealed(containerUuid: String, uuids: Set<String>) {
+        if (uuids.isEmpty()) fileSystem.delete(filesResealedMark(containerUuid), mustExist = false)
+        else writeWhole(filesResealedMark(containerUuid)) { sink ->
+            uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun markResealed(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        writeResealed(containerUuid, resealedUuidsOf(containerUuid) + uuids)
+    }
+
+    fun forgetResealed(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        writeResealed(containerUuid, resealedUuidsOf(containerUuid) - uuids.toSet())
     }
 
     // The uuids of the files sealed whole in a container's folder (its parts left out)
@@ -410,4 +464,6 @@ internal fun uuidPartOf(storedName: String): String? {
 
 private const val MERGE_MARK = "merge.key"
 private const val MERGE_FOLDER = "merge"
+private const val ARCHIVED_KEYS_FOLDER = "archived-keys"
+private const val FILES_RESEALED_MARK = "files.resealed"
 private const val SEALED_POSTER_SHOWN_SUFFIX = ".poster.jpg"

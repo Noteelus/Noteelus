@@ -187,6 +187,12 @@ interface DriveSync {
         storedName: String,
         sealedContainerUuid: String? = null,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
+
+    // Fetches current and historical/trashed .nkey JSONs from Drive for recovering files sealed under an old key.
+    suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> = emptyList()
+
+    // Downloads online-only damaged sealed files into local sealed/ storage so they can be inspected and re-sealed.
+    suspend fun downloadSealedFilesForRecovery(containerUuid: String, storedNames: Set<String>): Int = 0
 }
 
 data class DriveAttachmentInfo(
