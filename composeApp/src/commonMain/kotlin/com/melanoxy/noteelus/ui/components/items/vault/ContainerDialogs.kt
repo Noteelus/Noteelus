@@ -306,11 +306,9 @@ class ContainerDialogs(
     suspend fun prepareRecoveryScan(containerUuid: String, knownDamaged: Set<String>): RecoveryScanInfo =
         inTheAppsScope {
             val sync = driveSync()
-            if (sync != null && knownDamaged.isNotEmpty()) {
-                sync.downloadSealedFilesForRecovery(containerUuid, knownDamaged)
-            }
-            val scanned = vault.scanDamagedFiles(containerUuid)
-            val combined = knownDamaged + scanned
+            val localScanned = vault.scanDamagedFiles(containerUuid)
+            val remoteScanned = sync?.probeRemoteDamagedSealedFiles(containerUuid).orEmpty()
+            val combined = knownDamaged + localScanned + remoteScanned
             val keys = (vault.archivedKeyFilesOf(containerUuid) + sync?.fetchCandidateKeyFiles(containerUuid).orEmpty()).distinct()
             RecoveryScanInfo(damagedNames = combined, candidateKeyFiles = keys)
         }
@@ -325,6 +323,11 @@ class ContainerDialogs(
         setRecovering(container, isWorking = true)
         val result = try {
             inTheAppsScope {
+                val toFetch = vault.damagedFiles.value[container.uuid].orEmpty() +
+                    (dialogFlow.value as? ContainerDialog.RecoverFiles)?.damagedNames.orEmpty()
+                if (toFetch.isNotEmpty()) {
+                    driveSync()?.downloadSealedFilesForRecovery(container.uuid, toFetch)
+                }
                 vault.recoverDamagedFiles(
                     containerId = container.id,
                     passwords = passwords,

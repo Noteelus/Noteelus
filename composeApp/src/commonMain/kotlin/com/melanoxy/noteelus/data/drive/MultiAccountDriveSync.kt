@@ -589,6 +589,16 @@ class MultiAccountDriveSync(
         return 0
     }
 
+    override suspend fun probeRemoteDamagedSealedFiles(containerUuid: String): Set<String> {
+        val service = serviceForContainerUuid(containerUuid)
+        val found = linkedSetOf<String>()
+        found += service.probeRemoteDamagedSealedFiles(containerUuid)
+        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+            if (other !== service) found += other.probeRemoteDamagedSealedFiles(containerUuid)
+        }
+        return found
+    }
+
     private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService {
         val container = database.sealedDao().containerByUuid(containerUuid) ?: return primary
         return serviceForSpace(container.spaceId)

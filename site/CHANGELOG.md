@@ -2,6 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.94] - 2026-12-02
+
+Native macOS AVFoundation video player (HEVC/H.265, H.264, ProRes, and streaming without re-encoding), hardened encrypted merge & recovery guarantees, and legacy Drive sync cleanup.
+
+### New & Improved
+- **Native macOS AVFoundation video player**: Added a universal (`arm64` + `x86_64`) native AVFoundation player (`MacAvVideoPlayer`) with hardware decoding, rotated portrait video support, poster generation, and HTTP Range streaming for both plain and encrypted `.nfile` videos in original codecs (including HEVC/H.265 and MOV).
+- **Hardened encrypted container recovery**: Probed remote `ONLINE_ONLY_LARGE` `.nfile` attachments on demand via chunk-0 Range reads before downloading during recovery, and automatically repaired corrupted local `.nfile` copies from valid Google Drive copies when available.
+
+### Fixed & Cleaned Up
+- **Complete merge & recovery re-sealing**: Ensured re-sealed `.nposter` thumbnails are re-uploaded with older Drive copies trashed, preferred the newest Drive sealed copy (`maxWith`) across sync and streaming, and prevented already-rekeyed files from aborting container merges.
+- **Removed obsolete Drive legacy migrations**: Removed the legacy French `Pièces jointes` rename path and legacy v10 flat-root Drive migration path.
+
 ## [1.0.93] - 2026-12-02
 
 One-click file copy download in Pretty View, plus encrypted container merge re-sealing and damaged-file recovery.

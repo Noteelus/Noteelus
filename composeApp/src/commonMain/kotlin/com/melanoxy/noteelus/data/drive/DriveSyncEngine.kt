@@ -15,7 +15,6 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
@@ -280,8 +279,7 @@ internal class DriveSyncEngine(
         session.flush()
         val rootId = root()
         // The whole listing before anything is written: a deletion is only ever read from all of it
-        var files = drive.listItems()
-        migrateLegacyAttachmentsFolderName(rootId, files)
+        val files = drive.listItems()
         val remoteSpacesBefore = files.filter {
             it.appProperties[DRIVE_KIND] == DRIVE_KIND_SPACE && it.appProperties[FOLDER_GONE] != "1" && rootId in it.parents
         }
@@ -291,9 +289,6 @@ internal class DriveSyncEngine(
         val spaceContext = if (!spacesMode) {
             DriveSpaceContext.Legacy
         } else {
-            if (accountKey.isEmpty() && remoteSpacesBefore.isEmpty()) {
-                files = migrateV10DriveRootIfNeeded(rootId, files)
-            }
             val spacePass = syncSpaces(rootId, files)
             createdSpaces = spacePass.created
             remoteSpaceFiles = spacePass.remotes
@@ -448,60 +443,6 @@ internal class DriveSyncEngine(
             SPACE_COLOR to spaceColorName(space.accentColor),
             SPACE_POSITION to space.position.toString(),
         ) + (if (space.deletedAt != null) mapOf(FOLDER_DELETED to "1") else emptyMap())
-
-    // One-time in-place rename of the legacy French attachments folder (« Pièces jointes » -> « Attachments »)
-    // while leaving any custom user-chosen folder name untouched.
-    private suspend fun migrateLegacyAttachmentsFolderName(rootId: String, files: List<DriveFile>) {
-        files.filter {
-            it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENTS &&
-                rootId in it.parents &&
-                !it.trashed &&
-                it.name == LEGACY_DRIVE_ATTACHMENTS_NAME
-        }.forEach { folder ->
-            drive.rename(folder.id, DRIVE_ATTACHMENTS_NAME)
-        }
-    }
-
-    // One-time in-place reparenting of legacy v10 containers/root folders directly under « Noteelus »
-    // into the primary account's default Space folder, preserving every Drive file id.
-    private suspend fun migrateV10DriveRootIfNeeded(rootId: String, files: List<DriveFile>): List<DriveFile> {
-        val legacyRootItems = files.filter {
-            rootId in it.parents &&
-                it.appProperties[FOLDER_GONE] != "1" &&
-                it.appProperties[DRIVE_KIND] in setOf(DRIVE_KIND_CONTAINER, DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_FOLDER)
-        }
-        if (legacyRootItems.isEmpty()) return files
-        val existingSpaces = rawDao.allSpacesForAccount("")
-        val defaultSpace = existingSpaces.firstOrNull { it.deletedAt == null }
-            ?: existingSpaces.firstOrNull()
-            ?: run {
-                val created = SpaceEntity(
-                    name = "Personal",
-                    uuid = DEFAULT_SPACE_UUID,
-                    position = rawDao.nextSpacePosition(),
-                    updatedInstant = clock.now(),
-                    creationInstant = clock.now(),
-                )
-                rawDao.insertSpace(created)
-                rawDao.space(DEFAULT_SPACE_UUID) ?: created
-            }
-        val spaceFolder = drive.createFolder(defaultSpace.name, rootId, spaceProperties(defaultSpace))
-        rawDao.upsertSpaceSyncRow(
-            SpaceSyncEntity(
-                uuid = defaultSpace.uuid,
-                fileId = spaceFolder.id,
-                name = defaultSpace.name,
-                color = spaceColorName(defaultSpace.accentColor),
-                position = defaultSpace.position,
-                deleted = defaultSpace.deletedAt != null,
-                accountKey = accountKey,
-            )
-        )
-        for (item in legacyRootItems) {
-            drive.update(item.id, moveFrom = rootId, moveTo = spaceFolder.id)
-        }
-        return drive.listItems()
-    }
 
     private suspend fun syncSpaces(rootId: String, files: List<DriveFile>): SpacePassResult {
         val bases = rawDao.spaceSyncRows(accountKey).associateBy { it.uuid }

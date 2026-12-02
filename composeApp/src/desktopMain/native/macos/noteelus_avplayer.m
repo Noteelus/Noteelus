@@ -1,0 +1,752 @@
+#import <Foundation/Foundation.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreMedia/CoreMedia.h>
+#import <CoreVideo/CoreVideo.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <QuartzCore/QuartzCore.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+typedef struct {
+    uint8_t *bytes;
+    int32_t byteSize;
+} NavPosterBuffer;
+
+static void nav_write_err(NSError *error, const char *fallback, char *errBuf, int32_t errBufLen) {
+    if (!errBuf || errBufLen <= 0) return;
+    const char *msg = fallback ? fallback : "AVFoundation error";
+    if (error && error.localizedDescription.length > 0) {
+        const char *utf8 = error.localizedDescription.UTF8String;
+        if (utf8) msg = utf8;
+    }
+    strlcpy(errBuf, msg, (size_t)errBufLen);
+}
+
+static NSURL *nav_url_from_utf8(const char *urlUtf8) {
+    if (!urlUtf8) return nil;
+    NSString *str = [NSString stringWithUTF8String:urlUtf8];
+    if (!str || str.length == 0) return nil;
+    if ([str hasPrefix:@"http://"] || [str hasPrefix:@"https://"] || [str hasPrefix:@"file://"]) {
+        return [NSURL URLWithString:str];
+    }
+    return [NSURL fileURLWithPath:str];
+}
+
+static CGColorSpaceRef nav_srgb_colorspace(void) {
+    static CGColorSpaceRef cs = NULL;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        if (!cs) cs = CGColorSpaceCreateDeviceRGB();
+    });
+    return cs;
+}
+
+static int32_t nav_quarter_turn_degrees(CGAffineTransform t) {
+    double deg = atan2((double)t.b, (double)t.a) * (180.0 / M_PI);
+    int32_t rounded = (int32_t)llround(deg);
+    int32_t snapped = ((rounded % 360) + 360 + 45) / 90 * 90;
+    return snapped % 360;
+}
+
+static void nav_display_dimensions(AVAsset *asset, int32_t *outW, int32_t *outH, int32_t *outTurnDeg) {
+    int32_t w = 0;
+    int32_t h = 0;
+    int32_t turn = 0;
+    NSArray<AVAssetTrack *> *tracks = [asset tracksWithMediaType:AVMediaTypeVideo];
+    if (tracks.count > 0) {
+        AVAssetTrack *track = tracks.firstObject;
+        CGSize nat = track.naturalSize;
+        CGAffineTransform t = track.preferredTransform;
+        turn = nav_quarter_turn_degrees(t);
+        if (nat.width > 0 && nat.height > 0) {
+            if (turn == 90 || turn == 270) {
+                w = (int32_t)llround(fabs((double)nat.height));
+                h = (int32_t)llround(fabs((double)nat.width));
+            } else {
+                w = (int32_t)llround(fabs((double)nat.width));
+                h = (int32_t)llround(fabs((double)nat.height));
+            }
+        }
+    }
+    if (outW) *outW = w;
+    if (outH) *outH = h;
+    if (outTurnDeg) *outTurnDeg = turn;
+}
+
+static BOOL nav_wait_asset_keys(AVURLAsset *asset, NSArray<NSString *> *keys, double timeoutSeconds, NSError **outError) {
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    [asset loadValuesAsynchronouslyForKeys:keys completionHandler:^{
+        dispatch_semaphore_signal(sem);
+    }];
+    dispatch_time_t deadline = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeoutSeconds * NSEC_PER_SEC));
+    if (dispatch_semaphore_wait(sem, deadline) != 0) {
+        [asset cancelLoading];
+        return NO;
+    }
+    for (NSString *key in keys) {
+        NSError *err = nil;
+        AVKeyValueStatus st = [asset statusOfValueForKey:key error:&err];
+        if (st == AVKeyValueStatusFailed) {
+            if (outError) *outError = err;
+            return NO;
+        }
+        if (st != AVKeyValueStatusLoaded) {
+            return NO;
+        }
+    }
+    return YES;
+}
+
+static uint8_t *nav_render_cgimage_bgra(
+    CGImageRef cgImage,
+    int32_t dstW,
+    int32_t dstH,
+    int32_t rotationDegrees,
+    int32_t *outByteSize
+) {
+    if (!cgImage || dstW <= 0 || dstH <= 0) return NULL;
+    size_t rawW = CGImageGetWidth(cgImage);
+    size_t rawH = CGImageGetHeight(cgImage);
+    if (rawW == 0 || rawH == 0) return NULL;
+    size_t stride = (size_t)dstW * 4;
+    size_t totalBytes = stride * (size_t)dstH;
+    uint8_t *buf = (uint8_t *)calloc(1, totalBytes);
+    if (!buf) return NULL;
+    CGContextRef ctx = CGBitmapContextCreate(
+        buf,
+        (size_t)dstW,
+        (size_t)dstH,
+        8,
+        stride,
+        nav_srgb_colorspace(),
+        (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst)
+    );
+    if (!ctx) {
+        free(buf);
+        return NULL;
+    }
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+    if (rotationDegrees == 0) {
+        CGContextDrawImage(ctx, CGRectMake(0.0, 0.0, (CGFloat)dstW, (CGFloat)dstH), cgImage);
+    } else {
+        CGContextTranslateCTM(ctx, (CGFloat)dstW * 0.5, (CGFloat)dstH * 0.5);
+        // CoreGraphics Y-up bitmap context rotates visually clockwise with a negative angle
+        CGContextRotateCTM(ctx, -(CGFloat)rotationDegrees * (M_PI / 180.0));
+        CGFloat sx = (rotationDegrees == 90 || rotationDegrees == 270)
+            ? ((CGFloat)dstH / (CGFloat)rawW)
+            : ((CGFloat)dstW / (CGFloat)rawW);
+        CGFloat sy = (rotationDegrees == 90 || rotationDegrees == 270)
+            ? ((CGFloat)dstW / (CGFloat)rawH)
+            : ((CGFloat)dstH / (CGFloat)rawH);
+        CGContextScaleCTM(ctx, sx, sy);
+        CGContextDrawImage(
+            ctx,
+            CGRectMake(-(CGFloat)rawW * 0.5, -(CGFloat)rawH * 0.5, (CGFloat)rawW, (CGFloat)rawH),
+            cgImage
+        );
+    }
+    CGContextRelease(ctx);
+    if (outByteSize) *outByteSize = (int32_t)totalBytes;
+    return buf;
+}
+
+@interface NavPlayerObj : NSObject
+@property (nonatomic, strong) NSLock *lock;
+@property (nonatomic, strong) AVPlayer *player;
+@property (nonatomic, strong) AVPlayerItem *item;
+@property (nonatomic, strong) AVPlayerItemVideoOutput *videoOutput;
+@property (nonatomic, strong) id endObserver;
+@property (nonatomic, strong) dispatch_semaphore_t readySem;
+@property (nonatomic, assign) BOOL statusObserved;
+@property (nonatomic, assign) BOOL released;
+@property (nonatomic, assign) BOOL ended;
+@property (nonatomic, assign) BOOL desiredPlaying;
+@property (nonatomic, assign) int32_t displayW;
+@property (nonatomic, assign) int32_t displayH;
+@property (nonatomic, assign) int32_t turnDegrees;
+@property (nonatomic, assign) int32_t targetMaxW;
+@property (nonatomic, assign) int32_t targetMaxH;
+@property (nonatomic, assign) int64_t durationMs;
+@end
+
+static char kNavStatusContextStorage = 0;
+static void * const kNavStatusContext = &kNavStatusContextStorage;
+static NSMutableDictionary<NSNumber *, NavPlayerObj *> *gNavPlayers = nil;
+static int64_t gNavNextHandle = 1;
+
+static void nav_registry_init(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        gNavPlayers = [[NSMutableDictionary alloc] init];
+    });
+}
+
+static int64_t nav_register_player(NavPlayerObj *obj) {
+    nav_registry_init();
+    @synchronized (gNavPlayers) {
+        int64_t h = gNavNextHandle++;
+        gNavPlayers[@(h)] = obj;
+        return h;
+    }
+}
+
+static NavPlayerObj *nav_borrow(int64_t handle) {
+    if (handle <= 0) return nil;
+    nav_registry_init();
+    @synchronized (gNavPlayers) {
+        return gNavPlayers[@(handle)];
+    }
+}
+
+static NavPlayerObj *nav_unregister_player(int64_t handle) {
+    if (handle <= 0) return nil;
+    nav_registry_init();
+    @synchronized (gNavPlayers) {
+        NSNumber *key = @(handle);
+        NavPlayerObj *obj = gNavPlayers[key];
+        if (obj) [gNavPlayers removeObjectForKey:key];
+        return obj;
+    }
+}
+
+@implementation NavPlayerObj
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context {
+    if (context == kNavStatusContext && object == self.item && [keyPath isEqualToString:@"status"]) {
+        AVPlayerItemStatus st = self.item.status;
+        if (st == AVPlayerItemStatusReadyToPlay || st == AVPlayerItemStatusFailed) {
+            dispatch_semaphore_t sem = self.readySem;
+            if (sem) dispatch_semaphore_signal(sem);
+        }
+        return;
+    }
+    [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+- (void)cleanup {
+    [self.lock lock];
+    if (self.released) {
+        [self.lock unlock];
+        return;
+    }
+    self.released = YES;
+    self.desiredPlaying = NO;
+    AVPlayer *p = self.player;
+    AVPlayerItem *it = self.item;
+    AVPlayerItemVideoOutput *vo = self.videoOutput;
+    id endObs = self.endObserver;
+    BOOL observed = self.statusObserved;
+    self.statusObserved = NO;
+    self.endObserver = nil;
+    self.videoOutput = nil;
+    self.item = nil;
+    self.player = nil;
+    [self.lock unlock];
+
+    if (endObs) {
+        [[NSNotificationCenter defaultCenter] removeObserver:endObs];
+    }
+    if (it && observed) {
+        @try {
+            [it removeObserver:self forKeyPath:@"status" context:kNavStatusContext];
+        } @catch (__unused NSException *ex) {
+        }
+    }
+    if (it && vo) {
+        [it removeOutput:vo];
+    }
+    if (p) {
+        [p pause];
+        [p replaceCurrentItemWithPlayerItem:nil];
+    }
+}
+
+@end
+
+int32_t nav_available(void) {
+    return 1;
+}
+
+int64_t nav_poster_create(
+    const char *urlUtf8,
+    int32_t maxWidth,
+    int32_t *outW,
+    int32_t *outH,
+    int32_t *outPictureW,
+    int32_t *outPictureH,
+    int64_t *outDurationMs,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    @autoreleasepool {
+        NSURL *url = nav_url_from_utf8(urlUtf8);
+        if (!url) {
+            nav_write_err(nil, "Invalid video URL", errBuf, errBufLen);
+            return 0;
+        }
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+        NSError *loadErr = nil;
+        double timeout = [url isFileURL] ? 10.0 : 25.0;
+        if (!nav_wait_asset_keys(asset, @[@"duration", @"tracks"], timeout, &loadErr)) {
+            nav_write_err(loadErr, "Timed out loading video metadata", errBuf, errBufLen);
+            return 0;
+        }
+        int32_t dispW = 0;
+        int32_t dispH = 0;
+        int32_t turn = 0;
+        nav_display_dimensions(asset, &dispW, &dispH, &turn);
+        if (dispW <= 0 || dispH <= 0) {
+            nav_write_err(nil, "No video track found", errBuf, errBufLen);
+            return 0;
+        }
+        CMTime dur = asset.duration;
+        int64_t durMs = CMTIME_IS_NUMERIC(dur) ? (int64_t)llround(CMTimeGetSeconds(dur) * 1000.0) : 0;
+        if (durMs < 0) durMs = 0;
+
+        AVAssetImageGenerator *gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
+        gen.appliesPreferredTrackTransform = YES;
+        gen.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1.0, 600);
+        gen.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(2.0, 600);
+        if (maxWidth > 0 && dispW > maxWidth) {
+            int32_t targetH = (int32_t)llround((double)dispH * ((double)maxWidth / (double)dispW));
+            if (targetH < 1) targetH = 1;
+            gen.maximumSize = CGSizeMake((CGFloat)maxWidth, (CGFloat)targetH);
+        }
+        NSError *imgErr = nil;
+        CGImageRef cgImg = [gen copyCGImageAtTime:kCMTimeZero actualTime:NULL error:&imgErr];
+        if (!cgImg) {
+            nav_write_err(imgErr, "Could not decode first frame", errBuf, errBufLen);
+            return 0;
+        }
+        int32_t picW = (int32_t)CGImageGetWidth(cgImg);
+        int32_t picH = (int32_t)CGImageGetHeight(cgImg);
+        int32_t byteSize = 0;
+        // AVAssetImageGenerator already applied preferredTransform (rotationDegrees = 0)
+        uint8_t *bytes = nav_render_cgimage_bgra(cgImg, picW, picH, 0, &byteSize);
+        CGImageRelease(cgImg);
+        if (!bytes || byteSize <= 0) {
+            if (bytes) free(bytes);
+            nav_write_err(nil, "Could not convert poster frame to BGRA", errBuf, errBufLen);
+            return 0;
+        }
+        NavPosterBuffer *poster = (NavPosterBuffer *)calloc(1, sizeof(NavPosterBuffer));
+        if (!poster) {
+            free(bytes);
+            return 0;
+        }
+        poster->bytes = bytes;
+        poster->byteSize = byteSize;
+        if (outW) *outW = dispW;
+        if (outH) *outH = dispH;
+        if (outPictureW) *outPictureW = picW;
+        if (outPictureH) *outPictureH = picH;
+        if (outDurationMs) *outDurationMs = durMs;
+        return (int64_t)(intptr_t)poster;
+    }
+}
+
+int32_t nav_poster_copy_and_free(int64_t posterHandle, uint8_t *dstBgra, int32_t dstCap) {
+    if (posterHandle == 0) return -1;
+    NavPosterBuffer *poster = (NavPosterBuffer *)(intptr_t)posterHandle;
+    int32_t size = poster->byteSize;
+    if (dstBgra && poster->bytes && size > 0 && dstCap >= size) {
+        memcpy(dstBgra, poster->bytes, (size_t)size);
+    }
+    if (poster->bytes) free(poster->bytes);
+    free(poster);
+    return size;
+}
+
+int64_t nav_open(
+    const char *urlUtf8,
+    int32_t maxWidth,
+    int32_t *outDisplayW,
+    int32_t *outDisplayH,
+    int64_t *outDurationMs,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    @autoreleasepool {
+        NSURL *url = nav_url_from_utf8(urlUtf8);
+        if (!url) {
+            nav_write_err(nil, "Invalid video URL", errBuf, errBufLen);
+            return 0;
+        }
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+        NSError *loadErr = nil;
+        double timeout = [url isFileURL] ? 10.0 : 25.0;
+        if (!nav_wait_asset_keys(asset, @[@"playable", @"duration", @"tracks"], timeout, &loadErr)) {
+            nav_write_err(loadErr, "Timed out opening video asset", errBuf, errBufLen);
+            return 0;
+        }
+        int32_t dispW = 0;
+        int32_t dispH = 0;
+        int32_t turn = 0;
+        nav_display_dimensions(asset, &dispW, &dispH, &turn);
+        if (dispW <= 0 || dispH <= 0) {
+            nav_write_err(nil, "Video has no readable video track", errBuf, errBufLen);
+            return 0;
+        }
+
+        NSDictionary *pbAttrs = @{
+            (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+        };
+        AVPlayerItemVideoOutput *vo = [[AVPlayerItemVideoOutput alloc] initWithPixelBufferAttributes:pbAttrs];
+        vo.suppressesPlayerRendering = YES;
+
+        AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
+        [item addOutput:vo];
+
+        NavPlayerObj *obj = [[NavPlayerObj alloc] init];
+        obj.lock = [[NSLock alloc] init];
+        obj.item = item;
+        obj.videoOutput = vo;
+        obj.displayW = dispW;
+        obj.displayH = dispH;
+        obj.turnDegrees = turn;
+        obj.targetMaxW = maxWidth > 0 ? maxWidth : dispW;
+        obj.targetMaxH = 0;
+        obj.readySem = dispatch_semaphore_create(0);
+
+        [item addObserver:obj forKeyPath:@"status" options:NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew context:kNavStatusContext];
+        obj.statusObserved = YES;
+
+        AVPlayer *player = [AVPlayer playerWithPlayerItem:item];
+        obj.player = player;
+
+        __weak NavPlayerObj *weakObj = obj;
+        obj.endObserver = [[NSNotificationCenter defaultCenter]
+            addObserverForName:AVPlayerItemDidPlayToEndTimeNotification
+                        object:item
+                         queue:nil
+                    usingBlock:^(__unused NSNotification *note) {
+            NavPlayerObj *strong = weakObj;
+            if (!strong) return;
+            [strong.lock lock];
+            strong.ended = YES;
+            strong.desiredPlaying = NO;
+            [strong.lock unlock];
+        }];
+
+        if (item.status == AVPlayerItemStatusUnknown) {
+            dispatch_time_t deadline = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC));
+            dispatch_semaphore_wait(obj.readySem, deadline);
+        }
+        if (item.status != AVPlayerItemStatusReadyToPlay) {
+            nav_write_err(item.error, "AVPlayerItem did not become ready", errBuf, errBufLen);
+            [obj cleanup];
+            return 0;
+        }
+
+        CMTime dur = item.duration;
+        if (!CMTIME_IS_NUMERIC(dur)) dur = asset.duration;
+        int64_t durMs = CMTIME_IS_NUMERIC(dur) ? (int64_t)llround(CMTimeGetSeconds(dur) * 1000.0) : 0;
+        if (durMs < 0) durMs = 0;
+        obj.durationMs = durMs;
+
+        CGSize pres = item.presentationSize;
+        if (pres.width > 0 && pres.height > 0 && (dispW <= 0 || dispH <= 0)) {
+            obj.displayW = (int32_t)llround(pres.width);
+            obj.displayH = (int32_t)llround(pres.height);
+        }
+
+        if (outDisplayW) *outDisplayW = obj.displayW;
+        if (outDisplayH) *outDisplayH = obj.displayH;
+        if (outDurationMs) *outDurationMs = obj.durationMs;
+        return nav_register_player(obj);
+    }
+}
+
+void nav_play(int64_t handle) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return;
+        [obj.lock lock];
+        if (obj.released || !obj.player) {
+            [obj.lock unlock];
+            return;
+        }
+        BOOL wasEnded = obj.ended;
+        obj.ended = NO;
+        obj.desiredPlaying = YES;
+        AVPlayer *p = obj.player;
+        [obj.lock unlock];
+
+        if (wasEnded) {
+            [p seekToTime:kCMTimeZero toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+        }
+        [p play];
+    }
+}
+
+void nav_pause(int64_t handle) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return;
+        [obj.lock lock];
+        obj.desiredPlaying = NO;
+        AVPlayer *p = obj.released ? nil : obj.player;
+        [obj.lock unlock];
+        if (p) [p pause];
+    }
+}
+
+void nav_seek(int64_t handle, int64_t positionMs) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return;
+        [obj.lock lock];
+        if (obj.released || !obj.player) {
+            [obj.lock unlock];
+            return;
+        }
+        int64_t dur = obj.durationMs;
+        int64_t clamped = positionMs < 0 ? 0 : (dur > 0 && positionMs > dur ? dur : positionMs);
+        if (dur > 0 && clamped < dur) {
+            obj.ended = NO;
+        }
+        AVPlayer *p = obj.player;
+        [obj.lock unlock];
+
+        CMTime target = CMTimeMakeWithSeconds((double)clamped / 1000.0, 600);
+        CMTime tol = CMTimeMakeWithSeconds(0.05, 600);
+        [p seekToTime:target toleranceBefore:tol toleranceAfter:tol];
+    }
+}
+
+void nav_set_volume(int64_t handle, float volume) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return;
+        [obj.lock lock];
+        AVPlayer *p = obj.released ? nil : obj.player;
+        [obj.lock unlock];
+        if (p) {
+            float v = volume < 0.0f ? 0.0f : (volume > 1.0f ? 1.0f : volume);
+            p.volume = v;
+        }
+    }
+}
+
+void nav_set_muted(int64_t handle, int32_t muted) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return;
+        [obj.lock lock];
+        AVPlayer *p = obj.released ? nil : obj.player;
+        [obj.lock unlock];
+        if (p) {
+            p.muted = (muted != 0);
+        }
+    }
+}
+
+void nav_set_target_size(int64_t handle, int32_t maxWidth, int32_t maxHeight) {
+    NavPlayerObj *obj = nav_borrow(handle);
+    if (!obj) return;
+    [obj.lock lock];
+    if (!obj.released) {
+        obj.targetMaxW = maxWidth;
+        obj.targetMaxH = maxHeight;
+    }
+    [obj.lock unlock];
+}
+
+int32_t nav_get_state(
+    int64_t handle,
+    int64_t *outPositionMs,
+    int64_t *outDurationMs,
+    int32_t *outIsPlaying,
+    int32_t *outEnded
+) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return -1;
+        [obj.lock lock];
+        if (obj.released || !obj.player || !obj.item) {
+            [obj.lock unlock];
+            return -1;
+        }
+        AVPlayer *p = obj.player;
+        AVPlayerItem *it = obj.item;
+        BOOL isEnded = obj.ended;
+        BOOL playing = !isEnded && (obj.desiredPlaying || p.rate > 0.0f);
+        int64_t dur = obj.durationMs;
+        [obj.lock unlock];
+
+        CMTime cur = it.currentTime;
+        int64_t posMs = CMTIME_IS_NUMERIC(cur) ? (int64_t)llround(CMTimeGetSeconds(cur) * 1000.0) : 0;
+        if (posMs < 0) posMs = 0;
+        if (dur > 0 && posMs > dur) posMs = dur;
+
+        if (outPositionMs) *outPositionMs = isEnded && dur > 0 ? dur : posMs;
+        if (outDurationMs) *outDurationMs = dur;
+        if (outIsPlaying) *outIsPlaying = playing ? 1 : 0;
+        if (outEnded) *outEnded = isEnded ? 1 : 0;
+        return 0;
+    }
+}
+
+static void nav_compute_target_size(
+    int32_t dispW,
+    int32_t dispH,
+    int32_t reqW,
+    int32_t reqH,
+    int32_t *outDstW,
+    int32_t *outDstH
+) {
+    if (dispW <= 0 || dispH <= 0) {
+        *outDstW = 0;
+        *outDstH = 0;
+        return;
+    }
+    int32_t maxW = dispW > 1920 ? 1920 : dispW;
+    int32_t wLimit = (reqW > 0 && reqW < maxW) ? reqW : maxW;
+    if (reqH > 0) {
+        int32_t wFromH = (int32_t)llround((double)reqH * (double)dispW / (double)dispH);
+        if (wFromH < wLimit) wLimit = wFromH;
+    }
+    if (wLimit < 1) wLimit = 1;
+    int32_t dstH = (int32_t)llround((double)wLimit * (double)dispH / (double)dispW);
+    if (dstH < 1) dstH = 1;
+    *outDstW = wLimit;
+    *outDstH = dstH;
+}
+
+int32_t nav_copy_frame(
+    int64_t handle,
+    int32_t forceCopy,
+    uint8_t *outBgra,
+    int32_t outCap,
+    int32_t *outW,
+    int32_t *outH
+) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_borrow(handle);
+        if (!obj) return -1;
+        [obj.lock lock];
+        if (obj.released || !obj.videoOutput || !obj.item) {
+            [obj.lock unlock];
+            return -1;
+        }
+        AVPlayerItemVideoOutput *vo = obj.videoOutput;
+        int32_t dispW = obj.displayW;
+        int32_t dispH = obj.displayH;
+        int32_t turn = obj.turnDegrees;
+        int32_t reqW = obj.targetMaxW;
+        int32_t reqH = obj.targetMaxH;
+        [obj.lock unlock];
+
+        CMTime itemTime = [vo itemTimeForHostTime:CACurrentMediaTime()];
+        BOOL hasNew = CMTIME_IS_NUMERIC(itemTime) && [vo hasNewPixelBufferForItemTime:itemTime];
+        if (!hasNew && !forceCopy) {
+            return 0;
+        }
+        if (!CMTIME_IS_NUMERIC(itemTime)) {
+            itemTime = obj.item.currentTime;
+        }
+        CVPixelBufferRef pb = [vo copyPixelBufferForItemTime:itemTime itemTimeForDisplay:NULL];
+        if (!pb && forceCopy) {
+            pb = [vo copyPixelBufferForItemTime:obj.item.currentTime itemTimeForDisplay:NULL];
+        }
+        if (!pb) return 0;
+
+        int32_t dstW = 0;
+        int32_t dstH = 0;
+        nav_compute_target_size(dispW, dispH, reqW, reqH, &dstW, &dstH);
+        if (dstW <= 0 || dstH <= 0) {
+            CVPixelBufferRelease(pb);
+            return -1;
+        }
+        int32_t needed = dstW * dstH * 4;
+        if (outW) *outW = dstW;
+        if (outH) *outH = dstH;
+        if (!outBgra || outCap < needed) {
+            CVPixelBufferRelease(pb);
+            return -2;
+        }
+
+        CVPixelBufferLockBaseAddress(pb, kCVPixelBufferLock_ReadOnly);
+        size_t rawW = CVPixelBufferGetWidth(pb);
+        size_t rawH = CVPixelBufferGetHeight(pb);
+        size_t rowBytes = CVPixelBufferGetBytesPerRow(pb);
+        void *base = CVPixelBufferGetBaseAddress(pb);
+        BOOL ok = NO;
+        if (base && rawW > 0 && rawH > 0) {
+            CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, base, rowBytes * rawH, NULL);
+            if (provider) {
+                CGColorSpaceRef cs = nav_srgb_colorspace();
+                CGImageRef cgImg = CGImageCreate(
+                    rawW,
+                    rawH,
+                    8,
+                    32,
+                    rowBytes,
+                    cs,
+                    (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst),
+                    provider,
+                    NULL,
+                    false,
+                    kCGRenderingIntentDefault
+                );
+                if (cgImg) {
+                    CGContextRef ctx = CGBitmapContextCreate(
+                        outBgra,
+                        (size_t)dstW,
+                        (size_t)dstH,
+                        8,
+                        (size_t)dstW * 4,
+                        cs,
+                        (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst)
+                    );
+                    if (ctx) {
+                        CGContextSetInterpolationQuality(ctx, kCGInterpolationMedium);
+                        if (turn == 0) {
+                            CGContextDrawImage(ctx, CGRectMake(0.0, 0.0, (CGFloat)dstW, (CGFloat)dstH), cgImg);
+                        } else {
+                            CGContextTranslateCTM(ctx, (CGFloat)dstW * 0.5, (CGFloat)dstH * 0.5);
+                            CGContextRotateCTM(ctx, -(CGFloat)turn * (M_PI / 180.0));
+                            CGFloat sx = (turn == 90 || turn == 270)
+                                ? ((CGFloat)dstH / (CGFloat)rawW)
+                                : ((CGFloat)dstW / (CGFloat)rawW);
+                            CGFloat sy = (turn == 90 || turn == 270)
+                                ? ((CGFloat)dstW / (CGFloat)rawH)
+                                : ((CGFloat)dstH / (CGFloat)rawH);
+                            CGContextScaleCTM(ctx, sx, sy);
+                            CGContextDrawImage(
+                                ctx,
+                                CGRectMake(-(CGFloat)rawW * 0.5, -(CGFloat)rawH * 0.5, (CGFloat)rawW, (CGFloat)rawH),
+                                cgImg
+                            );
+                        }
+                        CGContextRelease(ctx);
+                        ok = YES;
+                    }
+                    CGImageRelease(cgImg);
+                }
+                CGDataProviderRelease(provider);
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(pb, kCVPixelBufferLock_ReadOnly);
+        CVPixelBufferRelease(pb);
+        return ok ? 1 : -1;
+    }
+}
+
+void nav_release(int64_t handle) {
+    @autoreleasepool {
+        NavPlayerObj *obj = nav_unregister_player(handle);
+        if (obj) [obj cleanup];
+    }
+}
+
+#pragma clang diagnostic pop

@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
+import com.melanoxy.noteelus.data.services.MacAvVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.DesktopDriveAuth
@@ -87,7 +88,12 @@ actual fun platformModule() = module {
     single<SoundPlayer> { JavaSoundPlayer() }
     single<VideoPlayer> {
         val koinScope = this
-        SealedVideoPlayer(JavaFxVideoPlayer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
+        val inner: VideoPlayer = if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
+            MacAvVideoPlayer()
+        } else {
+            JavaFxVideoPlayer()
+        }
+        SealedVideoPlayer(inner) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
     // In the database's folder, out of the attachments' one, which the self-test and a test that

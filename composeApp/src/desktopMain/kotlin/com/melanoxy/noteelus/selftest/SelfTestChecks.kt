@@ -27,6 +27,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.SystemTrust
+import com.melanoxy.noteelus.data.services.MacAvVideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
@@ -770,6 +771,9 @@ private suspend fun SelfTestApp.sound(): String {
 // its first picture without sound, then let go, never shown: JavaFX, its natives and the system's
 // decoders all in the shrunk app
 private suspend fun SelfTestApp.video(): String {
+    if (PlatformUtil.current == Platform.MacOS) {
+        check(MacAvVideoPlayer.isAvailable) { "AVFoundation video player did not load on macOS" }
+    }
     val file = File(folder, "video.mp4").apply { writeBytes(resourceBytes("video.mp4")) }
     val player = koin.get<VideoPlayer>()
     check(player.playsItself(file.name)) { "the player does not play an .mp4" }
@@ -782,7 +786,8 @@ private suspend fun SelfTestApp.video(): String {
     val video = player.load(file.path)
     try {
         check(!video.isPlaying) { "the video plays by itself" }
-        return "${poster.width} by ${poster.height}, ${poster.durationMillis} ms, its first picture blue, never shown"
+        val backend = if (PlatformUtil.current == Platform.MacOS) "AVFoundation" else "JavaFX"
+        return "$backend: ${poster.width} by ${poster.height}, ${poster.durationMillis} ms, its first picture blue, never shown"
     } finally {
         video.release()
         // Its file is in the folder the self-test removes at its end
