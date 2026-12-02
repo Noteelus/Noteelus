@@ -2,6 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.92] - 2026-12-02
+
+Reliable LAN attachment & folder tree sync, unobstructed remote cursors, and blue LAN status indicator.
+
+### New & Improved
+- **Unobstructed LAN remote cursors**: Removed the large peer-name pill above remote cursors while keeping each collaborator's crisp colored caret, top dot, and selection highlight so colleagues' text stays readable while editing together.
+- **Blue LAN status indicator**: Switched the Space LAN connected/peer-detected diode from green to blue across the Space header, Space bar pill, and peer badge.
+
+### Fixed
+- **LAN attachment & media transfers**: Raised transfer limits (up to 150 MiB attachments, 256 KiB chunks), moved file sending off the event loop with bounded concurrency, added resilient multi-peer fallback, explicit unavailable responses, 20 s timeouts, reconnect auto-retry, and automatic UI refresh in Pretty View and Note Details once incoming LAN files arrive.
+- **LAN folder, container & deletion sync**: Added monotonic per-room logical clocks, folder move and note/container ordering sync, local mutation and resurrection guards, departure tombstones, and clean local data removal when leaving a LAN space.
+
 ## [1.0.91] - 2026-12-02
 
 Durable background Google Drive sync on Android, hardened Desktop exit sync, and encrypted container sync fixes.
