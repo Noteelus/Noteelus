@@ -2,6 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.91] - 2026-12-02
+
+Durable background Google Drive sync on Android, hardened Desktop exit sync, and encrypted container sync fixes.
+
+### New & Improved
+- **Durable background Drive sync on Android (WorkManager)**: Added an Android WorkManager `CoroutineWorker` (`DriveSyncWorker`) that survives backgrounding, Recents swipes, process termination, and offline gaps to finish syncing notes and attachments across primary and secondary accounts.
+- **Hardened Desktop exit sync**: Increased interactive window close / `Cmd+Q` Drive sync timeout from 5 s to 60 s (with immediate cancellation via *Quit without waiting* / `Esc`), retried failed file passes when online, protected exit against unexpected flush errors, and refreshed shared-out manifests on flush.
+
+### Fixed
+- **Encrypted container & Drive sync**: Triggered Drive sync automatically when moving or copying sealed notes and folders inside or between encrypted containers, and prevented the conflict dialog from disappearing during encrypted container merges.
+- **Safe URI & mailto handling**: Handled missing email clients or browsers gracefully when opening external links or feedback emails on Android and Desktop.
+
 ## [1.0.90] - 2026-12-02
 
 Progressive HTTP Range video streaming for plain and encrypted Drive attachments, plus Android mobile video playback fixes.
