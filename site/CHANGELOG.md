@@ -4,13 +4,15 @@ All notable releases of Noteelus are documented here.
 
 ## [1.0.92] - 2026-12-02
 
-Reliable LAN attachment & folder tree sync, unobstructed remote cursors, and blue LAN status indicator.
+Zero-copy streaming for large encrypted videos, expanded diagnostic error logging, reliable LAN attachment & folder tree sync, unobstructed remote cursors, and blue LAN status indicator.
 
 ### New & Improved
 - **Unobstructed LAN remote cursors**: Removed the large peer-name pill above remote cursors while keeping each collaborator's crisp colored caret, top dot, and selection highlight so colleagues' text stays readable while editing together.
 - **Blue LAN status indicator**: Switched the Space LAN connected/peer-detected diode from green to blue across the Space header, Space bar pill, and peer badge.
+- **Expanded diagnostic error logging**: Settings → About → Crash log now captures privacy-safe operational errors across video decoding/streaming, encrypted vault file opening, Google Drive transfers, and attachment imports in addition to fatal crashes.
 
 ### Fixed
+- **Large encrypted videos & streaming attachments**: Streamed encrypted videos chunk-by-chunk on Desktop without decrypting whole 900+ MB copies into `open/`, reused saved `.nposter` thumbnails for local videos, prevented retry attempts from closing the local HTTP Range server prematurely, added loading feedback, and streamed large file imports/drops/pastes (`>= 16 MiB`) instead of buffering them in RAM.
 - **LAN attachment & media transfers**: Raised transfer limits (up to 150 MiB attachments, 256 KiB chunks), moved file sending off the event loop with bounded concurrency, added resilient multi-peer fallback, explicit unavailable responses, 20 s timeouts, reconnect auto-retry, and automatic UI refresh in Pretty View and Note Details once incoming LAN files arrive.
 - **LAN folder, container & deletion sync**: Added monotonic per-room logical clocks, folder move and note/container ordering sync, local mutation and resurrection guards, departure tombstones, and clean local data removal when leaving a LAN space.
 

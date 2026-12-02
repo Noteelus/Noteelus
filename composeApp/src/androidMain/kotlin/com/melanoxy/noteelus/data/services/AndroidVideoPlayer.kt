@@ -84,6 +84,12 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
             player.prepare()
             isTurned = readRotationTurned(path)
         } catch (e: Throwable) {
+            AppDiagnostics.recordError(
+                tag = "android-video",
+                event = "load_failed",
+                details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealedStream=${dataSource != null}",
+                throwable = e,
+            )
             runCatching { player.release() }
             runCatching { dataSource?.close() }
             throw e
@@ -99,6 +105,12 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
             player.setDataSource(dataSource)
             player.prepare()
         } catch (e: Throwable) {
+            AppDiagnostics.recordError(
+                tag = "android-video",
+                event = "stream_load_failed",
+                details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${runCatching { source.size }.getOrNull()}",
+                throwable = e,
+            )
             runCatching { player.release() }
             runCatching { dataSource.close() }
             throw e

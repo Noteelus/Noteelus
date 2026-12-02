@@ -92,7 +92,13 @@ internal class LocalVideoStreamServer(
             }
         } catch (_: IOException) {
             // Client disconnected or stream was cancelled on close
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "stream-http",
+                event = "range_handler_error",
+                details = "ext=${AppDiagnostics.safeExtensionOf(safeName)} size=${runCatching { source.size }.getOrNull()}",
+                throwable = e,
+            )
             runCatching { exchange.sendResponseHeaders(500, -1) }
         } finally {
             runCatching { exchange.close() }

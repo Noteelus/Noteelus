@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -753,6 +754,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) { // a file too big for memory is one more failed read
+                            AppDiagnostics.recordError(
+                                tag = "attach",
+                                event = "pick_failed",
+                                details = "ext=${AppDiagnostics.safeExtensionOf(it.name)} size=${runCatching { it.getSize() }.getOrNull()}",
+                                throwable = e,
+                            )
                             isAFileMissing = true
                         }
 
@@ -955,6 +962,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
+                    AppDiagnostics.recordError(
+                        tag = "attach",
+                        event = "drop_or_paste_failed",
+                        details = "stage=read ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                        throwable = e,
+                    )
                     null
                 }
             }
@@ -978,6 +991,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppDiagnostics.recordError(
+                    tag = "attach",
+                    event = "drop_or_paste_failed",
+                    details = "stage=store count=${files.size}",
+                    throwable = e,
+                )
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
                 return@launch
             }

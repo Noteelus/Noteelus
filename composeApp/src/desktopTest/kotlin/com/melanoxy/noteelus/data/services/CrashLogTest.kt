@@ -6,7 +6,9 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class CrashLogTest {
@@ -21,6 +23,7 @@ class CrashLogTest {
 
     @AfterTest
     fun restoreHome() {
+        AppDiagnostics.reset()
         System.setProperty("user.home", realHome)
         home.deleteRecursively()
     }
@@ -53,5 +56,42 @@ class CrashLogTest {
 
         manager.clearCrashLog()
         assertNull(manager.readCrashLog())
+    }
+
+    @Test
+    fun appDiagnosticsRecordsTimestampedErrorWithSanitizedExtension() = runTest {
+        val manager = InMemoryFileStorageManager()
+        AppDiagnostics.install(manager) { false }
+
+        AppDiagnostics.recordError(
+            tag = "video",
+            event = "stream_open_failed",
+            details = "ext=${AppDiagnostics.safeExtensionOf("/tmp/secret-folder/MyMovie.MP4")} size=977",
+            throwable = IllegalStateException("The streaming video did not open"),
+        )
+
+        val log = manager.readCrashLog()!!
+        assertContains(log, "[video] stream_open_failed (ext=mp4 size=977)")
+        assertContains(log, "IllegalStateException: The streaming video did not open")
+        assertFalse(log.contains("secret-folder"))
+        assertFalse(log.contains("MyMovie"))
+    }
+
+    @Test
+    fun appDiagnosticsStripsExceptionMessagesWhenEncryptedContainerIsOpen() = runTest {
+        val manager = InMemoryFileStorageManager()
+        AppDiagnostics.install(manager) { true }
+
+        AppDiagnostics.recordError(
+            tag = "vault",
+            event = "opened_copy_exception",
+            details = "ext=${AppDiagnostics.safeExtensionOf("noext")}",
+            throwable = IllegalStateException("TopSecretNoteTitle"),
+        )
+
+        val log = manager.readCrashLog()!!
+        assertContains(log, "[vault] opened_copy_exception (ext=none)")
+        assertContains(log, "java.lang.IllegalStateException")
+        assertFalse(log.contains("TopSecretNoteTitle"))
     }
 }

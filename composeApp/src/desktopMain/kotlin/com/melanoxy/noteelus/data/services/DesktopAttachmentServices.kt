@@ -17,14 +17,26 @@ class DesktopFileOpener : FileOpener {
 
     override suspend fun open(path: String) = withContext(Dispatchers.IO) {
         val file = File(path)
-        check(file.exists()) { "File does not exist: $path" }
+        check(file.exists()) { "File does not exist" }
+        val isMac = System.getProperty("os.name").orEmpty().contains("mac", ignoreCase = true)
         try {
             check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) { "Nothing opens files here" }
             Desktop.getDesktop().open(file)
         } catch (primary: Exception) {
-            if (System.getProperty("os.name").orEmpty().contains("mac", ignoreCase = true)) {
+            AppDiagnostics.recordError(
+                tag = "opener",
+                event = "desktop_open_failed",
+                details = "ext=${AppDiagnostics.safeExtensionOf(path)} size=${file.length()} macFallback=$isMac",
+                throwable = primary,
+            )
+            if (isMac) {
                 val exit = ProcessBuilder("/usr/bin/open", file.absolutePath).start().waitFor()
                 if (exit == 0) return@withContext
+                AppDiagnostics.recordError(
+                    tag = "opener",
+                    event = "mac_open_fallback_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(path)} exitCode=$exit",
+                )
             }
             throw primary
         }

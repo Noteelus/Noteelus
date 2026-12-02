@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.Sound
@@ -84,6 +85,12 @@ internal class AttachmentActions(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            AppDiagnostics.recordError(
+                tag = "video",
+                event = "poster_failed",
+                details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${vault()?.isSealedPath(file.path) == true} maxWidth=$width",
+                throwable = e,
+            )
             // A video the device cannot read still shows, at the proportions of most videos, and
             // so it does when the player's native code does not load, an Error on the JVM
             null
@@ -210,6 +217,11 @@ internal class AttachmentActions(
                 return@launch
             }
             if (source == null) {
+                AppDiagnostics.recordError(
+                    tag = "video",
+                    event = "stream_open_null",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${sealedContainerUuid != null}",
+                )
                 playbackFlow.value = null
                 onStreamFallback?.invoke(file)
                 return@launch
@@ -219,7 +231,13 @@ internal class AttachmentActions(
             } catch (e: CancellationException) {
                 runCatching { source.close() }
                 throw e
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "video",
+                    event = "stream_load_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${sealedContainerUuid != null}",
+                    throwable = e,
+                )
                 runCatching { source.close() }
                 if (mine == request) {
                     playbackFlow.value = null
@@ -289,6 +307,12 @@ internal class AttachmentActions(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "media",
+                    event = "load_failed_fallback_outside",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} isSound=$isSound sealed=${vault()?.isSealedPath(file.path) == true}",
+                    throwable = e,
+                )
                 // A sound or a video the app cannot read may still play in the system's player,
                 // unless the note was left or another file tapped while it tried. A player whose
                 // native code does not load, as JavaFX's might on a computer it was never tried
@@ -365,7 +389,14 @@ internal class AttachmentActions(
         } catch (e: Exception) {
             false
         }
-        if (!exists) say(Res.string.snackbar_attachment_missing)
+        if (!exists) {
+            AppDiagnostics.recordError(
+                tag = "media",
+                event = "file_missing",
+                details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealed=${vault()?.isSealedPath(path) == true}",
+            )
+            say(Res.string.snackbar_attachment_missing)
+        }
         return exists
     }
 
@@ -375,6 +406,12 @@ internal class AttachmentActions(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppDiagnostics.recordError(
+                tag = "opener",
+                event = "open_outside_failed",
+                details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealed=${vault()?.isSealedPath(path) == true}",
+                throwable = e,
+            )
             say(Res.string.snackbar_attachment_open_failed)
         }
     }

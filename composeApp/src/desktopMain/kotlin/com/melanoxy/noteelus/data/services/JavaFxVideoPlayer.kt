@@ -116,6 +116,12 @@ class JavaFxVideoPlayer : VideoPlayer {
                     withTimeoutOrNull(STREAM_OPEN_TIMEOUT_MILLIS) { video.ready.await() }
                         ?: error("The streaming video did not open")
                 } catch (e: Exception) {
+                    AppDiagnostics.recordError(
+                        tag = "javafx",
+                        event = "stream_open_attempt_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${source.size} mediaType=${(e as? MediaException)?.type}",
+                        throwable = e,
+                    )
                     withContext(NonCancellable) { video.letGo() }
                     throw e
                 }
@@ -124,6 +130,14 @@ class JavaFxVideoPlayer : VideoPlayer {
             loaded.attachOnRelease { activeServer.close() }
             loaded
         } catch (t: Throwable) {
+            if (t !is kotlinx.coroutines.CancellationException) {
+                AppDiagnostics.recordError(
+                    tag = "javafx",
+                    event = "stream_open_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${source.size} mediaType=${(t as? MediaException)?.type}",
+                    throwable = t,
+                )
+            }
             if (server != null) runCatching { server.close() } else runCatching { source.close() }
             throw t
         }
@@ -140,6 +154,16 @@ class JavaFxVideoPlayer : VideoPlayer {
             video.fitTo(maxWidth)
             val picture = video.firstPicture()
             VideoPoster(picture, video.width, video.height, video.durationMillis)
+        } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) {
+                AppDiagnostics.recordError(
+                    tag = "javafx",
+                    event = "stream_poster_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${source.size}",
+                    throwable = e,
+                )
+            }
+            throw e
         } finally {
             withContext(NonCancellable) { video.letGo() }
         }
@@ -159,6 +183,14 @@ class JavaFxVideoPlayer : VideoPlayer {
             // system's player instead
             withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { video.ready.await() } ?: error("The video did not open")
         } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) {
+                AppDiagnostics.recordError(
+                    tag = "javafx",
+                    event = "file_open_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} size=${file.length()} mediaType=${(e as? MediaException)?.type}",
+                    throwable = e,
+                )
+            }
             // Let go before the next try, or before the caller does anything with the file
             withContext(NonCancellable) { video.letGo() }
             throw e

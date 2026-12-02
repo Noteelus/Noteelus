@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.CrashNet
 import com.melanoxy.noteelus.data.services.FileKitPicker
 import com.melanoxy.noteelus.data.services.FileKitSaver
@@ -125,7 +126,10 @@ val viewModelModule = module {
 val repositoryModule = module {
     single {
         val koinScope = this
-        CrashNet(get(), keepsNoMessage = { koinScope.getOrNullIfOpen<ContainerVault>()?.isAnyOpen == true }) { get<NoteRepository>().noteEditorSession }
+        val storage: FileStorageManager = get()
+        val keepsNoMessage: () -> Boolean = { koinScope.getOrNullIfOpen<ContainerVault>()?.isAnyOpen == true }
+        AppDiagnostics.install(storage, keepsNoMessage)
+        CrashNet(storage, keepsNoMessage = keepsNoMessage) { get<NoteRepository>().noteEditorSession }
     }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }

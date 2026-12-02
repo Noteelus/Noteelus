@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_KEY
 import com.melanoxy.noteelus.data.local.domain.model.isAttachmentOnlineOnly
 import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.data.services.evictLocalFiles
@@ -305,7 +306,13 @@ internal class DriveAttachments(
                 }
             }
             // A download cut short is never taken for the file: the next pass tries again
-            if (file.size != null && sink.written() != file.size) {
+            val written = if (file.size != null) sink.written() else null
+            if (file.size != null && written != file.size) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "download_sealed_size_mismatch",
+                    details = "expected=${file.size} actual=$written",
+                )
                 sink.discard()
                 false
             } else {
@@ -318,14 +325,21 @@ internal class DriveAttachments(
         } catch (failed: Exception) {
             sink.discard()
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "download_sealed_failed",
+                details = "size=${file.size}",
+                throwable = failed,
+            )
             false
         }
     }
 
     private suspend fun uploadSealed(files: SealedFiles, containerUuid: String, uuid: String, folderId: String): DriveFile? {
+        var size: Long? = null
         return try {
             val path = files.sealedFileOf(containerUuid, uuid)
-            val size = files.size(path) ?: return null
+            size = files.size(path) ?: return null
             drive.uploadFile(
                 "$uuid$SEALED_FILE_EXTENSION", folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_FILE, DRIVE_STORED_NAME to uuid),
@@ -335,6 +349,12 @@ internal class DriveAttachments(
             throw cancelled
         } catch (failed: Exception) {
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "upload_sealed_failed",
+                details = "size=$size",
+                throwable = failed,
+            )
             null
         }
     }
@@ -628,7 +648,13 @@ internal class DriveAttachments(
                     localMediaVersionFlow.update { it + 1 }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "fetch_temp_plain_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${plainFile.size}",
+                        throwable = e,
+                    )
                     tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
                 }
             } else {
@@ -642,6 +668,11 @@ internal class DriveAttachments(
                         tempTransfersFlow.update { it - name }
                         localMediaVersionFlow.update { it + 1 }
                     } else {
+                        AppDiagnostics.recordError(
+                            tag = "drive",
+                            event = "fetch_temp_sealed_failed",
+                            details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${driveFile.size}",
+                        )
                         tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
                     }
                 } else {
@@ -886,6 +917,11 @@ internal class DriveAttachments(
             updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
             val raw = DriveRangeSource(drive, remote.id, sealedSize)
             val reader = vault.openSealedFileReader(sealedContainerUuid, storedName, raw) ?: run {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_reader_null",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(storedName)} sealedSize=$sealedSize",
+                )
                 runCatching { raw.close() }
                 return null
             }
