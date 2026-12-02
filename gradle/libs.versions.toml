@@ -27,12 +27,14 @@ ktor = "3.6.1" # https://ktor.io/docs/client-engines.html
 play-services-auth = "22.0.0" # Google Identity Services, the Drive sign-in on Android: https://developer.android.com/identity/authorization
 androidx-biometric = "1.1.0" # the lock's fingerprint or phone code: the newest stable release
 androidx-fragment = "1.8.9" # what BiometricPrompt needs from the activity; biometric alone brings 1.2.5
+androidx-work = "2.12.0" # background Drive sync that survives app swipe/process death on Android
 
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidx-biometric" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "androidx-fragment" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 androidx-lifecycle-viewmodel = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }

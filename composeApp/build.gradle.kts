@@ -146,6 +146,8 @@ kotlin {
             // the lock's system prompt
             implementation(libs.androidx.biometric)
             implementation(libs.androidx.fragment)
+            // background Drive sync surviving app swipe/process death
+            implementation(libs.androidx.work.runtime.ktx)
         }
 
         desktopMain.dependencies {

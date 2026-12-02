@@ -27,8 +27,10 @@ import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.MediaVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.data.drive.DriveBackgroundSync
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
+import com.melanoxy.noteelus.data.drive.AndroidDriveBackgroundSync
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import com.melanoxy.noteelus.ui.components.fileDrop.AndroidClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
@@ -76,6 +78,7 @@ actual fun platformModule(
     }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
+    single<DriveBackgroundSync> { AndroidDriveBackgroundSync(androidContext()) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
     single<SystemUnlock> { AndroidSystemUnlock(androidContext()) }
     single { VaultBiometricKeyStore(AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_vault_bio", alias = "noteelus-vault-bio")) }
