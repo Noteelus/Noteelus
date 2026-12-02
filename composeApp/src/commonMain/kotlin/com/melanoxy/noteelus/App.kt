@@ -322,7 +322,7 @@ fun App(
                 }
 
                 // A note changed on two devices: the owner decides, one note after the other
-                DriveConflictHost(driveSync, driveConflictQueue)
+                DriveConflictHostWhenIdle(driveSync, driveConflictQueue, containerDialogs)
 
                 if (appUpdater != null) {
                     val updateState by appUpdater.state.collectAsState()
@@ -464,4 +464,14 @@ private class ListeningToLocks(
     }
 
     override fun onAbandoned() = onForgotten()
+}
+
+@Composable
+private fun DriveConflictHostWhenIdle(
+    driveSync: DriveSync?,
+    queue: DriveConflictQueue,
+    containerDialogs: ContainerDialogs?,
+) {
+    val hasContainerDialog = containerDialogs?.dialog?.collectAsState()?.value != null
+    DriveConflictHost(driveSync, queue, suppressed = hasContainerDialog)
 }

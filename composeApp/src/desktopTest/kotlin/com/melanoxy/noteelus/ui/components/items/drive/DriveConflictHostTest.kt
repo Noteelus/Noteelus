@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.drive
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.drive.ConflictChoice
@@ -144,6 +147,28 @@ class DriveConflictHostTest {
             }
             waitUntil("all put off") { queue.putOff == setOf("u1", "u2") }
             waitUntil("no dialog left") { scene.texts.none { it.first == "Premiere" || it.first == "Seconde" } }
+        }
+    }
+
+    @Test
+    fun suppressedHidesDialogUntilClearedAndPreservesPutOffQueue() {
+        val sync = FakeSync(
+            MutableStateFlow(listOf(conflict("u1", "Premiere"), conflict("u2", "Seconde")))
+        )
+        val queue = DriveConflictQueue().apply { putOff("u2") }
+        var suppressed by mutableStateOf(true)
+        TestScene { NoteeTheme { DriveConflictHost(sync, queue, suppressed = suppressed) } }.use { scene ->
+            scene.renderFrame()
+            assertTrue(scene.texts.none { it.first == "Premiere" || it.first == "Seconde" })
+
+            sync.list.value = emptyList()
+            scene.renderFrame()
+            sync.list.value = listOf(conflict("u1", "Premiere"), conflict("u2", "Seconde"))
+            scene.renderFrame()
+
+            suppressed = false
+            waitUntil("conflict dialog appears once unsuppressed") { scene.texts.any { it.first == "Premiere" } }
+            assertEquals(setOf("u2"), queue.putOff)
         }
     }
 }

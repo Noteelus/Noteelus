@@ -30,6 +30,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.OpenContainer
 import com.melanoxy.noteelus.data.vault.OpenedFolder
 import com.melanoxy.noteelus.data.vault.OpenedNote
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -969,7 +970,7 @@ internal class SealedDrivePass(
                         // A sync cut after Drive took it: only its place and trash to agree on, this device's
                         push(container, local, parent, drives, remote, bytes.sha())
                     } else {
-                        setAside(container, uuid, drives, bytes, remote.noteFolder, remote.trashed)
+                        setAside(container, local, drives, bytes, remote.noteFolder, remote.trashed)
                     }
                 }
                 local == null && remote != null && row?.isOldPlainFile == true -> {
@@ -1020,7 +1021,7 @@ internal class SealedDrivePass(
                     // The owner's rule: changed on both sides is a conflict, whatever changed, unless
                     // both sides ended up the same
                     localSha == driveSha && parent == remote.noteFolder && (local.deletedAt != null) == remote.trashed -> saveRow(drives)
-                    else -> setAside(container, uuid, drives, driveBytes!!, remote.noteFolder, remote.trashed)
+                    else -> setAside(container, local, drives, driveBytes!!, remote.noteFolder, remote.trashed)
                 }
             }
         }
@@ -1149,11 +1150,37 @@ internal class SealedDrivePass(
     }
 
     // Changed on both sides: Drive's file and revision, and its sealed bytes, so that the choice
-    // needs no network; no text. Nothing is written on either side
-    private suspend fun setAside(container: ContainerEntity, uuid: String, drives: SealedSyncEntity, bytes: SealedNoteBytes, parent: String?, deleted: Boolean) {
+    // needs no network; no text. Nothing is written on either side. When the container is already
+    // open here and both sides open to the same title and text (e.g. re-sealed under the first key
+    // during a merge), settle inline without ever inserting a transient SealedConflictEntity.
+    private suspend fun setAside(container: ContainerEntity, local: NoteEntity, drives: SealedSyncEntity, bytes: SealedNoteBytes, parent: String?, deleted: Boolean) {
+        val open = vault.openContainer(container.uuid)
+        if (open != null && local.sealedHead != null && local.sealedBody != null) {
+            val sameText = try {
+                val mine = open.openNote(local.uuid, local.sealedHead, local.sealedBody)
+                val theirs = open.openNote(local.uuid, bytes.head, bytes.body)
+                mine != null && theirs != null && mine.title == theirs.title && mine.text == theirs.text
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (sameText) {
+                if (bytes.sha() == drives.bytesSha256) {
+                    val deletedAt = local.deletedAt?.toEpochMilliseconds()
+                    if (writeNote(container, local, bytes.head, bytes.body, local.place, deletedAt)) {
+                        if (deletedAt == null) driveDao.restoreFoldersOfLiveNotes(now())
+                        saveRow(drives)
+                    }
+                } else {
+                    saveRow(drives)
+                }
+                return
+            }
+        }
         dao.upsertSealedConflict(
             SealedConflictEntity(
-                uuid, container.uuid, drives.fileId, drives.revision, drives.bytesSha256, drives.parentUuid, drives.deleted,
+                local.uuid, container.uuid, drives.fileId, drives.revision, drives.bytesSha256, drives.parentUuid, drives.deleted,
                 bytes.head, bytes.body, parent, deleted,
             )
         )
