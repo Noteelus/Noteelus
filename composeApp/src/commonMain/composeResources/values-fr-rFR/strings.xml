@@ -467,6 +467,7 @@
     <string name="settings_shortcut_forward">Note suivante</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_contact_support">Contacter le support</string>
+    <string name="settings_contact_support_copied">Aucune application e-mail trouvée — %1$s copié</string>
 
 <!-- DESKTOP FOOTER AND PIN -->
     <plurals name="footer_words"><item quantity="one">%1$d mot</item><item quantity="other">%1$d mots</item></plurals>
