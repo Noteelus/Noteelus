@@ -69,6 +69,8 @@ data class NoteeAttachmentUiState(
     val onPlayStream: ((NoteeAttachedFile) -> Unit)? = null,
     // Fetches/looks up cached thumbnail poster path for an ONLINE_ONLY video card
     val onlinePosterPathOf: (suspend (NoteeAttachedFile) -> String?)? = null,
+    // True when the open note belongs to a LAN Space (Drive-free network transfers)
+    val isLanSpace: Boolean = false,
 )
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

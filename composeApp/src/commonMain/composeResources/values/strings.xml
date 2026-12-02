@@ -219,6 +219,8 @@
     <string name="composition_attachment_missing">file not on this device</string>
     <string name="composition_attachment_coming">Coming from Google Drive…</string>
     <string name="composition_attachment_failed">Could not come from Google Drive</string>
+    <string name="composition_attachment_coming_lan">Coming from local network…</string>
+    <string name="composition_attachment_failed_lan">Could not come from local network</string>
     <string name="composition_attachment_not_on_drive">Not on Google Drive yet: it will come once it is there</string>
     <string name="composition_attachment_retry">Retry</string>
     <string name="composition_audio_play">Play</string>

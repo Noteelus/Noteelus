@@ -663,7 +663,14 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 val transfersFlow = driveSync?.attachments ?: MutableStateFlow(emptyMap())
                 val tempTransfersFlow = driveSync?.tempTransfers ?: MutableStateFlow(emptyMap())
                 val remoteAttachmentsFlow = driveSync?.remoteAttachments ?: MutableStateFlow(emptyMap())
-                val mediaVersionFlow = driveSync?.localMediaVersion ?: MutableStateFlow(0L)
+                val mediaVersionFlow = combine(
+                    driveSync?.localMediaVersion ?: MutableStateFlow(0L),
+                    lanSpaceService?.localMediaVersionFlow ?: MutableStateFlow(0L),
+                ) { dv, lv -> dv + lv }
+                val combinedTransfersFlow = combine(
+                    transfersFlow,
+                    lanSpaceService?.attachmentTransfersFlow ?: MutableStateFlow(emptyMap()),
+                ) { driveMap, lanMap -> driveMap + lanMap }
                 val docFilesFlow = documentFileRepository?.getAllDocumentFilesFlow() ?: flowOf(emptyList())
                 val noteFlow = combine(
                     noteRepository.getNoteById(noteId),
@@ -676,7 +683,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
                 val driveInfoFlow = combine(
                     driveStateFlow,
-                    transfersFlow,
+                    combinedTransfersFlow,
                     tempTransfersFlow,
                     remoteAttachmentsFlow,
                     mediaVersionFlow,

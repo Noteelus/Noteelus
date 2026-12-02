@@ -94,10 +94,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.scroller.bringMatchIntoPane
-import androidx.compose.ui.text.rememberTextMeasurer
 import com.melanoxy.noteelus.ui.components.items.LocalPaneRemoteCursors
 import com.melanoxy.noteelus.ui.components.items.PaneRemoteCursors
-import com.melanoxy.noteelus.ui.components.items.RemoteCursorLabelCache
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -177,8 +175,7 @@ fun CompositionScreen(
     val scrollState = rememberKeptLazyListState("pane")
     // The large view of the note's pictures, gifs and videos: in the pane's composition, under the
     // lock, so that the app lock takes it out with the screens and it never comes back after it
-    val textMeasurer = rememberTextMeasurer()
-    val paneRemoteCursors = remember(textMeasurer) { PaneRemoteCursors(RemoteCursorLabelCache(textMeasurer)) }
+    val paneRemoteCursors = remember { PaneRemoteCursors() }
     LaunchedEffect(compositionUiState.remoteCursorsStateFlow) {
         compositionUiState.remoteCursorsStateFlow.collect { cursors ->
             paneRemoteCursors.cursors = cursors

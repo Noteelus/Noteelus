@@ -96,6 +96,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
@@ -173,7 +174,7 @@ fun accentSwatches(): List<Pair<Color, String>> = AccentColor.entries.map { colo
     )
 }
 
-private val LanOnlineGreen = Color(0xFF22C55E)
+private val LanOnlineBlue = ElectricBlueColor
 
 @Composable
 fun spaceMenuEntries(
@@ -323,7 +324,7 @@ fun ExplorerSpaceHeader(
                             Modifier
                                 .size(5.5.dp)
                                 .clip(CircleShape)
-                                .background(if (peerCount > 0) LanOnlineGreen else Notee.colors.textMuted.copy(alpha = 0.5f))
+                                .background(if (peerCount > 0) LanOnlineBlue else Notee.colors.textMuted.copy(alpha = 0.5f))
                         )
                         Text(
                             text = " $lanLabel · $statusText",
@@ -646,7 +647,7 @@ fun ExplorerSpaceStrip(
                                 Modifier
                                     .size(if (isTouch) 5.5.dp else 4.5.dp)
                                     .clip(CircleShape)
-                                    .background(if (connected) LanOnlineGreen else Notee.colors.textMuted.copy(alpha = 0.45f))
+                                    .background(if (connected) LanOnlineBlue else Notee.colors.textMuted.copy(alpha = 0.45f))
                             )
                             Text(
                                 text = stringResource(Res.string.lan_space_badge),
@@ -737,7 +738,7 @@ fun ExplorerSpaceStrip(
                             .offset(x = (-3).dp, y = 3.dp)
                             .size(5.dp)
                             .clip(CircleShape)
-                            .background(LanOnlineGreen)
+                            .background(LanOnlineBlue)
                             .border(1.dp, Notee.colors.insetBg, CircleShape),
                     )
                 }

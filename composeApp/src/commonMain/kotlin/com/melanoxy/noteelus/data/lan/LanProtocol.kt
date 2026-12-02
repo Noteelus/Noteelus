@@ -7,9 +7,9 @@ import kotlinx.serialization.json.Json
 const val LAN_DISCOVERY_PORT = 41977
 const val LAN_MULTICAST_GROUP = "239.255.77.77"
 const val LAN_PROTOCOL_VERSION = 1
-const val LAN_MAX_FRAME_BYTES = 2 * 1024 * 1024
-const val LAN_ATTACHMENT_CHUNK_BYTES = 128 * 1024
-const val LAN_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+const val LAN_MAX_FRAME_BYTES = 16 * 1024 * 1024
+const val LAN_ATTACHMENT_CHUNK_BYTES = 256 * 1024
+const val LAN_MAX_ATTACHMENT_BYTES = 150 * 1024 * 1024
 
 @Serializable
 data class LanRoomAnnouncement(
@@ -206,6 +206,14 @@ sealed interface LanMessage {
         val chunkIndex: Int,
         val totalChunks: Int,
         val dataBase64: String,
+    ) : LanMessage
+
+    @Serializable
+    @SerialName("att_unavailable")
+    data class AttachmentUnavailable(
+        val roomUuid: String,
+        val storedName: String,
+        val reason: String = "",
     ) : LanMessage
 
     @Serializable

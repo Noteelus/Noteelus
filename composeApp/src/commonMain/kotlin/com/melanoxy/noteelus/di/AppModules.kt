@@ -270,6 +270,7 @@ val repositoryModule = module {
             noteRepository = get(),
             scope = get(),
             storage = getOrNull(),
+            noteFiles = getOrNull(),
         )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
