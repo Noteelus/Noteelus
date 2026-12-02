@@ -257,6 +257,7 @@ fun main(args: Array<String>) {
             }
             val scope = rememberCoroutineScope()
             val isWaitingForDriveOnExit by saveOnExit.isWaitingForDrive.collectAsState()
+            val exitSyncStatus by saveOnExit.exitSyncStatus.collectAsState()
             // Compose's own right-click menus take the app's look and language
             val app = @Composable {
                 ProvideNoteeContextMenus {
@@ -270,6 +271,8 @@ fun main(args: Array<String>) {
                         onQuitWithoutWaitingForDrive = if (isWaitingForDriveOnExit) {
                             { saveOnExit.quitWithoutWaiting(::exitApplication) }
                         } else null,
+                        exitSyncProgress = exitSyncStatus?.progress,
+                        exitSyncRemainingSeconds = exitSyncStatus?.remainingSeconds,
                     )
                 }
             }

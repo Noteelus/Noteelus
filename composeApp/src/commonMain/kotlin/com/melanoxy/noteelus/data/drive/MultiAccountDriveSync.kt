@@ -214,6 +214,29 @@ class MultiAccountDriveSync(
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
+    override val syncProgress: StateFlow<DriveSyncProgress?> = workersFlow
+        .flatMapLatest { workers ->
+            if (workers.isEmpty()) primary.syncProgress
+            else combine(listOf(primary.syncProgress) + workers.map { it.service.syncProgress }) { progresses ->
+                val list = progresses.filterNotNull()
+                if (list.isEmpty()) {
+                    null
+                } else {
+                    val fileStages = list.filter { it.stage == DriveSyncStage.Files && it.totalFiles > 0 }
+                    if (fileStages.isNotEmpty()) {
+                        DriveSyncProgress(
+                            stage = DriveSyncStage.Files,
+                            completedFiles = fileStages.sumOf { it.completedFiles },
+                            totalFiles = fileStages.sumOf { it.totalFiles },
+                        )
+                    } else {
+                        list.firstOrNull { it.stage == DriveSyncStage.Files } ?: list.first()
+                    }
+                }
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
     override val remoteAttachments: StateFlow<Map<String, DriveAttachmentInfo>> = workersFlow
         .flatMapLatest { workers ->
             if (workers.isEmpty()) primary.remoteAttachments

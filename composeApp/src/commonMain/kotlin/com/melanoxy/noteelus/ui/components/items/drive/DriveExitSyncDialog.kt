@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -33,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.drive.DriveSyncProgress
+import com.melanoxy.noteelus.data.drive.DriveSyncStage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeFullWindow
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
@@ -52,6 +57,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_message
+import noteelus.composeapp.generated.resources.drive_exit_sync_remaining
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_files
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_notes
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
@@ -75,15 +83,23 @@ private val HASH_BARS = arrayOf(
 @Composable
 fun DriveExitSyncDialog(
     onQuitNow: () -> Unit,
+    progress: DriveSyncProgress? = null,
+    remainingSeconds: Int? = null,
 ) {
     NoteeFullWindow(onClose = onQuitNow) {
-        DriveExitSyncOverlay(onQuitNow = onQuitNow)
+        DriveExitSyncOverlay(
+            onQuitNow = onQuitNow,
+            progress = progress,
+            remainingSeconds = remainingSeconds,
+        )
     }
 }
 
 @Composable
 internal fun DriveExitSyncOverlay(
     onQuitNow: () -> Unit,
+    progress: DriveSyncProgress? = null,
+    remainingSeconds: Int? = null,
 ) {
     val colors = Notee.colors
     var appeared by remember { mutableStateOf(false) }
@@ -133,7 +149,34 @@ internal fun DriveExitSyncOverlay(
                 ),
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
+            ExitSyncProgressBar(
+                progress = progress,
+                accent = colors.accent.copy(alpha = enterAlpha),
+                track = colors.textMuted.copy(alpha = 0.16f * enterAlpha),
+            )
+            Spacer(Modifier.height(8.dp))
+            val stageLabel = if (progress?.stage == DriveSyncStage.Files && progress.totalFiles > 0) {
+                stringResource(Res.string.drive_exit_sync_stage_files, progress.completedFiles, progress.totalFiles)
+            } else {
+                stringResource(Res.string.drive_exit_sync_stage_notes)
+            }
+            val statusText = if (remainingSeconds != null && remainingSeconds > 0) {
+                stringResource(Res.string.drive_exit_sync_remaining, stageLabel, remainingSeconds)
+            } else {
+                stageLabel
+            }
+            Text(
+                text = statusText,
+                style = NoteeStyle().copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    fontFeatureSettings = "tnum",
+                    color = colors.textMuted.copy(alpha = enterAlpha),
+                ),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(18.dp))
             Button(
                 onClick = onQuitNow,
                 modifier = Modifier
@@ -284,4 +327,55 @@ private fun CornerHashMark(
 private fun smoothStep(x: Float): Float {
     val c = x.coerceIn(0f, 1f)
     return c * c * (3f - 2f * c)
+}
+
+@Composable
+private fun ExitSyncProgressBar(
+    progress: DriveSyncProgress?,
+    accent: Color,
+    track: Color,
+) {
+    val isDeterminate = progress?.stage == DriveSyncStage.Files && progress.totalFiles > 0
+    val targetFraction = if (isDeterminate) {
+        (progress!!.completedFiles.toFloat() / progress.totalFiles.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val fraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+    )
+    val infinite = rememberInfiniteTransition()
+    val sweep by infinite.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_200, easing = FastOutSlowInEasing)),
+    )
+    Canvas(modifier = Modifier.width(220.dp).height(3.dp)) {
+        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        drawRoundRect(color = track, cornerRadius = radius)
+        if (isDeterminate) {
+            val fillWidth = (size.width * fraction).coerceIn(0f, size.width)
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    color = accent,
+                    size = Size(fillWidth.coerceAtLeast(size.height), size.height),
+                    cornerRadius = radius,
+                )
+            }
+        } else {
+            val segWidth = size.width * 0.35f
+            val left = (sweep * size.width).coerceAtLeast(0f)
+            val right = ((sweep * size.width) + segWidth).coerceAtMost(size.width)
+            val clippedWidth = (right - left).coerceAtLeast(0f)
+            if (clippedWidth > 0f) {
+                drawRoundRect(
+                    color = accent.copy(alpha = accent.alpha * 0.85f),
+                    topLeft = Offset(left, 0f),
+                    size = Size(clippedWidth, size.height),
+                    cornerRadius = radius,
+                )
+            }
+        }
+    }
 }
