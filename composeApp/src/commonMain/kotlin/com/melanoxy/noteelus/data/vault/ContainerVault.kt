@@ -47,6 +47,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.SealedNotes
 import com.melanoxy.noteelus.data.repository.noteRepository.Writing
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
@@ -2134,13 +2135,27 @@ class ContainerVault(
         val storedName = storageFileName(originalName)
         val uuid = checkNotNull(uuidPartOf(storedName))
         withContext(Dispatchers.Default) {
-            files.writeWhole(checkNotNull(files.sealedFile(container.uuid, storedName))) { sink ->
-                val source = openSource()
-                try {
-                    cipher.sealFile(key, uuid, source, sink)
-                } finally {
-                    runCatching { (source as? AutoCloseable)?.close() }
+            try {
+                files.writeWhole(checkNotNull(files.sealedFile(container.uuid, storedName))) { sink ->
+                    val source = openSource()
+                    try {
+                        cipher.sealFile(key, uuid, source, sink)
+                    } finally {
+                        runCatching { (source as? AutoCloseable)?.close() }
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                if (t !is ContainerLockedException) {
+                    AppDiagnostics.recordError(
+                        tag = "vault",
+                        event = "seal_stream_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(originalName)}",
+                        throwable = t,
+                    )
+                }
+                throw t
             }
         }
         return AddedFile(storedName, wasThere = false)
@@ -2345,20 +2360,49 @@ class ContainerVault(
         val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null
         val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return null
         val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
-        if (!files.exists(sealedFile)) return null
+        if (!files.exists(sealedFile)) {
+            AppDiagnostics.recordError(
+                tag = "vault",
+                event = "open_reader_missing",
+                details = "ext=${AppDiagnostics.safeExtensionOf(storedName)}",
+            )
+            return null
+        }
         val uuid = uuidPartOf(storedName) ?: return null
+        val ext = AppDiagnostics.safeExtensionOf(storedName)
         return withContext(Dispatchers.Default) {
             var source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null
             runCatching {
                 source = files.openRandomAccess(sealedFile)
                 when (val opening = cipher.openFileReader(key, uuid, checkNotNull(source))) {
                     is FileReaderOpening.Opened -> opening.reader
-                    else -> {
+                    FileReaderOpening.Damaged -> {
+                        AppDiagnostics.recordError(
+                            tag = "vault",
+                            event = "open_reader_damaged",
+                            details = "ext=$ext sealedSize=${files.size(sealedFile)}",
+                        )
+                        runCatching { source?.close() }
+                        null
+                    }
+                    FileReaderOpening.NewerFormat -> {
+                        AppDiagnostics.recordError(
+                            tag = "vault",
+                            event = "open_reader_newer_format",
+                            details = "ext=$ext sealedSize=${files.size(sealedFile)}",
+                        )
                         runCatching { source?.close() }
                         null
                     }
                 }
-            }.getOrElse {
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                AppDiagnostics.recordError(
+                    tag = "vault",
+                    event = "open_reader_exception",
+                    details = "ext=$ext sealedSize=${files.size(sealedFile)}",
+                    throwable = error,
+                )
                 runCatching { source?.close() }
                 null
             }
@@ -2383,16 +2427,39 @@ class ContainerVault(
             runCatching { source.close() }
             return null
         }
+        val ext = AppDiagnostics.safeExtensionOf(storedName)
+        val sourceSize = runCatching { source.size }.getOrNull()
         return withContext(Dispatchers.Default) {
             runCatching {
                 when (val opening = cipher.openFileReader(key, uuid, source)) {
                     is FileReaderOpening.Opened -> opening.reader
-                    else -> {
+                    FileReaderOpening.Damaged -> {
+                        AppDiagnostics.recordError(
+                            tag = "vault",
+                            event = "open_stream_reader_damaged",
+                            details = "ext=$ext sealedSize=$sourceSize",
+                        )
+                        runCatching { source.close() }
+                        null
+                    }
+                    FileReaderOpening.NewerFormat -> {
+                        AppDiagnostics.recordError(
+                            tag = "vault",
+                            event = "open_stream_reader_newer_format",
+                            details = "ext=$ext sealedSize=$sourceSize",
+                        )
                         runCatching { source.close() }
                         null
                     }
                 }
-            }.getOrElse {
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                AppDiagnostics.recordError(
+                    tag = "vault",
+                    event = "open_stream_reader_exception",
+                    details = "ext=$ext sealedSize=$sourceSize",
+                    throwable = error,
+                )
                 runCatching { source.close() }
                 null
             }
@@ -2405,10 +2472,18 @@ class ContainerVault(
     suspend fun openedCopyOf(path: String): String? {
         val files = files ?: return path
         val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return path
+        val ext = AppDiagnostics.safeExtensionOf(storedName)
         val cipher = cipher ?: return null
         keyOf(containerUuid) ?: return null
         val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
-        if (!files.exists(sealedFile)) return null
+        if (!files.exists(sealedFile)) {
+            AppDiagnostics.recordError(
+                tag = "vault",
+                event = "opened_copy_missing",
+                details = "ext=$ext",
+            )
+            return null
+        }
         val opened = files.openFolder(containerUuid) / storedName
         if (files.exists(opened)) return opened.toString()
         val pathLock = openingGuard.withLock { openingPaths.getOrPut(opened.toString()) { Mutex() } }
@@ -2421,22 +2496,42 @@ class ContainerVault(
                     files.read(sealedFile) { source ->
                         cipher.openFile(currentKey, checkNotNull(uuidPartOf(storedName)), source, sink)
                     }
-                }.getOrElse {
+                }.getOrElse { error ->
+                    if (error is CancellationException) throw error
+                    AppDiagnostics.recordError(
+                        tag = "vault",
+                        event = "opened_copy_exception",
+                        details = "ext=$ext sealedSize=${files.size(sealedFile)}",
+                        throwable = error,
+                    )
                     sink.discard()
                     null
                 }
                 if (opening is FileOpening.Opened && keyOf(containerUuid) != null) {
-                    val moved = runCatching {
+                    val moveResult = runCatching {
                         opened.parent?.let { files.ensureFolder(it) }
                         sink.putInPlace()
-                    }.isSuccess
-                    if (moved) {
+                    }
+                    if (moveResult.isSuccess) {
                         opened.toString()
                     } else {
+                        AppDiagnostics.recordError(
+                            tag = "vault",
+                            event = "opened_copy_move_failed",
+                            details = "ext=$ext",
+                            throwable = moveResult.exceptionOrNull(),
+                        )
                         sink.discard()
                         null
                     }
                 } else {
+                    if (opening == FileOpening.Damaged || opening == FileOpening.NewerFormat) {
+                        AppDiagnostics.recordError(
+                            tag = "vault",
+                            event = if (opening == FileOpening.Damaged) "opened_copy_damaged" else "opened_copy_newer_format",
+                            details = "ext=$ext sealedSize=${files.size(sealedFile)}",
+                        )
+                    }
                     sink.discard()
                     null
                 }
