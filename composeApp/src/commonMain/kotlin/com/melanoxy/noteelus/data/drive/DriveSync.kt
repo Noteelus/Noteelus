@@ -64,9 +64,19 @@ data class DriveQuota(
     val noteelusBytes: Long,
 )
 
+enum class DriveSyncStage { Notes, Files }
+
+data class DriveSyncProgress(
+    val stage: DriveSyncStage,
+    val completedFiles: Int = 0,
+    val totalFiles: Int = 0,
+)
+
 // What the screens talk to
 interface DriveSync {
     val state: StateFlow<DriveSyncState>
+
+    val syncProgress: StateFlow<DriveSyncProgress?> get() = noSyncProgress
 
     // What the account uses on Drive, its limit when it has one, and what Noteelus holds of it, as
     // the last sync read them; null before the first sync or once signed out
@@ -211,6 +221,8 @@ private val noRemoteAttachments: StateFlow<Map<String, DriveAttachmentInfo>> = M
 private val zeroVersion: StateFlow<Long> = MutableStateFlow(0L)
 
 private val noQuota: StateFlow<DriveQuota?> = MutableStateFlow(null)
+
+private val noSyncProgress: StateFlow<DriveSyncProgress?> = MutableStateFlow(null)
 
 private val nothingKeptOut: StateFlow<List<String>> = MutableStateFlow(emptyList())
 

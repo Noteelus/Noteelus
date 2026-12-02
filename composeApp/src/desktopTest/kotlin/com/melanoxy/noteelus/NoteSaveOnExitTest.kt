@@ -20,6 +20,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.melanoxy.noteelus.data.drive.DriveConflict
 import com.melanoxy.noteelus.data.drive.ConflictChoice
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncProgress
+import com.melanoxy.noteelus.data.drive.DriveSyncStage
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_exit_quit_now
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_files
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -494,6 +497,70 @@ class NoteSaveOnExitTest {
 
             app.waitUntil("app still exits when flush throws") { exited.get() }
             assertEquals("typed before failing flush", app.databaseText(notes[0].id))
+        }
+    }
+
+    @Test
+    fun exitSyncDialogShowsLiveFileProgressAndRemainingSeconds() = runBlocking<Unit> {
+        val finishSync = CompletableDeferred<Unit>()
+        val progressFlow = MutableStateFlow<DriveSyncProgress?>(DriveSyncProgress(DriveSyncStage.Files, 2, 5))
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val syncProgress: StateFlow<DriveSyncProgress?> = progressFlow
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                finishSync.await()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply {
+                dialogDelayMillis = 20
+                windowCloseSyncTimeoutMillis = 12_000
+            }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            val expectedFilesLabel = getString(Res.string.drive_exit_sync_stage_files, 2, 5)
+
+            TestScene {
+                val waiting by saveOnExit.isWaitingForDrive.collectAsState()
+                val exitStatus by saveOnExit.exitSyncStatus.collectAsState()
+                App(
+                    appConfiguration = AppConfiguration(800.dp, 600.dp),
+                    onQuitWithoutWaitingForDrive = if (waiting) {
+                        { saveOnExit.quitWithoutWaiting(application::exitApplication) }
+                    } else null,
+                    exitSyncProgress = exitStatus?.progress,
+                    exitSyncRemainingSeconds = exitStatus?.remainingSeconds,
+                )
+            }.use { scene ->
+                app.settle()
+                app.ui {
+                    app.composedEditorField()("typed before slow file sync")
+                    application.closeWindow(saveOnExit)
+                }
+
+                app.waitUntil("exit sync status text shows file progress and remaining time") {
+                    scene.texts.any { (txt, _) ->
+                        expectedFilesLabel in txt && "max " in txt
+                    }
+                }
+                val liveStatus = saveOnExit.exitSyncStatus.value
+                assertEquals(DriveSyncProgress(DriveSyncStage.Files, 2, 5), liveStatus?.progress)
+                assertTrue((liveStatus?.remainingSeconds ?: 0) in 1..12)
+
+                finishSync.complete(Unit)
+                app.waitUntil("app exits cleanly") { exited.get() }
+            }
         }
     }
 }

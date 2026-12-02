@@ -60,6 +60,7 @@ import com.melanoxy.noteelus.utils.getString
 import kotlinx.coroutines.flow.filterNotNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.space_default_name
+import com.melanoxy.noteelus.data.drive.DriveSyncProgress
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -92,6 +93,8 @@ fun App(
     onBackAtTheRoot: (() -> Unit)? = null,
     // Non-null while the desktop window waits on a Drive sync before closing: the action closes now
     onQuitWithoutWaitingForDrive: (() -> Unit)? = null,
+    exitSyncProgress: DriveSyncProgress? = null,
+    exitSyncRemainingSeconds: Int? = null,
 ) {
 
     CompositionLocalProvider(
@@ -365,7 +368,13 @@ fun App(
             if (appLock != null && !lockState.isLocked) lockState.settingsDialog?.let { LockSettingsDialogHost(appLock, it) }
             // The encrypted containers' dialogs: over the screens, never over the lock
             containerDialogs?.let { ContainerDialogHost(it, appLock?.state) }
-            if (onQuitWithoutWaitingForDrive != null) DriveExitSyncDialog(onQuitNow = onQuitWithoutWaitingForDrive)
+            if (onQuitWithoutWaitingForDrive != null) {
+                DriveExitSyncDialog(
+                    onQuitNow = onQuitWithoutWaitingForDrive,
+                    progress = exitSyncProgress,
+                    remainingSeconds = exitSyncRemainingSeconds,
+                )
+            }
 
         }
         } // AppLanguageEnvironment

@@ -200,6 +200,8 @@ class DriveSyncService(
 
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
+    private val syncProgressFlow = MutableStateFlow<DriveSyncProgress?>(null)
+    override val syncProgress: StateFlow<DriveSyncProgress?> = syncProgressFlow.asStateFlow()
     private val files = storage?.let {
         DriveAttachments(
             drive = drive,
@@ -215,6 +217,7 @@ class DriveSyncService(
             localMediaVersionFlow = localMediaVersionFlow,
             allLocalNotes = { accountDao.raw.allNotes() },
             captureVideoPoster = captureVideoPoster,
+            syncProgressFlow = syncProgressFlow,
         )
     }
     private val tempMutex = Mutex()
@@ -435,6 +438,7 @@ class DriveSyncService(
         }
         if (filesAfterNotes && files != null) filesPassClean = false
         stateFlow.value = DriveSyncState.Syncing
+        syncProgressFlow.value = DriveSyncProgress(DriveSyncStage.Notes)
         stateFlow.value = try {
             session.flush()
             val before = currentStamp()
@@ -463,6 +467,10 @@ class DriveSyncService(
             // Never shown or logged: its message can hold a note's text. The next sync starts over
             lastUnexpected = unexpected
             DriveSyncState.Error(DriveSyncError.Unexpected)
+        } finally {
+            if (syncProgressFlow.value?.stage == DriveSyncStage.Notes) {
+                syncProgressFlow.value = null
+            }
         }
     }
 
@@ -579,6 +587,8 @@ class DriveSyncService(
             transfers.value = transfers.value.mapValues { (_, transfer) ->
                 if (transfer == AttachmentTransfer.Coming) AttachmentTransfer.Failed else transfer
             }
+        } finally {
+            syncProgressFlow.value = null
         }
         lookAgainSoon(files)
     }

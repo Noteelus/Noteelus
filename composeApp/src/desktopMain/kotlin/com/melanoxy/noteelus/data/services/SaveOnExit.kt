@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncProgress
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -11,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
 import kotlin.concurrent.Volatile
+
+data class ExitSyncStatus(
+    val remainingSeconds: Int,
+    val progress: DriveSyncProgress?,
+)
 
 // The open note on the way out, then the window's layout. The red button saves before the window
 // goes. Cmd+Q and the Dock's Quit end the JVM with System.exit, a kill with SIGTERM: they skip the
@@ -55,6 +62,8 @@ class SaveOnExit(
     internal var windowCloseSyncTimeoutMillis: Long = DRIVE_SYNC_ON_WINDOW_CLOSE_TIMEOUT_MILLIS
     private val waitingForDrive = MutableStateFlow(false)
     val isWaitingForDrive: StateFlow<Boolean> = waitingForDrive.asStateFlow()
+    private val exitSyncStatusFlow = MutableStateFlow<ExitSyncStatus?>(null)
+    val exitSyncStatus: StateFlow<ExitSyncStatus?> = exitSyncStatusFlow.asStateFlow()
 
     @Volatile
     private var finished = false
@@ -62,6 +71,8 @@ class SaveOnExit(
     private var closingWindow = false
     @Volatile
     private var activeFlushJob: Job? = null
+    @Volatile
+    private var exitStatusJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val localSaved = lazy {
@@ -117,7 +128,21 @@ class SaveOnExit(
             finish()
             exitApplication()
         } else {
+            val deadlineMillis = System.currentTimeMillis() + windowCloseSyncTimeoutMillis
+            fun currentStatus(): ExitSyncStatus {
+                val remaining = kotlin.math.ceil((deadlineMillis - System.currentTimeMillis()) / 1000.0)
+                    .toInt()
+                    .coerceAtLeast(0)
+                return ExitSyncStatus(remainingSeconds = remaining, progress = sync.syncProgress.value)
+            }
+            exitSyncStatusFlow.value = currentStatus()
             waitingForDrive.value = true
+            exitStatusJob = scope.launch {
+                while (!finished) {
+                    exitSyncStatusFlow.value = currentStatus()
+                    delay(250L)
+                }
+            }
             scope.launch {
                 try {
                     flushJob.await()
@@ -141,6 +166,9 @@ class SaveOnExit(
 
     private fun finish() {
         finished = true
+        exitStatusJob?.cancel()
+        exitStatusJob = null
+        exitSyncStatusFlow.value = null
         waitingForDrive.value = false
         emptied.value
     }

@@ -93,6 +93,7 @@ internal class DriveAttachments(
     private val localMediaVersionFlow: MutableStateFlow<Long> = MutableStateFlow(0L),
     private val allLocalNotes: suspend () -> List<SyncedNoteRow> = { dao.allNotes() },
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
+    private val syncProgressFlow: MutableStateFlow<DriveSyncProgress?>? = null,
 ) {
     private val posterTurns = Semaphore(4)
     private val tempSealedLock = Mutex()
@@ -134,9 +135,13 @@ internal class DriveAttachments(
     }
 
     suspend fun syncOnce() {
-        val rootId = dao.rootFolderId() ?: return
-        syncPlainFiles(rootId)
-        syncSealedFiles()
+        try {
+            val rootId = dao.rootFolderId() ?: return
+            syncPlainFiles(rootId)
+            syncSealedFiles()
+        } finally {
+            syncProgressFlow?.value = null
+        }
     }
 
     // The sealed files of the encrypted containers, by listing (§6): a sealed file cannot be found
@@ -224,12 +229,6 @@ internal class DriveAttachments(
                 val wantedSealed = (liveLocalUuids - evictedUuids) + pinnedUuids
                 (there.keys - here - notToTake) intersect wantedSealed
             }
-            var sealedChanged = false
-            for (uuid in toDownload) {
-                if (downloadSealed(files, row.uuid, uuid, there.getValue(uuid))) sealedChanged = true
-            }
-            val uploaded = mutableMapOf<String, DriveFile>()
-            val uploadedPosters = mutableMapOf<String, DriveFile>()
             val resealed = files.resealedUuidsOf(row.uuid)
             val currentVault = vault
             val damagedLocal = if (currentVault != null && currentVault.isOpen(row.uuid)) {
@@ -237,34 +236,76 @@ internal class DriveAttachments(
             } else {
                 emptySet()
             }
-            for (uuid in (damagedLocal intersect here intersect there.keys)) {
-                val copies = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid }
-                    .sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
-                val staged = files.mergedFileOf(row.uuid, uuid)
-                for (candidate in copies) {
-                    val repaired = try {
-                        if (downloadSealedTo(files, staged, candidate) && currentVault!!.canOpenSealedFile(row.uuid, uuid, staged)) {
-                            files.putMergedInPlace(row.uuid, staged)
-                            currentVault.clearDamagedFile(row.uuid, uuid)
-                            sealedChanged = true
-                            true
-                        } else {
-                            false
-                        }
-                    } finally {
-                        runCatching { files.delete(staged) }
-                    }
-                    if (repaired) break
+            val repairCandidates = (damagedLocal intersect here intersect there.keys)
+            val resealedFileTargets = (resealed intersect here)
+            val newFileUploads = (here - there.keys - resealedFileTargets)
+            val postersHere = files.sealedPosterUuids(row.uuid)
+            val resealedPosterTargets = (resealed intersect postersHere)
+            val posterDownloads = (postersThere.keys - postersHere - notToTake)
+            val newPosterUploads = (postersHere - postersThere.keys - resealedPosterTargets)
+            val rowTotal = repairCandidates.size + toDownload.size + resealedFileTargets.size +
+                newFileUploads.size + resealedPosterTargets.size + posterDownloads.size + newPosterUploads.size
+            var rowCompleted = 0
+            fun stepSealedProgress() {
+                if (rowTotal > 0) {
+                    syncProgressFlow?.value = DriveSyncProgress(DriveSyncStage.Files, rowCompleted, rowTotal)
                 }
             }
-            for (uuid in (resealed intersect here)) {
-                val fresh = uploadSealed(files, row.uuid, uuid, folderId) ?: continue
-                onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != fresh.id }
-                    .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
-                uploaded[uuid] = fresh
+            stepSealedProgress()
+            var sealedChanged = false
+            for (uuid in toDownload) {
+                try {
+                    if (downloadSealed(files, row.uuid, uuid, there.getValue(uuid))) sealedChanged = true
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
+                }
             }
-            for (uuid in (here - there.keys - uploaded.keys)) {
-                uploadSealed(files, row.uuid, uuid, folderId)?.let { uploaded[uuid] = it }
+            val uploaded = mutableMapOf<String, DriveFile>()
+            val uploadedPosters = mutableMapOf<String, DriveFile>()
+            for (uuid in repairCandidates) {
+                try {
+                    val copies = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid }
+                        .sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
+                    val staged = files.mergedFileOf(row.uuid, uuid)
+                    for (candidate in copies) {
+                        val repaired = try {
+                            if (downloadSealedTo(files, staged, candidate) && currentVault!!.canOpenSealedFile(row.uuid, uuid, staged)) {
+                                files.putMergedInPlace(row.uuid, staged)
+                                currentVault.clearDamagedFile(row.uuid, uuid)
+                                sealedChanged = true
+                                true
+                            } else {
+                                false
+                            }
+                        } finally {
+                            runCatching { files.delete(staged) }
+                        }
+                        if (repaired) break
+                    }
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
+                }
+            }
+            for (uuid in resealedFileTargets) {
+                try {
+                    val fresh = uploadSealed(files, row.uuid, uuid, folderId) ?: continue
+                    onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != fresh.id }
+                        .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
+                    uploaded[uuid] = fresh
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
+                }
+            }
+            for (uuid in newFileUploads) {
+                try {
+                    uploadSealed(files, row.uuid, uuid, folderId)?.let { uploaded[uuid] = it }
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
+                }
             }
             if (mediaEntries != null) {
                 val allLocalUuids = mutableSetOf<String>()
@@ -298,12 +339,16 @@ internal class DriveAttachments(
                     sealedChanged = true
                 }
             }
-            val postersHere = files.sealedPosterUuids(row.uuid)
-            for (uuid in (resealed intersect postersHere)) {
-                val freshPoster = uploadSealedPosterFile(files, row.uuid, uuid, folderId) ?: continue
-                postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != freshPoster.id }
-                    .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
-                uploadedPosters[uuid] = freshPoster
+            for (uuid in resealedPosterTargets) {
+                try {
+                    val freshPoster = uploadSealedPosterFile(files, row.uuid, uuid, folderId) ?: continue
+                    postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != freshPoster.id }
+                        .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
+                    uploadedPosters[uuid] = freshPoster
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
+                }
             }
             val doneResealed = resealed.filter { uuid ->
                 (uuid !in here || uuid in uploaded) && (uuid !in postersHere || uuid in uploadedPosters)
@@ -311,13 +356,23 @@ internal class DriveAttachments(
             if (doneResealed.isNotEmpty()) {
                 files.forgetResealed(row.uuid, doneResealed)
             }
-            for (uuid in (postersThere.keys - postersHere - notToTake)) {
-                if (downloadSealedTo(files, files.sealedPosterOf(row.uuid, uuid), postersThere.getValue(uuid))) {
-                    sealedChanged = true
+            for (uuid in posterDownloads) {
+                try {
+                    if (downloadSealedTo(files, files.sealedPosterOf(row.uuid, uuid), postersThere.getValue(uuid))) {
+                        sealedChanged = true
+                    }
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
                 }
             }
-            for (uuid in (postersHere - postersThere.keys - uploadedPosters.keys)) {
-                uploadSealedPosterFile(files, row.uuid, uuid, folderId)
+            for (uuid in newPosterUploads) {
+                try {
+                    uploadSealedPosterFile(files, row.uuid, uuid, folderId)
+                } finally {
+                    rowCompleted++
+                    stepSealedProgress()
+                }
             }
             if (sealedChanged) localMediaVersionFlow.update { it + 1 }
             if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded.keys
@@ -470,10 +525,26 @@ internal class DriveAttachments(
         val (firstOnes, others) = downloads.partition { it in firstNames }
         var downloadedAny = false
         val transferLock = Mutex()
+        val totalPlainTransfers = downloads.size + uploads.size
+        var completedPlainTransfers = 0
+        if (totalPlainTransfers > 0) {
+            syncProgressFlow?.value = DriveSyncProgress(DriveSyncStage.Files, 0, totalPlainTransfers)
+        }
+        suspend fun recordPlainStep() {
+            if (totalPlainTransfers <= 0) return
+            transferLock.withLock {
+                completedPlainTransfers++
+                syncProgressFlow?.value = DriveSyncProgress(DriveSyncStage.Files, completedPlainTransfers, totalPlainTransfers)
+            }
+        }
         coroutineScope {
             for (name in firstOnes) launch {
                 atOnce.withPermit {
-                    if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
+                    try {
+                        if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
+                    } finally {
+                        recordPlainStep()
+                    }
                 }
             }
         }
@@ -482,7 +553,11 @@ internal class DriveAttachments(
         coroutineScope {
             for (name in others) launch {
                 atOnce.withPermit {
-                    if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
+                    try {
+                        if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
+                    } finally {
+                        recordPlainStep()
+                    }
                 }
             }
             // One upload at a time: each holds a piece of its file in memory, and a phone's
@@ -492,8 +567,12 @@ internal class DriveAttachments(
                 for (name in uploads) launch {
                     oneUpload.withPermit {
                         atOnce.withPermit {
-                            upload(name, folderId)?.let { uploadedFile ->
-                                transferLock.withLock { uploadedConfirmed[name] = uploadedFile }
+                            try {
+                                upload(name, folderId)?.let { uploadedFile ->
+                                    transferLock.withLock { uploadedConfirmed[name] = uploadedFile }
+                                }
+                            } finally {
+                                recordPlainStep()
                             }
                         }
                     }
