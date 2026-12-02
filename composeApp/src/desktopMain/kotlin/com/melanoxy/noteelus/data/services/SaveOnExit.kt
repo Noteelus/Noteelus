@@ -5,8 +5,10 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +52,7 @@ class SaveOnExit(
 ) {
 
     internal var dialogDelayMillis: Long = EXIT_SYNC_DIALOG_DELAY_MILLIS
+    internal var windowCloseSyncTimeoutMillis: Long = DRIVE_SYNC_ON_WINDOW_CLOSE_TIMEOUT_MILLIS
     private val waitingForDrive = MutableStateFlow(false)
     val isWaitingForDrive: StateFlow<Boolean> = waitingForDrive.asStateFlow()
 
@@ -57,6 +60,8 @@ class SaveOnExit(
     private var finished = false
     @Volatile
     private var closingWindow = false
+    @Volatile
+    private var activeFlushJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val localSaved = lazy {
@@ -92,10 +97,16 @@ class SaveOnExit(
             return
         }
         val flushJob = scope.async {
-            withTimeoutOrNull(DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS) {
-                sync.flush()
+            withTimeoutOrNull(windowCloseSyncTimeoutMillis) {
+                try {
+                    sync.flush()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
             }
         }
+        activeFlushJob = flushJob
         val finishedFast = runBlocking {
             withTimeoutOrNull(dialogDelayMillis) {
                 flushJob.await()
@@ -108,7 +119,10 @@ class SaveOnExit(
         } else {
             waitingForDrive.value = true
             scope.launch {
-                flushJob.await()
+                try {
+                    flushJob.await()
+                } catch (_: CancellationException) {
+                }
                 if (!finished) {
                     finish()
                     exitApplication()
@@ -120,6 +134,7 @@ class SaveOnExit(
     // « Quitter sans attendre »: the open note is saved on this device already, the app exits now
     fun quitWithoutWaiting(exitApplication: () -> Unit) {
         if (finished) return
+        activeFlushJob?.cancel()
         finish()
         exitApplication()
     }
@@ -137,8 +152,13 @@ class SaveOnExit(
 
 fun syncDriveNow(driveSync: DriveSync) {
     runBlocking {
-        withTimeoutOrNull(DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS) {
-            driveSync.flush()
+        withTimeoutOrNull(DRIVE_SYNC_ON_SHUTDOWN_HOOK_TIMEOUT_MILLIS) {
+            try {
+                driveSync.flush()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
         }
     }
 }
@@ -153,5 +173,6 @@ fun saveLayoutNow(preferences: UserPreferencesRepository, noteeManager: NoteeMan
 }
 
 private const val LAYOUT_SAVE_TIMEOUT_MILLIS = 1_000L
-private const val DRIVE_SYNC_ON_EXIT_TIMEOUT_MILLIS = 5_000L
+private const val DRIVE_SYNC_ON_WINDOW_CLOSE_TIMEOUT_MILLIS = 60_000L
+private const val DRIVE_SYNC_ON_SHUTDOWN_HOOK_TIMEOUT_MILLIS = 5_000L
 internal const val EXIT_SYNC_DIALOG_DELAY_MILLIS = 150L

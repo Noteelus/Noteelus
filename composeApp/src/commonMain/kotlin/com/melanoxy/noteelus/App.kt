@@ -154,12 +154,13 @@ fun App(
         // ---- GLOBAL EVENTS ----
 
         val coroutineScope = rememberCoroutineScope()
+        val appScope = currentKoinScope().getOrNull<CoroutineScope>() ?: coroutineScope
 
         // Android can end the process right after ON_PAUSE, before ON_STOP comes. ON_STOP still
         // saves what changed after the pause, and a save with nothing new is skipped.
         // Started undispatched: on the way out a dispatched launch may never get to run
         fun flushOpenNote() {
-            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            appScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 launch(start = CoroutineStart.UNDISPATCHED) {
                     noteRepository.noteEditorSession.flush()
                 }

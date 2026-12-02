@@ -256,6 +256,10 @@ class DriveSyncService(
     private val filesOneAtATime = Mutex()
     @kotlin.concurrent.Volatile
     private var filesAgain = false
+    @kotlin.concurrent.Volatile
+    private var filesPassFailed = false
+    @kotlin.concurrent.Volatile
+    private var filesPassClean = false
     // The files the pane asked for since the last sync of the notes: asked again, they start no
     // other pass, and no other listing of Drive
     private val askedSinceSync = MutableStateFlow<Set<String>>(emptySet())
@@ -326,23 +330,99 @@ class DriveSyncService(
         }.await()
     }
 
+    override suspend fun hasPendingWork(): Boolean {
+        if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return false
+        val st = stateFlow.value
+        if (st is DriveSyncState.Syncing || st is DriveSyncState.Offline) return true
+        if (st is DriveSyncState.Error && st.error != DriveSyncError.MustReconnect) return true
+        if (filesAfterNotes && files != null && (filesAgain || filesOneAtATime.isLocked || filesPassFailed)) return true
+        return hasUnsyncedChanges()
+    }
+
     override suspend fun flush() {
+        flushReturningSynced()
+    }
+
+    internal suspend fun flushReturningSynced(): Boolean = scope.async(start = CoroutineStart.UNDISPATCHED) {
+        session.flush()
+        withContext(context) {
+            if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return@withContext false
+            var syncedNotes = false
+            if (hasUnsyncedChanges()) {
+                oneAtATime.withLock {
+                    session.flush()
+                    if (hasUnsyncedChanges()) {
+                        syncNowLocked()
+                        syncedNotes = stateFlow.value is DriveSyncState.Synced
+                    }
+                }
+            }
+            if (filesAfterNotes) {
+                finishFilesPasses()
+                if (files != null && filesPassFailed &&
+                    stateFlow.value !is DriveSyncState.Offline &&
+                    stateFlow.value != DriveSyncState.Error(DriveSyncError.MustReconnect)
+                ) {
+                    filesOneAtATime.withLock { filesPass() }
+                    finishFilesPasses()
+                }
+            }
+            syncedNotes
+        }
+    }.await()
+
+    override suspend fun flushForBackground(includeFiles: Boolean): BackgroundSyncOutcome =
+        flushForBackgroundDetailed(includeFiles).first
+
+    internal suspend fun flushForBackgroundDetailed(includeFiles: Boolean): Pair<BackgroundSyncOutcome, Boolean> =
         scope.async(start = CoroutineStart.UNDISPATCHED) {
             session.flush()
             withContext(context) {
-                if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return@withContext
-                if (hasUnsyncedChanges()) {
-                    oneAtATime.withLock {
-                        session.flush()
-                        if (hasUnsyncedChanges()) {
-                            syncNowLocked()
-                        }
+                if (isHeld() || auth.account.value !is DriveAccount.SignedIn) {
+                    return@withContext BackgroundSyncOutcome.Done to false
+                }
+                var syncedNotes = false
+                oneAtATime.withLock {
+                    session.flush()
+                    val st = stateFlow.value
+                    val shouldSync = hasUnsyncedChanges() ||
+                        st is DriveSyncState.Offline ||
+                        (st is DriveSyncState.Error && st.error != DriveSyncError.MustReconnect)
+                    if (shouldSync) {
+                        syncNowLocked()
+                        syncedNotes = stateFlow.value is DriveSyncState.Synced
                     }
                 }
-                if (filesAfterNotes) finishFilesPasses()
+                if (auth.account.value !is DriveAccount.SignedIn) {
+                    return@withContext BackgroundSyncOutcome.Done to syncedNotes
+                }
+                when (val st = stateFlow.value) {
+                    is DriveSyncState.Offline -> return@withContext BackgroundSyncOutcome.Retry to syncedNotes
+                    is DriveSyncState.Error -> return@withContext (
+                        if (st.error == DriveSyncError.MustReconnect) BackgroundSyncOutcome.Done
+                        else BackgroundSyncOutcome.Retry
+                        ) to syncedNotes
+                    else -> Unit
+                }
+                if (filesAfterNotes && files != null) {
+                    finishFilesPasses()
+                    if (includeFiles && !filesPassClean) {
+                        filesOneAtATime.withLock { filesPass() }
+                        finishFilesPasses()
+                    }
+                    when (val st = stateFlow.value) {
+                        is DriveSyncState.Offline -> return@withContext BackgroundSyncOutcome.Retry to syncedNotes
+                        is DriveSyncState.Error -> return@withContext (
+                            if (st.error == DriveSyncError.MustReconnect) BackgroundSyncOutcome.Done
+                            else BackgroundSyncOutcome.Retry
+                            ) to syncedNotes
+                        else -> Unit
+                    }
+                    if (filesPassFailed) return@withContext BackgroundSyncOutcome.Retry to syncedNotes
+                }
+                BackgroundSyncOutcome.Done to syncedNotes
             }
         }.await()
-    }
 
     private suspend fun syncNowLocked() {
         if (isHeld()) return
@@ -353,6 +433,7 @@ class DriveSyncService(
             stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
             return
         }
+        if (filesAfterNotes && files != null) filesPassClean = false
         stateFlow.value = DriveSyncState.Syncing
         stateFlow.value = try {
             session.flush()
@@ -430,6 +511,7 @@ class DriveSyncService(
     // A pass of the files, unless one runs: that one then makes another once it is over
     private fun startFiles() {
         if (files == null) return
+        filesPassClean = false
         filesAgain = true
         scope.launch(context) {
             while (filesAgain && filesOneAtATime.tryLock()) {
@@ -469,14 +551,22 @@ class DriveSyncService(
         if (isHeld()) return
         if (auth.account.value !is DriveAccount.SignedIn) {
             transfers.value = emptyMap()
+            filesPassFailed = false
+            filesPassClean = false
             return
         }
+        filesPassClean = false
         try {
             files.syncOnce()
             if (readsQuota) readQuota()
+            val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming }
+            filesPassFailed = unfinished
+            if (!unfinished && !filesAgain) filesPassClean = true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
+            filesPassFailed = true
+            filesPassClean = false
             stateFlow.value = when (failed) {
                 is DriveException.Offline -> DriveSyncState.Offline
                 is DriveException.Unauthorized -> DriveSyncState.Error(DriveSyncError.MustReconnect)

@@ -118,6 +118,13 @@ interface DriveSync {
     // waiting for the debounce
     suspend fun flush() {}
 
+    // Whether any local change, active sync/file transfer, or retryable failure waits for Drive.
+    suspend fun hasPendingWork(): Boolean = false
+
+    // Runs a full flush from a background worker (including pending attachment uploads on cold
+    // start) and reports whether the worker should finish or retry later.
+    suspend fun flushForBackground(includeFiles: Boolean = true): BackgroundSyncOutcome = BackgroundSyncOutcome.Done
+
     // Settles a conflict by the owner's choice, then syncs. MergeByHand writes the merged text in
     // the note, as one step that Annuler takes back
     suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice)

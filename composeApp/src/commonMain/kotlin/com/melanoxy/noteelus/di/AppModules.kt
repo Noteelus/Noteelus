@@ -225,6 +225,7 @@ val repositoryModule = module {
             storage = get(),
             vault = get(),
             onAfterSync = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() },
+            backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             captureVideoPoster = { filePath, storedName ->
                 val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync

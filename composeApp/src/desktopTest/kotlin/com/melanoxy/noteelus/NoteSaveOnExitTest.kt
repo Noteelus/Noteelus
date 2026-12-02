@@ -415,4 +415,85 @@ class NoteSaveOnExitTest {
         assertTrue(File(outDir, "drive-exit-sync-light.png").length() > 0)
         assertTrue(File(outDir, "drive-exit-sync-dark.png").length() > 0)
     }
+
+    @Test
+    fun closeWindowWaitsBeyondFiveSecondsByDefaultAndCancelsFlushOnQuitWithoutWaiting() = runBlocking {
+        val cancelled = AtomicBoolean(false)
+        val flushStarted = CompletableDeferred<Unit>()
+        val finishSync = CompletableDeferred<Unit>()
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                flushStarted.complete(Unit)
+                try {
+                    finishSync.await()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    cancelled.set(true)
+                    throw e
+                }
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply { dialogDelayMillis = 20 }
+            assertTrue(saveOnExit.windowCloseSyncTimeoutMillis >= 60_000L)
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+
+            app.ui {
+                app.composedEditorField()("typed before cancelling flush")
+                application.closeWindow(saveOnExit)
+            }
+
+            flushStarted.await()
+            assertFalse(exited.get())
+            saveOnExit.quitWithoutWaiting(application::exitApplication)
+            assertTrue(exited.get())
+            app.waitUntil("active flush job is cancelled") { cancelled.get() }
+        }
+    }
+
+    @Test
+    fun unexpectedDriveFlushFailureDoesNotHangExit() = runBlocking {
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                error("boom")
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply { dialogDelayMillis = 20 }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+
+            app.ui {
+                app.composedEditorField()("typed before failing flush")
+                application.closeWindow(saveOnExit)
+            }
+
+            app.waitUntil("app still exits when flush throws") { exited.get() }
+            assertEquals("typed before failing flush", app.databaseText(notes[0].id))
+        }
+    }
 }

@@ -71,6 +71,7 @@ class MultiAccountDriveSync(
     private val readsQuota: Boolean = filesAfterNotes,
     private val onAfterSync: (suspend () -> Unit)? = null,
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
+    private val backgroundSync: DriveBackgroundSync = NoOpDriveBackgroundSync,
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -156,6 +157,7 @@ class MultiAccountDriveSync(
 
     init {
         scope.launch {
+            var previousState = stateMutable.value
             workersFlow
                 .flatMapLatest { workers ->
                     if (workers.isEmpty()) primary.state
@@ -164,7 +166,16 @@ class MultiAccountDriveSync(
                     }
                 }
                 .collect {
-                    stateMutable.value = currentAggregateState()
+                    val aggregate = currentAggregateState()
+                    stateMutable.value = aggregate
+                    when {
+                        aggregate is DriveSyncState.Offline ||
+                            (aggregate is DriveSyncState.Error && aggregate.error != DriveSyncError.MustReconnect) ->
+                            backgroundSync.schedulePendingSync(includeFiles = true)
+                        aggregate is DriveSyncState.Off && previousState !is DriveSyncState.Off ->
+                            backgroundSync.cancelPendingSync()
+                    }
+                    previousState = aggregate
                 }
         }
     }
@@ -325,6 +336,10 @@ class MultiAccountDriveSync(
         }
         stateMutable.value = currentAggregateState(workers)
         runCatching { onAfterSync?.invoke() }
+        val stillPending = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+        if (!stillPending) {
+            backgroundSync.cancelPendingSync()
+        }
     }
 
     suspend fun syncSecondaryNow(email: String) {
@@ -341,11 +356,48 @@ class MultiAccountDriveSync(
         }
     }
 
-    override suspend fun flush() {
+    override suspend fun hasPendingWork(): Boolean {
         val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
-        coroutineScope {
-            launch { primary.flush() }
-            workers.forEach { worker -> launch { worker.service.flush() } }
+        return primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+    }
+
+    override suspend fun flush() {
+        session.flush()
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        val pendingBefore = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+        if (pendingBefore) {
+            backgroundSync.schedulePendingSync(includeFiles = true)
+        }
+        val syncedAny = coroutineScope {
+            val primaryTask = async { primary.flushReturningSynced() }
+            val workerTasks = workers.map { worker -> async { worker.service.flushReturningSynced() } }
+            primaryTask.await() || workerTasks.awaitAll().any { it }
+        }
+        stateMutable.value = currentAggregateState(workers)
+        if (syncedAny) {
+            runCatching { onAfterSync?.invoke() }
+        }
+        val stillPending = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+        if (!stillPending) {
+            backgroundSync.cancelPendingSync()
+        }
+    }
+
+    override suspend fun flushForBackground(includeFiles: Boolean): BackgroundSyncOutcome {
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        val results = coroutineScope {
+            val primaryTask = async { primary.flushForBackgroundDetailed(includeFiles) }
+            val workerTasks = workers.map { worker -> async { worker.service.flushForBackgroundDetailed(includeFiles) } }
+            listOf(primaryTask.await()) + workerTasks.awaitAll()
+        }
+        stateMutable.value = currentAggregateState(workers)
+        if (results.any { it.second }) {
+            runCatching { onAfterSync?.invoke() }
+        }
+        return if (results.any { it.first == BackgroundSyncOutcome.Retry }) {
+            BackgroundSyncOutcome.Retry
+        } else {
+            BackgroundSyncOutcome.Done
         }
     }
 

@@ -16,3 +16,6 @@
 -keep class com.melanoxy.noteelus.data.keychain.autofill.NoteelusAutofillService { *; }
 -keep class com.melanoxy.noteelus.data.keychain.autofill.AutofillAuthActivity { *; }
 -keep class com.melanoxy.noteelus.data.keychain.** { *; }
+
+# WorkManager background Drive sync worker
+-keep class com.melanoxy.noteelus.data.drive.DriveSyncWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
