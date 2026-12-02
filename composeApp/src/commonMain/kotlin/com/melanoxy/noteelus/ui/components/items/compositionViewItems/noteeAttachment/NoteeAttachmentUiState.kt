@@ -65,6 +65,8 @@ data class NoteeAttachmentUiState(
     val onFetchTemp: ((NoteeAttachedFile) -> Unit)? = null,
     // Individual permanent local download & pin from an ONLINE_ONLY card
     val onDownloadLocal: ((NoteeAttachedFile) -> Unit)? = null,
+    // Saves a copy of the attachment to the user's device through the system save dialog; null in exports / when unavailable
+    val onSaveCopy: ((NoteeAttachedFile) -> Unit)? = null,
     // Starts/toggles progressive HTTP Range streaming for an ONLINE_ONLY video card
     val onPlayStream: ((NoteeAttachedFile) -> Unit)? = null,
     // Fetches/looks up cached thumbnail poster path for an ONLINE_ONLY video card
