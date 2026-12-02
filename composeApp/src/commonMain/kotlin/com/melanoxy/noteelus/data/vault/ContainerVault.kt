@@ -2198,6 +2198,9 @@ class ContainerVault(
         return shownPosterPathOf(containerUuid, storedName) != null
     }
 
+    fun hasSealedPoster(containerUuid: String, storedName: String): Boolean =
+        shownPosterPathOf(containerUuid, storedName) != null
+
     fun containerUuidOfShownPath(shownPath: String): String? = files?.sealedFileShownAt(shownPath)?.first
 
     internal fun openedFilePathOf(shownPath: String): okio.Path? {
@@ -2307,6 +2310,40 @@ class ContainerVault(
                 val source = files.openRandomAccess(sealedFile)
                 (cipher.openFileReader(key, uuid, source) as? FileReaderOpening.Opened)?.reader
             }.getOrNull()
+        }
+    }
+
+    // Random-access chunk reader over an arbitrary encrypted source (e.g. Google Drive Range stream)
+    suspend fun openSealedFileReader(
+        containerUuid: String,
+        storedName: String,
+        source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
+    ): SealedFileReader? {
+        val cipher = cipher ?: run {
+            runCatching { source.close() }
+            return null
+        }
+        val uuid = uuidPartOf(storedName) ?: run {
+            runCatching { source.close() }
+            return null
+        }
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: run {
+            runCatching { source.close() }
+            return null
+        }
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                when (val opening = cipher.openFileReader(key, uuid, source)) {
+                    is FileReaderOpening.Opened -> opening.reader
+                    else -> {
+                        runCatching { source.close() }
+                        null
+                    }
+                }
+            }.getOrElse {
+                runCatching { source.close() }
+                null
+            }
         }
     }
 

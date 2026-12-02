@@ -13,13 +13,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,7 +65,12 @@ import noteelus.composeapp.generated.resources.composition_attachment_online_onl
 import noteelus.composeapp.generated.resources.composition_attachment_open
 import noteelus.composeapp.generated.resources.composition_attachment_play
 import noteelus.composeapp.generated.resources.composition_attachment_retry
+import noteelus.composeapp.generated.resources.composition_video_mute
+import noteelus.composeapp.generated.resources.composition_video_seek
+import noteelus.composeapp.generated.resources.composition_video_unmute
+import noteelus.composeapp.generated.resources.composition_video_volume
 import noteelus.composeapp.generated.resources.note_details_action_download_local
+import kotlin.math.roundToLong
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -395,42 +403,56 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
 @Composable
 private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
     val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
+    val playback by uiState.playback.collectAsStateWithLifecycle()
+    val audio by uiState.audio.collectAsStateWithLifecycle()
     val transfer = tempTransfers[file.name]
+    val own = playback?.takeIf { it.path == file.playbackKey }
+    val loadedVideo = own?.video
+    val isStreamLoading = own?.isLoading == true
+    val isPlaying = own?.isPlaying == true
+    val isBusy = isStreamLoading || transfer == AttachmentTransfer.Coming
     val colors = Notee.colors
     var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
     var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
-    LaunchedEffect(file.name, file.posterPath, file.sizeBytes) {
-        if (posterPath == null) {
+    LaunchedEffect(file.name, file.posterPath, file.sizeBytes, loadedVideo == null) {
+        if (posterPath == null && loadedVideo == null) {
             uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
         }
     }
-    val subtitle = when (transfer) {
-        AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
-        AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
-        AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
-        null -> if (file.sizeBytes != null) {
-            stringResource(Res.string.composition_attachment_online_only_sized, driveSizeText(file.sizeBytes))
-        } else {
-            stringResource(Res.string.composition_attachment_online_only)
-        }
+    val videoRatio = loadedVideo?.takeIf { it.width > 0 && it.height > 0 }?.let {
+        (it.width / it.height.toFloat()).coerceIn(0.4f, 3f)
+    } ?: ratio
+    val playAction: () -> Unit = {
+        val stream = uiState.onPlayStream
+        if (stream != null && uiState.playsItself) stream(file) else uiState.onFetchTemp?.invoke(file)
+    }
+    val subtitle = when {
+        isStreamLoading -> stringResource(Res.string.composition_attachment_coming)
+        transfer == AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
+        transfer == AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
+        transfer == AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
+        file.sizeBytes != null -> stringResource(Res.string.composition_attachment_online_only_sized, driveSizeText(file.sizeBytes))
+        else -> stringResource(Res.string.composition_attachment_online_only)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(CornerShapeInSize))
-            .background(colors.insetBg),
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val cardWidth = maxWidth
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(CornerShapeInSize))
+                .background(colors.insetBg),
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(ratio)
+                .aspectRatio(videoRatio)
                 .background(colors.inverseBar)
                 .then(
-                    if (transfer != AttachmentTransfer.Coming) {
+                    if (!isBusy) {
                         Modifier
                             .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Button) { uiState.onFetchTemp?.invoke(file) }
+                            .clickable(role = Role.Button, onClick = playAction)
                     } else {
                         Modifier
                     }
@@ -451,135 +473,251 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
                     placeholderColor = colors.inverseBar,
                 )
             }
-            // Top-right Drive badge so online-only status stays clear at a glance
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(MediumPadding)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.58f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.Cloud,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(13.dp),
-                )
-                Text(
-                    text = file.sizeBytes?.let { driveSizeText(it) } ?: "Drive",
-                    color = Color.White,
-                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium),
-                    maxLines = 1,
-                )
+            if (loadedVideo != null) {
+                loadedVideo.Picture(Modifier.fillMaxSize())
             }
-            // Centered Play / Downloading / Retry emblem
-            Box(
-                modifier = Modifier
-                    .size(BigIconSize)
-                    .clip(CircleShape)
-                    .background(colors.cardBg.copy(alpha = 0.88f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                when (transfer) {
-                    AttachmentTransfer.Coming -> Icon(
-                        imageVector = ActionbarIconPack.FileDownload,
+            // Top-right Drive badge when idle or loading so online-only status stays clear at a glance
+            if (!isPlaying) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(MediumPadding)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.Black.copy(alpha = 0.58f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Cloud,
                         contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(IconSize).noteeQuietWait(),
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp),
                     )
-                    AttachmentTransfer.Failed -> Icon(
-                        imageVector = ActionbarIconPack.AlertTriangle,
-                        contentDescription = null,
-                        tint = colors.textMuted,
-                        modifier = Modifier.size(IconSize),
+                    Text(
+                        text = file.sizeBytes?.let { driveSizeText(it) } ?: "Drive",
+                        color = Color.White,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
                     )
-                    else -> Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        tint = colors.icon,
-                        modifier = Modifier.size(IconSize),
-                    )
+                }
+            }
+            // Centered Play / Streaming / Retry emblem when not actively playing
+            if (!isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .size(BigIconSize)
+                        .clip(CircleShape)
+                        .background(colors.cardBg.copy(alpha = 0.88f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        isBusy -> Icon(
+                            imageVector = ActionbarIconPack.FileDownload,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(IconSize).noteeQuietWait(),
+                        )
+                        transfer == AttachmentTransfer.Failed -> Icon(
+                            imageVector = ActionbarIconPack.AlertTriangle,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(IconSize),
+                        )
+                        else -> Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = colors.icon,
+                            modifier = Modifier.size(IconSize),
+                        )
+                    }
                 }
             }
         }
 
-        // Compact footer matching the card style: Play / Title + size / Download locally
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = MediumPadding, vertical = MediumPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MediumPadding),
-        ) {
-            if (transfer == AttachmentTransfer.Failed) {
-                val retryInteraction = remember { MutableInteractionSource() }
+        if (loadedVideo != null) {
+            val length = own.durationMillis.takeIf { it > 0 }
+            val basePosition = if (own.hasEnded) 0L else own.positionMillis
+            var scrubFraction by remember(file.name) { mutableStateOf<Float?>(null) }
+            val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
+            val seekFraction = scrubFraction ?: if (length != null && length > 0L) {
+                (basePosition / length.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+            val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
+            val muteLabelRes = if (isMuted) Res.string.composition_video_unmute else Res.string.composition_video_mute
+            val muteLabel = stringResource(muteLabelRes)
+
+            NoteeVideoSlider(
+                value = seekFraction,
+                label = stringResource(Res.string.composition_video_seek),
+                enabled = length != null && length > 0L,
+                modifier = Modifier.fillMaxWidth().padding(start = MediumPadding, end = MediumPadding, top = SmallPadding).height(18.dp),
+                onValueChange = { if (length != null && length > 0L) scrubFraction = it },
+                onValueChangeFinished = { fraction ->
+                    val dur = length
+                    if (dur != null && dur > 0L) {
+                        uiState.onSeek(file, (fraction * dur).roundToLong())
+                    }
+                    scrubFraction = null
+                },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SmallPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = playAction) {
+                    Icon(
+                        imageVector = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
+                        tint = colors.icon,
+                    )
+                }
                 Text(
-                    text = stringResource(Res.string.composition_attachment_retry),
-                    color = colors.accent,
-                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                        .background(iconButtonBackground(retryInteraction))
-                        .hoverable(retryInteraction)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(
-                            interactionSource = retryInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { uiState.onFetchTemp?.invoke(file) },
-                        )
-                        .padding(horizontal = MediumPadding, vertical = 4.dp),
-                )
-            } else if (transfer != AttachmentTransfer.Coming) {
-                val playInteraction = remember { MutableInteractionSource() }
-                Text(
-                    text = stringResource(Res.string.composition_attachment_play),
-                    color = colors.accent,
-                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
-                        .background(iconButtonBackground(playInteraction))
-                        .hoverable(playInteraction)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(
-                            interactionSource = playInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { uiState.onFetchTemp?.invoke(file) },
-                        )
-                        .padding(horizontal = MediumPadding, vertical = 4.dp),
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
+                    modifier = Modifier.weight(1f),
                     text = file.alt.ifEmpty { file.name },
                     color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = subtitle,
-                    color = colors.textMuted,
-                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (cardWidth >= 340.dp) {
+                    NoteeTooltip(labelResourceId = muteLabelRes) {
+                        IconButton(onClick = uiState.onToggleMute) {
+                            Icon(
+                                imageVector = volumeIconOf(audio),
+                                contentDescription = muteLabel,
+                                tint = colors.icon,
+                            )
+                        }
+                    }
+                    NoteeVideoSlider(
+                        value = audio.effectiveVolume,
+                        label = stringResource(Res.string.composition_video_volume),
+                        modifier = Modifier.width(64.dp).padding(end = SmallPadding).height(20.dp),
+                        onValueChange = uiState.onVolumeChange,
+                    )
+                }
+                if (length != null) {
+                    Text(
+                        modifier = Modifier.padding(horizontal = SmallPadding),
+                        text = "${noteeTimeOf(displayedPosition)} / ${noteeTimeOf(length)}",
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                    )
+                }
+                if (uiState.onDownloadLocal != null) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.CloudDownload,
+                        onClick = { uiState.onDownloadLocal.invoke(file) },
+                        tooltip = Res.string.note_details_action_download_local,
+                        size = 26.dp,
+                        iconSize = 15.dp,
+                        tint = colors.textMuted,
+                    )
+                }
             }
-            if (uiState.onDownloadLocal != null) {
-                NoteeIconButton(
-                    icon = ActionbarIconPack.CloudDownload,
-                    onClick = { uiState.onDownloadLocal.invoke(file) },
-                    tooltip = Res.string.note_details_action_download_local,
-                    size = 26.dp,
-                    iconSize = 15.dp,
-                    tint = colors.textMuted,
-                )
+            if (cardWidth < 340.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = SmallPadding, end = MediumPadding, bottom = SmallPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NoteeTooltip(labelResourceId = muteLabelRes) {
+                        IconButton(onClick = uiState.onToggleMute, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = volumeIconOf(audio),
+                                contentDescription = muteLabel,
+                                tint = colors.icon,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    NoteeVideoSlider(
+                        value = audio.effectiveVolume,
+                        label = stringResource(Res.string.composition_video_volume),
+                        modifier = Modifier.weight(1f).padding(start = SmallPadding).height(20.dp),
+                        onValueChange = uiState.onVolumeChange,
+                    )
+                }
+            }
+        } else {
+            // Compact footer matching the card style: Play / Title + size / Download locally
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = MediumPadding, vertical = MediumPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+            ) {
+                if (transfer == AttachmentTransfer.Failed) {
+                    val retryInteraction = remember { MutableInteractionSource() }
+                    Text(
+                        text = stringResource(Res.string.composition_attachment_retry),
+                        color = colors.accent,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+                            .background(iconButtonBackground(retryInteraction))
+                            .hoverable(retryInteraction)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(
+                                interactionSource = retryInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = playAction,
+                            )
+                            .padding(horizontal = MediumPadding, vertical = 4.dp),
+                    )
+                } else if (!isBusy) {
+                    val playInteraction = remember { MutableInteractionSource() }
+                    Text(
+                        text = stringResource(Res.string.composition_attachment_play),
+                        color = colors.accent,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+                            .background(iconButtonBackground(playInteraction))
+                            .hoverable(playInteraction)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(
+                                interactionSource = playInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = playAction,
+                            )
+                            .padding(horizontal = MediumPadding, vertical = 4.dp),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = file.alt.ifEmpty { file.name },
+                        color = colors.text,
+                        style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        color = colors.textMuted,
+                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (uiState.onDownloadLocal != null) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.CloudDownload,
+                        onClick = { uiState.onDownloadLocal.invoke(file) },
+                        tooltip = Res.string.note_details_action_download_local,
+                        size = 26.dp,
+                        iconSize = 15.dp,
+                        tint = colors.textMuted,
+                    )
+                }
             }
         }
+    }
     }
 }
 

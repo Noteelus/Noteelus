@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
@@ -56,6 +57,11 @@ class SealedFileOpener(internal val opener: FileOpener, private val vault: () ->
 // The desktop's video player, which needs a path: a sealed video is opened into open/ first
 class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () -> ContainerVault?) : VideoPlayer {
     override fun playsItself(name: String) = player.playsItself(name)
+
+    override val supportsStreaming: Boolean get() = player.supportsStreaming
+
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource): Video =
+        player.loadStream(name, source)
 
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
         if (!playsItself(path)) return null

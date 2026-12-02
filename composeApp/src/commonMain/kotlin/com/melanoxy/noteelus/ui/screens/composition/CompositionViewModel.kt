@@ -489,6 +489,15 @@ class CompositionViewModel(
                 viewModelScope.launch { sync.uploadSealedVideoPoster(containerUuid, storedName) }
             }
         },
+        openStream = { storedName, sealedContainerUuid ->
+            driveSync?.openVideoStream(storedName, sealedContainerUuid)
+        },
+        onStreamFallback = { file ->
+            driveSync?.let { sync ->
+                pendingTempOpenName = file.name
+                sync.fetchTempAttachments(setOf(file.name))
+            }
+        },
     )
 
     // An attachment with what its chip or its player does
@@ -508,7 +517,9 @@ class CompositionViewModel(
                 playback = attachments.playback,
                 audio = attachments.audio,
                 // Only a sound or a video asks its player, so that a picture or a chip never needs one
-                playsItself = item.uiState.kind != NoteeAttachmentKind.Audio && item.uiState.kind != NoteeAttachmentKind.Video ||
+                playsItself = (item.uiState.kind != NoteeAttachmentKind.Audio &&
+                    item.uiState.kind != NoteeAttachmentKind.Video &&
+                    item.uiState.kind != NoteeAttachmentKind.OnlineOnly) ||
                     item.uiState.files.all { attachments.playsItself(it.name) },
                 onOpen = attachments::open,
                 onPlayOrPause = attachments::playOrPause,
@@ -552,6 +563,15 @@ class CompositionViewModel(
                             noteeManager.triggerNoteeSnackBar(
                                 NativeText.ResourceText(if (ok) Res.string.snackbar_media_downloaded_local else Res.string.snackbar_media_download_failed)
                             )
+                        }
+                    }
+                },
+                onPlayStream = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.OnlineOnly }?.let {
+                    calls.of1(item.key, "play stream") { file ->
+                        viewModelScope.launch {
+                            val noteId = noteEditorSession.editorStateFlow.value.noteId
+                            val containerUuid = noteId?.let { vault?.containerOfNote(it)?.uuid }
+                            attachments.playOrPauseStream(file, containerUuid)
                         }
                     }
                 },

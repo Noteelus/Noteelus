@@ -225,6 +225,14 @@ class DriveClient(
         ).firstOrNull()
     }
 
+    suspend fun findSealedFile(folderId: String, fileUuid: String): DriveFile? {
+        return list(
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
+                "and '$folderId' in parents and trashed = false"
+        ).firstOrNull()
+    }
+
     private suspend fun list(query: String): List<DriveFile> {
         val files = mutableListOf<DriveFile>()
         var pageToken: String? = null
@@ -542,6 +550,27 @@ class DriveClient(
             url.takeFrom("$FILES_URL/$fileId")
             parameter("alt", "media")
             timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
+        }
+    }
+
+    // Downloads an inclusive byte range [start, endInclusive] of a Drive file for streaming playback
+    suspend fun downloadRange(fileId: String, start: Long, endInclusive: Long): ByteArray {
+        require(start >= 0L && endInclusive >= start)
+        return callFor({ response ->
+            val raw = response.readRawBytes()
+            if (response.status.value == 206) {
+                raw
+            } else {
+                val from = start.coerceAtMost(raw.size.toLong()).toInt()
+                val to = (endInclusive + 1L).coerceAtMost(raw.size.toLong()).toInt()
+                if (from >= to) ByteArray(0) else raw.copyOfRange(from, to)
+            }
+        }, accept = { it == 206 }) {
+            method = HttpMethod.Get
+            url.takeFrom("$FILES_URL/$fileId")
+            parameter("alt", "media")
+            header(HttpHeaders.Range, "bytes=$start-$endInclusive")
+            timeout { requestTimeoutMillis = DRIVE_TIMEOUT_MILLIS }
         }
     }
 

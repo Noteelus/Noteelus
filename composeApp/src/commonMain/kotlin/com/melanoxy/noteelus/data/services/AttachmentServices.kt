@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.services
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 
 // Opens a file of a note in the app the system gives its kind: the default app on a computer, the
 // one Android picks, Quick Look on iOS, a fake in the tests. Each platform binds its own in
@@ -46,12 +47,21 @@ interface VideoPlayer {
     // opens the file in the system's player instead
     fun playsItself(name: String): Boolean
 
+    // True when loadStream() supports progressive random-access playback without full local download
+    val supportsStreaming: Boolean get() = false
+
     // The video's first picture, at most maxWidth pixels wide, with its proportions and length.
     // null when this device cannot read them
     suspend fun posterOf(path: String, maxWidth: Int): VideoPoster?
 
     // Throws when the file cannot be played
     suspend fun load(path: String): Video
+
+    // Plays a progressive stream from a RandomAccessByteSource; owns and closes `source`
+    suspend fun loadStream(name: String, source: RandomAccessByteSource): Video {
+        runCatching { source.close() }
+        throw UnsupportedOperationException("Streaming is not supported by this VideoPlayer")
+    }
 }
 
 // What a video shows before it plays: its first picture, null where the device gives none, and the
@@ -63,6 +73,9 @@ interface Video : Sound {
     // Natural display size in pixels (rotation already applied), 0 until known
     val width: Int get() = 0
     val height: Int get() = 0
+
+    // Captures a snapshot of the currently decoded frame for poster caching, or null if unavailable
+    suspend fun captureCurrentFrame(): ImageBitmap? = null
 
     // Its picture of now, filling the place it is given, which has the video's proportions
     @Composable

@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
 import android.graphics.SurfaceTexture
+import android.media.AudioAttributes
+import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.os.Build
@@ -15,9 +17,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,11 +34,17 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
 
     override fun playsItself(name: String) = true
 
+    override val supportsStreaming: Boolean = true
+
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = withContext(Dispatchers.IO) {
         val dataSource = openSealedMediaDataSource(vault(), path)
         val retriever = MediaMetadataRetriever()
         try {
-            if (dataSource != null) retriever.setDataSource(dataSource) else retriever.setDataSource(path)
+            if (dataSource != null) {
+                retriever.setDataSource(dataSource)
+            } else {
+                java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
+            }
             fun number(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
             val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
             val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
@@ -63,10 +73,14 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
 
     override suspend fun load(path: String): Video = withContext(Dispatchers.IO) {
         val dataSource = openSealedMediaDataSource(vault(), path)
-        val player = MediaPlayer()
+        val player = MediaPlayer().apply { setAudioAttributes(mediaAudioAttributes()) }
         var isTurned = false
         try {
-            if (dataSource != null) player.setDataSource(dataSource) else player.setDataSource(path)
+            if (dataSource != null) {
+                player.setDataSource(dataSource)
+            } else {
+                java.io.FileInputStream(path).use { player.setDataSource(it.fd) }
+            }
             player.prepare()
             isTurned = readRotationTurned(path)
         } catch (e: Throwable) {
@@ -77,12 +91,52 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
         MediaVideo(player, dataSource, isTurned)
     }
 
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource): Video = withContext(Dispatchers.IO) {
+        val isTurned = readStreamRotationTurned(source)
+        val dataSource = RandomAccessMediaDataSource(source)
+        val player = MediaPlayer().apply { setAudioAttributes(mediaAudioAttributes()) }
+        try {
+            player.setDataSource(dataSource)
+            player.prepare()
+        } catch (e: Throwable) {
+            runCatching { player.release() }
+            runCatching { dataSource.close() }
+            throw e
+        }
+        MediaVideo(player, dataSource, isTurned)
+    }
+
+    private fun mediaAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+            .build()
+
+    private fun readStreamRotationTurned(source: RandomAccessByteSource): Boolean {
+        val probeSource = RandomAccessMediaDataSource(source, closeUnderlying = false)
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(probeSource)
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toLongOrNull() ?: 0L
+            rotation % 180L != 0L
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { retriever.release() }
+            runCatching { probeSource.close() }
+        }
+    }
+
     private suspend fun readRotationTurned(path: String): Boolean {
         val rotationSource = openSealedMediaDataSource(vault(), path)
         val retriever = MediaMetadataRetriever()
         return try {
             runCatching {
-                if (rotationSource != null) retriever.setDataSource(rotationSource) else retriever.setDataSource(path)
+                if (rotationSource != null) {
+                    retriever.setDataSource(rotationSource)
+                } else {
+                    java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
+                }
                 val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toLongOrNull() ?: 0L
                 rotation % 180L != 0L
             }.getOrDefault(false)
@@ -97,11 +151,25 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
 // from touching the released player
 private class MediaVideo(
     private val player: MediaPlayer,
-    private val dataSource: SealedMediaDataSource?,
+    private val dataSource: MediaDataSource?,
     private val isTurned: Boolean,
 ) : Video {
 
+    override suspend fun captureCurrentFrame(): ImageBitmap? {
+        if (isReleased) return null
+        return withContext(Dispatchers.Main) {
+            if (isReleased) return@withContext null
+            val tv = textureView ?: return@withContext null
+            if (!tv.isAvailable || tv.width <= 0 || tv.height <= 0) return@withContext null
+            val scale = minOf(1f, 640f / maxOf(tv.width, tv.height))
+            val dstW = (tv.width * scale).roundToInt().coerceAtLeast(1)
+            val dstH = (tv.height * scale).roundToInt().coerceAtLeast(1)
+            tv.getBitmap(dstW, dstH)?.asImageBitmap()
+        }
+    }
+
     private var isReleased = false
+    private var wantsPlay = false
     private var volume = 1f
     private var isMuted = false
     private var videoWidth by mutableIntStateOf(if (isTurned) player.videoHeight else player.videoWidth)
@@ -109,11 +177,17 @@ private class MediaVideo(
     // The surface the player draws on now: a view that goes after another took the player keeps
     // its hands off it (the pane's card and the large view hand the video to each other)
     private var current: Surface? = null
+    private var textureView: TextureView? = null
 
     init {
         player.setOnVideoSizeChangedListener { _, w, h ->
             videoWidth = if (isTurned) h else w
             videoHeight = if (isTurned) w else h
+        }
+        player.setOnCompletionListener { wantsPlay = false }
+        player.setOnErrorListener { _, _, _ ->
+            wantsPlay = false
+            false
         }
     }
 
@@ -121,9 +195,23 @@ private class MediaVideo(
     override val height get() = videoHeight
     override val durationMillis get() = if (isReleased) 0L else player.duration.toLong()
     override val positionMillis get() = if (isReleased) 0L else player.currentPosition.toLong()
-    override val isPlaying get() = !isReleased && player.isPlaying
-    override fun play() = player.start()
-    override fun pause() = player.pause()
+    override val isPlaying get() = !isReleased && (player.isPlaying || (wantsPlay && current == null))
+
+    override fun play() {
+        if (isReleased) return
+        wantsPlay = true
+        // Wait for TextureView's Surface before starting MediaCodec so playback never glitches or black-screens
+        if (current != null && !player.isPlaying) {
+            player.start()
+        }
+    }
+
+    override fun pause() {
+        wantsPlay = false
+        if (!isReleased && player.isPlaying) {
+            player.pause()
+        }
+    }
 
     override fun seekTo(positionMillis: Long) {
         if (isReleased) return
@@ -152,7 +240,10 @@ private class MediaVideo(
     }
 
     override fun release() {
+        wantsPlay = false
         isReleased = true
+        textureView = null
+        current = null
         try {
             player.release()
         } finally {
@@ -179,8 +270,9 @@ private class MediaVideo(
             AndroidView(
                 modifier = viewModifier,
                 factory = { context ->
-                    TextureView(context).apply {
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    TextureView(context).also { view ->
+                        textureView = view
+                        view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                             private var surface: Surface? = null
 
                             override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
@@ -188,6 +280,9 @@ private class MediaVideo(
                                 surface = Surface(texture).also {
                                     player.setSurface(it)
                                     current = it
+                                }
+                                if (wantsPlay && !isReleased && !player.isPlaying) {
+                                    runCatching { player.start() }
                                 }
                             }
 
@@ -197,6 +292,7 @@ private class MediaVideo(
                                     player.setSurface(null)
                                     current = null
                                 }
+                                if (textureView === view) textureView = null
                                 surface?.release()
                                 surface = null
                                 return true

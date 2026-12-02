@@ -872,6 +872,32 @@ internal class DriveAttachments(
         uploadSealedPosterFile(files, containerUuid, fileUuid, folderId)
     }
 
+    suspend fun openVideoStream(
+        storedName: String,
+        sealedContainerUuid: String? = null,
+    ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+        if (sealedContainerUuid != null) {
+            val vault = vault ?: return null
+            val fileUuid = uuidPartOf(storedName) ?: return null
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId ?: return null
+            val remote = runCatching { drive.findSealedFile(folderId, fileUuid) }.getOrNull() ?: return null
+            val sealedSize = remote.size ?: return null
+            updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
+            val raw = DriveRangeSource(drive, remote.id, sealedSize)
+            val reader = vault.openSealedFileReader(sealedContainerUuid, storedName, raw) ?: run {
+                runCatching { raw.close() }
+                return null
+            }
+            return reader.asThreadSafeSource()
+        }
+        val remote = runCatching { drive.findAttachment(storedName) }.getOrNull() ?: return null
+        val size = remote.size ?: return null
+        updatePlainRemoteAttachments {
+            it + (storedName to DriveAttachmentInfo(storedName, size, remote.thumbnailLink ?: it[storedName]?.thumbnailLink))
+        }
+        return DriveRangeSource(drive, remote.id, size)
+    }
+
     private fun isSealedLocally(name: String): Boolean {
         val vault = vault ?: return false
         return vault.state.value.open.any { containerUuid -> vault.shownPathOf(containerUuid, name) != null }

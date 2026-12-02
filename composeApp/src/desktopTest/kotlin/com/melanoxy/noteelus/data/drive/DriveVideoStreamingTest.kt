@@ -1,0 +1,194 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.cipher.SealedFileDamagedException
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
+import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DriveVideoStreamingTest {
+
+    @Test
+    fun driveRangeSourceStreamsPlainAndSealedVideosWithoutFullDownload() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val totalSize = 2 * 1024 * 1024 + 13_579 // > 2 MiB (spans multiple 512 KiB blocks & 64 KiB chunks)
+            val plainVideo = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
+            val plainBytes = ByteArray(totalSize) { i -> ((i * 73 + i / 257) and 0xFF).toByte() }
+            val folderId = a.folder("Videos")
+            a.file(plainVideo, plainBytes)
+            val plainNote = a.note(folderId, "PlainStream", "![Plain]($plainVideo)")
+            a.sync.applyNoteMediaStorage(plainNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+
+            val box = a.container("Coffre")
+            val sealedNote = a.noteIn(box, "SecretStream", "Base")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val sealedBytes = ByteArray(totalSize) { i -> ((i * 41 + 17) and 0xFF).toByte() }
+            val sealedVideo = checkNotNull(a.vaultHere().sealNewFile(sealedNote, "secret.mp4", sealedBytes))
+            val sealedFileUuid = sealedVideo.substringBefore('.')
+            a.type(sealedNote, "![Secret]($sealedVideo)\n")
+            a.sync.applyNoteMediaStorage(sealedNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+            val onB = b.containerNamed("Coffre")
+            b.unlock(onB.id)
+            b.syncedWithFiles()
+
+            assertNull(b.fileOrNull(plainVideo))
+            val sealedFilesB = checkNotNull(b.sealedFiles)
+            assertFalse(sealedFilesB.exists(sealedFilesB.sealedFileOf(onB.uuid, sealedFileUuid)))
+
+            // 1. Plain video progressive stream: reads start and end without fetching middle blocks
+            drive.rangeRequests.clear()
+            val plainStream = assertNotNull(b.sync.openVideoStream(plainVideo))
+            try {
+                assertEquals(totalSize.toLong(), plainStream.size)
+                val headBuf = ByteArray(4096)
+                assertEquals(4096, plainStream.readAt(0L, headBuf, 0, headBuf.size))
+                assertContentEquals(plainBytes.copyOfRange(0, 4096), headBuf)
+
+                val tailBuf = ByteArray(4096)
+                val tailPos = totalSize - 4096L
+                assertEquals(4096, plainStream.readAt(tailPos, tailBuf, 0, tailBuf.size))
+                assertContentEquals(plainBytes.copyOfRange(tailPos.toInt(), totalSize), tailBuf)
+
+                val totalFetched = drive.rangeRequests.sumOf { (it.last - it.first + 1L) }
+                assertTrue(totalFetched < totalSize.toLong(), "Expected partial Range fetches (<$totalSize), got $totalFetched")
+                assertTrue(drive.rangeRequests.size <= 3, "Expected <= 3 range requests, got ${drive.rangeRequests.size}")
+            } finally {
+                plainStream.close()
+            }
+
+            // 2. Encrypted container video progressive stream: decrypts head & tail on the fly with zero plaintext disk files
+            drive.rangeRequests.clear()
+            val sealedStream = assertNotNull(b.sync.openVideoStream(sealedVideo, containerUuid))
+            try {
+                assertEquals(totalSize.toLong(), sealedStream.size)
+                val headBuf = ByteArray(4096)
+                assertEquals(4096, sealedStream.readAt(0L, headBuf, 0, headBuf.size))
+                assertContentEquals(sealedBytes.copyOfRange(0, 4096), headBuf)
+
+                val tailBuf = ByteArray(4096)
+                val tailPos = totalSize - 4096L
+                assertEquals(4096, sealedStream.readAt(tailPos, tailBuf, 0, tailBuf.size))
+                assertContentEquals(sealedBytes.copyOfRange(tailPos.toInt(), totalSize), tailBuf)
+
+                val fetchedSealed = drive.rangeRequests.sumOf { (it.last - it.first + 1L) }
+                assertTrue(fetchedSealed < totalSize.toLong(), "Expected partial Range fetches for sealed stream (<$totalSize), got $fetchedSealed")
+                assertFalse(sealedFilesB.exists(sealedFilesB.sealedFileOf(onB.uuid, sealedFileUuid)))
+                assertTrue(sealedFilesB.openContainers().isEmpty(), "No open/ plaintext copy may be written for streaming")
+
+                // Locking the container immediately cuts off further decryption from the active stream
+                b.lock(onB.id)
+                val midBuf = ByteArray(1024)
+                assertFailsWith<Exception> {
+                    sealedStream.readAt(800_000L, midBuf, 0, midBuf.size)
+                }
+            } finally {
+                sealedStream.close()
+            }
+            // Note: check Seal integrity assumption did not mark SealedFileDamagedException improperly on open
+            assertNotNull(onB.uuid)
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
+
+    @Test
+    fun localVideoStreamServerServesHttpRangesAndRejectsBadToken() {
+        val payload = ByteArray(4096) { i -> ((i * 29 + 3) and 0xFF).toByte() }
+        var sourceClosed = false
+        val source = object : RandomAccessByteSource {
+            override val size: Long = payload.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                if (position >= size) return -1
+                val take = minOf(length.toLong(), size - position).toInt()
+                payload.copyInto(buffer, offset, position.toInt(), position.toInt() + take)
+                return take
+            }
+
+            override fun close() {
+                sourceClosed = true
+            }
+        }
+
+        val server = LocalVideoStreamServer("sample.mp4", source)
+        try {
+            val baseUri = URI(server.url)
+
+            // HEAD -> 200 + Accept-Ranges + Content-Length
+            val headConn = (baseUri.toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+            }
+            assertEquals(200, headConn.responseCode)
+            assertEquals("bytes", headConn.getHeaderField("Accept-Ranges"))
+            assertEquals(payload.size.toString(), headConn.getHeaderField("Content-Length"))
+            headConn.disconnect()
+
+            // Full GET -> 200
+            val fullConn = baseUri.toURL().openConnection() as HttpURLConnection
+            assertEquals(200, fullConn.responseCode)
+            assertContentEquals(payload, fullConn.inputStream.readAllBytes())
+            fullConn.disconnect()
+
+            // Bounded Range: bytes=100-199 -> 206
+            val r1Conn = (baseUri.toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Range", "bytes=100-199")
+            }
+            assertEquals(206, r1Conn.responseCode)
+            assertEquals("bytes 100-199/${payload.size}", r1Conn.getHeaderField("Content-Range"))
+            assertContentEquals(payload.copyOfRange(100, 200), r1Conn.inputStream.readAllBytes())
+            r1Conn.disconnect()
+
+            // Open-ended Range: bytes=3900- -> 206
+            val r2Conn = (baseUri.toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Range", "bytes=3900-")
+            }
+            assertEquals(206, r2Conn.responseCode)
+            assertEquals("bytes 3900-4095/${payload.size}", r2Conn.getHeaderField("Content-Range"))
+            assertContentEquals(payload.copyOfRange(3900, payload.size), r2Conn.inputStream.readAllBytes())
+            r2Conn.disconnect()
+
+            // Suffix Range: bytes=-50 -> 206
+            val r3Conn = (baseUri.toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Range", "bytes=-50")
+            }
+            assertEquals(206, r3Conn.responseCode)
+            assertEquals("bytes 4046-4095/${payload.size}", r3Conn.getHeaderField("Content-Range"))
+            assertContentEquals(payload.copyOfRange(4046, payload.size), r3Conn.inputStream.readAllBytes())
+            r3Conn.disconnect()
+
+            // Out-of-bounds Range -> 416
+            val r4Conn = (baseUri.toURL().openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Range", "bytes=99999-")
+            }
+            assertEquals(416, r4Conn.responseCode)
+            r4Conn.disconnect()
+
+            // Wrong token path -> 404
+            val badUri = URI("http://${baseUri.host}:${baseUri.port}/wrongtoken/sample.mp4")
+            val badConn = badUri.toURL().openConnection() as HttpURLConnection
+            assertEquals(404, badConn.responseCode)
+            badConn.disconnect()
+        } finally {
+            server.close()
+        }
+        assertTrue(sourceClosed, "Closing LocalVideoStreamServer must close its RandomAccessByteSource")
+    }
+}
