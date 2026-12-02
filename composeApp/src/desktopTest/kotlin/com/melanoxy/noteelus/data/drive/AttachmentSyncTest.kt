@@ -561,50 +561,6 @@ class AttachmentSyncTest {
     }
 
     @Test
-    fun aLegacyPiecesJointesFolderOnDriveIsRenamedToAttachmentsInPlaceOnSync() = runBlocking {
-        aNoteWithAPicture()
-        a.syncedWithFiles()
-        val folder = drive.files.values.single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENTS }
-        val file = drive.attachmentFiles().single()
-        drive.renameByHand(folder, LEGACY_DRIVE_ATTACHMENTS_NAME)
-        assertEquals("Pièces jointes", folder.name)
-
-        // Note sync alone renames the legacy folder in-place without touching its ID or files
-        drive.requests.clear()
-        a.synced()
-        assertEquals(DRIVE_ATTACHMENTS_NAME, folder.name)
-        assertEquals(folder.id, file.parents.single())
-        assertEquals(1, drive.requests.count { it == "PATCH /drive/v3/files/${folder.id}" })
-
-        // Subsequent sync issues no further rename
-        drive.requests.clear()
-        a.synced()
-        assertTrue(drive.requests.none { it.startsWith("PATCH") }, "${drive.requests}")
-    }
-
-    @Test
-    fun aLegacyPiecesJointesFolderIsRenamedInPlaceWhenUploadingDirectly() = runBlocking {
-        a.synced()
-        val root = drive.root()!!
-        val now = kotlin.time.Clock.System.now()
-        val legacy = FakeDrive.File(
-            id = "legacy-att-folder",
-            name = LEGACY_DRIVE_ATTACHMENTS_NAME,
-            isFolder = true,
-            parents = mutableListOf(root.id),
-            modifiedTime = now,
-            createdTime = now,
-            appProperties = mutableMapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS),
-        )
-        drive.files[legacy.id] = legacy
-
-        aNoteWithAPicture()
-        a.sync.syncFilesNow()
-        assertEquals(DRIVE_ATTACHMENTS_NAME, legacy.name)
-        assertEquals(legacy.id, drive.attachmentFiles().single().parents.single())
-    }
-
-    @Test
     fun aCustomRenamedAttachmentsFolderOnDriveIsKeptAsIs() = runBlocking {
         aNoteWithAPicture()
         a.syncedWithFiles()

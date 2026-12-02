@@ -222,11 +222,12 @@ class DriveClient(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' } " +
                 "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
                 "and '$folderId' in parents and trashed = false"
-        ).firstOrNull()
+        ).maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
     }
 
     suspend fun findSealedFile(folderId: String, fileUuid: String): DriveFile? {
-        return listSealedFileCopies(folderId, fileUuid).firstOrNull()
+        return listSealedFileCopies(folderId, fileUuid)
+            .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
     }
 
     suspend fun listSealedFileCopies(folderId: String, fileUuid: String): List<DriveFile> {

@@ -283,4 +283,81 @@ class DriveVideoStreamingTest {
             b.close()
         }
     }
+
+    @Test
+    fun syncRepairsLocalDamagedFileTrashesOldResealedPosterAndProbesRemoteDamagedOnlineOnly() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "RepairAndProbe", "Base")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val payload = ByteArray(140_000) { i -> ((i * 29 + 3) and 0xFF).toByte() }
+            val stored = checkNotNull(a.vaultHere().sealNewFile(noteId, "video.mp4", payload))
+            val fileUuid = stored.substringBefore('.')
+            val posterV1 = byteArrayOf(1, 2, 3, 4, 5)
+            val posterV2 = byteArrayOf(6, 7, 8, 9, 10)
+            assertNotNull(a.vaultHere().saveSealedPoster(containerUuid, stored, posterV1))
+            a.type(noteId, "![V]($stored)\n")
+            a.syncedWithFiles()
+
+            b.syncedWithFiles()
+            val onB = b.containerNamed("Coffre")
+            b.unlock(onB.id)
+            b.syncedWithFiles()
+
+            // Create foreign-key NEF1 bytes to corrupt B's local file
+            val foreign = a.container("Autre")
+            val foreignNote = a.noteIn(foreign, "Foreign", "Text")
+            a.encrypt(foreign)
+            val foreignUuid = checkNotNull(a.database.sealedDao().container(foreign)).uuid
+            val foreignStored = checkNotNull(a.vaultHere().sealNewFile(foreignNote, "bad.mp4", ByteArray(16_384) { 7 }))
+            val badBytes = okio.FileSystem.SYSTEM.read(a.sealedFiles!!.sealedFileOf(foreignUuid, foreignStored.substringBefore('.'))) { readByteArray() }
+
+            val localBPath = b.sealedFiles!!.sealedFileOf(containerUuid, fileUuid)
+            b.sealedFiles!!.writeWhole(localBPath) { sink -> sink.write(badBytes, 0, badBytes.size) }
+            b.vaultHere().reportDamagedFile(containerUuid, stored)
+
+            // 1. B syncs -> downloads valid Drive copy, repairs local file, and clears damagedFiles
+            b.syncedWithFiles()
+            assertTrue(b.vaultHere().damagedFiles.value[containerUuid].isNullOrEmpty())
+            assertContentEquals(payload, b.vaultHere().openPicture(b.sealedFiles!!.shownPath(containerUuid, stored)))
+
+            // 2. A replaces poster and marks resealed -> older Drive poster copy is trashed
+            val oldDrivePoster = drive.files.values.single {
+                !drive.isTrashed(it) &&
+                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid
+            }
+            assertNotNull(a.vaultHere().saveSealedPoster(containerUuid, stored, posterV2))
+            a.sealedFiles!!.markResealed(containerUuid, setOf(fileUuid))
+            a.syncedWithFiles()
+            assertTrue(drive.isTrashed(oldDrivePoster), "Old .nposter on Drive must be trashed after resealed upload")
+
+            // 3. ONLINE_ONLY_LARGE remote-only file with bad Drive bytes is detected by probeRemoteDamagedSealedFiles
+            val remoteNote = a.newSealedNote(box, "RemoteOnly", "Base")
+            val remoteStored = checkNotNull(a.vaultHere().sealNewFile(remoteNote, "remote.mp4", payload))
+            val remoteUuid = remoteStored.substringBefore('.')
+            a.type(remoteNote, "![R]($remoteStored)\n")
+            a.sync.applyNoteMediaStorage(remoteNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+            b.syncedWithFiles()
+
+            // Replace the remote Drive file's bytes with unreadable bytes
+            val remoteDriveFile = drive.files.values.single {
+                !drive.isTrashed(it) &&
+                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
+                    it.appProperties[DRIVE_STORED_NAME] == remoteUuid
+            }
+            remoteDriveFile.bytes = badBytes
+            assertFalse(b.sealedFiles!!.exists(b.sealedFiles!!.sealedFileOf(containerUuid, remoteUuid)))
+            val probed = b.sync.probeRemoteDamagedSealedFiles(containerUuid)
+            assertTrue("$remoteUuid.nfile" in probed, "Expected remote-only broken file in probed=$probed")
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
 }

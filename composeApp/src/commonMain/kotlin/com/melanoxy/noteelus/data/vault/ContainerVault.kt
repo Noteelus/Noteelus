@@ -318,6 +318,31 @@ class ContainerVault(
         }
     }
 
+    suspend fun canOpenSealedFile(containerUuid: String, fileUuid: String, path: okio.Path): Boolean {
+        val cipher = cipher ?: return false
+        val files = files ?: return false
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return false
+        return canOpenSealedWithKey(cipher, files, path, key, fileUuid)
+    }
+
+    private suspend fun canOpenSealedWithKey(
+        cipher: ContainerCipher,
+        files: SealedFiles,
+        path: okio.Path,
+        key: ContainerKey,
+        fileUuid: String,
+    ): Boolean = withContext(Dispatchers.Default) {
+        val src = runCatching { files.openRandomAccess(path) }.getOrNull() ?: return@withContext false
+        val res = runCatching { cipher.openFileReader(key, fileUuid, src) }.getOrNull()
+        if (res is FileReaderOpening.Opened) {
+            runCatching { res.reader.close() }
+            true
+        } else {
+            if (res == null) runCatching { src.close() }
+            false
+        }
+    }
+
     // A lock that could not be made, whoever asked for it (Verrouiller, the time away, the app
     // lock): its container stays open, and the screens say so (lot K3)
     private val lockRefusedFlow = MutableSharedFlow<ContainerEntity>(extraBufferCapacity = 8)
@@ -1211,6 +1236,8 @@ class ContainerVault(
                     throw e
                 }
                 if (opening !is FileOpening.Opened) {
+                    // Already sealed under firstKey (e.g. a remote file synced later or recovered earlier): leave intact
+                    if (canOpenSealedWithKey(cipher, files, source, firstKey, fileUuid)) continue
                     files.forgetMerge(uuid)
                     return VaultAnswer.RowsDamaged
                 }
@@ -1286,12 +1313,17 @@ class ContainerVault(
     // After the commit: each file and poster sealed again takes its old one's place, then the mark goes
     private suspend fun finishMerge(files: SealedFiles, containerUuid: String) {
         val resealedFiles = files.mergedFiles(containerUuid)
-        files.markResealed(containerUuid, resealedFiles.map { it.name.removeSuffix(".nfile") })
+        val resealedPosters = files.mergedPosters(containerUuid)
+        files.markResealed(
+            containerUuid,
+            resealedFiles.map { it.name.removeSuffix(".nfile") } +
+                resealedPosters.map { it.name.removeSuffix(".nposter") },
+        )
         for (staged in resealedFiles) {
             files.putMergedInPlace(containerUuid, staged)
             mergeStep("in place")
         }
-        for (stagedPoster in files.mergedPosters(containerUuid)) {
+        for (stagedPoster in resealedPosters) {
             files.putMergedInPlace(containerUuid, stagedPoster)
         }
         files.forgetMerge(containerUuid)
@@ -1507,17 +1539,7 @@ class ContainerVault(
 
                     var recoveredFile = false
                     for (oldKey in candidateKeys) {
-                        val canOpen = withContext(Dispatchers.Default) {
-                            val src = runCatching { files.openRandomAccess(sealedPath) }.getOrNull() ?: return@withContext false
-                            val res = runCatching { cipher.openFileReader(oldKey, fileUuid, src) }.getOrNull()
-                            if (res is FileReaderOpening.Opened) {
-                                runCatching { res.reader.close() }
-                                true
-                            } else {
-                                if (res == null) runCatching { src.close() }
-                                false
-                            }
-                        }
+                        val canOpen = canOpenSealedWithKey(cipher, files, sealedPath, oldKey, fileUuid)
                         if (!canOpen) continue
                         val staged = files.mergedFileOf(uuid, fileUuid)
                         val opening = runCatching {
@@ -1537,6 +1559,7 @@ class ContainerVault(
                 }
 
                 val keysForPosters = (matchedOldKeys + candidateKeys).distinct()
+                val recoveredPosters = mutableSetOf<String>()
                 if (keysForPosters.isNotEmpty()) {
                     withContext(Dispatchers.Default) {
                         for (posterUuid in files.sealedPosterUuids(uuid)) {
@@ -1548,19 +1571,24 @@ class ContainerVault(
                                     ?: continue
                                 val resealed = cipher.seal(currentKey, PieceKind.FilePoster, posterUuid, opened)
                                 opened.fill(0)
-                                runCatching {
+                                val written = runCatching {
                                     files.writeWhole(posterPath) { sink -> sink.write(resealed, 0, resealed.size) }
-                                }
+                                    true
+                                }.getOrDefault(false)
+                                if (written) recoveredPosters += posterUuid
                                 break
                             }
                         }
                     }
                 }
+                if (recoveredPosters.isNotEmpty()) {
+                    files.markResealed(uuid, recoveredPosters)
+                }
 
                 damagedFilesFlow.update { current ->
                     if (remaining.isEmpty()) current - uuid else current + (uuid to remaining)
                 }
-                if (recovered > 0) changed()
+                if (recovered > 0 || recoveredPosters.isNotEmpty()) changed()
 
                 FileRecoveryResult(
                     recovered = recovered,

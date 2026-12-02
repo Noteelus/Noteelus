@@ -233,6 +233,7 @@ internal val heldVideoCount: Int get() = heldVideos.size
 // player when no file is named, is let go, and its disposal waited for. On Windows a file a player
 // still holds cannot be deleted. With no video open it does nothing, and never starts JavaFX
 suspend fun letGoOfVideos(path: String? = null) {
+    letGoOfMacVideos(path)
     if (heldVideos.isEmpty()) return
     val root = path?.let { File(it).absoluteFile.toPath().normalize() }
     heldVideos.filter {

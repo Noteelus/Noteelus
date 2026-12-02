@@ -223,6 +223,31 @@ val selfTestResources = tasks.register<Sync>("selfTestResources") {
 }
 kotlin.sourceSets.getByName("desktopMain").resources.srcDir(selfTestResources)
 
+val macAvResourcesDir = layout.buildDirectory.dir("generated/macAvResources")
+val macAvSource = file("src/desktopMain/native/macos/noteelus_avplayer.m")
+val compileMacAvPlayerDylib = tasks.register<Exec>("compileMacAvPlayerDylib") {
+    onlyIf { System.getProperty("os.name").lowercase().contains("mac") }
+    inputs.file(macAvSource)
+    outputs.dir(macAvResourcesDir)
+    doFirst {
+        macAvResourcesDir.get().dir("macos").asFile.mkdirs()
+    }
+    val outDylib = macAvResourcesDir.get().file("macos/libnoteelus_avplayer.dylib").asFile.absolutePath
+    commandLine(
+        "sh",
+        "-c",
+        """
+        clang -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -shared -fobjc-arc -O2 \
+            -framework Foundation -framework AVFoundation -framework CoreMedia -framework CoreVideo \
+            -framework CoreGraphics -framework QuartzCore \
+            -install_name @rpath/libnoteelus_avplayer.dylib \
+            "${macAvSource.absolutePath}" -o "$outDylib" && \
+        codesign --force --sign - "$outDylib"
+        """.trimIndent(),
+    )
+}
+kotlin.sourceSets.getByName("desktopMain").resources.srcDir(compileMacAvPlayerDylib.map { macAvResourcesDir.get() })
+
 // The desktop app carries the Android .apk, to hand to a phone (Réglages > Installer sur mon
 // téléphone). It is taken from the release build of androidApp, which this task does not run: when
 // the .apk is not built, nothing is copied and the guide says so. tools/release.sh builds the .apk
@@ -264,7 +289,7 @@ compose.desktop {
             targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
-            packageVersion = "1.0.93"
+            packageVersion = "1.0.94"
             // Only the Java modules the app needs go in the installer. The list is a file, shared
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there

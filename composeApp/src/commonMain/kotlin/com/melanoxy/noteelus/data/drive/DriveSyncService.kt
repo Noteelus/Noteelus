@@ -740,6 +740,12 @@ class DriveSyncService(
         return withContext(context) { target.downloadUnreadableForRecovery(containerUuid, storedNames) }
     }
 
+    override suspend fun probeRemoteDamagedSealedFiles(containerUuid: String): Set<String> {
+        val target = files ?: return emptySet()
+        if (auth.account.value !is DriveAccount.SignedIn) return emptySet()
+        return withContext(context) { target.probeRemoteDamagedSealedFiles(containerUuid) }
+    }
+
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
         resolveAll(listOf(conflict), choice)
     }
