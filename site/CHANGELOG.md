@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.95] - 2026-12-03
+
+Android damaged-video crash fix, lean exit Drive sync progress, and clearer editor tab bar tooltips.
+
+### New & Improved
+- **Lean Desktop exit Drive sync dialog**: Added a slim progress bar, file counts, and maximum countdown when finishing Google Drive sync on exit.
+- **Clearer editor tab bar tooltips**: Clarified expand/shrink tooltips on the editor tab bar.
+
+### Fixed
+- **Android crash when opening damaged or failing encrypted videos**: Removed the nested `verticalScroll` inside `RecoverFilesDialog` so the recovery dialog opens cleanly on phones and desktops, and hardened Android `MediaPlayer` and `MediaDataSource` error handling during playback and streaming.
+
 ## [1.0.94] - 2026-12-02
 
 Native macOS AVFoundation video player (HEVC/H.265, H.264, ProRes, and streaming without re-encoding), hardened encrypted merge & recovery guarantees, and legacy Drive sync cleanup.
