@@ -565,4 +565,57 @@ class NoteSaveOnExitTest {
             }
         }
     }
+
+    @Test
+    fun closingTheWindowOrShutdownStopsPlaybackImmediatelyBeforeDriveSyncFinishes() = runBlocking {
+        val finishSync = CompletableDeferred<Unit>()
+        var stoppedBeforeFlushFinished = false
+        val playbackStopped = AtomicBoolean(false)
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                stoppedBeforeFlushFinished = playbackStopped.get()
+                finishSync.await()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit(stopPlayback = { playbackStopped.set(true) }).apply {
+                dialogDelayMillis = 20
+                windowCloseSyncTimeoutMillis = 12_000
+            }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            app.ui {
+                app.composedEditorField()("typed before slow sync")
+                application.closeWindow(saveOnExit)
+            }
+            app.waitUntil("playback stopped immediately before Drive sync completed") { playbackStopped.get() }
+            assertTrue(stoppedBeforeFlushFinished, "stopPlayback must run before flush() waits")
+            assertFalse(exited.get(), "still waiting for Drive sync")
+            finishSync.complete(Unit)
+            app.waitUntil("app exits after sync") { exited.get() }
+        }
+
+        val hookStopped = AtomicBoolean(false)
+        val saveOnHook = SaveOnExit(
+            noteEditorSession = { null },
+            saveLayout = {},
+            driveSync = { null },
+            emptyOpenedCopies = {},
+            stopPlayback = { hookStopped.set(true) },
+        )
+        saveOnHook.save()
+        assertTrue(hookStopped.get(), "shutdown hook save() must also stop playback")
+    }
 }

@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.BooleanControl
 import javax.sound.sampled.Clip
@@ -60,6 +61,13 @@ class JavaSoundPlayer : SoundPlayer {
     }
 }
 
+private val heldSounds = ConcurrentHashMap.newKeySet<ClipSound>()
+
+internal fun letGoOfSounds() {
+    if (heldSounds.isEmpty()) return
+    heldSounds.toList().forEach { runCatching { it.release() } }
+}
+
 private class ClipSound(private val clip: Clip) : Sound {
 
     // A clip stops by itself at its end, and starts running a moment after start(): this says what
@@ -70,6 +78,7 @@ private class ClipSound(private val clip: Clip) : Sound {
     private var isMuted = false
 
     init {
+        heldSounds += this
         clip.addLineListener { event ->
             if (event.type == LineEvent.Type.STOP && clip.framePosition >= clip.frameLength) playing = false
         }
@@ -123,6 +132,7 @@ private class ClipSound(private val clip: Clip) : Sound {
 
     override fun release() {
         playing = false
+        heldSounds -= this
         clip.close()
     }
 }

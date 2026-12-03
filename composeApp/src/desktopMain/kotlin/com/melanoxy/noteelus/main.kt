@@ -65,8 +65,14 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import androidx.compose.runtime.DisposableEffect
 import java.awt.AWTEvent
 import java.awt.Toolkit
+import java.awt.desktop.AppForegroundEvent
+import java.awt.desktop.AppForegroundListener
+import java.awt.desktop.AppHiddenEvent
+import java.awt.desktop.AppHiddenListener
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.unit.dp
@@ -254,6 +260,34 @@ fun main(args: Array<String>) {
                 updater?.onRequestAppExit = { closeWindow(saveOnExit) }
                 onDispose {
                     updater?.onRequestAppExit = null
+                }
+            }
+            DisposableEffect(window, noteeManager) {
+                val windowListener = object : WindowAdapter() {
+                    override fun windowIconified(e: WindowEvent?) {
+                        noteeManager.requestStopPlayback()
+                    }
+                }
+                window.addWindowListener(windowListener)
+                val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
+                val hiddenListener = object : AppHiddenListener {
+                    override fun appHidden(e: AppHiddenEvent?) {
+                        noteeManager.requestStopPlayback()
+                    }
+                    override fun appUnhidden(e: AppHiddenEvent?) = Unit
+                }
+                val foregroundListener = object : AppForegroundListener {
+                    override fun appMovedToBackground(e: AppForegroundEvent?) {
+                        noteeManager.requestStopPlayback()
+                    }
+                    override fun appRaisedToForeground(e: AppForegroundEvent?) = Unit
+                }
+                runCatching { desktop?.addAppEventListener(hiddenListener) }
+                runCatching { desktop?.addAppEventListener(foregroundListener) }
+                onDispose {
+                    window.removeWindowListener(windowListener)
+                    runCatching { desktop?.removeAppEventListener(hiddenListener) }
+                    runCatching { desktop?.removeAppEventListener(foregroundListener) }
                 }
             }
             val scope = rememberCoroutineScope()

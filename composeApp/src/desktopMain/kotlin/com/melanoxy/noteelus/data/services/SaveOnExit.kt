@@ -56,6 +56,8 @@ class SaveOnExit(
     private val emptyOpenedCopies: () -> Unit = {
         KoinPlatform.getKoinOrNull()?.getOrNull<ContainerVault>()?.emptyOpenFolders()
     },
+    // Stop and release any active audio/video playback immediately when quitting
+    private val stopPlayback: () -> Unit = { stopDesktopPlayback() },
 ) {
 
     internal var dialogDelayMillis: Long = EXIT_SYNC_DIALOG_DELAY_MILLIS
@@ -100,6 +102,7 @@ class SaveOnExit(
     fun closeWindow(exitApplication: () -> Unit) {
         if (closingWindow) return
         closingWindow = true
+        runCatching { stopPlayback() }
         val noteSaved = localSaved.value
         val sync = if (noteSaved && !finished) driveSync() else null
         if (sync == null) {
@@ -160,12 +163,14 @@ class SaveOnExit(
     fun quitWithoutWaiting(exitApplication: () -> Unit) {
         if (finished) return
         activeFlushJob?.cancel()
+        runCatching { stopPlayback() }
         finish()
         exitApplication()
     }
 
     private fun finish() {
         finished = true
+        runCatching { stopPlayback() }
         exitStatusJob?.cancel()
         exitStatusJob = null
         exitSyncStatusFlow.value = null
@@ -174,8 +179,15 @@ class SaveOnExit(
     }
 
     fun save() {
+        runCatching { stopPlayback() }
         saved.value
     }
+}
+
+private fun stopDesktopPlayback() {
+    KoinPlatform.getKoinOrNull()?.getOrNull<NoteeManager>()?.requestStopPlayback()
+    runCatching { letGoOfSounds() }
+    runCatching { runBlocking { letGoOfVideos() } }
 }
 
 fun syncDriveNow(driveSync: DriveSync) {

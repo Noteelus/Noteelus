@@ -196,7 +196,10 @@ fun App(
             }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { flushOpenNote() }
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { flushOpenNote() }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+            flushOpenNote()
+            noteeManager.requestStopPlayback()
+        }
 
         // Drive: at launch, after an edit, now and then, and on return to the app. Off the main
         // thread, and nothing at all while Drive is not set up or signed in
@@ -248,6 +251,7 @@ fun App(
         LaunchedEffect(lockState.isLocked) {
             if (lockState.isLocked) {
                 flushOpenNote()
+                noteeManager.requestStopPlayback()
                 noteeDialogBoxState.value = null
                 isUpdateDialogOpen = false
                 if (pendingCrashReport != null) {

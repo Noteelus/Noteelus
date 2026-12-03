@@ -37,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -274,8 +276,9 @@ fun CompositionScreen(
     }
 
     val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
-    // A sound stops when the pane leaves the screen, or when its line goes
+    // A sound stops when the pane leaves the screen, when its line goes, or when the app stops
     DisposableEffect(Unit) { onDispose { compositionUiState.onPaneGone() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { compositionUiState.onPaneGone() }
     LaunchedEffect(compositionItems) {
         compositionUiState.onPaneFiles(filesOf(compositionItems, HashSet()))
         largeViewer.update(noteeLargeEntriesOf(attachmentsOf(compositionItems, ArrayList())))

@@ -813,6 +813,11 @@ class CompositionViewModel(
                 if (driveSync == null) runCatching { fileStorageManager.clearTempFiles() }
             }
         }
+        viewModelScope.launch {
+            noteeManager.stopPlaybackRequestedSharedFlow.collect {
+                attachments.stop()
+            }
+        }
     }
 
     // Reads the saved answers of a note when it becomes the open one, without asking the network or
