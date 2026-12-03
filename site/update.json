@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.94",
-  "publishedAt": "2026-12-02",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.94",
-  "summary": "Native macOS AVFoundation video player (HEVC/H.265, H.264, ProRes, and streaming without re-encoding), hardened encrypted merge & recovery guarantees, and legacy Drive sync cleanup.",
+  "version": "1.0.95",
+  "publishedAt": "2026-12-03",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.95",
+  "summary": "Android damaged-video crash fix, lean exit Drive sync progress, and clearer editor tab bar tooltips.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.94-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.94/Noteelus-1.0.94-mac-apple-silicon.pkg",
-      "size": 124008024,
-      "sha256": "d27377dd74f936beaad5c7bf964451574d86677d7a9c0087f451c73ae88a92e5"
+      "name": "Noteelus-1.0.95-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.95/Noteelus-1.0.95-mac-apple-silicon.pkg",
+      "size": 124041311,
+      "sha256": "5168ad9dd917128791613c7584ef791dd95c3d000efb9193ed0bc2cd23ae6432"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.94-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.94/Noteelus-1.0.94-mac-intel.pkg",
-      "size": 126029453,
-      "sha256": "575154a7302f807e8be05076a15f7e990179d4394f272143228226ca2cafba2a"
+      "name": "Noteelus-1.0.95-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.95/Noteelus-1.0.95-mac-intel.pkg",
+      "size": 126060532,
+      "sha256": "4b88ee903b905dac87999ead021dbb67d94968b8d0a665ffa8903f9dfd1b5a19"
     },
     "windows": {
-      "name": "Noteelus-1.0.94-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.94/Noteelus-1.0.94-windows.exe",
-      "size": 91197729,
-      "sha256": "ec0e76b78b37fd63bfdd472cd2c88f6a28109c3926f6f189688fcd4e58964050"
+      "name": "Noteelus-1.0.95-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.95/Noteelus-1.0.95-windows.exe",
+      "size": 91220804,
+      "sha256": "d4b3cf07113bd91a9579b5785b7ad2c256bd05a4bbab2b7fefc7758de72305ec"
     },
     "android": {
-      "name": "Noteelus-1.0.94-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.94/Noteelus-1.0.94-android.apk",
-      "size": 14523788,
-      "sha256": "047e6d0d2fabe95ea5a58b61293a235abad99f9f04e65181a3e575abf5501c05"
+      "name": "Noteelus-1.0.95-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.95/Noteelus-1.0.95-android.apk",
+      "size": 14523912,
+      "sha256": "c83cd211ec7ad1215a5274d2e2e4425445661e1ddc7fd61166ab03127f709914"
     }
   }
 }
