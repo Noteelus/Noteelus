@@ -413,9 +413,13 @@ class GifPaneTest {
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             becomes(scene, at, scene.clockMillis + 150, 1)
-            TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }.use {
+            TestScene {
+                NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf, app.compositionViewModel::exportItemsOf)
+            }.use {
                 app.fileSaver.files.clear()
                 app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
+                app.waitUntil("the export preview opens") { app.sharedComponentViewModel.exportPreviewStateFlow.value != null }
+                app.ui { app.sharedComponentViewModel.confirmNoteExport() }
                 app.waitUntil("a file is given to the save dialog", 10_000) { app.fileSaver.files.isNotEmpty() }
                 val image = ImageIO.read(ByteArrayInputStream(app.fileSaver.files.single().bytes))
                 assertNotNull(boxOf(image, GIF_COLOURS[0]), "the export draws the first frame")

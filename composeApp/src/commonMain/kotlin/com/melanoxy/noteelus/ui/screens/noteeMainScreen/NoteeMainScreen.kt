@@ -157,8 +157,10 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.layout.LocalPinnableContainer
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsDialog
+import com.melanoxy.noteelus.ui.components.items.noteExport.NoteExportDialog
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
@@ -222,6 +224,7 @@ fun NoteeMainScreen(
 
     val isOpenNoteFavorite by sharedComponentViewModel.isOpenNoteFavoriteStateFlow.collectAsStateWithLifecycle()
     val noteDetailsState by sharedComponentViewModel.noteDetailsStateFlow.collectAsStateWithLifecycle()
+    val exportPreviewState by sharedComponentViewModel.exportPreviewStateFlow.collectAsStateWithLifecycle()
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
     val paneUiState = compositionViewModel.compositionUiState
     val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
@@ -436,7 +439,24 @@ fun NoteeMainScreen(
         }
 
         // Where Exporter en image and en PDF draw the open note, out of sight
-        NoteSnapshotHost(snapshotter = noteSnapshotter, itemsOf = compositionViewModel::lightItemsOf)
+        NoteSnapshotHost(
+            snapshotter = noteSnapshotter,
+            itemsOf = compositionViewModel::lightItemsOf,
+            exportItemsOf = compositionViewModel::exportItemsOf,
+            darkBackground = userPreferences?.darkBackground ?: DarkBackground.Graphite,
+            accent = userPreferences?.accentColor ?: AccentColor.Coral,
+        )
+
+        exportPreviewState?.let { previewState ->
+            NoteExportDialog(
+                state = previewState,
+                onUpdateOptions = sharedComponentViewModel::updateNoteExportOptions,
+                onResetOptions = sharedComponentViewModel::resetNoteExportOptions,
+                onRetryPreview = sharedComponentViewModel::retryNoteExportPreview,
+                onConfirm = sharedComponentViewModel::confirmNoteExport,
+                onDismiss = sharedComponentViewModel::dismissNoteExport,
+            )
+        }
 
         noteDetailsState?.let { details ->
             NoteDetailsDialog(

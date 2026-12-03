@@ -74,9 +74,27 @@ import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
+import com.melanoxy.noteelus.ui.screens.composition.NoteExportFormat
+import com.melanoxy.noteelus.ui.screens.composition.NoteExportOptions
+import com.melanoxy.noteelus.ui.screens.composition.NoteExportPreferences
+import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
+import com.melanoxy.noteelus.ui.screens.composition.PageRangeResult
+import com.melanoxy.noteelus.ui.screens.composition.PdfPageSpec
+import com.melanoxy.noteelus.ui.screens.composition.ResolvedPdfPage
+import com.melanoxy.noteelus.ui.screens.composition.bandsFor
+import com.melanoxy.noteelus.ui.screens.composition.captureSignature
 import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
+import com.melanoxy.noteelus.ui.screens.composition.parsePageRange
+import com.melanoxy.noteelus.ui.screens.composition.toPdfPageSpec
+import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
+import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
@@ -345,6 +363,23 @@ private const val ZIP_EXTENSION = "zip"
 // A zip from this size on says that it is being read, as the import can take a few seconds
 private const val ZIP_SAID_WORKING_FROM = 8L shl 20
 
+data class NoteExportDialogState(
+    val open: NoteEditorState,
+    val noteTitle: String,
+    val fileBaseName: String,
+    val options: NoteExportOptions,
+    val isRendering: Boolean = true,
+    val isExporting: Boolean = false,
+    val previewFailed: Boolean = false,
+    val raster: NoteRaster? = null,
+    val pdfSpec: PdfPageSpec? = null,
+    val totalPdfPages: Int = 0,
+    val resolvedPdfPages: List<ResolvedPdfPage> = emptyList(),
+    val pageRangeInvalid: Boolean = false,
+    val estimatedJpgBytes: Long? = null,
+    val cachedJpgBytes: ByteArray? = null,
+)
+
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 // isDesktop chooses the first view: both side by side on desktop, one at a time on a phone
 class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewModel(), KoinComponent {
@@ -361,6 +396,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val noteSnapshotter: NoteSnapshotter by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
+    private val deviceSettings: DeviceSettings by lazy { getKoin().getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings() }
+    private val exportPreferences by lazy { NoteExportPreferences(deviceSettings) }
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
@@ -948,6 +985,15 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             initialValue = AccentColor.Coral,
         )
 
+    private val defaultDarkBackgroundStateFlow = userPreferencesRepository.userPreferencesFlow
+        .map { it.darkBackground }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = DarkBackground.Graphite,
+        )
+
     // The explorer's favourites filter, backed by the stored preference
     val favouritesOnlyStateFlow: StateFlow<Boolean> =
         userPreferencesRepository.userPreferencesFlow
@@ -1202,11 +1248,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote -> importNotes()
-            ActionBarAction.ExportCurrentNoteAsImage -> exportCurrentNote("jpg") { open ->
-                val raster = noteSnapshotter.snapshot(open);
-                { jpegOfNote(raster) }
-            }
-            ActionBarAction.ExportCurrentNoteAsPdf -> exportCurrentNote("pdf", noteSnapshotter::pdf)
+            ActionBarAction.ExportCurrentNoteAsImage -> openNoteExportPreview(NoteExportFormat.Jpg)
+            ActionBarAction.ExportCurrentNoteAsPdf -> openNoteExportPreview(NoteExportFormat.Pdf)
             ActionBarAction.ShareCurrentNote -> shareCurrentNote()
 
             // ---- PUBLIC GOOGLE DRIVE SHARING ----
@@ -1535,37 +1578,274 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
-    // The open note as the rendered pane shows it, whole, as « <titre>.jpg » or « <titre>.pdf », saved
-    // as Télécharger saves it. A note with nothing in it is not exported: its picture would be blank
-    // The screen draws the note, then the file is written from what it drew
-    private fun exportCurrentNote(extension: String, draw: suspend (NoteEditorState) -> () -> ByteArray) {
+    // ---- EXPORT PREVIEW & CUSTOMIZATION ----
+
+    private val exportPreviewMutableStateFlow = MutableStateFlow<NoteExportDialogState?>(null)
+    val exportPreviewStateFlow: StateFlow<NoteExportDialogState?> = exportPreviewMutableStateFlow.asStateFlow()
+
+    private var exportPreviewJob: Job? = null
+    private var jpgEstimateJob: Job? = null
+
+    private fun exportColorsFor(theme: ExportTheme) =
+        if (theme == ExportTheme.Dark) {
+            darkNoteeColors(defaultDarkBackgroundStateFlow.value, defaultAccentStateFlow.value)
+        } else {
+            lightNoteeColors(defaultAccentStateFlow.value)
+        }
+
+    // Opens the customizable print-style export preview modal for the open note
+    private fun openNoteExportPreview(format: NoteExportFormat) {
         if (activeKeychainStateFlow.value != null) {
             showSnackbar(Res.string.keychain_export_blocked)
             return
         }
-        launchWithFileDialog {
+        if (fileDialogJob?.isActive == true) return
+        viewModelScope.launch {
             noteEditorSession.flush()
-            val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
+            val open = noteEditorSession.editorStateFlow.value
             if (open.textFieldValue.text.isBlank()) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
-                return@launchWithFileDialog
+                return@launch
             }
             val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
-            val bytesOf = try {
-                draw(open)
+            val options = withContext(Dispatchers.Default) {
+                exportPreferences.load(format).copy(format = format, pageRangeText = "")
+            }
+            val untitled = getString(Res.string.file_name_untitled)
+            val baseName = fileNameFor(title, untitled, format.extension)
+            exportPreviewJob?.cancel()
+            jpgEstimateJob?.cancel()
+            exportPreviewMutableStateFlow.value = NoteExportDialogState(
+                open = open,
+                noteTitle = title,
+                fileBaseName = baseName,
+                options = options,
+                isRendering = true,
+            )
+            renderExportPreview(debounceMillis = 0L)
+        }
+    }
+
+    fun updateNoteExportOptions(transform: (NoteExportOptions) -> NoteExportOptions) {
+        val current = exportPreviewMutableStateFlow.value ?: return
+        if (current.isExporting) return
+        val oldOptions = current.options
+        val newOptions = transform(oldOptions)
+        if (newOptions == oldOptions) return
+
+        viewModelScope.launch(Dispatchers.Default) { exportPreferences.save(newOptions) }
+
+        val needsNewCapture = newOptions.captureSignature() != oldOptions.captureSignature()
+        val formatChanged = newOptions.format != oldOptions.format
+        if (needsNewCapture) {
+            jpgEstimateJob?.cancel()
+            val onlyScaleChanged = newOptions.format == oldOptions.format &&
+                newOptions.copy(textScale = oldOptions.textScale) == oldOptions
+            exportPreviewMutableStateFlow.update { state ->
+                if (state == null) return@update null
+                state.copy(
+                    options = newOptions,
+                    isRendering = true,
+                    previewFailed = false,
+                    cachedJpgBytes = null,
+                )
+            }
+            if (formatChanged) {
+                viewModelScope.launch {
+                    val untitled = getString(Res.string.file_name_untitled)
+                    val newBase = fileNameFor(current.noteTitle, untitled, newOptions.format.extension)
+                    exportPreviewMutableStateFlow.update { it?.copy(fileBaseName = newBase) }
+                }
+            }
+            renderExportPreview(debounceMillis = if (onlyScaleChanged) 140L else 0L)
+        } else if (newOptions.format == NoteExportFormat.Pdf) {
+            jpgEstimateJob?.cancel()
+            exportPreviewMutableStateFlow.update { state ->
+                if (state == null) return@update null
+                val applied = applyPdfLayout(state.copy(options = newOptions))
+                applied
+            }
+        } else {
+            exportPreviewMutableStateFlow.update { state ->
+                state?.copy(options = newOptions, cachedJpgBytes = null)
+            }
+            val raster = current.raster
+            if (newOptions.jpgQuality != oldOptions.jpgQuality && raster != null) {
+                scheduleJpgSizeEstimate(raster, newOptions.jpgQuality, debounceMillis = 80L)
+            }
+        }
+    }
+
+    fun resetNoteExportOptions() {
+        updateNoteExportOptions { it.resetForFormat() }
+    }
+
+    fun retryNoteExportPreview() {
+        val current = exportPreviewMutableStateFlow.value ?: return
+        if (current.isExporting) return
+        exportPreviewMutableStateFlow.update { it?.copy(isRendering = true, previewFailed = false) }
+        renderExportPreview(debounceMillis = 0L)
+    }
+
+    fun dismissNoteExport() {
+        val current = exportPreviewMutableStateFlow.value ?: return
+        if (current.isExporting) return
+        exportPreviewJob?.cancel()
+        jpgEstimateJob?.cancel()
+        exportPreviewMutableStateFlow.value = null
+    }
+
+    fun confirmNoteExport() {
+        val snapshot = exportPreviewMutableStateFlow.value ?: return
+        if (snapshot.isExporting || snapshot.pageRangeInvalid) return
+        launchWithFileDialog {
+            val state = exportPreviewMutableStateFlow.value ?: return@launchWithFileDialog
+            if (state.isExporting || state.pageRangeInvalid) return@launchWithFileDialog
+            exportPreviewJob?.cancel()
+            jpgEstimateJob?.cancel()
+            exportPreviewMutableStateFlow.update { it?.copy(isExporting = true) }
+
+            val options = state.options
+            val noteTitle = state.noteTitle
+            val open = state.open
+            val bytesOf: () -> ByteArray = try {
+                when (options.format) {
+                    NoteExportFormat.Jpg -> {
+                        val cached = state.cachedJpgBytes
+                        val raster = state.raster
+                        when {
+                            cached != null -> ({ cached })
+                            raster != null && !state.isRendering -> ({ jpegOfNote(raster, options.jpgQuality) })
+                            else -> noteSnapshotter.exportJpg(open, options)
+                        }
+                    }
+                    NoteExportFormat.Pdf -> {
+                        val selectedPages = if (options.pagination == com.melanoxy.noteelus.ui.screens.composition.PdfPagination.Paged && state.totalPdfPages > 0) {
+                            when (val parsed = parsePageRange(options.pageRangeText, state.totalPdfPages)) {
+                                is PageRangeResult.Valid -> parsed.pages.takeIf { it.size < state.totalPdfPages }
+                                PageRangeResult.Invalid -> {
+                                    exportPreviewMutableStateFlow.update { it?.copy(isExporting = false, pageRangeInvalid = true) }
+                                    return@launchWithFileDialog
+                                }
+                            }
+                        } else null
+                        noteSnapshotter.exportPdf(open, options, noteTitle.ifBlank { null }, selectedPages)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Throwable) { // a note too long for one picture, a screen that never drew it
+            } catch (e: Throwable) {
+                exportPreviewMutableStateFlow.update { it?.copy(isExporting = false) }
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_download_failed))
                 return@launchWithFileDialog
             }
+
+            val baseName = fileNameFor(noteTitle, getString(Res.string.file_name_untitled), options.format.extension)
             saveFile(
                 bytes = bytesOf,
-                baseName = fileNameFor(title, getString(Res.string.file_name_untitled), extension),
-                extension = extension,
+                baseName = baseName,
+                extension = options.format.extension,
                 savedMessage = Res.string.snackbar_note_downloaded,
                 notEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true,
             )
+            exportPreviewMutableStateFlow.value = null
+        }
+    }
+
+    private fun renderExportPreview(debounceMillis: Long) {
+        exportPreviewJob?.cancel()
+        exportPreviewJob = viewModelScope.launch {
+            if (debounceMillis > 0L) delay(debounceMillis)
+            val state = exportPreviewMutableStateFlow.value ?: return@launch
+            val options = state.options
+            val capture = try {
+                noteSnapshotter.preview(state.open, options, state.noteTitle.ifBlank { null })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                exportPreviewMutableStateFlow.update { current ->
+                    if (current == null || current.options != options) current
+                    else current.copy(isRendering = false, previewFailed = true)
+                }
+                return@launch
+            }
+            exportPreviewMutableStateFlow.update { current ->
+                if (current == null) return@update null
+                val updated = current.copy(
+                    isRendering = false,
+                    previewFailed = false,
+                    raster = capture.raster,
+                    pdfSpec = capture.resolvedSpec,
+                )
+                if (current.options.format == NoteExportFormat.Pdf) {
+                    applyPdfLayout(updated)
+                } else {
+                    updated.copy(
+                        totalPdfPages = 0,
+                        resolvedPdfPages = emptyList(),
+                        pageRangeInvalid = false,
+                    )
+                }
+            }
+            val latest = exportPreviewMutableStateFlow.value
+            if (latest != null && latest.options.format == NoteExportFormat.Jpg) {
+                scheduleJpgSizeEstimate(capture.raster, latest.options.jpgQuality, debounceMillis = 0L)
+            }
+        }
+    }
+
+    private fun applyPdfLayout(state: NoteExportDialogState): NoteExportDialogState {
+        val raster = state.raster ?: return state.copy(
+            pdfSpec = state.options.toPdfPageSpec(exportColorsFor(state.options.theme), state.noteTitle.ifBlank { null }),
+            resolvedPdfPages = emptyList(),
+            pageRangeInvalid = false,
+        )
+        val baseSpec = state.options.toPdfPageSpec(exportColorsFor(state.options.theme), state.noteTitle.ifBlank { null })
+        val allBands = baseSpec.copy(selectedPages = null).bandsFor(raster)
+        val totalPages = allBands.size
+        if (state.options.pagination != com.melanoxy.noteelus.ui.screens.composition.PdfPagination.Paged) {
+            return state.copy(
+                pdfSpec = baseSpec,
+                totalPdfPages = totalPages,
+                resolvedPdfPages = allBands,
+                pageRangeInvalid = false,
+                estimatedJpgBytes = null,
+                cachedJpgBytes = null,
+            )
+        }
+        return when (val parsed = parsePageRange(state.options.pageRangeText, totalPages)) {
+            is PageRangeResult.Valid -> {
+                val selected = parsed.pages.toSet()
+                val filtered = if (selected.size == totalPages) allBands else allBands.filter { it.pageNumber in selected }
+                state.copy(
+                    pdfSpec = baseSpec.copy(selectedPages = parsed.pages.takeIf { it.size < totalPages }),
+                    totalPdfPages = totalPages,
+                    resolvedPdfPages = filtered,
+                    pageRangeInvalid = false,
+                    estimatedJpgBytes = null,
+                    cachedJpgBytes = null,
+                )
+            }
+            PageRangeResult.Invalid -> state.copy(
+                pdfSpec = baseSpec,
+                totalPdfPages = totalPages,
+                resolvedPdfPages = allBands,
+                pageRangeInvalid = true,
+                estimatedJpgBytes = null,
+                cachedJpgBytes = null,
+            )
+        }
+    }
+
+    private fun scheduleJpgSizeEstimate(raster: NoteRaster, quality: Int, debounceMillis: Long) {
+        jpgEstimateJob?.cancel()
+        jpgEstimateJob = viewModelScope.launch {
+            if (debounceMillis > 0L) delay(debounceMillis)
+            val bytes = withContext(Dispatchers.Default) { jpegOfNote(raster, quality) }
+            exportPreviewMutableStateFlow.update { current ->
+                if (current == null || current.raster !== raster || current.options.jpgQuality != quality) current
+                else current.copy(estimatedJpgBytes = bytes.size.toLong(), cachedJpgBytes = bytes)
+            }
         }
     }
 

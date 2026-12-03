@@ -39,9 +39,11 @@ internal actual fun ContentDrawScope.recordedForPdf(): Any? = null
 internal actual fun ImageRequest.Builder.drawableInPdf(): ImageRequest.Builder = this
 
 // A note the SVG could not describe, or that SvgPdf could not read, is written of pictures
-internal actual suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, pageEnds: List<Int>): ByteArray? {
+internal actual suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, spec: PdfPageSpec): ByteArray? {
     val perDp = content.size.width.toFloat() / raster.width
     val size = Size(content.size.width.toFloat(), content.size.height.toFloat())
+    val pages = spec.bandsFor(raster)
+    if (pages.isEmpty()) return null
     return try {
         val withText = svgOf(content, size, textAsOutlines = false)
         val withOutlines = svgOf(content, size, textAsOutlines = true)
@@ -49,7 +51,7 @@ internal actual suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, r
             FontMgr.default.makeFromData(Data.makeFromBytes(Res.readBytes("font/$it.ttf")), 0) ?: error("Skia cannot read the font $it")
         }.also { bundledTypefaces = it }
         withContext(Dispatchers.Default) {
-            SvgPdf(fonts).pdfOf(withText, withOutlines, size.width, pageEnds.map { it * perDp }, PDF_SCALE / perDp)
+            SvgPdf(fonts).pdfOf(withText, withOutlines, size.width, pages, perDp, spec.scalePtPerDp / perDp, spec)
         }
     } catch (e: CancellationException) {
         throw e

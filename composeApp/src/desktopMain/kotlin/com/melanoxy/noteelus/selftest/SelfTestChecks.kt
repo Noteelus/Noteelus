@@ -401,9 +401,14 @@ private suspend fun SelfTestApp.wholeApp(): String {
 private suspend fun SelfTestApp.export(action: ActionBarAction, extension: String, start: ByteArray): String {
     open(referenceNote())
     val snapshotter = koin.get<NoteSnapshotter>()
-    OffScreenScene(800, 600) { NoteSnapshotHost(snapshotter, compositionViewModel::lightItemsOf) }.use {
+    OffScreenScene(800, 600) {
+        NoteSnapshotHost(snapshotter, compositionViewModel::lightItemsOf, compositionViewModel::exportItemsOf)
+    }.use {
         waitUntil("the host of the pictures is composed") { snapshotter.hosts.value > 0 }
-        val file = savedAfter { newSharedComponentViewModel().onActionClick(action) }
+        val actions = newSharedComponentViewModel()
+        ui { actions.onActionClick(action) }
+        waitUntil("the export preview is ready") { actions.exportPreviewStateFlow.value?.raster != null }
+        val file = savedAfter { actions.confirmNoteExport() }
         check(file.extension == extension) { "the file is ${file.name}" }
         val bytes = file.readBytes()
         check(bytes.size > start.size && bytes.copyOf(start.size).contentEquals(start)) { "${file.name} does not start as a .$extension does" }

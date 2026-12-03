@@ -629,9 +629,13 @@ class VideoPaneTest {
         app.videoPlayer.posterMillis = 1_500
         onTheDevice("v.mp4")
         openNote("Un film\n\n![Vacances](v.mp4){w=50%}")
-        TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }.use {
+        TestScene {
+            NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf, app.compositionViewModel::exportItemsOf)
+        }.use {
             app.fileSaver.files.clear()
             app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
+            app.waitUntil("the export preview opens") { app.sharedComponentViewModel.exportPreviewStateFlow.value != null }
+            app.ui { app.sharedComponentViewModel.confirmNoteExport() }
             app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
             val image = ImageIO.read(ByteArrayInputStream(app.fileSaver.files.single().bytes))
             // Half of the 736 pixels of the note's content: 368 by 207
@@ -658,9 +662,13 @@ class VideoPaneTest {
         val v = attachmentOf("v.mp4")
         app.ui { v.onPlayOrPause(v.files.single()) }
         waitUntil("v plays") { app.videoPlayer.playing.isNotEmpty() }
-        TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }.use {
+        TestScene {
+            NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf, app.compositionViewModel::exportItemsOf)
+        }.use {
             app.fileSaver.files.clear()
             app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
+            app.waitUntil("the export preview opens") { app.sharedComponentViewModel.exportPreviewStateFlow.value != null }
+            app.ui { app.sharedComponentViewModel.confirmNoteExport() }
             app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
             val image = ImageIO.read(ByteArrayInputStream(app.fileSaver.files.single().bytes))
             assertEquals(null, boxOf(image, PLAYING), "not the pictures of the pane's player")
