@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,11 +82,15 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
+import com.melanoxy.noteelus.ui.screens.composition.EXPORT_JPG_CUSTOM_WIDTH_RANGE
 import com.melanoxy.noteelus.ui.screens.composition.EXPORT_JPG_QUALITY_RANGE
+import com.melanoxy.noteelus.ui.screens.composition.EXPORT_PDF_CUSTOM_IN_RANGE
+import com.melanoxy.noteelus.ui.screens.composition.EXPORT_PDF_CUSTOM_MM_RANGE
 import com.melanoxy.noteelus.ui.screens.composition.EXPORT_TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.ui.screens.composition.ExportTheme
 import com.melanoxy.noteelus.ui.screens.composition.JpgPaddingPreset
 import com.melanoxy.noteelus.ui.screens.composition.JpgWidthPreset
+import com.melanoxy.noteelus.ui.screens.composition.MM_PER_INCH
 import com.melanoxy.noteelus.ui.screens.composition.NoteExportFormat
 import com.melanoxy.noteelus.ui.screens.composition.NoteExportOptions
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
@@ -92,6 +99,7 @@ import com.melanoxy.noteelus.ui.screens.composition.PdfOrientation
 import com.melanoxy.noteelus.ui.screens.composition.PdfPageSpec
 import com.melanoxy.noteelus.ui.screens.composition.PdfPagination
 import com.melanoxy.noteelus.ui.screens.composition.PdfPaperSize
+import com.melanoxy.noteelus.ui.screens.composition.PdfSizeUnit
 import com.melanoxy.noteelus.ui.screens.composition.ResolvedPdfPage
 import com.melanoxy.noteelus.ui.screens.composition.imageBitmapOf
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAction
@@ -107,9 +115,14 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_dialog_close
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.export_dialog_a11y_swap_dimensions
 import noteelus.composeapp.generated.resources.export_dialog_a11y_zoom_in
 import noteelus.composeapp.generated.resources.export_dialog_a11y_zoom_out
 import noteelus.composeapp.generated.resources.export_dialog_a11y_zoom_reset
+import noteelus.composeapp.generated.resources.export_dialog_custom_height
+import noteelus.composeapp.generated.resources.export_dialog_custom_pdf_invalid_in
+import noteelus.composeapp.generated.resources.export_dialog_custom_pdf_invalid_mm
+import noteelus.composeapp.generated.resources.export_dialog_custom_width
 import noteelus.composeapp.generated.resources.export_dialog_expand_sections
 import noteelus.composeapp.generated.resources.export_dialog_export_jpg
 import noteelus.composeapp.generated.resources.export_dialog_export_pdf
@@ -117,10 +130,12 @@ import noteelus.composeapp.generated.resources.export_dialog_exporting
 import noteelus.composeapp.generated.resources.export_dialog_format_jpg
 import noteelus.composeapp.generated.resources.export_dialog_format_pdf
 import noteelus.composeapp.generated.resources.export_dialog_header_title
+import noteelus.composeapp.generated.resources.export_dialog_jpg_custom_invalid
 import noteelus.composeapp.generated.resources.export_dialog_jpg_padding
 import noteelus.composeapp.generated.resources.export_dialog_jpg_quality
 import noteelus.composeapp.generated.resources.export_dialog_jpg_width
 import noteelus.composeapp.generated.resources.export_dialog_jpg_width_compact
+import noteelus.composeapp.generated.resources.export_dialog_jpg_width_custom
 import noteelus.composeapp.generated.resources.export_dialog_jpg_width_standard
 import noteelus.composeapp.generated.resources.export_dialog_jpg_width_wide
 import noteelus.composeapp.generated.resources.export_dialog_margins
@@ -142,8 +157,11 @@ import noteelus.composeapp.generated.resources.export_dialog_pagination_paged
 import noteelus.composeapp.generated.resources.export_dialog_pagination_single
 import noteelus.composeapp.generated.resources.export_dialog_paper_a4
 import noteelus.composeapp.generated.resources.export_dialog_paper_a5
+import noteelus.composeapp.generated.resources.export_dialog_paper_custom
 import noteelus.composeapp.generated.resources.export_dialog_paper_letter
 import noteelus.composeapp.generated.resources.export_dialog_paper_size
+import noteelus.composeapp.generated.resources.export_dialog_unit_in
+import noteelus.composeapp.generated.resources.export_dialog_unit_mm
 import noteelus.composeapp.generated.resources.export_dialog_preview_failed
 import noteelus.composeapp.generated.resources.export_dialog_preview_loading
 import noteelus.composeapp.generated.resources.export_dialog_preview_retry
@@ -236,6 +254,16 @@ internal fun NoteExportDialogCard(
 ) {
     var previewZoom by remember { mutableFloatStateOf(1.0f) }
     var compactTabIndex by remember { mutableIntStateOf(0) }
+    var customInputInvalid by remember { mutableStateOf(false) }
+    var resetEpoch by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(state.options.format, state.options.paperSize, state.options.jpgWidth) {
+        if ((state.options.format == NoteExportFormat.Pdf && state.options.paperSize != PdfPaperSize.Custom) ||
+            (state.options.format == NoteExportFormat.Jpg && state.options.jpgWidth != JpgWidthPreset.Custom)
+        ) {
+            customInputInvalid = false
+        }
+    }
 
     Card(
         modifier = Modifier
@@ -271,7 +299,9 @@ internal fun NoteExportDialogCard(
                     VerticalDivider(thickness = 1.dp, color = Notee.colors.divider)
                     ExportSettingsPanel(
                         state = state,
+                        resetEpoch = resetEpoch,
                         onUpdateOptions = onUpdateOptions,
+                        onCustomInputInvalidChange = { customInputInvalid = it },
                         modifier = Modifier
                             .width(SidebarWidth)
                             .fillMaxHeight(),
@@ -312,7 +342,9 @@ internal fun NoteExportDialogCard(
                     } else {
                         ExportSettingsPanel(
                             state = state,
+                            resetEpoch = resetEpoch,
                             onUpdateOptions = onUpdateOptions,
+                            onCustomInputInvalidChange = { customInputInvalid = it },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
@@ -324,7 +356,12 @@ internal fun NoteExportDialogCard(
             HorizontalDivider(thickness = 1.dp, color = Notee.colors.divider)
             ExportDialogFooter(
                 state = state,
-                onResetOptions = onResetOptions,
+                customInputInvalid = customInputInvalid,
+                onResetOptions = {
+                    customInputInvalid = false
+                    resetEpoch++
+                    onResetOptions()
+                },
                 onDismiss = { if (!state.isExporting) onDismiss() },
                 onConfirm = onConfirm,
             )
@@ -830,13 +867,48 @@ private fun ZoomPillButton(
 @Composable
 private fun ExportSettingsPanel(
     state: NoteExportDialogState,
+    resetEpoch: Int,
     onUpdateOptions: ((NoteExportOptions) -> NoteExportOptions) -> Unit,
+    onCustomInputInvalidChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val options = state.options
     val scrollState = rememberScrollState()
-    var customPagesMode by remember(state.open.bufferId) {
+    var customPagesMode by remember(state.open.bufferId, resetEpoch) {
         mutableStateOf(options.pageRangeText.isNotBlank())
+    }
+    var customWText by remember(state.open.bufferId, options.customPdfUnit, resetEpoch) {
+        mutableStateOf(formatPdfDim(options.customPdfWidthMm, options.customPdfUnit))
+    }
+    var customHText by remember(state.open.bufferId, options.customPdfUnit, resetEpoch) {
+        mutableStateOf(formatPdfDim(options.customPdfHeightMm, options.customPdfUnit))
+    }
+    var customPdfWInvalid by remember(state.open.bufferId, options.customPdfUnit, resetEpoch) {
+        mutableStateOf(false)
+    }
+    var customPdfHInvalid by remember(state.open.bufferId, options.customPdfUnit, resetEpoch) {
+        mutableStateOf(false)
+    }
+    var customJpgWText by remember(state.open.bufferId, resetEpoch) {
+        mutableStateOf(options.customJpgWidthPx.toString())
+    }
+    var customJpgWInvalid by remember(state.open.bufferId, resetEpoch) {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(
+        options.format,
+        options.paperSize,
+        options.jpgWidth,
+        customPdfWInvalid,
+        customPdfHInvalid,
+        customJpgWInvalid,
+    ) {
+        val invalid = when (options.format) {
+            NoteExportFormat.Pdf -> options.paperSize == PdfPaperSize.Custom && (customPdfWInvalid || customPdfHInvalid)
+            NoteExportFormat.Jpg -> options.jpgWidth == JpgWidthPreset.Custom && customJpgWInvalid
+        }
+        onCustomInputInvalidChange(invalid)
     }
 
     Column(
@@ -889,37 +961,137 @@ private fun ExportSettingsPanel(
                     SettingsRow(
                         label = stringResource(Res.string.export_dialog_paper_size),
                         below = {
-                            SettingsSegmented(
-                                options = listOf(
-                                    stringResource(Res.string.export_dialog_paper_a4),
-                                    stringResource(Res.string.export_dialog_paper_letter),
-                                    stringResource(Res.string.export_dialog_paper_a5),
-                                ),
-                                selectedIndex = PdfPaperSize.entries.indexOf(options.paperSize),
-                                onSelect = { idx ->
-                                    onUpdateOptions { it.copy(paperSize = PdfPaperSize.entries[idx]) }
-                                },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsSegmented(
+                                    options = listOf(
+                                        stringResource(Res.string.export_dialog_paper_a4),
+                                        stringResource(Res.string.export_dialog_paper_letter),
+                                        stringResource(Res.string.export_dialog_paper_a5),
+                                        stringResource(Res.string.export_dialog_paper_custom),
+                                    ),
+                                    selectedIndex = PdfPaperSize.entries.indexOf(options.paperSize),
+                                    onSelect = { idx ->
+                                        onUpdateOptions { it.copy(paperSize = PdfPaperSize.entries[idx]) }
+                                    },
+                                    weights = listOf(0.8f, 1.1f, 0.8f, 1.15f),
+                                )
+                                if (options.paperSize == PdfPaperSize.Custom) {
+                                    val swapDesc = stringResource(Res.string.export_dialog_a11y_swap_dimensions)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        CompactDimensionField(
+                                            value = customWText,
+                                            label = stringResource(Res.string.export_dialog_custom_width),
+                                            isError = customPdfWInvalid,
+                                            onValueChange = { typed ->
+                                                customWText = typed
+                                                val parsed = parsePdfDimMm(typed, options.customPdfUnit)
+                                                customPdfWInvalid = parsed == null
+                                                if (parsed != null) {
+                                                    onUpdateOptions { it.copy(customPdfWidthMm = parsed) }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Notee.colors.insetBg)
+                                                .border(0.5.dp, Notee.colors.border, RoundedCornerShape(6.dp))
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .semantics { contentDescription = swapDesc }
+                                                .clickable(role = Role.Button) {
+                                                    val tmpText = customWText
+                                                    customWText = customHText
+                                                    customHText = tmpText
+                                                    val tmpInv = customPdfWInvalid
+                                                    customPdfWInvalid = customPdfHInvalid
+                                                    customPdfHInvalid = tmpInv
+                                                    onUpdateOptions {
+                                                        it.copy(
+                                                            customPdfWidthMm = it.customPdfHeightMm,
+                                                            customPdfHeightMm = it.customPdfWidthMm,
+                                                        )
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = "⇄",
+                                                style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                                            )
+                                        }
+                                        CompactDimensionField(
+                                            value = customHText,
+                                            label = stringResource(Res.string.export_dialog_custom_height),
+                                            isError = customPdfHInvalid,
+                                            onValueChange = { typed ->
+                                                customHText = typed
+                                                val parsed = parsePdfDimMm(typed, options.customPdfUnit)
+                                                customPdfHInvalid = parsed == null
+                                                if (parsed != null) {
+                                                    onUpdateOptions { it.copy(customPdfHeightMm = parsed) }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        SettingsSegmented(
+                                            options = listOf(
+                                                stringResource(Res.string.export_dialog_unit_mm),
+                                                stringResource(Res.string.export_dialog_unit_in),
+                                            ),
+                                            selectedIndex = if (options.customPdfUnit == PdfSizeUnit.Mm) 0 else 1,
+                                            onSelect = { idx ->
+                                                val chosen = if (idx == 0) PdfSizeUnit.Mm else PdfSizeUnit.Inches
+                                                if (chosen != options.customPdfUnit) {
+                                                    customPdfWInvalid = false
+                                                    customPdfHInvalid = false
+                                                    onUpdateOptions { it.copy(customPdfUnit = chosen) }
+                                                }
+                                            },
+                                            fillsWidth = false,
+                                        )
+                                    }
+                                    if (customPdfWInvalid || customPdfHInvalid) {
+                                        Text(
+                                            text = stringResource(
+                                                if (options.customPdfUnit == PdfSizeUnit.Mm) {
+                                                    Res.string.export_dialog_custom_pdf_invalid_mm
+                                                } else {
+                                                    Res.string.export_dialog_custom_pdf_invalid_in
+                                                }
+                                            ),
+                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.error),
+                                        )
+                                    }
+                                }
+                            }
                         },
                     )
                 },
-                {
-                    SettingsRow(
-                        label = stringResource(Res.string.export_dialog_orientation),
-                        below = {
-                            SettingsSegmented(
-                                options = listOf(
-                                    stringResource(Res.string.export_dialog_orientation_portrait),
-                                    stringResource(Res.string.export_dialog_orientation_landscape),
-                                ),
-                                selectedIndex = PdfOrientation.entries.indexOf(options.orientation),
-                                onSelect = { idx ->
-                                    onUpdateOptions { it.copy(orientation = PdfOrientation.entries[idx]) }
-                                },
-                            )
-                        },
-                    )
-                },
+                if (options.paperSize != PdfPaperSize.Custom) {
+                    {
+                        SettingsRow(
+                            label = stringResource(Res.string.export_dialog_orientation),
+                            below = {
+                                SettingsSegmented(
+                                    options = listOf(
+                                        stringResource(Res.string.export_dialog_orientation_portrait),
+                                        stringResource(Res.string.export_dialog_orientation_landscape),
+                                    ),
+                                    selectedIndex = PdfOrientation.entries.indexOf(options.orientation),
+                                    onSelect = { idx ->
+                                        onUpdateOptions { it.copy(orientation = PdfOrientation.entries[idx]) }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                } else null,
                 {
                     SettingsRow(
                         label = stringResource(Res.string.export_dialog_margins),
@@ -1043,17 +1215,54 @@ private fun ExportSettingsPanel(
                     SettingsRow(
                         label = stringResource(Res.string.export_dialog_jpg_width),
                         below = {
-                            SettingsSegmented(
-                                options = listOf(
-                                    stringResource(Res.string.export_dialog_jpg_width_compact),
-                                    stringResource(Res.string.export_dialog_jpg_width_standard),
-                                    stringResource(Res.string.export_dialog_jpg_width_wide),
-                                ),
-                                selectedIndex = JpgWidthPreset.entries.indexOf(options.jpgWidth),
-                                onSelect = { idx ->
-                                    onUpdateOptions { it.copy(jpgWidth = JpgWidthPreset.entries[idx]) }
-                                },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsSegmented(
+                                    options = listOf(
+                                        stringResource(Res.string.export_dialog_jpg_width_compact),
+                                        stringResource(Res.string.export_dialog_jpg_width_standard),
+                                        stringResource(Res.string.export_dialog_jpg_width_wide),
+                                        stringResource(Res.string.export_dialog_jpg_width_custom),
+                                    ),
+                                    selectedIndex = JpgWidthPreset.entries.indexOf(options.jpgWidth),
+                                    onSelect = { idx ->
+                                        onUpdateOptions { it.copy(jpgWidth = JpgWidthPreset.entries[idx]) }
+                                    },
+                                    weights = listOf(0.85f, 1.0f, 1.0f, 1.15f),
+                                )
+                                if (options.jpgWidth == JpgWidthPreset.Custom) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        CompactDimensionField(
+                                            value = customJpgWText,
+                                            label = null,
+                                            isError = customJpgWInvalid,
+                                            onValueChange = { typed ->
+                                                customJpgWText = typed
+                                                val parsed = typed.trim().toIntOrNull()
+                                                    ?.takeIf { it in EXPORT_JPG_CUSTOM_WIDTH_RANGE }
+                                                customJpgWInvalid = parsed == null
+                                                if (parsed != null) {
+                                                    onUpdateOptions { it.copy(customJpgWidthPx = parsed) }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = "px",
+                                            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                                        )
+                                    }
+                                    if (customJpgWInvalid) {
+                                        Text(
+                                            text = stringResource(Res.string.export_dialog_jpg_custom_invalid),
+                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.error),
+                                        )
+                                    }
+                                }
+                            }
                         },
                     )
                 },
@@ -1167,6 +1376,7 @@ private fun ExportSettingsPanel(
 @Composable
 private fun ExportDialogFooter(
     state: NoteExportDialogState,
+    customInputInvalid: Boolean,
     onResetOptions: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
@@ -1175,6 +1385,7 @@ private fun ExportDialogFooter(
     val canReset = !state.options.isDefaultForFormat() && !state.isExporting
     val canConfirm = !state.isExporting &&
         !state.pageRangeInvalid &&
+        !customInputInvalid &&
         !(state.raster == null && state.isRendering) &&
         !(state.raster == null && state.previewFailed)
 
@@ -1257,6 +1468,75 @@ private fun ExportDialogFooter(
                     color = if (canConfirm) Notee.colors.onAccent else disabledFg,
                 ),
             )
+        }
+    }
+}
+
+@Composable
+private fun CompactDimensionField(
+    value: String,
+    label: String?,
+    isError: Boolean,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val borderColor = if (isError) Notee.colors.error else Notee.colors.border
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        if (label != null) {
+            Text(
+                text = label,
+                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textMuted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            textStyle = NoteeStyle().copy(
+                fontSize = 12.5.sp,
+                color = Notee.colors.text,
+            ),
+            cursorBrush = SolidColor(Notee.colors.accent),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(Notee.colors.insetBg)
+                .border(1.dp, borderColor, RoundedCornerShape(6.dp))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+        )
+    }
+}
+
+private fun formatPdfDim(mm: Float, unit: PdfSizeUnit): String = when (unit) {
+    PdfSizeUnit.Mm -> {
+        val tenths = (mm * 10f).roundToInt()
+        if (tenths % 10 == 0) (tenths / 10).toString() else "${tenths / 10}.${tenths % 10}"
+    }
+    PdfSizeUnit.Inches -> {
+        val hundredths = ((mm / MM_PER_INCH) * 100f).roundToInt()
+        val whole = hundredths / 100
+        val frac = hundredths % 100
+        when {
+            frac == 0 -> whole.toString()
+            frac % 10 == 0 -> "$whole.${frac / 10}"
+            else -> "$whole.${frac.toString().padStart(2, '0')}"
+        }
+    }
+}
+
+private fun parsePdfDimMm(raw: String, unit: PdfSizeUnit): Float? {
+    val parsed = raw.trim().replace(',', '.').toFloatOrNull() ?: return null
+    if (!parsed.isFinite() || parsed.isNaN()) return null
+    return when (unit) {
+        PdfSizeUnit.Mm -> if (parsed in EXPORT_PDF_CUSTOM_MM_RANGE) parsed else null
+        PdfSizeUnit.Inches -> {
+            if (parsed in EXPORT_PDF_CUSTOM_IN_RANGE) (parsed * MM_PER_INCH).coerceIn(EXPORT_PDF_CUSTOM_MM_RANGE) else null
         }
     }
 }

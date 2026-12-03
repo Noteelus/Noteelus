@@ -311,7 +311,7 @@ private fun NoteSnapshot(
     val width = if (request.forPdf) {
         (pdfSpec!!.contentWidthDp * NOTE_PDF_DENSITY).roundToInt()
     } else {
-        (request.options.jpgWidth.layoutWidthDp * request.options.jpgWidth.density).roundToInt()
+        request.options.resolvedJpgWidthPx()
     } // in pixels
     val columnPadding = if (request.forPdf) {
         if (request.options.margins == PdfMarginPreset.None) MediumPadding else BigPadding
