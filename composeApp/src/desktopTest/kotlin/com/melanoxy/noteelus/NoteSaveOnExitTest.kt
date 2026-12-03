@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_exit_quit_now
+import noteelus.composeapp.generated.resources.drive_exit_sync_remaining
 import noteelus.composeapp.generated.resources.drive_exit_sync_stage_files
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import java.io.File
@@ -530,6 +531,9 @@ class NoteSaveOnExitTest {
                 }
             }
             val expectedFilesLabel = getString(Res.string.drive_exit_sync_stage_files, 2, 5)
+            val expectedRemainingTexts = (1..12).map { sec ->
+                getString(Res.string.drive_exit_sync_remaining, expectedFilesLabel, sec)
+            }.toSet()
 
             TestScene {
                 val waiting by saveOnExit.isWaitingForDrive.collectAsState()
@@ -550,9 +554,7 @@ class NoteSaveOnExitTest {
                 }
 
                 app.waitUntil("exit sync status text shows file progress and remaining time") {
-                    scene.texts.any { (txt, _) ->
-                        expectedFilesLabel in txt && "max " in txt
-                    }
+                    scene.texts.any { (txt, _) -> txt in expectedRemainingTexts }
                 }
                 val liveStatus = saveOnExit.exitSyncStatus.value
                 assertEquals(DriveSyncProgress(DriveSyncStage.Files, 2, 5), liveStatus?.progress)
