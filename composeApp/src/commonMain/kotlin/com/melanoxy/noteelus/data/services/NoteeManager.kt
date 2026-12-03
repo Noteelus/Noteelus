@@ -24,6 +24,9 @@ interface NoteeManager {
     // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
     val settingsRequestedSharedFlow: SharedFlow<Unit>
     fun requestSettings()
+    // Raised when the app backgrounds, locks, minimizes, hides, or exits so all media playback stops
+    val stopPlaybackRequestedSharedFlow: SharedFlow<Unit>
+    fun requestStopPlayback()
     // « Fichiers », asked from the action bar, the drawer or its keys: the editor shows the library
     val filesLibraryRequestedSharedFlow: SharedFlow<Unit>
     fun requestFilesLibrary()
@@ -79,6 +82,12 @@ class NoteeManagerImpl : NoteeManager {
     override val settingsRequestedSharedFlow = settingsRequestedMutableSharedFlow.asSharedFlow()
     override fun requestSettings() {
         settingsRequestedMutableSharedFlow.tryEmit(Unit)
+    }
+
+    private val stopPlaybackRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val stopPlaybackRequestedSharedFlow = stopPlaybackRequestedMutableSharedFlow.asSharedFlow()
+    override fun requestStopPlayback() {
+        stopPlaybackRequestedMutableSharedFlow.tryEmit(Unit)
     }
 
     private val filesLibraryRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

@@ -11,6 +11,10 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -369,6 +373,46 @@ class PictureHoldCueTest {
 
         viewer.update(emptyList())
         assertFalse(viewer.isOpen, "viewer must close when the media is removed from the note")
+    }
+
+    @Test
+    fun onStopAndStopPlaybackSignalImmediatelyStopPlayingVideoWithoutAutoLooping() = runBlocking {
+        app.fileStorageManager.files["${folder.path}/v.mp4"] = byteArrayOf(1)
+        val lifecycleOwner = object : LifecycleOwner {
+            private val registry = LifecycleRegistry(this)
+            override val lifecycle get() = registry
+        }
+        app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        val screen = TestScene(width = 800) {
+            CompositionLocalProvider(LocalUriHandler provides handler, LocalLifecycleOwner provides lifecycleOwner) {
+                NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = false) }
+            }
+        }.also { scene = it }
+
+        openNote("![film](v.mp4)")
+        val posterSpot = Offset(140f, 100f)
+        screen.press(posterSpot)
+        app.waitUntil("long press opens video large") { screen.isLarge() }
+        screen.release(posterSpot)
+
+        // Start playback in large view, then verify ON_STOP stops it and does not auto-loop
+        screen.clickAt(400f, 250f)
+        app.waitUntil("video plays in large view") { app.videoPlayer.loaded.singleOrNull()?.isPlaying == true }
+        val firstVideo = app.videoPlayer.loaded.single()
+        app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP) }
+        app.waitUntil("ON_STOP stops playing video") { !firstVideo.isPlaying && firstVideo.isReleased }
+        screen.frames(150)
+        assertEquals(1, app.videoPlayer.loaded.size, "ON_STOP must not auto-restart playback")
+
+        // Resume, play again, and verify global requestStopPlayback() stops it cleanly too
+        app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        screen.clickAt(400f, 250f)
+        app.waitUntil("video resumes on click after ON_RESUME") { app.videoPlayer.loaded.size == 2 && app.videoPlayer.loaded[1].isPlaying }
+        val secondVideo = app.videoPlayer.loaded[1]
+        app.ui { app.noteeManager.requestStopPlayback() }
+        app.waitUntil("requestStopPlayback stops video") { !secondVideo.isPlaying && secondVideo.isReleased }
+        screen.frames(150)
+        assertEquals(2, app.videoPlayer.loaded.size, "requestStopPlayback must not auto-restart playback")
     }
 
     private val LARGE = words(Res.string.composition_large_view)

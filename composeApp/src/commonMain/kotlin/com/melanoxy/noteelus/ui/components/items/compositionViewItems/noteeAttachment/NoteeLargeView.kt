@@ -494,6 +494,7 @@ private fun NoteeLargeStage(
     val latest by rememberUpdatedState(entry)
     var playedHere by remember(file.playbackKey) { mutableStateOf(false) }
     if (isVideo && own?.isPlaying == true) playedHere = true
+    if (own == null) playedHere = false
     LaunchedEffect(isVideo, file.playbackKey, own?.hasEnded, playedHere) {
         if (isVideo && playedHere && own?.hasEnded == true) {
             latest.playOrPauseVideo()
