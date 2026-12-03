@@ -94,4 +94,38 @@ class CrashLogTest {
         assertContains(log, "java.lang.IllegalStateException")
         assertFalse(log.contains("TopSecretNoteTitle"))
     }
+
+    @Test
+    fun pendingCrashReportIsReadAndClearedIndependentlyAndByClearCrashLog() = runTest {
+        listOf(InMemoryFileStorageManager(), FileStorageManagerImpl()).forEach { manager ->
+            assertNull(manager.readPendingCrashReport())
+
+            manager.writePendingCrashReport("pending 1\n")
+            assertEquals("pending 1\n", manager.readPendingCrashReport())
+
+            manager.clearPendingCrashReport()
+            assertNull(manager.readPendingCrashReport())
+
+            manager.appendToCrashLog("full log entry\n")
+            manager.writePendingCrashReport("pending 2\n")
+            manager.clearCrashLog()
+            assertNull(manager.readCrashLog())
+            assertNull(manager.readPendingCrashReport())
+        }
+    }
+
+    @Test
+    fun appDiagnosticsWritesToCrashLogWithoutCreatingAPendingCrashReport() = runTest {
+        val manager = InMemoryFileStorageManager()
+        AppDiagnostics.install(manager) { false }
+
+        AppDiagnostics.recordError(
+            tag = "drive",
+            event = "sync_failed",
+            throwable = IllegalStateException("offline"),
+        )
+
+        assertContains(manager.readCrashLog()!!, "[drive] sync_failed")
+        assertNull(manager.readPendingCrashReport())
+    }
 }

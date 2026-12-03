@@ -123,6 +123,14 @@ class FileStorageManagerImpl : FileStorageManager {
         }
     }
 
+    override fun writePendingCrashReport(entry: String) {
+        synchronized(crashLogLock) {
+            fileDir.mkdirs()
+            val pending = File(fileDir, PENDING_CRASH_FILE_NAME)
+            pending.writeBytes(capPendingCrashBytes(entry.encodeToByteArray()))
+        }
+    }
+
     private fun isFileInAppDirectory(file: File): Boolean {
         return try {
             file.canonicalPath.startsWith(fileDir.canonicalPath)

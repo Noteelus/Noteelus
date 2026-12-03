@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.about_crash_log_clear
 import noteelus.composeapp.generated.resources.about_crash_log_copy
+import noteelus.composeapp.generated.resources.about_crash_log_report
 import noteelus.composeapp.generated.resources.about_licences
 import noteelus.composeapp.generated.resources.about_no_crash
 import org.jetbrains.compose.resources.getString
@@ -179,6 +180,46 @@ class AboutSectionTest {
                 !scene.texts.any { it.first.contains(libraryName) }
             }
             assertFalse(scene.texts.any { it.first.contains(libraryName) })
+        }
+    }
+
+    @Test
+    fun reportOnGitHubButtonIsShownOnlyWithACrashLogAndPassesFullLog() = runBlocking {
+        val reportText = getString(Res.string.about_crash_log_report)
+        val fullLog = "2026-12-03T05:00:00Z\nNoteelus 1.0.94 — macOS\njava.lang.IllegalStateException: boom"
+        val reported = AtomicReference<String?>()
+
+        TestScene {
+            NoteeTheme {
+                AboutSection(
+                    version = "1.0.94",
+                    crashLog = null,
+                    onCopy = {},
+                    onClear = {},
+                    onReportGitHub = { reported.set(it) },
+                )
+            }
+        }.use { scene ->
+            assertFalse(scene.texts.any { it.first == reportText })
+        }
+
+        TestScene {
+            NoteeTheme {
+                AboutSection(
+                    version = "1.0.94",
+                    crashLog = fullLog,
+                    onCopy = {},
+                    onClear = {},
+                    onReportGitHub = { reported.set(it) },
+                )
+            }
+        }.use { scene ->
+            assertTrue(scene.texts.any { it.first == reportText })
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reportText } == true
+            }
+            waitUntil("onReportGitHub called") { reported.get() != null }
+            assertEquals(fullLog, reported.get())
         }
     }
 }
