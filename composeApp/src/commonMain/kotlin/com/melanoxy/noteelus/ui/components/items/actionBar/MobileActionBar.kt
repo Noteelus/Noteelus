@@ -16,11 +16,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.ui.components.utils.RoundedCutoutShape
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
@@ -41,6 +45,7 @@ fun MobileActionBar(
 
     val drawerLabel = stringResource(Res.string.action_bar_drawer)
     val switchLabel = stringResource(Res.string.action_bar_switch_view)
+    val hasUpdate = LocalAppUpdater.current?.state?.collectAsState()?.value?.advertisedUpdate != null
     BoxWithConstraints(
         modifier = modifier
             .background(MaterialTheme.colorScheme.background)
@@ -104,6 +109,13 @@ fun MobileActionBar(
                 modifier = Modifier.size(ActionBarSize),
                 tint = Notee.colors.inverseBarGripContent,
             )
+
+            if (hasUpdate) {
+                AppUpdateBadgeDot(
+                    ringColor = Notee.colors.inverseBarGrip,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp),
+                )
+            }
 
         }
 

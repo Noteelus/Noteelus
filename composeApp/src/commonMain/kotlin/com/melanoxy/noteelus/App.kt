@@ -25,17 +25,29 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.update.AppUpdateState
 import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.data.update.AvailableUpdate
+import com.melanoxy.noteelus.data.update.isReadyToInstallManual
+import com.melanoxy.noteelus.data.update.isReadyToRestart
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBanner
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDialog
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
+import kotlinx.coroutines.delay
 import com.melanoxy.noteelus.ui.screens.settings.CrashReportDialog
 import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import androidx.compose.material.Scaffold
@@ -191,8 +203,18 @@ fun App(
         LaunchedEffect(driveSync) { driveSync.start() }
         LaunchedEffect(sharedDriveService) { sharedDriveService?.start() }
         LaunchedEffect(lanSpaceService) { lanSpaceService?.start() }
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { coroutineScope.launch { driveSync.syncNow() } }
-        LaunchedEffect(appUpdater) { appUpdater?.checkIfDue() }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            coroutineScope.launch { driveSync.syncNow() }
+            appUpdater?.checkIfDue()
+        }
+        LaunchedEffect(appUpdater) {
+            if (appUpdater == null) return@LaunchedEffect
+            appUpdater.checkIfDue()
+            while (true) {
+                delay(60L * 60L * 1000L)
+                appUpdater.checkIfDue()
+            }
+        }
 
         // The lock: the time away counts from when the window lost the focus or the app went to
         // the background. Sync above goes on while locked; what the owner typed is saved at once
@@ -207,6 +229,12 @@ fun App(
         }
         val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
         var isUpdateDialogOpen by remember { mutableStateOf(false) }
+        val isLockedLatest by rememberUpdatedState(lockState.isLocked)
+        LaunchedEffect(appUpdater) {
+            appUpdater?.openDialogRequests?.collect {
+                if (!isLockedLatest) isUpdateDialogOpen = true
+            }
+        }
         var pendingCrashReport by remember { mutableStateOf<String?>(null) }
         var checkedPendingCrash by remember { mutableStateOf(false) }
         LaunchedEffect(fileStorageManager, lockState.isLocked) {
@@ -276,7 +304,11 @@ fun App(
                 LockScreen(appLock, Modifier.background(MaterialTheme.colorScheme.surfaceVariant).safeDrawingPadding())
             } else {
             // The gifs read Réglages' « Animer les GIF » themselves, so that nothing here composes again for it
-            CompositionLocalProvider(LocalKeptScroll provides keptScroll, LocalNoteeAnimatesGifs provides userPreferencesRepository.animateGifsFlow) {
+            CompositionLocalProvider(
+                LocalKeptScroll provides keptScroll,
+                LocalNoteeAnimatesGifs provides userPreferencesRepository.animateGifsFlow,
+                LocalAppUpdater provides appUpdater,
+            ) {
             ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
                 modifier = Modifier,
@@ -355,28 +387,55 @@ fun App(
                 if (appUpdater != null) {
                     val updateState by appUpdater.state.collectAsState()
                     val available = updateState as? AppUpdateState.Available
-                    val readySilent = (updateState as? AppUpdateState.ReadyToInstall)?.takeIf { it.isSilentInstallReady }
-                    val bannerVersion = when {
-                        available != null && !available.isDismissed -> available.update.version
-                        readySilent != null && !readySilent.isDismissed -> readySilent.update.version
+                    val ready = updateState as? AppUpdateState.ReadyToInstall
+                    val bannerUpdate = when {
+                        available != null && !available.isDismissed -> available.update
+                        ready != null && !ready.isDismissed -> ready.update
                         else -> null
                     }
-                    if (bannerVersion != null && !isUpdateDialogOpen) {
-                        Box(
+                    var lastBannerUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+                    var lastReadyToRestart by remember { mutableStateOf(false) }
+                    var lastReadyToInstallManual by remember { mutableStateOf(false) }
+                    if (bannerUpdate != null) {
+                        lastBannerUpdate = bannerUpdate
+                        lastReadyToRestart = updateState.isReadyToRestart
+                        lastReadyToInstallManual = updateState.isReadyToInstallManual
+                    }
+                    val showBanner = bannerUpdate != null && !isUpdateDialogOpen
+                    val isDesktop = platformIsDesktop()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(contentPadding)
+                            .safeDrawingPadding(),
+                    ) {
+                        AnimatedVisibility(
+                            visible = showBanner,
+                            enter = slideInVertically(initialOffsetY = { if (isDesktop) it else -it }) + fadeIn(),
+                            exit = slideOutVertically(targetOffsetY = { if (isDesktop) it else -it }) + fadeOut(),
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(contentPadding)
-                                .safeDrawingPadding()
-                                .padding(16.dp),
+                                .align(if (isDesktop) Alignment.BottomEnd else Alignment.TopCenter)
+                                .then(
+                                    if (isDesktop) {
+                                        Modifier.widthIn(max = 420.dp).padding(end = 16.dp, bottom = 36.dp)
+                                    } else {
+                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                                    }
+                                ),
                         ) {
-                            AppUpdateBanner(
-                                version = bannerVersion,
-                                onOpenUpdate = { isUpdateDialogOpen = true },
-                                onDismiss = { appUpdater.dismissBanner() },
-                                isReadyToRestart = readySilent != null,
-                                onRestartNow = { appUpdater.installDownloaded() },
-                                modifier = Modifier.align(Alignment.BottomEnd),
-                            )
+                            lastBannerUpdate?.let { update ->
+                                AppUpdateBanner(
+                                    version = update.version,
+                                    onOpenUpdate = { isUpdateDialogOpen = true },
+                                    onDismiss = { appUpdater.dismissBanner() },
+                                    isReadyToRestart = lastReadyToRestart,
+                                    onRestartNow = { appUpdater.installDownloaded() },
+                                    isReadyToInstallManual = lastReadyToInstallManual,
+                                    onInstallNow = { appUpdater.installDownloaded() },
+                                    summary = update.summary,
+                                    currentVersion = appUpdater.currentVersion,
+                                )
+                            }
                         }
                     }
                     if (isUpdateDialogOpen) {

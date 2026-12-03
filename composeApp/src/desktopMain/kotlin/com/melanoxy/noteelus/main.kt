@@ -83,6 +83,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.SystemTrust
 import com.melanoxy.noteelus.data.update.AppUpdater
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateTitleBarPill
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
@@ -315,6 +316,10 @@ fun main(args: Array<String>) {
                                     }
                                 },
                                 beforePin = {
+                                    AppUpdateTitleBarPill(
+                                        appUpdater = koin.getOrNull<AppUpdater>(),
+                                        modifier = Modifier.padding(end = 6.dp),
+                                    )
                                     // The band is outside the app's screen: it asks the same queue of conflicts
                                     ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
                                         DriveWarning(modifier = Modifier.padding(end = 2.dp))
