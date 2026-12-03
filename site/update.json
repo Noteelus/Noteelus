@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.97",
+  "version": "1.0.98",
   "publishedAt": "2026-12-03",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.97",
-  "summary": "Buffered video playback across Desktop and Android, customizable PDF/JPG export preview modal, animated vault recovery progress, and update & UI polish.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.98",
+  "summary": "Floating media long-press expand badge, custom export dimensions, desktop note media count, and Drive/vault polish.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.97-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.97/Noteelus-1.0.97-mac-apple-silicon.pkg",
-      "size": 124391199,
-      "sha256": "aa4c6aa911a485d5939120b49df363bf4da93f9707a6fdc521d7f038d2acb819"
+      "name": "Noteelus-1.0.98-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.98/Noteelus-1.0.98-mac-apple-silicon.pkg",
+      "size": 124420753,
+      "sha256": "b66d116aee0ac51fdbee6bd057f1c7ffe7b324e395d2687ee8213a92a3db8fe5"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.97-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.97/Noteelus-1.0.97-mac-intel.pkg",
-      "size": 136203937,
-      "sha256": "1d217986c5a558854565ea8718af35a8e09b1c88feffdb2ea326e4727e0c555d"
+      "name": "Noteelus-1.0.98-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.98/Noteelus-1.0.98-mac-intel.pkg",
+      "size": 136246826,
+      "sha256": "f9f295738f8781d81f394fd0565f180b7767eb1961732a3edd2d553e4461123c"
     },
     "windows": {
-      "name": "Noteelus-1.0.97-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.97/Noteelus-1.0.97-windows.exe",
-      "size": 91571940,
-      "sha256": "e1c1385cc88b2170371afceebe4a6f8a434df05c697811c493be9d7447aa6c80"
+      "name": "Noteelus-1.0.98-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.98/Noteelus-1.0.98-windows.exe",
+      "size": 91611250,
+      "sha256": "a48e948d2dfaa99a9883d9d9e9fc918489fda6466afade82f33a1edb862d7fa7"
     },
     "android": {
-      "name": "Noteelus-1.0.97-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.97/Noteelus-1.0.97-android.apk",
-      "size": 14592136,
-      "sha256": "dd22645b2376c4f14ee8505a53765a4b5a14c7d7aeec4d5ca31926980495bcbb"
+      "name": "Noteelus-1.0.98-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.98/Noteelus-1.0.98-android.apk",
+      "size": 14592460,
+      "sha256": "12a20f2c44da5e52a7f5d906065236663959645e2bde3b416f027813da6f1c00"
     }
   }
 }
