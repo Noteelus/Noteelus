@@ -337,6 +337,47 @@ if (System.getProperty("os.name").lowercase().contains("mac") && System.getPrope
     kotlin.sourceSets.getByName("desktopMain").resources.srcDir(macIntelSqliteNative)
 }
 
+// Cross-packaging the Intel Mac installer from a native Apple silicon build: reuses the exact
+// ProGuard-shrunk bytecode jars, swapping only skiko-awt-runtime, javafx, and the Intel SQLite JNI.
+val macIntelSkiko by configurations.creating { isTransitive = false }
+macIntelSkiko.dependencies.addLater(provider {
+    val skiko = configurations["desktopRuntimeClasspath"].incoming.resolutionResult.allComponents
+        .mapNotNull { it.moduleVersion }
+        .first { it.group == "org.jetbrains.skiko" && it.name == "skiko-awt" }
+    dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-macos-x64:${skiko.version}")
+})
+
+val macIntelJavaFx by configurations.creating { isTransitive = false }
+dependencies {
+    javaFxModules.forEach { macIntelJavaFx("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:mac") }
+}
+
+val macIntelSqliteJar by tasks.registering(Zip::class) {
+    dependsOn(macIntelSqliteNative)
+    from(layout.buildDirectory.dir("mac-intel/sqlite"))
+    archiveFileName.set("mac-intel-sqlite-native.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("mac-intel/sqlite-jar"))
+}
+
+tasks.register<Sync>("macIntelAppJars") {
+    dependsOn("proguardReleaseJars", macIntelSqliteJar)
+    from(layout.buildDirectory.dir("compose/tmp/main-release/proguard")) {
+        include("*.jar")
+        exclude("skiko-awt-runtime-*", "javafx-*")
+    }
+    from(macIntelJavaFx)
+    from(macIntelSkiko)
+    from(macIntelSqliteJar.flatMap { it.archiveFile })
+    into(layout.buildDirectory.dir("mac-intel/jars"))
+}
+
+tasks.register<Sync>("macIntelSkikoNatives") {
+    from({ macIntelSkiko.map { zipTree(it) } }) {
+        include("libskiko-macos-x64.dylib", "libskiko-macos-x64.dylib.sha256")
+    }
+    into(layout.buildDirectory.dir("mac-intel/natives"))
+}
+
 // JavaFX's jars of Windows hold its natives and its own Windows classes: they replace the ones of
 // this machine as they are, not shrunk, as ProGuard keeps every JavaFX class anyway
 val windowsJavaFx by configurations.creating { isTransitive = false }
