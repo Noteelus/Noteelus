@@ -770,8 +770,8 @@
     <string name="editor_suggestion_key_open">shown open</string>
 
 <!-- TAB BAR -->
-    <string name="tab_bar_to_minimal">Switch to minimal</string>
-    <string name="tab_bar_to_advanced">Switch to advanced</string>
+    <string name="tab_bar_to_minimal">Expand editor</string>
+    <string name="tab_bar_to_advanced">Shrink editor</string>
     <string name="tab_bar_collapse_editor">Collapse editor</string>
     <string name="two_pane_unfold_editor">Show editor</string>
     <string name="two_pane_unfold_composition">Show rendered view</string>
