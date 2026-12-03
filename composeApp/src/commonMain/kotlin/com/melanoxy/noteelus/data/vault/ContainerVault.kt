@@ -1409,22 +1409,30 @@ class ContainerVault(
     fun archivedKeyFilesOf(containerUuid: String): List<String> =
         files?.archivedKeyFiles(containerUuid).orEmpty()
 
-    suspend fun scanDamagedFiles(containerUuid: String): Set<String> {
+    suspend fun scanDamagedFiles(
+        containerUuid: String,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Set<String> {
         val cipher = cipher ?: return emptySet()
         val files = files ?: return emptySet()
         val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return emptySet()
         val damaged = withContext(Dispatchers.Default) {
             val found = mutableSetOf<String>()
-            for (fileUuid in files.sealedFileUuids(containerUuid)) {
+            val fileUuids = files.sealedFileUuids(containerUuid)
+            if (fileUuids.isNotEmpty()) onProgress(0, fileUuids.size)
+            fileUuids.forEachIndexed { index, fileUuid ->
                 val sealedFile = files.sealedFileOf(containerUuid, fileUuid)
-                val source = runCatching { files.openRandomAccess(sealedFile) }.getOrNull() ?: continue
-                val opening = runCatching { cipher.openFileReader(key, fileUuid, source) }.getOrNull()
-                when (opening) {
-                    is FileReaderOpening.Opened -> runCatching { opening.reader.close() }
-                    FileReaderOpening.Damaged -> found += fileUuid
-                    FileReaderOpening.NewerFormat -> Unit
-                    null -> runCatching { source.close() }
+                val source = runCatching { files.openRandomAccess(sealedFile) }.getOrNull()
+                if (source != null) {
+                    val opening = runCatching { cipher.openFileReader(key, fileUuid, source) }.getOrNull()
+                    when (opening) {
+                        is FileReaderOpening.Opened -> runCatching { opening.reader.close() }
+                        FileReaderOpening.Damaged -> found += fileUuid
+                        FileReaderOpening.NewerFormat -> Unit
+                        null -> runCatching { source.close() }
+                    }
                 }
+                onProgress(index + 1, fileUuids.size)
             }
             found
         }
@@ -1446,6 +1454,7 @@ class ContainerVault(
         recoveryKeys: List<RecoveryKey>,
         extraKeyFiles: List<String>,
         tryOtherOpenContainers: Boolean = true,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): FileRecoveryResult = withContext(NonCancellable) {
         turns.withLock {
             val cipher = cipher ?: return@withLock FileRecoveryResult(0, 0, wrongCredentials = false, noCandidateKeys = true)
@@ -1519,7 +1528,8 @@ class ContainerVault(
                 val matchedOldKeys = mutableListOf<ContainerKey>()
 
                 val fileUuids = files.sealedFileUuids(uuid)
-                for (fileUuid in fileUuids) {
+                if (fileUuids.isNotEmpty()) onProgress(0, fileUuids.size)
+                fileUuids.forEachIndexed { index, fileUuid ->
                     val sealedPath = files.sealedFileOf(uuid, fileUuid)
                     val isReadableNow = withContext(Dispatchers.Default) {
                         val src = runCatching { files.openRandomAccess(sealedPath) }.getOrNull() ?: return@withContext false
@@ -1534,7 +1544,8 @@ class ContainerVault(
                     }
                     if (isReadableNow) {
                         clearDamagedFile(uuid, fileUuid)
-                        continue
+                        onProgress(index + 1, fileUuids.size)
+                        return@forEachIndexed
                     }
 
                     var recoveredFile = false
@@ -1556,6 +1567,7 @@ class ContainerVault(
                         }
                     }
                     if (!recoveredFile) remaining += fileUuid
+                    onProgress(index + 1, fileUuids.size)
                 }
 
                 val keysForPosters = (matchedOldKeys + candidateKeys).distinct()

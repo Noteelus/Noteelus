@@ -906,6 +906,15 @@
     <string name="recover_files_partial">%1$d recovered, %2$d still unreadable</string>
     <string name="recover_files_wrong_credentials">That password or recovery key did not open any previous key file.</string>
     <string name="recover_files_nothing_recovered">No unreadable file could be opened with the provided keys.</string>
+    <string name="recover_files_stage_local">Checking local files…</string>
+    <string name="recover_files_stage_local_count">Checking local files (%1$d / %2$d)…</string>
+    <string name="recover_files_stage_drive">Checking files on Drive…</string>
+    <string name="recover_files_stage_drive_count">Checking files on Drive (%1$d / %2$d)…</string>
+    <string name="recover_files_stage_keys">Looking for previous key files on Drive…</string>
+    <string name="recover_files_stage_downloading">Downloading files from Drive…</string>
+    <string name="recover_files_stage_downloading_count">Downloading files from Drive (%1$d / %2$d)…</string>
+    <string name="recover_files_stage_recovering">Decrypting and re-encrypting files…</string>
+    <string name="recover_files_stage_recovering_count">Decrypting and re-encrypting files (%1$d / %2$d)…</string>
     <string name="container_system_reason_mac">open the encrypted container “%1$s”</string>
     <string name="container_system_reason_mac_confirm">confirm your identity for the encrypted container “%1$s”</string>
     <string name="container_system_reason_other">Unlock “%1$s”</string>

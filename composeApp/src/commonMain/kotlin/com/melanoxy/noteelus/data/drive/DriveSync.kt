@@ -202,10 +202,17 @@ interface DriveSync {
     suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> = emptyList()
 
     // Downloads online-only damaged sealed files into local sealed/ storage so they can be inspected and re-sealed.
-    suspend fun downloadSealedFilesForRecovery(containerUuid: String, storedNames: Set<String>): Int = 0
+    suspend fun downloadSealedFilesForRecovery(
+        containerUuid: String,
+        storedNames: Set<String>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Int = 0
 
     // Probes remote-only sealed files via chunk-0 Range reads to detect damaged ONLINE_ONLY_LARGE files without full download.
-    suspend fun probeRemoteDamagedSealedFiles(containerUuid: String): Set<String> = emptySet()
+    suspend fun probeRemoteDamagedSealedFiles(
+        containerUuid: String,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Set<String> = emptySet()
 }
 
 data class DriveAttachmentInfo(

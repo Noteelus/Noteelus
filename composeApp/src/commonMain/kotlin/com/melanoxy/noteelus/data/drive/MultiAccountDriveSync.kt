@@ -599,25 +599,32 @@ class MultiAccountDriveSync(
         return out.toList()
     }
 
-    override suspend fun downloadSealedFilesForRecovery(containerUuid: String, storedNames: Set<String>): Int {
+    override suspend fun downloadSealedFilesForRecovery(
+        containerUuid: String,
+        storedNames: Set<String>,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): Int {
         val service = serviceForContainerUuid(containerUuid)
-        val count = service.downloadSealedFilesForRecovery(containerUuid, storedNames)
+        val count = service.downloadSealedFilesForRecovery(containerUuid, storedNames, onProgress)
         if (count > 0) return count
         for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
             if (other !== service) {
-                val n = other.downloadSealedFilesForRecovery(containerUuid, storedNames)
+                val n = other.downloadSealedFilesForRecovery(containerUuid, storedNames, onProgress)
                 if (n > 0) return n
             }
         }
         return 0
     }
 
-    override suspend fun probeRemoteDamagedSealedFiles(containerUuid: String): Set<String> {
+    override suspend fun probeRemoteDamagedSealedFiles(
+        containerUuid: String,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): Set<String> {
         val service = serviceForContainerUuid(containerUuid)
         val found = linkedSetOf<String>()
-        found += service.probeRemoteDamagedSealedFiles(containerUuid)
+        found += service.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
         for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== service) found += other.probeRemoteDamagedSealedFiles(containerUuid)
+            if (other !== service) found += other.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
         }
         return found
     }

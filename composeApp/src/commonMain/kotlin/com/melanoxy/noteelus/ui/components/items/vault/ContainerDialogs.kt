@@ -108,6 +108,7 @@ sealed interface ContainerDialog {
         override val container: ContainerEntity,
         val damagedNames: Set<String> = emptySet(),
         val isWorking: Boolean = false,
+        val progress: RecoveryProgress? = null,
     ) : ContainerDialog
 
     data class ChangePassword(override val container: ContainerEntity) : ContainerDialog
@@ -140,6 +141,20 @@ sealed interface KeychainCreateStep {
     }
     data object Creating : KeychainCreateStep
 }
+
+enum class RecoveryStage {
+    ScanningLocal,
+    ScanningDrive,
+    CheckingDriveKeys,
+    DownloadingFromDrive,
+    RecoveringFiles,
+}
+
+data class RecoveryProgress(
+    val stage: RecoveryStage,
+    val done: Int? = null,
+    val total: Int? = null,
+)
 
 // What the exit's question says
 sealed interface ExitQuestion {
@@ -292,24 +307,46 @@ class ContainerDialogs(
         container: ContainerEntity,
         isWorking: Boolean,
         damagedNames: Set<String>? = null,
+        progress: RecoveryProgress? = null,
     ) = dialogFlow.update { shown ->
         if (shown is ContainerDialog.RecoverFiles && shown.container.id == container.id) {
             shown.copy(
                 isWorking = isWorking,
                 damagedNames = damagedNames ?: shown.damagedNames,
+                progress = if (isWorking) progress ?: shown.progress else null,
             )
         } else {
             shown
         }
     }
 
-    suspend fun prepareRecoveryScan(containerUuid: String, knownDamaged: Set<String>): RecoveryScanInfo =
+    suspend fun prepareRecoveryScan(
+        containerUuid: String,
+        knownDamaged: Set<String>,
+        onProgress: (RecoveryProgress) -> Unit = {},
+    ): RecoveryScanInfo =
         inTheAppsScope {
             val sync = driveSync()
-            val localScanned = vault.scanDamagedFiles(containerUuid)
-            val remoteScanned = sync?.probeRemoteDamagedSealedFiles(containerUuid).orEmpty()
+            onProgress(RecoveryProgress(RecoveryStage.ScanningLocal))
+            val localScanned = vault.scanDamagedFiles(containerUuid) { done, total ->
+                onProgress(RecoveryProgress(RecoveryStage.ScanningLocal, done, total))
+            }
+            val remoteScanned = if (sync != null) {
+                onProgress(RecoveryProgress(RecoveryStage.ScanningDrive))
+                sync.probeRemoteDamagedSealedFiles(containerUuid) { done, total ->
+                    onProgress(RecoveryProgress(RecoveryStage.ScanningDrive, done, total))
+                }
+            } else {
+                emptySet()
+            }
             val combined = knownDamaged + localScanned + remoteScanned
-            val keys = (vault.archivedKeyFilesOf(containerUuid) + sync?.fetchCandidateKeyFiles(containerUuid).orEmpty()).distinct()
+            val remoteKeys = if (sync != null) {
+                onProgress(RecoveryProgress(RecoveryStage.CheckingDriveKeys))
+                sync.fetchCandidateKeyFiles(containerUuid)
+            } else {
+                emptyList()
+            }
+            val keys = (vault.archivedKeyFilesOf(containerUuid) + remoteKeys).distinct()
             RecoveryScanInfo(damagedNames = combined, candidateKeyFiles = keys)
         }
 
@@ -320,21 +357,36 @@ class ContainerDialogs(
         extraKeyFiles: List<String>,
         tryOtherOpenContainers: Boolean = true,
     ): FileRecoveryResult {
-        setRecovering(container, isWorking = true)
+        setRecovering(container, isWorking = true, progress = RecoveryProgress(RecoveryStage.RecoveringFiles))
         val result = try {
             inTheAppsScope {
+                val sync = driveSync()
                 val toFetch = vault.damagedFiles.value[container.uuid].orEmpty() +
                     (dialogFlow.value as? ContainerDialog.RecoverFiles)?.damagedNames.orEmpty()
-                if (toFetch.isNotEmpty()) {
-                    driveSync()?.downloadSealedFilesForRecovery(container.uuid, toFetch)
+                if (toFetch.isNotEmpty() && sync != null) {
+                    setRecovering(container, isWorking = true, progress = RecoveryProgress(RecoveryStage.DownloadingFromDrive))
+                    sync.downloadSealedFilesForRecovery(container.uuid, toFetch) { done, total ->
+                        setRecovering(
+                            container,
+                            isWorking = true,
+                            progress = RecoveryProgress(RecoveryStage.DownloadingFromDrive, done, total),
+                        )
+                    }
                 }
+                setRecovering(container, isWorking = true, progress = RecoveryProgress(RecoveryStage.RecoveringFiles))
                 vault.recoverDamagedFiles(
                     containerId = container.id,
                     passwords = passwords,
                     recoveryKeys = recoveryKeys,
                     extraKeyFiles = extraKeyFiles,
                     tryOtherOpenContainers = tryOtherOpenContainers,
-                )
+                ) { done, total ->
+                    setRecovering(
+                        container,
+                        isWorking = true,
+                        progress = RecoveryProgress(RecoveryStage.RecoveringFiles, done, total),
+                    )
+                }
             }
         } finally {
             passwords.forEach { it.fill('\u0000') }

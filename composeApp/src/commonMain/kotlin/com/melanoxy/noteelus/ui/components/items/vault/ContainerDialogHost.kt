@@ -175,7 +175,15 @@ import noteelus.composeapp.generated.resources.recover_files_nothing_recovered
 import noteelus.composeapp.generated.resources.recover_files_partial
 import noteelus.composeapp.generated.resources.recover_files_password_label
 import noteelus.composeapp.generated.resources.recover_files_recovery_label
-import noteelus.composeapp.generated.resources.recover_files_scanning
+import noteelus.composeapp.generated.resources.recover_files_stage_downloading
+import noteelus.composeapp.generated.resources.recover_files_stage_downloading_count
+import noteelus.composeapp.generated.resources.recover_files_stage_drive
+import noteelus.composeapp.generated.resources.recover_files_stage_drive_count
+import noteelus.composeapp.generated.resources.recover_files_stage_keys
+import noteelus.composeapp.generated.resources.recover_files_stage_local
+import noteelus.composeapp.generated.resources.recover_files_stage_local_count
+import noteelus.composeapp.generated.resources.recover_files_stage_recovering
+import noteelus.composeapp.generated.resources.recover_files_stage_recovering_count
 import noteelus.composeapp.generated.resources.recover_files_title
 import noteelus.composeapp.generated.resources.recover_files_working
 import noteelus.composeapp.generated.resources.recover_files_wrong_credentials
@@ -1738,9 +1746,39 @@ private fun exitScopeOf(question: ExitQuestion): com.melanoxy.noteelus.data.vaul
     (question as? ExitQuestion.ByHand)?.rows?.let { com.melanoxy.noteelus.data.vault.ExitScope(it, question.notes) }
 
 @Composable
+private fun recoveryProgressLabel(progress: RecoveryProgress): String {
+    val done = progress.done
+    val total = progress.total
+    return when (progress.stage) {
+        RecoveryStage.ScanningLocal -> if (done != null && total != null && total > 0) {
+            stringResource(Res.string.recover_files_stage_local_count, done, total)
+        } else {
+            stringResource(Res.string.recover_files_stage_local)
+        }
+        RecoveryStage.ScanningDrive -> if (done != null && total != null && total > 0) {
+            stringResource(Res.string.recover_files_stage_drive_count, done, total)
+        } else {
+            stringResource(Res.string.recover_files_stage_drive)
+        }
+        RecoveryStage.CheckingDriveKeys -> stringResource(Res.string.recover_files_stage_keys)
+        RecoveryStage.DownloadingFromDrive -> if (done != null && total != null && total > 0) {
+            stringResource(Res.string.recover_files_stage_downloading_count, done, total)
+        } else {
+            stringResource(Res.string.recover_files_stage_downloading)
+        }
+        RecoveryStage.RecoveringFiles -> if (done != null && total != null && total > 0) {
+            stringResource(Res.string.recover_files_stage_recovering_count, done, total)
+        } else {
+            stringResource(Res.string.recover_files_stage_recovering)
+        }
+    }
+}
+
+@Composable
 private fun RecoverFilesDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.RecoverFiles) {
     val scope = rememberCoroutineScope()
     var scanning by remember(dialog.container.uuid) { mutableStateOf(true) }
+    var scanProgress by remember(dialog.container.uuid) { mutableStateOf(RecoveryProgress(RecoveryStage.ScanningLocal)) }
     var scannedDamaged by remember(dialog.container.uuid) { mutableStateOf<Set<String>>(emptySet()) }
     var candidateKeyFiles by remember(dialog.container.uuid) { mutableStateOf<List<String>>(emptyList()) }
     var password by remember(dialog.container.uuid) { mutableStateOf("") }
@@ -1752,7 +1790,12 @@ private fun RecoverFilesDialog(dialogs: ContainerDialogs, dialog: ContainerDialo
 
     LaunchedEffect(dialog.container.uuid) {
         scanning = true
-        val info = dialogs.prepareRecoveryScan(dialog.container.uuid, dialog.damagedNames)
+        scanProgress = RecoveryProgress(RecoveryStage.ScanningLocal)
+        val info = dialogs.prepareRecoveryScan(
+            containerUuid = dialog.container.uuid,
+            knownDamaged = dialog.damagedNames,
+            onProgress = { scanProgress = it },
+        )
         scannedDamaged = info.damagedNames
         candidateKeyFiles = info.candidateKeyFiles
         scanning = false
@@ -1830,14 +1873,20 @@ private fun RecoverFilesDialog(dialogs: ContainerDialogs, dialog: ContainerDialo
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                NoteLine(
-                    when {
-                        scanning -> stringResource(Res.string.recover_files_scanning)
-                        damagedNames.isEmpty() -> stringResource(Res.string.recover_files_none_damaged)
-                        else -> stringResource(Res.string.recover_files_damaged_count, damagedNames.size)
-                    }
-                )
-                if (!scanning) {
+                if (scanning) {
+                    ProgressLines(
+                        line = recoveryProgressLabel(scanProgress),
+                        done = scanProgress.done,
+                        total = scanProgress.total,
+                    )
+                } else {
+                    NoteLine(
+                        if (damagedNames.isEmpty()) {
+                            stringResource(Res.string.recover_files_none_damaged)
+                        } else {
+                            stringResource(Res.string.recover_files_damaged_count, damagedNames.size)
+                        }
+                    )
                     NoteLine(
                         if (candidateKeyFiles.isNotEmpty()) {
                             stringResource(Res.string.recover_files_keys_found, candidateKeyFiles.size)
@@ -1896,6 +1945,14 @@ private fun RecoverFilesDialog(dialogs: ContainerDialogs, dialog: ContainerDialo
                             color = Notee.colors.text,
                         ),
                         modifier = Modifier.heightIn(min = 64.dp, max = 110.dp),
+                    )
+                }
+                if (!scanning && dialog.isWorking) {
+                    val activeProgress = dialog.progress ?: RecoveryProgress(RecoveryStage.RecoveringFiles)
+                    ProgressLines(
+                        line = recoveryProgressLabel(activeProgress),
+                        done = activeProgress.done,
+                        total = activeProgress.total,
                     )
                 }
                 ErrorLine(errorText?.invoke())
