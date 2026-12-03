@@ -177,6 +177,9 @@ fun EditorScreen(
                     onEditorTextFieldValueChange(editorState.bufferId, newValue)
                 }
             },
+            onBaseValueChange = editorUiState.onFieldValueChange?.let { baseChange ->
+                { baseText, newValue -> baseChange(editorState.bufferId, baseText, newValue) }
+            },
             onKeyShortcutPressed = onKeyShortcutPressed,
             focusRequester = focusRequester,
             scrollState = textScrollState,

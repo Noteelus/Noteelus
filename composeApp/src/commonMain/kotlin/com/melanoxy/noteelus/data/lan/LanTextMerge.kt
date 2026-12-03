@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.lan
 
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.drive.autoMergeSharedNoteText
 
 data class TextEditSpan(
@@ -151,4 +152,27 @@ private fun mergeDisjointCharEdits(
         }
         else -> null
     }
+}
+
+/**
+ * Detects a stale selection/focus callback from an input widget (`BasicTextField`) whose text still
+ * equals [preRemoteText] after a remote edit changed it to `current.text`, distinguishing it from
+ * an intentional user edit that deletes or replaces the newly inserted remote text.
+ */
+internal fun isStaleRemoteSelectionEvent(
+    current: TextFieldValue,
+    incoming: TextFieldValue,
+    preRemoteText: String,
+): Boolean {
+    if (incoming.text != preRemoteText || incoming.text == current.text || incoming.composition != null) {
+        return false
+    }
+    val span = diffEditSpan(current.text, incoming.text) ?: return false
+    return !incoming.selection.collapsed ||
+        incoming.selection.start != span.newEnd ||
+        (span.oldEnd > span.start &&
+            span.newEnd == span.start &&
+            current.selection.collapsed &&
+            current.selection.start != span.oldEnd &&
+            current.selection.start != span.start)
 }

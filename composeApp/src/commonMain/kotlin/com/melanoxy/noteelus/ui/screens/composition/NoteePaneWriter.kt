@@ -12,13 +12,16 @@ import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 
 // The whole lines of the note that one item of the pane writes into: where they start, and their
 // text as the parse saw them
-class NoteePaneBlock(val start: Int, val text: String, val revision: Long = 0L)
+class NoteePaneBlock(val start: Int, val text: String, val revision: Long = 0L, val textVersion: Long = 0L) {
+    fun withTextVersion(version: Long): NoteePaneBlock =
+        if (textVersion == version) this else NoteePaneBlock(start, text, revision, version)
+}
 
 // The block of the note from start to the end of the line that holds end
-internal fun noteePaneBlockOf(note: String, start: Int, end: Int, revision: Long = 0L): NoteePaneBlock {
+internal fun noteePaneBlockOf(note: String, start: Int, end: Int, revision: Long = 0L, textVersion: Long = 0L): NoteePaneBlock {
     var lineEnd = end
     while (!isNoteeLineEnd(note, lineEnd)) lineEnd++
-    return NoteePaneBlock(start, note.substring(start, lineEnd), revision)
+    return NoteePaneBlock(start, note.substring(start, lineEnd), revision, textVersion)
 }
 
 internal fun NoteEditorSession.resolveBlock(
@@ -30,7 +33,7 @@ internal fun NoteEditorSession.resolveBlock(
     currentBlockOf(note, block, owned)?.let { return block to it }
     val shifted = mapOffsetSince(bufferId, block.revision, block.start, biasRight = true)
     if (shifted != block.start) {
-        val moved = NoteePaneBlock(shifted, block.text, currentRemoteRevision())
+        val moved = NoteePaneBlock(shifted, block.text, currentRemoteRevision(), block.textVersion)
         currentBlockOf(note, moved, owned)?.let { return moved to it }
     }
     return null
@@ -71,11 +74,20 @@ internal fun NoteEditorSession.writeIntoResolvedBlockOfNote(
     kind: EditKind = EditKind.Step,
     burst: Any? = null,
     edits: (note: String, resolvedBlock: NoteePaneBlock, current: String) -> List<NoteeEdit>?,
-): String? {
+): String? = writeIntoResolvedBlockOfNoteWithVersion(bufferId, block, owned, kind, burst, edits)?.first
+
+internal fun NoteEditorSession.writeIntoResolvedBlockOfNoteWithVersion(
+    bufferId: Long,
+    block: NoteePaneBlock,
+    owned: IntRange? = null,
+    kind: EditKind = EditKind.Step,
+    burst: Any? = null,
+    edits: (note: String, resolvedBlock: NoteePaneBlock, current: String) -> List<NoteeEdit>?,
+): Pair<String, Long>? {
     // Set by the last run of the change, the one the session keeps: it can run again on a race
     var written: String? = null
     var editedOffset: Int? = null
-    edit(bufferId, kind, burst) { value ->
+    val committedVersion = editAndGetTextVersion(bufferId, kind, burst) { value ->
         val resolved = resolveBlock(bufferId, value.text, block, owned)
         val resolvedBlock = resolved?.first
         val current = resolved?.second
@@ -99,10 +111,11 @@ internal fun NoteEditorSession.writeIntoResolvedBlockOfNote(
             resultValue
         }
     }
-    if (written != null && editedOffset != null) {
+    val textWritten = written
+    if (textWritten != null && editedOffset != null) {
         recordPaneEdit(bufferId, editedOffset!!)
     }
-    return written
+    return if (textWritten != null && committedVersion != null) textWritten to committedVersion else null
 }
 
 // The block's text in this note, or null when it is not there as seen: as many lines from the same

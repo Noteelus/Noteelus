@@ -73,19 +73,26 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         if (expected == null) return create(bufferId, base, from, to, typed, burst, valueOf, styled, writing, place)
         if (expected.text.isEmpty()) return onAnEmptyLine(bufferId, expected.start, base, from, to, typed, burst, valueOf, styled, writing)
         var result: NoteeShownWritten = NoteeShownWritten.Stale
-        val written = session.writeIntoResolvedBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, resolved, current ->
+        val written = session.writeIntoResolvedBlockOfNoteWithVersion(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, resolved, current ->
             val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
                 keepsItsBlocks(note, resolved.start, current.length, changed)
             }
             if (edit == null) {
                 result = NoteeShownWritten.Refused
-                return@writeIntoResolvedBlockOfNote null
+                return@writeIntoResolvedBlockOfNoteWithVersion null
             }
             val text = base.replaceRange(edit.start, edit.end, edit.text)
             result = NoteeShownWritten.Written(NoteePaneBlock(resolved.start, text, session.currentRemoteRevision()).also(writing), styled(text))
             listOf(changeOf(current, text))
         }
-        return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (written == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(written.second),
+                r.shown,
+                r.caret,
+            )
+            else -> r
+        }
     }
 
     // The first keys typed on an empty line of the note: the paragraph starts on that very line, and
@@ -97,26 +104,33 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
     ): NoteeShownWritten {
         var result: NoteeShownWritten = NoteeShownWritten.Stale
         var editedOffset: Int? = null
-        session.edit(bufferId, EditKind.FieldKeys, burst) { value ->
+        val committedVersion = session.editAndGetTextVersion(bufferId, EditKind.FieldKeys, burst) { value ->
             val note = value.text
-            if (isNoteeOfANewerVersion(note) || !isNoteeEmptyLineAt(note, at)) return@edit value
+            if (isNoteeOfANewerVersion(note) || !isNoteeEmptyLineAt(note, at)) return@editAndGetTextVersion value
             val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
                 noteeParagraphOnAnEmptyLine(note, at, changed).first.let { keepsItsBlocks(note, it.start, it.end - it.start, it.text) }
             }
             if (edit == null) {
                 result = NoteeShownWritten.Refused
-                return@edit value
+                return@editAndGetTextVersion value
             }
             val source = base.replaceRange(edit.start, edit.end, edit.text)
             val (written, start) = noteeParagraphOnAnEmptyLine(note, at, source)
-            result = NoteeShownWritten.Written(NoteePaneBlock(start, source).also(writing), styled(source))
+            result = NoteeShownWritten.Written(NoteePaneBlock(start, source, session.currentRemoteRevision()).also(writing), styled(source))
             editedOffset = start + source.length
             value.replaceKeepingSelection(written.start, written.end, written.text)
         }
         if (result is NoteeShownWritten.Written && editedOffset != null) {
             session.recordPaneEdit(bufferId, editedOffset!!)
         }
-        return result
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (committedVersion == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(committedVersion),
+                r.shown,
+                r.caret,
+            )
+            else -> r
+        }
     }
 
     // The first keys of a paragraph opened below the last block: a blank line and what they type are
@@ -129,11 +143,11 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
     ): NoteeShownWritten {
         var result: NoteeShownWritten = NoteeShownWritten.Stale
         var editedOffset: Int? = null
-        session.edit(bufferId, EditKind.FieldKeys, burst) { value ->
+        val committedVersion = session.editAndGetTextVersion(bufferId, EditKind.FieldKeys, burst) { value ->
             val note = value.text
             if (isNoteeOfANewerVersion(note)) {
                 result = NoteeShownWritten.Stale
-                return@edit value
+                return@editAndGetTextVersion value
             }
             val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
                 val (at, text, _) = place(note, changed) ?: return@noteeSourceEditOf false
@@ -141,21 +155,28 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
             }
             if (edit == null) {
                 result = NoteeShownWritten.Refused
-                return@edit value
+                return@editAndGetTextVersion value
             }
             val source = base.replaceRange(edit.start, edit.end, edit.text)
             val (at, text, start) = place(note, source) ?: run {
                 result = NoteeShownWritten.Stale
-                return@edit value
+                return@editAndGetTextVersion value
             }
-            result = NoteeShownWritten.Written(NoteePaneBlock(start, source).also(writing), styled(source))
+            result = NoteeShownWritten.Written(NoteePaneBlock(start, source, session.currentRemoteRevision()).also(writing), styled(source))
             editedOffset = start + source.length
             value.replaceKeepingSelection(at, at, text)
         }
         if (result is NoteeShownWritten.Written && editedOffset != null) {
             session.recordPaneEdit(bufferId, editedOffset!!)
         }
-        return result
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (committedVersion == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(committedVersion),
+                r.shown,
+                r.caret,
+            )
+            else -> r
+        }
     }
 }
 

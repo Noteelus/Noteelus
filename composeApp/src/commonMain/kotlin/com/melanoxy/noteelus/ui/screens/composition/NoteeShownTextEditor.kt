@@ -7,6 +7,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.lan.isStaleRemoteSelectionEvent
+import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.format.LinkEdit
@@ -159,6 +161,16 @@ internal class NoteeShownTextEditor(
 
     private var burst: NoteeShownBurst? = null
 
+    private var hasLocalWriteAhead = false
+
+    private val recentRemoteBeforeTexts = ArrayDeque<String>()
+
+    private fun recordRemoteBeforeText(text: String) {
+        if (recentRemoteBeforeTexts.lastOrNull() == text) return
+        if (recentRemoteBeforeTexts.size >= 8) recentRemoteBeforeTexts.removeFirst()
+        recentRemoteBeforeTexts.addLast(text)
+    }
+
     private val isComposing get() = value.composition != null
 
     // The request of another text this one holds typed text for, until that text takes it
@@ -171,7 +183,14 @@ internal class NoteeShownTextEditor(
     // the note again, it shows it as it reads it, two paragraphs typed in one as two items
     fun restText(shown: AnnotatedString, editing: NoteeShownEditing): AnnotatedString {
         val written = expected
-        val isAhead = editing === editingAtLastWrite && written != null && committed.text != shown.text && editing.isInNote(written)
+        val parseVersion = editing.block?.textVersion ?: 0L
+        val parseIsOlder = if (written != null) {
+            if (written.textVersion == 0L || parseVersion == 0L) editing === editingAtLastWrite
+            else parseVersion < written.textVersion
+        } else {
+            false
+        }
+        val isAhead = hasLocalWriteAhead && parseIsOlder && written != null && committed.text != shown.text && editing.isInNote(written)
         return if (isAhead) committed.annotatedString else shown
     }
 
@@ -209,6 +228,7 @@ internal class NoteeShownTextEditor(
         if (isComposing) {
             val written = expected
             if (block != null && written != null && block.text == written.text) {
+                hasLocalWriteAhead = false
                 expected = block
             }
         } else {
@@ -221,14 +241,19 @@ internal class NoteeShownTextEditor(
     // reading would have told it
     private fun catchUp() {
         val now = editing.blockNow()
-        if (now !== block) onRead(shown, now, editing)
+        if (now !== block && now?.text == block?.text) onRead(shown, now, editing)
     }
 
     private fun followTheNote() {
         val written = expected
+        val parseVersion = block?.textVersion ?: 0L
+        val isLocalAheadOfParse = hasLocalWriteAhead && written != null && (
+            block == null || written.textVersion == 0L || parseVersion == 0L || parseVersion < written.textVersion
+        )
         when {
             // The note holds what is shown: the item may have moved, and its values may have changed
             block != null && written != null && block!!.text == written.text -> {
+                hasLocalWriteAhead = false
                 expected = block
                 if (shown.text == committed.text) {
                     committed = committed.copy(annotatedString = shown)
@@ -237,9 +262,9 @@ internal class NoteeShownTextEditor(
                     takeTheNote()
                 }
             }
-            // The parse is behind the pane's own writes
-            written != null && editing.isInNote(written) -> Unit
-            // The block changed underneath: Annuler, the editor, Drive
+            // The parse is behind the pane's own local writes
+            isLocalAheadOfParse && editing.isInNote(written) -> Unit
+            // The block changed underneath: Annuler, the editor, Drive, or a LAN peer
             else -> takeTheNote()
         }
     }
@@ -247,8 +272,10 @@ internal class NoteeShownTextEditor(
     // Shows the note's text again, preserving the caret around remote insertions/deletions
     private fun takeTheNote() {
         expected = block
+        hasLocalWriteAhead = false
         burst = null
         val oldText = committed.text
+        if (oldText != shown.text) recordRemoteBeforeText(oldText)
         val mapped = mapRangeAcrossDiff(oldText, shown.text, committed.selection)
         val nextSelection = snappedSelection(committed.selection, mapped)
         committed = TextFieldValue(shown, nextSelection)
@@ -257,6 +284,7 @@ internal class NoteeShownTextEditor(
 
     fun onUndoOrRedo() {
         burst = null
+        recentRemoteBeforeTexts.clear()
     }
 
     // What the toolbar acts on while this text has the focus: one object, so that a text that lost
@@ -350,6 +378,8 @@ internal class NoteeShownTextEditor(
             is NoteeShownWritten.Written -> {
                 expected = result.block
                 editingAtLastWrite = editing
+                hasLocalWriteAhead = true
+                recentRemoteBeforeTexts.clear()
                 burst = null
                 val caret = result.caret?.coerceIn(0, result.shown.length)
                 committed = TextFieldValue(result.shown, if (writesText && caret != null) TextRange(caret) else selection)
@@ -434,6 +464,8 @@ internal class NoteeShownTextEditor(
             is NoteeShownWritten.Written -> {
                 expected = result.block
                 editingAtLastWrite = editing
+                hasLocalWriteAhead = true
+                recentRemoteBeforeTexts.clear()
                 burst = null
                 committed = TextFieldValue(result.shown, committed.selection)
                 value = committed
@@ -454,6 +486,8 @@ internal class NoteeShownTextEditor(
     fun onKeyWrote(block: NoteePaneBlock) {
         expected = block
         editingAtLastWrite = editing
+        hasLocalWriteAhead = true
+        recentRemoteBeforeTexts.clear()
         burst = null
     }
 
@@ -506,19 +540,47 @@ internal class NoteeShownTextEditor(
 
     // Types text over the selection, as a key would
     fun typeAtSelection(text: String) {
+        catchUp()
         val selection = committed.selection
-        onValueChange(TextFieldValue(committed.text.replaceRange(selection.min, selection.max, text), TextRange(selection.min + text.length)))
+        val changed = TextFieldValue(committed.text.replaceRange(selection.min, selection.max, text), TextRange(selection.min + text.length))
+        if (changed.text == committed.text) {
+            val snapped = snappedSelection(committed.selection, changed.selection)
+            if (snapped != committed.selection) burst = null
+            committed = committed.copy(selection = snapped)
+            value = committed
+            if (!isComposing) followTheNote()
+            return
+        }
+        write(changed)
     }
 
-    fun onValueChange(changed: TextFieldValue) {
+    fun onValueChange(changed: TextFieldValue, baseText: String = committed.text) {
         catchUp()
+        val isStaleRemoteSelection = changed.text != committed.text && (
+            changed.text == baseText ||
+                recentRemoteBeforeTexts.any { isStaleRemoteSelectionEvent(committed, changed, it) }
+            )
         if (changed.composition != null) {
+            if (isStaleRemoteSelection) {
+                val mappedSel = mapRangeAcrossDiff(changed.text, committed.text, changed.selection)
+                val selection = snappedSelection(committed.selection, mappedSel)
+                val mappedComp = mapCompositionAcrossDiff(changed.text, committed.text, changed.composition)
+                if (selection != committed.selection) burst = null
+                committed = committed.copy(selection = selection)
+                value = committed.copy(composition = mappedComp)
+                return
+            }
             // Shown in the styles around it, never written until it is committed
             value = changed.copy(annotatedString = restyled(changed.text, changed.selection.min))
             return
         }
-        if (changed.text == committed.text) {
-            val selection = snappedSelection(committed.selection, changed.selection)
+        if (changed.text == committed.text || isStaleRemoteSelection) {
+            val targetSelection = if (changed.text == committed.text) {
+                changed.selection
+            } else {
+                mapRangeAcrossDiff(changed.text, committed.text, changed.selection)
+            }
+            val selection = snappedSelection(committed.selection, targetSelection)
             if (selection != committed.selection) burst = null
             committed = committed.copy(selection = selection)
             value = committed
@@ -579,6 +641,8 @@ internal class NoteeShownTextEditor(
                 val caret = result.shown.length - (old.length - b)
                 expected = result.block
                 editingAtLastWrite = editing
+                hasLocalWriteAhead = true
+                recentRemoteBeforeTexts.clear()
                 burst = NoteeShownBurst(next.base, next.baseShown, next.from, next.to, result.shown.substring(next.from, next.from + shownTyped), next.token)
                 committed = TextFieldValue(result.shown, TextRange(caret.coerceIn(0, result.shown.length)))
                 value = committed

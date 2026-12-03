@@ -55,18 +55,25 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
         // A burst begun on another reading of the values: what it saw is not what the note shows
         if ((if (kind.isPlain) text else parseNoteeInline(text, valueOf).text) != baseShown) return NoteeShownWritten.Stale
         var result: NoteeShownWritten = NoteeShownWritten.Stale
-        val written = session.writeIntoResolvedBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, resolved, current ->
+        val written = session.writeIntoResolvedBlockOfNoteWithVersion(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, resolved, current ->
             val baseNote = note.substring(0, resolved.start) + base + note.substring(resolved.start + current.length)
             val edit = noteePaneTextEditOf(baseNote, resolved.start, base, kind, from, to, typed, valueOf, blocksCache::blocksOf)
             if (edit == null) {
                 result = NoteeShownWritten.Refused
-                return@writeIntoResolvedBlockOfNote null
+                return@writeIntoResolvedBlockOfNoteWithVersion null
             }
             val (block, newText) = edit
             result = NoteeShownWritten.Written(NoteePaneBlock(resolved.start, block, session.currentRemoteRevision()), styled(newText))
             listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
         }
-        return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (written == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(written.second),
+                r.shown,
+                r.caret,
+            )
+            else -> r
+        }
     }
 
     // Writes what a toolbar function makes of the selection of shown, the text the block expected
@@ -87,20 +94,27 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
         // Code is typed as it is: a mark there would be text
         if (kind?.isPlain == true) return NoteeShownWritten.Refused
         var result: NoteeShownWritten = NoteeShownWritten.Stale
-        val written = session.writeIntoResolvedBlockOfNote(bufferId, expected, kind = EditKind.Step) { note, resolved, current ->
+        val written = session.writeIntoResolvedBlockOfNoteWithVersion(bufferId, expected, kind = EditKind.Step) { note, resolved, current ->
             val text = if (kind == null) current else kind.linesOf(current)?.textOf(current)
             // What the field shows is not what the note shows: it takes the note's text again
-            if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoResolvedBlockOfNote null
+            if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoResolvedBlockOfNoteWithVersion null
             val edit = noteePaneFormatEditOf(note, resolved.start, current, kind, selection, function, valueOf, blocksCache::blocksOf, writesText)
             if (edit == null) {
                 result = NoteeShownWritten.Refused
-                return@writeIntoResolvedBlockOfNote null
+                return@writeIntoResolvedBlockOfNoteWithVersion null
             }
             val (block, newText, caret) = edit
             result = NoteeShownWritten.Written(NoteePaneBlock(resolved.start, block, session.currentRemoteRevision()).also(writing), styled(newText), caret)
             listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
         }
-        return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+        return when (val r = result) {
+            is NoteeShownWritten.Written -> if (written == null) NoteeShownWritten.Stale else NoteeShownWritten.Written(
+                r.block.withTextVersion(written.second),
+                r.shown,
+                r.caret,
+            )
+            else -> r
+        }
     }
 }
 

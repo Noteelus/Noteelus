@@ -11,6 +11,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.lan.diffEditSpan
+import com.melanoxy.noteelus.data.lan.isStaleRemoteSelectionEvent
 import com.melanoxy.noteelus.data.lan.mapCompositionAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapOffsetAcrossDiff
 import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
@@ -56,6 +57,7 @@ data class NoteEditorState(
     // way starts at its top
     val byHistory: Boolean = false,
     val remoteRevision: Long = 0L,
+    val textVersion: Long = 1L,
 ) {
     // Where Nouvelle note, Importer and Télécharger go: the open note's folder or container
     val place: NotePlace? get() = folderId?.let { NotePlace.Folder(it) } ?: containerId?.let { NotePlace.Container(it) }
@@ -161,7 +163,31 @@ class NoteEditorSession(
 
     private val remoteShiftLog = MutableStateFlow(RemoteShiftLog())
 
+    private val recentRemoteBeforeTexts = MutableStateFlow<Pair<Long, List<String>>>(LAUNCH_BUFFER_ID to emptyList())
+
     fun currentRemoteRevision(): Long = remoteShiftLog.value.revision
+
+    fun currentTextVersion(): Long = editorStateMutableStateFlow.value.textVersion
+
+    private fun clearRecentRemoteBeforeTexts(bufferId: Long) {
+        recentRemoteBeforeTexts.update { (trackedBuffer, list) ->
+            if (trackedBuffer == bufferId && list.isEmpty()) trackedBuffer to list else bufferId to emptyList()
+        }
+    }
+
+    private fun recordRecentRemoteBeforeText(bufferId: Long, previousText: String) {
+        recentRemoteBeforeTexts.update { (trackedBuffer, list) ->
+            val base = if (trackedBuffer == bufferId) list else emptyList()
+            val updated = (base + previousText).let { if (it.size > 8) it.takeLast(8) else it }
+            bufferId to updated
+        }
+    }
+
+    private fun findStaleRemoteBeforeText(bufferId: Long, current: TextFieldValue, incoming: TextFieldValue): String? {
+        val (trackedBuffer, list) = recentRemoteBeforeTexts.value
+        if (trackedBuffer != bufferId || list.isEmpty()) return null
+        return list.asReversed().firstOrNull { isStaleRemoteSelectionEvent(current, incoming, it) }
+    }
 
     fun mapOffsetSince(bufferId: Long, sinceRevision: Long, offset: Int, biasRight: Boolean = false): Int {
         val log = remoteShiftLog.value
@@ -306,6 +332,15 @@ class NoteEditorSession(
     // what the change is to Annuler: unless it is keys, it is a step of its own. The changes made
     // with one burst token, which the pane keeps while it types at one caret, are one step together
     fun edit(bufferId: Long, kind: EditKind = EditKind.Step, burst: Any? = null, change: (TextFieldValue) -> TextFieldValue) {
+        editAndGetTextVersion(bufferId, kind, burst, change)
+    }
+
+    internal fun editAndGetTextVersion(
+        bufferId: Long,
+        kind: EditKind = EditKind.Step,
+        burst: Any? = null,
+        change: (TextFieldValue) -> TextFieldValue,
+    ): Long? {
         val now = timeSource.markNow()
         var appliedState: NoteEditorState? = null
         var textChanged = false
@@ -318,12 +353,14 @@ class NoteEditorSession(
                     textChanged = false
                     next
                 } else {
+                    val didChangeText = changed.text != current.textFieldValue.text
                     val next = current.copy(
                         textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
                         undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
+                        textVersion = if (didChangeText) current.textVersion + 1L else current.textVersion,
                     )
                     appliedState = next
-                    textChanged = changed.text != current.textFieldValue.text
+                    textChanged = didChangeText
                     next
                 }
             } else {
@@ -332,8 +369,11 @@ class NoteEditorSession(
                 current
             }
         }
-        val state = appliedState ?: return
-        if (textChanged) lastLocalEditMillis = now()
+        val state = appliedState ?: return null
+        if (textChanged) {
+            lastLocalEditMillis = now()
+            clearRecentRemoteBeforeTexts(bufferId)
+        }
         val noteId = state.noteId
         if (noteId != null && (kind == EditKind.EditorKeys || paneFocus == null)) {
             val sel = state.textFieldValue.selection
@@ -345,6 +385,7 @@ class NoteEditorSession(
                 fromPane = false,
             )
         }
+        return state.textVersion
     }
 
     /**
@@ -362,6 +403,20 @@ class NoteEditorSession(
                 return@update current
             }
             val currentText = current.textFieldValue.text
+            val staleBeforeText = if (incoming.text != currentText) {
+                findStaleRemoteBeforeText(bufferId, current.textFieldValue, incoming)
+            } else {
+                null
+            }
+            if (staleBeforeText != null) {
+                val mappedSel = mapRangeAcrossDiff(staleBeforeText, currentText, incoming.selection)
+                val next = current.copy(
+                    textFieldValue = current.textFieldValue.copy(selection = mappedSel, composition = null)
+                )
+                appliedState = next
+                textChanged = false
+                return@update next
+            }
             if (currentText == baseText) {
                 if (isCurrentNoteReadOnly(current) && incoming.text != currentText) {
                     val next = current.copy(textFieldValue = current.textFieldValue.copy(selection = incoming.selection))
@@ -369,12 +424,14 @@ class NoteEditorSession(
                     textChanged = false
                     return@update next
                 }
+                val didChangeText = incoming.text != currentText
                 val next = current.copy(
                     textFieldValue = incoming.copy(annotatedString = highlight(incoming.text)),
                     undoHistory = current.undoHistory.after(current.textFieldValue, incoming, EditKind.EditorKeys, now, null),
+                    textVersion = if (didChangeText) current.textVersion + 1L else current.textVersion,
                 )
                 appliedState = next
-                textChanged = incoming.text != currentText
+                textChanged = didChangeText
                 return@update next
             }
 
@@ -407,16 +464,21 @@ class NoteEditorSession(
                 selection = TextRange(rebasedCaret),
                 composition = rebasedComposition,
             )
+            val didChangeText = rebasedText != currentText
             val next = current.copy(
                 textFieldValue = rebasedValue,
                 undoHistory = current.undoHistory.after(current.textFieldValue, rebasedValue, EditKind.EditorKeys, now, null),
+                textVersion = if (didChangeText) current.textVersion + 1L else current.textVersion,
             )
             appliedState = next
-            textChanged = rebasedText != currentText
+            textChanged = didChangeText
             next
         }
         val state = appliedState ?: return
-        if (textChanged) lastLocalEditMillis = now()
+        if (textChanged) {
+            lastLocalEditMillis = now()
+            clearRecentRemoteBeforeTexts(bufferId)
+        }
         state.noteId?.let { noteId ->
             val sel = state.textFieldValue.selection
             localCursorMutableStateFlow.value = LocalCursorLocation(
@@ -443,6 +505,7 @@ class NoteEditorSession(
                 current.copy(
                     textFieldValue = changed.copy(annotatedString = highlight(tidied)),
                     undoHistory = current.undoHistory.tidied(from, tidied, tidy, showsTheSame),
+                    textVersion = current.textVersion + 1L,
                 )
             }
         }
@@ -508,19 +571,24 @@ class NoteEditorSession(
         bufferId: Long,
         move: (UndoHistory, TextFieldValue) -> Pair<TextFieldValue, UndoHistory>?,
     ) {
+        var didChangeText = false
         editorStateMutableStateFlow.update { current ->
             if (isCurrentNoteReadOnly(current)) return@update current
             val moved = if (current.bufferId == bufferId) move(current.undoHistory, current.textFieldValue) else null
             if (moved != null) {
                 val (textFieldValue, undoHistory) = moved
+                val textChanged = textFieldValue.text != current.textFieldValue.text
+                if (textChanged) didChangeText = true
                 current.copy(
                     textFieldValue = textFieldValue.copy(annotatedString = highlight(textFieldValue.text)),
                     undoHistory = undoHistory,
+                    textVersion = if (textChanged) current.textVersion + 1L else current.textVersion,
                 )
             } else {
                 current
             }
         }
+        if (didChangeText) clearRecentRemoteBeforeTexts(bufferId)
     }
 
     // ---- OPEN ----
@@ -880,8 +948,10 @@ class NoteEditorSession(
                 textFieldValue = TextFieldValue(highlight(mergedText), nextSelection, nextComposition),
                 savedText = if (markSaved) mergedText else current.savedText,
                 remoteRevision = current.remoteRevision + 1L,
+                textVersion = current.textVersion + 1L,
             )
             if (editorStateMutableStateFlow.compareAndSet(current, next)) {
+                recordRecentRemoteBeforeText(current.bufferId, currentText)
                 if (span != null) {
                     remoteShiftLog.update { log ->
                         val nextRev = log.revision + 1L
@@ -960,6 +1030,7 @@ class NoteEditorSession(
                     textFieldValue = changed.copy(annotatedString = highlight(text)),
                     undoHistory = current.undoHistory.after(current.textFieldValue, changed, EditKind.Step, now),
                     savedText = if (isSaved) text else current.savedText,
+                    textVersion = if (text != expected) current.textVersion + 1L else current.textVersion,
                 ).also { replaced = it }
             } else {
                 current
@@ -1019,7 +1090,11 @@ class NoteEditorSession(
                 } catch (failure: Throwable) {
                     // Back in the editor, nothing typed since the swap being there to lose
                     editorStateMutableStateFlow.update { current ->
-                        if (current.noteId == null && current.textFieldValue.text.isEmpty()) replaced.copy(bufferId = current.bufferId + 1) else current
+                        if (current.noteId == null && current.textFieldValue.text.isEmpty()) {
+                            replaced.copy(bufferId = current.bufferId + 1, textVersion = current.textVersion + 1L)
+                        } else {
+                            current
+                        }
                     }
                     throw failure
                 }
@@ -1116,10 +1191,12 @@ class NoteEditorSession(
                 bufferId = current.bufferId + 1,
                 undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
                 byHistory = arrival == Arrival.Back || arrival == Arrival.Forward,
+                textVersion = current.textVersion + 1L,
             )
             if (editorStateMutableStateFlow.compareAndSet(current, next)) {
                 lastPaneEdit = null
                 remoteShiftLog.update { log -> RemoteShiftLog(revision = log.revision + 1L, bufferId = next.bufferId, shifts = emptyList()) }
+                recentRemoteBeforeTexts.value = next.bufferId to emptyList()
                 localCursorMutableStateFlow.value = note?.let {
                     LocalCursorLocation(
                         noteId = it.id,

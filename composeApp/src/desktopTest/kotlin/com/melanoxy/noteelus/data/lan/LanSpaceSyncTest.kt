@@ -852,4 +852,65 @@ class LanSpaceSyncTest {
                 .tree.allNotes().none { it.uuid == "note-moveout-1" }
         )
     }
+
+    @Test
+    fun rapidConcurrentEditsWithinThrottleDoNotOverwritePeerText(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-thr-a", "Mac", 5081)
+        val bob = createNode(network, "dev-thr-b", "Phone", 5082)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-thr-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-thr-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Throttle LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val aliceNoteId = alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Throttle",
+            content = "Header\nFooter",
+            uuid = "note-thr-1",
+        )
+        alice.repo.openNoteAcrossSpaces(aliceNoteId)
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-thr-1" }
+        }
+        val bobNote = bob.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == bobSpaceId }.tree.allNotes().first { it.uuid == "note-thr-1" }
+        bob.repo.openNoteAcrossSpaces(bobNote.id)
+
+        val aliceBuf = alice.repo.noteEditorSession.editorStateFlow.value.bufferId
+        val bobBuf = bob.repo.noteEditorSession.editorStateFlow.value.bufferId
+
+        // Bob types immediately before Alice sends a rapid local edit during throttle window
+        bob.repo.noteEditorSession.edit(bobBuf) {
+            it.copy(text = "BOB Header\nFooter", selection = TextRange(4))
+        }
+        alice.repo.noteEditorSession.edit(aliceBuf) {
+            it.copy(text = "Header\nFooter ALICE", selection = TextRange("Header\nFooter ALICE".length))
+        }
+
+        waitUntil(
+            timeoutMs = 5_000,
+            onTimeout = {
+                "alice=${alice.repo.noteEditorSession.editorStateFlow.value.textFieldValue.text} " +
+                    "bob=${bob.repo.noteEditorSession.editorStateFlow.value.textFieldValue.text}"
+            },
+        ) {
+            val a = alice.repo.noteEditorSession.editorStateFlow.value.textFieldValue.text
+            val b = bob.repo.noteEditorSession.editorStateFlow.value.textFieldValue.text
+            "BOB" in a && "ALICE" in a && a == b
+        }
+    }
 }
