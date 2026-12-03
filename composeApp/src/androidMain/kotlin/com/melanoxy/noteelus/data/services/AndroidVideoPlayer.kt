@@ -168,24 +168,32 @@ private class MediaVideo(
 ) : Video {
 
     override suspend fun captureCurrentFrame(): ImageBitmap? {
-        if (isReleased) return null
+        if (isReleased || hasError) return null
         return withContext(Dispatchers.Main) {
-            if (isReleased) return@withContext null
+            if (isReleased || hasError) return@withContext null
             val tv = textureView ?: return@withContext null
             if (!tv.isAvailable || tv.width <= 0 || tv.height <= 0) return@withContext null
             val scale = minOf(1f, 640f / maxOf(tv.width, tv.height))
             val dstW = (tv.width * scale).roundToInt().coerceAtLeast(1)
             val dstH = (tv.height * scale).roundToInt().coerceAtLeast(1)
-            tv.getBitmap(dstW, dstH)?.asImageBitmap()
+            runCatching { tv.getBitmap(dstW, dstH)?.asImageBitmap() }.getOrNull()
         }
     }
 
+    @Volatile
     private var isReleased = false
+    @Volatile
+    private var hasError = false
+    @Volatile
     private var wantsPlay = false
     private var volume = 1f
     private var isMuted = false
-    private var videoWidth by mutableIntStateOf(if (isTurned) player.videoHeight else player.videoWidth)
-    private var videoHeight by mutableIntStateOf(if (isTurned) player.videoWidth else player.videoHeight)
+    private var videoWidth by mutableIntStateOf(
+        runCatching { if (isTurned) player.videoHeight else player.videoWidth }.getOrDefault(0),
+    )
+    private var videoHeight by mutableIntStateOf(
+        runCatching { if (isTurned) player.videoWidth else player.videoHeight }.getOrDefault(0),
+    )
     // The surface the player draws on now: a view that goes after another took the player keeps
     // its hands off it (the pane's card and the large view hand the video to each other)
     private var current: Surface? = null
@@ -197,41 +205,52 @@ private class MediaVideo(
             videoHeight = if (isTurned) w else h
         }
         player.setOnCompletionListener { wantsPlay = false }
-        player.setOnErrorListener { _, _, _ ->
+        player.setOnErrorListener { _, what, extra ->
+            hasError = true
             wantsPlay = false
-            false
+            AppDiagnostics.recordError(
+                tag = "android-video",
+                event = "playback_error",
+                details = "what=$what extra=$extra",
+            )
+            true
         }
     }
 
     override val width get() = videoWidth
     override val height get() = videoHeight
-    override val durationMillis get() = if (isReleased) 0L else player.duration.toLong()
-    override val positionMillis get() = if (isReleased) 0L else player.currentPosition.toLong()
-    override val isPlaying get() = !isReleased && (player.isPlaying || (wantsPlay && current == null))
+    override val durationMillis
+        get() = if (isReleased || hasError) 0L else runCatching { player.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
+    override val positionMillis
+        get() = if (isReleased || hasError) 0L else runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
+    override val isPlaying
+        get() = !isReleased && !hasError && (runCatching { player.isPlaying }.getOrDefault(false) || (wantsPlay && current == null))
 
     override fun play() {
-        if (isReleased) return
+        if (isReleased || hasError) return
         wantsPlay = true
         // Wait for TextureView's Surface before starting MediaCodec so playback never glitches or black-screens
-        if (current != null && !player.isPlaying) {
-            player.start()
+        if (current != null) {
+            runCatching { if (!player.isPlaying) player.start() }
         }
     }
 
     override fun pause() {
         wantsPlay = false
-        if (!isReleased && player.isPlaying) {
-            player.pause()
+        if (!isReleased && !hasError) {
+            runCatching { if (player.isPlaying) player.pause() }
         }
     }
 
     override fun seekTo(positionMillis: Long) {
-        if (isReleased) return
+        if (isReleased || hasError) return
         val target = positionMillis.coerceIn(0L, durationMillis.coerceAtLeast(0L))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            player.seekTo(target, MediaPlayer.SEEK_CLOSEST)
-        } else {
-            player.seekTo(target.toInt())
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                player.seekTo(target, MediaPlayer.SEEK_CLOSEST)
+            } else {
+                player.seekTo(target.toInt())
+            }
         }
     }
 
@@ -246,9 +265,9 @@ private class MediaVideo(
     }
 
     private fun applyAudio() {
-        if (isReleased) return
+        if (isReleased || hasError) return
         val effective = if (isMuted) 0f else volume
-        player.setVolume(effective, effective)
+        runCatching { player.setVolume(effective, effective) }
     }
 
     override fun release() {
@@ -257,7 +276,7 @@ private class MediaVideo(
         textureView = null
         current = null
         try {
-            player.release()
+            runCatching { player.release() }
         } finally {
             runCatching { dataSource?.close() }
         }
@@ -288,24 +307,31 @@ private class MediaVideo(
                             private var surface: Surface? = null
 
                             override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-                                if (isReleased) return
-                                surface = Surface(texture).also {
-                                    player.setSurface(it)
-                                    current = it
+                                if (isReleased || hasError) return
+                                val created = Surface(texture)
+                                val attached = runCatching {
+                                    player.setSurface(created)
+                                    true
+                                }.getOrDefault(false)
+                                if (!attached) {
+                                    created.release()
+                                    return
                                 }
-                                if (wantsPlay && !isReleased && !player.isPlaying) {
-                                    runCatching { player.start() }
+                                surface = created
+                                current = created
+                                if (wantsPlay && !isReleased && !hasError) {
+                                    runCatching { if (!player.isPlaying) player.start() }
                                 }
                             }
 
                             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                                 // The video goes on, its sound heard, until a view shows it again
-                                if (!isReleased && current === surface) {
-                                    player.setSurface(null)
-                                    current = null
+                                if (!isReleased && !hasError && current === surface) {
+                                    runCatching { player.setSurface(null) }
                                 }
+                                if (current === surface) current = null
                                 if (textureView === view) textureView = null
-                                surface?.release()
+                                runCatching { surface?.release() }
                                 surface = null
                                 return true
                             }
