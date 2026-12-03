@@ -457,13 +457,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
-    // The open note's words, characters and lines, counted off the main thread for the Mac's footer
+    // The open note's words, characters, lines and media, counted off the main thread for the Mac's footer
     private val noteCountsStateFlow = noteEditorSession.editorStateFlow
         .map { it.textFieldValue.text }
         .distinctUntilChanged()
         .map { noteCountsOf(it) }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteCounts(0, 0, 0))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteCounts(0, 0, 0, 0))
 
     private val openNoteIdStateFlow: StateFlow<Long?> = noteEditorSession.editorStateFlow
         .map { it.noteId }

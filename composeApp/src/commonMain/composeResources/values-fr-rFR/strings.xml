@@ -482,6 +482,7 @@
     <plurals name="footer_words"><item quantity="one">%1$d mot</item><item quantity="other">%1$d mots</item></plurals>
     <plurals name="footer_characters"><item quantity="one">%1$d caractère</item><item quantity="other">%1$d caractères</item></plurals>
     <plurals name="footer_lines"><item quantity="one">%1$d ligne</item><item quantity="other">%1$d lignes</item></plurals>
+    <plurals name="footer_media"><item quantity="one">%1$d média</item><item quantity="other">%1$d médias</item></plurals>
     <string name="window_always_on_top">Garder au-dessus des autres fenêtres</string>
     <string name="lock_padlock">Verrouiller Noteelus</string>
     <string name="lock_title">Noteelus est verrouillé</string>
