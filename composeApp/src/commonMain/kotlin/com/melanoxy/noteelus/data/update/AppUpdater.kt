@@ -4,8 +4,11 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -50,8 +53,24 @@ sealed interface AppUpdateState {
     data class Error(val kind: UpdateErrorKind, val update: AvailableUpdate? = null) : AppUpdateState
 }
 
+val AppUpdateState.advertisedUpdate: AvailableUpdate?
+    get() = when (this) {
+        is AppUpdateState.Available -> update
+        is AppUpdateState.Downloading -> update
+        is AppUpdateState.ReadyToInstall -> update
+        is AppUpdateState.Installing -> update
+        is AppUpdateState.Error -> update
+        else -> null
+    }
+
+val AppUpdateState.isReadyToRestart: Boolean
+    get() = this is AppUpdateState.ReadyToInstall && isSilentInstallReady
+
+val AppUpdateState.isReadyToInstallManual: Boolean
+    get() = this is AppUpdateState.ReadyToInstall && !isSilentInstallReady
+
 /**
- * Coordinates automatic (24h) and manual app update checks, banner dismissal,
+ * Coordinates automatic (6h) and manual app update checks, banner dismissal,
  * verified download staging, and OS installer launch.
  *
  * Never writes to [settings] on construction so untouched installations keep their disk store clean.
@@ -64,13 +83,20 @@ class AppUpdater(
     private val scope: CoroutineScope,
     private val enabled: Boolean = true,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    private val checkIntervalMillis: Long = 24L * 60L * 60L * 1000L,
+    private val checkIntervalMillis: Long = 6L * 60L * 60L * 1000L,
 ) {
     private val stateFlow = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val state: StateFlow<AppUpdateState> = stateFlow.asStateFlow()
 
     private val autoCheckFlow = MutableStateFlow(settings.boolean(KEY_AUTO_CHECK) ?: true)
     val autoCheckEnabled: StateFlow<Boolean> = autoCheckFlow.asStateFlow()
+
+    private val openDialogRequestsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val openDialogRequests: SharedFlow<Unit> = openDialogRequestsMutable.asSharedFlow()
+
+    fun requestOpenDialog() {
+        openDialogRequestsMutable.tryEmit(Unit)
+    }
 
     var onRequestAppExit: (() -> Unit)? = null
 

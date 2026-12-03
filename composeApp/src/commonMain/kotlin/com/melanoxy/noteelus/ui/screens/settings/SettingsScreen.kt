@@ -381,6 +381,13 @@ fun SettingsScreen(
                     .verticalScroll(scrollState)
                     .padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
             ) {
+                if (appUpdater != null) {
+                    SettingsUpdateCalloutCard(
+                        appUpdater = appUpdater,
+                        onOpenUpdate = { isUpdateDialogOpen = true },
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 // GÉNÉRAL
                 SettingsSectionHeader(stringResource(Res.string.settings_section_general))
                 SettingsCard(

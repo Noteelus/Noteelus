@@ -7,6 +7,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -173,14 +175,14 @@ class AppUpdaterTest {
         assertEquals(1, fetchCount)
         assertIs<AppUpdateState.UpToDate>(updater.state.value)
 
-        // Within 24h cooldown: skipped
-        currentNow += 60_000L
+        // Within 6h cooldown: skipped
+        currentNow += 5L * 60L * 60L * 1000L + 59L * 60L * 1000L
         updater.checkIfDue()
         advanceUntilIdle()
         assertEquals(1, fetchCount)
 
-        // After 24h, with auto-check off: skipped
-        currentNow += 24L * 60L * 60L * 1000L + 1L
+        // After 6h, with auto-check off: skipped
+        currentNow += 60L * 1000L + 1L
         updater.setAutoCheckEnabled(false)
         updater.checkIfDue()
         advanceUntilIdle()
@@ -191,6 +193,41 @@ class AppUpdaterTest {
         updater.checkIfDue()
         advanceUntilIdle()
         assertEquals(2, fetchCount)
+    }
+
+    @Test
+    fun requestOpenDialogEmitsAndStateHelpersReflectUpdateAvailability() = runTest(StandardTestDispatcher()) {
+        val updater = makeUpdater(fetcher = UpdateManifestFetcher { UpdateFetchResult.Success(validManifest()) })
+        val pendingDialog = async { updater.openDialogRequests.first() }
+        advanceUntilIdle()
+        updater.requestOpenDialog()
+        pendingDialog.await()
+
+        assertNull(AppUpdateState.Idle.advertisedUpdate)
+        assertNull(AppUpdateState.Checking.advertisedUpdate)
+        assertNull(AppUpdateState.UpToDate(0L).advertisedUpdate)
+        assertNull(AppUpdateState.Error(UpdateErrorKind.CheckFailed).advertisedUpdate)
+
+        val update = AvailableUpdate(
+            version = "1.0.97",
+            publishedAt = "2026-12-03",
+            summary = "Release summary",
+            releaseNotesUrl = "https://noteelus.github.io/release-notes/#v1.0.97",
+            asset = null,
+            canInstallInApp = true,
+        )
+        assertEquals(update, AppUpdateState.Available(update, isDismissed = true).advertisedUpdate)
+        assertEquals(update, AppUpdateState.Downloading(update, 10L, 100L).advertisedUpdate)
+        assertEquals(update, AppUpdateState.Installing(update).advertisedUpdate)
+        assertEquals(update, AppUpdateState.Error(UpdateErrorKind.DownloadFailed, update).advertisedUpdate)
+
+        val silentReady = AppUpdateState.ReadyToInstall(update, "/tmp/a.pkg", isSilentInstallReady = true)
+        assertTrue(silentReady.isReadyToRestart)
+        assertFalse(silentReady.isReadyToInstallManual)
+
+        val manualReady = AppUpdateState.ReadyToInstall(update, "/tmp/a.apk", isSilentInstallReady = false)
+        assertFalse(manualReady.isReadyToRestart)
+        assertTrue(manualReady.isReadyToInstallManual)
     }
 
     @Test

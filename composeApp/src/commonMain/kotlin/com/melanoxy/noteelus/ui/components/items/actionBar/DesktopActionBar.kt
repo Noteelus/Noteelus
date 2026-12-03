@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,7 +96,10 @@ import noteelus.composeapp.generated.resources.a11y_icon_settings
 import noteelus.composeapp.generated.resources.lock_padlock
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
+import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.ui.components.space.CollapsedRailSpaceCard
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 
 @Composable
 fun DesktopActionBar(
@@ -153,6 +157,7 @@ fun DesktopActionBar(
         bottomStart = if (isMac) CornerShapeMaxSize - DefaultPadding else CornerShapeMinSize,
     )
     val barBg = if (isToggled) Notee.colors.windowBg else MaterialTheme.colorScheme.tertiaryContainer
+    val hasUpdate = LocalAppUpdater.current?.state?.collectAsState()?.value?.advertisedUpdate != null
     Column(
         modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
             .shadow(elevation = DefaultElevation, shape = barShape)
@@ -185,18 +190,26 @@ fun DesktopActionBar(
                 ) {
                     // The icon follows the panel, not its own clicks: the three bars while it is closed,
                     // the cross while it is open.
-                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
-                        iconColor = Notee.colors.icon,
-                        animationType = AnimationType.CLICK,
-                        active = isToggled,
-                        modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
-                        onClick = {
-                            val opens = !isToggled
-                            actionBarUiState.onExplorerOpenChange(opens)
-                            // Closing the panel closes Réglages with it
-                            if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
-                            actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
-                        })
+                    Box {
+                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
+                            iconColor = Notee.colors.icon,
+                            animationType = AnimationType.CLICK,
+                            active = isToggled,
+                            modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
+                            onClick = {
+                                val opens = !isToggled
+                                actionBarUiState.onExplorerOpenChange(opens)
+                                // Closing the panel closes Réglages with it
+                                if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
+                                actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                            })
+                        if (!isToggled && hasUpdate) {
+                            AppUpdateBadgeDot(
+                                ringColor = barBg,
+                                modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                            )
+                        }
+                    }
 
                     if (isToggled) {
                         HorizontalDivider(
@@ -253,14 +266,22 @@ fun DesktopActionBar(
                             isSelected = isSettingsOpen,
                             interactionSource = interactionSource,
                         ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Settings,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(ExplorerHeaderIconSize)
-                                    .graphicsLayer { rotationZ = rotation },
-                                tint = tint,
-                            )
+                            Box {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Settings,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(ExplorerHeaderIconSize)
+                                        .graphicsLayer { rotationZ = rotation },
+                                    tint = tint,
+                                )
+                                if (hasUpdate) {
+                                    AppUpdateBadgeDot(
+                                        ringColor = barBg,
+                                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                                    )
+                                }
+                            }
                         }
                     }
                     // Windows and Linux have no title band of the app's own: the padlock and the

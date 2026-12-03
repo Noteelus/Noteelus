@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDrawerCard
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
@@ -236,6 +241,8 @@ internal fun ActionBarDrawerContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // ---- HEADER (close - title - settings) ----
+        val appUpdater = LocalAppUpdater.current
+        val hasUpdate = appUpdater?.state?.collectAsState()?.value?.advertisedUpdate != null
 
         Row(
             modifier = Modifier
@@ -278,17 +285,36 @@ internal fun ActionBarDrawerContent(
                 // « Fichiers », in the look that keeps it beside the gear (FilesEntry.kt)
                 FilesEntryIcon(actionBarUiState.actionStateItems)
                 beforeSettingsIcon()
-                NoteeIconButton(
-                    icon = ActionbarIconPack.Settings,
-                    onClick = {
-                        actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                    },
-                    tooltip = Res.string.drawer_button_settings,
-                    size = MobileDrawerHeaderButtonSize,
-                    iconSize = MobileDrawerHeaderIconSize,
-                    tint = Notee.colors.icon.copy(alpha = 0.78f),
-                )
+                Box {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Settings,
+                        onClick = {
+                            actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                        },
+                        tooltip = Res.string.drawer_button_settings,
+                        size = MobileDrawerHeaderButtonSize,
+                        iconSize = MobileDrawerHeaderIconSize,
+                        tint = Notee.colors.icon.copy(alpha = 0.78f),
+                    )
+                    if (hasUpdate) {
+                        AppUpdateBadgeDot(
+                            ringColor = Notee.colors.drawerBg,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 2.dp),
+                        )
+                    }
+                }
             }
+        }
+
+        if (!adaptToSoftKeyboard || LocalIsSoftKeyboardOpen.current != true) {
+            AppUpdateDrawerCard(
+                onBeforeOpen = { scope.launch { drawerState.close() } },
+                appUpdater = appUpdater,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = DefaultPadding)
+                    .padding(top = SmallPadding),
+            )
         }
 
         Spacer(modifier = Modifier.height(MediumPadding))

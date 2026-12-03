@@ -74,8 +74,11 @@ import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.update.advertisedUpdate
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
+import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBadgeDot
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -726,6 +729,7 @@ private fun CompactIslandContent(
     val drawerDesc = stringResource(Res.string.action_bar_drawer)
     val searchDesc = stringResource(Res.string.searchbar_search_hint)
     val insertDesc = stringResource(Res.string.composition_insert_block)
+    val hasUpdate = LocalAppUpdater.current?.state?.collectAsState()?.value?.advertisedUpdate != null
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -737,7 +741,15 @@ private fun CompactIslandContent(
             enabled = isInteractive,
             onClick = onOpenDrawer,
         ) {
-            Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(24.dp))
+            Box {
+                Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(24.dp))
+                if (hasUpdate) {
+                    AppUpdateBadgeDot(
+                        ringColor = Notee.colors.cardBg,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                    )
+                }
+            }
         }
         AccentDot()
         IslandIconButton(
@@ -1010,6 +1022,7 @@ private fun DockedKeyboardCompactRow(
     val drawerDesc = stringResource(Res.string.action_bar_drawer)
     val searchDesc = stringResource(Res.string.searchbar_search_hint)
     val insertDesc = stringResource(Res.string.composition_insert_block)
+    val hasUpdate = LocalAppUpdater.current?.state?.collectAsState()?.value?.advertisedUpdate != null
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1020,7 +1033,15 @@ private fun DockedKeyboardCompactRow(
             size = 38.dp,
             onClick = onOpenDrawer,
         ) {
-            Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(20.dp))
+            Box {
+                Icon(ActionbarIconPack.Menu2, contentDescription = null, tint = Notee.colors.text, modifier = Modifier.size(20.dp))
+                if (hasUpdate) {
+                    AppUpdateBadgeDot(
+                        ringColor = Notee.colors.cardBg,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                    )
+                }
+            }
         }
         IslandIconButton(
             tag = "pretty_island_search",
