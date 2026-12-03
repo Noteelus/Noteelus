@@ -57,8 +57,9 @@ class FileStorageManagerImpl : FileStorageManager {
     override suspend fun clearTempFiles() {
         withContext(Dispatchers.IO) {
             val tempDir = File(getTempStoragePath())
+            if (!tempDir.exists()) return@withContext
             letGoOfVideos(tempDir.absolutePath)
-            if (tempDir.exists()) tempDir.deleteRecursively()
+            tempDir.deleteRecursively()
         }
     }
 

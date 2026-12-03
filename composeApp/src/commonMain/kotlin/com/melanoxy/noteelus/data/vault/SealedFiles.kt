@@ -205,6 +205,7 @@ class SealedFiles(
 
     // The opened copies of every container, at launch and at the app's end
     fun emptyOpenFolders() {
+        if (!fileSystem.exists(openRoot)) return
         runCatching { beforeDelete(openRoot) }
         fileSystem.deleteRecursively(openRoot, mustExist = false)
     }

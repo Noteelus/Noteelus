@@ -75,6 +75,8 @@ class DriveSyncService(
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
 ) : DriveSync {
 
+    private enum class UnlockFilesWork { None, Background, Urgent }
+
     private data class ChangeStamp(val plain: Long, val sealed: Long)
 
     private val accountDao: AccountDriveDao = dao as? AccountDriveDao ?: AccountDriveDao(dao, accountKey)
@@ -226,24 +228,67 @@ class DriveSyncService(
     init {
         // A container that opens or locks shows or hides what of it waits for its password
         vault?.let { vault -> scope.launch { vault.state.collect { showTakenOut() } } }
-        // What waited for a container's key, settled as it opens, with no network: then a sync
+        // What waited for a container's key, settled as it opens, with no network: only sync/run files if needed
         if (settlesAtUnlock) {
-            vault?.onUnlock { container ->
-                settleNow(container.uuid)
-                syncNow()
+            val stopUnlock = vault?.onUnlock { container ->
+                val activeSealedDao = sealedDao
+                if (activeSealedDao != null && activeSealedDao.encryptedContainers().none { it.uuid == container.uuid }) {
+                    return@onUnlock
+                }
+                val settled = settleNow(container.uuid)
+                val crossingsPending = sealed?.crossings?.let {
+                    it.waitingNotes.isNotEmpty() || it.waitingFolders.isNotEmpty()
+                } == true
+                val needsNotesSync = settled || hasUnsyncedChanges() || crossingsPending
+                if (needsNotesSync) {
+                    syncNow()
+                } else if (filesAfterNotes) {
+                    when (unlockFilesWork(container.uuid)) {
+                        UnlockFilesWork.Urgent -> startFiles(urgentForExit = true)
+                        UnlockFilesWork.Background -> startFiles(urgentForExit = false)
+                        UnlockFilesWork.None -> Unit
+                    }
+                }
+            }
+            if (stopUnlock != null) {
+                scope.coroutineContext[Job]?.invokeOnCompletion { stopUnlock() }
             }
         }
     }
 
+    private suspend fun unlockFilesWork(containerUuid: String): UnlockFilesWork {
+        if (isHeld() || auth.account.value !is DriveAccount.SignedIn || files == null) {
+            return UnlockFilesWork.None
+        }
+        val sf = vault?.sealedFiles
+        if (sf != null && (
+                sf.resealedUuidsOf(containerUuid).isNotEmpty() ||
+                    sf.filesAreLeft(containerUuid) ||
+                    sf.mergeMarkOf(containerUuid) != null
+                )
+        ) {
+            return UnlockFilesWork.Urgent
+        }
+        if ((sf?.goneNotToldOf(containerUuid)?.isNotEmpty() == true) ||
+            (vault?.damagedFiles?.value?.get(containerUuid)?.isNotEmpty() == true) ||
+            (vault?.hasNonLocalMediaNotes(containerUuid) == true)
+        ) {
+            return UnlockFilesWork.Background
+        }
+        return UnlockFilesWork.None
+    }
+
     // The conflicts of an open container that settle without asking, and the plain bases kept
     // aside, settled now. For the tests too
-    internal suspend fun settleNow(containerUuid: String) {
-        val sealed = sealed ?: return
-        val vault = vault ?: return
-        withContext(context) {
+    internal suspend fun settleNow(containerUuid: String): Boolean {
+        val sealed = sealed ?: return false
+        val vault = vault ?: return false
+        return withContext(context) {
             oneAtATime.withLock {
-                val container = sealedDao?.containerByUuid(containerUuid) ?: return@withLock
-                val open = vault.openContainer(containerUuid) ?: return@withLock
+                val activeSealedDao = sealedDao ?: return@withLock false
+                val container = activeSealedDao.encryptedContainers().firstOrNull { it.uuid == containerUuid }
+                    ?: return@withLock false
+                val open = vault.openContainer(containerUuid) ?: return@withLock false
                 try {
                     sealed.settle(container, open)
                 } catch (cancelled: CancellationException) {
@@ -251,6 +296,7 @@ class DriveSyncService(
                 } catch (unexpected: Exception) {
                     // A lock that came meanwhile wiped the key: the next unlock settles again
                     lastUnexpected = unexpected
+                    false
                 }
             }
         }
@@ -263,6 +309,8 @@ class DriveSyncService(
     private var filesPassFailed = false
     @kotlin.concurrent.Volatile
     private var filesPassClean = false
+    @kotlin.concurrent.Volatile
+    private var filesUrgentForExit = false
     // The files the pane asked for since the last sync of the notes: asked again, they start no
     // other pass, and no other listing of Drive
     private val askedSinceSync = MutableStateFlow<Set<String>>(emptySet())
@@ -338,7 +386,7 @@ class DriveSyncService(
         val st = stateFlow.value
         if (st is DriveSyncState.Syncing || st is DriveSyncState.Offline) return true
         if (st is DriveSyncState.Error && st.error != DriveSyncError.MustReconnect) return true
-        if (filesAfterNotes && files != null && (filesAgain || filesOneAtATime.isLocked || filesPassFailed)) return true
+        if (filesAfterNotes && files != null && filesUrgentForExit && (filesAgain || filesOneAtATime.isLocked || filesPassFailed)) return true
         return hasUnsyncedChanges()
     }
 
@@ -360,9 +408,9 @@ class DriveSyncService(
                     }
                 }
             }
-            if (filesAfterNotes) {
+            if (filesAfterNotes && (syncedNotes || filesUrgentForExit)) {
                 finishFilesPasses()
-                if (files != null && filesPassFailed &&
+                if (files != null && filesPassFailed && filesUrgentForExit &&
                     stateFlow.value !is DriveSyncState.Offline &&
                     stateFlow.value != DriveSyncState.Error(DriveSyncError.MustReconnect)
                 ) {
@@ -433,6 +481,7 @@ class DriveSyncService(
         if (account !is DriveAccount.SignedIn) {
             syncedStamp = null
             quotaFlow.value = null
+            filesUrgentForExit = false
             stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
             return
         }
@@ -441,6 +490,7 @@ class DriveSyncService(
         syncProgressFlow.value = DriveSyncProgress(DriveSyncStage.Notes)
         stateFlow.value = try {
             session.flush()
+            val hadLocalChangesToPush = engine.hasChangesToPush()
             val before = currentStamp()
             engine.syncOnce()
             val after = currentStamp()
@@ -453,7 +503,7 @@ class DriveSyncService(
             if (readsQuota) readQuota()
             // The notes are synced already: their files go after, out of this lock, so
             // that a large one never holds back the next sync of the notes
-            if (filesAfterNotes) startFiles()
+            if (filesAfterNotes) startFiles(urgentForExit = hadLocalChangesToPush)
             DriveSyncState.Synced(clock.now())
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -517,8 +567,9 @@ class DriveSyncService(
     }
 
     // A pass of the files, unless one runs: that one then makes another once it is over
-    private fun startFiles() {
+    private fun startFiles(urgentForExit: Boolean = true) {
         if (files == null) return
+        if (urgentForExit) filesUrgentForExit = true
         filesPassClean = false
         filesAgain = true
         scope.launch(context) {
@@ -561,6 +612,7 @@ class DriveSyncService(
             transfers.value = emptyMap()
             filesPassFailed = false
             filesPassClean = false
+            filesUrgentForExit = false
             return
         }
         filesPassClean = false
@@ -569,7 +621,10 @@ class DriveSyncService(
             if (readsQuota) readQuota()
             val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming }
             filesPassFailed = unfinished
-            if (!unfinished && !filesAgain) filesPassClean = true
+            if (!unfinished && !filesAgain) {
+                filesPassClean = true
+                filesUrgentForExit = false
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
