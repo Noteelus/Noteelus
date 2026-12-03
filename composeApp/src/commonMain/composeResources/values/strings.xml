@@ -1022,6 +1022,7 @@
     <string name="drive_exit_sync_stage_files">Syncing files (%1$d/%2$d)</string>
     <string name="drive_exit_sync_remaining">%1$s · estimated time: up to %2$d s</string>
     <string name="drive_exit_quit_now">Quit without waiting</string>
+    <string name="drive_exit_cancel">Cancel</string>
     <string name="drive_warning_offline">Google Drive could not be reached (offline). Click to open Settings.</string>
     <!-- Spaces (docs/design/spaces.md) -->
     <string name="space_default_name">Personal</string>

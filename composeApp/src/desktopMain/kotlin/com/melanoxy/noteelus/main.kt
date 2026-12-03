@@ -306,6 +306,7 @@ fun main(args: Array<String>) {
                         onQuitWithoutWaitingForDrive = if (isWaitingForDriveOnExit) {
                             { saveOnExit.quitWithoutWaiting(::exitApplication) }
                         } else null,
+                        onCancelExit = if (isWaitingForDriveOnExit) saveOnExit::cancelClose else null,
                         exitSyncProgress = exitSyncStatus?.progress,
                         exitSyncRemainingSeconds = exitSyncStatus?.remainingSeconds,
                     )
