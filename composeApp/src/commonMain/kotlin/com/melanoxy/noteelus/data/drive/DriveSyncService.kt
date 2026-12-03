@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -49,7 +50,7 @@ class DriveSyncService(
     private val scope: CoroutineScope, // as long as the app lives
     private val context: CoroutineContext = Dispatchers.Default,
     private val clock: Clock = Clock.System,
-    private val afterAnEdit: Duration = 5.seconds, // shorter only in tests
+    private val afterAnEdit: Duration = 2.seconds, // shorter only in tests
     private val every: Duration = 5.minutes,
     // True while no account may sync, as the lock's wait for the account that resets its password:
     // another one that signs in there must not get the notes in the moment before it is signed out
@@ -364,6 +365,37 @@ class DriveSyncService(
             launch { accountDao.changes().drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } }
             // A sealed row's dates stay 0: the vault counts what it seals and writes
             vault?.let { vault -> launch { vault.sealedChanges.drop(1).debounce(afterAnEdit).collect { if (hasUnsyncedChanges()) syncNow() } } }
+            // Push edited notes immediately when leaving a note or locking an encrypted container
+            launch {
+                var previousNoteId: Long? = null
+                session.editorStateFlow
+                    .map { it.noteId }
+                    .distinctUntilChanged()
+                    .collect { nextNoteId ->
+                        if (previousNoteId != null && nextNoteId != previousNoteId) {
+                            if (!isHeld() && auth.account.value is DriveAccount.SignedIn) {
+                                // Wait for openNote()'s inOrder save of the previous note to finish before checking DB changes
+                                session.flush()
+                                if (hasUnsyncedChanges()) {
+                                    syncNow()
+                                }
+                            }
+                        }
+                        previousNoteId = nextNoteId
+                    }
+            }
+            vault?.let { vault ->
+                val stopLock = vault.onLock { locked ->
+                    val activeSealedDao = sealedDao
+                    if (activeSealedDao != null && activeSealedDao.encryptedContainers().none { it.uuid == locked.uuid }) {
+                        return@onLock
+                    }
+                    if (!isHeld() && auth.account.value is DriveAccount.SignedIn && hasUnsyncedChanges()) {
+                        syncNow()
+                    }
+                }
+                scope.coroutineContext[Job]?.invokeOnCompletion { stopLock() }
+            }
             launch {
                 while (true) {
                     delay(every)

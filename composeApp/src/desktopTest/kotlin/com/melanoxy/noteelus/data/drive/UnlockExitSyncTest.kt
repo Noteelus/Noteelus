@@ -307,4 +307,139 @@ class UnlockExitSyncTest {
         assertFalse(releaseFilePass.isCompleted, "flush must not wait for pull-only background files pass")
         releaseFilePass.complete(Unit)
     }
+
+    @Test
+    fun lockingEncryptedContainerAfterSealedEditSyncsImmediatelyInBackground() = runBlocking<Unit> {
+        val device = AppLikeDevice(drive).also { devices += it }
+        val containerId = device.repository.createContainer("Coffre")
+        val noteId = device.repository.createNote(
+            NotePlace.Container(containerId),
+            "Secrète",
+            "initial",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        device.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(device.vault.encrypt(containerId, CONTAINER_PASSWORD.toCharArray()))
+        device.vault.filesDone(device.database.sealedDao().container(containerId)!!.uuid)
+        device.syncedWithFiles()
+
+        val restarted = device.restarted().also { devices += it }
+        restarted.sync.start()
+        waitFor("initial sync after start") { restarted.sync.state.value is DriveSyncState.Synced }
+
+        val cId = restarted.database.driveDao().allContainers().single { it.name == "Coffre" }.id
+        assertEquals(VaultAnswer.Done, restarted.vault.unlock(cId, CONTAINER_PASSWORD.toCharArray()))
+
+        restarted.session.openNote(noteId)
+        restarted.session.edit(restarted.session.editorStateFlow.value.bufferId) {
+            it.copy(text = "modifiée avant verrouillage")
+        }
+        delay(50)
+        drive.requests.clear()
+        // Locking saves & seals the open note and triggers immediate sync without waiting 60s debounce
+        assertTrue(restarted.vault.lock(cId))
+
+        waitFor("sealed edit pushed to Drive on container lock") {
+            drive.requests.any { !it.startsWith("GET ") } && !restarted.sync.hasPendingWork()
+        }
+        val reader = SyncDevice(drive).also { syncDevices += it }
+        reader.synced()
+        val cOnReader = reader.containerNamed("Coffre")
+        reader.unlock(cOnReader.id)
+        assertEquals("modifiée avant verrouillage", reader.texts(cOnReader.id).values.single().second)
+    }
+
+    @Test
+    fun lockingEncryptedContainerAfterReadOnlyOpenMakesZeroDriveRequests() = runBlocking<Unit> {
+        val setup = AppLikeDevice(drive).also { devices += it }
+        val containerId = setup.repository.createContainer("Coffre")
+        setup.repository.createNote(
+            NotePlace.Container(containerId),
+            "Secrète",
+            "inchangée",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        setup.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(setup.vault.encrypt(containerId, CONTAINER_PASSWORD.toCharArray()))
+        setup.vault.filesDone(setup.database.sealedDao().container(containerId)!!.uuid)
+        setup.syncedWithFiles()
+
+        val restarted = setup.restarted().also { devices += it }
+        restarted.sync.start()
+        waitFor("initial sync after start") { restarted.sync.state.value is DriveSyncState.Synced }
+        delay(100)
+
+        val cId = restarted.database.driveDao().allContainers().single { it.name == "Coffre" }.id
+        drive.requests.clear()
+
+        assertEquals(VaultAnswer.Done, restarted.vault.unlock(cId, CONTAINER_PASSWORD.toCharArray()))
+        assertTrue(restarted.vault.lock(cId))
+        delay(250)
+
+        assertTrue(drive.requests.isEmpty(), "read-only unlock+lock must make 0 Drive requests, got ${drive.requests}")
+    }
+
+    @Test
+    fun leavingEditedNoteTriggersImmediateBackgroundSync() = runBlocking<Unit> {
+        val device = AppLikeDevice(drive).also { devices += it }
+        val folderId = device.repository.createFolder(
+            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+        )
+        val n1 = device.repository.createNote(
+            NotePlace.Folder(folderId),
+            "Note 1",
+            "avant",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        val n2 = device.repository.createNote(
+            NotePlace.Folder(folderId),
+            "Note 2",
+            "autre",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        device.sync.start()
+        waitFor("initial sync after start") { drive.noteFiles().size == 2 }
+
+        device.session.openNote(n1)
+        device.session.edit(device.session.editorStateFlow.value.bufferId) { it.copy(text = "après") }
+        // Switching to another note saves n1 and immediately syncs in background without waiting 60s
+        device.session.openNote(n2)
+
+        waitFor("edited note pushed immediately when switching notes") {
+            drive.noteFiles().any { it.content == "après" }
+        }
+        assertFalse(device.sync.hasPendingWork())
+    }
+
+    @Test
+    fun leavingUneditedNoteMakesZeroDriveRequests() = runBlocking<Unit> {
+        val device = AppLikeDevice(drive).also { devices += it }
+        val folderId = device.repository.createFolder(
+            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+        )
+        val n1 = device.repository.createNote(
+            NotePlace.Folder(folderId),
+            "Note 1",
+            "texte 1",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        val n2 = device.repository.createNote(
+            NotePlace.Folder(folderId),
+            "Note 2",
+            "texte 2",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        device.sync.start()
+        waitFor("initial sync after start") {
+            device.sync.state.value is DriveSyncState.Synced && drive.noteFiles().size == 2
+        }
+        delay(100)
+        drive.requests.clear()
+
+        device.session.openNote(n1)
+        device.session.openNote(n2)
+        delay(250)
+
+        assertTrue(drive.requests.isEmpty(), "switching between unedited notes must make 0 Drive requests, got ${drive.requests}")
+    }
 }

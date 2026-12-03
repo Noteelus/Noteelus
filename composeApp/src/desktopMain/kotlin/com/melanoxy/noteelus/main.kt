@@ -80,6 +80,7 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.keychain.DesktopAutoType
 import com.melanoxy.noteelus.data.keychain.DesktopGlobalHotkey
 import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
@@ -263,9 +264,21 @@ fun main(args: Array<String>) {
                 }
             }
             DisposableEffect(window, noteeManager) {
+                val appScope = koin.get<CoroutineScope>()
+                fun flushInBackground() {
+                    appScope.launch {
+                        runCatching { noteSession.flush() }
+                        runCatching { koin.getOrNull<DriveSync>()?.flush() }
+                    }
+                }
                 val windowListener = object : WindowAdapter() {
                     override fun windowIconified(e: WindowEvent?) {
                         noteeManager.requestStopPlayback()
+                        flushInBackground()
+                    }
+
+                    override fun windowDeactivated(e: WindowEvent?) {
+                        flushInBackground()
                     }
                 }
                 window.addWindowListener(windowListener)
@@ -273,12 +286,14 @@ fun main(args: Array<String>) {
                 val hiddenListener = object : AppHiddenListener {
                     override fun appHidden(e: AppHiddenEvent?) {
                         noteeManager.requestStopPlayback()
+                        flushInBackground()
                     }
                     override fun appUnhidden(e: AppHiddenEvent?) = Unit
                 }
                 val foregroundListener = object : AppForegroundListener {
                     override fun appMovedToBackground(e: AppForegroundEvent?) {
                         noteeManager.requestStopPlayback()
+                        flushInBackground()
                     }
                     override fun appRaisedToForeground(e: AppForegroundEvent?) = Unit
                 }
