@@ -317,6 +317,18 @@ internal class AttachmentActions(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                val damaged = damagedSealedFileOf(file.path)
+                if (damaged != null) {
+                    if (mine == request) {
+                        playbackFlow.value = null
+                        if (onSealedFileDamaged != null) {
+                            onSealedFileDamaged.invoke(damaged.first, damaged.second)
+                        } else {
+                            say(Res.string.snackbar_attachment_open_failed)
+                        }
+                    }
+                    return@launch
+                }
                 AppDiagnostics.recordError(
                     tag = "media",
                     event = "load_failed_fallback_outside",
@@ -410,12 +422,27 @@ internal class AttachmentActions(
         return exists
     }
 
+    private fun damagedSealedFileOf(path: String): Pair<String, String>? {
+        val currentVault = vault() ?: return null
+        if (!currentVault.isSealedPath(path)) return null
+        val cUuid = currentVault.containerUuidOfShownPath(path) ?: return null
+        val storedName = path.substringAfterLast('/').substringAfterLast('\\')
+        val set = currentVault.damagedFiles.value[cUuid].orEmpty()
+        val u = uuidPartOf(storedName)
+        return if (storedName in set || (u != null && u in set)) cUuid to storedName else null
+    }
+
     private suspend fun openOutside(path: String) {
         try {
             opener().open(path)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val damaged = damagedSealedFileOf(path)
+            if (damaged != null && onSealedFileDamaged != null) {
+                onSealedFileDamaged.invoke(damaged.first, damaged.second)
+                return
+            }
             val currentVault = vault()
             val isSealed = currentVault?.isSealedPath(path) == true
             AppDiagnostics.recordError(
@@ -424,16 +451,6 @@ internal class AttachmentActions(
                 details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealed=$isSealed",
                 throwable = e,
             )
-            if (isSealed && onSealedFileDamaged != null) {
-                val cUuid = currentVault.containerUuidOfShownPath(path)
-                val storedName = path.substringAfterLast('/').substringAfterLast('\\')
-                val set = cUuid?.let { currentVault.damagedFiles.value[it] }.orEmpty()
-                val u = uuidPartOf(storedName)
-                if (cUuid != null && (storedName in set || (u != null && u in set))) {
-                    onSealedFileDamaged.invoke(cUuid, storedName)
-                    return
-                }
-            }
             say(Res.string.snackbar_attachment_open_failed)
         }
     }
