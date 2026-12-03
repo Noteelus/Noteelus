@@ -1639,8 +1639,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val formatChanged = newOptions.format != oldOptions.format
         if (needsNewCapture) {
             jpgEstimateJob?.cancel()
-            val onlyScaleChanged = newOptions.format == oldOptions.format &&
-                newOptions.copy(textScale = oldOptions.textScale) == oldOptions
+            val shouldDebounce = newOptions.format == oldOptions.format &&
+                newOptions.copy(
+                    textScale = oldOptions.textScale,
+                    customPdfWidthMm = oldOptions.customPdfWidthMm,
+                    customPdfHeightMm = oldOptions.customPdfHeightMm,
+                    customJpgWidthPx = oldOptions.customJpgWidthPx,
+                ) == oldOptions
             exportPreviewMutableStateFlow.update { state ->
                 if (state == null) return@update null
                 state.copy(
@@ -1657,7 +1662,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     exportPreviewMutableStateFlow.update { it?.copy(fileBaseName = newBase) }
                 }
             }
-            renderExportPreview(debounceMillis = if (onlyScaleChanged) 140L else 0L)
+            renderExportPreview(debounceMillis = if (shouldDebounce) 200L else 0L)
         } else if (newOptions.format == NoteExportFormat.Pdf) {
             jpgEstimateJob?.cancel()
             exportPreviewMutableStateFlow.update { state ->

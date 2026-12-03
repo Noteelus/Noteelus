@@ -33,11 +33,13 @@ import com.melanoxy.noteelus.ui.screens.composition.PDF_PAGE_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.PDF_SCALE
 import com.melanoxy.noteelus.ui.screens.composition.PDF_SIDE_MARGIN
 import com.melanoxy.noteelus.ui.screens.composition.PDF_TOP_MARGIN
+import com.melanoxy.noteelus.ui.screens.composition.PT_PER_MM
 import com.melanoxy.noteelus.ui.screens.composition.PageRangeResult
 import com.melanoxy.noteelus.ui.screens.composition.PdfMarginPreset
 import com.melanoxy.noteelus.ui.screens.composition.PdfOrientation
 import com.melanoxy.noteelus.ui.screens.composition.PdfPagination
 import com.melanoxy.noteelus.ui.screens.composition.PdfPaperSize
+import com.melanoxy.noteelus.ui.screens.composition.PdfSizeUnit
 import com.melanoxy.noteelus.ui.screens.composition.bandsFor
 import com.melanoxy.noteelus.ui.screens.composition.parsePageRange
 import com.melanoxy.noteelus.ui.screens.composition.toPdfPageSpec
@@ -306,6 +308,39 @@ class NoteExportCustomizationTest {
     }
 
     @Test
+    fun customPdfAndJpgDimensionsExportAccurately(): Unit = runBlocking {
+        openNote("Perso", "# Format personnalisé\n\nContenu exporté en format personnalisé.")
+
+        openExportPreview(ActionBarAction.ExportCurrentNoteAsPdf)
+        updateOptionsAndWait {
+            it.copy(
+                paperSize = PdfPaperSize.Custom,
+                customPdfWidthMm = 150f,
+                customPdfHeightMm = 200f,
+                customPdfUnit = PdfSizeUnit.Mm,
+            )
+        }
+        val customPdfBytes = confirmAndSave().bytes
+        val customPdfText = String(customPdfBytes, Charsets.ISO_8859_1)
+        val mediaBox = Regex("/MediaBox \\[0 0 ([\\d.]+) ([\\d.]+)] ").find(customPdfText)
+        assertNotNull(mediaBox, "expected MediaBox in $customPdfText")
+        assertEquals(150f * PT_PER_MM, mediaBox.groupValues[1].toFloat(), 0.5f)
+        assertEquals(200f * PT_PER_MM, mediaBox.groupValues[2].toFloat(), 0.5f)
+
+        openExportPreview(ActionBarAction.ExportCurrentNoteAsImage)
+        val customJpgState = updateOptionsAndWait {
+            it.copy(
+                jpgWidth = JpgWidthPreset.Custom,
+                customJpgWidthPx = 1080,
+            )
+        }
+        assertEquals(1080, customJpgState.raster!!.width)
+        val customJpgBytes = confirmAndSave().bytes
+        val customJpgImg = ImageIO.read(ByteArrayInputStream(customJpgBytes))
+        assertEquals(1080, customJpgImg.width)
+    }
+
+    @Test
     fun preferencesPersistAcrossSessionsWhilePageRangeResets() {
         val store = InMemoryDeviceSettings()
         val prefs = NoteExportPreferences(store)
@@ -314,14 +349,18 @@ class NoteExportCustomizationTest {
             theme = ExportTheme.Dark,
             textScale = 1.15f,
             expandCollapsedSections = true,
-            paperSize = PdfPaperSize.Letter,
+            paperSize = PdfPaperSize.Custom,
+            customPdfWidthMm = 150f,
+            customPdfHeightMm = 210f,
+            customPdfUnit = PdfSizeUnit.Inches,
             orientation = PdfOrientation.Landscape,
             margins = PdfMarginPreset.Narrow,
             pagination = PdfPagination.SinglePage,
             pageRangeText = "1-2",
             showHeaderTitle = true,
             showPageNumbers = true,
-            jpgWidth = JpgWidthPreset.Standard,
+            jpgWidth = JpgWidthPreset.Custom,
+            customJpgWidthPx = 1080,
             jpgPadding = JpgPaddingPreset.Wide,
             jpgQuality = 75,
         )
@@ -331,14 +370,18 @@ class NoteExportCustomizationTest {
         assertEquals(ExportTheme.Dark, reloaded.theme)
         assertEquals(1.15f, reloaded.textScale, 0.001f)
         assertTrue(reloaded.expandCollapsedSections)
-        assertEquals(PdfPaperSize.Letter, reloaded.paperSize)
+        assertEquals(PdfPaperSize.Custom, reloaded.paperSize)
+        assertEquals(150f, reloaded.customPdfWidthMm, 0.01f)
+        assertEquals(210f, reloaded.customPdfHeightMm, 0.01f)
+        assertEquals(PdfSizeUnit.Inches, reloaded.customPdfUnit)
         assertEquals(PdfOrientation.Landscape, reloaded.orientation)
         assertEquals(PdfMarginPreset.Narrow, reloaded.margins)
         assertEquals(PdfPagination.SinglePage, reloaded.pagination)
         assertEquals("", reloaded.pageRangeText)
         assertTrue(reloaded.showHeaderTitle)
         assertTrue(reloaded.showPageNumbers)
-        assertEquals(JpgWidthPreset.Standard, reloaded.jpgWidth)
+        assertEquals(JpgWidthPreset.Custom, reloaded.jpgWidth)
+        assertEquals(1080, reloaded.customJpgWidthPx)
         assertEquals(JpgPaddingPreset.Wide, reloaded.jpgPadding)
         assertEquals(75, reloaded.jpgQuality)
     }
@@ -349,16 +392,44 @@ class NoteExportCustomizationTest {
         openNote("Carnet de voyage", "# Carnet de voyage\n\n$sampleText")
         openExportPreview(ActionBarAction.ExportCurrentNoteAsPdf)
         val pdfLight = updateOptionsAndWait {
-            it.copy(format = NoteExportFormat.Pdf, theme = ExportTheme.Light, showHeaderTitle = true, showPageNumbers = true)
+            it.copy(
+                format = NoteExportFormat.Pdf,
+                theme = ExportTheme.Light,
+                paperSize = PdfPaperSize.Custom,
+                customPdfWidthMm = 160f,
+                customPdfHeightMm = 220f,
+                customPdfUnit = PdfSizeUnit.Mm,
+                showHeaderTitle = true,
+                showPageNumbers = true,
+            )
         }
         val pdfDark = updateOptionsAndWait {
-            it.copy(format = NoteExportFormat.Pdf, theme = ExportTheme.Dark, showHeaderTitle = true, showPageNumbers = true)
+            it.copy(
+                format = NoteExportFormat.Pdf,
+                theme = ExportTheme.Dark,
+                paperSize = PdfPaperSize.Custom,
+                customPdfWidthMm = 160f,
+                customPdfHeightMm = 220f,
+                customPdfUnit = PdfSizeUnit.Mm,
+                showHeaderTitle = true,
+                showPageNumbers = true,
+            )
         }
         val jpgLight = updateOptionsAndWait {
-            it.copy(format = NoteExportFormat.Jpg, theme = ExportTheme.Light)
+            it.copy(
+                format = NoteExportFormat.Jpg,
+                theme = ExportTheme.Light,
+                jpgWidth = JpgWidthPreset.Custom,
+                customJpgWidthPx = 1080,
+            )
         }
         val jpgDark = updateOptionsAndWait {
-            it.copy(format = NoteExportFormat.Jpg, theme = ExportTheme.Dark)
+            it.copy(
+                format = NoteExportFormat.Jpg,
+                theme = ExportTheme.Dark,
+                jpgWidth = JpgWidthPreset.Custom,
+                customJpgWidthPx = 1080,
+            )
         }
 
         val outDir = File("build/export-dialog-previews").apply { mkdirs() }
