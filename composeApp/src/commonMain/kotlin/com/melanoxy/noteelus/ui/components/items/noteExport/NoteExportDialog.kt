@@ -57,12 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -120,7 +115,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_dialog_close
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
-import noteelus.composeapp.generated.resources.export_dialog_a11y_swap_dimensions
 import noteelus.composeapp.generated.resources.export_dialog_a11y_zoom_in
 import noteelus.composeapp.generated.resources.export_dialog_a11y_zoom_out
 import noteelus.composeapp.generated.resources.export_dialog_a11y_zoom_reset
@@ -981,7 +975,6 @@ private fun ExportSettingsPanel(
                                     weights = listOf(0.8f, 1.1f, 0.8f, 1.15f),
                                 )
                                 if (options.paperSize == PdfPaperSize.Custom) {
-                                    val swapDesc = stringResource(Res.string.export_dialog_a11y_swap_dimensions)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.Bottom,
@@ -1002,34 +995,12 @@ private fun ExportSettingsPanel(
                                             modifier = Modifier.weight(1f),
                                         )
                                         Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(Notee.colors.insetBg)
-                                                .border(0.5.dp, Notee.colors.border, RoundedCornerShape(6.dp))
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .semantics { contentDescription = swapDesc }
-                                                .clickable(role = Role.Button) {
-                                                    val tmpText = customWText
-                                                    customWText = customHText
-                                                    customHText = tmpText
-                                                    val tmpInv = customPdfWInvalid
-                                                    customPdfWInvalid = customPdfHInvalid
-                                                    customPdfHInvalid = tmpInv
-                                                    onUpdateOptions {
-                                                        it.copy(
-                                                            customPdfWidthMm = it.customPdfHeightMm,
-                                                            customPdfHeightMm = it.customPdfWidthMm,
-                                                        )
-                                                    }
-                                                },
+                                            modifier = Modifier.height(28.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Icon(
-                                                imageVector = SwapDimensionsIcon,
-                                                contentDescription = null,
-                                                tint = Notee.colors.textMuted,
-                                                modifier = Modifier.size(15.dp),
+                                            Text(
+                                                text = "×",
+                                                style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
                                             )
                                         }
                                         CompactDimensionField(
@@ -1571,35 +1542,4 @@ private fun exportSummaryText(state: NoteExportDialogState): String {
             stringResource(Res.string.export_dialog_summary_image, raster.width, raster.height)
         }
     }
-}
-
-private val SwapDimensionsIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "SwapDimensions",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(
-            fill = SolidColor(Color.Transparent),
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.9f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-            strokeLineMiter = 4f,
-            pathFillType = PathFillType.NonZero,
-        ) {
-            moveTo(5f, 8f)
-            horizontalLineTo(19f)
-            moveTo(15.5f, 4.5f)
-            lineTo(19f, 8f)
-            lineTo(15.5f, 11.5f)
-            moveTo(19f, 16f)
-            horizontalLineTo(5f)
-            moveTo(8.5f, 12.5f)
-            lineTo(5f, 16f)
-            lineTo(8.5f, 19.5f)
-        }
-    }.build()
 }

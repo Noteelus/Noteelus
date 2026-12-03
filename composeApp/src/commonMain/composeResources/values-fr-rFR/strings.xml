@@ -1435,7 +1435,6 @@
     <string name="export_dialog_unit_in">po</string>
     <string name="export_dialog_custom_pdf_invalid_mm">Entrez des valeurs entre 50 et 1000 mm</string>
     <string name="export_dialog_custom_pdf_invalid_in">Entrez des valeurs entre 2 et 39 po</string>
-    <string name="export_dialog_a11y_swap_dimensions">Inverser largeur et hauteur</string>
     <string name="export_dialog_orientation">Orientation</string>
     <string name="export_dialog_orientation_portrait">Portrait</string>
     <string name="export_dialog_orientation_landscape">Paysage</string>
