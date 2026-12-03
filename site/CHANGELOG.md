@@ -2,6 +2,16 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.96] - 2026-12-03
+
+LAN collaborative peer-text selection fix, startup crash report dialog with iOS capture and GitHub issue reporting.
+
+### New & Improved
+- **Startup crash report dialog & GitHub issue reporting**: Detect previous-session crashes on launch, show a dedicated crash report dialog, capture native/Kotlin crashes on iOS as well as Desktop and Android, and let users open a pre-filled GitHub issue directly from the dialog or Settings → About.
+
+### Fixed
+- **LAN collaborative note text preservation when selecting peer edits**: Fixed Pretty View block sync (`NoteeShownTextEditor` / `textVersion`) and stale `BasicTextField` / `NoteeTableCellField` selection callbacks so clicking or dragging to select text added by another peer (inside an existing paragraph or in a newly inserted block above) never hides or deletes that peer's text, and hardened `LanSpaceService` throttle broadcasting and 3-way merge base retention.
+
 ## [1.0.95] - 2026-12-03
 
 Android damaged-video crash fix, lean exit Drive sync progress, and clearer editor tab bar tooltips.
