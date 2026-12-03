@@ -744,6 +744,7 @@ class ContainerVault(
 
     suspend fun unlock(containerId: Long, password: CharArray): VaultAnswer {
         var unlocked: ContainerEntity? = null
+        var sealedWaiting = false
         val answer = turns.withLock {
             val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
@@ -754,11 +755,11 @@ class ContainerVault(
             } ?: return@withLock VaultAnswer.KeyFileDamaged
             answerOf(container.uuid, opening) { key ->
                 adoptIfDrives(container.uuid, keyFile)
-                opened(container, key)
+                sealedWaiting = opened(container, key)
                 unlocked = container
             }
         }
-        unlocked?.let { afterUnlock(it) }
+        unlocked?.let { afterUnlock(it, didChange = sealedWaiting) }
         return answer
     }
 
@@ -775,7 +776,7 @@ class ContainerVault(
             val wasOpen = isOpen(container.uuid)
             changeAnswerOf(container, change, open = true).also { if (it == VaultAnswer.Done && !wasOpen) unlocked = container }
         }
-        unlocked?.let { afterUnlock(it) }
+        unlocked?.let { afterUnlock(it, didChange = false) }
         return answer
     }
 
@@ -844,6 +845,7 @@ class ContainerVault(
         if (verification != SystemAnswer.Verified) return SystemVaultAnswer.NotVerified(verification)
 
         var unlocked: ContainerEntity? = null
+        var sealedWaiting = false
         val answer: SystemVaultAnswer = turns.withLock {
             val cipher = cipher ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
             val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.NotThere)
@@ -852,7 +854,7 @@ class ContainerVault(
                 is BiometricKeyResult.Opened -> {
                     succeeded(container.uuid)
                     adoptIfDrives(container.uuid, verified.keyFile)
-                    opened(container, verified.key)
+                    sealedWaiting = opened(container, verified.key)
                     unlocked = container
                     SystemVaultAnswer.Done
                 }
@@ -860,7 +862,7 @@ class ContainerVault(
                 is BiometricKeyResult.Refused -> SystemVaultAnswer.Refused(verified.answer)
             }
         }
-        unlocked?.let { afterUnlock(it) }
+        unlocked?.let { afterUnlock(it, didChange = sealedWaiting) }
         return answer
     }
 
@@ -980,7 +982,7 @@ class ContainerVault(
                 KeyFileChange.NewerFormat -> SystemVaultAnswer.Refused(VaultAnswer.NewerFormat)
             }
         }
-        unlocked?.let { afterUnlock(it) }
+        unlocked?.let { afterUnlock(it, didChange = false) }
         return result to pass
     }
 
@@ -1193,7 +1195,7 @@ class ContainerVault(
             }
             MergeAnswer.Done
         }
-        opened?.let { afterUnlock(it) }
+        opened?.let { afterUnlock(it, didChange = true) }
         if (answer == MergeAnswer.Done) runCatching { cleanTheDatabase(vacuum = true) }
         answer
     }
@@ -1690,9 +1692,10 @@ class ContainerVault(
     }
 
     // After the unlock's turn: what waited for the container's key (Drive's conflicts, lot K5) runs
-    // in the app's scope, never inside a turn of the vault or the session's order
-    private fun afterUnlock(container: ContainerEntity) {
-        changed()
+    // in the app's scope, never inside a turn of the vault or the session's order.
+    // A read-only unlock does not dirty sealedChanges unless something was actually sealed/changed.
+    private fun afterUnlock(container: ContainerEntity, didChange: Boolean = false) {
+        if (didChange) changed()
         val listeners = unlockListeners
         if (listeners.isNotEmpty()) scope.launch { listeners.forEach { runCatching { it(container) } } }
     }
@@ -1728,11 +1731,12 @@ class ContainerVault(
     val sealedFiles: SealedFiles? get() = files
 
     // The rows Drive kept aside in clear (waitsForSeal) sealed at the first unlock, inside its turn
-    // and before anything shows it open: the folders first, then the notes
-    private suspend fun sealWaiting(container: ContainerEntity, key: ContainerKey) {
+    // and before anything shows it open: the folders first, then the notes.
+    // Returns true when at least one waiting folder or note was sealed.
+    private suspend fun sealWaiting(container: ContainerEntity, key: ContainerKey): Boolean {
         val folders = dao.foldersOfContainer(container.id).filter { it.waitsForSeal }
         val notes = dao.notesOfContainer(container.id).filter { it.waitsForSeal }
-        if (folders.isEmpty() && notes.isEmpty()) return
+        if (folders.isEmpty() && notes.isEmpty()) return false
         val write: suspend () -> Unit = {
             database.withWriteTransaction {
                 this.requireSecureDelete()
@@ -1746,6 +1750,7 @@ class ContainerVault(
         val session = session
         if (session == null) write() else session.holdForSealing { write() }
         runCatching { cleanTheDatabase(vacuum = true) }
+        return true
     }
 
     private fun waiting(uuid: String): VaultAnswer? = retryAt[uuid]?.takeIf { now() < it }?.let { VaultAnswer.Waiting(it) }
@@ -1764,14 +1769,16 @@ class ContainerVault(
         return VaultAnswer.Wrong(at)
     }
 
-    // The key kept, the container shown open, the note its lock left opened again, its files sealed
-    private suspend fun opened(container: ContainerEntity, key: ContainerKey) {
+    // The key kept, the container shown open, the note its lock left opened again, its files sealed.
+    // Returns true if waiting clear rows were sealed during opening.
+    private suspend fun opened(container: ContainerEntity, key: ContainerKey): Boolean {
         // A failure leaves them aside, hidden, for the next unlock
-        try {
+        val sealedWaiting = try {
             sealWaiting(container, key)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            false
         }
         // Then the sealed files no note of it names any more go, before anything of it shows open:
         // its lock left nothing of it in memory, so no Annuler can bring such a line back
@@ -1790,6 +1797,7 @@ class ContainerVault(
         stateFlow.update { it.copy(open = it.open + container.uuid) }
         leftAtLock.remove(container.uuid)?.let { left -> session?.reopenAfterUnlock(left) }
         startFilesJob(container)
+        return sealedWaiting
     }
 
     // ---- LOCK ----
@@ -2359,6 +2367,7 @@ class ContainerVault(
             files.exists(files.plainFile(name)) && (!files.exists(sealedFile) || plainCopyMayGo(name))
         }
         var count = left.size
+        var sealedAny = false
         stateFlow.update { it.copy(filesLeft = it.filesLeft + (container.uuid to count)) }
         for (name in left) {
             currentCoroutineContext().ensureActive()
@@ -2366,6 +2375,7 @@ class ContainerVault(
             val plain = files.plainFile(name)
             if (!files.exists(sealedFile)) {
                 files.writeWhole(sealedFile) { sink -> files.read(plain) { source -> cipher.sealFile(key, checkNotNull(uuidPartOf(name)), source, sink) } }
+                sealedAny = true
             }
             if (plainCopyMayGo(name)) files.delete(plain)
             count--
@@ -2377,6 +2387,7 @@ class ContainerVault(
         // named another one meanwhile
         mutex.withLock { if (container.uuid !in namedSince) files.noFilesLeft(container.uuid) }
         stateFlow.update { it.copy(filesLeft = it.filesLeft - container.uuid) }
+        if (sealedAny) changed()
     }
 
     // « Arrêter »: the rest is done at the next unlock, or at « Reprendre le chiffrement », which
@@ -3060,6 +3071,21 @@ class ContainerVault(
             }
         }
         return entries
+    }
+
+    // Fast head-only check used on unlock to see whether Drive file eviction/poster rules may apply.
+    internal suspend fun hasNonLocalMediaNotes(containerUuid: String): Boolean {
+        val container = dao.containerByUuid(containerUuid)?.takeIf { it.isEncrypted } ?: return false
+        val key = keyOf(container.uuid) ?: return false
+        val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal && it.deletedAt == null }
+        if (notes.isEmpty()) return false
+        return mutex.withLock {
+            notes.any { row ->
+                val storage = if (row.sealedHead != null) headCopy(key, row).mediaStorage else row.mediaStorage
+                com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf(storage) !=
+                    com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage.LOCAL
+            }
+        }
     }
 
     private fun folderCopy(key: ContainerKey, folder: FolderEntity): FolderEntity {

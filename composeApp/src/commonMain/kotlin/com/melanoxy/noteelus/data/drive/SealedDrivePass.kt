@@ -389,6 +389,11 @@ internal class SealedDrivePass(
             if (container.name != row.name || container.color.name != row.color || (container.deletedAt != null) != row.deleted || localSpaceUuid != rowSpaceUuid) return true
             val rows = dao.sealedSyncRows(container.uuid).associateBy { it.kind to it.uuid }
             if (rows.values.any { !it.isOldPlainFile && it.fileId == null }) return true
+            val keyText = dao.key(container.uuid)?.keyFile
+            if (keyText != null) {
+                val keyBase = rows[SEALED_KEY to container.uuid]
+                if (keyBase == null || keyBase.isOldPlainFile || sha256Hex(keyText) != keyBase.bytesSha256) return true
+            }
             val folders = dao.foldersOfContainer(container.id)
             val folderUuids = folders.map { it.uuid }.toSet()
             if (rows.values.any { !it.isOldPlainFile && it.kind == SEALED_FOLDER && it.uuid !in folderUuids }) return true
@@ -1450,15 +1455,18 @@ internal class SealedDrivePass(
 
     // What waited for the key: a twin kept against the plain base it had here is settled against
     // it; equal texts are settled without asking; a merge by hand with no marker line left goes as
-    // an edit. The rest is shown, opened in memory only
-    suspend fun settle(container: ContainerEntity, open: OpenContainer) {
+    // an edit. The rest is shown, opened in memory only.
+    // Returns true if any conflict or plain base was settled/updated.
+    suspend fun settle(container: ContainerEntity, open: OpenContainer): Boolean {
         var basesGone = false
+        var settled = false
         for (conflict in dao.sealedConflicts().filter { it.containerUuid == container.uuid }) {
             val local = dao.noteByUuid(conflict.noteUuid)
             if (local == null) {
                 // Gone here: Drive's comes back as a new note
                 dao.deleteSealedConflict(conflict.noteUuid)
                 dao.deleteSealedSyncRow(SEALED_NOTE, conflict.noteUuid)
+                settled = true
                 continue
             }
             if (local.waitsForSeal || local.sealedHead == null || local.sealedBody == null) continue
@@ -1466,13 +1474,22 @@ internal class SealedDrivePass(
             val theirs = open.openNote(local.uuid, conflict.theirHead, conflict.theirBody) ?: continue
             val sameText = mine.title == theirs.title && mine.text == theirs.text
             when {
-                conflict.mergingByHand -> if (!hasConflictMarkers(mine.text)) dao.deleteSealedConflict(conflict.noteUuid)
+                conflict.mergingByHand -> if (!hasConflictMarkers(mine.text)) {
+                    dao.deleteSealedConflict(conflict.noteUuid)
+                    settled = true
+                }
                 conflict.plainBase -> {
                     val base = driveDao.noteSyncRow(local.uuid)
                     when {
                         // Drive's twin is the text this device last synced: what is here is an edit
-                        base != null && base.title == theirs.title && base.content == theirs.text -> dao.deleteSealedConflict(conflict.noteUuid)
-                        sameText -> keepTheirs(container, conflict, local, keepPlace = true)
+                        base != null && base.title == theirs.title && base.content == theirs.text -> {
+                            dao.deleteSealedConflict(conflict.noteUuid)
+                            settled = true
+                        }
+                        sameText -> {
+                            keepTheirs(container, conflict, local, keepPlace = true)
+                            settled = true
+                        }
                         else -> dao.upsertSealedConflict(conflict.copy(plainBase = false))
                     }
                     dao.deleteNoteSyncRows(listOf(local.uuid))
@@ -1485,10 +1502,12 @@ internal class SealedDrivePass(
                         setRowToDriveSide(conflict)
                         dao.deleteSealedConflict(conflict.noteUuid)
                     }
+                    settled = true
                 }
             }
         }
         if (basesGone) vault.compact()
+        return settled || basesGone
     }
 
     // The open conflicts of the open containers, opened in memory for the dialog: never on the disk
