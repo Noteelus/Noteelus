@@ -570,6 +570,9 @@ class CompositionViewModel(
                 onStopPlayback = attachments::stop,
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },
+                onRenameCaption = paragraph?.let { block ->
+                    calls.of2(item.key, "rename caption") { file, caption -> writeEmbedCaption(bufferId, block, file, caption) }
+                },
                 // In a gallery the next picture keeps its w and align when the first goes
                 onDelete = paragraph?.let { block ->
                     calls.of1(item.key, "delete") { file ->

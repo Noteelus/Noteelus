@@ -345,13 +345,11 @@ internal fun NoteeVideoPlayer(
                             )
                         }
                     }
-                    Text(
+                    NoteeAttachmentEditableName(
+                        file = file,
+                        onRename = uiState.onRenameCaption,
                         modifier = Modifier.weight(1f),
-                        text = name,
-                        color = colors.text,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
                     )
                     if (uiState.playsItself && cardWidth >= INLINE_VOLUME_MIN_WIDTH) {
                         NoteeTooltip(labelResourceId = muteLabelRes) {
