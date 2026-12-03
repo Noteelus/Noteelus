@@ -430,6 +430,13 @@
     <string name="about_no_crash">Aucun plantage enregistré</string>
     <string name="about_crash_log_copy">Copier</string>
     <string name="about_crash_log_clear">Effacer</string>
+    <string name="about_crash_log_report">Signaler sur GitHub</string>
+    <string name="crash_dialog_title">Noteelus s'est fermé de façon inattendue</string>
+    <string name="crash_dialog_body">Vous pouvez partager ce rapport technique pour aider à corriger le problème. Vos notes ne sont jamais incluses.</string>
+    <string name="crash_dialog_report_github">Signaler sur GitHub</string>
+    <string name="crash_dialog_copy">Copier le rapport</string>
+    <string name="crash_dialog_copied">Rapport copié</string>
+    <string name="crash_dialog_dismiss">Ignorer</string>
 
 <!-- FAVORITES -->
     <string name="snackbar_open_note_to_bookmark">Ouvrez une note pour la mettre en favori</string>

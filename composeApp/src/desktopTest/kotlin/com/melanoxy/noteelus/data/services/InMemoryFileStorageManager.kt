@@ -143,4 +143,10 @@ class InMemoryFileStorageManager : FileStorageManager {
         val path = "${getStoragePath()}/$CRASH_LOG_FILE_NAME"
         files[path] = (files[path] ?: ByteArray(0)) + entry.encodeToByteArray()
     }
+
+    override fun writePendingCrashReport(entry: String) {
+        crashLogFailure?.let { throw it }
+        val path = "${getStoragePath()}/$PENDING_CRASH_FILE_NAME"
+        files[path] = capPendingCrashBytes(entry.encodeToByteArray())
+    }
 }

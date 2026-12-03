@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -9,6 +10,8 @@ import kotlin.time.Clock
 
 const val CRASH_LOG_FILE_NAME = "crash.log"
 const val CRASH_LOG_MAX_BYTES = 64 * 1024
+const val PENDING_CRASH_FILE_NAME = "pending-crash.log"
+const val PENDING_CRASH_MAX_BYTES = 16 * 1024
 private const val SAVE_ON_EXIT_TIMEOUT_MILLIS = 2_000L
 
 // The last keys may still be waiting for the autosave. Bounded: closing must not hang on a stuck disk
@@ -25,6 +28,11 @@ internal fun keepCrashLogEnd(log: ByteArray): ByteArray {
     return log.copyOfRange(maxOf(0, log.size - CRASH_LOG_MAX_BYTES), log.size)
 }
 
+// Keeps the start of the latest crash (timestamp, version, OS, exception header, top stack frames)
+internal fun capPendingCrashBytes(bytes: ByteArray): ByteArray {
+    return if (bytes.size <= PENDING_CRASH_MAX_BYTES) bytes else bytes.copyOf(PENDING_CRASH_MAX_BYTES)
+}
+
 // Where an uncaught exception goes on its way out: its stack trace to a small log in the app's own
 // folder, then the open note to the database if it can still get there. The app then dies as it
 // would have without this
@@ -33,6 +41,8 @@ class CrashNet(
     // While an encrypted container is open, an exception's messages may hold its text: only the
     // classes and the frames are written then (docs/design/encrypted-containers.md, §3)
     private val keepsNoMessage: () -> Boolean = { false },
+    private val appVersion: () -> String = { getAppVersion() },
+    private val systemSummary: () -> String = { crashSystemSummary() },
     private val noteEditorSession: () -> NoteEditorSession, // asked for only once it has crashed
 ) {
 
@@ -51,10 +61,26 @@ class CrashNet(
         if (throwable === lastCrash) return
         lastCrash = throwable
 
-        try {
-            val trace = if (runCatching { keepsNoMessage() }.getOrDefault(true)) withoutMessages(throwable.stackTraceToString()) else throwable.stackTraceToString()
-            fileStorageManager.appendToCrashLog("${Clock.System.now()}\n$trace\n")
-        } catch (_: Throwable) {
+        val entry = runCatching {
+            val trace = if (runCatching { keepsNoMessage() }.getOrDefault(true)) {
+                withoutMessages(throwable.stackTraceToString())
+            } else {
+                throwable.stackTraceToString()
+            }
+            val version = runCatching { appVersion() }.getOrNull()?.takeIf { it.isNotBlank() } ?: "?"
+            val system = runCatching { systemSummary() }.getOrNull()?.takeIf { it.isNotBlank() } ?: "?"
+            "${Clock.System.now()}\nNoteelus $version — $system\n$trace\n"
+        }.getOrNull()
+
+        if (entry != null) {
+            try {
+                fileStorageManager.appendToCrashLog(entry)
+            } catch (_: Throwable) {
+            }
+            try {
+                fileStorageManager.writePendingCrashReport(entry)
+            } catch (_: Throwable) {
+            }
         }
 
         try {
@@ -66,6 +92,9 @@ class CrashNet(
 
 // Has the thread handler record a crash, then hand it to the handler that was there before
 expect fun chainUncaughtExceptionHandler(crashNet: CrashNet)
+
+// Short, privacy-safe OS / runtime description for crash reports (safe on a dying thread)
+expect fun crashSystemSummary(): String
 
 // A stack trace with its messages taken out: each exception's class, « Caused by: » and
 // « Suppressed: » with their classes, and the frames. A line that is none of these is a message's

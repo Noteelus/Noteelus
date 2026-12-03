@@ -438,6 +438,13 @@
     <string name="about_no_crash">No crash recorded</string>
     <string name="about_crash_log_copy">Copy</string>
     <string name="about_crash_log_clear">Clear</string>
+    <string name="about_crash_log_report">Report on GitHub</string>
+    <string name="crash_dialog_title">Noteelus closed unexpectedly</string>
+    <string name="crash_dialog_body">You can share this technical report to help fix the issue. Your notes are never included.</string>
+    <string name="crash_dialog_report_github">Report on GitHub</string>
+    <string name="crash_dialog_copy">Copy report</string>
+    <string name="crash_dialog_copied">Report copied</string>
+    <string name="crash_dialog_dismiss">Ignore</string>
 
 <!-- FAVORITES -->
     <string name="snackbar_open_note_to_bookmark">Open a note to make it a favourite</string>

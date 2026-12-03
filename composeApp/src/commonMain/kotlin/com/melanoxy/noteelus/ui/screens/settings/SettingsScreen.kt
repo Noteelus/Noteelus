@@ -111,6 +111,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
 import com.melanoxy.noteelus.data.services.clearCrashLog
 import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.services.readCrashLog
@@ -816,6 +817,13 @@ fun SettingsScreen(
                                 }
                             },
                             modifier = Modifier.padding(12.dp),
+                            onReportGitHub = { log ->
+                                runCatching {
+                                    uriHandler.openUri(
+                                        buildGitHubCrashIssueUrl(log, version = getAppVersion(), keepEnd = true)
+                                    )
+                                }
+                            },
                         )
                     },
                     if (appUpdater == null) null else {

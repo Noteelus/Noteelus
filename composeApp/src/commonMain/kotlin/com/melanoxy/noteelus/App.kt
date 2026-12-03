@@ -2,7 +2,15 @@ package com.melanoxy.noteelus
 
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
+import com.melanoxy.noteelus.data.services.clearPendingCrashReport
+import com.melanoxy.noteelus.data.services.formatCrashReportMarkdown
+import com.melanoxy.noteelus.data.services.readPendingCrashReport
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
@@ -28,6 +36,8 @@ import com.melanoxy.noteelus.data.update.AppUpdateState
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateBanner
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateDialog
+import com.melanoxy.noteelus.ui.screens.settings.CrashReportDialog
+import com.melanoxy.noteelus.ui.screens.settings.getAppVersion
 import androidx.compose.material.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -116,7 +126,10 @@ fun App(
         val containerVault = lockScope.getOrNull<ContainerVault>()
         val containerDialogs = lockScope.getOrNull<ContainerDialogs>()
         val appUpdater = lockScope.getOrNull<AppUpdater>()
+        val fileStorageManager = lockScope.getOrNull<FileStorageManager>()
         val focusManager = LocalFocusManager.current
+        val uriHandler = LocalUriHandler.current
+        val clipboardManager = LocalClipboardManager.current
 
 
         // The desktop opens in the layout it was left in (main() reads it before the window opens),
@@ -194,6 +207,14 @@ fun App(
         }
         val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
         var isUpdateDialogOpen by remember { mutableStateOf(false) }
+        var pendingCrashReport by remember { mutableStateOf<String?>(null) }
+        var checkedPendingCrash by remember { mutableStateOf(false) }
+        LaunchedEffect(fileStorageManager, lockState.isLocked) {
+            if (!lockState.isLocked && !checkedPendingCrash && fileStorageManager != null) {
+                checkedPendingCrash = true
+                pendingCrashReport = fileStorageManager.readPendingCrashReport()
+            }
+        }
         // What the owner typed is saved as the lock comes on, and what the lock hides is closed: a
         // dialog or a message of the note must not be waiting behind it when the password is typed
         LaunchedEffect(lockState.isLocked) {
@@ -201,6 +222,10 @@ fun App(
                 flushOpenNote()
                 noteeDialogBoxState.value = null
                 isUpdateDialogOpen = false
+                if (pendingCrashReport != null) {
+                    pendingCrashReport = null
+                    checkedPendingCrash = false
+                }
                 snackbarHostState.currentSnackbarData?.dismiss()
             }
         }
@@ -357,6 +382,31 @@ fun App(
                     if (isUpdateDialogOpen) {
                         AppUpdateDialog(appUpdater) { isUpdateDialogOpen = false }
                     }
+                }
+
+                pendingCrashReport?.let { report ->
+                    CrashReportDialog(
+                        report = report,
+                        onReportGitHub = {
+                            runCatching {
+                                uriHandler.openUri(
+                                    buildGitHubCrashIssueUrl(report, version = getAppVersion(), keepEnd = false)
+                                )
+                            }
+                            pendingCrashReport = null
+                            coroutineScope.launch { fileStorageManager?.clearPendingCrashReport() }
+                        },
+                        onCopy = {
+                            clipboardManager.setText(
+                                AnnotatedString(formatCrashReportMarkdown(report, version = getAppVersion()))
+                            )
+                            coroutineScope.launch { fileStorageManager?.clearPendingCrashReport() }
+                        },
+                        onDismiss = {
+                            pendingCrashReport = null
+                            coroutineScope.launch { fileStorageManager?.clearPendingCrashReport() }
+                        },
+                    )
                 }
 
             }

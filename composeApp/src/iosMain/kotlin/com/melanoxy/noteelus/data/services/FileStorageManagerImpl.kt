@@ -125,8 +125,23 @@ class FileStorageManagerImpl : FileStorageManager {
         fileManager.fileExistsAtPath(filePath) && isFileInAppDirectory(fileURL)
     }
 
-    // Not written on iOS yet, which keeps crash reports of its own
     override fun appendToCrashLog(entry: String) {
+        try {
+            val path = getAppSupportDirectory().URLByAppendingPathComponent(CRASH_LOG_FILE_NAME)?.path ?: return
+            val existing = NSData.dataWithContentsOfFile(path)?.toByteArray() ?: ByteArray(0)
+            val updated = keepCrashLogEnd(existing + entry.encodeToByteArray())
+            fileManager.createFileAtPath(path, contents = updated.toNSData(), attributes = null)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun writePendingCrashReport(entry: String) {
+        try {
+            val path = getAppSupportDirectory().URLByAppendingPathComponent(PENDING_CRASH_FILE_NAME)?.path ?: return
+            val bytes = capPendingCrashBytes(entry.encodeToByteArray())
+            fileManager.createFileAtPath(path, contents = bytes.toNSData(), attributes = null)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun isFileInAppDirectory(fileURL: NSURL): Boolean {

@@ -89,13 +89,18 @@ class CrashNetTest {
 
     @Test
     fun aCrashIsWrittenToTheLogWithItsTimeAndStackTrace() {
-        val crashNet = CrashNet(FileStorageManagerImpl()) { session }
+        val crashNet = CrashNet(
+            fileStorageManager = FileStorageManagerImpl(),
+            appVersion = { "9.9.9" },
+            systemSummary = { "TestOS 1.0 (x64), Java 21" },
+        ) { session }
 
         crashNet.record(IllegalStateException("the first one"))
         crashNet.record(IllegalArgumentException("the second one"))
 
         val log = crashLog.readText()
         assertContains(log, Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"""))
+        assertContains(log, "Noteelus 9.9.9 — TestOS 1.0 (x64), Java 21")
         assertContains(log, "java.lang.IllegalStateException: the first one")
         assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
         assertTrue(log.indexOf("the first one") < log.indexOf("the second one"))
@@ -265,5 +270,45 @@ class CrashNetTest {
         kotlin.test.assertFalse("midi" in log || "minuit" in log || "secrets" in log, log)
         assertContains(log, "java.lang.IllegalStateException")
         assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
+    }
+
+    @Test
+    fun aCrashWritesAPendingReportWithMetadataAndRespectsKeepsNoMessage() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val net = CrashNet(
+            fileStorageManager = storage,
+            keepsNoMessage = { true },
+            appVersion = { "1.2.3" },
+            systemSummary = { "macOS 15.0 (aarch64)" },
+        ) { error("no session here") }
+
+        net.record(IllegalStateException("secret note content"))
+
+        val pending = storage.readPendingCrashReport()!!
+        assertContains(pending, "Noteelus 1.2.3 — macOS 15.0 (aarch64)")
+        assertContains(pending, "java.lang.IllegalStateException")
+        assertFalse("secret note content" in pending, pending)
+        assertEquals(storage.crashLog.single(), pending)
+    }
+
+    @Test
+    fun pendingCrashReportIsCappedAndKeepsOnlyTheLatestCrash() = runBlocking {
+        val storage = FileStorageManagerImpl()
+        val net = CrashNet(
+            fileStorageManager = storage,
+            appVersion = { "1.2.3" },
+            systemSummary = { "TestOS" },
+        ) { session }
+
+        net.record(IllegalStateException("older crash"))
+        net.record(IllegalArgumentException("latest crash " + "x".repeat(PENDING_CRASH_MAX_BYTES)))
+
+        val pendingFile = File(storage.getStoragePath(), PENDING_CRASH_FILE_NAME)
+        assertTrue(pendingFile.isFile)
+        assertTrue(pendingFile.length() <= PENDING_CRASH_MAX_BYTES)
+        val pending = storage.readPendingCrashReport()!!
+        assertTrue("older crash" !in pending)
+        assertContains(pending, "Noteelus 1.2.3 — TestOS")
+        assertContains(pending, "latest crash ")
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ import noteelus.composeapp.generated.resources.about_app_name
 import noteelus.composeapp.generated.resources.about_crash_log
 import noteelus.composeapp.generated.resources.about_crash_log_clear
 import noteelus.composeapp.generated.resources.about_crash_log_copy
+import noteelus.composeapp.generated.resources.about_crash_log_report
 import noteelus.composeapp.generated.resources.about_licences
 import noteelus.composeapp.generated.resources.about_no_crash
 import org.jetbrains.compose.resources.stringResource
@@ -61,6 +63,7 @@ fun AboutSection(
     onCopy: (String) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    onReportGitHub: ((String) -> Unit)? = null,
 ) {
     var isLicencesOpen by remember { mutableStateOf(false) }
     var noticesText by remember { mutableStateOf<String?>(null) }
@@ -189,8 +192,9 @@ fun AboutSection(
                     )
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(MediumPadding)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(MediumPadding),
+                    verticalArrangement = Arrangement.spacedBy(MediumPadding),
                 ) {
                     Button(
                         onClick = { onCopy(crashLog) },
@@ -204,6 +208,22 @@ fun AboutSection(
                             text = stringResource(Res.string.about_crash_log_copy),
                             style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onPrimary)
                         )
+                    }
+
+                    if (onReportGitHub != null) {
+                        Button(
+                            onClick = { onReportGitHub(crashLog) },
+                            shape = RoundedCornerShape(CornerShapeInSize),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.about_crash_log_report),
+                                style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onSecondary)
+                            )
+                        }
                     }
 
                     Button(

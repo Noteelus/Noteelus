@@ -63,6 +63,8 @@ interface FileStorageManager {
     fun releaseFilesIn(path: String) {}
     // Called while the app is crashing, see CrashNet
     fun appendToCrashLog(entry: String)
+    // Stores the latest uncaught crash alone so the next launch can offer to report it
+    fun writePendingCrashReport(entry: String) {}
 
     // Temporary folder for on-demand streaming/viewing of ONLINE_ONLY attachments; never counted as
     // permanent local files in storedFileSizes() and cleared when leaving the note or app.
