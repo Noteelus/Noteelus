@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
@@ -12,8 +14,7 @@ internal actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
     readPixels(into, bufferOffset = offset)
 }
 
-// Written by Skia, as on iOS
-internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
+private fun bgraBytesOf(pixels: IntArray): ByteArray {
     // Each ARGB Int as the bytes B, G, R, A that Skia reads
     val bytes = ByteArray(pixels.size * 4)
     for (index in pixels.indices) {
@@ -23,10 +24,24 @@ internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: I
         bytes[4 * index + 2] = (pixel shr 16).toByte()
         bytes[4 * index + 3] = -1
     }
+    return bytes
+}
+
+// Written by Skia, as on iOS
+internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
+    val bytes = bgraBytesOf(pixels)
     val image = Image.makeRaster(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, width * 4)
     try {
         return checkNotNull(image.encodeToData(EncodedImageFormat.JPEG, quality)) { "Skia wrote no JPEG" }.bytes
     } finally {
         image.close()
     }
+}
+
+internal actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap {
+    val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+    return Bitmap().apply {
+        allocPixels(info)
+        installPixels(info, bgraBytesOf(pixels), width * 4)
+    }.asComposeImageBitmap()
 }

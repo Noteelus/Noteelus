@@ -251,6 +251,8 @@ class DownloadTest {
         app.waitForEditorText("du texte")
 
         click(ActionBarAction.ExportCurrentNoteAsImage)
+        app.waitUntil("the export preview opens") { app.sharedComponentViewModel.exportPreviewStateFlow.value != null }
+        app.ui { app.sharedComponentViewModel.confirmNoteExport() }
         waitForSnackbar("Le fichier n'a pas pu être enregistré")
         click(ActionBarAction.DownloadCurrentNote)
         assertEquals("md", savedFile().extension)

@@ -48,7 +48,13 @@ private const val PANE_LIKENESS = 2.75
 class NoteExportTest {
 
     private val app = EditorTestApp(autosaveDebounceMillis = 60_000)
-    private val scene = TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }
+    private val scene = TestScene {
+        NoteSnapshotHost(
+            snapshotter = app.noteSnapshotter,
+            itemsOf = app.compositionViewModel::lightItemsOf,
+            exportItemsOf = app.compositionViewModel::exportItemsOf,
+        )
+    }
     private val realLocale = Locale.getDefault()
 
     @BeforeTest
@@ -71,6 +77,8 @@ class NoteExportTest {
         app.fileSaver.files.clear()
         app.noteeManager.snackbars.clear()
         app.ui { app.sharedComponentViewModel.onActionClick(action) }
+        app.waitUntil("the export preview opens") { app.sharedComponentViewModel.exportPreviewStateFlow.value != null }
+        app.ui { app.sharedComponentViewModel.confirmNoteExport() }
         app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
         app.waitUntil("the snackbar says the note is saved") {
             app.noteeManager.snackbars.map { it.toTextString() } == listOf("Note enregistrée")
@@ -406,7 +414,7 @@ class NoteExportTest {
     @Test
     fun aScreenThatNeverDrawsTheNoteFailsTheExport() = runBlocking {
         val snapshotter = NoteSnapshotter(timeoutMillis = 300)
-        TestScene { NoteSnapshotHost(snapshotter) { awaitCancellation() } }.use {
+        TestScene { NoteSnapshotHost(snapshotter, itemsOf = { awaitCancellation() }) }.use {
             app.settle()
             val failure = assertFailsWith<IllegalStateException> {
                 snapshotter.snapshot(app.noteRepository.noteEditorSession.editorStateFlow.value)

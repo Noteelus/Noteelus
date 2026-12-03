@@ -71,9 +71,45 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
     private val objects = PdfObjects()
 
     fun pdfOf(withText: ByteArray, withOutlines: ByteArray, width: Float, pageEnds: List<Float>, pointsPerPixel: Float): ByteArray {
+        var top = 0f
+        val pages = pageEnds.mapIndexed { index, end ->
+            PageSlice(index + 1, pageEnds.size, top, end, PDF_PAGE_WIDTH, PDF_PAGE_HEIGHT).also { top = end }
+        }
         walk(rootOf(withText), rootOf(withOutlines), Affine.IDENTITY, emptyList(), 1f)
-        return write(width, pageEnds, pointsPerPixel)
+        return write(width, pages, pointsPerPixel, PdfPageSpec())
     }
+
+    fun pdfOf(
+        withText: ByteArray,
+        withOutlines: ByteArray,
+        width: Float,
+        pages: List<ResolvedPdfPage>,
+        perDp: Float,
+        pointsPerPixel: Float,
+        spec: PdfPageSpec,
+    ): ByteArray {
+        val slices = pages.map { page ->
+            PageSlice(
+                pageNumber = page.pageNumber,
+                totalPages = page.totalPages,
+                top = page.topDp * perDp,
+                end = page.endDp * perDp,
+                pageWidthPt = page.pageWidthPt,
+                pageHeightPt = page.pageHeightPt,
+            )
+        }
+        walk(rootOf(withText), rootOf(withOutlines), Affine.IDENTITY, emptyList(), 1f)
+        return write(width, slices, pointsPerPixel, spec)
+    }
+
+    private class PageSlice(
+        val pageNumber: Int,
+        val totalPages: Int,
+        val top: Float,
+        val end: Float,
+        val pageWidthPt: Float,
+        val pageHeightPt: Float,
+    )
 
     // ---- Reading the SVG ----
 
@@ -322,24 +358,22 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
 
     // ---- Writing the PDF ----
 
-    private fun write(width: Float, pageEnds: List<Float>, pointsPerPixel: Float): ByteArray {
+    private fun write(width: Float, pages: List<PageSlice>, pointsPerPixel: Float, spec: PdfPageSpec): ByteArray {
         val catalog = objects.reserve()
         val pageTree = objects.reserve()
         val resources = objects.reserve()
-        val pages = mutableListOf<Int>()
+        val pageNumbers = mutableListOf<Int>()
         val content = PageContent(this)
-        var top = 0f
-        pageEnds.forEach { end ->
+        pages.forEach { slice ->
             val page = objects.reserve()
             val stream = objects.reserve()
-            pages += page
-            objects.put(page, "<< /Type /Page /Parent $pageTree 0 R /MediaBox [0 0 ${n(PDF_PAGE_WIDTH)} ${n(PDF_PAGE_HEIGHT)}] " +
+            pageNumbers += page
+            objects.put(page, "<< /Type /Page /Parent $pageTree 0 R /MediaBox [0 0 ${n(slice.pageWidthPt)} ${n(slice.pageHeightPt)}] " +
                     "/Resources $resources 0 R /Contents $stream 0 R >>")
-            objects.putStream(stream, "", content.of(top, end, width, pointsPerPixel).toByteArray(Charsets.ISO_8859_1))
-            top = end
+            objects.putStream(stream, "", content.of(slice, width, pointsPerPixel, spec).toByteArray(Charsets.ISO_8859_1))
         }
         objects.put(resources, content.resources())
-        objects.put(pageTree, "<< /Type /Pages /Kids [${pages.joinToString(" ") { "$it 0 R" }}] /Count ${pages.size} >>")
+        objects.put(pageTree, "<< /Type /Pages /Kids [${pageNumbers.joinToString(" ") { "$it 0 R" }}] /Count ${pageNumbers.size} >>")
         objects.put(catalog, "<< /Type /Catalog /Pages $pageTree 0 R >>")
         return objects.bytes(catalog)
     }
@@ -350,15 +384,32 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
         private val alphaNames = HashMap<Int, String>()
         private val pictureObjects = mutableListOf<Pair<String, Int>>()
 
-        fun of(top: Float, end: Float, width: Float, scale: Float): String {
+        fun of(slice: PageSlice, width: Float, scale: Float, spec: PdfPageSpec): String {
             val out = StringBuilder()
-            // y downwards, in pixels of the note, its band at the top of the page within the margins
-            out.append("1 0 0 -1 0 ${n(PDF_PAGE_HEIGHT)} cm\n")
-            out.append("${n(scale)} 0 0 ${n(scale)} ${n(PDF_SIDE_MARGIN)} ${n(PDF_TOP_MARGIN - top * scale)} cm\n")
-            out.append("0 ${n(top)} ${n(width)} ${n(end - top)} re W n\n")
+            if (spec.backgroundColorArgb != 0xFFFFFFFF.toInt()) {
+                out.append("q\n${rgb(spec.backgroundColorArgb)} rg\n0 0 ${n(slice.pageWidthPt)} ${n(slice.pageHeightPt)} re f\nQ\n")
+            }
+            // y downwards in points from the top-left of the page
+            out.append("q\n")
+            out.append("1 0 0 -1 0 ${n(slice.pageHeightPt)} cm\n")
+            if (!spec.headerTitle.isNullOrBlank()) {
+                pdf.marginText(
+                    text = spec.headerTitle,
+                    x = spec.sideMarginPt,
+                    baselineY = spec.topMarginPt * 0.62f,
+                    size = 8.5f,
+                    color = spec.headerFooterColorArgb,
+                    maxWidth = (slice.pageWidthPt - 2f * spec.sideMarginPt).coerceAtLeast(40f),
+                    centered = false,
+                    out = out,
+                )
+            }
+            out.append("q\n")
+            out.append("${n(scale)} 0 0 ${n(scale)} ${n(spec.sideMarginPt)} ${n(spec.topMarginPt - slice.top * scale)} cm\n")
+            out.append("0 ${n(slice.top)} ${n(width)} ${n(slice.end - slice.top)} re W n\n")
             var open = emptyList<Clip>()
             for (mark in pdf.marks) {
-                if (!mark.isOn(top, end)) continue
+                if (!mark.isOn(slice.top, slice.end)) continue
                 val kept = open.zip(mark.clips).takeWhile { (a, b) -> a === b }.size
                 repeat(open.size - kept) { out.append("Q\n") }
                 mark.clips.drop(kept).forEach { clip ->
@@ -370,6 +421,20 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
                 draw(mark, out)
             }
             repeat(open.size) { out.append("Q\n") }
+            out.append("Q\n")
+            if (spec.showPageNumbers) {
+                pdf.marginText(
+                    text = "${slice.pageNumber} / ${slice.totalPages}",
+                    x = slice.pageWidthPt / 2f,
+                    baselineY = slice.pageHeightPt - spec.bottomMarginPt * 0.42f,
+                    size = 8.5f,
+                    color = spec.headerFooterColorArgb,
+                    maxWidth = (slice.pageWidthPt - 2f * spec.sideMarginPt).coerceAtLeast(40f),
+                    centered = true,
+                    out = out,
+                )
+            }
+            out.append("Q\n")
             return out.toString()
         }
 
@@ -411,6 +476,56 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
             val alphas = alphaNames.entries.joinToString(" ") { (a, name) -> "/$name << /ca ${n(a / 255f)} /CA ${n(a / 255f)} >>" }
             return "<< /Font << $fonts >> /XObject << $pictures >> /ExtGState << $alphas >> >>"
         }
+    }
+
+    // Draws a header or footer line in bundled Inter Regular, truncated with an ellipsis if wider than maxWidth
+    private fun marginText(
+        text: String,
+        x: Float,
+        baselineY: Float,
+        size: Float,
+        color: Int,
+        maxWidth: Float,
+        centered: Boolean,
+        out: StringBuilder,
+    ) {
+        val typeface = bundled.getOrNull(1) ?: bundled.firstOrNull() ?: return
+        val font = Font(typeface, size)
+        var chars = text.codePoints().toArray().map { String(Character.toChars(it)) }
+        if (chars.isEmpty()) return
+        fun advancesOf(list: List<String>): FloatArray {
+            val glyphs = typeface.getUTF32Glyphs(list.map { it.codePointAt(0) }.toIntArray())
+            return font.getWidths(glyphs)
+        }
+        var advances = advancesOf(chars)
+        var totalWidth = advances.sum()
+        if (totalWidth > maxWidth && chars.size > 1) {
+            val ellipsisWidth = advancesOf(listOf("…")).sum()
+            var kept = chars.size - 1
+            var sum = advances.take(kept).sum()
+            while (kept > 1 && sum + ellipsisWidth > maxWidth) {
+                kept--
+                sum -= advances[kept]
+            }
+            chars = chars.take(kept) + "…"
+            advances = advancesOf(chars)
+            totalWidth = advances.sum()
+        }
+        var cursorX = if (centered) x - totalWidth / 2f else x
+        val places = advances.map { advance ->
+            Point(cursorX, baselineY).also { cursorX += advance }
+        }
+        val words = Words(
+            face = face(typeface, visible = true),
+            characters = chars,
+            places = places,
+            size = size,
+            skew = 0f,
+            at = Affine.IDENTITY,
+            color = color or (0xFF shl 24),
+            clips = emptyList(),
+        )
+        textOf(words, out, "")
     }
 
     // A run of text in its Type3 fonts: one TJ for each part in one font and on one baseline, each

@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.data.services.PdfPage
@@ -46,7 +48,11 @@ import com.melanoxy.noteelus.data.services.pdfOf
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import androidx.compose.ui.unit.dp
 import coil3.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -109,7 +115,17 @@ internal val LocalDrawsPdf = staticCompositionLocalOf { false }
 // NoteSnapshotHost, which draws the note out of sight and hands its pixels back
 class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS) {
 
-    internal class Request(val open: NoteEditorState, val forPdf: Boolean, val result: CompletableDeferred<NoteCapture>)
+    internal class Request(
+        val open: NoteEditorState,
+        val forPdf: Boolean,
+        val options: NoteExportOptions = NoteExportOptions(
+            format = if (forPdf) NoteExportFormat.Pdf else NoteExportFormat.Jpg
+        ),
+        val noteTitle: String? = null,
+        val generateOutput: Boolean = true,
+        val selectedPages: List<Int>? = null,
+        val result: CompletableDeferred<NoteCapture>,
+    )
 
     private val requestMutableStateFlow = MutableStateFlow<Request?>(null)
     internal val requestStateFlow: StateFlow<Request?> = requestMutableStateFlow.asStateFlow()
@@ -124,15 +140,94 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
 
     // What writes the note as a PDF: of text and shapes where the platform draws one, else of
     // pictures of its pages, as where it failed to draw one
-    suspend fun pdf(open: NoteEditorState): () -> ByteArray {
-        if (DRAWS_PDF) capture(open, forPdf = true).pdf?.let { return { it } }
-        val raster = snapshot(open)
-        return { pdfOfNote(raster) }
+    suspend fun pdf(open: NoteEditorState): () -> ByteArray =
+        exportPdf(open, NoteExportOptions(format = NoteExportFormat.Pdf), noteTitle = null, selectedPages = null)
+
+    // Captures only the raster (and resolved PdfPageSpec when PDF) for live preview without running
+    // the full vector PDF serialization on every option tweak
+    internal suspend fun preview(
+        open: NoteEditorState,
+        options: NoteExportOptions,
+        noteTitle: String?,
+    ): NoteCapture = capture(
+        open = open,
+        forPdf = options.format == NoteExportFormat.Pdf,
+        options = options,
+        noteTitle = noteTitle,
+        generateOutput = false,
+        selectedPages = null,
+    )
+
+    // Writes the final PDF bytes for the chosen export options and selected pages
+    internal suspend fun exportPdf(
+        open: NoteEditorState,
+        options: NoteExportOptions,
+        noteTitle: String?,
+        selectedPages: List<Int>?,
+    ): () -> ByteArray {
+        val pdfOptions = options.copy(format = NoteExportFormat.Pdf)
+        if (DRAWS_PDF) {
+            val captured = capture(
+                open = open,
+                forPdf = true,
+                options = pdfOptions,
+                noteTitle = noteTitle,
+                generateOutput = true,
+                selectedPages = selectedPages,
+            )
+            captured.pdf?.let { return { it } }
+            val spec = captured.resolvedSpec ?: pdfOptions.toPdfPageSpec(lightNoteeColors(), noteTitle, selectedPages)
+            return { pdfOfNote(captured.raster, spec) }
+        }
+        val captured = capture(
+            open = open,
+            forPdf = true,
+            options = pdfOptions,
+            noteTitle = noteTitle,
+            generateOutput = false,
+            selectedPages = selectedPages,
+        )
+        val spec = captured.resolvedSpec ?: pdfOptions.toPdfPageSpec(lightNoteeColors(), noteTitle, selectedPages)
+        return { pdfOfNote(captured.raster, spec) }
     }
 
-    internal suspend fun capture(open: NoteEditorState, forPdf: Boolean): NoteCapture {
+    // Writes the final JPEG bytes for the chosen export options
+    internal suspend fun exportJpg(
+        open: NoteEditorState,
+        options: NoteExportOptions,
+    ): () -> ByteArray {
+        val jpgOptions = options.copy(format = NoteExportFormat.Jpg)
+        val raster = capture(
+            open = open,
+            forPdf = false,
+            options = jpgOptions,
+            noteTitle = null,
+            generateOutput = false,
+            selectedPages = null,
+        ).raster
+        return { jpegOfNote(raster, jpgOptions.jpgQuality) }
+    }
+
+    internal suspend fun capture(
+        open: NoteEditorState,
+        forPdf: Boolean,
+        options: NoteExportOptions = NoteExportOptions(
+            format = if (forPdf) NoteExportFormat.Pdf else NoteExportFormat.Jpg
+        ),
+        noteTitle: String? = null,
+        generateOutput: Boolean = true,
+        selectedPages: List<Int>? = null,
+    ): NoteCapture {
         check(hosts.value > 0) { "No screen draws the note" }
-        val request = Request(open, forPdf, CompletableDeferred())
+        val request = Request(
+            open = open,
+            forPdf = forPdf,
+            options = options,
+            noteTitle = noteTitle,
+            generateOutput = generateOutput,
+            selectedPages = selectedPages,
+            result = CompletableDeferred(),
+        )
         requestMutableStateFlow.value = request
         try {
             return withTimeoutOrNull(timeoutMillis) { request.result.await() } ?: error("The screen never drew the note")
@@ -143,27 +238,50 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
 }
 
 // The pixels of the note, and the PDF drawn from it when one was asked for and could be drawn
-internal class NoteCapture(val raster: NoteRaster, val pdf: ByteArray?)
+internal class NoteCapture(
+    val raster: NoteRaster,
+    val pdf: ByteArray?,
+    val resolvedSpec: PdfPageSpec? = null,
+)
 
 // Draws the note of a request out of sight: its items as the pane shows them, one under the other
-// at a fixed width, in the light theme on the pane's white, whatever the theme of the app. Neither
-// shown, nor clicked, nor read out
+// at a fixed width, in the chosen export theme. Neither shown, nor clicked, nor read out
 @Composable
-fun NoteSnapshotHost(snapshotter: NoteSnapshotter, itemsOf: suspend (NoteEditorState) -> List<CompositionItem>) {
+fun NoteSnapshotHost(
+    snapshotter: NoteSnapshotter,
+    itemsOf: suspend (NoteEditorState) -> List<CompositionItem>,
+    exportItemsOf: (suspend (NoteEditorState, NoteeColors, Boolean) -> List<CompositionItem>)? = null,
+    darkBackground: DarkBackground = DarkBackground.Graphite,
+    accent: AccentColor = AccentColor.Coral,
+) {
     DisposableEffect(snapshotter) {
         snapshotter.hosts.update { it + 1 }
         onDispose { snapshotter.hosts.update { it - 1 } }
     }
     val request by snapshotter.requestStateFlow.collectAsState()
-    request?.let { key(it) { NoteSnapshot(it, itemsOf) } }
+    request?.let { key(it) { NoteSnapshot(it, itemsOf, exportItemsOf, darkBackground, accent) } }
 }
 
 @Composable
-private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (NoteEditorState) -> List<CompositionItem>) {
+private fun NoteSnapshot(
+    request: NoteSnapshotter.Request,
+    itemsOf: suspend (NoteEditorState) -> List<CompositionItem>,
+    exportItemsOf: (suspend (NoteEditorState, NoteeColors, Boolean) -> List<CompositionItem>)?,
+    darkBackground: DarkBackground,
+    accent: AccentColor,
+) {
+    val isDark = request.options.theme == ExportTheme.Dark
+    val colors = remember(isDark, darkBackground, accent) {
+        if (isDark) darkNoteeColors(darkBackground, accent) else lightNoteeColors(accent)
+    }
+    val pdfSpec = remember(request, colors) {
+        if (request.forPdf) request.options.toPdfPageSpec(colors, request.noteTitle, request.selectedPages) else null
+    }
     var items by remember { mutableStateOf<List<CompositionItem>?>(null) }
     LaunchedEffect(Unit) {
         try {
-            items = itemsOf(request.open)
+            items = exportItemsOf?.invoke(request.open, colors, request.options.expandCollapsedSections)
+                ?: itemsOf(request.open)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -182,10 +300,30 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
     // A part of the note drawn in its own layer, as a video's first picture once read, draws again
     // without the note: counted here, it makes the note draw again, and so record what it shows now
     var redraws by remember { mutableIntStateOf(0) }
-    val density = Density(if (request.forPdf) NOTE_PDF_DENSITY else NOTE_SNAPSHOT_DENSITY)
-    val width = if (request.forPdf) (NOTE_PDF_WIDTH * NOTE_PDF_DENSITY).roundToInt() else NOTE_SNAPSHOT_WIDTH // in pixels
+    val density = if (request.forPdf) {
+        Density(NOTE_PDF_DENSITY)
+    } else {
+        Density(
+            density = request.options.jpgWidth.density,
+            fontScale = request.options.textScale.coerceIn(EXPORT_TEXT_SCALE_RANGE),
+        )
+    }
+    val width = if (request.forPdf) {
+        (pdfSpec!!.contentWidthDp * NOTE_PDF_DENSITY).roundToInt()
+    } else {
+        (request.options.jpgWidth.layoutWidthDp * request.options.jpgWidth.density).roundToInt()
+    } // in pixels
+    val columnPadding = if (request.forPdf) {
+        if (request.options.margins == PdfMarginPreset.None) MediumPadding else BigPadding
+    } else {
+        request.options.jpgPadding.paddingDp.dp
+    }
 
-    NoteeTheme(themeMode = ThemeMode.Light) {
+    NoteeTheme(
+        themeMode = if (isDark) ThemeMode.Dark else ThemeMode.Light,
+        darkBackground = darkBackground,
+        accent = accent,
+    ) {
         CompositionLocalProvider(
             LocalDensity provides density,
             LocalPageBreaks provides { tableRows += it },
@@ -200,13 +338,13 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                     // Drawn into the layer only, never on the screen
                     .drawWithContent {
                         content.record { this@drawWithContent.drawContent() }
-                        if (request.forPdf) {
+                        if (request.forPdf && request.generateOutput) {
                             redraws
                             recording.drawing = recordedForPdf()
                         }
                     }
                     .background(Notee.colors.cardBg)
-                    .padding(BigPadding),
+                    .padding(columnPadding),
                 verticalArrangement = Arrangement.spacedBy(MediumPadding)
             ) {
                 shown.forEach { item -> key(item.key) { NoteeCompositionItem(item = item) } }
@@ -222,7 +360,7 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                 // The decoded pictures are laid out at their proportions, then drawn
                 repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
             }
-            if (request.forPdf) {
+            if (request.forPdf && request.generateOutput) {
                 redraws++
                 repeat(2) { withFrameNanos { } }
             }
@@ -234,8 +372,12 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                 (top * scale).roundToInt()..((top + it.size.height) * scale).roundToInt()
             }
             val raster = rasterOf(content, graphicsContext, density, rows, scale)
-            val pdf = if (request.forPdf) drawnPdfOf(content, recording.drawing, raster, pageEndsOf(raster, PDF_BAND_HEIGHT)) else null
-            request.result.complete(NoteCapture(raster, pdf))
+            val pdf = if (request.forPdf && request.generateOutput) {
+                drawnPdfOf(content, recording.drawing, raster, pdfSpec!!)
+            } else {
+                null
+            }
+            request.result.complete(NoteCapture(raster, pdf, pdfSpec))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -278,9 +420,10 @@ private suspend fun rasterOf(
 }
 
 // The note as one JPEG
-fun jpegOfNote(raster: NoteRaster): ByteArray = jpegOf(raster.pixels, raster.width, raster.height, JPEG_QUALITY)
+fun jpegOfNote(raster: NoteRaster, quality: Int = JPEG_QUALITY): ByteArray =
+    jpegOf(raster.pixels, raster.width, raster.height, quality.coerceIn(EXPORT_JPG_QUALITY_RANGE))
 
-// The note as a PDF of A4 pages, each page a JPEG of its part of the picture
+// The note as a PDF of A4 pages, each page a JPEG of its part of the picture (legacy edge-to-edge)
 fun pdfOfNote(raster: NoteRaster): ByteArray {
     var top = 0
     val pages = pageEndsOf(raster, a4PageHeightFor(raster.width)).map { end ->
@@ -292,6 +435,29 @@ fun pdfOfNote(raster: NoteRaster): ByteArray {
     return pdfOf(pages)
 }
 
+// The note as a PDF of pages according to the chosen PdfPageSpec
+fun pdfOfNote(raster: NoteRaster, spec: PdfPageSpec): ByteArray {
+    val bands = spec.bandsFor(raster)
+    val pages = bands.map { band ->
+        val part = raster.pixels.copyOfRange(band.topDp * raster.width, band.endDp * raster.width)
+        val bandHeight = band.endDp - band.topDp
+        PdfPage(
+            jpeg = jpegOf(part, raster.width, bandHeight, JPEG_QUALITY),
+            width = raster.width,
+            height = bandHeight,
+            pageWidthPt = band.pageWidthPt.roundToInt(),
+            pageHeightPt = band.pageHeightPt.roundToInt(),
+            sideMarginPt = spec.sideMarginPt,
+            topMarginPt = spec.topMarginPt,
+            backgroundColorArgb = spec.backgroundColorArgb,
+            headerFooterColorArgb = spec.headerFooterColorArgb,
+            headerTitle = spec.headerTitle,
+            footerText = if (spec.showPageNumbers) "${band.pageNumber} / ${band.totalPages}" else null,
+        )
+    }
+    return pdfOf(pages)
+}
+
 // Where each page ends, the last at the bottom of the note. A page ends higher than it could, by a
 // fifth of a page at most, where it cuts neither a line of text nor a table row. With none so near,
 // it ends full. A line of text, of code or of a quote changes from one row of pixels to the next;
@@ -299,12 +465,12 @@ fun pdfOfNote(raster: NoteRaster): ByteArray {
 // straight strokes of « l » or « d » make rows the same inside a line too, but they are as dark as
 // the text, which the sides of a block never are. The borders of a table cross all its rows, so
 // that it says where its rows are
-internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
+internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int, isDark: Boolean = false): List<Int> {
     val width = raster.width
     fun isSameAsTheRowAbove(y: Int): Boolean {
         for (x in y * width until (y + 1) * width) {
             val pixel = raster.pixels[x]
-            if (pixel != raster.pixels[x - width] || isAsDarkAsText(pixel)) return false
+            if (pixel != raster.pixels[x - width] || isTextInk(pixel, isDark)) return false
         }
         return true
     }
@@ -323,8 +489,13 @@ internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
     return ends
 }
 
-// The text of the light theme is near black; the borders, backgrounds and bars of blocks are light
-private fun isAsDarkAsText(pixel: Int) = maxOf(pixel shr 16 and 0xFF, pixel shr 8 and 0xFF, pixel and 0xFF) < 0x60
+// The text of the light theme is near black; in dark theme, text is light over dark paper
+private fun isTextInk(pixel: Int, isDark: Boolean): Boolean {
+    val r = pixel shr 16 and 0xFF
+    val g = pixel shr 8 and 0xFF
+    val b = pixel and 0xFF
+    return if (isDark) minOf(r, g, b) > 0xA0 else maxOf(r, g, b) < 0x60
+}
 
 // A page of a note's PDF: the band of the note it draws, from top to end in dp, at the top of the
 // A4 page within its margins, PDF_SCALE points to the dp. Every platform places its pages so
@@ -353,7 +524,7 @@ internal expect fun ContentDrawScope.recordedForPdf(): Any?
 // margins above: the raster is the note at one pixel per dp, and each page ends at its page end
 // in it. Drawn now, while the layer is there, or from what recordedForPdf kept of it. Null where
 // the platform could not draw the note
-internal expect suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, pageEnds: List<Int>): ByteArray?
+internal expect suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, spec: PdfPageSpec): ByteArray?
 
 // A picture's request as the PDF can draw it: on Android not in the GPU's memory, which a PDF's
 // canvas cannot read
@@ -365,3 +536,6 @@ internal expect fun ImageBitmap.readArgb(into: IntArray, offset: Int)
 
 // An opaque picture as a JPEG
 internal expect fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray
+
+// Builds a Compose ImageBitmap from an ARGB pixel slice for the export preview
+internal expect fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap

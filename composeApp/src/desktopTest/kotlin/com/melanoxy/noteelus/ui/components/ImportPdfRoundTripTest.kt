@@ -22,7 +22,13 @@ import kotlin.test.assertTrue
 class ImportPdfRoundTripTest {
 
     private val app = EditorTestApp(autosaveDebounceMillis = 60_000)
-    private val scene = TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }
+    private val scene = TestScene {
+        NoteSnapshotHost(
+            snapshotter = app.noteSnapshotter,
+            itemsOf = app.compositionViewModel::lightItemsOf,
+            exportItemsOf = app.compositionViewModel::exportItemsOf,
+        )
+    }
     private val pickedDir = TemporaryFolder().apply { create() }
     private val realLocale = Locale.getDefault()
 
@@ -47,6 +53,8 @@ class ImportPdfRoundTripTest {
         app.fileSaver.files.clear()
         app.noteeManager.snackbars.clear()
         app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }
+        app.waitUntil("the export preview opens") { app.sharedComponentViewModel.exportPreviewStateFlow.value != null }
+        app.ui { app.sharedComponentViewModel.confirmNoteExport() }
         app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
         return app.fileSaver.files.single().bytes
     }

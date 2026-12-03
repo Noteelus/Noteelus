@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
 
 // A layer comes back as a bitmap of the GPU, whose pixels the CPU cannot read: it is copied first
@@ -26,3 +27,6 @@ internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: I
         bitmap.recycle()
     }
 }
+
+internal actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap =
+    Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()

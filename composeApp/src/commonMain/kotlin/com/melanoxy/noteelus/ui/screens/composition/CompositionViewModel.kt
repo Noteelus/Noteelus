@@ -1428,7 +1428,16 @@ class CompositionViewModel(
 
     // The items of a note as the pane shows them, its sections opened or closed as they are, but in
     // the light colours whatever the theme: an image or a PDF of a note is printed on white
-    suspend fun lightItemsOf(open: NoteEditorState): List<CompositionItem> {
+    suspend fun lightItemsOf(open: NoteEditorState): List<CompositionItem> =
+        exportItemsOf(open, lightNoteeColors(), expandAllSections = false)
+
+    // The items of a note drawn for a customized export: in the chosen palette, and optionally
+    // expanding all collapsed :::details sections
+    suspend fun exportItemsOf(
+        open: NoteEditorState,
+        colors: NoteeColors,
+        expandAllSections: Boolean = false,
+    ): List<CompositionItem> {
         val words = noteeValueWords()
         return withContext(Dispatchers.Default) {
             compositionItemsOf(
@@ -1439,7 +1448,8 @@ class CompositionViewModel(
                 sections = sectionsOpenedOrClosed.value,
                 answers = apiAnswers.value,
                 words = words,
-                colors = lightNoteeColors(),
+                colors = colors,
+                forceOpenSections = expandAllSections,
             )
         }
     }
@@ -1487,6 +1497,7 @@ class CompositionViewModel(
         // The functions of the items, by their keys: an export's are its own
         calls: PaneCalls = PaneCalls(),
         buildTextVersion: Long = 0L,
+        forceOpenSections: Boolean = false,
     ): List<CompositionItem> = try {
 
         val buildRevision = if (starts != null) noteEditorSession.currentRemoteRevision() else 0L
@@ -1834,7 +1845,7 @@ class CompositionViewModel(
                                 title = if (titleEditing != null) noteePaneTextOf(NoteePaneText.DetailsLabel, opener.text, ::editable)?.takeIf { it.isNotEmpty() }
                                 else block.label?.takeIf { it.isNotBlank() }?.let(::styled),
                                 titleEditing = titleEditing,
-                                isOpen = sections[section] ?: block.attributes.any { it.name.equals(NOTEE_SECTION_OPEN, ignoreCase = true) && it.value == null },
+                                isOpen = forceOpenSections || (sections[section] ?: block.attributes.any { it.name.equals(NOTEE_SECTION_OPEN, ignoreCase = true) && it.value == null }),
                                 onOpenChange = calls.of1(key, "open") { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
                                 items = itemsOf(block.blocks, group = key, container = block)
                             )
