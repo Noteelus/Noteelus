@@ -27,7 +27,7 @@ internal class RandomAccessMediaDataSource(
     }
 
     @Synchronized
-    override fun getSize(): Long = if (closed) -1L else source.size
+    override fun getSize(): Long = if (closed) -1L else runCatching { source.size }.getOrDefault(-1L)
 
     @Synchronized
     override fun close() {
@@ -56,7 +56,7 @@ internal class SealedMediaDataSource(private val reader: SealedFileReader) : Med
     }
 
     @Synchronized
-    override fun getSize(): Long = if (closed) -1L else reader.size
+    override fun getSize(): Long = if (closed) -1L else runCatching { reader.size }.getOrDefault(-1L)
 
     @Synchronized
     override fun close() {
