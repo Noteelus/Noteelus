@@ -29,6 +29,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.LocalNoteeColors
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 import kotlinx.coroutines.Job
@@ -74,6 +75,11 @@ internal fun ViewConfiguration.noteeHoldMillis(type: PointerType): Long =
 internal var noteeHoldCueProbe: ((shown: Float) -> Unit)? = null
 internal var noteeHoldCueFixed: Float? = null
 
+internal enum class NoteeHoldCueStyle {
+    ExpandBadge,
+    AroundCenterPlay,
+}
+
 // A long press on a picture, gif or video's poster: held noteeHoldMillis without moving past the
 // slop, it opens (a mouse's at once, a finger's when it lifts), and only if nothing inside (grip,
 // pill, « ··· », gif's button, video's mark, « Agrandir ») consumed it. Optional onTap fires on
@@ -85,7 +91,8 @@ internal fun Modifier.noteeLongPress(
     onTap: ((Offset) -> Unit)? = null,
     onTouchTap: ((Offset) -> Unit)? = null,
     shows: () -> Boolean = { true },
-): Modifier = if (onLongPress == null && onTap == null && onTouchTap == null) this else this then NoteeHoldElement(key, onLongPress, onTap, onTouchTap, shows)
+    cueStyle: () -> NoteeHoldCueStyle = { NoteeHoldCueStyle.ExpandBadge },
+): Modifier = if (onLongPress == null && onTap == null && onTouchTap == null) this else this then NoteeHoldElement(key, onLongPress, onTap, onTouchTap, shows, cueStyle)
 
 private class NoteeHoldElement(
     val key: Any?,
@@ -93,11 +100,18 @@ private class NoteeHoldElement(
     val onTap: ((Offset) -> Unit)?,
     val onTouchTap: ((Offset) -> Unit)?,
     val shows: () -> Boolean,
+    val cueStyle: () -> NoteeHoldCueStyle,
 ) : ModifierNodeElement<NoteeHoldNode>() {
-    override fun create() = NoteeHoldNode(key, onLongPress, onTap, onTouchTap, shows)
-    override fun update(node: NoteeHoldNode) = node.update(key, onLongPress, onTap, onTouchTap, shows)
+    override fun create() = NoteeHoldNode(key, onLongPress, onTap, onTouchTap, shows, cueStyle)
+    override fun update(node: NoteeHoldNode) = node.update(key, onLongPress, onTap, onTouchTap, shows, cueStyle)
     override fun equals(other: Any?) =
-        other is NoteeHoldElement && key == other.key && onLongPress === other.onLongPress && onTap === other.onTap && onTouchTap === other.onTouchTap && shows === other.shows
+        other is NoteeHoldElement &&
+            key == other.key &&
+            onLongPress === other.onLongPress &&
+            onTap === other.onTap &&
+            onTouchTap === other.onTouchTap &&
+            shows === other.shows &&
+            cueStyle === other.cueStyle
     override fun hashCode() = key.hashCode()
 }
 
@@ -107,6 +121,7 @@ private class NoteeHoldNode(
     private var onTap: ((Offset) -> Unit)?,
     private var onTouchTap: ((Offset) -> Unit)?,
     private var shows: () -> Boolean,
+    private var cueStyle: () -> NoteeHoldCueStyle,
 ) : DelegatingNode(), DrawModifierNode, CompositionLocalConsumerModifierNode {
 
     // How far the hold is, from 0 to 1, and -1 while no cue shows: read by the drawing alone
@@ -168,13 +183,21 @@ private class NoteeHoldNode(
         }
     })
 
-    fun update(key: Any?, onLongPress: ((Offset) -> Unit)?, onTap: ((Offset) -> Unit)?, onTouchTap: ((Offset) -> Unit)?, shows: () -> Boolean) {
+    fun update(
+        key: Any?,
+        onLongPress: ((Offset) -> Unit)?,
+        onTap: ((Offset) -> Unit)?,
+        onTouchTap: ((Offset) -> Unit)?,
+        shows: () -> Boolean,
+        cueStyle: () -> NoteeHoldCueStyle,
+    ) {
         val isAnother = key != this.key
         this.key = key
         this.onLongPress = onLongPress
         this.onTap = onTap
         this.onTouchTap = onTouchTap
         this.shows = shows
+        this.cueStyle = cueStyle
         if (isAnother) {
             stopCue()
             pointer.resetPointerInputHandler()
@@ -231,7 +254,10 @@ private class NoteeHoldNode(
         val held = shown
         if (held < 0f) return
         val colors = currentValueOf(LocalNoteeColors)
-        expandBadgeCue(held, colors, at, byFinger)
+        when (cueStyle()) {
+            NoteeHoldCueStyle.ExpandBadge -> expandBadgeCue(held, colors, at, byFinger)
+            NoteeHoldCueStyle.AroundCenterPlay -> playRingCue(held, colors)
+        }
     }
 }
 
@@ -245,8 +271,11 @@ private suspend fun AwaitPointerEventScope.awaitTheRestOfThePress(down: PointerI
     while (true) {
         val event = awaitPointerEvent(if (takes) PointerEventPass.Initial else PointerEventPass.Final)
         if (takes && event.type == PointerEventType.Press) return
-        if (takes) event.changes.forEach { it.consume() }
-        if (event.changes.none { it.id == down.id && it.pressed }) return
+        val stillHeld = event.changes.any { it.id == down.id && it.pressed }
+        if (takes && (stillHeld || event.type == PointerEventType.Release)) {
+            event.changes.forEach { it.consume() }
+        }
+        if (!stillHeld) return
     }
 }
 
@@ -349,4 +378,49 @@ private fun DrawScope.expandBadgeCue(held: Float, colors: NoteeColors, at: Offse
         lineTo(pt(4f - spread, 16f + spread).x, pt(4f - spread, 16f + spread).y)
     }
     drawPath(iconPath, iconColor, style = iconStroke)
+}
+
+// Around the centered 52.dp Play circle on idle videos: fills an accent progress ring cleanly
+// around the existing Play disc instead of spawning a second floating badge next to it
+private fun DrawScope.playRingCue(held: Float, colors: NoteeColors) {
+    val progress = held.coerceIn(0f, 1f)
+    val enter = FastOutSlowInEasing.transform((progress / 0.14f).coerceIn(0f, 1f))
+    val isWhole = progress >= 1f
+
+    val stroke = (if (isWhole) 3.4.dp else 3.dp).toPx()
+    val desiredRadius = BigIconSize.toPx() / 2f + stroke / 2f + 1.5.dp.toPx()
+    val maxFitRadius = (size.minDimension / 2f - stroke).coerceAtLeast(1f)
+    val ringRadius = min(desiredRadius, maxFitRadius)
+
+    drawCircle(
+        color = Color.Black.copy(alpha = (if (colors.isDark) 0.34f else 0.22f) * enter),
+        radius = ringRadius,
+        center = center,
+        style = Stroke(stroke + 2.dp.toPx()),
+    )
+
+    if (!isWhole) {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.28f * enter),
+            radius = ringRadius,
+            center = center,
+            style = Stroke(stroke),
+        )
+        drawArc(
+            color = colors.accent.copy(alpha = enter),
+            startAngle = -90f,
+            sweepAngle = 360f * progress,
+            useCenter = false,
+            topLeft = center - Offset(ringRadius, ringRadius),
+            size = Size(ringRadius * 2f, ringRadius * 2f),
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
+    } else {
+        drawCircle(
+            color = colors.accent,
+            radius = ringRadius,
+            center = center,
+            style = Stroke(stroke),
+        )
+    }
 }
