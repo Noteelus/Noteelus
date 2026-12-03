@@ -66,19 +66,50 @@ class DesktopWindowTest {
     fun closeApp() = app.close()
 
     @Test
-    fun countsAreWordsCharactersAndLines() {
-        assertEquals(NoteCounts(0, 0, 0), noteCountsOf(""))
-        assertEquals(NoteCounts(3, 5, 2), noteCountsOf("a b\nc"))
-        assertEquals(NoteCounts(0, 4, 2), noteCountsOf("  \n "))
-        assertEquals(NoteCounts(2, 9, 1), noteCountsOf("été\tvoilà"))
+    fun countsAreWordsCharactersLinesAndMedia() {
+        assertEquals(NoteCounts(0, 0, 0, 0), noteCountsOf(""))
+        assertEquals(NoteCounts(3, 5, 2, 0), noteCountsOf("a b\nc"))
+        assertEquals(NoteCounts(0, 4, 2, 0), noteCountsOf("  \n "))
+        assertEquals(NoteCounts(2, 9, 1, 0), noteCountsOf("été\tvoilà"))
+
+        val img1 = "11111111-1111-1111-1111-111111111111.png"
+        val vid1 = "22222222-2222-2222-2222-222222222222.mp4"
+        val aud1 = "33333333-3333-3333-3333-333333333333.wav"
+        val pdf1 = "44444444-4444-4444-4444-444444444444.pdf"
+        val mapImg = "55555555-5555-5555-5555-555555555555.jpg"
+
+        assertEquals(1, noteCountsOf("![photo]($img1)").media)
+        val noteWithMedia = """
+            Intro
+            ![photo]($img1) ![again]($img1){crop=0,0,50,50}
+            ![video]($vid1){w=50%}
+            ![audio]($aud1)
+            ![doc]($pdf1)
+            ![web](https://example.com/a.png)
+            ![bad](../$img1)
+            ```map-2d Trip
+            - Stop
+              ![map]($mapImg)
+              ![dup]($img1)
+            ```
+        """.trimIndent()
+        assertEquals(5, noteCountsOf(noteWithMedia).media)
     }
 
     @Test
     fun theFooterCountsTheOpenNote() = runBlocking {
-        val (_, notes) = app.folder("Folder", "Note" to "un deux trois\nquatre")
+        val img = "11111111-1111-1111-1111-111111111111.png"
+        val (_, notes) = app.folder(
+            "Folder",
+            "Note" to "un deux trois\nquatre",
+            "WithMedia" to "un deux\n![photo]($img)",
+        )
         app.noteRepository.noteEditorSession.openNote(notes[0].id)
         val counts = app.sharedComponentViewModel.twoPaneLayoutUiState.noteCountsStateFlow
-        app.waitUntil("the footer counts the note") { counts.value == NoteCounts(4, 20, 2) }
+        app.waitUntil("the footer counts the note") { counts.value == NoteCounts(4, 20, 2, 0) }
+
+        app.noteRepository.noteEditorSession.openNote(notes[1].id)
+        app.waitUntil("the footer counts the note's media") { counts.value.media == 1 }
     }
 
     @Test

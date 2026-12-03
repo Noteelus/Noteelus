@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,11 +24,11 @@ data class TwoPaneLayoutUiState (
     // ---- MOBILE ----
     val paneIndexStateFlow: StateFlow<Int>,
     // ---- DESKTOP FOOTER ----
-    val noteCountsStateFlow: StateFlow<NoteCounts> = MutableStateFlow(NoteCounts(0, 0, 0)),
+    val noteCountsStateFlow: StateFlow<NoteCounts> = MutableStateFlow(NoteCounts(0, 0, 0, 0)),
     )
 
 // What the Mac's footer shows of the open note
-data class NoteCounts(val words: Int, val characters: Int, val lines: Int)
+data class NoteCounts(val words: Int, val characters: Int, val lines: Int, val media: Int = 0)
 
 // A word is a run of characters that are not white space; an empty note has no line
 fun noteCountsOf(text: String): NoteCounts {
@@ -38,5 +39,10 @@ fun noteCountsOf(text: String): NoteCounts {
         if (char == '\n') lines++
         if (char.isWhitespace()) inWord = false else if (!inWord) { inWord = true; words++ }
     }
-    return NoteCounts(words = words, characters = text.length, lines = lines)
+    return NoteCounts(
+        words = words,
+        characters = text.length,
+        lines = lines,
+        media = attachmentNamesOf(text).size,
+    )
 }

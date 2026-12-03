@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
 import androidx.compose.runtime.collectAsState
 import noteelus.composeapp.generated.resources.footer_lines
+import noteelus.composeapp.generated.resources.footer_media
 import noteelus.composeapp.generated.resources.footer_characters
 import noteelus.composeapp.generated.resources.footer_words
 import noteelus.composeapp.generated.resources.two_pane_unfold_composition
@@ -385,6 +386,7 @@ internal fun TwoPaneLayout(
                         pluralStringResource(Res.plurals.footer_words, counts.words, counts.words),
                         pluralStringResource(Res.plurals.footer_characters, counts.characters, counts.characters),
                         pluralStringResource(Res.plurals.footer_lines, counts.lines, counts.lines),
+                        pluralStringResource(Res.plurals.footer_media, counts.media, counts.media),
                     ).joinToString(" • "),
                     fontSize = 12.sp,
                 )
