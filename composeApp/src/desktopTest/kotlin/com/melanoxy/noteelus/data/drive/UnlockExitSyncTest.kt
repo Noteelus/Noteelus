@@ -39,9 +39,9 @@ class UnlockExitSyncTest {
         val auth: FakeDriveAuth = FakeDriveAuth(),
         val storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
         val readsQuota: Boolean = true,
+        val dataFolder: File = createTempDirectory("unlock-exit-device").toFile(),
     ) : AutoCloseable {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val dataFolder: File = createTempDirectory("unlock-exit-device").toFile()
         val sealedFiles = SealedFiles(dataFolder.path)
         val vault = ContainerVault(
             ContainerCipher(checkNotNull(platformCipherSuite()), 1_000),
@@ -91,6 +91,7 @@ class UnlockExitSyncTest {
                 auth = auth,
                 storage = storage,
                 readsQuota = readsQuota,
+                dataFolder = dataFolder,
             )
         }
 
@@ -441,5 +442,99 @@ class UnlockExitSyncTest {
         delay(250)
 
         assertTrue(drive.requests.isEmpty(), "switching between unedited notes must make 0 Drive requests, got ${drive.requests}")
+    }
+
+    @Test
+    fun fetchAttachmentsOnReadOnlyContainerDoesNotBlockFlush() = runBlocking<Unit> {
+        val setup = AppLikeDevice(drive).also { devices += it }
+        val containerId = setup.repository.createContainer("Coffre")
+        val noteId = setup.repository.createNote(
+            NotePlace.Container(containerId),
+            "Vidéo",
+            "initial",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        setup.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(setup.vault.encrypt(containerId, CONTAINER_PASSWORD.toCharArray()))
+        val storedVideo = checkNotNull(
+            setup.vault.sealNewFile(noteId, "clip.mp4", ByteArray(64) { (it + 1).toByte() }),
+        )
+        setup.session.openNote(noteId)
+        setup.session.edit(setup.session.editorStateFlow.value.bufferId) {
+            it.copy(text = "![clip]($storedVideo)")
+        }
+        setup.session.flush()
+        setup.syncedWithFiles()
+
+        val restarted = setup.restarted().also { devices += it }
+        val cId = restarted.database.driveDao().allContainers().single { it.name == "Coffre" }.id
+        assertEquals(VaultAnswer.Done, restarted.vault.unlock(cId, CONTAINER_PASSWORD.toCharArray()))
+        delay(100)
+
+        val filePassEntered = CompletableDeferred<Unit>()
+        val releaseFilePass = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/drive/v3/files") {
+                filePassEntered.complete(Unit)
+                releaseFilePass.await()
+            }
+        }
+
+        restarted.sync.fetchAttachments(setOf(storedVideo))
+        withTimeout(2_000) { filePassEntered.await() }
+
+        assertFalse(
+            restarted.sync.hasPendingWork(),
+            "fetchAttachments in read-only mode must not mark pending exit work",
+        )
+        withTimeout(1_000) {
+            restarted.sync.flush()
+        }
+        assertFalse(releaseFilePass.isCompleted, "flush must return without waiting for fetchAttachments")
+        releaseFilePass.complete(Unit)
+    }
+
+    @Test
+    fun lockedContainerDoesNotRedownloadEvictedOnlineOnlyVideo() = runBlocking<Unit> {
+        val device = AppLikeDevice(drive).also { devices += it }
+        val containerId = device.repository.createContainer("Coffre")
+        val noteId = device.repository.createNote(
+            NotePlace.Container(containerId),
+            "Vidéo",
+            "initial",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        device.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(device.vault.encrypt(containerId, CONTAINER_PASSWORD.toCharArray()))
+        val containerUuid = checkNotNull(device.database.sealedDao().container(containerId)).uuid
+        val storedVideo = checkNotNull(
+            device.vault.sealNewFile(noteId, "clip.mp4", ByteArray(128) { (it + 3).toByte() }),
+        )
+        val fileUuid = storedVideo.substringBefore('.')
+        device.session.openNote(noteId)
+        device.session.edit(device.session.editorStateFlow.value.bufferId) {
+            it.copy(text = "![clip]($storedVideo)")
+        }
+        device.session.flush()
+        device.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        device.syncedWithFiles()
+
+        assertFalse(
+            device.sealedFiles.exists(device.sealedFiles.sealedFileOf(containerUuid, fileUuid)),
+            "evicted online-only video should be deleted locally after upload",
+        )
+        assertTrue(
+            fileUuid in device.sealedFiles.onlineOnlyUuidsOf(containerUuid),
+            "evicted online-only video UUID should be persisted in files.online",
+        )
+
+        val restarted = device.restarted().also { devices += it }
+        drive.requests.clear()
+        restarted.syncedWithFiles()
+
+        assertFalse(
+            restarted.sealedFiles.exists(restarted.sealedFiles.sealedFileOf(containerUuid, fileUuid)),
+            "locked sync pass must not re-download evicted online-only video",
+        )
     }
 }

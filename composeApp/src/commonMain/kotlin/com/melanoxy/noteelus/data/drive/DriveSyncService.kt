@@ -599,7 +599,7 @@ class DriveSyncService(
     }
 
     // A pass of the files, unless one runs: that one then makes another once it is over
-    private fun startFiles(urgentForExit: Boolean = true) {
+    private fun startFiles(urgentForExit: Boolean = false) {
         if (files == null) return
         if (urgentForExit) filesUrgentForExit = true
         filesPassClean = false
@@ -694,7 +694,7 @@ class DriveSyncService(
         lookAgainJob?.cancel()
         lookAgainJob = scope.launch(context) {
             delay(wait)
-            startFiles()
+            startFiles(urgentForExit = false)
         }
     }
 
@@ -708,7 +708,7 @@ class DriveSyncService(
         if (fresh.isEmpty()) return
         files.wantFirst(names)
         lookAgainIn = Duration.ZERO
-        startFiles()
+        startFiles(urgentForExit = false)
     }
 
     override fun retryAttachments(names: Set<String>) {
@@ -716,7 +716,7 @@ class DriveSyncService(
         askedSinceSync.update { it + names }
         files.wantFirst(names)
         lookAgainIn = Duration.ZERO
-        startFiles()
+        startFiles(urgentForExit = false)
     }
 
     override fun fetchTempAttachments(names: Set<String>) {

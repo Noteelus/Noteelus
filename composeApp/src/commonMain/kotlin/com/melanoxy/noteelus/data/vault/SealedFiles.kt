@@ -314,6 +314,33 @@ class SealedFiles(
         writeResealed(containerUuid, resealedUuidsOf(containerUuid) - uuids.toSet())
     }
 
+    // ---- THE FILES KEPT ONLINE-ONLY (UUIDs ONLY) ----
+    // Persisted while the container is open so a locked sync pass does not re-download evicted media.
+    private fun filesOnlineOnlyMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_ONLINE_ONLY_MARK
+
+    fun onlineOnlyUuidsOf(containerUuid: String): Set<String> {
+        val mark = filesOnlineOnlyMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptySet()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun setOnlineOnlyUuids(containerUuid: String, uuids: Set<String>) {
+        if (uuids.isEmpty()) fileSystem.delete(filesOnlineOnlyMark(containerUuid), mustExist = false)
+        else writeWhole(filesOnlineOnlyMark(containerUuid)) { sink ->
+            uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun markOnlineOnly(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) + uuids)
+    }
+
+    fun forgetOnlineOnly(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) - uuids.toSet())
+    }
+
     // The uuids of the files sealed whole in a container's folder (its parts left out)
     fun sealedUuidsOf(containerUuid: String): List<String> {
         val folder = sealedFolder(containerUuid)
@@ -467,4 +494,5 @@ private const val MERGE_MARK = "merge.key"
 private const val MERGE_FOLDER = "merge"
 private const val ARCHIVED_KEYS_FOLDER = "archived-keys"
 private const val FILES_RESEALED_MARK = "files.resealed"
+private const val FILES_ONLINE_ONLY_MARK = "files.online"
 private const val SEALED_POSTER_SHOWN_SUFFIX = ".poster.jpg"
