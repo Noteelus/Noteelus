@@ -15,7 +15,25 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.DriveAttachmentInfo
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.FakeVideoPlayer
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlin.time.Clock
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
@@ -916,6 +934,212 @@ class VideoPaneTest {
             screen.renderFrame()
             waitUntil("align entry shows") { screen.boundsOf(withText(alignLabel)) != null }
             assertEquals(null, screen.boundsOf(withText(chooseLabel)), "outside-played video must not show Choose preview")
+        }
+    }
+
+    @Test
+    fun onlineOnlyDriveVideoCanChoosePreviewViaReusableStreamAndPersistPoster(): Unit = runBlocking {
+        app.close()
+        val streamOpens = AtomicInteger()
+        val streamCloses = AtomicInteger()
+        val videoName = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
+        val driveSync = object : DriveSync {
+            override val state = MutableStateFlow<DriveSyncState>(DriveSyncState.Synced(Clock.System.now()))
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override val attachments = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+            override val remoteAttachments = MutableStateFlow(mapOf(videoName to DriveAttachmentInfo(videoName, 12_000_000L)))
+            override val tempTransfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+            override val localMediaVersion = MutableStateFlow(0L)
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+            override suspend fun openVideoStream(storedName: String, sealedContainerUuid: String?): RandomAccessByteSource? {
+                if (storedName != videoName) return null
+                streamOpens.incrementAndGet()
+                return object : RandomAccessByteSource {
+                    override val size: Long = 1024L
+                    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int = 0
+                    override fun close() {
+                        streamCloses.incrementAndGet()
+                    }
+                }
+            }
+        }
+        val driveApp = EditorTestApp(driveSync = driveSync)
+        try {
+            val folderId = driveApp.folderDao.upsert(FolderEntity(name = "Drive"))
+            val noteId = driveApp.noteDao.insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Online",
+                    content = "![Drive]($videoName)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+            val folder = driveApp.liveFolders().single { it.id == folderId }
+            val note = driveApp.liveNotes().single { it.id == noteId }
+            driveApp.ui { driveApp.clickNote(folder, note) }
+            driveApp.waitForEditorText("![Drive]($videoName)")
+            driveApp.waitUntil("online video rendered") {
+                driveApp.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                    .any { it.uiState.kind == NoteeAttachmentKind.OnlineOnly && it.uiState.files.any { f -> f.name == videoName } }
+            }
+
+            val optionsLabel = getString(Res.string.composition_picture_options)
+            val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+            val pickerLabel = getString(Res.string.composition_video_poster_picker)
+            val applyLabel = getString(Res.string.composition_crop_apply)
+            val resetLabel = getString(Res.string.composition_crop_reset)
+            val seekLabel = getString(Res.string.composition_video_seek)
+
+            TestScene {
+                NoteeTheme { CompositionScreen(compositionUiState = driveApp.compositionViewModel.compositionUiState) }
+            }.use { screen ->
+                driveApp.settle()
+                screen.renderFrame()
+                screen.hoverAt(240f, 160f)
+                screen.clockMillis += 1_000
+                screen.renderFrame()
+                driveApp.waitUntil("options button shows on online video") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+                screen.clickOn(withVisibleDescription(optionsLabel))
+                screen.renderFrame()
+                driveApp.waitUntil("choose preview shows") { screen.boundsOf(withText(chooseLabel)) != null }
+                screen.clickOn(withText(chooseLabel))
+                driveApp.waitUntil("picker opens with duration") {
+                    screen.boundsOf(withDescription(pickerLabel)) != null &&
+                        screen.boundsOf(withText("0:00.0 / 1:15")) != null
+                }
+
+                screen.setProgress(withDescription(seekLabel), 0.4f)
+                driveApp.waitUntil("scrubbed to 30s over stream") {
+                    driveApp.videoPlayer.posterTimes.any { it.first == "stream:$videoName" && it.third == 30_000L } &&
+                        screen.boundsOf(withText("0:30.0 / 1:15")) != null
+                }
+                screen.clickOn(withText(applyLabel))
+                driveApp.waitForEditorText("![Drive]($videoName){poster=30s}")
+                driveApp.waitUntil("picker closed and stream closed") {
+                    screen.boundsOf(withDescription(pickerLabel)) == null && streamCloses.get() == 1
+                }
+                assertEquals(1, streamOpens.get(), "picker should reuse a single Range stream across initial frame, thumbnails, and scrub")
+                driveApp.waitUntil("poster saved to local video-posters cache") {
+                    driveApp.fileStorageManager.posterFileExists(videoName)
+                }
+                val chosen = frameOnce(screen) { boxOf(it, CUSTOM) != null }
+                assertNotNull(boxOf(chosen, CUSTOM), "chosen frame colour should appear on online card")
+
+                // Reset restores frame 0
+                screen.hoverAt(240f, 160f)
+                screen.clockMillis += 1_000
+                screen.renderFrame()
+                driveApp.waitUntil("options button shows again") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+                screen.clickOn(withVisibleDescription(optionsLabel))
+                screen.renderFrame()
+                driveApp.waitUntil("choose preview shows again") { screen.boundsOf(withText(chooseLabel)) != null }
+                screen.clickOn(withText(chooseLabel))
+                driveApp.waitUntil("picker opens for reset") {
+                    screen.boundsOf(withDescription(pickerLabel)) != null &&
+                        screen.boundsOf(withText("0:30.0 / 1:15")) != null
+                }
+                screen.clickOn(withText(resetLabel))
+                driveApp.waitForEditorText("![Drive]($videoName)")
+                val restored = frameOnce(screen) { boxOf(it, FIRST) != null }
+                assertNotNull(boxOf(restored, FIRST), "reset should restore frame 0 on online card")
+            }
+        } finally {
+            driveApp.close()
+        }
+    }
+
+    @Test
+    fun onlineOnlyEncryptedDriveVideoReplacesSealedPosterOnDrive(): Unit = runBlocking {
+        app.close()
+        val uploadedPosters = CopyOnWriteArrayList<Triple<String, String, Boolean>>()
+        val videoName = "a7e29a01-9c12-432b-b4f2-9234567890ab.mp4"
+        val driveSync = object : DriveSync {
+            override val state = MutableStateFlow<DriveSyncState>(DriveSyncState.Synced(Clock.System.now()))
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override val attachments = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+            override val remoteAttachments = MutableStateFlow(mapOf(videoName to DriveAttachmentInfo(videoName, 8_000_000L)))
+            override val tempTransfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+            override val localMediaVersion = MutableStateFlow(0L)
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+            override suspend fun openVideoStream(storedName: String, sealedContainerUuid: String?): RandomAccessByteSource? {
+                if (storedName != videoName || sealedContainerUuid == null) return null
+                return object : RandomAccessByteSource {
+                    override val size: Long = 1024L
+                    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int = 0
+                    override fun close() {}
+                }
+            }
+            override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String, replace: Boolean) {
+                uploadedPosters += Triple(containerUuid, storedName, replace)
+            }
+        }
+        val vaultApp = EditorTestApp(driveSync = driveSync, withVault = true)
+        try {
+            val coffre = vaultApp.noteRepository.createContainer("Coffre", ContainerColor.Violet)
+            val containerFolder = vaultApp.noteRepository.createFolder(FolderEntity(name = "Dedans", containerId = coffre))
+            val folder = vaultApp.liveFolders().single { it.id == containerFolder }
+            val noteId = vaultApp.noteDao.insertLast(
+                NoteEntity(
+                    folderId = containerFolder,
+                    title = "Secret",
+                    content = "![Secret]($videoName)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+            val vault = checkNotNull(vaultApp.vault)
+            val pass = charArrayOf('a', 'b', 'c', 'd', '1', '2', '3', '4')
+            vault.encrypt(coffre, pass)
+            vault.unlock(coffre, pass)
+            val containerUuid = checkNotNull(vault.containerOf(NotePlace.Container(coffre))?.uuid)
+            // Seed an initial sealed poster so replacing it triggers replace = true
+            vault.saveSealedPoster(containerUuid, videoName, byteArrayOf(1, 2, 3))
+
+            val note = vaultApp.liveNotes().single { it.id == noteId }
+            vaultApp.ui { vaultApp.clickNote(folder, note) }
+            vaultApp.waitForEditorText("![Secret]($videoName)")
+            vaultApp.waitUntil("sealed online video rendered") {
+                vaultApp.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                    .any { it.uiState.kind == NoteeAttachmentKind.OnlineOnly && it.uiState.files.any { f -> f.name == videoName } }
+            }
+
+            val optionsLabel = getString(Res.string.composition_picture_options)
+            val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+            val pickerLabel = getString(Res.string.composition_video_poster_picker)
+            val applyLabel = getString(Res.string.composition_crop_apply)
+            val seekLabel = getString(Res.string.composition_video_seek)
+
+            TestScene {
+                NoteeTheme { CompositionScreen(compositionUiState = vaultApp.compositionViewModel.compositionUiState) }
+            }.use { screen ->
+                vaultApp.settle()
+                screen.renderFrame()
+                screen.hoverAt(240f, 160f)
+                screen.clockMillis += 1_000
+                screen.renderFrame()
+                vaultApp.waitUntil("options button shows on sealed online video") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+                screen.clickOn(withVisibleDescription(optionsLabel))
+                screen.renderFrame()
+                vaultApp.waitUntil("choose preview shows") { screen.boundsOf(withText(chooseLabel)) != null }
+                screen.clickOn(withText(chooseLabel))
+                vaultApp.waitUntil("picker opens with duration") {
+                    screen.boundsOf(withDescription(pickerLabel)) != null &&
+                        screen.boundsOf(withText("0:00.0 / 1:15")) != null
+                }
+
+                screen.setProgress(withDescription(seekLabel), 0.4f)
+                vaultApp.waitUntil("scrubbed to 30s") { screen.boundsOf(withText("0:30.0 / 1:15")) != null }
+                screen.clickOn(withText(applyLabel))
+                vaultApp.waitForEditorText("![Secret]($videoName){poster=30s}")
+                vaultApp.waitUntil("sealed poster replaced on Drive") {
+                    uploadedPosters.any { it == Triple(containerUuid, videoName, true) }
+                }
+            }
+        } finally {
+            vaultApp.close()
         }
     }
 

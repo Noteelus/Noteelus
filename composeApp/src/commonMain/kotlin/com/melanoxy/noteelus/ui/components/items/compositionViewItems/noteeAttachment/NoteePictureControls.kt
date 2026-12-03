@@ -403,7 +403,7 @@ internal fun Modifier.noteePicturePointed(controls: NoteePictureControls?, index
                     if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) controls.pointed = index
                     continue
                 }
-                if (controls.uiState?.kind == NoteeAttachmentKind.Video) continue
+                if (controls.uiState?.isVideoCard == true) continue
                 if (event.type != PointerEventType.Press) continue
                 var isTap = true
                 while (true) {
@@ -437,7 +437,7 @@ internal fun NoteePictureTile(
     onOpen: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isVideo = controls?.uiState?.kind == NoteeAttachmentKind.Video
+    val isVideo = controls?.uiState?.isVideoCard == true
     if (controls == null) {
         // Nothing selects here (a note that cannot change, or an export): on a finger's pane a tap
         // shows the « Agrandir » button for a moment, as it shows a gif's, and a long press opens
@@ -905,7 +905,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     val onKey = uiState.onPictureKey ?: return emptyList()
     val onReset = uiState.onPictureReset ?: return emptyList()
     val sized = controls.sized ?: file
-    val isVideo = uiState.kind == NoteeAttachmentKind.Video
+    val isVideo = uiState.isVideoCard
     val side = sized.look.align ?: NoteePictureAlign.Left
     val align = NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_column_align),
@@ -949,12 +949,12 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     )
     // The gallery's own: a picture added beside this one, this one taken out of it
     val index = uiState.files.indexOf(file)
-    val choosePoster = if (isVideo && uiState.playsItself && index >= 0) {
+    val choosePoster = if (isVideo && uiState.canChoosePoster && index >= 0) {
         NoteeMenuEntry.Action(
             label = stringResource(Res.string.composition_menu_choose_preview),
             icon = ActionbarIconPack.VideoFrame,
             onClick = {
-                val activePlayback = uiState.playback.value?.takeIf { it.path == file.path }
+                val activePlayback = uiState.playback.value?.takeIf { it.path == file.playbackKey }
                 val initialMillis = if (activePlayback != null && !activePlayback.hasEnded && activePlayback.positionMillis > 0L) {
                     activePlayback.positionMillis
                 } else {

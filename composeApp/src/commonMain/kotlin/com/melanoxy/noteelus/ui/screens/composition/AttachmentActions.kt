@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.snackbar_attachment_missing
 import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
@@ -55,6 +57,7 @@ internal class AttachmentActions(
     private val openStream: (suspend (storedName: String, sealedContainerUuid: String?) -> RandomAccessByteSource?)? = null,
     private val onStreamFallback: ((NoteeAttachedFile) -> Unit)? = null,
     private val onSealedFileDamaged: ((containerUuid: String, storedName: String) -> Unit)? = null,
+    private val currentSealedContainerUuid: suspend () -> String? = { null },
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -85,32 +88,86 @@ internal class AttachmentActions(
     private fun roundedPosterWidth(maxWidth: Int): Int =
         ((maxWidth + POSTER_WIDTH_STEP - 1) / POSTER_WIDTH_STEP * POSTER_WIDTH_STEP).coerceIn(POSTER_WIDTH_STEP, MAX_POSTER_WIDTH)
 
+    private class ActivePosterStream(val key: String, val source: RandomAccessByteSource)
+
+    private class NonClosingByteSource(private val delegate: RandomAccessByteSource) : RandomAccessByteSource {
+        override val size: Long get() = delegate.size
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int =
+            delegate.readAt(position, buffer, offset, length)
+        override fun close() = Unit
+    }
+
+    private val posterStreamMutex = Mutex()
+    private var activePosterStream: ActivePosterStream? = null
+    private var posterStreamGeneration = 0
+
+    private suspend fun acquirePosterStream(file: NoteeAttachedFile): RandomAccessByteSource? {
+        val sealedUuid = currentSealedContainerUuid()
+        val key = "${file.playbackKey}@${sealedUuid ?: ""}"
+        return posterStreamMutex.withLock {
+            val existing = activePosterStream
+            if (existing != null && existing.key == key) return@withLock existing.source
+            val gen = posterStreamGeneration
+            runCatching { existing?.source?.close() }
+            activePosterStream = null
+            val opened = withContext(Dispatchers.IO) {
+                runCatching { openStream?.invoke(file.name, sealedUuid) }.getOrNull()
+            } ?: return@withLock null
+            if (posterStreamGeneration != gen) {
+                withContext(Dispatchers.IO) { runCatching { opened.close() } }
+                return@withLock null
+            }
+            activePosterStream = ActivePosterStream(key, opened)
+            opened
+        }
+    }
+
+    fun closePosterSession() {
+        posterStreamGeneration++
+        scope.launch(Dispatchers.IO) {
+            posterStreamMutex.withLock {
+                runCatching { activePosterStream?.source?.close() }
+                activePosterStream = null
+            }
+        }
+    }
+
     // Read at a width rounded up, so that a window being resized does not read it at each step
     suspend fun posterOf(file: NoteeAttachedFile, maxWidth: Int): VideoPoster? {
         val atMillis = file.look.posterMillis ?: 0L
         val width = roundedPosterWidth(maxWidth)
-        val key = "${file.path}@$width@$atMillis"
-        if (key in posters) return posters.remove(key).also { posters[key] = it }
+        val cacheKey = "${file.playbackKey}@$width@$atMillis"
+        if (cacheKey in posters) return posters.remove(cacheKey).also { posters[cacheKey] = it }
         val poster = try {
-            videos().posterOf(file.path, width, atMillis)
+            if (file.path.isEmpty()) {
+                if (!canStream(file.name)) return null
+                val stream = acquirePosterStream(file) ?: return null
+                videos().posterOfStream(file.name, NonClosingByteSource(stream), width, atMillis)
+            } else {
+                videos().posterOf(file.path, width, atMillis)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             AppDiagnostics.recordError(
                 tag = "video",
                 event = "poster_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${vault()?.isSealedPath(file.path) == true} maxWidth=$width atMillis=$atMillis",
+                details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${isSealedAttachment(file)} online=${file.path.isEmpty()} maxWidth=$width atMillis=$atMillis",
                 throwable = e,
             )
             // A video the device cannot read still shows, at the proportions of most videos, and
             // so it does when the player's native code does not load, an Error on the JVM
             null
         }
-        val canCacheMissingPoster = vault()?.let { v ->
-            !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path)
-        } ?: true
+        val canCacheMissingPoster = if (file.path.isEmpty()) {
+            false
+        } else {
+            vault()?.let { v ->
+                !v.isSealedPath(file.path) || v.isSealedFilePresent(file.path)
+            } ?: true
+        }
         if (poster != null || canCacheMissingPoster) {
-            posters[key] = poster
+            posters[cacheKey] = poster
             if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
         }
         val picture = poster?.picture
@@ -130,14 +187,20 @@ internal class AttachmentActions(
         val width = roundedPosterWidth(maxWidth)
         val target = atMillis.coerceAtLeast(0L)
         return try {
-            videos().posterOf(file.path, width, target)
+            if (file.path.isEmpty()) {
+                if (!canStream(file.name)) return null
+                val stream = acquirePosterStream(file) ?: return null
+                videos().posterOfStream(file.name, NonClosingByteSource(stream), width, target)
+            } else {
+                videos().posterOf(file.path, width, target)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             AppDiagnostics.recordError(
                 tag = "video",
                 event = "poster_scrub_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${vault()?.isSealedPath(file.path) == true} maxWidth=$width atMillis=$target",
+                details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${isSealedAttachment(file)} online=${file.path.isEmpty()} maxWidth=$width atMillis=$target",
                 throwable = e,
             )
             null
@@ -148,7 +211,13 @@ internal class AttachmentActions(
     suspend fun thumbnailsOf(file: NoteeAttachedFile, timestampsMillis: List<Long>, maxWidth: Int): List<ImageBitmap?> {
         if (timestampsMillis.isEmpty()) return emptyList()
         return try {
-            videos().thumbnailsOf(file.path, timestampsMillis, maxWidth)
+            if (file.path.isEmpty()) {
+                if (!canStream(file.name)) return emptyList()
+                val stream = acquirePosterStream(file) ?: return emptyList()
+                videos().thumbnailsOfStream(file.name, NonClosingByteSource(stream), timestampsMillis, maxWidth)
+            } else {
+                videos().thumbnailsOf(file.path, timestampsMillis, maxWidth)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
@@ -159,28 +228,36 @@ internal class AttachmentActions(
     // Commits a user-selected preview frame to in-memory cache, disk poster cache, and Drive sync
     fun commitPoster(file: NoteeAttachedFile, atMillis: Long, poster: VideoPoster?) {
         val target = atMillis.coerceAtLeast(0L)
-        val prefix = "${file.path}@"
+        val prefix = "${file.playbackKey}@"
         posters.keys.filter { it.startsWith(prefix) }.forEach { posters.remove(it) }
         if (poster != null) {
             val width = roundedPosterWidth(poster.picture?.width ?: 640)
-            posters["${file.path}@$width@$target"] = poster
-            if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
+            posters["${file.playbackKey}@$width@$target"] = poster
+            val cardWidth = roundedPosterWidth(640)
+            if (cardWidth != width) posters["${file.playbackKey}@$cardWidth@$target"] = poster
+            while (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
         }
         lastDiskPosterMillis[file.name] = target
         posterVersionFlow.value += 1
         scope.launch(Dispatchers.Default) {
             runCatching {
+                val sealedUuid = sealedContainerUuidOf(file)
                 val picture = poster?.picture ?: runCatching {
-                    videos().posterOf(file.path, 960, target)?.picture
+                    if (file.path.isEmpty()) {
+                        if (!canStream(file.name)) return@runCatching null
+                        val oneShot = withContext(Dispatchers.IO) { openStream?.invoke(file.name, sealedUuid) }
+                            ?: return@runCatching null
+                        videos().posterOfStream(file.name, oneShot, 960, target)?.picture
+                    } else {
+                        videos().posterOf(file.path, 960, target)?.picture
+                    }
                 }.getOrNull() ?: return@runCatching
                 val jpeg = picture.encodePosterJpeg() ?: return@runCatching
                 val currentVault = vault()
-                if (currentVault != null && currentVault.isSealedPath(file.path)) {
-                    val existed = currentVault.hasSealedPosterForShownPath(file.path)
-                    if (currentVault.saveSealedPosterForShownPath(file.path, jpeg) != null) {
-                        currentVault.containerUuidOfShownPath(file.path)?.let { cUuid ->
-                            onSealedPosterSaved?.invoke(cUuid, file.name, existed)
-                        }
+                if (sealedUuid != null && currentVault != null) {
+                    val existed = currentVault.hasSealedPoster(sealedUuid, file.name)
+                    if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg) != null) {
+                        onSealedPosterSaved?.invoke(sealedUuid, file.name, existed)
                     }
                 } else {
                     storage().savePosterFile(file.name, jpeg)
@@ -190,33 +267,40 @@ internal class AttachmentActions(
         }
     }
 
+    private suspend fun sealedContainerUuidOf(file: NoteeAttachedFile): String? {
+        val currentVault = vault() ?: return null
+        return if (file.path.isNotEmpty() && currentVault.isSealedPath(file.path)) {
+            currentVault.containerUuidOfShownPath(file.path)
+        } else if (file.path.isEmpty()) {
+            currentSealedContainerUuid()
+        } else null
+    }
+
+    private fun isSealedAttachment(file: NoteeAttachedFile): Boolean =
+        file.path.isNotEmpty() && vault()?.isSealedPath(file.path) == true
+
     private fun persistPosterPicture(
         file: NoteeAttachedFile,
         picture: ImageBitmap,
         atMillis: Long,
         lastKnown: Long?,
     ) {
-        val currentVault = vault()
-        if (currentVault != null && currentVault.isSealedPath(file.path)) {
-            scope.launch(Dispatchers.Default) {
-                runCatching {
-                    val existed = currentVault.hasSealedPosterForShownPath(file.path)
+        scope.launch(Dispatchers.Default) {
+            runCatching {
+                val currentVault = vault()
+                val sealedUuid = sealedContainerUuidOf(file)
+                if (sealedUuid != null && currentVault != null) {
+                    val existed = currentVault.hasSealedPoster(sealedUuid, file.name)
                     val needsOverwrite = existed && (lastKnown != null || atMillis != 0L)
                     if (!existed || needsOverwrite) {
                         picture.encodePosterJpeg()?.let { jpeg ->
-                            if (currentVault.saveSealedPosterForShownPath(file.path, jpeg) != null) {
-                                currentVault.containerUuidOfShownPath(file.path)?.let { cUuid ->
-                                    onSealedPosterSaved?.invoke(cUuid, file.name, existed)
-                                }
+                            if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg) != null) {
+                                onSealedPosterSaved?.invoke(sealedUuid, file.name, existed)
                                 if (existed) posterVersionFlow.value += 1
                             }
                         }
                     }
-                }
-            }
-        } else {
-            scope.launch(Dispatchers.Default) {
-                runCatching {
+                } else {
                     val store = storage()
                     val existed = store.posterFileExists(file.name)
                     val needsOverwrite = existed && (lastKnown != null || atMillis != 0L)
@@ -484,6 +568,7 @@ internal class AttachmentActions(
         sound?.release()
         sound = null
         playbackFlow.value = null
+        closePosterSession()
     }
 
     // The pane was built again: the sound whose line is gone stops
@@ -494,6 +579,7 @@ internal class AttachmentActions(
 
     fun clearPosters() {
         posters.clear()
+        closePosterSession()
     }
 
     // Shows where the sound is, again and again while it plays

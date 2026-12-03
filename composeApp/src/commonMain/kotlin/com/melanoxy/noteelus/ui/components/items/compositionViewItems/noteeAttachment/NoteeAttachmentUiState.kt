@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -82,9 +83,21 @@ data class NoteeAttachmentUiState(
     val onPlayStream: ((NoteeAttachedFile) -> Unit)? = null,
     // Fetches/looks up cached thumbnail poster path for an ONLINE_ONLY video card
     val onlinePosterPathOf: (suspend (NoteeAttachedFile) -> String?)? = null,
+    // True when "Choisir l'aperçu" is supported for this video (local playable or Drive-streamable)
+    val canChoosePoster: Boolean = false,
+    // Releases any reusable Drive HTTP Range stream opened by the preview frame picker
+    val onClosePosterSession: () -> Unit = {},
     // True when the open note belongs to a LAN Space (Drive-free network transfers)
     val isLanSpace: Boolean = false,
 )
+
+internal val NoteeAttachmentUiState.isOnlineVideo: Boolean
+    get() = kind == NoteeAttachmentKind.OnlineOnly &&
+        files.size == 1 &&
+        FileType.fromExtension(files[0].name.substringAfterLast('.', "")) == FileType.VIDEO
+
+internal val NoteeAttachmentUiState.isVideoCard: Boolean
+    get() = kind == NoteeAttachmentKind.Video || isOnlineVideo
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
 

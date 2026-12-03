@@ -63,6 +63,8 @@ import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isOnlineVideo
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
@@ -513,6 +515,9 @@ class CompositionViewModel(
             getKoin().getOrNull<com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs>()
                 ?.recoverFilesByUuid(containerUuid, storedName)
         },
+        currentSealedContainerUuid = {
+            noteEditorSession.editorStateFlow.value.noteId?.let { vault?.containerOfNote(it)?.uuid }
+        },
     )
 
     // An attachment with what its chip or its player does
@@ -638,6 +643,12 @@ class CompositionViewModel(
                 } else {
                     null
                 },
+                canChoosePoster = when {
+                    item.uiState.kind == NoteeAttachmentKind.Video -> item.uiState.files.all { attachments.playsItself(it.name) }
+                    item.uiState.isOnlineVideo -> !isLanNote && item.uiState.files.all { attachments.canStream(it.name) }
+                    else -> false
+                },
+                onClosePosterSession = attachments::closePosterSession,
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->
                     calls.of1(item.key, "add beside") { file ->
@@ -2937,7 +2948,7 @@ class CompositionViewModel(
     // A picture alone in its block of the pane's own list, or a gallery, or a video
     private fun isPictureBlock(item: CompositionItem?, items: List<CompositionItem>, starts: Map<String, PaneItemSource>): Boolean {
         if (item !is CompositionItem.Attachment) return false
-        if (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video) return false
+        if (item.uiState.kind != NoteeAttachmentKind.Gallery && !item.uiState.isVideoCard) return false
         val source = starts[item.key] ?: return false
         return source.group == "" && items.count { starts[it.key] == source } == 1
     }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import java.util.concurrent.CopyOnWriteArrayList
 
 // Never the system's app, which would open on the screen: it keeps the paths it was asked to open
@@ -117,6 +118,8 @@ class FakeVideoPlayer : VideoPlayer {
 
     override fun playsItself(name: String) = name.substringAfterLast('.').lowercase() !in opensOutside
 
+    override val supportsStreaming: Boolean = true
+
     override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster {
         posters += path to maxWidth
         posterTimes += Triple(path, maxWidth, atMillis)
@@ -130,6 +133,19 @@ class FakeVideoPlayer : VideoPlayer {
         return VideoPoster(bitmap, width, height, 75_000L)
     }
 
+    override suspend fun posterOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        maxWidth: Int,
+        atMillis: Long,
+    ): VideoPoster? {
+        return try {
+            posterOf("stream:$name", maxWidth, atMillis)
+        } finally {
+            runCatching { source.close() }
+        }
+    }
+
     override suspend fun thumbnailsOf(
         path: String,
         timestampsMillis: List<Long>,
@@ -141,6 +157,19 @@ class FakeVideoPlayer : VideoPlayer {
         return timestampsMillis.map { ts ->
             posterAtMillis?.invoke(ts, width, height)
                 ?: if (ts > 0L) solidPicture(width, height, CUSTOM_POSTER) else firstPicture(width, height)
+        }
+    }
+
+    override suspend fun thumbnailsOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        return try {
+            thumbnailsOf("stream:$name", timestampsMillis, maxWidth)
+        } finally {
+            runCatching { source.close() }
         }
     }
 

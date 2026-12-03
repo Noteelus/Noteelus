@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,9 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
@@ -113,7 +119,7 @@ fun NoteeAttachment(
     itemKey: String? = null,
 ) {
     // The controls of its pictures or its video, in the editable pane only
-    val controls = if (uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video) {
+    val controls = if (uiState.kind == NoteeAttachmentKind.Gallery || uiState.isVideoCard) {
         rememberNoteePictureControls(uiState, itemKey)
     } else null
     // A click opens the file at that rank in the large view: in the pane, read-only too, never in an export
@@ -221,12 +227,30 @@ fun NoteeAttachment(
 
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->
                 if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
+                    val shown = if (index == 0) controls else null
                     val minWidth = noteeVideoCardMinWidth()
                     val open = opens?.let { openLarge -> { openLarge(index) } }
-                    Box(Modifier.fillMaxWidth()) {
-                        NoteePictureFrame(look = file.look, minWidth = minWidth) {
-                            NoteeOnlineOnlyVideoCard(file, uiState, onOpenLarge = open)
+                    val isPickingPoster = shown != null && shown.pickingPoster == index
+                    Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
+                        NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
+                            if (isPickingPoster) {
+                                NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
+                            } else {
+                                NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
+                                    NoteeOnlineOnlyVideoCard(
+                                        file = file,
+                                        uiState = uiState,
+                                        onOpenLarge = open,
+                                        onTouchTap = shown?.takeIf { it.isTouch }?.let { c -> { c.toggleTap(index) } },
+                                        onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
+                                    ) {
+                                        NoteePictureMenuButton(shown, file, index)
+                                        NoteePictureGripControl(shown, minWidth = minWidth)
+                                    }
+                                }
+                            }
                         }
+                        if (!isPickingPoster) NoteePicturePill(shown)
                     }
                 } else {
                     NoteeOnlineOnlyAttachment(file, uiState)
@@ -446,6 +470,9 @@ private fun NoteeOnlineOnlyVideoCard(
     file: NoteeAttachedFile,
     uiState: NoteeAttachmentUiState,
     onOpenLarge: (() -> Unit)? = null,
+    onTouchTap: (() -> Unit)? = null,
+    onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
     val playback by uiState.playback.collectAsStateWithLifecycle()
@@ -462,13 +489,24 @@ private fun NoteeOnlineOnlyVideoCard(
     } == true
     val colors = Notee.colors
     var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
+    var decodedPoster by remember(file.playbackKey) { mutableStateOf<VideoPoster?>(null) }
     var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
-    LaunchedEffect(file.name, file.posterPath, file.sizeBytes, loadedVideo == null) {
-        if (posterPath == null && loadedVideo == null) {
-            uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
+    val targetPosterMillis = file.look.posterMillis
+    var seenCustomPoster by remember(file.playbackKey) { mutableStateOf(targetPosterMillis != null) }
+    if (targetPosterMillis != null) seenCustomPoster = true
+    LaunchedEffect(file.name, file.posterPath, targetPosterMillis, posterVersion, file.sizeBytes, loadedVideo == null) {
+        if (loadedVideo == null) {
+            if (posterPath == null || posterVersion > 0) {
+                uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
+            }
+            if (posterVersion > 0 || targetPosterMillis != null || seenCustomPoster) {
+                uiState.posterOf(file, 640)?.let { decodedPoster = it }
+            }
         }
     }
     val videoRatio = loadedVideo?.takeIf { it.width > 0 && it.height > 0 }?.let {
+        (it.width / it.height.toFloat()).coerceIn(0.4f, 3f)
+    } ?: decodedPoster?.takeIf { it.width > 0 && it.height > 0 }?.let {
         (it.width / it.height.toFloat()).coerceIn(0.4f, 3f)
     } ?: ratio
     val playAction: () -> Unit = {
@@ -497,19 +535,31 @@ private fun NoteeOnlineOnlyVideoCard(
                 .fillMaxWidth()
                 .aspectRatio(videoRatio)
                 .background(colors.inverseBar)
-                .then(if (!isBusy) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .then(if (!isBusy && onTouchTap == null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
                 .noteeLongPress(
-                    key = Pair(file.playbackKey, onOpenLarge != null),
+                    key = Triple(file.playbackKey, onOpenLarge != null, onTouchTap != null),
                     onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
-                    onTap = if (!isBusy) { { playAction() } } else null,
+                    onTap = when {
+                        onTouchTap != null -> { _ -> onTouchTap() }
+                        !isBusy -> { _ -> playAction() }
+                        else -> null
+                    },
                     cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
                 )
-                .noteeOpensLargeForAccessibility(onOpenLarge),
+                .noteeOpensLargeForAccessibility(onOpenLarge)
+                .then(if (onPicturePlaced != null) Modifier.onGloballyPositioned(onPicturePlaced) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            posterPath?.let { path ->
-                NoteePicture(
-                    path = path,
+            val decodedBitmap = decodedPoster?.picture
+            when {
+                decodedBitmap != null -> Image(
+                    bitmap = decodedBitmap,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+                posterPath != null -> NoteePicture(
+                    path = requireNotNull(posterPath),
                     look = NoteePictureLook(),
                     fill = true,
                     modifier = Modifier.fillMaxSize(),
@@ -525,11 +575,11 @@ private fun NoteeOnlineOnlyVideoCard(
             if (loadedVideo != null && !isShownLarge) {
                 loadedVideo.Picture(Modifier.fillMaxSize())
             }
-            // Top-right Drive badge when idle or loading so online-only status stays clear at a glance
+            // Top-left Drive badge when idle or loading so it stays clear of the top-right ··· button
             if (!isPlaying) {
                 Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.TopStart)
                         .padding(MediumPadding)
                         .clip(RoundedCornerShape(999.dp))
                         .background(Color.Black.copy(alpha = 0.58f))
@@ -557,7 +607,14 @@ private fun NoteeOnlineOnlyVideoCard(
                     modifier = Modifier
                         .size(BigIconSize)
                         .clip(CircleShape)
-                        .background(colors.cardBg.copy(alpha = 0.88f)),
+                        .background(colors.cardBg.copy(alpha = 0.88f))
+                        .then(
+                            if (!isBusy) {
+                                Modifier
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button, onClick = playAction)
+                            } else Modifier
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
@@ -582,6 +639,7 @@ private fun NoteeOnlineOnlyVideoCard(
                     }
                 }
             }
+            overlay()
         }
 
         if (loadedVideo != null) {
