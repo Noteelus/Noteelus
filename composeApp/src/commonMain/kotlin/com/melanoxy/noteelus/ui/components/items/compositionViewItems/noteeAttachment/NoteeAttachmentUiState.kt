@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPoster
@@ -34,6 +35,16 @@ data class NoteeAttachmentUiState(
     val onToggleMute: () -> Unit = {},
     // A video's first picture, at most so many pixels wide, null when the device gives none
     val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
+    // Cache-busting version bumped whenever a video's persisted poster changes
+    val posterVersion: StateFlow<Int> = noPosterVersion,
+    // Decodes a video frame at atMillis for scrubbing in the preview frame picker
+    val posterAt: suspend (NoteeAttachedFile, Int, Long) -> VideoPoster? = { _, _, _ -> null },
+    // Extracts evenly spaced thumbnails for the preview frame picker filmstrip
+    val thumbnailsOf: suspend (NoteeAttachedFile, List<Long>, Int) -> List<ImageBitmap?> = { _, _, _ -> emptyList() },
+    // Persists a chosen preview frame (or resets to frame 0 when null) to cache & Drive
+    val onCommitPoster: ((NoteeAttachedFile, Long, VideoPoster?) -> Unit)? = null,
+    // Stops active playback (used before entering preview frame picker)
+    val onStopPlayback: () -> Unit = {},
     // Stops what plays and shows the video full window, in the system's player
     val onFullWindow: (NoteeAttachedFile) -> Unit = {},
     // What its menu's Modifier la légende and Supprimer do to one of its files, null when read-only
@@ -85,6 +96,8 @@ data class NoteeGalleryPlace(val bufferId: Long, val spansIn: (note: String) -> 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
 
 private val defaultAudio: StateFlow<NoteeAudioState> = MutableStateFlow(NoteeAudioState())
+
+private val noPosterVersion: StateFlow<Int> = MutableStateFlow(0)
 
 data class NoteeAudioState(
     val volume: Float = 1f,

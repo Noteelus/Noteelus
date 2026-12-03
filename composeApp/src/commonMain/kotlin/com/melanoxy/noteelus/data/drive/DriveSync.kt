@@ -190,7 +190,7 @@ interface DriveSync {
     suspend fun fetchSealedVideoPoster(containerUuid: String, storedName: String): String? = null
 
     // Uploads a newly captured sealed video poster (.nposter) to Google Drive for the given container.
-    suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String) {}
+    suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String, replace: Boolean = false) {}
 
     // Opens a progressive random-access stream backed by Drive HTTP Range requests (decrypted on the fly when sealed).
     suspend fun openVideoStream(

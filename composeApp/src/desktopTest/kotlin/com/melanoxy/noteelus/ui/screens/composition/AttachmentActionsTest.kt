@@ -70,7 +70,7 @@ class AttachmentActionsTest {
                     videos = {
                         object : VideoPlayer {
                             override fun playsItself(name: String): Boolean = true
-                            override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = null
+                            override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
                             override suspend fun load(path: String): Video {
                                 fixture.vault.openSealedFileReader(path)
                                     ?: throw IOException("sealed media cannot be opened")
@@ -138,7 +138,7 @@ class AttachmentActionsTest {
                 videos = {
                     object : VideoPlayer {
                         override fun playsItself(name: String): Boolean = true
-                        override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = null
+                        override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
                         override suspend fun load(loadPath: String): Video {
                             throw IOException("unsupported codec")
                         }

@@ -240,4 +240,44 @@ class NoteePictureTest {
         val spans = noteeEmbedSpansOf(line)!!.map { it.start to it.end }
         assertEquals("![b](b.jpg){ratio=original} ![a](a.jpg){rot=90}", line.withNoteeEdits(noteeGalleryOrderEdits(line, spans, 0, 1)!!))
     }
+
+    // ---- VIDEO PREVIEW FRAME (poster=...) ----
+
+    @Test
+    fun videoPosterReadsSecondsMillisAndClockFormatsAndIgnoresInvalid() {
+        assertEquals(NoteePictureLook(posterMillis = 5_000L), noteeVideoLookOf("{poster=5s}"))
+        assertEquals(NoteePictureLook(posterMillis = 12_500L), noteeVideoLookOf("{poster=12.5s}"))
+        assertEquals(NoteePictureLook(posterMillis = 12_345L), noteeVideoLookOf("{poster=12.345s}"))
+        assertEquals(NoteePictureLook(posterMillis = 12_500L), noteeVideoLookOf("{poster=12500ms}"))
+        assertEquals(NoteePictureLook(posterMillis = 83_000L), noteeVideoLookOf("{poster=1:23}"))
+        assertEquals(NoteePictureLook(posterMillis = 83_500L), noteeVideoLookOf("{poster=1:23.5}"))
+        assertEquals(NoteePictureLook(posterMillis = 3_723_000L), noteeVideoLookOf("{poster=01:02:03}"))
+        assertEquals(NoteePictureLook(posterMillis = 0L), noteeVideoLookOf("{poster=0s}"))
+        assertFalse(noteeVideoLookOf("{poster=5s}").isPlain)
+        assertFalse(noteeVideoLookOf("{poster=0s}").isPlain)
+
+        listOf("poster=-5s", "poster=abc", "poster=1:75", "poster=", "poster").forEach { group ->
+            assertEquals(NoteePictureLook(hasIgnoredKeys = true), noteeVideoLookOf("{$group}"), group)
+        }
+        // A still picture ignores poster= with the warning dot
+        assertEquals(NoteePictureLook(hasIgnoredKeys = true), lookOf("![a](a.jpg){poster=5s}"))
+    }
+
+    @Test
+    fun videoPosterValueFormatsAndWritesCleanly() {
+        assertNull(noteeVideoPosterValue(0L))
+        assertNull(noteeVideoPosterValue(-100L))
+        assertEquals("5s", noteeVideoPosterValue(5_000L))
+        assertEquals("12.5s", noteeVideoPosterValue(12_500L))
+        assertEquals("12.34s", noteeVideoPosterValue(12_340L))
+        assertEquals("12.345s", noteeVideoPosterValue(12_345L))
+
+        val base = "![v](v.mp4){w=50% align=center}"
+        val added = base.withNoteeEdits(listOf(noteePictureKeyEdit(base, 0, NOTEE_VIDEO_POSTER, "12.5s")!!))
+        assertEquals("![v](v.mp4){w=50% align=center poster=12.5s}", added)
+        val removed = added.withNoteeEdits(listOf(noteePictureKeyRemoval(added, 0, NOTEE_VIDEO_POSTER)!!))
+        assertEquals(base, removed)
+        val reset = added.withNoteeEdits(listOf(noteePictureReset(added, 0)!!))
+        assertEquals("![v](v.mp4)", reset)
+    }
 }

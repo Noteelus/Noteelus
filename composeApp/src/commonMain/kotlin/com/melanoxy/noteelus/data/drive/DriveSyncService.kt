@@ -724,10 +724,10 @@ class DriveSyncService(
         return withContext(context) { target.fetchSealedPoster(containerUuid, storedName) }
     }
 
-    override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String) {
+    override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String, replace: Boolean) {
         val target = files ?: return
         if (auth.account.value !is DriveAccount.SignedIn) return
-        withContext(context) { target.uploadSealedPoster(containerUuid, storedName) }
+        withContext(context) { target.uploadSealedPoster(containerUuid, storedName, replace = replace) }
     }
 
     override suspend fun openVideoStream(

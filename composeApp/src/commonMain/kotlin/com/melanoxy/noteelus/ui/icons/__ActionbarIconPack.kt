@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
 import kotlin.collections.List as ____KtList
 
 public object ActionbarIconPack
@@ -43,6 +44,6 @@ public val ActionbarIconPack.Actionbar: ____KtList<ImageVector>
         FileDescription, FileTypeJpg, Files, FilesPlus, Menu2, Focus2, ArrowMoveUp, Selector,
         FileDownload, FolderDown, Settings, FileTypePdf, Trash,
         SelectorInverted, Pencil, FileSymlink, Share, FolderOpen, Cut, Bookmark, FolderSearch,
-        Folder)
+        Folder, VideoFrame)
     return __Actionbar!!
   }

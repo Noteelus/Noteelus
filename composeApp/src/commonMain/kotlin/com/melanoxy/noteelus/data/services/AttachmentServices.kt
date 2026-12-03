@@ -50,9 +50,9 @@ interface VideoPlayer {
     // True when loadStream() supports progressive random-access playback without full local download
     val supportsStreaming: Boolean get() = false
 
-    // The video's first picture, at most maxWidth pixels wide, with its proportions and length.
-    // null when this device cannot read them
-    suspend fun posterOf(path: String, maxWidth: Int): VideoPoster?
+    // A frame of the video at atMillis (0 by default for the first picture), at most maxWidth pixels wide,
+    // with its proportions and length. null when this device cannot read them
+    suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long = 0L): VideoPoster?
 
     // Throws when the file cannot be played
     suspend fun load(path: String): Video
@@ -63,10 +63,25 @@ interface VideoPlayer {
         throw UnsupportedOperationException("Streaming is not supported by this VideoPlayer")
     }
 
-    // Reads the video's first picture, dimensions, and duration from a progressive stream; owns and closes `source`
-    suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int): VideoPoster? {
+    // Reads a video frame at atMillis, dimensions, and duration from a progressive stream; owns and closes `source`
+    suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int, atMillis: Long = 0L): VideoPoster? {
         runCatching { source.close() }
         return null
+    }
+
+    // Extracts preview thumbnails at each timestamp in timestampsMillis from one opened asset
+    suspend fun thumbnailsOf(path: String, timestampsMillis: List<Long>, maxWidth: Int): List<ImageBitmap?> =
+        timestampsMillis.map { posterOf(path, maxWidth, atMillis = it)?.picture }
+
+    // Extracts preview thumbnails from a progressive stream; owns and closes `source`
+    suspend fun thumbnailsOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        runCatching { source.close() }
+        return emptyList()
     }
 }
 
@@ -92,6 +107,6 @@ interface Video : Sound {
 // player
 object OutsideVideoPlayer : VideoPlayer {
     override fun playsItself(name: String) = false
-    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = null
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
     override suspend fun load(path: String): Video = error("Videos play in the system's player here")
 }

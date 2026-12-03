@@ -79,6 +79,7 @@ fun NoteePicture(
     showsControls: (@Composable () -> Boolean)? = null,
     original: Boolean = false,
     placeholderColor: Color? = null,
+    cacheKeySuffix: String? = null,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val shownWidth = constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: 0
@@ -86,13 +87,19 @@ fun NoteePicture(
         val decoded = noteePictureDecodeSize(shownWidth, shownHeight, look.crop, look.rotation)
         val context = LocalPlatformContext.current
         val forPdf = LocalDrawsPdf.current
-        val request = remember(path, decoded, fill, original) {
+        val request = remember(path, decoded, fill, original, cacheKeySuffix) {
             ImageRequest.Builder(context)
                 .data(path)
                 .size(if (original) coil3.size.Size.ORIGINAL else coil3.size.Size(decoded.first?.let(::Dimension) ?: Dimension.Undefined, decoded.second?.let(::Dimension) ?: Dimension.Undefined))
                 .scale(if (fill && !original) Scale.FILL else Scale.FIT)
                 .precision(Precision.INEXACT)
-                .apply { if (forPdf) drawableInPdf() }
+                .apply {
+                    if (cacheKeySuffix != null) {
+                        memoryCacheKey("$path#$cacheKeySuffix")
+                        diskCacheKey("$path#$cacheKeySuffix")
+                    }
+                    if (forPdf) drawableInPdf()
+                }
                 .build()
         }
         val painter = rememberAsyncImagePainter(model = request)
@@ -100,7 +107,7 @@ fun NoteePicture(
         PictureLoad(isLoading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading)
 
         // While the window is resized, the picture decoded at the last size shows until the next one is
-        var last by remember(path) { mutableStateOf<AsyncImagePainter.State.Success?>(null) }
+        var last by remember(path, cacheKeySuffix) { mutableStateOf<AsyncImagePainter.State.Success?>(null) }
         val success = state as? AsyncImagePainter.State.Success ?: last
         SideEffect { (state as? AsyncImagePainter.State.Success)?.let { last = it } }
         val source = success?.result?.image?.let { Size(it.width.toFloat(), it.height.toFloat()) }

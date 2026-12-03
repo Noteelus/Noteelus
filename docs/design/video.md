@@ -7,7 +7,8 @@
 - **By extension**, in any case: mp4, m4v, mov, webm, mkv and avi show a **video player**. The note's text does not change: a video is still `![légende](nom.ext)`, added by the Média button like any file.
 - **The player** is a frame at the video's proportions with its first picture, a play button, the position and the length, and a button to see it full window. One video or sound plays at a time, and it stops when the note is left, as the audio player does.
 - **Size and alignment** follow the pictures' rules (`pane-pictures.md`): `{w=60% align=center}`. No crop and no rotation for a video.
-- **In an export** (JPG, PDF) a video is its first picture with a play mark and its caption.
+- **Preview frame (`poster=`)**: from the video's `···` menu, **Choisir l'aperçu** opens an inline frame picker with a filmstrip scrubber and fine step controls (`-1s`, `◀`, `▶`, `+1s`, arrow keys). Validating writes `{poster=12.5s}` into the embed and updates the cached poster (and Drive sealed poster when synced); frame `0` omits the key.
+- **In an export** (JPG, PDF) a video is its preview frame (first picture by default, or the chosen `poster=` frame) with a play mark and its caption.
 - **A file missing from this device** shows « fichier absent de cet appareil », as a picture does.
 
 ## The round play mark over the picture

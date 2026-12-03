@@ -495,9 +495,9 @@ class CompositionViewModel(
         videos = { videoPlayer },
         say = { text -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(text)) },
         vault = { vault },
-        onSealedPosterSaved = { containerUuid, storedName ->
+        onSealedPosterSaved = { containerUuid, storedName, replace ->
             driveSync?.let { sync ->
-                viewModelScope.launch { sync.uploadSealedVideoPoster(containerUuid, storedName) }
+                viewModelScope.launch { sync.uploadSealedVideoPoster(containerUuid, storedName, replace = replace) }
             }
         },
         openStream = { storedName, sealedContainerUuid ->
@@ -558,6 +558,11 @@ class CompositionViewModel(
                 onVolumeChange = attachments::setVolume,
                 onToggleMute = attachments::toggleMute,
                 posterOf = attachments::posterOf,
+                posterVersion = attachments.posterVersion,
+                posterAt = attachments::posterAt,
+                thumbnailsOf = attachments::thumbnailsOf,
+                onCommitPoster = attachments::commitPoster,
+                onStopPlayback = attachments::stop,
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },
                 // In a gallery the next picture keeps its w and align when the first goes

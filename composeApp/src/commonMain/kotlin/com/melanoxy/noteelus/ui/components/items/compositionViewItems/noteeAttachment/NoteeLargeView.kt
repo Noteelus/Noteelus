@@ -449,10 +449,11 @@ private fun NoteeLargeStage(
     val whole = remember(file.look.rotation) { NoteePictureLook(rotation = file.look.rotation) }
     var pictureRatio by remember(file.path) { mutableStateOf(NoteePictureRatios[file.path]) }
     var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
+    val posterVersion by entry.uiState.posterVersion.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     if (isVideo) {
         val width = with(density) { 1600.dp.roundToPx() }
-        LaunchedEffect(file.path) { poster = entry.uiState.posterOf(file, width) }
+        LaunchedEffect(file.path, file.look.posterMillis, posterVersion) { poster = entry.uiState.posterOf(file, width) }
     }
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
     val own = playback?.takeIf { it.path == file.path }

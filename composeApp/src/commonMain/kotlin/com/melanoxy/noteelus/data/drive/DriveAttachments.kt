@@ -1012,15 +1012,18 @@ internal class DriveAttachments(
         }
     }
 
-    suspend fun uploadSealedPoster(containerUuid: String, storedName: String) {
+    suspend fun uploadSealedPoster(containerUuid: String, storedName: String, replace: Boolean = false) {
         val files = vault?.sealedFiles ?: return
         val fileUuid = uuidPartOf(storedName) ?: return
         val posterPath = files.sealedPosterOf(containerUuid, fileUuid)
         if (!files.exists(posterPath)) return
         val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return
         val existing = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()
-        if (existing != null) return
-        uploadSealedPosterFile(files, containerUuid, fileUuid, folderId)
+        if (!replace && existing != null) return
+        val fresh = uploadSealedPosterFile(files, containerUuid, fileUuid, folderId) ?: return
+        if (replace && existing != null && existing.id != fresh.id) {
+            runCatching { drive.trash(existing.id) }
+        }
     }
 
     suspend fun openVideoStream(
