@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
@@ -14,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
@@ -35,9 +38,11 @@ import kotlin.time.Clock
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.ATTACHMENT_NAME_FIELD_TEST_TAG
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -1140,6 +1145,229 @@ class VideoPaneTest {
             }
         } finally {
             vaultApp.close()
+        }
+    }
+
+    // ---- INLINE NAME EDITING ----
+
+    private val renameFieldMatcher: (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == ATTACHMENT_NAME_FIELD_TEST_TAG
+    }
+
+    private fun TestScene.doubleClickNameAt(x: Float, y: Float) {
+        clickAt(x, y)
+        Thread.sleep(80)
+        clickAt(x, y)
+    }
+
+    @Test
+    fun doubleClickOnVideoBarNameOpensInlineFieldAndEnterSaves(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Old Video](v.mp4){w=50%}")
+        attachmentOf("v.mp4")
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            waitUntil("video name shows") { screen.boundsOf(withText("Old Video")) != null }
+            val nameBounds = checkNotNull(screen.boundsOf(withText("Old Video")))
+
+            screen.doubleClickNameAt(nameBounds.center.x, nameBounds.center.y)
+            waitUntil("inline rename field opens with full selection") {
+                screen.boundsOf(renameFieldMatcher) != null &&
+                    screen.focusedFieldSelection == TextRange(0, "Old Video".length)
+            }
+
+            screen.typeText("New Video")
+            waitUntil("draft updated") { screen.focusedFieldStyledText?.text == "New Video" }
+            screen.pressKey(Key.Enter)
+
+            app.waitForEditorText("![New Video](v.mp4){w=50%}")
+            waitUntil("bar shows renamed video") {
+                screen.boundsOf(renameFieldMatcher) == null &&
+                    screen.boundsOf(withText("New Video")) != null
+            }
+        }
+    }
+
+    @Test
+    fun doubleClickOnOnlinePlayingVideoBarNameRenamesWithoutStoppingPlayback(): Unit = runBlocking {
+        app.close()
+        val videoName = "386874_720p.mp4"
+        val driveSync = object : DriveSync {
+            override val state = MutableStateFlow<DriveSyncState>(DriveSyncState.Synced(Clock.System.now()))
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override val attachments = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+            override val remoteAttachments = MutableStateFlow(mapOf(videoName to DriveAttachmentInfo(videoName, 12_000_000L)))
+            override val tempTransfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+            override val localMediaVersion = MutableStateFlow(0L)
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        val driveApp = EditorTestApp(driveSync = driveSync)
+        try {
+            val folderId = driveApp.folderDao.upsert(FolderEntity(name = "Drive"))
+            val noteId = driveApp.noteDao.insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Online",
+                    content = "![386874_720p]($videoName)",
+                    mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+                )
+            )
+            val folder = driveApp.liveFolders().single { it.id == folderId }
+            val note = driveApp.liveNotes().single { it.id == noteId }
+            driveApp.ui { driveApp.clickNote(folder, note) }
+            driveApp.waitForEditorText("![386874_720p]($videoName)")
+            driveApp.waitUntil("online video rendered") {
+                driveApp.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                    .any { it.uiState.kind == NoteeAttachmentKind.OnlineOnly && it.uiState.files.any { f -> f.name == videoName } }
+            }
+
+            val streamVideo = FakeVideoPlayer.FakeVideo("stream:$videoName", 1280, 720).apply {
+                isPlaying = true
+                positionMillis = 26_000L
+            }
+            val playbackFlow = MutableStateFlow<NoteePlayback?>(
+                NoteePlayback(
+                    path = "stream:$videoName",
+                    isPlaying = true,
+                    positionMillis = 26_000L,
+                    durationMillis = 75_000L,
+                    video = streamVideo,
+                )
+            )
+
+            TestScene {
+                NoteeTheme {
+                    val items by driveApp.compositionViewModel.compositionUiState.compositionItemListStateFlow.collectAsState()
+                    val liveState = items.filterIsInstance<CompositionItem.Attachment>()
+                        .map { it.uiState }
+                        .firstOrNull { state -> state.files.any { it.name == videoName } }
+                        ?.copy(playback = playbackFlow)
+                    if (liveState != null) {
+                        Box(Modifier.width(640.dp)) {
+                            NoteeAttachment(uiState = liveState)
+                        }
+                    }
+                }
+            }.use { screen ->
+                driveApp.settle()
+                driveApp.waitUntil("playing bar shows name") { screen.boundsOf(withText("386874_720p")) != null }
+                val nameBounds = checkNotNull(screen.boundsOf(withText("386874_720p")))
+
+                screen.doubleClickNameAt(nameBounds.center.x, nameBounds.center.y)
+                driveApp.waitUntil("inline rename field opens in playing bar") {
+                    screen.boundsOf(renameFieldMatcher) != null &&
+                        screen.focusedFieldSelection == TextRange(0, "386874_720p".length)
+                }
+
+                screen.typeText("Renamed Stream")
+                driveApp.waitUntil("draft updated") { screen.focusedFieldStyledText?.text == "Renamed Stream" }
+                screen.pressKey(Key.Enter)
+
+                driveApp.waitForEditorText("![Renamed Stream]($videoName)")
+                driveApp.waitUntil("playing bar shows renamed video") {
+                    screen.boundsOf(renameFieldMatcher) == null &&
+                        screen.boundsOf(withText("Renamed Stream")) != null
+                }
+                assertTrue(playbackFlow.value?.isPlaying == true && streamVideo.isPlaying, "playback should stay active after rename")
+            }
+        } finally {
+            driveApp.close()
+        }
+    }
+
+    @Test
+    fun doubleClickNameEscapeCancelsAndBlankKeepsPreviousName(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Old Video](v.mp4)")
+        attachmentOf("v.mp4")
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            waitUntil("video name shows") { screen.boundsOf(withText("Old Video")) != null }
+            val nameBounds = checkNotNull(screen.boundsOf(withText("Old Video")))
+
+            screen.doubleClickNameAt(nameBounds.center.x, nameBounds.center.y)
+            waitUntil("inline rename field opens") { screen.boundsOf(renameFieldMatcher) != null }
+            screen.typeText("Discarded")
+            waitUntil("draft updated") { screen.focusedFieldStyledText?.text == "Discarded" }
+            screen.pressKey(Key.Escape)
+            waitUntil("inline rename field closes on Escape") { screen.boundsOf(renameFieldMatcher) == null }
+            app.settle()
+            assertEquals("![Old Video](v.mp4)", app.editorText)
+
+            val boundsAfterEsc = checkNotNull(screen.boundsOf(withText("Old Video")))
+            screen.doubleClickNameAt(boundsAfterEsc.center.x, boundsAfterEsc.center.y)
+            waitUntil("inline rename field re-opens") {
+                screen.boundsOf(renameFieldMatcher) != null &&
+                    screen.focusedFieldSelection == TextRange(0, "Old Video".length)
+            }
+            screen.typeText("   ")
+            waitUntil("blank draft typed") { screen.focusedFieldStyledText?.text == "   " }
+            screen.pressKey(Key.Enter)
+            waitUntil("inline rename field closes on blank Enter") { screen.boundsOf(renameFieldMatcher) == null }
+            app.settle()
+            assertEquals("![Old Video](v.mp4)", app.editorText)
+            assertNotNull(screen.boundsOf(withText("Old Video")))
+        }
+    }
+
+    @Test
+    fun doubleClickOnAudioPlayerNameRenamesEmbed(): Unit = runBlocking {
+        onTheDevice("a.m4a")
+        openNote("![Old Audio](a.m4a)")
+        attachmentOf("a.m4a")
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            waitUntil("audio name shows") { screen.boundsOf(withText("Old Audio")) != null }
+            val nameBounds = checkNotNull(screen.boundsOf(withText("Old Audio")))
+
+            screen.doubleClickNameAt(nameBounds.center.x, nameBounds.center.y)
+            waitUntil("inline rename field opens") {
+                screen.boundsOf(renameFieldMatcher) != null &&
+                    screen.focusedFieldSelection == TextRange(0, "Old Audio".length)
+            }
+            screen.typeText("New Audio")
+            waitUntil("draft updated") { screen.focusedFieldStyledText?.text == "New Audio" }
+            screen.pressKey(Key.Enter)
+
+            app.waitForEditorText("![New Audio](a.m4a)")
+            waitUntil("audio bar shows renamed caption") {
+                screen.boundsOf(renameFieldMatcher) == null &&
+                    screen.boundsOf(withText("New Audio")) != null
+            }
+        }
+    }
+
+    @Test
+    fun doubleClickOnReadOnlyAttachmentNameDoesNotOpenField(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Locked Video](v.mp4)")
+        val readOnlyState = attachmentOf("v.mp4").copy(onRenameCaption = null)
+
+        TestScene {
+            NoteeTheme {
+                Box(Modifier.width(640.dp)) {
+                    NoteeAttachment(uiState = readOnlyState)
+                }
+            }
+        }.use { screen ->
+            app.settle()
+            waitUntil("read-only video name shows") { screen.boundsOf(withText("Locked Video")) != null }
+            val nameBounds = checkNotNull(screen.boundsOf(withText("Locked Video")))
+
+            screen.doubleClickNameAt(nameBounds.center.x, nameBounds.center.y)
+            app.settle()
+            assertEquals(null, screen.boundsOf(renameFieldMatcher), "read-only attachment must not open inline rename field")
         }
     }
 

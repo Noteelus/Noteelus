@@ -8,8 +8,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,14 +44,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.services.VideoPoster
@@ -385,12 +407,11 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                text = file.alt.ifEmpty { file.name },
-                color = Notee.colors.text,
-                style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+            NoteeAttachmentEditableName(
+                file = file,
+                onRename = uiState.onRenameCaption,
+                modifier = Modifier.fillMaxWidth(),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
@@ -679,13 +700,11 @@ private fun NoteeOnlineOnlyVideoCard(
                         tint = colors.icon,
                     )
                 }
-                Text(
+                NoteeAttachmentEditableName(
+                    file = file,
+                    onRename = uiState.onRenameCaption,
                     modifier = Modifier.weight(1f),
-                    text = file.alt.ifEmpty { file.name },
-                    color = colors.text,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
                 )
                 if (cardWidth >= 340.dp) {
                     NoteeTooltip(labelResourceId = muteLabelRes) {
@@ -797,12 +816,11 @@ private fun NoteeOnlineOnlyVideoCard(
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = file.alt.ifEmpty { file.name },
-                        color = colors.text,
-                        style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                    NoteeAttachmentEditableName(
+                        file = file,
+                        onRename = uiState.onRenameCaption,
+                        modifier = Modifier.fillMaxWidth(),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = subtitle,
@@ -881,11 +899,11 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
                 )
             }
         }
-        Text(
+        NoteeAttachmentEditableName(
+            file = file,
+            onRename = uiState.onRenameCaption,
             modifier = Modifier.weight(1f),
-            text = file.alt.ifEmpty { file.name },
-            color = Notee.colors.text,
-            style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+            maxLines = Int.MAX_VALUE,
         )
         if (own != null && !isLoading) {
             Text(
@@ -895,6 +913,132 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
             )
         }
+    }
+}
+
+internal const val ATTACHMENT_NAME_FIELD_TEST_TAG = "attachment_name_rename_field"
+
+/**
+ * Displays an attachment's caption (or stored filename when empty) and lets the user double-click
+ * to edit the embed alt text inline when [onRename] is provided outside exports.
+ */
+@Composable
+internal fun NoteeAttachmentEditableName(
+    file: NoteeAttachedFile,
+    onRename: ((NoteeAttachedFile, String) -> Unit)?,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    style: TextStyle = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+) {
+    val colors = Notee.colors
+    val displayName = file.alt.ifEmpty { file.name }
+    val canRename = onRename != null && LocalPictureLoads.current == null
+    val sessionKey = file.playbackKey
+    var isEditing by remember(sessionKey) { mutableStateOf(false) }
+    var draft by remember(sessionKey) { mutableStateOf(TextFieldValue(displayName)) }
+    val currentFile by rememberUpdatedState(file)
+    val currentOnRename by rememberUpdatedState(onRename)
+    val currentDisplayName by rememberUpdatedState(displayName)
+
+    LaunchedEffect(canRename) {
+        if (!canRename) isEditing = false
+    }
+
+    if (isEditing && canRename) {
+        val focusRequester = remember(sessionKey) { FocusRequester() }
+        var hadFocus by remember(sessionKey) { mutableStateOf(false) }
+        var finished by remember(sessionKey) { mutableStateOf(false) }
+        LaunchedEffect(sessionKey) {
+            runCatching { focusRequester.requestFocus() }
+            withFrameNanos {}
+            if (!hadFocus) runCatching { focusRequester.requestFocus() }
+        }
+        fun commit() {
+            if (finished) return
+            finished = true
+            isEditing = false
+            val trimmed = draft.text.replace('\r', ' ').replace('\n', ' ').trim()
+            if (trimmed.isNotEmpty() && trimmed != currentDisplayName) {
+                currentOnRename?.invoke(currentFile, trimmed)
+            }
+        }
+        fun cancel() {
+            if (finished) return
+            finished = true
+            isEditing = false
+        }
+        BasicTextField(
+            value = draft,
+            onValueChange = { next ->
+                val sanitized = next.text.replace('\r', ' ').replace('\n', ' ')
+                draft = if (sanitized == next.text) {
+                    next
+                } else {
+                    next.copy(
+                        text = sanitized,
+                        selection = TextRange(
+                            next.selection.start.coerceIn(0, sanitized.length),
+                            next.selection.end.coerceIn(0, sanitized.length),
+                        ),
+                    )
+                }
+            },
+            singleLine = true,
+            textStyle = style.copy(color = colors.text),
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            modifier = modifier
+                .background(colors.cardBg, RoundedCornerShape(4.dp))
+                .border(1.dp, colors.accent.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .focusRequester(focusRequester)
+                .semantics { testTag = ATTACHMENT_NAME_FIELD_TEST_TAG }
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        hadFocus = true
+                    } else if (hadFocus && !finished) {
+                        commit()
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.Enter, Key.NumPadEnter -> {
+                            commit()
+                            true
+                        }
+                        Key.Escape -> {
+                            cancel()
+                            true
+                        }
+                        else -> false
+                    }
+                },
+        )
+    } else {
+        Text(
+            modifier = modifier.then(
+                if (canRename) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                        onDoubleClick = {
+                            draft = TextFieldValue(currentDisplayName, TextRange(0, currentDisplayName.length))
+                            isEditing = true
+                        },
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+            text = displayName,
+            color = colors.text,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            style = style,
+        )
     }
 }
 

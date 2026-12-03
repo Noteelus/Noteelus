@@ -50,6 +50,8 @@ data class NoteeAttachmentUiState(
     val onFullWindow: (NoteeAttachedFile) -> Unit = {},
     // What its menu's Modifier la légende and Supprimer do to one of its files, null when read-only
     val onEditCaption: ((NoteeAttachedFile) -> Unit)? = null,
+    // Inline rename of the attachment's displayed name (its embed alt text). Null when read-only
+    val onRenameCaption: ((NoteeAttachedFile, String) -> Unit)? = null,
     val onDelete: ((NoteeAttachedFile) -> Unit)? = null,
     // What the controls of a picture or a video write into its {…}: key=value, or the key taken out
     // when value is null; and the whole {…} taken out. True when written. Null when read-only
