@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.104] - 2026-12-03
+
+Proactive background Google Drive sync, cancellable exit Drive sync dialog, and inline attachment renaming on double-click.
+
+### New & Improved
+- **Proactive background Google Drive sync**: Syncs Drive automatically in the background shortly after edits, when switching notes, when locking an encrypted container, and when hiding, minimizing, or backgrounding Noteelus on Desktop.
+- **Cancel exit Drive sync to stay in Noteelus**: Added a Cancel button to the closing Google Drive sync dialog so you can cancel quitting and return to Noteelus instead of waiting or forcing quit.
+- **Inline attachment renaming on double-click**: Double-clicking an attachment's filename now lets you rename it directly inline on the card.
+
 ## [1.0.101] - 2026-12-03
 
 Video long-press Play-button ring, looping & Drive online video Large View playback, stop media on app exit/background, and inline video preview frame picker.
