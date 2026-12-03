@@ -901,6 +901,15 @@
     <string name="recover_files_partial">%1$d récupéré(s), %2$d encore illisible(s)</string>
     <string name="recover_files_wrong_credentials">Ce mot de passe ou cette clé de secours n'a ouvert aucun ancien fichier clé.</string>
     <string name="recover_files_nothing_recovered">Aucun fichier illisible n'a pu être ouvert avec les clés fournies.</string>
+    <string name="recover_files_stage_local">Vérification des fichiers locaux…</string>
+    <string name="recover_files_stage_local_count">Vérification des fichiers locaux (%1$d / %2$d)…</string>
+    <string name="recover_files_stage_drive">Vérification des fichiers sur Drive…</string>
+    <string name="recover_files_stage_drive_count">Vérification des fichiers sur Drive (%1$d / %2$d)…</string>
+    <string name="recover_files_stage_keys">Recherche d'anciens fichiers clés sur Drive…</string>
+    <string name="recover_files_stage_downloading">Téléchargement des fichiers depuis Drive…</string>
+    <string name="recover_files_stage_downloading_count">Téléchargement des fichiers depuis Drive (%1$d / %2$d)…</string>
+    <string name="recover_files_stage_recovering">Déchiffrement et rechiffrement des fichiers…</string>
+    <string name="recover_files_stage_recovering_count">Déchiffrement et rechiffrement des fichiers (%1$d / %2$d)…</string>
     <string name="container_system_reason_mac">ouvrir le conteneur chiffré « %1$s »</string>
     <string name="container_system_reason_mac_confirm">confirmer votre identité pour le conteneur chiffré « %1$s »</string>
     <string name="container_system_reason_other">Déverrouiller « %1$s »</string>

@@ -1061,27 +1061,36 @@ internal class DriveAttachments(
         return DriveRangeSource(drive, remote.id, size)
     }
 
-    suspend fun downloadUnreadableForRecovery(containerUuid: String, storedNames: Set<String>): Int {
+    suspend fun downloadUnreadableForRecovery(
+        containerUuid: String,
+        storedNames: Set<String>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Int {
         val vault = vault ?: return 0
         val files = vault.sealedFiles ?: return 0
         val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return 0
+        val missing = storedNames.mapNotNull { uuidPartOf(it) }.distinct().filter { fileUuid ->
+            !files.exists(files.sealedFileOf(containerUuid, fileUuid))
+        }
+        if (missing.isEmpty()) return 0
+        onProgress(0, missing.size)
         var downloaded = 0
-        for (storedName in storedNames) {
-            val fileUuid = uuidPartOf(storedName) ?: continue
-            val localFile = files.sealedFileOf(containerUuid, fileUuid)
-            if (files.exists(localFile)) continue
+        missing.forEachIndexed { index, fileUuid ->
             val newestCopy = runCatching { drive.listSealedFileCopies(folderId, fileUuid) }
                 .getOrDefault(emptyList())
                 .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
-                ?: continue
-            if (downloadSealed(files, containerUuid, fileUuid, newestCopy)) {
+            if (newestCopy != null && downloadSealed(files, containerUuid, fileUuid, newestCopy)) {
                 downloaded++
             }
+            onProgress(index + 1, missing.size)
         }
         return downloaded
     }
 
-    suspend fun probeRemoteDamagedSealedFiles(containerUuid: String): Set<String> {
+    suspend fun probeRemoteDamagedSealedFiles(
+        containerUuid: String,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Set<String> {
         val vault = vault ?: return emptySet()
         val files = vault.sealedFiles ?: return emptySet()
         val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return emptySet()
@@ -1090,9 +1099,11 @@ internal class DriveAttachments(
         val remoteFiles = runCatching { drive.listSealedFiles() }.getOrDefault(emptyList())
             .filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
             .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+        val toProbe = remoteFiles.entries.filter { (fileUuid, _) -> fileUuid !in localUuids }
+        if (toProbe.isEmpty()) return emptySet()
+        onProgress(0, toProbe.size)
         val damagedRemote = linkedSetOf<String>()
-        for ((fileUuid, copies) in remoteFiles) {
-            if (fileUuid in localUuids) continue
+        toProbe.forEachIndexed { index, (fileUuid, copies) ->
             val storedName = "$fileUuid.nfile"
             val ordered = copies.sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
             var anyValid = false
@@ -1111,6 +1122,7 @@ internal class DriveAttachments(
             if (!anyValid && ordered.any { it.size != null }) {
                 damagedRemote += storedName
             }
+            onProgress(index + 1, toProbe.size)
         }
         return damagedRemote
     }
