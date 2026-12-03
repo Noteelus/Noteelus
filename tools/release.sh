@@ -4,18 +4,21 @@
 # The Mac apps are signed with this Mac's own identity (tools/signing/sign-mac.sh), not Apple's;
 # nothing else is signed.
 #
-#   tools/release.sh                      all four (android, mac-intel, mac-apple-silicon, windows)
-#   tools/release.sh mac                  both Mac .pkgs (mac-intel then mac-apple-silicon), or just
+#   tools/release.sh                      all four (android, mac-apple-silicon, mac-intel, windows)
+#   tools/release.sh mac                  both Mac .pkgs (mac-apple-silicon then mac-intel), or just
 #                                         the targeted .pkg when NOTEELUS_JDK is explicitly set
 #   tools/release.sh mac-apple-silicon    only the Apple silicon .pkg (alias: mac-arm64)
-#   tools/release.sh mac-intel            only the Intel .pkg (alias: mac-x64; needs Rosetta)
+#   tools/release.sh mac-intel            only the Intel .pkg (alias: mac-x64; cross-packaged from
+#                                         native arm64 Gradle/ProGuard outputs on Apple silicon,
+#                                         requiring Rosetta 2 for jpackage & --self-test)
 #   tools/release.sh android              only the .apk (shrunk, signed with the debug key)
 #   tools/release.sh windows              only the Windows installer
 #
 # The .apk is built first, whatever is asked for: the desktop apps carry it to hand to a phone
 # (composeApp's phoneApkResource), so a desktop installer made before it would say it has none.
-# When building multiple targets, mac-intel runs before mac-apple-silicon and windows so the Gradle
-# build folder ends up with native Apple silicon artifacts rather than macIntelSqliteNative.
+# When building multiple targets on Apple silicon, mac-apple-silicon runs first on the native arm64
+# JDK so mac-intel and windows reuse the exact same compiled & ProGuard-shrunk jars without running
+# Gradle/Kotlin/KSP/ProGuard under Rosetta 2.
 #
 # Always bump the app version before each new build so installers and installed copies cannot be
 # confused: packageVersion in composeApp/build.gradle.kts, versionCode/versionName in
@@ -50,31 +53,14 @@ elif ! ./gradlew :androidApp:assembleRelease; then
     echo "The Android app did not build: this desktop app carries no .apk, its guide « Installer sur mon téléphone » says so"
 fi
 
-build_mac_pkg() {
-    local target_jdk="$1"
-    local expected_arch="$2"
-    local suffix="$3"
-
-    # The shrunk app checks itself first: one whose self-test fails is not packaged
-    NOTEELUS_JDK="$target_jdk" tools/self-test.sh
-    JAVA_HOME="$target_jdk" ./gradlew -Dorg.gradle.java.home="$target_jdk" :composeApp:packageReleasePkg
-    # Gradle's .pkg holds an app it signed ad hoc. The same installer is put together again
-    # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
-    # own scripts, pictures and settings: jpackage would sign ad hoc again
-    local app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
-    cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
-    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
-        || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
-    tools/signing/sign-mac.sh "$app"
-
-    file -b "$app/Contents/MacOS/Noteelus" | grep -q "$expected_arch" || {
-        echo "Expected $expected_arch launcher in $app"; exit 1; }
-    file -b "$app/Contents/runtime/Contents/Home/lib/libjli.dylib" | grep -q "$expected_arch" || {
-        echo "Expected $expected_arch Java runtime in $app"; exit 1; }
+repackage_mac_pkg() {
+    local app="$1"
+    local raw_pkg="$2"
+    local out_pkg="$3"
 
     local work
     work=$(mktemp -d)
-    pkgutil --expand-full "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "$work/gradle"
+    pkgutil --expand-full "$raw_pkg" "$work/gradle"
     mkdir "$work/root" "$work/parts"
     ditto "$app" "$work/root/Noteelus.app"
     pkgbuild --analyze --root "$work/root" "$work/component.plist" >/dev/null
@@ -99,8 +85,145 @@ POSTINSTALL
     cp tools/installer/mac-installer-background.png "$work/gradle/Resources/Noteelus-background.png"
     cp tools/installer/mac-installer-background.png "$work/gradle/Resources/Noteelus-background-darkAqua.png"
     productbuild --distribution "$work/gradle/Distribution" --resources "$work/gradle/Resources" \
-        --package-path "$work/parts" "dist/Noteelus-$version-$suffix.pkg" >/dev/null
-    rm -rf "$work" "$app"
+        --package-path "$work/parts" "$out_pkg" >/dev/null
+    rm -rf "$work"
+}
+
+build_mac_pkg() {
+    local target_jdk="$1"
+    local expected_arch="$2"
+    local suffix="$3"
+
+    # The shrunk app checks itself first: one whose self-test fails is not packaged
+    NOTEELUS_JDK="$target_jdk" tools/self-test.sh
+    JAVA_HOME="$target_jdk" ./gradlew -Dorg.gradle.java.home="$target_jdk" :composeApp:packageReleasePkg
+    # Gradle's .pkg holds an app it signed ad hoc. The same installer is put together again
+    # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
+    # own scripts, pictures and settings: jpackage would sign ad hoc again
+    local app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
+    cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
+    tools/signing/sign-mac.sh "$app"
+
+    file -b "$app/Contents/MacOS/Noteelus" | grep -q "$expected_arch" || {
+        echo "Expected $expected_arch launcher in $app"; exit 1; }
+    file -b "$app/Contents/runtime/Contents/Home/lib/libjli.dylib" | grep -q "$expected_arch" || {
+        echo "Expected $expected_arch Java runtime in $app"; exit 1; }
+
+    repackage_mac_pkg "$app" "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-$suffix.pkg"
+    rm -rf "$app"
+}
+
+build_mac_intel_pkg_cross() {
+    local host_jdk="$1"
+    local intel_jdk="$2"
+
+    # Keep worktree builds aligned with tools/self-test.sh: local.properties holds Drive secrets.
+    if [ ! -f local.properties ]; then
+        local common_git_dir main_root
+        common_git_dir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+        if [ -n "$common_git_dir" ]; then
+            main_root="$(cd "$common_git_dir/.." 2>/dev/null && pwd || true)"
+            if [ -n "$main_root" ] && [ -f "$main_root/local.properties" ]; then
+                cp "$main_root/local.properties" local.properties
+            fi
+        fi
+    fi
+
+    # Compile, KSP, and ProGuard run natively on Apple silicon; only x86_64 Skiko/JavaFX/SQLite are swapped in.
+    JAVA_HOME="$host_jdk" ./gradlew -Dorg.gradle.java.home="$host_jdk" :composeApp:macIntelAppJars :composeApp:macIntelSkikoNatives
+
+    local work
+    work=$(mktemp -d)
+    (
+        trap 'rm -rf "$work"' EXIT
+
+        local modules jlink_bin host_ver intel_ver host_impl intel_impl
+        modules=$(grep -v '^#' tools/installer/runtime-modules.txt | grep -v '^$' | paste -sd, -)
+        host_ver=$(grep '^JAVA_VERSION=' "$host_jdk/release" 2>/dev/null || true)
+        intel_ver=$(grep '^JAVA_VERSION=' "$intel_jdk/release" 2>/dev/null || true)
+        host_impl=$(grep '^IMPLEMENTOR_VERSION=' "$host_jdk/release" 2>/dev/null || true)
+        intel_impl=$(grep '^IMPLEMENTOR_VERSION=' "$intel_jdk/release" 2>/dev/null || true)
+        if [ -n "$host_ver" ] && [ "$host_ver" = "$intel_ver" ] && [ "$host_impl" = "$intel_impl" ]; then
+            jlink_bin="$host_jdk/bin/jlink"
+        else
+            jlink_bin="$intel_jdk/bin/jlink"
+        fi
+        "$jlink_bin" --module-path "$intel_jdk/jmods" --add-modules "$modules" \
+            --strip-debug --no-man-pages --no-header-files --strip-native-commands \
+            --output "$work/runtime"
+
+        mkdir -p "$work/input"
+        cp composeApp/build/mac-intel/jars/*.jar "$work/input/"
+        local main_jar
+        main_jar=$(basename "$work"/input/composeApp-desktop*.jar)
+
+        mkdir -p "$work/app-out"
+        "$intel_jdk/bin/jpackage" --type app-image \
+            --name Noteelus \
+            --app-version "$version" \
+            --mac-package-identifier com.melanoxy.noteelus \
+            --icon composeApp/icons/noteelus.icns \
+            --runtime-image "$work/runtime" \
+            --input "$work/input" \
+            --main-jar "$main_jar" \
+            --main-class com.melanoxy.noteelus.MainKt \
+            --dest "$work/app-out" \
+            --java-options '-Dcompose.application.resources.dir=$APPDIR/resources' \
+            --java-options '-Dcompose.application.configure.swing.globals=true' \
+            --java-options '-XX:+ExplicitGCInvokesConcurrent' \
+            --java-options '-Dskiko.library.path=$APPDIR' \
+            --java-options '-Xdock:name=Noteelus'
+
+        local app="$work/app-out/Noteelus.app"
+        cp composeApp/build/mac-intel/natives/* "$app/Contents/app/"
+        mkdir -p "$app/Contents/app/resources"
+        cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
+        /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
+
+        cat > "$work/entitlements.plist" <<'ENTITLEMENTS'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>
+ENTITLEMENTS
+        codesign --force --deep --options runtime --entitlements "$work/entitlements.plist" --sign - "$app" 2>/dev/null
+        tools/signing/sign-mac.sh "$app"
+
+        file -b "$app/Contents/MacOS/Noteelus" | grep -q x86_64 || {
+            echo "Expected x86_64 launcher in $app"; exit 1; }
+        file -b "$app/Contents/runtime/Contents/Home/lib/libjli.dylib" | grep -q x86_64 || {
+            echo "Expected x86_64 Java runtime in $app"; exit 1; }
+        file -b "$app/Contents/app/libskiko-macos-x64.dylib" | grep -q x86_64 || {
+            echo "Expected x86_64 Skiko native in $app"; exit 1; }
+
+        local report="${TMPDIR:-/tmp}/noteelus-self-test-x64.txt"
+        rm -f "$report"
+        local status=0
+        "$app/Contents/MacOS/Noteelus" --self-test "$report" || status=$?
+        [ -f "$report" ] || echo "The app wrote no report (exit code $status)"
+        [ "$status" -eq 0 ] || exit "$status"
+
+        mkdir -p "$work/raw-pkg"
+        "$intel_jdk/bin/jpackage" --type pkg \
+            --app-image "$app" \
+            --name Noteelus \
+            --app-version "$version" \
+            --mac-package-identifier com.melanoxy.noteelus \
+            --dest "$work/raw-pkg"
+
+        repackage_mac_pkg "$app" "$work/raw-pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-mac-intel.pkg"
+    )
 }
 
 if [ "$what" = mac ] && [ -n "${NOTEELUS_JDK:-}" ]; then
@@ -111,14 +234,18 @@ if [ "$what" = mac ] && [ -n "${NOTEELUS_JDK:-}" ]; then
         build_mac_pkg "$jdk" arm64 mac-apple-silicon
     fi
 else
-    if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-intel ] || [ "$what" = mac-x64 ]; then
-        ensure_intel_jdk
-        build_mac_pkg "$intel_jdk" x86_64 mac-intel
-    fi
-
     if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-apple-silicon ] || [ "$what" = mac-arm64 ]; then
         [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
         build_mac_pkg "$jdk" arm64 mac-apple-silicon
+    fi
+
+    if [ "$what" = all ] || [ "$what" = mac ] || [ "$what" = mac-intel ] || [ "$what" = mac-x64 ]; then
+        ensure_intel_jdk
+        if [ -n "$jdk" ] && file -b "$jdk/bin/java" | grep -q arm64; then
+            build_mac_intel_pkg_cross "$jdk" "$intel_jdk"
+        else
+            build_mac_pkg "$intel_jdk" x86_64 mac-intel
+        fi
     fi
 fi
 
