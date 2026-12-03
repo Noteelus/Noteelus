@@ -115,6 +115,7 @@ fun App(
     onBackAtTheRoot: (() -> Unit)? = null,
     // Non-null while the desktop window waits on a Drive sync before closing: the action closes now
     onQuitWithoutWaitingForDrive: (() -> Unit)? = null,
+    onCancelExit: (() -> Unit)? = null,
     exitSyncProgress: DriveSyncProgress? = null,
     exitSyncRemainingSeconds: Int? = null,
 ) {
@@ -484,6 +485,7 @@ fun App(
             if (onQuitWithoutWaitingForDrive != null) {
                 DriveExitSyncDialog(
                     onQuitNow = onQuitWithoutWaitingForDrive,
+                    onCancelClose = onCancelExit,
                     progress = exitSyncProgress,
                     remainingSeconds = exitSyncRemainingSeconds,
                 )

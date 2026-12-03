@@ -67,20 +67,21 @@ class SaveOnExit(
     private val exitSyncStatusFlow = MutableStateFlow<ExitSyncStatus?>(null)
     val exitSyncStatus: StateFlow<ExitSyncStatus?> = exitSyncStatusFlow.asStateFlow()
 
+    private val stateLock = Any()
     @Volatile
     private var finished = false
     @Volatile
     private var closingWindow = false
-    @Volatile
+    private var closeAttempt = 0
     private var activeFlushJob: Job? = null
-    @Volatile
     private var exitStatusJob: Job? = null
+    private var exitWaitJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val localSaved = lazy {
+    private fun saveLocalNow(): Boolean {
         val noteSaved = noteEditorSession()?.let { saveOpenNote(it) } != false
         saveLayout()
-        noteSaved
+        return noteSaved
     }
 
     private val emptied = lazy {
@@ -89,9 +90,11 @@ class SaveOnExit(
     }
 
     private val saved = lazy {
-        val noteSaved = localSaved.value
-        if (noteSaved && !finished) driveSync()?.let { syncDriveNow(it) }
-        finish()
+        if (!finished) {
+            val noteSaved = saveLocalNow()
+            if (noteSaved && !finished) driveSync()?.let { syncDriveNow(it) }
+            finish()
+        }
     }
 
     val shutdownHook = Thread { save() }
@@ -100,14 +103,16 @@ class SaveOnExit(
     // (or has nothing to send), exits at once; otherwise shows the dialog while Drive finishes in
     // the background
     fun closeWindow(exitApplication: () -> Unit) {
-        if (closingWindow) return
-        closingWindow = true
+        val attempt = synchronized(stateLock) {
+            if (closingWindow || finished) return
+            closingWindow = true
+            ++closeAttempt
+        }
         runCatching { stopPlayback() }
-        val noteSaved = localSaved.value
+        val noteSaved = saveLocalNow()
         val sync = if (noteSaved && !finished) driveSync() else null
         if (sync == null) {
-            finish()
-            exitApplication()
+            if (tryMarkFinished(attempt)) exitApplication()
             return
         }
         val flushJob = scope.async {
@@ -120,7 +125,7 @@ class SaveOnExit(
                 }
             }
         }
-        activeFlushJob = flushJob
+        synchronized(stateLock) { activeFlushJob = flushJob }
         val finishedFast = runBlocking {
             withTimeoutOrNull(dialogDelayMillis) {
                 flushJob.await()
@@ -128,8 +133,7 @@ class SaveOnExit(
             } != null
         }
         if (finishedFast) {
-            finish()
-            exitApplication()
+            if (tryMarkFinished(attempt)) exitApplication()
         } else {
             val deadlineMillis = System.currentTimeMillis() + windowCloseSyncTimeoutMillis
             fun currentStatus(): ExitSyncStatus {
@@ -138,44 +142,118 @@ class SaveOnExit(
                     .coerceAtLeast(0)
                 return ExitSyncStatus(remainingSeconds = remaining, progress = sync.syncProgress.value)
             }
-            exitSyncStatusFlow.value = currentStatus()
+            val statusToShow = synchronized(stateLock) {
+                if (!closingWindow || finished || closeAttempt != attempt) return
+                currentStatus()
+            }
+            exitSyncStatusFlow.value = statusToShow
             waitingForDrive.value = true
-            exitStatusJob = scope.launch {
-                while (!finished) {
+            val statusJob = scope.launch {
+                while (synchronized(stateLock) { closingWindow && closeAttempt == attempt && !finished }) {
                     exitSyncStatusFlow.value = currentStatus()
                     delay(250L)
                 }
             }
-            scope.launch {
+            val waitJob = scope.launch {
                 try {
                     flushJob.await()
                 } catch (_: CancellationException) {
+                    return@launch
                 }
-                if (!finished) {
-                    finish()
-                    exitApplication()
+                if (tryMarkFinished(attempt)) exitApplication()
+            }
+            val keep = synchronized(stateLock) {
+                if (closingWindow && closeAttempt == attempt && !finished) {
+                    exitStatusJob = statusJob
+                    exitWaitJob = waitJob
+                    true
+                } else {
+                    false
                 }
+            }
+            if (!keep) {
+                statusJob.cancel()
+                waitJob.cancel()
             }
         }
     }
 
+    // « Annuler »: aborts closing so the user can keep working while any in-flight Drive flush finishes quietly
+    fun cancelClose() {
+        val jobs = synchronized(stateLock) {
+            if (finished || !closingWindow) return
+            closingWindow = false
+            closeAttempt++
+            val status = exitStatusJob
+            val wait = exitWaitJob
+            exitStatusJob = null
+            exitWaitJob = null
+            activeFlushJob = null
+            status to wait
+        }
+        clearWaitOverlay(jobs.first, jobs.second)
+    }
+
     // « Quitter sans attendre »: the open note is saved on this device already, the app exits now
     fun quitWithoutWaiting(exitApplication: () -> Unit) {
-        if (finished) return
-        activeFlushJob?.cancel()
+        val jobs = synchronized(stateLock) {
+            if (finished) return
+            finished = true
+            closingWindow = false
+            val flush = activeFlushJob
+            val status = exitStatusJob
+            val wait = exitWaitJob
+            activeFlushJob = null
+            exitStatusJob = null
+            exitWaitJob = null
+            Triple(flush, status, wait)
+        }
+        jobs.first?.cancel()
         runCatching { stopPlayback() }
-        finish()
+        clearWaitOverlay(jobs.second, jobs.third)
+        emptied.value
         exitApplication()
     }
 
-    private fun finish() {
-        finished = true
+    private fun tryMarkFinished(attempt: Int): Boolean {
+        val jobs = synchronized(stateLock) {
+            if (finished || !closingWindow || closeAttempt != attempt) return false
+            finished = true
+            closingWindow = false
+            val status = exitStatusJob
+            val wait = exitWaitJob
+            activeFlushJob = null
+            exitStatusJob = null
+            exitWaitJob = null
+            status to wait
+        }
         runCatching { stopPlayback() }
-        exitStatusJob?.cancel()
-        exitStatusJob = null
+        clearWaitOverlay(jobs.first, jobs.second)
+        emptied.value
+        return true
+    }
+
+    private fun finish() {
+        val jobs = synchronized(stateLock) {
+            finished = true
+            closingWindow = false
+            val status = exitStatusJob
+            val wait = exitWaitJob
+            activeFlushJob = null
+            exitStatusJob = null
+            exitWaitJob = null
+            status to wait
+        }
+        runCatching { stopPlayback() }
+        clearWaitOverlay(jobs.first, jobs.second)
+        emptied.value
+    }
+
+    private fun clearWaitOverlay(statusJob: Job?, waitJob: Job?) {
+        statusJob?.cancel()
+        waitJob?.cancel()
         exitSyncStatusFlow.value = null
         waitingForDrive.value = false
-        emptied.value
     }
 
     fun save() {
