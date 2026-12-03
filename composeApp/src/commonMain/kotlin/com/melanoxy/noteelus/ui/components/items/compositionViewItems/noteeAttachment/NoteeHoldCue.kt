@@ -7,17 +7,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -32,7 +29,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.LocalNoteeColors
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 import kotlinx.coroutines.Job
@@ -57,9 +53,9 @@ import kotlin.time.TimeSource
 // taken by a control; held to its end it is whole (under a finger, until it lifts), then goes under
 // the large view that fades in over it
 
-// The cue is the Frame, which the owner chose on 15 November over a ring by the pointer: the picture
-// eases down a little inside its place and a thin line in the accent grows round it; whole, the line
-// says « let go »
+// The cue is the Expand Badge: a floating disc by the press (above a finger on touch, near the
+// pointer on desktop) showing the expand arrows immediately while an accent ring fills around it;
+// whole, the disc flips to the accent colour with crisp white arrows to signal « ready / let go »
 
 // A mouse's press opens it large once held this long. A finger's keeps the system's long press: the
 // drag that moves a picture starts on it, and the two must be one and the same moment
@@ -231,13 +227,11 @@ private class NoteeHoldNode(
     }
 
     override fun ContentDrawScope.draw() {
+        drawContent()
         val held = shown
-        if (held < 0f) {
-            drawContent()
-            return
-        }
+        if (held < 0f) return
         val colors = currentValueOf(LocalNoteeColors)
-        frameCue(held, colors)
+        expandBadgeCue(held, colors, at, byFinger)
     }
 }
 
@@ -256,31 +250,103 @@ private suspend fun AwaitPointerEventScope.awaitTheRestOfThePress(down: PointerI
     }
 }
 
-// The Frame: the picture eases down inside its place, by a few dp on each side, and a line in the
-// accent grows round it, in the room it leaves, from its top left corner the way a clock's hand goes
-private fun ContentDrawScope.frameCue(held: Float, colors: NoteeColors) {
-    val room = min(6.dp.toPx(), size.minDimension * 0.06f) * FastOutSlowInEasing.transform(held)
-    scale((size.width - room * 2) / size.width, (size.height - room * 2) / size.height, pivot = center) { this@frameCue.drawContent() }
-    val thick = 2.dp.toPx()
-    val left = thick / 2
-    val top = thick / 2
-    val right = size.width - thick / 2
-    val bottom = size.height - thick / 2
-    val corner = min(CornerShapeInSize.toPx(), min(right - left, bottom - top) / 2)
-    val round = Path().apply {
-        moveTo(left + corner, top)
-        lineTo(right - corner, top)
-        arcTo(Rect(right - corner * 2, top, right, top + corner * 2), -90f, 90f, false)
-        lineTo(right, bottom - corner)
-        arcTo(Rect(right - corner * 2, bottom - corner * 2, right, bottom), 0f, 90f, false)
-        lineTo(left + corner, bottom)
-        arcTo(Rect(left, bottom - corner * 2, left + corner * 2, bottom), 90f, 90f, false)
-        lineTo(left, top + corner)
-        arcTo(Rect(left, top, left + corner * 2, top + corner * 2), 180f, 90f, false)
-        close()
+// The Expand Badge: a floating disc near the press point showing the expand icon from the first
+// frame, with a circular accent progress ring that fills clockwise and turns solid at completion
+private fun DrawScope.expandBadgeCue(held: Float, colors: NoteeColors, at: Offset, byFinger: Boolean) {
+    val progress = held.coerceIn(0f, 1f)
+    val enter = FastOutSlowInEasing.transform((progress / 0.14f).coerceIn(0f, 1f))
+    val isWhole = progress >= 1f
+
+    val maxRadius = 19.dp.toPx()
+    val baseRadius = min(maxRadius, (size.minDimension * 0.36f).coerceAtLeast(min(13.dp.toPx(), size.minDimension * 0.45f)))
+    if (baseRadius <= 0f) return
+    val scaleFactor = baseRadius / maxRadius
+    val grown = baseRadius * (0.82f + 0.18f * enter)
+
+    val edge = baseRadius + 6.dp.toPx() * scaleFactor
+    val offsetY = (if (byFinger) 56.dp else 28.dp).toPx()
+    val preferredY = at.y - offsetY
+    val targetY = if (byFinger && preferredY < edge && at.y + offsetY + edge <= size.height) {
+        at.y + offsetY
+    } else {
+        preferredY
     }
-    val measure = PathMeasure().apply { setPath(round, forceClosed = false) }
-    val line = Path()
-    measure.getSegment(0f, measure.length * held, line, startWithMoveTo = true)
-    drawPath(line, colors.accent, style = Stroke(thick, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val centre = Offset(
+        if (size.width > edge * 2) at.x.coerceIn(edge, size.width - edge) else size.width / 2f,
+        if (size.height > edge * 2) targetY.coerceIn(edge, size.height - edge) else size.height / 2f,
+    )
+
+    // Soft two-layer shadow so the badge reads cleanly over bright or dark media
+    val outerShadowAlpha = (if (colors.isDark) 0.24f else 0.12f) * enter
+    val innerShadowAlpha = (if (colors.isDark) 0.30f else 0.14f) * enter
+    drawCircle(
+        color = Color.Black.copy(alpha = outerShadowAlpha),
+        radius = grown + 3.dp.toPx() * scaleFactor,
+        center = centre + Offset(0f, 2.dp.toPx() * scaleFactor),
+    )
+    drawCircle(
+        color = Color.Black.copy(alpha = innerShadowAlpha),
+        radius = grown + 1.dp.toPx() * scaleFactor,
+        center = centre + Offset(0f, 1.dp.toPx() * scaleFactor),
+    )
+
+    drawCircle(
+        color = if (isWhole) colors.accent else colors.menuBg.copy(alpha = 0.95f * enter),
+        radius = grown,
+        center = centre,
+    )
+
+    if (!isWhole) {
+        val borderStroke = 1.dp.toPx()
+        drawCircle(
+            color = colors.menuBorder.copy(alpha = colors.menuBorder.alpha * enter),
+            radius = (grown - borderStroke / 2f).coerceAtLeast(1f),
+            center = centre,
+            style = Stroke(borderStroke),
+        )
+        val trackStroke = 2.4.dp.toPx() * scaleFactor
+        val ringRadius = (grown - trackStroke / 2f - 2.dp.toPx() * scaleFactor).coerceAtLeast(1f)
+        drawCircle(
+            color = colors.accent.copy(alpha = 0.18f * enter),
+            radius = ringRadius,
+            center = centre,
+            style = Stroke(trackStroke),
+        )
+        drawArc(
+            color = colors.accent,
+            startAngle = -90f,
+            sweepAngle = 360f * progress,
+            useCenter = false,
+            topLeft = centre - Offset(ringRadius, ringRadius),
+            size = Size(ringRadius * 2f, ringRadius * 2f),
+            style = Stroke(trackStroke, cap = StrokeCap.Round),
+        )
+    }
+
+    // ArrowsDiagonal (⤢) in a 24×24 viewport, visible from the first frame
+    val iconSize = 16.dp.toPx() * scaleFactor * (0.88f + 0.12f * enter)
+    val unit = iconSize / 24f
+    val iconOrigin = centre - Offset(iconSize / 2f, iconSize / 2f)
+    val spread = 0.85f * FastOutSlowInEasing.transform(progress)
+    val iconColor = if (isWhole) colors.onAccent else colors.icon.copy(alpha = enter)
+    val iconStroke = Stroke(2.1f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+    fun pt(vx: Float, vy: Float) = Offset(iconOrigin.x + vx * unit, iconOrigin.y + vy * unit)
+
+    val iconPath = Path().apply {
+        // Top-right arrow: shaft (14,10)->(20,4), head (16,4)->(20,4)->(20,8)
+        moveTo(pt(14f + spread, 10f - spread).x, pt(14f + spread, 10f - spread).y)
+        lineTo(pt(20f + spread, 4f - spread).x, pt(20f + spread, 4f - spread).y)
+        moveTo(pt(16f + spread, 4f - spread).x, pt(16f + spread, 4f - spread).y)
+        lineTo(pt(20f + spread, 4f - spread).x, pt(20f + spread, 4f - spread).y)
+        lineTo(pt(20f + spread, 8f - spread).x, pt(20f + spread, 8f - spread).y)
+
+        // Bottom-left arrow: shaft (10,14)->(4,20), head (8,20)->(4,20)->(4,16)
+        moveTo(pt(10f - spread, 14f + spread).x, pt(10f - spread, 14f + spread).y)
+        lineTo(pt(4f - spread, 20f + spread).x, pt(4f - spread, 20f + spread).y)
+        moveTo(pt(8f - spread, 20f + spread).x, pt(8f - spread, 20f + spread).y)
+        lineTo(pt(4f - spread, 20f + spread).x, pt(4f - spread, 20f + spread).y)
+        lineTo(pt(4f - spread, 16f + spread).x, pt(4f - spread, 16f + spread).y)
+    }
+    drawPath(iconPath, iconColor, style = iconStroke)
 }
