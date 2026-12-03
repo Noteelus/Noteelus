@@ -2,6 +2,19 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.98] - 2026-12-03
+
+Floating media long-press expand badge, custom export dimensions, desktop note media count, and Drive/vault polish.
+
+### New & Improved
+- **Floating expand badge for media long-press**: Replaced the edge-shrink frame cue with a floating expand badge (`⤢`) and circular accent progress ring near the pointer or above the finger, flipping solid on completion.
+- **Custom export dimensions & vector swap icon**: Added custom width/height format inputs and a crisp vector orientation swap icon in the PDF & JPG export preview modal.
+- **Desktop footer media count**: Displayed the current note's media count in the desktop footer bar.
+- **Clarified exit Drive sync time wording**: Improved the estimated remaining-time label on the desktop exit Drive sync overlay.
+
+### Fixed
+- **Damaged sealed media fallback**: Short-circuited damaged sealed media reads before falling back outside the vault.
+
 ## [1.0.97] - 2026-12-03
 
 Buffered video playback across Desktop and Android, customizable PDF/JPG export preview modal, animated vault recovery progress, and update & UI polish.
