@@ -36,6 +36,7 @@ import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import noteelus.composeapp.generated.resources.composition_menu_title_level
 import noteelus.composeapp.generated.resources.toolbar_heading_1
@@ -188,7 +189,7 @@ internal fun NoteeItemMenu(
     // and in a note that cannot change, where the tile has no menu area of its own): no item menu.
     // A map handles touch/pointer drag directly on its canvas, so long press stays clear of its menu.
     val opensOnLongPress = item !is CompositionItem.Map && (item !is CompositionItem.Attachment ||
-        (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video))
+        (item.uiState.kind != NoteeAttachmentKind.Gallery && !item.uiState.isVideoCard))
     PaneMenuBox(
         menus = menus,
         key = item.key,
@@ -360,7 +361,7 @@ private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMe
 
 // Whether the attachment's pictures, or its video, have their own controls and menus in the pane
 private val NoteeAttachmentUiState.hasPictureControls
-    get() = (kind == NoteeAttachmentKind.Gallery || kind == NoteeAttachmentKind.Video) && onPictureKey != null
+    get() = (kind == NoteeAttachmentKind.Gallery || isVideoCard) && onPictureKey != null
 
 // Supprimer, in red, as in every menu of the pane
 @Composable

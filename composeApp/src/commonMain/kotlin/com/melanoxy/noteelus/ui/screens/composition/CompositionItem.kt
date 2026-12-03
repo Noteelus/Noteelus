@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeMap.NoteeMapUiState
@@ -173,7 +174,7 @@ sealed class CompositionItem {
 // Whether the block's first line is no line of text: pictures, a video, a graph, a table, a section
 internal val CompositionItem.isTallBlock: Boolean
     get() = when (this) {
-        is CompositionItem.Attachment -> uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video
+        is CompositionItem.Attachment -> uiState.kind == NoteeAttachmentKind.Gallery || uiState.isVideoCard
         is CompositionItem.Graph, is CompositionItem.Map, is CompositionItem.Table, is CompositionItem.Details -> true
         else -> false
     }

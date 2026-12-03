@@ -21,12 +21,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,10 +80,13 @@ import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -135,11 +141,16 @@ internal fun NoteeVideoPosterPicker(
     val density = LocalDensity.current
     val label = stringResource(Res.string.composition_video_poster_picker)
 
-    var previewPoster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
-    var loadFailed by remember(file.path) { mutableStateOf(false) }
-    var isScrubbing by remember(file.path) { mutableStateOf(false) }
-    var cardWidthPx by remember(file.path) { mutableStateOf(640) }
-    var thumbnails by remember(file.path) { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
+    var previewPoster by remember(file.playbackKey) { mutableStateOf<VideoPoster?>(null) }
+    var loadFailed by remember(file.playbackKey) { mutableStateOf(false) }
+    var isDecoding by remember(file.playbackKey) { mutableStateOf(true) }
+    var isScrubbing by remember(file.playbackKey) { mutableStateOf(false) }
+    var cardWidthPx by remember(file.playbackKey) { mutableStateOf(640) }
+    var thumbnails by remember(file.playbackKey) { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
+
+    DisposableEffect(file.playbackKey) {
+        onDispose { uiState.onClosePosterSession() }
+    }
 
     val durationMillis = previewPoster?.durationMillis?.takeIf { it > 0L } ?: 0L
     val ratio = previewPoster?.takeIf { it.width > 0 && it.height > 0 }?.let {
@@ -150,11 +161,14 @@ internal fun NoteeVideoPosterPicker(
         if (previewPoster != null) runCatching { view.bringIntoView() }
     }
 
-    LaunchedEffect(file.path, cardWidthPx) {
+    val debounceMillis = if (file.path.isEmpty()) 140L else POSTER_SCRUB_DEBOUNCE_MILLIS
+    LaunchedEffect(file.playbackKey, cardWidthPx) {
         snapshotFlow { controls.posterDraftMillis to isScrubbing }.collectLatest { (target, dragging) ->
-            if (dragging) delay(POSTER_SCRUB_DEBOUNCE_MILLIS)
+            if (dragging) delay(debounceMillis)
+            isDecoding = true
             val decodeWidth = maxOf(cardWidthPx, 640)
             val decoded = uiState.posterAt(file, decodeWidth, target)
+            isDecoding = false
             if (decoded != null) {
                 previewPoster = decoded
                 loadFailed = false
@@ -164,7 +178,7 @@ internal fun NoteeVideoPosterPicker(
         }
     }
 
-    LaunchedEffect(file.path, durationMillis) {
+    LaunchedEffect(file.playbackKey, durationMillis) {
         if (durationMillis <= 0L) return@LaunchedEffect
         val maxTarget = if (durationMillis > 100L) durationMillis - 50L else durationMillis
         val timestamps = List(POSTER_FILMSTRIP_FRAMES) { index ->
@@ -255,6 +269,13 @@ internal fun NoteeVideoPosterPicker(
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
+                        )
+                    } else if (isDecoding) {
+                        Icon(
+                            imageVector = ActionbarIconPack.FileDownload,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(IconSize).noteeQuietWait(),
                         )
                     } else if (loadFailed) {
                         Text(

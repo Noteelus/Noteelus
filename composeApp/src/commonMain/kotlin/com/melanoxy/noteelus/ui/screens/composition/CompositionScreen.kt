@@ -4,6 +4,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -1190,7 +1191,7 @@ private val CompositionItem.isClickSelectableNonTextBlock: Boolean
         is CompositionItem.NoteLink,
         is CompositionItem.Api,
         is CompositionItem.Error -> true
-        is CompositionItem.Attachment -> uiState.kind != NoteeAttachmentKind.Gallery && uiState.kind != NoteeAttachmentKind.Video
+        is CompositionItem.Attachment -> uiState.kind != NoteeAttachmentKind.Gallery && !uiState.isVideoCard
         else -> false
     }
 

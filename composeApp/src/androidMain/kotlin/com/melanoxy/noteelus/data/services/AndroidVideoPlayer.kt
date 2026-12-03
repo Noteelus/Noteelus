@@ -47,31 +47,32 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
             } else {
                 java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
             }
-            fun number(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
-            val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
-            val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
-            // A phone stores a portrait video lying down, with a quarter turn to apply. The first
-            // picture comes already turned
-            val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L
-            val duration = number(MediaMetadataRetriever.METADATA_KEY_DURATION)
-            val targetMs = if (duration > 100L && atMillis >= duration) duration - 50L else atMillis.coerceAtLeast(0L)
-            val timeUs = targetMs * 1_000L
-            val option = if (targetMs > 0L) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-            val frame = extractFrame(retriever, timeUs, option, maxWidth)
-                ?: if (option != MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
-                    extractFrame(retriever, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxWidth)
-                } else null
-            VideoPoster(
-                picture = frame?.asImageBitmap(),
-                width = if (isTurned) height else width,
-                height = if (isTurned) width else height,
-                durationMillis = duration,
-            )
+            posterFromRetriever(retriever, maxWidth, atMillis)
         } finally {
             try {
                 retriever.release()
             } finally {
                 runCatching { dataSource?.close() }
+            }
+        }
+    }
+
+    override suspend fun posterOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        maxWidth: Int,
+        atMillis: Long,
+    ): VideoPoster? = withContext(Dispatchers.IO) {
+        val dataSource = RandomAccessMediaDataSource(source)
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(dataSource)
+            posterFromRetriever(retriever, maxWidth, atMillis)
+        } finally {
+            try {
+                retriever.release()
+            } finally {
+                runCatching { dataSource.close() }
             }
         }
     }
@@ -90,23 +91,82 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
             } else {
                 java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
             }
-            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            timestampsMillis.map { ts ->
-                currentCoroutineContext().ensureActive()
-                val targetMs = if (duration > 100L && ts >= duration) duration - 50L else ts.coerceAtLeast(0L)
-                extractFrame(
-                    retriever,
-                    targetMs * 1_000L,
-                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    maxWidth,
-                )?.asImageBitmap()
-            }
+            thumbnailsFromRetriever(retriever, timestampsMillis, maxWidth)
         } finally {
             try {
                 retriever.release()
             } finally {
                 runCatching { dataSource?.close() }
             }
+        }
+    }
+
+    override suspend fun thumbnailsOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> = withContext(Dispatchers.IO) {
+        if (timestampsMillis.isEmpty()) {
+            runCatching { source.close() }
+            return@withContext emptyList()
+        }
+        val dataSource = RandomAccessMediaDataSource(source)
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(dataSource)
+            thumbnailsFromRetriever(retriever, timestampsMillis, maxWidth)
+        } finally {
+            try {
+                retriever.release()
+            } finally {
+                runCatching { dataSource.close() }
+            }
+        }
+    }
+
+    private fun posterFromRetriever(
+        retriever: MediaMetadataRetriever,
+        maxWidth: Int,
+        atMillis: Long,
+    ): VideoPoster {
+        fun number(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
+        val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
+        val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
+        // A phone stores a portrait video lying down, with a quarter turn to apply. The first
+        // picture comes already turned
+        val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L
+        val duration = number(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        val targetMs = if (duration > 100L && atMillis >= duration) duration - 50L else atMillis.coerceAtLeast(0L)
+        val timeUs = targetMs * 1_000L
+        val option = if (targetMs > 0L) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        val frame = extractFrame(retriever, timeUs, option, maxWidth)
+            ?: if (option != MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
+                extractFrame(retriever, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxWidth)
+            } else null
+        return VideoPoster(
+            picture = frame?.asImageBitmap(),
+            width = if (isTurned) height else width,
+            height = if (isTurned) width else height,
+            durationMillis = duration,
+        )
+    }
+
+    private suspend fun thumbnailsFromRetriever(
+        retriever: MediaMetadataRetriever,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        return timestampsMillis.map { ts ->
+            currentCoroutineContext().ensureActive()
+            val targetMs = if (duration > 100L && ts >= duration) duration - 50L else ts.coerceAtLeast(0L)
+            extractFrame(
+                retriever,
+                targetMs * 1_000L,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                maxWidth,
+            )?.asImageBitmap()
         }
     }
 
