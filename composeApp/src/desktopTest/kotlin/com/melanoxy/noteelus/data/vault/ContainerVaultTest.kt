@@ -535,12 +535,13 @@ class ContainerVaultTest {
         val streamingFake = object : com.melanoxy.noteelus.data.services.VideoPlayer {
             override fun playsItself(name: String) = name.endsWith(".mp4")
             override val supportsStreaming: Boolean = true
-            override suspend fun posterOf(path: String, maxWidth: Int) = error("must stream poster")
+            override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long) = error("must stream poster")
             override suspend fun load(path: String) = error("must stream video")
             override suspend fun posterOfStream(
                 name: String,
                 source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource,
                 maxWidth: Int,
+                atMillis: Long,
             ): com.melanoxy.noteelus.data.services.VideoPoster? {
                 posterStreamCalled = true
                 source.close()

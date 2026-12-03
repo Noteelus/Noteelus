@@ -193,13 +193,18 @@ internal fun NoteeVideoPlayer(
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val cardWidth = maxWidth
         val posterWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else UNBOUNDED_POSTER_WIDTH
+        val posterVersion by uiState.posterVersion.collectAsStateWithLifecycle()
+        val targetPosterMillis = file.look.posterMillis
+        var seenCustomPoster by remember(file.path) { mutableStateOf(targetPosterMillis != null) }
+        if (targetPosterMillis != null) seenCustomPoster = true
+        val needsDecode = forExport || file.posterPath == null || targetPosterMillis != null || seenCustomPoster || posterVersion > 0
         var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
         var posterRatio by remember(file.path, file.posterPath) { mutableStateOf<Float?>(null) }
-        var isLooking by remember(file.path, file.posterPath, forExport) {
-            mutableStateOf(forExport || file.posterPath == null)
+        var isLooking by remember(file.path, file.posterPath, targetPosterMillis, posterVersion, forExport) {
+            mutableStateOf(needsDecode)
         }
-        LaunchedEffect(file.path, file.posterPath, posterWidth, forExport) {
-            if (forExport || file.posterPath == null) {
+        LaunchedEffect(file.path, file.posterPath, targetPosterMillis, posterVersion, posterWidth, forExport) {
+            if (needsDecode) {
                 uiState.posterOf(file, posterWidth)?.let { poster = it }
             }
             isLooking = false
@@ -253,6 +258,7 @@ internal fun NoteeVideoPlayer(
                             }
                         },
                         placeholderColor = colors.inverseBar,
+                        cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
                     )
                 }
                 if (!isPlaying) {

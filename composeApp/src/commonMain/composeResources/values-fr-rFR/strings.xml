@@ -225,6 +225,13 @@
     <string name="composition_video_volume">Volume</string>
     <string name="composition_video_mute">Couper le son</string>
     <string name="composition_video_unmute">Réactiver le son</string>
+    <string name="composition_menu_choose_preview">Choisir l'aperçu</string>
+    <string name="composition_video_poster_picker">Choisir l'image d'aperçu de la vidéo</string>
+    <string name="composition_video_poster_step_back">Image précédente</string>
+    <string name="composition_video_poster_step_forward">Image suivante</string>
+    <string name="composition_video_poster_back_1s">Reculer d'une seconde</string>
+    <string name="composition_video_poster_forward_1s">Avancer d'une seconde</string>
+    <string name="composition_video_poster_unavailable">Impossible de lire les images de cette vidéo</string>
     <string name="composition_picture_open_large">Agrandir</string>
     <string name="composition_large_view">Vue en grand</string>
     <string name="composition_large_close">Fermer</string>

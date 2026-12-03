@@ -89,6 +89,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import androidx.compose.ui.focus.FocusRequester
 import com.melanoxy.noteelus.ui.screens.composition.ItemMenuState
@@ -113,6 +114,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_choose_preview
 import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_reset
@@ -201,6 +203,23 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         if (blocks?.cropped == itemKey) blocks?.cropped = null
     }
 
+    // Inline video preview frame picker: index of the video currently being picked, and draft timestamp
+    var pickingPoster by mutableStateOf<Int?>(null)
+    var posterDraftMillis by mutableStateOf(0L)
+
+    fun startPosterPicker(index: Int, initialMillis: Long) {
+        if (uiState?.files?.getOrNull(index) == null) return
+        openMenu = null
+        posterDraftMillis = initialMillis.coerceAtLeast(0L)
+        pickingPoster = index
+        blocks?.cropped = itemKey
+    }
+
+    fun endPosterPicker() {
+        pickingPoster = null
+        if (blocks?.cropped == itemKey) blocks?.cropped = null
+    }
+
     // The move of a picture: alone, up or down as its block; in a mosaic, from the place reorderFrom
     // to the place reorderTarget, or out of it above (outEdge true) or under it (false)
     var isMoving by mutableStateOf(false)
@@ -248,8 +267,8 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         reorderTarget = null
     }
 
-    // Framing a tile, cropping, or moving a picture: a click opens nothing then
-    val isBusy: Boolean get() = framing != null || cropping != null || isMoving
+    // Framing a tile, cropping, picking a video poster, or moving a picture: a click opens nothing then
+    val isBusy: Boolean get() = framing != null || cropping != null || pickingPoster != null || isMoving
 
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
@@ -333,9 +352,9 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
 private fun NoteePictureControls.isShown(): Boolean {
     val blocks = LocalPaneBlocks.current
     val isTapShown = isTapped && (blocks == null || blocks.selected == itemKey)
-    // The crop mode and the framing have their own bar, and nothing else; a move shows only where
+    // The crop mode, poster picker and the framing have their own bar, and nothing else; a move shows only where
     // it lands
-    if (cropping != null || framing != null || isMoving) return false
+    if (cropping != null || pickingPoster != null || framing != null || isMoving) return false
     return isHovered || isPillHovered || isTapShown || openMenu != null || isDragging
 }
 
@@ -921,10 +940,31 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         label = stringResource(Res.string.composition_menu_reset),
         icon = ToolbarIconPack.Eraser,
         isEnabled = !file.look.isPlain || file.hasIgnoredAttributes,
-        onClick = { onReset(file) },
+        onClick = {
+            val hadPoster = file.look.posterMillis != null
+            if (onReset(file) && isVideo && hadPoster) {
+                uiState.onCommitPoster?.invoke(file, 0L, null)
+            }
+        },
     )
     // The gallery's own: a picture added beside this one, this one taken out of it
     val index = uiState.files.indexOf(file)
+    val choosePoster = if (isVideo && uiState.playsItself && index >= 0) {
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_menu_choose_preview),
+            icon = ActionbarIconPack.VideoFrame,
+            onClick = {
+                val activePlayback = uiState.playback.value?.takeIf { it.path == file.path }
+                val initialMillis = if (activePlayback != null && !activePlayback.hasEnded && activePlayback.positionMillis > 0L) {
+                    activePlayback.positionMillis
+                } else {
+                    file.look.posterMillis ?: 0L
+                }
+                if (activePlayback != null) uiState.onStopPlayback()
+                controls.startPosterPicker(index, initialMillis)
+            },
+        )
+    } else null
     val addBeside = uiState.onAddBeside?.takeIf { controls.blocks != null }?.let { onAddBeside ->
         NoteeMenuEntry.Action(
             label = stringResource(Res.string.composition_picture_add_beside),
@@ -963,7 +1003,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         )
         else -> null
     }
-    val looks = if (isVideo) listOf(align, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
+    val looks = if (isVideo) listOfNotNull(align, choosePoster, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))

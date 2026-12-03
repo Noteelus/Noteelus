@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,10 +29,17 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
+import noteelus.composeapp.generated.resources.composition_crop_apply
+import noteelus.composeapp.generated.resources.composition_crop_cancel
+import noteelus.composeapp.generated.resources.composition_crop_reset
 import noteelus.composeapp.generated.resources.composition_large_view
+import noteelus.composeapp.generated.resources.composition_menu_choose_preview
+import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_table_column_align
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_video_full_window
 import noteelus.composeapp.generated.resources.composition_video_mute
+import noteelus.composeapp.generated.resources.composition_video_poster_picker
 import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.composition_video_unmute
 import noteelus.composeapp.generated.resources.composition_video_volume
@@ -705,8 +713,215 @@ class VideoPaneTest {
         assertTrue(off.all { abs(it) <= slack }, "$actual, $expected expected")
     }
 
+    private fun withText(text: String): (SemanticsNode) -> Boolean =
+        { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+
+    // ---- PREVIEW FRAME PICKER ----
+
+    @Test
+    fun posterAttributeRequestsAndDisplaysCustomFrame(): Unit = runBlocking {
+        val frame = drawn("![Vacances](v.mp4){poster=12.5s}", "v.mp4")
+        assertTrue(app.videoPlayer.posterTimes.any { it.third == 12_500L })
+        assertNotNull(boxOf(frame, CUSTOM), "custom poster frame colour should be drawn")
+        assertEquals(null, boxOf(frame, FIRST), "default frame 0 should not be drawn")
+    }
+
+    @Test
+    fun choosingPreviewWritesPosterUpdatesDisplayAndSupportsUndo(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+        val pickerLabel = getString(Res.string.composition_video_poster_picker)
+        val applyLabel = getString(Res.string.composition_crop_apply)
+        val seekLabel = getString(Res.string.composition_video_seek)
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val initial = frameOnce(screen) { boxOf(it, FIRST) != null }
+            val posterBox = assertNotNull(boxOf(initial, FIRST))
+
+            screen.hoverAt(posterBox.left + 80f, posterBox.top + 80f)
+            screen.clockMillis += 1_000
+            screen.renderFrame()
+            waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+            screen.clickOn(withVisibleDescription(optionsLabel))
+            screen.renderFrame()
+            waitUntil("choose preview entry shows") { screen.boundsOf(withText(chooseLabel)) != null }
+            screen.clickOn(withText(chooseLabel))
+            waitUntil("picker opens with duration") {
+                screen.boundsOf(withDescription(pickerLabel)) != null &&
+                    screen.boundsOf(withText("0:00.0 / 1:15")) != null
+            }
+
+            screen.setProgress(withDescription(seekLabel), 0.4f)
+            waitUntil("scrubbed to 30s") {
+                app.videoPlayer.posterTimes.any { it.third == 30_000L } &&
+                    screen.boundsOf(withText("0:30.0 / 1:15")) != null
+            }
+            screen.clickOn(withText(applyLabel))
+            app.waitForEditorText("![Vacances](v.mp4){poster=30s}")
+            waitUntil("picker closed") { screen.boundsOf(withDescription(pickerLabel)) == null }
+            val chosen = frameOnce(screen) { boxOf(it, CUSTOM) != null }
+            assertNotNull(boxOf(chosen, CUSTOM), "chosen frame colour should appear in pane")
+
+            // Undo restores frame 0 even when a cached poster exists on disk
+            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+            app.waitForEditorText("![Vacances](v.mp4)")
+            val undone = frameOnce(screen) { boxOf(it, FIRST) != null }
+            assertNotNull(boxOf(undone, FIRST), "undo should restore frame 0")
+        }
+    }
+
+    @Test
+    fun cancellingOrPressingEscapeInPosterPickerWritesNothing(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+        val pickerLabel = getString(Res.string.composition_video_poster_picker)
+        val cancelLabel = getString(Res.string.composition_crop_cancel)
+        val seekLabel = getString(Res.string.composition_video_seek)
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val initial = frameOnce(screen) { boxOf(it, FIRST) != null }
+            val posterBox = assertNotNull(boxOf(initial, FIRST))
+
+            suspend fun openPicker() {
+                screen.hoverAt(posterBox.left + 80f, posterBox.top + 80f)
+                screen.clockMillis += 1_000
+                screen.renderFrame()
+                waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+                screen.clickOn(withVisibleDescription(optionsLabel))
+                screen.renderFrame()
+                waitUntil("choose preview entry shows") { screen.boundsOf(withText(chooseLabel)) != null }
+                screen.clickOn(withText(chooseLabel))
+                waitUntil("picker opens") { screen.boundsOf(withDescription(pickerLabel)) != null }
+            }
+
+            openPicker()
+            screen.setProgress(withDescription(seekLabel), 0.2f)
+            screen.renderFrame()
+            screen.clickOn(withText(cancelLabel))
+            waitUntil("picker closed on cancel") { screen.boundsOf(withDescription(pickerLabel)) == null }
+            app.waitForEditorText("![Vacances](v.mp4)")
+
+            openPicker()
+            screen.pressKey(Key.Escape)
+            waitUntil("picker closed on Escape") { screen.boundsOf(withDescription(pickerLabel)) == null }
+            app.waitForEditorText("![Vacances](v.mp4)")
+        }
+    }
+
+    @Test
+    fun resetInPosterPickerRemovesPosterButKeepsSizeAndAlign(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4){w=50% align=center poster=12.5s}")
+        attachmentOf("v.mp4")
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+        val pickerLabel = getString(Res.string.composition_video_poster_picker)
+        val resetLabel = getString(Res.string.composition_crop_reset)
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val initial = frameOnce(screen) { boxOf(it, CUSTOM) != null }
+            val posterBox = assertNotNull(boxOf(initial, CUSTOM))
+
+            screen.hoverAt(posterBox.left + 80f, posterBox.top + 80f)
+            screen.clockMillis += 1_000
+            screen.renderFrame()
+            waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+            screen.clickOn(withVisibleDescription(optionsLabel))
+            screen.renderFrame()
+            waitUntil("choose preview entry shows") { screen.boundsOf(withText(chooseLabel)) != null }
+            screen.clickOn(withText(chooseLabel))
+            waitUntil("picker opens") { screen.boundsOf(withDescription(pickerLabel)) != null }
+
+            screen.clickOn(withText(resetLabel))
+            app.waitForEditorText("![Vacances](v.mp4){w=50% align=center}")
+            waitUntil("picker closed after reset") { screen.boundsOf(withDescription(pickerLabel)) == null }
+            val restored = frameOnce(screen) { boxOf(it, FIRST) != null }
+            assertNotNull(boxOf(restored, FIRST), "reset should restore frame 0")
+        }
+    }
+
+    @Test
+    fun openingPickerFromPausedVideoStartsAtCurrentPositionAndStopsPlayback(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        val state = attachmentOf("v.mp4")
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+        val pickerLabel = getString(Res.string.composition_video_poster_picker)
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            frameOnce(screen) { boxOf(it, FIRST) != null }
+            app.ui { state.onPlayOrPause(state.files.single()) }
+            waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
+            val playing = frameOnce(screen) { boxOf(it, PLAYING) != null }
+            val videoBox = assertNotNull(boxOf(playing, PLAYING))
+            app.videoPlayer.loaded.single().positionMillis = 30_000L
+            screen.clickOn(withDescription(getString(Res.string.composition_audio_pause)))
+            waitUntil("v paused") { app.videoPlayer.playing.isEmpty() }
+
+            screen.hoverAt(videoBox.left + 80f, videoBox.top + 80f)
+            screen.clockMillis += 1_000
+            screen.renderFrame()
+            waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+            screen.clickOn(withVisibleDescription(optionsLabel))
+            screen.renderFrame()
+            waitUntil("choose preview entry shows") { screen.boundsOf(withText(chooseLabel)) != null }
+            screen.clickOn(withText(chooseLabel))
+            waitUntil("picker opens at paused position") {
+                screen.boundsOf(withDescription(pickerLabel)) != null &&
+                    screen.boundsOf(withText("0:30.0 / 1:15")) != null
+            }
+            assertTrue(app.videoPlayer.loaded.single().isReleased, "playback should stop when picker opens")
+        }
+    }
+
+    @Test
+    fun unplayableVideoDoesNotShowChoosePreviewInMenu(): Unit = runBlocking {
+        app.videoPlayer.opensOutside += "webm"
+        onTheDevice("clip.webm")
+        openNote("![Clip](clip.webm)")
+        attachmentOf("clip.webm")
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+        val alignLabel = getString(Res.string.composition_table_column_align)
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            screen.renderFrame()
+            screen.hoverAt(200f, 120f)
+            screen.clockMillis += 1_000
+            screen.renderFrame()
+            waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+            screen.clickOn(withVisibleDescription(optionsLabel))
+            screen.renderFrame()
+            waitUntil("align entry shows") { screen.boundsOf(withText(alignLabel)) != null }
+            assertEquals(null, screen.boundsOf(withText(chooseLabel)), "outside-played video must not show Choose preview")
+        }
+    }
+
     private companion object {
         val FIRST = FakeVideoPlayer.FIRST_PICTURE.toArgb() and 0xFFFFFF
+        val CUSTOM = FakeVideoPlayer.CUSTOM_POSTER.toArgb() and 0xFFFFFF
         val PLAYING = FakeVideoPlayer.PLAYING.toArgb() and 0xFFFFFF
     }
 }

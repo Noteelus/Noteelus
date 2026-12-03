@@ -27,7 +27,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -77,15 +79,15 @@ class JavaFxVideoPlayer : VideoPlayer {
 
     override val supportsStreaming: Boolean = true
 
-    // The video plays without sound until its first picture is drawn, then is let go
-    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
+    // The video plays without sound until its picture at atMillis is drawn, then is let go
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
         if (!playsItself(path)) return null
         val video = open(path)
         try {
             // A file of sound only has no picture to wait for
             if (video.width <= 0 || video.height <= 0) return null
             video.fitTo(maxWidth)
-            val picture = video.firstPicture()
+            val picture = video.pictureAt(atMillis)
             return VideoPoster(picture, video.width, video.height, video.durationMillis)
         } finally {
             // Whoever asked for the picture may delete the file next: the player has let it go by then
@@ -143,7 +145,7 @@ class JavaFxVideoPlayer : VideoPlayer {
         }
     }
 
-    override suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int): VideoPoster? {
+    override suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int, atMillis: Long): VideoPoster? {
         if (!playsItself(name)) {
             runCatching { source.close() }
             return null
@@ -152,7 +154,7 @@ class JavaFxVideoPlayer : VideoPlayer {
         return try {
             if (video.width <= 0 || video.height <= 0) return null
             video.fitTo(maxWidth)
-            val picture = video.firstPicture()
+            val picture = video.pictureAt(atMillis)
             VideoPoster(picture, video.width, video.height, video.durationMillis)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) {
@@ -164,6 +166,44 @@ class JavaFxVideoPlayer : VideoPlayer {
                 )
             }
             throw e
+        } finally {
+            withContext(NonCancellable) { video.letGo() }
+        }
+    }
+
+    override suspend fun thumbnailsOf(path: String, timestampsMillis: List<Long>, maxWidth: Int): List<ImageBitmap?> {
+        if (!playsItself(path) || timestampsMillis.isEmpty()) return emptyList()
+        val video = open(path)
+        return try {
+            if (video.width <= 0 || video.height <= 0) return emptyList()
+            video.fitTo(maxWidth)
+            timestampsMillis.map { ts ->
+                currentCoroutineContext().ensureActive()
+                runCatching { video.pictureAt(ts) }.getOrNull()
+            }
+        } finally {
+            withContext(NonCancellable) { video.letGo() }
+        }
+    }
+
+    override suspend fun thumbnailsOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        if (!playsItself(name) || timestampsMillis.isEmpty()) {
+            runCatching { source.close() }
+            return emptyList()
+        }
+        val video = loadStream(name, source) as JavaFxVideo
+        return try {
+            if (video.width <= 0 || video.height <= 0) return emptyList()
+            video.fitTo(maxWidth)
+            timestampsMillis.map { ts ->
+                currentCoroutineContext().ensureActive()
+                runCatching { video.pictureAt(ts) }.getOrNull()
+            }
         } finally {
             withContext(NonCancellable) { video.letGo() }
         }
@@ -505,6 +545,41 @@ private class JavaFxVideo(
                 Bitmap().apply { allocPixels(infoOf(image)) }.also { it.installPixels(pixelsOf(image)) }.asComposeImageBitmap()
             }
         } finally {
+            capturingPoster = false
+        }
+    }
+
+    suspend fun pictureAt(atMillis: Long): ImageBitmap {
+        if (atMillis <= 0L) return firstPicture()
+        val maxTarget = if (duration > 100L) duration - 50L else duration.coerceAtLeast(0L)
+        val target = atMillis.coerceIn(0L, maxTarget)
+        capturingPoster = true
+        try {
+            framesFlow.value = null
+            pendingSeekMillis = target
+            pendingSeekUntilNanos = System.nanoTime() + 1_500_000_000L
+            withContext(JavaFx) {
+                player.isMute = true
+                player.seek(Duration.millis(target.toDouble()))
+                copiedAt = null
+                player.play()
+                pulses.start()
+            }
+            val sought = withTimeoutOrNull(2_500L) {
+                frames.first { it != null && pendingSeekMillis == null }
+            }
+            if (sought == null) {
+                withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { frames.filterNotNull().first() }
+                    ?: error("The video drew no picture")
+            }
+            return withContext(JavaFx) {
+                player.pause()
+                pulses.stop()
+                val image = checkNotNull(snapshot)
+                Bitmap().apply { allocPixels(infoOf(image)) }.also { it.installPixels(pixelsOf(image)) }.asComposeImageBitmap()
+            }
+        } finally {
+            pendingSeekMillis = null
             capturingPoster = false
         }
     }

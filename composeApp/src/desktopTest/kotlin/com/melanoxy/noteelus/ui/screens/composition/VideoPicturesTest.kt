@@ -6,12 +6,20 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_choose_preview
+import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_video_poster_picker
+import noteelus.composeapp.generated.resources.composition_video_seek
+import org.jetbrains.compose.resources.getString
 import java.awt.Color
 import java.awt.GradientPaint
 import java.awt.RenderingHints
@@ -50,17 +58,29 @@ class VideoPicturesTest {
         app.close()
     }
 
-    // A sky going down to the evening over the hills, as the first picture of a video of the tram
-    private fun sunset(): BufferedImage {
+    // A sky going down to the evening over the hills, varying sun height and sky warmth by time
+    private fun sunset(atMillis: Long = 0L): BufferedImage {
         val width = 640
         val height = 360
+        val t = (atMillis / 75_000f).coerceIn(0f, 1f)
+        val topSky = Color(
+            (0x6F - (0x45 * t).toInt()).coerceIn(0, 255),
+            (0xA8 - (0x55 * t).toInt()).coerceIn(0, 255),
+            (0xDC - (0x40 * t).toInt()).coerceIn(0, 255),
+        )
+        val lowSky = Color(
+            (0xF7 - (0x10 * t).toInt()).coerceIn(0, 255),
+            (0xC5 - (0x45 * t).toInt()).coerceIn(0, 255),
+            (0x9F - (0x45 * t).toInt()).coerceIn(0, 255),
+        )
+        val sunY = 85f + 130f * t
         return BufferedImage(width, height, BufferedImage.TYPE_INT_RGB).apply {
             createGraphics().apply {
                 setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-                paint = GradientPaint(0f, 0f, Color(0x6FA8DC), 0f, height * 0.75f, Color(0xF7C59F))
+                paint = GradientPaint(0f, 0f, topSky, 0f, height * 0.75f, lowSky)
                 fillRect(0, 0, width, height)
                 color = Color(0xF29B38)
-                fill(Ellipse2D.Float(420f, 120f, 84f, 84f))
+                fill(Ellipse2D.Float(390f, sunY, 84f, 84f))
                 color = Color(0x3D5A4C)
                 fill(Path2D.Float().apply {
                     moveTo(0.0, 270.0); curveTo(160.0, 200.0, 290.0, 310.0, 440.0, 250.0)
@@ -77,6 +97,7 @@ class VideoPicturesTest {
 
     private suspend fun openNote() {
         app.videoPlayer.posterImage = sunset().toComposeImageBitmap()
+        app.videoPlayer.posterAtMillis = { ms, _, _ -> sunset(ms).toComposeImageBitmap() }
         app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/tram.mp4"] = byteArrayOf(1)
         val (folder, notes) = app.folder("Voyages", "Lisbonne" to note)
         app.ui { app.clickNote(folder, notes[0]) }
@@ -135,6 +156,44 @@ class VideoPicturesTest {
             pane(themeMode, 400, 520, isTouch = true) { scene ->
                 scene.markAt()
                 scene.save("phone-touch-$theme")
+            }
+        }
+    }
+
+    @Test
+    fun thePosterPickerInLightAndDark() = runBlocking {
+        openNote()
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val chooseLabel = getString(Res.string.composition_menu_choose_preview)
+        val pickerLabel = getString(Res.string.composition_video_poster_picker)
+        val seekLabel = getString(Res.string.composition_video_seek)
+        for ((themeMode, theme) in listOf(ThemeMode.Light to "light", ThemeMode.Dark to "dark")) {
+            pane(themeMode, 800, 640, isTouch = false) { scene ->
+                val centre = scene.markAt()
+                scene.hoverAt(centre.x, centre.y)
+                scene.fades()
+                scene.clickOn {
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(optionsLabel) == true &&
+                        !it.boundsInRoot.isEmpty
+                }
+                scene.renderFrame()
+                app.waitUntil("choose preview shows") {
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == chooseLabel } == true } != null
+                }
+                scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == chooseLabel } == true }
+                app.waitUntil("picker opens") {
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(pickerLabel) == true } != null &&
+                        scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "0:00.0 / 1:15" } == true } != null
+                }
+                scene.setProgress(
+                    { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(seekLabel) == true },
+                    0.42f,
+                )
+                app.waitUntil("scrubbed frame shown") {
+                    scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "0:31.5 / 1:15" } == true } != null
+                }
+                scene.fades()
+                scene.save("poster-picker-$theme")
             }
         }
     }

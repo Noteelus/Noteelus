@@ -15,9 +15,11 @@ data class NoteePictureLook(
     // ratio=original: the file's own proportions, nothing cut. A gallery reads it on its first picture
     // and lays its pictures in rows of one height, each as wide as its proportions want
     val isOriginalRatio: Boolean = false,
+    // poster=...: the timestamp (in milliseconds) of a video's preview frame; null uses the first frame
+    val posterMillis: Long? = null,
 ) {
     // Whether a key changes how the picture shows: without one it shows as before Notee read them
-    val isPlain get() = width == null && align == null && crop == null && rotation == 0 && !isOriginalRatio
+    val isPlain get() = width == null && align == null && crop == null && rotation == 0 && !isOriginalRatio && posterMillis == null
 }
 
 enum class NoteePictureAlign { Left, Center, Right }
@@ -33,9 +35,15 @@ const val NOTEE_PICTURE_ROTATION = "rot"
 const val NOTEE_PICTURE_RATIO = "ratio"
 // The one value ratio reads in this version: the file's own proportions
 const val NOTEE_PICTURE_RATIO_ORIGINAL = "original"
+const val NOTEE_VIDEO_POSTER = "poster"
+
+private const val MAX_POSTER_MILLIS = 86_400_000L
 
 // A percent, as 60 or 62.5: no sign, a point before the decimals
 private val PERCENT = Regex("""\d{1,3}(\.\d+)?""")
+private val POSTER_MS = Regex("""(\d+)ms""", RegexOption.IGNORE_CASE)
+private val POSTER_SEC = Regex("""(\d+)(?:\.(\d{1,3}))?s?""", RegexOption.IGNORE_CASE)
+private val POSTER_CLOCK = Regex("""(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.(\d{1,3}))?""")
 
 // The look the {…} of an embed gives a picture: none when there is no {…}
 fun noteePictureLookOf(group: String?): NoteePictureLook {
@@ -61,13 +69,70 @@ fun noteePictureLookOf(group: String?): NoteePictureLook {
     return look
 }
 
-// The look the {…} of an embed gives a video: its width and side only (4.14). A crop, a turn or a
-// ratio, even one that reads, is kept and ignored, with the warning dot: a video always shows whole
+// The look the {…} of an embed gives a video: its width, side, and preview frame timestamp (poster=).
+// A crop, a turn or a ratio, even one that reads, is kept and ignored, with the warning dot: a video always shows whole
 fun noteeVideoLookOf(group: String?): NoteePictureLook {
-    val look = noteePictureLookOf(group)
-    val cropsOrTurns = group != null && readNoteeAttributeGroup(group)?.attributes.orEmpty()
-        .any { it.name.lowercase() in setOf(NOTEE_PICTURE_CROP, NOTEE_PICTURE_ROTATION, NOTEE_PICTURE_RATIO) }
-    return NoteePictureLook(width = look.width, align = look.align, hasIgnoredKeys = look.hasIgnoredKeys || cropsOrTurns)
+    if (group == null) return NoteePictureLook()
+    val read = readNoteeAttributeGroup(group) ?: return NoteePictureLook(hasIgnoredKeys = true)
+    var look = NoteePictureLook(hasIgnoredKeys = read.hasReservedWords)
+    val seen = mutableSetOf<String>()
+    read.attributes.forEach { attribute ->
+        val key = attribute.name.lowercase()
+        val isFirst = seen.add(key)
+        val text = attribute.value?.takeIf { it.kind == NoteeValueKind.Bare || it.kind == NoteeValueKind.Quoted }?.text
+        val next = if (!isFirst || text == null) null else when (key) {
+            NOTEE_PICTURE_WIDTH -> widthOf(text)?.let { look.copy(width = it) }
+            NOTEE_PICTURE_ALIGN -> NoteePictureAlign.entries.firstOrNull { it.name.equals(text, ignoreCase = true) }?.let { look.copy(align = it) }
+            NOTEE_VIDEO_POSTER -> videoPosterMillisOf(text)?.let { look.copy(posterMillis = it) }
+            else -> null
+        }
+        look = next ?: look.copy(hasIgnoredKeys = true)
+    }
+    return look
+}
+
+// Parses a video poster timestamp: 12500ms, 12.5s, 12.5, 1:23, 1:23.450, 01:02:03.5
+internal fun videoPosterMillisOf(text: String): Long? {
+    val trimmed = text.trim()
+    POSTER_MS.matchEntire(trimmed)?.let { match ->
+        val ms = match.groupValues[1].toLongOrNull() ?: return null
+        return ms.takeIf { it in 0L..MAX_POSTER_MILLIS }
+    }
+    POSTER_SEC.matchEntire(trimmed)?.let { match ->
+        val secs = match.groupValues[1].toLongOrNull() ?: return null
+        if (secs > MAX_POSTER_MILLIS / 1_000L) return null
+        val frac = match.groupValues[2].padEnd(3, '0').toLongOrNull() ?: 0L
+        val ms = secs * 1_000L + frac
+        return ms.takeIf { it in 0L..MAX_POSTER_MILLIS }
+    }
+    POSTER_CLOCK.matchEntire(trimmed)?.let { match ->
+        val g1 = match.groupValues[1].toLongOrNull() ?: return null
+        val g2 = match.groupValues[2].toLongOrNull() ?: return null
+        val g3Str = match.groupValues[3]
+        val frac = match.groupValues[4].padEnd(3, '0').toLongOrNull() ?: 0L
+        val totalSecs = if (g3Str.isEmpty()) {
+            if (g2 >= 60L) return null
+            g1 * 60L + g2
+        } else {
+            val g3 = g3Str.toLongOrNull() ?: return null
+            if (g2 >= 60L || g3 >= 60L) return null
+            g1 * 3_600L + g2 * 60L + g3
+        }
+        if (totalSecs > MAX_POSTER_MILLIS / 1_000L) return null
+        val ms = totalSecs * 1_000L + frac
+        return ms.takeIf { it in 0L..MAX_POSTER_MILLIS }
+    }
+    return null
+}
+
+// Formats a video poster timestamp in seconds (e.g. 12s, 12.5s). Returns null for <= 0ms (default frame)
+fun noteeVideoPosterValue(millis: Long): String? {
+    if (millis <= 0L) return null
+    val whole = millis / 1_000L
+    val frac = millis % 1_000L
+    if (frac == 0L) return "${whole}s"
+    val fracStr = frac.toString().padStart(3, '0').trimEnd('0')
+    return "$whole.${fracStr}s"
 }
 
 // 60% or 60, from 5 to 100

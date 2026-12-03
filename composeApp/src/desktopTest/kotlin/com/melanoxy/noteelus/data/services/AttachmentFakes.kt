@@ -94,6 +94,9 @@ class FakeVideoPlayer : VideoPlayer {
     // The posters asked for, as the paths and the widths they were asked at
     val posters = CopyOnWriteArrayList<Pair<String, Int>>()
 
+    // The posters asked for with their requested timestamps: (path, maxWidth, atMillis)
+    val posterTimes = CopyOnWriteArrayList<Triple<String, Int, Long>>()
+
     // The extensions this device cannot decode, as .webm on the desktop
     val opensOutside = mutableSetOf<String>()
 
@@ -109,15 +112,36 @@ class FakeVideoPlayer : VideoPlayer {
     // A first picture drawn by a test, for the pictures it writes for the owner, instead of the plain green
     @Volatile var posterImage: ImageBitmap? = null
 
+    // Optional per-timestamp frame generator for tests
+    @Volatile var posterAtMillis: ((Long, Int, Int) -> ImageBitmap)? = null
+
     override fun playsItself(name: String) = name.substringAfterLast('.').lowercase() !in opensOutside
 
-    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster {
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster {
         posters += path to maxWidth
+        posterTimes += Triple(path, maxWidth, atMillis)
         kotlinx.coroutines.delay(posterMillis)
         fails?.let { throw it }
         check(!posterFails) { "The device cannot read this video" }
         val (width, height) = size
-        return VideoPoster(posterImage ?: firstPicture(width, height), width, height, 75_000L)
+        val bitmap = posterAtMillis?.invoke(atMillis, width, height)
+            ?: if (atMillis > 0L && posterImage == null) solidPicture(width, height, CUSTOM_POSTER)
+            else posterImage ?: firstPicture(width, height)
+        return VideoPoster(bitmap, width, height, 75_000L)
+    }
+
+    override suspend fun thumbnailsOf(
+        path: String,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        fails?.let { throw it }
+        if (posterFails) return emptyList()
+        val (width, height) = size
+        return timestampsMillis.map { ts ->
+            posterAtMillis?.invoke(ts, width, height)
+                ?: if (ts > 0L) solidPicture(width, height, CUSTOM_POSTER) else firstPicture(width, height)
+        }
     }
 
     // How long a video takes to open, as a large one's
@@ -138,13 +162,17 @@ class FakeVideoPlayer : VideoPlayer {
 
     companion object {
         val FIRST_PICTURE = Color(0xFF00C853)
+        val CUSTOM_POSTER = Color(0xFF2979FF)
         val PLAYING = Color(0xFFD500F9)
 
-        private fun firstPicture(width: Int, height: Int): ImageBitmap {
+        private fun firstPicture(width: Int, height: Int): ImageBitmap =
+            solidPicture(width, height, FIRST_PICTURE)
+
+        private fun solidPicture(width: Int, height: Int, color: Color): ImageBitmap {
             val small = 64
             val bitmap = ImageBitmap(small, small * height / width)
             androidx.compose.ui.graphics.Canvas(bitmap).drawRect(
-                0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), androidx.compose.ui.graphics.Paint().apply { color = FIRST_PICTURE })
+                0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), androidx.compose.ui.graphics.Paint().apply { this.color = color })
             return bitmap
         }
     }

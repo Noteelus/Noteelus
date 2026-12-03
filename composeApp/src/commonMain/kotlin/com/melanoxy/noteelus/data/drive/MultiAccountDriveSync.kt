@@ -563,8 +563,8 @@ class MultiAccountDriveSync(
         return null
     }
 
-    override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String) {
-        serviceForContainerUuid(containerUuid).uploadSealedVideoPoster(containerUuid, storedName)
+    override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String, replace: Boolean) {
+        serviceForContainerUuid(containerUuid).uploadSealedVideoPoster(containerUuid, storedName, replace = replace)
     }
 
     override suspend fun openVideoStream(

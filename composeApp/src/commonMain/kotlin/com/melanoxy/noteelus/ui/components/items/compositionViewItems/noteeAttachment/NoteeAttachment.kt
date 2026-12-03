@@ -175,6 +175,7 @@ fun NoteeAttachment(
             NoteeAttachmentKind.Video -> uiState.files.forEachIndexed { index, file ->
                 val shown = if (index == 0) controls else null
                 val minWidth = noteeVideoCardMinWidth()
+                val isPickingPoster = shown != null && shown.pickingPoster == index
                 // A long press on its picture opens it large; on a finger's pane a tap shows the
                 // controls, « Agrandir » among them (or, with none to select, « Agrandir » for a moment)
                 val open = opens?.let { open -> { open(index) } }
@@ -182,26 +183,30 @@ fun NoteeAttachment(
                 val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
                 Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
                     NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
-                        NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                            NoteeVideoPlayer(
-                                file = file,
-                                uiState = uiState,
-                                onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
-                                onTouchTap = when {
-                                    shown != null -> { { shown.toggleTap(index) } }
-                                    tap != null -> { { tap.toggle() } }
-                                    else -> null
-                                },
-                                onOpenLargeForScreenReaders = open,
-                                onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
-                            ) {
-                                NoteePictureMenuButton(shown, file, index)
-                                NoteePictureGripControl(shown, minWidth = minWidth)
-                                if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
+                        if (isPickingPoster) {
+                            NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
+                        } else {
+                            NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
+                                NoteeVideoPlayer(
+                                    file = file,
+                                    uiState = uiState,
+                                    onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
+                                    onTouchTap = when {
+                                        shown != null -> { { shown.toggleTap(index) } }
+                                        tap != null -> { { tap.toggle() } }
+                                        else -> null
+                                    },
+                                    onOpenLargeForScreenReaders = open,
+                                    onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
+                                ) {
+                                    NoteePictureMenuButton(shown, file, index)
+                                    NoteePictureGripControl(shown, minWidth = minWidth)
+                                    if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
+                                }
                             }
                         }
                     }
-                    NoteePicturePill(shown)
+                    if (!isPickingPoster) NoteePicturePill(shown)
                 }
             }
 
@@ -440,6 +445,7 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
     val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
     val playback by uiState.playback.collectAsStateWithLifecycle()
     val audio by uiState.audio.collectAsStateWithLifecycle()
+    val posterVersion by uiState.posterVersion.collectAsStateWithLifecycle()
     val transfer = tempTransfers[file.name]
     val own = playback?.takeIf { it.path == file.playbackKey }
     val loadedVideo = own?.video
@@ -506,6 +512,7 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
                         }
                     },
                     placeholderColor = colors.inverseBar,
+                    cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
                 )
             }
             if (loadedVideo != null) {
@@ -833,6 +840,13 @@ internal fun noteeTimeOf(millis: Long): String {
     val minutes = seconds / 60 % 60
     val rest = (seconds % 60).toString().padStart(2, '0')
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$rest" else "$minutes:$rest"
+}
+
+// 1:05.3, or 1:02:05.3 past an hour (tenths of a second for frame scrubbing)
+internal fun noteePreciseTimeOf(millis: Long): String {
+    val clamped = millis.coerceAtLeast(0L)
+    val tenths = (clamped % 1000L) / 100L
+    return "${noteeTimeOf(clamped)}.$tenths"
 }
 
 // A wait that says nothing aloud: what waits breathes between faint and half seen. Read in its

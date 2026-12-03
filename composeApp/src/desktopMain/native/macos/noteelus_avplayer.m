@@ -276,9 +276,10 @@ int32_t nav_available(void) {
     return 1;
 }
 
-int64_t nav_poster_create(
+int64_t nav_poster_create_at(
     const char *urlUtf8,
     int32_t maxWidth,
+    int64_t timeMs,
     int32_t *outW,
     int32_t *outH,
     int32_t *outPictureW,
@@ -312,19 +313,37 @@ int64_t nav_poster_create(
         int64_t durMs = CMTIME_IS_NUMERIC(dur) ? (int64_t)llround(CMTimeGetSeconds(dur) * 1000.0) : 0;
         if (durMs < 0) durMs = 0;
 
+        int64_t targetMs = timeMs < 0 ? 0 : timeMs;
+        if (durMs > 0 && targetMs > durMs) targetMs = durMs;
+        if (durMs > 100 && targetMs >= durMs) targetMs = durMs - 50;
+
         AVAssetImageGenerator *gen = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
         gen.appliesPreferredTrackTransform = YES;
-        gen.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1.0, 600);
-        gen.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(2.0, 600);
         if (maxWidth > 0 && dispW > maxWidth) {
             int32_t targetH = (int32_t)llround((double)dispH * ((double)maxWidth / (double)dispW));
             if (targetH < 1) targetH = 1;
             gen.maximumSize = CGSizeMake((CGFloat)maxWidth, (CGFloat)targetH);
         }
         NSError *imgErr = nil;
-        CGImageRef cgImg = [gen copyCGImageAtTime:kCMTimeZero actualTime:NULL error:&imgErr];
+        CGImageRef cgImg = NULL;
+        if (targetMs > 0) {
+            CMTime targetTime = CMTimeMakeWithSeconds((double)targetMs / 1000.0, 600);
+            gen.requestedTimeToleranceBefore = kCMTimeZero;
+            gen.requestedTimeToleranceAfter = kCMTimeZero;
+            cgImg = [gen copyCGImageAtTime:targetTime actualTime:NULL error:&imgErr];
+            if (!cgImg) {
+                imgErr = nil;
+                gen.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1.0, 600);
+                gen.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(2.0, 600);
+                cgImg = [gen copyCGImageAtTime:targetTime actualTime:NULL error:&imgErr];
+            }
+        } else {
+            gen.requestedTimeToleranceBefore = CMTimeMakeWithSeconds(1.0, 600);
+            gen.requestedTimeToleranceAfter = CMTimeMakeWithSeconds(2.0, 600);
+            cgImg = [gen copyCGImageAtTime:kCMTimeZero actualTime:NULL error:&imgErr];
+        }
         if (!cgImg) {
-            nav_write_err(imgErr, "Could not decode first frame", errBuf, errBufLen);
+            nav_write_err(imgErr, "Could not decode frame", errBuf, errBufLen);
             return 0;
         }
         int32_t picW = (int32_t)CGImageGetWidth(cgImg);
@@ -352,6 +371,20 @@ int64_t nav_poster_create(
         if (outDurationMs) *outDurationMs = durMs;
         return (int64_t)(intptr_t)poster;
     }
+}
+
+int64_t nav_poster_create(
+    const char *urlUtf8,
+    int32_t maxWidth,
+    int32_t *outW,
+    int32_t *outH,
+    int32_t *outPictureW,
+    int32_t *outPictureH,
+    int64_t *outDurationMs,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    return nav_poster_create_at(urlUtf8, maxWidth, 0, outW, outH, outPictureW, outPictureH, outDurationMs, errBuf, errBufLen);
 }
 
 int32_t nav_poster_copy_and_free(int64_t posterHandle, uint8_t *dstBgra, int32_t dstCap) {

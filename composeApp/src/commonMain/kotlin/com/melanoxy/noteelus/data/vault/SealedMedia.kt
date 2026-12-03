@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.services.FileOpener
@@ -64,22 +65,48 @@ class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () 
     override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video =
         player.loadStream(name, source, sourcePath)
 
-    override suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int): VideoPoster? =
-        player.posterOfStream(name, source, maxWidth)
+    override suspend fun posterOfStream(name: String, source: RandomAccessByteSource, maxWidth: Int, atMillis: Long): VideoPoster? =
+        player.posterOfStream(name, source, maxWidth, atMillis)
 
-    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? {
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
         if (!playsItself(path)) return null
         val targetVault = vault()
         if (targetVault != null && targetVault.isSealedPath(path)) {
             if (player.supportsStreaming) {
                 val reader = targetVault.openSealedFileReader(path) ?: return null
                 val storedName = path.substringAfterLast('/').substringAfterLast('\\')
-                return player.posterOfStream(storedName, reader.asThreadSafeSource(), maxWidth)
+                return player.posterOfStream(storedName, reader.asThreadSafeSource(), maxWidth, atMillis)
             }
             val opened = targetVault.openedCopyOf(path) ?: return null
-            return player.posterOf(opened, maxWidth)
+            return player.posterOf(opened, maxWidth, atMillis)
         }
-        return player.posterOf(path, maxWidth)
+        return player.posterOf(path, maxWidth, atMillis)
+    }
+
+    override suspend fun thumbnailsOfStream(
+        name: String,
+        source: RandomAccessByteSource,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> = player.thumbnailsOfStream(name, source, timestampsMillis, maxWidth)
+
+    override suspend fun thumbnailsOf(
+        path: String,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        if (!playsItself(path) || timestampsMillis.isEmpty()) return emptyList()
+        val targetVault = vault()
+        if (targetVault != null && targetVault.isSealedPath(path)) {
+            if (player.supportsStreaming) {
+                val reader = targetVault.openSealedFileReader(path) ?: return emptyList()
+                val storedName = path.substringAfterLast('/').substringAfterLast('\\')
+                return player.thumbnailsOfStream(storedName, reader.asThreadSafeSource(), timestampsMillis, maxWidth)
+            }
+            val opened = targetVault.openedCopyOf(path) ?: return emptyList()
+            return player.thumbnailsOf(opened, timestampsMillis, maxWidth)
+        }
+        return player.thumbnailsOf(path, timestampsMillis, maxWidth)
     }
 
     override suspend fun load(path: String): Video {

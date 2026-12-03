@@ -24,6 +24,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -36,7 +38,7 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
 
     override val supportsStreaming: Boolean = true
 
-    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = withContext(Dispatchers.IO) {
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = withContext(Dispatchers.IO) {
         val dataSource = openSealedMediaDataSource(vault(), path)
         val retriever = MediaMetadataRetriever()
         try {
@@ -51,16 +53,19 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
             // A phone stores a portrait video lying down, with a quarter turn to apply. The first
             // picture comes already turned
             val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L
-            val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxWidth, maxWidth)
-            } else {
-                retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            }
+            val duration = number(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            val targetMs = if (duration > 100L && atMillis >= duration) duration - 50L else atMillis.coerceAtLeast(0L)
+            val timeUs = targetMs * 1_000L
+            val option = if (targetMs > 0L) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+            val frame = extractFrame(retriever, timeUs, option, maxWidth)
+                ?: if (option != MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
+                    extractFrame(retriever, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxWidth)
+                } else null
             VideoPoster(
                 picture = frame?.asImageBitmap(),
                 width = if (isTurned) height else width,
                 height = if (isTurned) width else height,
-                durationMillis = number(MediaMetadataRetriever.METADATA_KEY_DURATION),
+                durationMillis = duration,
             )
         } finally {
             try {
@@ -70,6 +75,53 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
             }
         }
     }
+
+    override suspend fun thumbnailsOf(
+        path: String,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> = withContext(Dispatchers.IO) {
+        if (timestampsMillis.isEmpty()) return@withContext emptyList()
+        val dataSource = openSealedMediaDataSource(vault(), path)
+        val retriever = MediaMetadataRetriever()
+        try {
+            if (dataSource != null) {
+                retriever.setDataSource(dataSource)
+            } else {
+                java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
+            }
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            timestampsMillis.map { ts ->
+                currentCoroutineContext().ensureActive()
+                val targetMs = if (duration > 100L && ts >= duration) duration - 50L else ts.coerceAtLeast(0L)
+                extractFrame(
+                    retriever,
+                    targetMs * 1_000L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    maxWidth,
+                )?.asImageBitmap()
+            }
+        } finally {
+            try {
+                retriever.release()
+            } finally {
+                runCatching { dataSource?.close() }
+            }
+        }
+    }
+
+    private fun extractFrame(
+        retriever: MediaMetadataRetriever,
+        timeUs: Long,
+        option: Int,
+        maxWidth: Int,
+    ): android.graphics.Bitmap? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(timeUs, option, maxWidth, maxWidth)
+        } else {
+            retriever.getFrameAtTime(timeUs, option)
+        }
+    }.getOrNull()
 
     override suspend fun load(path: String): Video = withContext(Dispatchers.IO) {
         val dataSource = openSealedMediaDataSource(vault(), path)
