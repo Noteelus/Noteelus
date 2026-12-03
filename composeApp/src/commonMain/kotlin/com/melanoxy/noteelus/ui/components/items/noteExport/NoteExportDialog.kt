@@ -57,7 +57,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -1020,9 +1025,11 @@ private fun ExportSettingsPanel(
                                                 },
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Text(
-                                                text = "⇄",
-                                                style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                                            Icon(
+                                                imageVector = SwapDimensionsIcon,
+                                                contentDescription = null,
+                                                tint = Notee.colors.textMuted,
+                                                modifier = Modifier.size(15.dp),
                                             )
                                         }
                                         CompactDimensionField(
@@ -1564,4 +1571,35 @@ private fun exportSummaryText(state: NoteExportDialogState): String {
             stringResource(Res.string.export_dialog_summary_image, raster.width, raster.height)
         }
     }
+}
+
+private val SwapDimensionsIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "SwapDimensions",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Transparent),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+            strokeLineMiter = 4f,
+            pathFillType = PathFillType.NonZero,
+        ) {
+            moveTo(5f, 8f)
+            horizontalLineTo(19f)
+            moveTo(15.5f, 4.5f)
+            lineTo(19f, 8f)
+            lineTo(15.5f, 11.5f)
+            moveTo(19f, 16f)
+            horizontalLineTo(5f)
+            moveTo(8.5f, 12.5f)
+            lineTo(5f, 16f)
+            lineTo(8.5f, 19.5f)
+        }
+    }.build()
 }
