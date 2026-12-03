@@ -553,10 +553,11 @@ internal fun NoteeShownTextField(
         }
     }
 
+    val renderedValue = editor.value
     BasicTextField(
-        value = editor.value,
+        value = renderedValue,
         onValueChange = { changed ->
-            editor.onValueChange(changed)
+            editor.onValueChange(changed, baseText = renderedValue.text)
             if (hadFocus) {
                 pointAtShown(editor.value.selection.start)?.let { paneSelection?.recordCaret(it) }
                 reportLocalCursor(editor.value.selection)

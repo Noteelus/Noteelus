@@ -986,6 +986,7 @@ class CompositionViewModel(
                         colors = paneColors,
                         starts = starts,
                         calls = calls,
+                        buildTextVersion = editorState.textVersion,
                     ).also {
                         sourceStartsFlow.value = ItemSourceStarts(
                             editorState.bufferId, editorState.textFieldValue.text, starts, editorState.noteId, editorState.byHistory,
@@ -1485,10 +1486,11 @@ class CompositionViewModel(
         words: NoteeValueWords, colors: NoteeColors, starts: MutableMap<String, PaneItemSource>? = null,
         // The functions of the items, by their keys: an export's are its own
         calls: PaneCalls = PaneCalls(),
+        buildTextVersion: Long = 0L,
     ): List<CompositionItem> = try {
 
         val buildRevision = if (starts != null) noteEditorSession.currentRemoteRevision() else 0L
-        fun paneBlock(start: Int, end: Int) = noteePaneBlockOf(text, start, end, buildRevision)
+        fun paneBlock(start: Int, end: Int) = noteePaneBlockOf(text, start, end, buildRevision, buildTextVersion)
         val blocks = parseNote(text)
         val sealedIn = sealedFilesOf(openNoteId)
         val isLanNote = starts != null && openNoteId != null && lanSpaceService?.isNoteInLanSpace(openNoteId) == true
@@ -1574,7 +1576,7 @@ class CompositionViewModel(
                     pendingFocus = PendingFocus(key, nextReq)
                 }
             }
-            val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, ""), shown, colors, calls)
+            val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, "", buildRevision, buildTextVersion), shown, colors, calls)
                 .copy(
                     onKey = calls.of5(key, "keys", emptyLineKeys(bufferId, self = key, below = "$bufferId:empty:${rank + 1}", above = previousFocus)),
                     // What is typed before the line Enter or Backspace went to takes the focus goes there
@@ -3218,12 +3220,20 @@ class CompositionViewModel(
     // Writes one change of the note made from a block as the pane saw it, as one step of Annuler.
     // change gets the note and the block as it holds it, and gives the edit in the note's offsets, or
     // null. Nothing is written when the note no longer holds that block there, or is too new
-    private fun writeAtBlock(bufferId: Long, block: NoteePaneBlock, change: (note: String, current: String) -> NoteeEdit?) {
-        noteEditorSession.edit(bufferId) { value ->
+    private fun writeAtBlock(bufferId: Long, block: NoteePaneBlock, change: (note: String, current: String) -> NoteeEdit?): Long? {
+        var didWrite = false
+        val version = noteEditorSession.editAndGetTextVersion(bufferId) { value ->
             val current = currentBlockOf(value.text, block, owned = null)
             val edit = current?.let { change(value.text, it) }
-            if (edit == null) value else value.replaceKeepingSelection(edit.start, edit.end, edit.text)
+            if (edit == null) {
+                didWrite = false
+                value
+            } else {
+                didWrite = true
+                value.replaceKeepingSelection(edit.start, edit.end, edit.text)
+            }
         }
+        return if (didWrite) version else null
     }
 
     // An empty paragraph opened by a key at an empty line of the note: it keeps a key of its own, and
@@ -3360,10 +3370,18 @@ class CompositionViewModel(
         wrote: (NoteePaneBlock) -> Unit,
     ): Boolean = when {
         key == NoteeShownKey.Enter && caret == 0 && shown.isNotEmpty() -> {
-            writeAtBlock(bufferId, block) { note, current ->
+            var writtenBlockStart: Int? = null
+            var writtenBlockText: String? = null
+            val committedVersion = writeAtBlock(bufferId, block) { note, current ->
                 noteeEmptyLineBefore(note, block.start).also { edit ->
-                    wrote(NoteePaneBlock(block.start + edit.text.length, current))
+                    writtenBlockStart = block.start + edit.text.length
+                    writtenBlockText = current
                 }
+            }
+            val nextStart = writtenBlockStart
+            val nextText = writtenBlockText
+            if (committedVersion != null && nextStart != null && nextText != null) {
+                wrote(NoteePaneBlock(nextStart, nextText, noteEditorSession.currentRemoteRevision(), committedVersion))
             }
             true
         }
@@ -3371,10 +3389,18 @@ class CompositionViewModel(
             val note = noteEditorSession.editorStateFlow.value.textFieldValue.text
             if (currentBlockOf(note, block, owned = null) == null || noteeEmptyLineBeforeRemoved(note, block.start) == null) false
             else {
-                writeAtBlock(bufferId, block) { now, current ->
+                var writtenBlockStart: Int? = null
+                var writtenBlockText: String? = null
+                val committedVersion = writeAtBlock(bufferId, block) { now, current ->
                     noteeEmptyLineBeforeRemoved(now, block.start)?.also { edit ->
-                        wrote(NoteePaneBlock(block.start - (edit.end - edit.start), current))
+                        writtenBlockStart = block.start - (edit.end - edit.start)
+                        writtenBlockText = current
                     }
+                }
+                val nextStart = writtenBlockStart
+                val nextText = writtenBlockText
+                if (committedVersion != null && nextStart != null && nextText != null) {
+                    wrote(NoteePaneBlock(nextStart, nextText, noteEditorSession.currentRemoteRevision(), committedVersion))
                 }
                 true
             }
@@ -3445,7 +3471,9 @@ class CompositionViewModel(
         if (block == null) return@keys key != NoteeShownKey.BackspaceAtStart
         val isEmpty = isNoteeItemEmpty(block.text, index)
         // The item keeps the focus, and its field the list as written
-        fun indent(isDeeper: Boolean) = writeItemIndent(bufferId, block, index, isDeeper)?.also { written -> wrote(NoteePaneBlock(block.start, written)) }
+        fun indent(isDeeper: Boolean) = writeItemIndent(bufferId, block, index, isDeeper)?.also { written ->
+            wrote(NoteePaneBlock(block.start, written, noteEditorSession.currentRemoteRevision(), noteEditorSession.currentTextVersion()))
+        }
         when (key) {
             NoteeShownKey.Tab, NoteeShownKey.ShiftTab -> indent(isDeeper = key == NoteeShownKey.Tab)
             NoteeShownKey.Enter -> if (isEmpty) {

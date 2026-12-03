@@ -201,4 +201,98 @@ class NoteeShownTextEditorTest {
         assertEquals(Triple(1, 3, "x"), editOf("abcd", "axd", 2))
         assertEquals(Triple(1, 2, ""), editOf("abc", "ac", 1))
     }
+
+    @Test
+    fun remoteLineAppendedInsideParagraphWithPrefixMatchingIsInNoteUpdatesEditorImmediately() {
+        var noteText = "Bonjour"
+        fun prefixBlockEditing(block: NoteePaneBlock) = NoteeShownEditing(
+            block = block,
+            write = { expected, base, _, from, to, typed, burst ->
+                if (expected != null && noteText != expected.text) NoteeShownWritten.Stale
+                else noteeSourceEditOf(base, from, to, typed, ::valueOf)?.let { edit ->
+                    noteText = base.replaceRange(edit.start, edit.end, edit.text)
+                    writes += noteText
+                    bursts += burst
+                    NoteeShownWritten.Written(NoteePaneBlock(0, noteText, textVersion = 2L), shownOf(noteText))
+                } ?: NoteeShownWritten.Refused
+            },
+            // Simulates resolveBlock/currentBlockOf matching only the first N lines of an appended paragraph
+            isInNote = { b -> noteText.startsWith(b.text) },
+            onUndo = {}, onRedo = {}, onFocusChange = { _, _ -> },
+        )
+
+        val initialBlock = NoteePaneBlock(0, "Bonjour", textVersion = 1L)
+        val editor = NoteeShownTextEditor(shownOf("Bonjour"), initialBlock, prefixBlockEditing(initialBlock))
+        editor.startAt(7)
+
+        noteText = "Bonjour\nTexte de Bob"
+        val remoteBlock = NoteePaneBlock(0, noteText, textVersion = 2L)
+        val remoteEditing = prefixBlockEditing(remoteBlock)
+        val remoteShown = shownOf(noteText)
+        assertEquals(remoteShown, editor.restText(remoteShown, remoteEditing))
+
+        editor.onRead(remoteShown, remoteBlock, remoteEditing)
+        assertEquals("Bonjour\nTexte de Bob", editor.value.text)
+    }
+
+    @Test
+    fun remoteParagraphInsertedAboveWithShiftedMatchingIsInNoteUpdatesEditorImmediately() {
+        var noteText = "Alice"
+        fun shiftedNoteEditing(block: NoteePaneBlock) = NoteeShownEditing(
+            block = block,
+            write = { expected, _, _, _, _, _, _ -> NoteeShownWritten.Stale },
+            isInNote = { b -> b.text in noteText },
+            onUndo = {}, onRedo = {}, onFocusChange = { _, _ -> },
+        )
+
+        val initialBlock = NoteePaneBlock(0, "Alice", textVersion = 1L)
+        val editor = NoteeShownTextEditor(shownOf("Alice"), initialBlock, shiftedNoteEditing(initialBlock))
+        editor.startAt(5)
+
+        noteText = "Bob paragraph\n\nAlice"
+        val remoteSlot0Block = NoteePaneBlock(0, "Bob paragraph", textVersion = 2L)
+        val remoteEditing = shiftedNoteEditing(remoteSlot0Block)
+        editor.onRead(shownOf("Bob paragraph"), remoteSlot0Block, remoteEditing)
+        assertEquals("Bob paragraph", editor.value.text)
+    }
+
+    @Test
+    fun staleBaseTextSelectionOnlyCallbackDoesNotDeleteRemoteText() {
+        val editor = editorOf("Hello")
+        editor.startAt(5)
+
+        note = "Hello World"
+        val updatedBlock = NoteePaneBlock(0, note, textVersion = 2L)
+        editor.onRead(shownOf(note), updatedBlock, editing.copy(block = updatedBlock))
+        assertEquals("Hello World", editor.value.text)
+
+        editor.onValueChange(TextFieldValue("Hello", TextRange(0, 5)), baseText = "Hello")
+        assertEquals("Hello World", note)
+        assertEquals("Hello World", editor.value.text)
+        assertEquals(TextRange(0, 5), editor.value.selection)
+    }
+
+    @Test
+    fun stalePreRemoteDragSelectionDoesNotDeleteRemoteTextWhileRealBackspaceDoes() {
+        val editor = editorOf("Hello")
+        editor.startAt(2)
+
+        note = "Hello World"
+        val updatedBlock = NoteePaneBlock(0, note, textVersion = 2L)
+        editor.onRead(shownOf(note), updatedBlock, editing.copy(block = updatedBlock))
+        assertEquals("Hello World", editor.value.text)
+
+        // Simulates a stale drag-selection callback with updated baseText but pre-remote text
+        editor.onValueChange(TextFieldValue("Hello", TextRange(0, 5)), baseText = "Hello World")
+        assertEquals("Hello World", note)
+        assertEquals("Hello World", editor.value.text)
+        assertEquals(TextRange(0, 5), editor.value.selection)
+
+        // Now user explicitly selects " World" (5..11) and deletes it with Backspace -> real edit succeeds
+        editor.onValueChange(editor.value.copy(selection = TextRange(5, 11)), baseText = "Hello World")
+        editor.onValueChange(TextFieldValue("Hello", TextRange(5)), baseText = "Hello World")
+        assertEquals("Hello", note)
+        assertEquals("Hello", editor.value.text)
+        assertEquals(TextRange(5), editor.value.selection)
+    }
 }

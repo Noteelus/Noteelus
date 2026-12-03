@@ -177,6 +177,7 @@ class LanSpaceService(
 
     private val lastSyncedMd5ByNoteUuid = mutableMapOf<String, String>()
     private val lastSyncedContentByNoteUuid = mutableMapOf<String, String>()
+    private val recentContentByNoteUuid = mutableMapOf<String, LinkedHashMap<String, String>>()
     private val lastStructureHashByRoomUuid = mutableMapOf<String, String>()
     private val roomLogicalClock = mutableMapOf<String, Long>()
     private val lastSyncedStructureByRoom = mutableMapOf<String, SyncedRoomSnapshot>()
@@ -208,7 +209,22 @@ class LanSpaceService(
     @kotlin.concurrent.Volatile
     private var started = false
 
+    @kotlin.concurrent.Volatile
+    private var localEditSignal: Channel<Long>? = null
+
     private val backgroundJobs = mutableListOf<Job>()
+
+    private fun recordRecentContentLocked(noteUuid: String, content: String): String {
+        val md5 = md5Hex(content)
+        val map = recentContentByNoteUuid.getOrPut(noteUuid) { LinkedHashMap() }
+        map.remove(md5)
+        map[md5] = content
+        while (map.size > 24) {
+            val eldest = map.entries.first().key
+            map.remove(eldest)
+        }
+        return md5
+    }
 
     @OptIn(FlowPreview::class)
     fun start() {
@@ -232,13 +248,15 @@ class LanSpaceService(
             }
         }
 
-        val editSignal = Channel<Pair<Long?, String>>(Channel.CONFLATED)
+        val editSignal = Channel<Long>(Channel.CONFLATED)
+        localEditSignal = editSignal
         backgroundJobs += scope.launch {
             noteRepository.noteEditorSession.editorStateFlow
                 .map { Triple(it.noteId, it.textFieldValue.text, it.remoteRevision) }
                 .distinctUntilChanged()
                 .collect { (noteId, text, remoteRev) ->
                     val prev = lastObservedEditorState
+                    val isNoteSwitch = prev == null || prev.first != noteId
                     val isLocalTextEdit = prev != null && prev.first == noteId && prev.second != text && prev.third == remoteRev
                     if (isLocalTextEdit && noteId != null) {
                         val meta = resolveLanNoteMeta(noteId)
@@ -247,8 +265,24 @@ class LanSpaceService(
                         }
                     }
                     lastObservedEditorState = Triple(noteId, text, remoteRev)
-                    if (isLocalTextEdit || prev == null || prev.first != noteId) {
-                        editSignal.trySend(noteId to text)
+                    if (isNoteSwitch && noteId != null) {
+                        val state = noteRepository.noteEditorSession.editorStateFlow.value
+                        val meta = resolveLanNoteMeta(noteId)
+                        if (meta != null) {
+                            roomMutexFor(meta.roomUuid).withLock {
+                                recordRecentContentLocked(meta.noteUuid, text)
+                                if (state.noteId == noteId && text == state.savedText) {
+                                    val md5 = md5Hex(text)
+                                    lastSyncedMd5ByNoteUuid.putIfAbsent(meta.noteUuid, md5)
+                                    lastSyncedContentByNoteUuid.putIfAbsent(meta.noteUuid, text)
+                                }
+                            }
+                            if (state.noteId == noteId && text != state.savedText) {
+                                editSignal.trySend(noteId)
+                            }
+                        }
+                    } else if (isLocalTextEdit && noteId != null) {
+                        editSignal.trySend(noteId)
                     }
                 }
         }
@@ -263,10 +297,7 @@ class LanSpaceService(
                         latest = editSignal.tryReceive().getOrNull() ?: break
                     }
                 }
-                val (noteId, text) = latest
-                if (noteId != null) {
-                    onLocalOpenNoteEdited(noteId, text)
-                }
+                onLocalOpenNoteEdited(latest)
                 lastSentAt = clock.now().toEpochMilliseconds()
             }
         }
@@ -308,6 +339,8 @@ class LanSpaceService(
 
     fun stop() {
         started = false
+        localEditSignal?.close()
+        localEditSignal = null
         backgroundJobs.forEach { it.cancel() }
         backgroundJobs.clear()
         clearAllRemoteCursors()
@@ -323,6 +356,8 @@ class LanSpaceService(
 
     internal suspend fun stopAndAwait() {
         started = false
+        localEditSignal?.close()
+        localEditSignal = null
         backgroundJobs.forEach { it.cancel() }
         backgroundJobs.clear()
         clearAllRemoteCursors()
@@ -352,6 +387,9 @@ class LanSpaceService(
             sessionsByRoom.clear()
             roomStatusByUuidState.value = emptyMap()
         }
+        lastSyncedMd5ByNoteUuid.clear()
+        lastSyncedContentByNoteUuid.clear()
+        recentContentByNoteUuid.clear()
         lastStructureHashByRoomUuid.clear()
         roomLogicalClock.clear()
         lastSyncedStructureByRoom.clear()
@@ -784,49 +822,55 @@ class LanSpaceService(
         return meta
     }
 
-    private suspend fun onLocalOpenNoteEdited(noteId: Long, liveText: String) {
+    private suspend fun onLocalOpenNoteEdited(noteId: Long) {
         val meta = resolveLanNoteMeta(noteId) ?: return
-        val newMd5 = md5Hex(liveText)
-        val prevMd5 = lastSyncedMd5ByNoteUuid[meta.noteUuid]
-        if (prevMd5 == newMd5) return
+        val patch = roomMutexFor(meta.roomUuid).withLock {
+            val editorState = noteRepository.noteEditorSession.editorStateFlow.value
+            if (editorState.noteId != noteId) return@withLock null
+            val liveText = editorState.textFieldValue.text
+            val newMd5 = md5Hex(liveText)
+            val prevMd5 = lastSyncedMd5ByNoteUuid[meta.noteUuid]
+            if (prevMd5 == newMd5) return@withLock null
 
-        val liveNote = sharedDao.noteById(noteId)
-        val title = liveNote?.title ?: meta.title
-        if (title != meta.title) {
-            cachedOpenLanNoteMeta = meta.copy(title = title)
-        }
-        val editorState = noteRepository.noteEditorSession.editorStateFlow.value
-        val localCursor = noteRepository.noteEditorSession.localCursorFlow.value
-            ?.takeIf { it.noteId == noteId && it.fromPane && it.bufferId == editorState.bufferId }
-        val selStart = (localCursor?.selectionStart ?: if (editorState.noteId == noteId) editorState.textFieldValue.selection.start else 0)
-            .coerceIn(0, liveText.length)
-        val selEnd = (localCursor?.selectionEnd ?: if (editorState.noteId == noteId) editorState.textFieldValue.selection.end else 0)
-            .coerceIn(0, liveText.length)
+            val liveNote = sharedDao.noteById(noteId)
+            val title = liveNote?.title ?: meta.title
+            if (title != meta.title) {
+                cachedOpenLanNoteMeta = meta.copy(title = title)
+            }
+            val localCursor = noteRepository.noteEditorSession.localCursorFlow.value
+                ?.takeIf { it.noteId == noteId && it.fromPane && it.bufferId == editorState.bufferId }
+            val selStart = (localCursor?.selectionStart ?: editorState.textFieldValue.selection.start)
+                .coerceIn(0, liveText.length)
+            val selEnd = (localCursor?.selectionEnd ?: editorState.textFieldValue.selection.end)
+                .coerceIn(0, liveText.length)
 
-        val nowMs = clock.now().toEpochMilliseconds()
-        val updatedAt = maxOf(
-            nowMs,
-            liveNote?.updatedInstant?.toEpochMilliseconds() ?: 0L,
-            noteRepository.noteEditorSession.lastLocalEditMillis,
-        )
-        val patch = LanMessage.NoteContentPatch(
-            roomUuid = meta.roomUuid,
-            noteUuid = meta.noteUuid,
-            title = title,
-            content = liveText,
-            baseContentMd5 = prevMd5 ?: md5Hex(liveNote?.content ?: liveText),
-            updatedAtMillis = updatedAt,
-            senderDeviceId = transport.localDeviceId,
-            cursorStart = selStart,
-            cursorEnd = selEnd,
-            senderDeviceName = transport.localDeviceName,
-        )
-        lastSyncedMd5ByNoteUuid[meta.noteUuid] = newMd5
-        lastSyncedContentByNoteUuid[meta.noteUuid] = liveText
-        if (lastBroadcastCursor?.second == meta.noteUuid) {
-            lastBroadcastCursorRoomUuid = meta.roomUuid
-            lastBroadcastCursor = Triple(meta.roomUuid, meta.noteUuid, selStart to selEnd)
-        }
+            val nowMs = clock.now().toEpochMilliseconds()
+            val updatedAt = maxOf(
+                nowMs,
+                liveNote?.updatedInstant?.toEpochMilliseconds() ?: 0L,
+                noteRepository.noteEditorSession.lastLocalEditMillis,
+            )
+            val built = LanMessage.NoteContentPatch(
+                roomUuid = meta.roomUuid,
+                noteUuid = meta.noteUuid,
+                title = title,
+                content = liveText,
+                baseContentMd5 = prevMd5 ?: md5Hex(liveNote?.content ?: liveText),
+                updatedAtMillis = updatedAt,
+                senderDeviceId = transport.localDeviceId,
+                cursorStart = selStart,
+                cursorEnd = selEnd,
+                senderDeviceName = transport.localDeviceName,
+            )
+            lastSyncedMd5ByNoteUuid[meta.noteUuid] = newMd5
+            lastSyncedContentByNoteUuid[meta.noteUuid] = liveText
+            recordRecentContentLocked(meta.noteUuid, liveText)
+            if (lastBroadcastCursor?.second == meta.noteUuid) {
+                lastBroadcastCursorRoomUuid = meta.roomUuid
+                lastBroadcastCursor = Triple(meta.roomUuid, meta.noteUuid, selStart to selEnd)
+            }
+            built
+        } ?: return
         broadcastToRoom(meta.roomUuid, encodeLanMessage(patch))
     }
 
@@ -939,6 +983,7 @@ class LanSpaceService(
         val mutex = roomMutexFor(patch.roomUuid)
         var missingAttachments: Set<String> = emptySet()
         var requestSnapshot = false
+        var broadcastMergedNoteId: Long? = null
         mutex.withLock {
             val space = spaceDao.spaceByUuid(patch.roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
                 ?: return@withLock
@@ -972,8 +1017,10 @@ class LanSpaceService(
             if (resolveNoteSpaceId(existing) != space.id) return@withLock
             observeRoomTimestampLocked(patch.roomUuid, patch.updatedAtMillis)
 
+            val recentByMd5 = recentContentByNoteUuid[patch.noteUuid]
             val cachedBase = lastSyncedContentByNoteUuid[patch.noteUuid]
             val preResolvedBase = when {
+                recentByMd5 != null && patch.baseContentMd5 in recentByMd5 -> recentByMd5[patch.baseContentMd5]
                 cachedBase != null && md5Hex(cachedBase) == patch.baseContentMd5 -> cachedBase
                 md5Hex(existing.content) == patch.baseContentMd5 -> existing.content
                 else -> null
@@ -1017,8 +1064,17 @@ class LanSpaceService(
                     } else {
                         existing.title
                     }
-                    lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(mergedText)
-                    lastSyncedContentByNoteUuid[patch.noteUuid] = mergedText
+                    recordRecentContentLocked(patch.noteUuid, mergeResult.previousText)
+                    recordRecentContentLocked(patch.noteUuid, patch.content)
+                    recordRecentContentLocked(patch.noteUuid, mergedText)
+                    if (mergedText == patch.content) {
+                        lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(mergedText)
+                        lastSyncedContentByNoteUuid[patch.noteUuid] = mergedText
+                    } else {
+                        lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(patch.content)
+                        lastSyncedContentByNoteUuid[patch.noteUuid] = patch.content
+                        broadcastMergedNoteId = existing.id
+                    }
                     shiftRemoteCursorsForNote(
                         roomUuid = patch.roomUuid,
                         noteUuid = patch.noteUuid,
@@ -1053,6 +1109,8 @@ class LanSpaceService(
 
                 is LiveRemoteMergeResult.Unchanged -> {
                     val text = mergeResult.text
+                    recordRecentContentLocked(patch.noteUuid, patch.content)
+                    recordRecentContentLocked(patch.noteUuid, text)
                     lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(text)
                     lastSyncedContentByNoteUuid[patch.noteUuid] = text
                     if (patch.cursorStart != null && patch.cursorEnd != null) {
@@ -1106,6 +1164,8 @@ class LanSpaceService(
                     } else {
                         existing.title
                     }
+                    recordRecentContentLocked(patch.noteUuid, patch.content)
+                    recordRecentContentLocked(patch.noteUuid, mergedContent)
                     lastSyncedMd5ByNoteUuid[patch.noteUuid] = md5Hex(mergedContent)
                     lastSyncedContentByNoteUuid[patch.noteUuid] = mergedContent
                     if (patch.cursorStart != null && patch.cursorEnd != null) {
@@ -1137,6 +1197,7 @@ class LanSpaceService(
                 }
             }
         }
+        broadcastMergedNoteId?.let { localEditSignal?.trySend(it) }
         if (requestSnapshot) {
             runCatching { senderSession.connection.send(encodeLanMessage(LanMessage.SnapshotRequest(patch.roomUuid))) }
         }
@@ -1608,6 +1669,8 @@ class LanSpaceService(
                         ) {
                             anyLocalWon = true
                         }
+                        recordRecentContentLocked(dto.uuid, dto.content)
+                        recordRecentContentLocked(dto.uuid, resolvedText)
                         lastSyncedMd5ByNoteUuid[dto.uuid] = md5Hex(resolvedText)
                         lastSyncedContentByNoteUuid[dto.uuid] = resolvedText
                         val needsDbUpdate = resolvedText != existing.content ||
@@ -1637,6 +1700,7 @@ class LanSpaceService(
                     } else {
                         departures.remove("note" to dto.uuid)
                         remoteTsByKey["note" to dto.uuid] = dto.updatedAtMillis
+                        recordRecentContentLocked(dto.uuid, dto.content)
                         lastSyncedMd5ByNoteUuid[dto.uuid] = md5Hex(dto.content)
                         lastSyncedContentByNoteUuid[dto.uuid] = dto.content
                         noteDao.upsert(

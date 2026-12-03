@@ -41,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.lan.mapRangeAcrossDiff
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.isSelectAllShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
@@ -221,12 +222,18 @@ internal fun NoteeTableCellField(
     val caretPadPx = with(density) { 60.dp.toPx() }
     val maxPadTargetHeightPx = with(density) { 120.dp.toPx() }
 
+    val renderedValue = value
     BasicTextField(
-        value = value,
+        value = renderedValue,
         onValueChange = { changed ->
-            if (changed.text == shownNow()) {
+            val currentShown = shownNow()
+            if (changed.text == currentShown) {
                 if (typed == null) base = latestSource
                 typed = changed
+            } else if (changed.text == renderedValue.text) {
+                if (typed == null) base = latestSource
+                val mapped = mapRangeAcrossDiff(changed.text, currentShown, changed.selection)
+                typed = TextFieldValue(currentShown, mapped)
             } else {
                 typed = write(changed.text, changed)
             }

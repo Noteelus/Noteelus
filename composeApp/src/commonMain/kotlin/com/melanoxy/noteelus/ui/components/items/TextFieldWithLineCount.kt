@@ -141,6 +141,7 @@ fun TextFieldWithLineCount(
     bufferId: Long,
     textFieldValue: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
+    onBaseValueChange: ((baseText: String, newValue: TextFieldValue) -> Unit)? = null,
     onKeyShortcutPressed: (KeyShortcut) -> Unit,
     // The field of whichever note is open, for the screen to give it the focus. The field it
     // focuses is still that of the note before when a note is on its way: the new one then
@@ -303,8 +304,14 @@ fun TextFieldWithLineCount(
         if (kept !== unfolded) unfolded = kept
         return value
     }
-    val guardedChange: (TextFieldValue) -> Unit = { new -> onValueChange(guard(textFieldValue, new)) }
-    val guardedKeyChange: (TextFieldValue) -> Unit = { new -> onValueChange(guard(newestValue(), new)) }
+    val emitChange: (String, TextFieldValue) -> Unit = { base, new ->
+        onBaseValueChange?.invoke(base, new) ?: onValueChange(new)
+    }
+    val guardedChange: (TextFieldValue) -> Unit = { new -> emitChange(textFieldValue.text, guard(textFieldValue, new)) }
+    val guardedKeyChange: (TextFieldValue) -> Unit = { new ->
+        val before = newestValue()
+        emitChange(before.text, guard(before, new))
+    }
     // A selection put elsewhere by what is not the field (Rechercher, the pane, Annuler, Drive) folds
     // it again too. Read on the session's value, which the screen can be a frame behind
     if (unfolded != null) SideEffect {
@@ -317,7 +324,7 @@ fun TextFieldWithLineCount(
     val caretOut = folds?.guarded(textFieldValue, textFieldValue)?.takeIf { it.selection != textFieldValue.selection }
     if (caretOut != null) SideEffect {
         val newest = newestValue()
-        if (newest.text == textFieldValue.text && newest.selection == textFieldValue.selection) onValueChange(caretOut)
+        if (newest.text == textFieldValue.text && newest.selection == textFieldValue.selection) emitChange(newest.text, caretOut)
     }
     val shownResults = remember(noteResults, resultsWay, folds) {
         EditorShownResults(noteResults, resultsWay, folds)
@@ -368,7 +375,7 @@ fun TextFieldWithLineCount(
         if (folds == null || newest.text != hit.text) return
         unfolded = EditorUnfolded(hit.text, NoteeUnfold(hit.fold.areaStart, hit.fold.end))
         hoveredFold = null
-        onValueChange(newest.copy(selection = selection, composition = null))
+        emitChange(newest.text, newest.copy(selection = selection, composition = null))
     }
     val foldInput = remember { EditorFoldInput() }
     foldInput.hitAt = { at ->
