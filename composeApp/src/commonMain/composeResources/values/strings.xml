@@ -1440,7 +1440,6 @@
     <string name="export_dialog_unit_in">in</string>
     <string name="export_dialog_custom_pdf_invalid_mm">Enter values between 50 and 1000 mm</string>
     <string name="export_dialog_custom_pdf_invalid_in">Enter values between 2 and 39 in</string>
-    <string name="export_dialog_a11y_swap_dimensions">Swap width and height</string>
     <string name="export_dialog_orientation">Orientation</string>
     <string name="export_dialog_orientation_portrait">Portrait</string>
     <string name="export_dialog_orientation_landscape">Landscape</string>
