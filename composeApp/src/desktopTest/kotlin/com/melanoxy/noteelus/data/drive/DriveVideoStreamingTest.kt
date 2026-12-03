@@ -1,18 +1,30 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.cipher.CHUNK_BYTES
+import com.melanoxy.noteelus.data.cipher.FILE_HEADER_BYTES
+import com.melanoxy.noteelus.data.cipher.FileReaderOpening
+import com.melanoxy.noteelus.data.cipher.NOTE
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.cipher.SEALED_CHUNK_BYTES
 import com.melanoxy.noteelus.data.cipher.SealedFileDamagedException
+import com.melanoxy.noteelus.data.cipher.cipher
+import com.melanoxy.noteelus.data.cipher.containerKey
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.LocalVideoStreamServer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -358,6 +370,152 @@ class DriveVideoStreamingTest {
         } finally {
             a.close()
             b.close()
+        }
+    }
+
+    @Test
+    fun driveRangeSourcePrefetchesAheadDuringSequentialPlayback() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val totalSize = 5 * 1024 * 1024
+        val blockBytes = 512 * 1024
+        val payload = ByteArray(totalSize) { i -> ((i * 31 + 7) and 0xFF).toByte() }
+        val now = kotlin.time.Instant.fromEpochMilliseconds(1_000L)
+        drive.files["big-video"] = FakeDrive.File(
+            id = "big-video",
+            name = "big.mp4",
+            isFolder = false,
+            parents = mutableListOf("root"),
+            bytes = payload,
+            modifiedTime = now,
+            createdTime = now,
+            appProperties = mutableMapOf(),
+        )
+        val driveClient = DriveClient(driveHttpClient(drive.engine()), FakeDriveAuth())
+
+        val source = DriveRangeSource(
+            drive = driveClient,
+            fileId = "big-video",
+            size = totalSize.toLong(),
+            blockBytes = blockBytes,
+            prefetchBlocks = 3,
+        )
+        try {
+            // Read block 0 sequentially in 64 KiB chunks (triggers prefetch of blocks 1..3)
+            val chunk = ByteArray(64 * 1024)
+            var pos = 0
+            while (pos < blockBytes) {
+                val read = source.readAt(pos.toLong(), chunk, 0, chunk.size)
+                assertEquals(chunk.size, read)
+                assertContentEquals(payload.copyOfRange(pos, pos + read), chunk)
+                pos += read
+            }
+
+            // Wait for background prefetch of blocks 1..3 (blocks 0..3 fetched)
+            val expectedStarts = listOf(0L, blockBytes.toLong(), 2L * blockBytes, 3L * blockBytes)
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (!drive.rangeRequests.map { it.first }.containsAll(expectedStarts) && System.currentTimeMillis() < deadline) {
+                delay(20)
+            }
+            assertTrue(
+                drive.rangeRequests.map { it.first }.containsAll(expectedStarts),
+                "Expected prefetched blocks 0..3 ($expectedStarts), got ${drive.rangeRequests}",
+            )
+            val beforeVerify = drive.rangeRequests.size
+
+            // Reading blocks 1, 2, 3 must hit the prefetched cache without re-requesting any of blocks 0..3
+            // (sliding read-ahead may concurrently prefetch blocks 4+)
+            val verify = ByteArray(3 * blockBytes)
+            var copied = 0
+            while (copied < verify.size) {
+                val n = source.readAt((blockBytes + copied).toLong(), verify, copied, minOf(64 * 1024, verify.size - copied))
+                assertTrue(n > 0)
+                copied += n
+            }
+            assertContentEquals(payload.copyOfRange(blockBytes, 4 * blockBytes), verify)
+            val reRequested = drive.rangeRequests.drop(beforeVerify).filter { it.first < 4L * blockBytes }
+            assertEquals(emptyList(), reRequested, "Expected blocks 1..3 to serve from cache without new Drive requests")
+        } finally {
+            source.close()
+        }
+    }
+
+    @Test
+    fun sealedFileReaderCachesMultipleChunksAndPrefetchesSequentially() = runBlocking<Unit> {
+        val plain = ByteArray(1024 * 1024) { i -> ((i * 59 + 13) and 0xFF).toByte() } // 16 chunks of 64 KiB
+        val key = containerKey()
+        val sealedOut = ByteArrayOutputStream()
+        cipher.sealFile(key, NOTE, ByteArrayInputStream(plain)::read, sealedOut::write)
+        val sealedBytes = sealedOut.toByteArray()
+
+        val chunkReadCounts = ConcurrentHashMap<Long, Int>()
+        val countReads = AtomicBoolean(false)
+        val countingSource = object : RandomAccessByteSource {
+            override val size: Long = sealedBytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                if (countReads.get() && position >= FILE_HEADER_BYTES) {
+                    val chunkIndex = (position - FILE_HEADER_BYTES) / SEALED_CHUNK_BYTES
+                    chunkReadCounts.merge(chunkIndex, 1, Int::plus)
+                }
+                if (position >= size) return -1
+                val take = minOf(length.toLong(), size - position).toInt()
+                sealedBytes.copyInto(buffer, offset, position.toInt(), position.toInt() + take)
+                return take
+            }
+
+            override fun close() = Unit
+        }
+
+        val reader = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(key, NOTE, countingSource)).reader
+        try {
+            // Alternate reads between chunk 0 and chunk 10 (e.g. interleaved video/audio tracks)
+            countReads.set(true)
+            val buf = ByteArray(4096)
+            repeat(10) {
+                assertEquals(4096, reader.readAt(0L, buf, 0, buf.size))
+                assertContentEquals(plain.copyOfRange(0, 4096), buf)
+                val offset10 = 10L * CHUNK_BYTES
+                assertEquals(4096, reader.readAt(offset10, buf, 0, buf.size))
+                assertContentEquals(plain.copyOfRange(offset10.toInt(), offset10.toInt() + 4096), buf)
+            }
+            assertEquals(1, chunkReadCounts[0L], "Chunk 0 must only be read & decrypted once across interleaved reads")
+            assertEquals(1, chunkReadCounts[10L], "Chunk 10 must only be read & decrypted once across interleaved reads")
+        } finally {
+            reader.close()
+        }
+
+        // Now verify async sequential pre-decryption via asThreadSafeSource(prefetchChunks = 4)
+        chunkReadCounts.clear()
+        countReads.set(false)
+        val reader2 = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(key, NOTE, countingSource)).reader
+        val buffered = reader2.asThreadSafeSource(prefetchChunks = 4)
+        try {
+            countReads.set(true)
+            // Read chunks 0..2 sequentially
+            val seqBuf = ByteArray(CHUNK_BYTES)
+            for (c in 0L..2L) {
+                val n = buffered.readAt(c * CHUNK_BYTES, seqBuf, 0, CHUNK_BYTES)
+                assertEquals(CHUNK_BYTES, n)
+                assertContentEquals(plain.copyOfRange((c * CHUNK_BYTES).toInt(), ((c + 1) * CHUNK_BYTES).toInt()), seqBuf)
+            }
+
+            // Wait briefly for background pre-decryption of chunks 3..6
+            val deadline = System.currentTimeMillis() + 2_000L
+            while ((3L..6L).any { (chunkReadCounts[it] ?: 0) == 0 } && System.currentTimeMillis() < deadline) {
+                delay(20)
+            }
+            for (c in 3L..6L) {
+                assertEquals(1, chunkReadCounts[c], "Chunk $c should have been pre-decrypted once in background")
+            }
+
+            // Subsequent reads of chunks 3..6 must be served from the decrypted LRU cache with zero extra reads
+            for (c in 3L..6L) {
+                val n = buffered.readAt(c * CHUNK_BYTES, seqBuf, 0, CHUNK_BYTES)
+                assertEquals(CHUNK_BYTES, n)
+                assertContentEquals(plain.copyOfRange((c * CHUNK_BYTES).toInt(), ((c + 1) * CHUNK_BYTES).toInt()), seqBuf)
+                assertEquals(1, chunkReadCounts[c], "Chunk $c must not be re-read from underlying source")
+            }
+        } finally {
+            buffered.close()
         }
     }
 }

@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
 
 private const val MAC_AV_RESOURCE_PATH = "macos/libnoteelus_avplayer.dylib"
 private const val MAC_AV_MAX_WIDTH = 1_920
-private const val MAC_AV_FRAME_INTERVAL_MS = 16L
+private const val MAC_AV_FRAME_INTERVAL_NS = 16_666_667L
 private const val MAC_AV_BUFFERS = 3
 
 private interface NoteelusAvPlayerLib : Library {
@@ -351,6 +351,7 @@ private class MacAvVideo(
     private val buffers = arrayOfNulls<Bitmap>(MAC_AV_BUFFERS)
     private var nextBuffer = 0
     private var scratchBgra = ByteArray(0)
+    private var installBgra = ByteArray(0)
 
     private val outPos = LongByReference()
     private val outDur = LongByReference()
@@ -378,12 +379,16 @@ private class MacAvVideo(
             val active = playingFlag.get()
             val refreshing = System.nanoTime() < refreshUntilNanos.get()
             if (active || refreshing) {
+                val frameStartNs = System.nanoTime()
                 pollState()
                 copyFrame(force = refreshing && !active)
-                try {
-                    Thread.sleep(MAC_AV_FRAME_INTERVAL_MS)
-                } catch (_: InterruptedException) {
-                    break
+                val remainingMs = (MAC_AV_FRAME_INTERVAL_NS - (System.nanoTime() - frameStartNs)) / 1_000_000L
+                if (remainingMs > 0L) {
+                    try {
+                        Thread.sleep(remainingMs)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
                 }
             } else {
                 try {
@@ -439,7 +444,14 @@ private class MacAvVideo(
             val bitmap = buffers[nextBuffer]?.takeIf { it.width == w && it.height == h }
                 ?: Bitmap().apply { allocPixels(info) }.also { buffers[nextBuffer] = it }
             nextBuffer = (nextBuffer + 1) % MAC_AV_BUFFERS
-            bitmap.installPixels(if (scratchBgra.size == needed) scratchBgra else scratchBgra.copyOf(needed))
+            val pixels = if (scratchBgra.size == needed) {
+                scratchBgra
+            } else {
+                if (installBgra.size != needed) installBgra = ByteArray(needed)
+                scratchBgra.copyInto(installBgra, 0, 0, needed)
+                installBgra
+            }
+            bitmap.installPixels(pixels)
             bitmap.notifyPixelsChanged()
             val composeBmp = bitmap.asComposeImageBitmap()
             framesFlow.value = MacFrame(composeBmp)

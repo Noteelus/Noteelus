@@ -74,6 +74,7 @@ internal const val FILE_HEADER_BYTES = 4 + 1 + FILE_SALT_BYTES + PREFIX_BYTES
 
 // The 4 bytes of a chunk's number allow 2^32 chunks, 256 TiB
 private const val MAX_CHUNKS = 1L shl 32
+private const val MAX_CACHED_CHUNKS = 32 // 2 MiB bounded plaintext LRU cache across interleaved tracks
 
 // The buffers one stream holds, each made once: a chunk and one byte to see whether another comes,
 // and the chunk sealed or opened. Nothing else of the file is kept
@@ -221,11 +222,12 @@ class SealedFileReader internal constructor(
     val size: Long,
 ) : AutoCloseable {
 
-    private val cachedPlain = ByteArray(CHUNK_BYTES)
+    private class CachedChunk(val bytes: ByteArray, val length: Int)
+
+    private val chunkCache = linkedMapOf<Long, CachedChunk>()
+    private var recycledPlain: ByteArray? = null
     private val sealedBuffer = ByteArray(SEALED_CHUNK_BYTES)
     private val nonce = ByteArray(NONCE_BYTES)
-    private var cachedChunkIndex = -1L
-    private var cachedChunkLength = 0
 
     @kotlin.concurrent.Volatile
     private var closed = false
@@ -233,7 +235,10 @@ class SealedFileReader internal constructor(
     fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
         require(position >= 0 && offset >= 0 && length >= 0 && offset + length <= buffer.size)
         check(!closed) { "the sealed file reader is closed" }
-        containerKey.checkWhole()
+        if (containerKey.isWiped) {
+            invalidateCache()
+            containerKey.checkWhole()
+        }
         if (length == 0) return 0
         if (position >= size) return -1
         val want = minOf(length.toLong(), size - position).toInt()
@@ -242,11 +247,11 @@ class SealedFileReader internal constructor(
             val at = position + copied
             val chunkIndex = at / CHUNK_BYTES
             val inChunk = (at % CHUNK_BYTES).toInt()
-            loadChunk(chunkIndex)
-            val available = cachedChunkLength - inChunk
+            val chunk = loadChunk(chunkIndex)
+            val available = chunk.length - inChunk
             if (available <= 0) throw SealedFileDamagedException()
             val take = minOf(want - copied, available)
-            cachedPlain.copyInto(buffer, offset + copied, inChunk, inChunk + take)
+            chunk.bytes.copyInto(buffer, offset + copied, inChunk, inChunk + take)
             copied += take
         }
         return copied
@@ -256,9 +261,19 @@ class SealedFileReader internal constructor(
         loadChunk(chunkCount - 1)
     }
 
-    private fun loadChunk(chunkIndex: Long) {
+    internal fun prefetchChunk(chunkIndex: Long): Boolean {
+        if (closed || containerKey.isWiped || chunkIndex !in 0L until chunkCount) return false
+        if (chunkIndex in chunkCache) return false
+        loadChunk(chunkIndex)
+        return true
+    }
+
+    private fun loadChunk(chunkIndex: Long): CachedChunk {
         containerKey.checkWhole()
-        if (chunkIndex == cachedChunkIndex) return
+        chunkCache.remove(chunkIndex)?.let { hit ->
+            chunkCache[chunkIndex] = hit
+            return hit
+        }
         val isLast = chunkIndex == chunkCount - 1
         val sealedLength = if (isLast && lastChunkSealedBytes != 0) lastChunkSealedBytes else SEALED_CHUNK_BYTES
         val sealedOffset = FILE_HEADER_BYTES.toLong() + chunkIndex * SEALED_CHUNK_BYTES.toLong()
@@ -267,23 +282,37 @@ class SealedFileReader internal constructor(
             invalidateCache()
             throw SealedFileDamagedException()
         }
+        val plain = recycledPlain?.also { recycledPlain = null } ?: ByteArray(CHUNK_BYTES)
         chunkNonce(prefix, chunkIndex, isLast, nonce)
-        if (!suite.aesGcm.open(fileKey, nonce, associatedData, sealedBuffer, 0, sealedLength, cachedPlain, 0)) {
+        if (!suite.aesGcm.open(fileKey, nonce, associatedData, sealedBuffer, 0, sealedLength, plain, 0)) {
+            plain.fill(0)
+            recycledPlain = plain
             invalidateCache()
             throw SealedFileDamagedException()
         }
         if (containerKey.isWiped) {
+            plain.fill(0)
             invalidateCache()
             containerKey.checkWhole()
         }
-        cachedChunkIndex = chunkIndex
-        cachedChunkLength = sealedLength - TAG_BYTES
+        val entry = CachedChunk(plain, sealedLength - TAG_BYTES)
+        chunkCache[chunkIndex] = entry
+        while (chunkCache.size > MAX_CACHED_CHUNKS) {
+            val eldestKey = chunkCache.keys.first()
+            chunkCache.remove(eldestKey)?.let { evicted ->
+                evicted.bytes.fill(0)
+                recycledPlain?.fill(0)
+                recycledPlain = evicted.bytes
+            }
+        }
+        return entry
     }
 
     private fun invalidateCache() {
-        cachedChunkIndex = -1L
-        cachedChunkLength = 0
-        cachedPlain.fill(0)
+        chunkCache.values.forEach { it.bytes.fill(0) }
+        chunkCache.clear()
+        recycledPlain?.fill(0)
+        recycledPlain = null
     }
 
     override fun close() {

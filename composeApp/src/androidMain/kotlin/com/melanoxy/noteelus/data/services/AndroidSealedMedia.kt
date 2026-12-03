@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.services
 import android.media.MediaDataSource
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import java.io.IOException
 
@@ -37,10 +38,11 @@ internal class RandomAccessMediaDataSource(
     }
 }
 
-// Streams a sealed attachment chunk by chunk to Android's MediaPlayer and MediaMetadataRetriever,
-// without ever writing a plaintext copy to disk
-internal class SealedMediaDataSource(private val reader: SealedFileReader) : MediaDataSource() {
+// Streams a sealed attachment chunk by chunk to Android's MediaPlayer and MediaMetadataRetriever
+// with multi-chunk LRU caching and sequential read-ahead, without ever writing plaintext to disk
+internal class SealedMediaDataSource(reader: SealedFileReader) : MediaDataSource() {
 
+    private val buffered: RandomAccessByteSource = reader.asThreadSafeSource()
     private var closed = false
 
     @Synchronized
@@ -48,7 +50,7 @@ internal class SealedMediaDataSource(private val reader: SealedFileReader) : Med
         if (closed || position < 0) return -1
         if (size == 0) return 0
         return try {
-            reader.readAt(position, buffer, offset, size)
+            buffered.readAt(position, buffer, offset, size)
         } catch (_: Exception) {
             close()
             throw IOException("sealed media read failed")
@@ -56,13 +58,13 @@ internal class SealedMediaDataSource(private val reader: SealedFileReader) : Med
     }
 
     @Synchronized
-    override fun getSize(): Long = if (closed) -1L else runCatching { reader.size }.getOrDefault(-1L)
+    override fun getSize(): Long = if (closed) -1L else runCatching { buffered.size }.getOrDefault(-1L)
 
     @Synchronized
     override fun close() {
         if (closed) return
         closed = true
-        runCatching { reader.close() }
+        runCatching { buffered.close() }
     }
 }
 
