@@ -214,7 +214,9 @@ internal class DriveAttachments(
             }
             val storedNameByUuid = mutableMapOf<String, String>()
             val toDownload = if (mediaEntries == null) {
-                there.keys - here - notToTake
+                val knownOnlineOnly = files.onlineOnlyUuidsOf(row.uuid)
+                val lockedSkip = (evictedUuids + knownOnlineOnly) - pinnedUuids
+                there.keys - here - notToTake - lockedSkip
             } else {
                 val liveLocalUuids = mutableSetOf<String>()
                 for (entry in mediaEntries) {
@@ -309,9 +311,11 @@ internal class DriveAttachments(
             }
             if (mediaEntries != null) {
                 val allLocalUuids = mutableSetOf<String>()
+                val allReferencedUuids = mutableSetOf<String>()
                 for (entry in mediaEntries) {
                     for (name in entry.names) {
                         val uuid = uuidPartOf(name) ?: continue
+                        if (!entry.deleted) allReferencedUuids += uuid
                         val driveFile = there[uuid] ?: uploaded[uuid]
                         if (driveFile != null) {
                             nextSealedRemote[name] = DriveAttachmentInfo(name, driveFile.size)
@@ -320,8 +324,11 @@ internal class DriveAttachments(
                         if (!entry.mode.isAttachmentOnlineOnly(name, size)) allLocalUuids += uuid
                     }
                 }
-                val keepSealed = (allLocalUuids - evictedUuids) + pinnedUuids + tempUuids
+                val wantLocally = (allLocalUuids - evictedUuids) + pinnedUuids
+                val keepSealed = wantLocally + tempUuids
                 val confirmedOnDrive = there.keys + uploaded.keys
+                val nextOnlineOnly = (allReferencedUuids - wantLocally) intersect confirmedOnDrive
+                files.setOnlineOnlyUuids(row.uuid, nextOnlineOnly)
                 val toEvict = (here intersect confirmedOnDrive) - keepSealed
                 val capture = captureVideoPoster
                 for (uuid in toEvict) {
@@ -820,9 +827,18 @@ internal class DriveAttachments(
 
     suspend fun downloadLocally(name: String): Boolean {
         storage.pinLocalFiles(listOf(name))
+        val files = vault?.sealedFiles
+        val fileUuid = uuidPartOf(name)
         if (isHere(name) || isSealedLocally(name)) {
+            if (files != null && fileUuid != null && vault != null) {
+                for (containerUuid in vault.state.value.open) {
+                    if (vault.shownPathOf(containerUuid, name) != null) {
+                        files.forgetOnlineOnly(containerUuid, listOf(fileUuid))
+                    }
+                }
+            }
             tempSealedLock.withLock {
-                uuidPartOf(name)?.let { u -> tempSealedFiles.removeAll { it.second == u } }
+                fileUuid?.let { u -> tempSealedFiles.removeAll { it.second == u } }
             }
             localMediaVersionFlow.update { it + 1 }
             return true
@@ -847,12 +863,13 @@ internal class DriveAttachments(
                 ok
             } else {
                 val sealedMatch = findSealedOnDrive(setOf(name))[name]
-                val files = vault?.sealedFiles
-                val fileUuid = uuidPartOf(name)
                 if (sealedMatch != null && files != null && fileUuid != null) {
                     updateSealedRemoteAttachments { it + (name to DriveAttachmentInfo(name, sealedMatch.second.size)) }
                     val ok = downloadSealed(files, sealedMatch.first, fileUuid, sealedMatch.second)
-                    if (ok) localMediaVersionFlow.update { it + 1 }
+                    if (ok) {
+                        files.forgetOnlineOnly(sealedMatch.first, listOf(fileUuid))
+                        localMediaVersionFlow.update { it + 1 }
+                    }
                     ok
                 } else {
                     false
@@ -935,6 +952,7 @@ internal class DriveAttachments(
                     }
                 }
                 storage.evictLocalFiles(listOf(name))
+                files.markOnlineOnly(row.uuid, listOf(fileUuid))
                 files.delete(sealedPath)
                 tempSealedLock.withLock { tempSealedFiles.remove(row.uuid to fileUuid) }
                 localMediaVersionFlow.update { it + 1 }
