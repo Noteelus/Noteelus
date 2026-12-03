@@ -1000,7 +1000,11 @@ private fun ExportSettingsPanel(
                                         ) {
                                             Text(
                                                 text = "×",
-                                                style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+                                                style = NoteeStyle().copy(
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Notee.colors.textMuted,
+                                                ),
                                             )
                                         }
                                         CompactDimensionField(
