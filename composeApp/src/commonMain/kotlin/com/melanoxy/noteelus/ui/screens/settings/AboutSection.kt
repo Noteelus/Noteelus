@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
@@ -46,6 +49,7 @@ import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.about_app_name
 import noteelus.composeapp.generated.resources.about_crash_log
@@ -193,54 +197,63 @@ fun AboutSection(
                 }
 
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(MediumPadding),
-                    verticalArrangement = Arrangement.spacedBy(MediumPadding),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Button(
+                    CrashLogActionButton(
+                        text = stringResource(Res.string.about_crash_log_copy),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         onClick = { onCopy(crashLog) },
-                        shape = RoundedCornerShape(CornerShapeInSize),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.about_crash_log_copy),
-                            style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onPrimary)
-                        )
-                    }
+                    )
 
                     if (onReportGitHub != null) {
-                        Button(
+                        CrashLogActionButton(
+                            text = stringResource(Res.string.about_crash_log_report),
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
                             onClick = { onReportGitHub(crashLog) },
-                            shape = RoundedCornerShape(CornerShapeInSize),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.about_crash_log_report),
-                                style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onSecondary)
-                            )
-                        }
+                        )
                     }
 
-                    Button(
+                    CrashLogActionButton(
+                        text = stringResource(Res.string.about_crash_log_clear),
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
                         onClick = onClear,
-                        shape = RoundedCornerShape(CornerShapeInSize),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.about_crash_log_clear),
-                            style = NoteeStyle().copy(color = MaterialTheme.colorScheme.onSecondary)
-                        )
-                    }
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CrashLogActionButton(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(CornerShapeInSize),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ),
+    ) {
+        Text(
+            text = text,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = SmallTextSize,
+                fontWeight = FontWeight.Medium,
+                color = contentColor,
+            ),
+        )
     }
 }

@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
@@ -12,11 +15,14 @@ import noteelus.composeapp.generated.resources.about_crash_log_report
 import noteelus.composeapp.generated.resources.about_licences
 import noteelus.composeapp.generated.resources.about_no_crash
 import org.jetbrains.compose.resources.getString
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AboutSectionTest {
@@ -220,6 +226,72 @@ class AboutSectionTest {
             }
             waitUntil("onReportGitHub called") { reported.get() != null }
             assertEquals(fullLog, reported.get())
+        }
+    }
+
+    @Test
+    fun crashLogActionButtonsStayOnOneRowAtPhoneWidth() = runBlocking {
+        val previousLocale = Locale.getDefault()
+        try {
+            listOf(Locale.FRANCE, Locale.US).forEach { locale ->
+                Locale.setDefault(locale)
+                val copyText = getString(Res.string.about_crash_log_copy)
+                val reportText = getString(Res.string.about_crash_log_report)
+                val clearText = getString(Res.string.about_crash_log_clear)
+
+                TestScene(width = 360, height = 500) {
+                    NoteeTheme {
+                        AboutSection(
+                            version = "1.0.96",
+                            crashLog = "java.lang.IllegalStateException: boom",
+                            onCopy = {},
+                            onClear = {},
+                            onReportGitHub = {},
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+                }.use { scene ->
+                    scene.renderFrame()
+                    scene.renderFrame()
+                    val copyBounds = assertNotNull(
+                        scene.boundsOf { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == copyText } == true
+                        },
+                        "Copy button not found for $locale",
+                    )
+                    val reportBounds = assertNotNull(
+                        scene.boundsOf { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reportText } == true
+                        },
+                        "Report button not found for $locale",
+                    )
+                    val clearBounds = assertNotNull(
+                        scene.boundsOf { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == clearText } == true
+                        },
+                        "Clear button not found for $locale",
+                    )
+
+                    assertTrue(
+                        abs(copyBounds.center.y - reportBounds.center.y) < 1f,
+                        "Expected Copy and Report on the same row for $locale: $copyBounds vs $reportBounds",
+                    )
+                    assertTrue(
+                        abs(reportBounds.center.y - clearBounds.center.y) < 1f,
+                        "Expected Report and Clear on the same row for $locale: $reportBounds vs $clearBounds",
+                    )
+                    assertTrue(
+                        copyBounds.right <= reportBounds.left && reportBounds.right <= clearBounds.left,
+                        "Expected Copy, Report, Clear left-to-right for $locale",
+                    )
+                    assertTrue(
+                        clearBounds.right <= 360f,
+                        "Expected Clear button within 360dp phone width for $locale: $clearBounds",
+                    )
+                }
+            }
+        } finally {
+            Locale.setDefault(previousLocale)
         }
     }
 }
