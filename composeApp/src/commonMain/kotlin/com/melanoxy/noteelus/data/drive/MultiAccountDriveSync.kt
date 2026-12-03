@@ -72,6 +72,7 @@ class MultiAccountDriveSync(
     private val onAfterSync: (suspend () -> Unit)? = null,
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val backgroundSync: DriveBackgroundSync = NoOpDriveBackgroundSync,
+    private val isFileActivelyPlaying: (String) -> Boolean = { false },
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -141,6 +142,7 @@ class MultiAccountDriveSync(
         accountKey = "",
         onForgetGone = { names -> forgetGoneForAccount("", names) },
         captureVideoPoster = captureVideoPoster,
+        isFileActivelyPlaying = isFileActivelyPlaying,
     )
 
     val primaryState: StateFlow<DriveSyncState> = primary.state
@@ -336,6 +338,7 @@ class MultiAccountDriveSync(
                         accountKey = key,
                         onForgetGone = { names -> forgetGoneForAccount(key, names) },
                         captureVideoPoster = captureVideoPoster,
+                        isFileActivelyPlaying = isFileActivelyPlaying,
                     )
                     val worker = Worker(sec.email, key, childAuth, workerScope, service)
                     workersMap[key] = worker
@@ -359,6 +362,19 @@ class MultiAccountDriveSync(
         }
         stateMutable.value = currentAggregateState(workers)
         runCatching { onAfterSync?.invoke() }
+        val stillPending = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+        if (!stillPending) {
+            backgroundSync.cancelPendingSync()
+        }
+    }
+
+    override suspend fun syncOnResume() {
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        coroutineScope {
+            launch { primary.syncOnResume() }
+            workers.forEach { worker -> launch { worker.service.syncOnResume() } }
+        }
+        stateMutable.value = currentAggregateState(workers)
         val stillPending = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
         if (!stillPending) {
             backgroundSync.cancelPendingSync()
@@ -394,6 +410,28 @@ class MultiAccountDriveSync(
         val syncedAny = coroutineScope {
             val primaryTask = async { primary.flushReturningSynced() }
             val workerTasks = workers.map { worker -> async { worker.service.flushReturningSynced() } }
+            primaryTask.await() || workerTasks.awaitAll().any { it }
+        }
+        stateMutable.value = currentAggregateState(workers)
+        if (syncedAny) {
+            runCatching { onAfterSync?.invoke() }
+        }
+        val stillPending = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+        if (!stillPending) {
+            backgroundSync.cancelPendingSync()
+        }
+    }
+
+    override suspend fun flushForExit() {
+        session.flush()
+        val workers = reconcileWorkers(auth.secondaryAccounts.value, startNew = started)
+        val pendingBefore = primary.hasPendingWork() || workers.any { it.service.hasPendingWork() }
+        if (pendingBefore) {
+            backgroundSync.schedulePendingSync(includeFiles = true)
+        }
+        val syncedAny = coroutineScope {
+            val primaryTask = async { primary.flushForExitReturningSynced() }
+            val workerTasks = workers.map { worker -> async { worker.service.flushForExitReturningSynced() } }
             primaryTask.await() || workerTasks.awaitAll().any { it }
         }
         stateMutable.value = currentAggregateState(workers)

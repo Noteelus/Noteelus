@@ -415,6 +415,61 @@ class PictureHoldCueTest {
         assertEquals(2, app.videoPlayer.loaded.size, "requestStopPlayback must not auto-restart playback")
     }
 
+    @Test
+    fun pausePlaybackAndSiblingItemKeyShiftDoNotResetLargeViewVideo() = runBlocking {
+        app.fileStorageManager.files["${folder.path}/v.mp4"] = byteArrayOf(1)
+        val screen = TestScene(width = 800) {
+            CompositionLocalProvider(LocalUriHandler provides handler) {
+                NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = false) }
+            }
+        }.also { scene = it }
+
+        // Video sits below a missing image in the same paragraph; when that image arrives later,
+        // the video's itemKey shifts, yet playback in NoteeLargeView must not reset or stop.
+        openNote("![photo](missing.png)\n![film](v.mp4)")
+        val videoCenter = screen.findVideoCardCenter()
+        screen.press(videoCenter)
+        app.waitUntil("long press opens video large") { screen.isLarge() }
+        screen.release(videoCenter)
+
+        screen.clickAt(400f, 250f)
+        app.waitUntil("video plays in large view") { app.videoPlayer.loaded.singleOrNull()?.isPlaying == true }
+        val video = app.videoPlayer.loaded.single()
+        video.positionMillis = 4_200L
+        screen.frames(100)
+
+        // 1. Switching desktop app focus calls requestPausePlayback() -> pauses WITHOUT releasing or resetting to 0
+        app.ui { app.noteeManager.requestPausePlayback() }
+        app.waitUntil("requestPausePlayback pauses video without releasing") { !video.isPlaying }
+        assertFalse(video.isReleased, "requestPausePlayback must not release or reset video")
+        assertEquals(4_200L, video.positionMillis, "requestPausePlayback must preserve playback position")
+
+        // Clicking resumes the very same video player without reloading
+        screen.clickAt(400f, 250f)
+        app.waitUntil("video resumes on same player") { video.isPlaying }
+        assertEquals(1, app.videoPlayer.loaded.size, "resuming after pause must reuse the same video instance")
+
+        // 2. Sibling itemKey shift inside NoteeLargeViewer (e.g. image above merging into gallery)
+        // must keep video open, playing, and at the exact same playback position.
+        app.fileStorageManager.files["${folder.path}/missing.png"] = app.fileStorageManager.files.getValue("${folder.path}/q.png")
+        app.ui {
+            val state = session.editorStateFlow.value
+            session.edit(state.bufferId) { it.copy(text = "updated\n${it.text}") }
+        }
+        screen.frames(250)
+        assertTrue(screen.isLarge(), "large view must remain open when sibling attachment changes itemKey")
+        assertTrue(video.isPlaying, "video must keep playing when sibling itemKey shifts")
+        assertFalse(video.isReleased, "video must not be released on sibling itemKey shift")
+        assertEquals(1, app.videoPlayer.loaded.size, "sibling itemKey shift must not reload video")
+        assertEquals(4_200L, video.positionMillis, "sibling itemKey shift must not reset playback position")
+    }
+
+    private fun TestScene.findVideoCardCenter(): Offset {
+        renderFrame()
+        val playBounds = checkNotNull(boundsOf(described(PLAY))) { "play button not found" }
+        return Offset(playBounds.center.x + 80f, (playBounds.top - 60f).coerceAtLeast(20f))
+    }
+
     private val LARGE = words(Res.string.composition_large_view)
     private val FRAMED = words(Res.string.composition_frame_tile)
     private val PLAY = words(Res.string.composition_audio_play)

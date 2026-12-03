@@ -58,6 +58,7 @@ internal class AttachmentActions(
     private val onStreamFallback: ((NoteeAttachedFile) -> Unit)? = null,
     private val onSealedFileDamaged: ((containerUuid: String, storedName: String) -> Unit)? = null,
     private val currentSealedContainerUuid: suspend () -> String? = { null },
+    private val onActiveMediaChanged: (String?) -> Unit = {},
 ) {
 
     private val playbackFlow = MutableStateFlow<NoteePlayback?>(null)
@@ -348,7 +349,7 @@ internal class AttachmentActions(
 
     fun seek(file: NoteeAttachedFile, positionMillis: Long) {
         val current = sound
-        val played = playbackFlow.value?.takeIf { it.path == file.playbackKey }
+        val played = playbackFlow.value?.takeIf { it.matches(file) }
         if (current != null && played != null) {
             val target = positionMillis.coerceIn(0L, current.durationMillis.coerceAtLeast(0L))
             current.seekTo(target)
@@ -358,9 +359,31 @@ internal class AttachmentActions(
         if (file.path.isNotEmpty()) loadAndPlay(file, seekToMillis = positionMillis)
     }
 
+    fun pause() {
+        val current = sound ?: return
+        val played = playbackFlow.value ?: return
+        if (played.isLoading) {
+            stop()
+            return
+        }
+        if (current.isPlaying) {
+            current.pause()
+            follow(played.path, played.storedName, current)
+        }
+    }
+
+    fun pauseIfPlaying(file: NoteeAttachedFile) {
+        val current = sound ?: return
+        val played = playbackFlow.value?.takeIf { it.matches(file) } ?: return
+        if (current.isPlaying) {
+            current.pause()
+            follow(played.path, played.storedName, current)
+        }
+    }
+
     fun playOrPause(file: NoteeAttachedFile) {
         val current = sound
-        val played = playbackFlow.value?.takeIf { it.path == file.playbackKey }
+        val played = playbackFlow.value?.takeIf { it.matches(file) }
         if (played != null && played.isLoading) return
         // One that played to its end seeks back to 0 and plays again when it's an already-loaded Video
         if (current != null && played != null) {
@@ -368,12 +391,12 @@ internal class AttachmentActions(
                 if (current is Video) {
                     current.seekTo(0L)
                     current.play()
-                    follow(file.playbackKey, current)
+                    follow(played.path, played.storedName, current)
                     return
                 }
             } else {
                 if (current.isPlaying) current.pause() else current.play()
-                follow(file.playbackKey, current)
+                follow(played.path, played.storedName, current)
                 return
             }
         }
@@ -386,18 +409,19 @@ internal class AttachmentActions(
     fun playOrPauseStream(file: NoteeAttachedFile, sealedContainerUuid: String?) {
         val key = file.playbackKey
         val current = sound
-        val played = playbackFlow.value?.takeIf { it.path == key }
+        val played = playbackFlow.value?.takeIf { it.matches(file) }
+        if (played != null && played.isLoading) return
         if (current != null && played != null) {
             if (played.hasEnded) {
                 if (current is Video) {
                     current.seekTo(0L)
                     current.play()
-                    follow(key, current)
+                    follow(played.path, played.storedName, current)
                     return
                 }
             } else {
                 if (current.isPlaying) current.pause() else current.play()
-                follow(key, current)
+                follow(played.path, played.storedName, current)
                 return
             }
         }
@@ -407,7 +431,8 @@ internal class AttachmentActions(
             onStreamFallback?.invoke(file)
             return
         }
-        playbackFlow.value = NoteePlayback(key, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true)
+        onActiveMediaChanged(file.name)
+        playbackFlow.value = NoteePlayback(key, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true, storedName = file.name)
         scope.launch {
             val source = withContext(Dispatchers.IO) {
                 runCatching { openStream?.invoke(file.name, sealedContainerUuid) }.getOrNull()
@@ -422,6 +447,7 @@ internal class AttachmentActions(
                     event = "stream_open_null",
                     details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${sealedContainerUuid != null}",
                 )
+                onActiveMediaChanged(null)
                 playbackFlow.value = null
                 val damaged = sealedContainerUuid != null && vault()?.let { v ->
                     val set = v.damagedFiles.value[sealedContainerUuid].orEmpty()
@@ -448,6 +474,7 @@ internal class AttachmentActions(
                 )
                 runCatching { source.close() }
                 if (mine == request) {
+                    onActiveMediaChanged(null)
                     playbackFlow.value = null
                     onStreamFallback?.invoke(file)
                 }
@@ -459,7 +486,7 @@ internal class AttachmentActions(
             loaded.play()
             var posterDone = alreadyHasPoster(file.name, sealedContainerUuid)
             var captureTries = 0
-            follow(key, loaded) {
+            follow(key, file.name, loaded) {
                 if (!posterDone && captureTries++ < 20) {
                     posterDone = captureStreamPoster(file.name, sealedContainerUuid, loaded)
                 }
@@ -509,7 +536,8 @@ internal class AttachmentActions(
             if (!isOnTheDevice(file.path) || mine != request) return@launch
             if (!playsItself(file.name)) return@launch openOutside(file.path)
             val isSound = !isVideo(file.name)
-            playbackFlow.value = NoteePlayback(file.path, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true)
+            onActiveMediaChanged(file.name)
+            playbackFlow.value = NoteePlayback(file.path, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true, storedName = file.name)
             val loaded = try {
                 if (isSound) withContext(Dispatchers.IO) { player().load(file.path) } else videos().load(file.path)
             } catch (e: CancellationException) {
@@ -518,6 +546,7 @@ internal class AttachmentActions(
                 val damaged = damagedSealedFileOf(file.path)
                 if (damaged != null) {
                     if (mine == request) {
+                        onActiveMediaChanged(null)
                         playbackFlow.value = null
                         if (onSealedFileDamaged != null) {
                             onSealedFileDamaged.invoke(damaged.first, damaged.second)
@@ -538,6 +567,7 @@ internal class AttachmentActions(
                 // native code does not load, as JavaFX's might on a computer it was never tried
                 // on, throws an Error: the pane must not go down with it
                 if (mine == request) {
+                    onActiveMediaChanged(null)
                     playbackFlow.value = null
                     openOutside(file.path)
                 }
@@ -550,7 +580,7 @@ internal class AttachmentActions(
                 loaded.seekTo(seekToMillis.coerceIn(0L, loaded.durationMillis.coerceAtLeast(0L)))
             }
             loaded.play()
-            follow(file.path, loaded)
+            follow(file.path, file.name, loaded)
         }
     }
 
@@ -567,14 +597,18 @@ internal class AttachmentActions(
         ticker = null
         sound?.release()
         sound = null
+        onActiveMediaChanged(null)
         playbackFlow.value = null
         closePosterSession()
     }
 
-    // The pane was built again: the sound whose line is gone stops
+    // The pane was built again: the sound whose line is gone stops, while keeping playback alive
+    // if the same attachment transitioned between stream and local disk during background sync
     fun stopUnlessIn(paths: Set<String>) {
         val playing = playbackFlow.value ?: return
-        if (playing.path !in paths) stop()
+        if (playing.path !in paths && (playing.storedName.isEmpty() || playing.storedName !in paths)) {
+            stop()
+        }
     }
 
     fun clearPosters() {
@@ -583,14 +617,14 @@ internal class AttachmentActions(
     }
 
     // Shows where the sound is, again and again while it plays
-    private fun follow(path: String, playing: Sound, onTick: (suspend () -> Unit)? = null) {
+    private fun follow(path: String, storedName: String, playing: Sound, onTick: (suspend () -> Unit)? = null) {
         ticker?.cancel()
         ticker = scope.launch {
             while (true) {
                 // Read once: a sound that ends between two reads would stop the ticker with its
                 // chip still shown playing
                 val isPlaying = playing.isPlaying
-                playbackFlow.value = NoteePlayback(path, isPlaying, playing.positionMillis, playing.durationMillis, playing as? Video)
+                playbackFlow.value = NoteePlayback(path, isPlaying, playing.positionMillis, playing.durationMillis, playing as? Video, storedName = storedName)
                 onTick?.invoke()
                 if (!isPlaying) break
                 delay(PLAYBACK_TICK_MILLIS)

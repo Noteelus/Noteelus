@@ -13,6 +13,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -201,7 +202,19 @@ class DriveRangeSource(
     private suspend fun fetchAlignedBlock(blockIndex: Long): ByteArray {
         val start = blockIndex * blockBytes.toLong()
         val endInclusive = minOf(size - 1L, start + blockBytes.toLong() - 1L)
-        return drive.downloadRange(fileId, start, endInclusive)
+        var attempt = 0
+        while (true) {
+            try {
+                return drive.downloadRange(fileId, start, endInclusive)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                val retryable = e is DriveException.Offline || e is IOException
+                if (!retryable || closed || attempt >= RANGE_TRANSIENT_RETRIES) throw e
+                attempt++
+                delay(250L * attempt)
+            }
+        }
     }
 
     override fun close() {
@@ -228,6 +241,7 @@ internal class ThreadSafeRandomAccessSource(
     override val size: Long,
     private val onReadAt: (position: Long, buffer: ByteArray, offset: Int, length: Int) -> Int,
     private val onClose: () -> Unit,
+    private val onAbort: (() -> Unit)? = null,
     private val onPrefetchChunk: ((Long) -> Boolean)? = null,
     private val prefetchChunks: Int = 0,
 ) : RandomAccessByteSource {
@@ -299,6 +313,9 @@ internal class ThreadSafeRandomAccessSource(
         if (closed) return
         closed = true
         prefetchScope.cancel()
+        // Abort the underlying source BEFORE waiting on mutex so a blocked Drive HTTP Range read
+        // inside readAt() unwinds immediately instead of stalling close() until HTTP timeout.
+        runCatching { onAbort?.invoke() }
         runBlocking {
             mutex.withLock {
                 prefetchTargetChunk = -1L
@@ -308,6 +325,8 @@ internal class ThreadSafeRandomAccessSource(
     }
 }
 
+private const val RANGE_TRANSIENT_RETRIES = 2
+
 internal fun SealedFileReader.asThreadSafeSource(
     prefetchChunks: Int = DEFAULT_SEALED_PREFETCH_CHUNKS,
 ): RandomAccessByteSource =
@@ -315,6 +334,7 @@ internal fun SealedFileReader.asThreadSafeSource(
         size = size,
         onReadAt = ::readAt,
         onClose = ::close,
+        onAbort = ::abortSource,
         onPrefetchChunk = ::prefetchChunk,
         prefetchChunks = prefetchChunks,
     )

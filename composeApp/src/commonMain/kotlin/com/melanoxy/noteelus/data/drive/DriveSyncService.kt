@@ -74,6 +74,7 @@ class DriveSyncService(
     private val accountKey: String = "",
     private val onForgetGone: (suspend (Set<String>) -> Unit)? = null,
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
+    private val isFileActivelyPlaying: (String) -> Boolean = { false },
 ) : DriveSync {
 
     private enum class UnlockFilesWork { None, Background, Urgent }
@@ -125,10 +126,13 @@ class DriveSyncService(
 
     private suspend fun hasUnsyncedChanges(): Boolean {
         val synced = syncedStamp
-        if (synced != null && currentStamp() == synced) return false
-        if (accountKey.isNotEmpty()) return engine.hasChangesToPush()
-        if (synced != null) return true
-        return (vault?.sealedChanges?.value ?: 0L) > 0L || engine.hasChangesToPush()
+        val nowStamp = currentStamp()
+        if (synced != null && nowStamp == synced) return false
+        val hasChanges = engine.hasChangesToPush()
+        if (!hasChanges && synced != null) {
+            syncedStamp = nowStamp
+        }
+        return hasChanges
     }
 
     // Two encryptions of one container: the names of those this device keeps to itself
@@ -221,6 +225,7 @@ class DriveSyncService(
             allLocalNotes = { accountDao.raw.allNotes() },
             captureVideoPoster = captureVideoPoster,
             syncProgressFlow = syncProgressFlow,
+            isFileActivelyPlaying = isFileActivelyPlaying,
         )
     }
     private val tempMutex = Mutex()
@@ -272,7 +277,8 @@ class DriveSyncService(
         }
         if ((sf?.goneNotToldOf(containerUuid)?.isNotEmpty() == true) ||
             (vault?.damagedFiles?.value?.get(containerUuid)?.isNotEmpty() == true) ||
-            (vault?.hasNonLocalMediaNotes(containerUuid) == true)
+            (vault?.hasNonLocalMediaNotes(containerUuid) == true) ||
+            (files?.hasLockedDeferredDownloads(containerUuid) == true)
         ) {
             return UnlockFilesWork.Background
         }
@@ -312,6 +318,12 @@ class DriveSyncService(
     private var filesPassClean = false
     @kotlin.concurrent.Volatile
     private var filesUrgentForExit = false
+    @kotlin.concurrent.Volatile
+    private var exitFlushing = false
+    @kotlin.concurrent.Volatile
+    private var activeBackgroundFilesJob: Job? = null
+    @kotlin.concurrent.Volatile
+    private var lastSyncedAt: Instant? = null
     // The files the pane asked for since the last sync of the notes: asked again, they start no
     // other pass, and no other listing of Drive
     private val askedSinceSync = MutableStateFlow<Set<String>>(emptySet())
@@ -408,9 +420,21 @@ class DriveSyncService(
     override suspend fun syncNow() {
         scope.async(context) {
             oneAtATime.withLock {
-                syncNowLocked()
+                syncNowLocked(forExit = false)
             }
         }.await()
+    }
+
+    override suspend fun syncOnResume() {
+        val last = lastSyncedAt
+        if (last != null &&
+            stateFlow.value is DriveSyncState.Synced &&
+            clock.now() - last < RESUME_SYNC_COOLDOWN &&
+            !hasUnsyncedChanges()
+        ) {
+            return
+        }
+        syncNow()
     }
 
     override suspend fun hasPendingWork(): Boolean {
@@ -426,6 +450,10 @@ class DriveSyncService(
         flushReturningSynced()
     }
 
+    override suspend fun flushForExit() {
+        flushForExitReturningSynced()
+    }
+
     internal suspend fun flushReturningSynced(): Boolean = scope.async(start = CoroutineStart.UNDISPATCHED) {
         session.flush()
         withContext(context) {
@@ -435,24 +463,66 @@ class DriveSyncService(
                 oneAtATime.withLock {
                     session.flush()
                     if (hasUnsyncedChanges()) {
-                        syncNowLocked()
-                        syncedNotes = stateFlow.value is DriveSyncState.Synced
+                        val pushed = syncNowLocked(forExit = false)
+                        syncedNotes = pushed && stateFlow.value is DriveSyncState.Synced
                     }
                 }
             }
-            if (filesAfterNotes && (syncedNotes || filesUrgentForExit)) {
+            val needsUrgentFiles = filesAfterNotes && files != null &&
+                (filesUrgentForExit || (syncedNotes && files.hasPendingLocalUploads()))
+            if (needsUrgentFiles) {
                 finishFilesPasses()
                 if (files != null && filesPassFailed && filesUrgentForExit &&
                     stateFlow.value !is DriveSyncState.Offline &&
                     stateFlow.value != DriveSyncState.Error(DriveSyncError.MustReconnect)
                 ) {
-                    filesOneAtATime.withLock { filesPass() }
+                    filesOneAtATime.withLock { filesPass(uploadsOnly = false) }
                     finishFilesPasses()
                 }
             }
             syncedNotes
         }
     }.await()
+
+    // Runs directly in the caller's coroutine so cancelling on « Quitter sans attendre » stops it at
+    // once; pushes only local note edits and pending local file uploads, preempting any in-flight
+    // background downloads instead of blocking exit behind them.
+    internal suspend fun flushForExitReturningSynced(): Boolean {
+        session.flush()
+        return withContext(context) {
+            if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return@withContext false
+            var pushedNotes = false
+            if (hasUnsyncedChanges()) {
+                oneAtATime.withLock {
+                    session.flush()
+                    if (hasUnsyncedChanges()) {
+                        val pushed = syncNowLocked(forExit = true)
+                        pushedNotes = pushed && stateFlow.value is DriveSyncState.Synced
+                    }
+                }
+            }
+            val targetFiles = files
+            val needsUploads = filesAfterNotes && targetFiles != null &&
+                (filesUrgentForExit || targetFiles.hasPendingLocalUploads()) &&
+                stateFlow.value !is DriveSyncState.Offline &&
+                stateFlow.value != DriveSyncState.Error(DriveSyncError.MustReconnect)
+            if (needsUploads) {
+                exitFlushing = true
+                try {
+                    // Abort any non-urgent background download pass immediately so exit uploads do
+                    // not queue behind remote downloads; partial downloads use .part files and resume cleanly.
+                    filesAgain = false
+                    activeBackgroundFilesJob?.cancel()
+                    filesOneAtATime.withLock {
+                        filesPass(uploadsOnly = true)
+                    }
+                } finally {
+                    exitFlushing = false
+                }
+            }
+            pushedNotes
+        }
+    }
 
     override suspend fun flushForBackground(includeFiles: Boolean): BackgroundSyncOutcome =
         flushForBackgroundDetailed(includeFiles).first
@@ -507,22 +577,24 @@ class DriveSyncService(
             }
         }.await()
 
-    private suspend fun syncNowLocked() {
-        if (isHeld()) return
+    private suspend fun syncNowLocked(forExit: Boolean = false): Boolean {
+        if (isHeld()) return false
         val account = auth.account.value
         if (account !is DriveAccount.SignedIn) {
             syncedStamp = null
+            lastSyncedAt = null
             quotaFlow.value = null
             filesUrgentForExit = false
             stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
-            return
+            return false
         }
-        if (filesAfterNotes && files != null) filesPassClean = false
+        if (filesAfterNotes && files != null && !forExit) filesPassClean = false
         stateFlow.value = DriveSyncState.Syncing
         syncProgressFlow.value = DriveSyncProgress(DriveSyncStage.Notes)
+        var hadLocalChangesToPush = false
         stateFlow.value = try {
             session.flush()
-            val hadLocalChangesToPush = engine.hasChangesToPush()
+            hadLocalChangesToPush = engine.hasChangesToPush()
             val before = currentStamp()
             engine.syncOnce()
             val after = currentStamp()
@@ -532,11 +604,18 @@ class DriveSyncService(
             // The pass after this sync looks for every file: the pane may ask again
             askedSinceSync.value = emptySet()
             files?.notesSynced()
-            if (readsQuota) readQuota()
-            // The notes are synced already: their files go after, out of this lock, so
-            // that a large one never holds back the next sync of the notes
-            if (filesAfterNotes) startFiles(urgentForExit = hadLocalChangesToPush)
-            DriveSyncState.Synced(clock.now())
+            if (!forExit) {
+                if (readsQuota) readQuota()
+                // The notes are synced already: their files go after, out of this lock, so
+                // that a large one never holds back the next sync of the notes
+                if (filesAfterNotes) {
+                    val urgentFiles = hadLocalChangesToPush && (files?.hasPendingLocalUploads() == true)
+                    startFiles(urgentForExit = urgentFiles)
+                }
+            }
+            val now = clock.now()
+            lastSyncedAt = now
+            DriveSyncState.Synced(now)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: DriveException.Offline) {
@@ -554,6 +633,7 @@ class DriveSyncService(
                 syncProgressFlow.value = null
             }
         }
+        return hadLocalChangesToPush
     }
 
     private suspend fun readQuota() {
@@ -604,14 +684,18 @@ class DriveSyncService(
         if (urgentForExit) filesUrgentForExit = true
         filesPassClean = false
         filesAgain = true
+        if (exitFlushing) return
         scope.launch(context) {
-            while (filesAgain && filesOneAtATime.tryLock()) {
+            while (filesAgain && !exitFlushing && filesOneAtATime.tryLock()) {
+                val myJob = coroutineContext[Job]
+                activeBackgroundFilesJob = myJob
                 try {
-                    while (filesAgain) {
+                    while (filesAgain && !exitFlushing) {
                         filesAgain = false
-                        filesPass()
+                        filesPass(uploadsOnly = false)
                     }
                 } finally {
+                    if (activeBackgroundFilesJob === myJob) activeBackgroundFilesJob = null
                     filesOneAtATime.unlock()
                 }
             }
@@ -624,7 +708,7 @@ class DriveSyncService(
             filesOneAtATime.withLock {
                 while (filesAgain) {
                     filesAgain = false
-                    filesPass()
+                    filesPass(uploadsOnly = false)
                 }
             }
         }
@@ -632,12 +716,12 @@ class DriveSyncService(
 
     // One pass of the files now, once the one running is over. For the tests
     internal suspend fun syncFilesNow() {
-        withContext(context) { filesOneAtATime.withLock { filesPass() } }
+        withContext(context) { filesOneAtATime.withLock { filesPass(uploadsOnly = false) } }
     }
 
     // Inside filesOneAtATime. A pass that fails leaves every file still coming as failed: the next
     // sync or Réessayer tries again
-    private suspend fun filesPass() {
+    private suspend fun filesPass(uploadsOnly: Boolean = false) {
         val files = files ?: return
         if (isHeld()) return
         if (auth.account.value !is DriveAccount.SignedIn) {
@@ -647,9 +731,14 @@ class DriveSyncService(
             filesUrgentForExit = false
             return
         }
-        filesPassClean = false
+        if (!uploadsOnly) filesPassClean = false
         try {
-            files.syncOnce()
+            files.syncOnce(uploadsOnly = uploadsOnly)
+            if (uploadsOnly) {
+                filesUrgentForExit = false
+                filesPassFailed = false
+                return
+            }
             if (readsQuota) readQuota()
             val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming }
             filesPassFailed = unfinished
@@ -671,13 +760,15 @@ class DriveSyncService(
                     DriveSyncState.Error(DriveSyncError.Unexpected)
                 }
             }
-            transfers.value = transfers.value.mapValues { (_, transfer) ->
-                if (transfer == AttachmentTransfer.Coming) AttachmentTransfer.Failed else transfer
+            if (!uploadsOnly) {
+                transfers.value = transfers.value.mapValues { (_, transfer) ->
+                    if (transfer == AttachmentTransfer.Coming) AttachmentTransfer.Failed else transfer
+                }
             }
         } finally {
             syncProgressFlow.value = null
         }
-        lookAgainSoon(files)
+        if (!uploadsOnly) lookAgainSoon(files)
     }
 
     // Inside filesOneAtATime: a file the pane shows and Drive does not have yet is looked for
@@ -869,6 +960,8 @@ class DriveSyncService(
         }.await()
     }
 }
+
+private val RESUME_SYNC_COOLDOWN: Duration = 30.seconds
 
 private fun DriveConflictEntity.toDriveConflict(noteId: Long?) = DriveConflict(
     noteUuid = noteUuid,

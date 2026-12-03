@@ -315,6 +315,12 @@ class SealedFileReader internal constructor(
         recycledPlain = null
     }
 
+    // Aborts the underlying RandomAccessByteSource (e.g. an in-flight Drive Range request) without
+    // touching the reader's mutable buffers so a blocked readAt() unblocks immediately on close.
+    internal fun abortSource() {
+        runCatching { source.close() }
+    }
+
     override fun close() {
         if (closed) return
         closed = true

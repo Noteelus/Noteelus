@@ -181,14 +181,14 @@ internal fun NoteeVideoPlayer(
     val forExport = LocalPictureLoads.current != null
     // An export never shows the pane's player: on Android a second view of it would take its
     // pictures from the pane
-    val own = playback?.takeIf { it.path == file.path && !forExport }
+    val own = playback?.takeIf { it.matches(file) && !forExport }
     val isPlaying = own?.isPlaying == true
     val isLoading = own?.isLoading == true
     val colors = Notee.colors
     val isTouch = LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
     val pointer = remember { VideoPointer() }
     // Shown in the large view, it plays there only: its card shows its first picture meanwhile
-    val isShownLarge = LocalNoteeLargeViewer.current?.shownEntry?.let { it.kind == NoteeLargeKind.Video && it.file.path == file.path } == true
+    val isShownLarge = LocalNoteeLargeViewer.current?.shownEntry?.let { it.kind == NoteeLargeKind.Video && it.file.name == file.name } == true
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val cardWidth = maxWidth

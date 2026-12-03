@@ -24,9 +24,15 @@ interface NoteeManager {
     // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
     val settingsRequestedSharedFlow: SharedFlow<Unit>
     fun requestSettings()
-    // Raised when the app backgrounds, locks, minimizes, hides, or exits so all media playback stops
+    // Raised when the app locks, minimizes, hides, or exits so all media playback stops and releases
     val stopPlaybackRequestedSharedFlow: SharedFlow<Unit>
     fun requestStopPlayback()
+    // Raised when another desktop window takes focus so audio pauses without losing position
+    val pausePlaybackRequestedSharedFlow: SharedFlow<Unit>
+    fun requestPausePlayback()
+    // Tracks the stored name of any currently loaded/playing media so background sync never evicts it mid-playback
+    fun setActivePlaybackMedia(storedName: String?)
+    fun isPlaybackActiveFor(nameOrUuid: String): Boolean
     // « Fichiers », asked from the action bar, the drawer or its keys: the editor shows the library
     val filesLibraryRequestedSharedFlow: SharedFlow<Unit>
     fun requestFilesLibrary()
@@ -88,6 +94,27 @@ class NoteeManagerImpl : NoteeManager {
     override val stopPlaybackRequestedSharedFlow = stopPlaybackRequestedMutableSharedFlow.asSharedFlow()
     override fun requestStopPlayback() {
         stopPlaybackRequestedMutableSharedFlow.tryEmit(Unit)
+    }
+
+    private val pausePlaybackRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val pausePlaybackRequestedSharedFlow = pausePlaybackRequestedMutableSharedFlow.asSharedFlow()
+    override fun requestPausePlayback() {
+        pausePlaybackRequestedMutableSharedFlow.tryEmit(Unit)
+    }
+
+    @kotlin.concurrent.Volatile
+    private var activePlaybackStoredName: String? = null
+
+    override fun setActivePlaybackMedia(storedName: String?) {
+        activePlaybackStoredName = storedName?.takeIf { it.isNotEmpty() }
+    }
+
+    override fun isPlaybackActiveFor(nameOrUuid: String): Boolean {
+        val active = activePlaybackStoredName ?: return false
+        if (active == nameOrUuid) return true
+        val activeUuid = active.substringBefore('.').lowercase()
+        val candidateUuid = nameOrUuid.substringBefore('.').lowercase()
+        return activeUuid.isNotEmpty() && activeUuid == candidateUuid
     }
 
     private val filesLibraryRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

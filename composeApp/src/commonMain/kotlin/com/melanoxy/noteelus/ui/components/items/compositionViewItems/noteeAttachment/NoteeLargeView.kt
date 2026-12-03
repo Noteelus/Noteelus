@@ -277,14 +277,16 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     val focus = remember { FocusRequester() }
     val count = viewer.entries.size
     val label = stringResource(Res.string.composition_large_view)
-    // The one shown is known by its block and rank: the pane built again (a sync, the editor beside
-    // it) gives new entries for the same one, which keep its zoom, its gestures and its video playing
-    val shownAt = entry.itemKey to entry.index
-    val zoom = remember(shownAt) { NoteeLargeZoom() }
+    // The one shown is known by its filename and occurrence rank among identical filenames: a sync
+    // rebuilding the pane, sibling galleries merging/shifting itemKeys, or OnlineOnly <-> Video
+    // transitions keep its zoom, its gestures, and its video playing uninterrupted
+    val shownStable = viewer.shownStableKey ?: (entry.file.name to 0)
+    val zoom = remember(shownStable) { NoteeLargeZoom() }
     val place = remember { NoteeLargePlace() }
     // The side the one shown comes from: 0 for the one it opened on
     val last = remember { intArrayOf(at) }
-    val from = remember(shownAt) { (at - last[0]).coerceIn(-1, 1).also { last[0] = at } }
+    val from = remember(shownStable) { (at - last[0]).coerceIn(-1, 1).also { last[0] = at } }
+    androidx.compose.runtime.SideEffect { last[0] = at }
 
     // It comes in a short fade and goes in a shorter one, never a jump. The frames' clock may stand
     // still (a window that draws nothing, a test): the time of the wall then ends each of them. What
@@ -330,18 +332,29 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     // The keys stay with the view as it goes from one to the next: an arrow that goes takes no focus with it
     LaunchedEffect(at) { runCatching { focus.requestFocus() } }
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { leave() })
-    // A video it leaves, for another one or closed, stops where it is
-    DisposableEffect(shownAt) {
+    // A video it leaves, for another one or closed, pauses where it is — never on a mere itemKey
+    // shift or stream <-> local transition for the very same video
+    DisposableEffect(shownStable) {
         // The one it showed when it came, not the next one the view already composes
         val left = entry
         onDispose {
-            if (left.kind == NoteeLargeKind.Video) {
-                val isPlaying = left.uiState.playback.value?.let { it.path == left.file.playbackKey && it.isPlaying } == true
-                if (isPlaying) left.playOrPauseVideo() else scope.launch {
+            if (left.kind == NoteeLargeKind.Video && viewer.shownStableKey != shownStable) {
+                fun pauseLeft() {
+                    val explicitPause = left.uiState.onPauseIfPlaying
+                    if (explicitPause != null) {
+                        explicitPause(left.file)
+                    } else if (left.uiState.playback.value?.let { it.matches(left.file) && it.isPlaying } == true) {
+                        left.playOrPauseVideo()
+                    }
+                }
+                val isPlaying = left.uiState.playback.value?.let { it.matches(left.file) && it.isPlaying } == true
+                if (isPlaying) pauseLeft() else scope.launch {
                     // Started the moment before it was left for the next one, its playing may not be
                     // known yet: it is paused as soon as it is. Closed, the view has no such moment
-                    val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) { left.uiState.playback.first { it?.path == left.file.playbackKey && it.isPlaying } }
-                    if (late != null) left.playOrPauseVideo()
+                    val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) {
+                        left.uiState.playback.first { it?.matches(left.file) == true && it.isPlaying }
+                    }
+                    if (late != null && viewer.shownStableKey != shownStable) pauseLeft()
                 }
             }
         }
@@ -401,9 +414,9 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             // The stage is the whole window: the clicks beside the picture, up to its edges, close it.
             // Each one in a stage of its own: nothing of the one before (its decoded picture, its
             // proportions) shows for a frame in the next
-            key(entry.itemKey, entry.index) {
+            key(shownStable) {
                 NoteeLargeStage(
-                    entry, zoom, place, margins,
+                    entry, shownStable, zoom, place, margins,
                     counter = if (count > 1) "${at + 1} / $count" else null,
                     from = from,
                     coming = { coming.value },
@@ -445,6 +458,7 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
 @Composable
 private fun NoteeLargeStage(
     entry: NoteeLargeEntry,
+    shownKey: Any,
     zoom: NoteeLargeZoom,
     place: NoteeLargePlace,
     margins: StageMargins,
@@ -477,7 +491,7 @@ private fun NoteeLargeStage(
         LaunchedEffect(file.path, file.look.posterMillis, posterVersion) { poster = entry.uiState.posterOf(file, width) }
     }
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
-    val own = playback?.takeIf { it.path == file.playbackKey }
+    val own = playback?.takeIf { it.matches(file) }
     val ratio = if (isVideo) {
         poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: own?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
@@ -490,12 +504,12 @@ private fun NoteeLargeStage(
     val swipeReach = with(density) { SwipeReach.toPx() }
     val currentSwipe by rememberUpdatedState(onSwipe)
     val currentClose by rememberUpdatedState(onClose)
-    val shownAt = entry.itemKey to entry.index
     val latest by rememberUpdatedState(entry)
-    var playedHere by remember(file.playbackKey) { mutableStateOf(false) }
+    val latestIsLoading by rememberUpdatedState(isVideo && own?.isLoading == true)
+    var playedHere by remember(file.name) { mutableStateOf(false) }
     if (isVideo && own?.isPlaying == true) playedHere = true
     if (own == null) playedHere = false
-    LaunchedEffect(isVideo, file.playbackKey, own?.hasEnded, playedHere) {
+    LaunchedEffect(isVideo, file.name, own?.hasEnded, playedHere) {
         if (isVideo && playedHere && own?.hasEnded == true) {
             latest.playOrPauseVideo()
         }
@@ -517,7 +531,7 @@ private fun NoteeLargeStage(
             .fillMaxSize()
             .clipToBounds()
             // The wheel zooms around the pointer, and the pane under it does not scroll
-            .pointerInput(shownAt) {
+            .pointerInput(shownKey) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -529,7 +543,7 @@ private fun NoteeLargeStage(
                 }
             }
             // Two fingers zoom; one moves a zoomed picture, or swipes at the fit; a mouse drags a zoomed one
-            .pointerInput(shownAt) {
+            .pointerInput(shownKey) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val byFinger = down.type == PointerType.Touch
@@ -571,12 +585,12 @@ private fun NoteeLargeStage(
                 }
             }
             .noteeClicks(
-                key = shownAt,
+                key = shownKey,
                 onClick = { position ->
                     val isOnIt = zoom.shown.contains(position)
                     when {
                         !isOnIt -> currentClose()
-                        isVideo -> latest.playOrPauseVideo()
+                        isVideo && !latestIsLoading -> latest.playOrPauseVideo()
                     }
                 },
                 onDoubleClick = { position ->
@@ -796,7 +810,7 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
     val isPlaying = own?.isPlaying == true
     val length = own?.durationMillis?.takeIf { it > 0 } ?: poster?.durationMillis?.takeIf { it > 0 }
     val basePosition = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
-    var scrubFraction by remember(entry.file.playbackKey) { mutableStateOf<Float?>(null) }
+    var scrubFraction by remember(entry.file.name) { mutableStateOf<Float?>(null) }
     val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
     val seekFraction = scrubFraction ?: if (length != null && length > 0L) (basePosition / length.toFloat()).coerceIn(0f, 1f) else 0f
     val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
@@ -817,7 +831,7 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
             BarIcon(
                 if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
                 stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-            ) { entry.playOrPauseVideo() }
+            ) { if (own?.isLoading != true) entry.playOrPauseVideo() }
             if (length != null) Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = colors.text, maxLines = 1, softWrap = false, style = times)
             NoteeVideoSlider(
                 value = seekFraction,

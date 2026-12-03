@@ -124,9 +124,17 @@ interface DriveSync {
     // waits for the first, then syncs again. Does nothing while state is Off
     suspend fun syncNow()
 
+    // Lightweight sync on returning to the app: skips redundant full passes when a clean sync
+    // succeeded just moments ago and nothing changed locally
+    suspend fun syncOnResume() = syncNow()
+
     // Saves the open note and, if anything changed here since the last sync, syncs now without
     // waiting for the debounce
     suspend fun flush() {}
+
+    // Exit-scoped flush: pushes local edits and pending local attachment uploads without waiting
+    // for remote downloads, repairs, evictions, or quota reads
+    suspend fun flushForExit() = flush()
 
     // Whether any local change, active sync/file transfer, or retryable failure waits for Drive.
     suspend fun hasPendingWork(): Boolean = false

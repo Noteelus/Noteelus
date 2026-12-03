@@ -518,4 +518,60 @@ class DriveVideoStreamingTest {
             buffered.close()
         }
     }
+
+    @Test
+    fun threadSafeSourceCloseImmediatelyAbortsStalledDriveRangeRead() = runBlocking<Unit> {
+        val key = containerKey()
+        val plain = ByteArray(2 * CHUNK_BYTES) { (it * 13 % 251).toByte() }
+        val sealedOut = ByteArrayOutputStream()
+        cipher.sealFile(
+            key,
+            NOTE,
+            object : com.melanoxy.noteelus.data.cipher.ByteSource {
+                private val input = ByteArrayInputStream(plain)
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int = input.read(buffer, offset, length)
+            },
+            object : com.melanoxy.noteelus.data.cipher.ByteSink {
+                override fun write(buffer: ByteArray, offset: Int, length: Int) { sealedOut.write(buffer, offset, length) }
+            },
+        )
+        val sealedBytes = sealedOut.toByteArray()
+        val readEntered = java.util.concurrent.CountDownLatch(1)
+        val unblockSource = java.util.concurrent.CountDownLatch(1)
+        val closedFlag = AtomicBoolean(false)
+        val stalledSource = object : RandomAccessByteSource {
+            override val size: Long = sealedBytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                // Allow header + last chunk verification during openFileReader, stall on chunk 0 data read
+                if (position >= FILE_HEADER_BYTES && position < FILE_HEADER_BYTES + SEALED_CHUNK_BYTES) {
+                    readEntered.countDown()
+                    unblockSource.await()
+                    if (closedFlag.get()) throw java.io.IOException("stream aborted")
+                }
+                val count = minOf(length, sealedBytes.size - position.toInt())
+                sealedBytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+                return count
+            }
+            override fun close() {
+                closedFlag.set(true)
+                unblockSource.countDown()
+            }
+        }
+
+        val reader = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(key, NOTE, stalledSource)).reader
+        val safeSource = reader.asThreadSafeSource(prefetchChunks = 0)
+        val readerDone = java.util.concurrent.CountDownLatch(1)
+        val readerThread = Thread {
+            runCatching { safeSource.readAt(0L, ByteArray(1024), 0, 1024) }
+            readerDone.countDown()
+        }.apply { isDaemon = true; start() }
+
+        assertTrue(readEntered.await(2, java.util.concurrent.TimeUnit.SECONDS), "reader thread must enter stalled read")
+        val closeElapsedMs = kotlin.system.measureTimeMillis {
+            safeSource.close()
+        }
+        assertTrue(closeElapsedMs < 1_000L, "close() must abort stalled underlying read immediately, took ${closeElapsedMs}ms")
+        assertTrue(readerDone.await(2, java.util.concurrent.TimeUnit.SECONDS), "stalled readAt must exit promptly on close")
+        readerThread.join(1_000L)
+    }
 }

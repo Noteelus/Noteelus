@@ -48,7 +48,9 @@ class NoteeLargeViewer {
 
     // The one shown, by its block and rank: the same file can be twice in a note
     private var shownAt by mutableStateOf<Pair<String, Int>?>(null)
-    private var shownFileName: String? = null
+    // Stable identity of the shown media: filename + occurrence rank among entries sharing that name.
+    // Prevents an earlier attachment appearing/merging from stealing shownAt's (itemKey, index) slot.
+    private var shownStableTarget by mutableStateOf<Pair<String, Int>?>(null)
 
     val isOpen: Boolean get() = shownAt != null
 
@@ -61,38 +63,68 @@ class NoteeLargeViewer {
 
     val shownEntry: NoteeLargeEntry? get() = shown?.let { entries[it] }
 
+    // Stable identity for the shown media across sibling itemKey shifts (e.g. an image above it
+    // downloading and merging into a gallery) and OnlineOnly <-> Video transitions: filename + its
+    // occurrence rank among entries sharing that filename.
+    val shownStableKey: Pair<String, Int>?
+        get() = shown?.let { stableKeyAt(entries, it) }
+
     fun open(itemKey: String, index: Int) {
         shownAt = itemKey to index
-        shownFileName = entries.firstOrNull { it.itemKey == itemKey && it.index == index }?.file?.name
+        val idx = entries.indexOfFirst { it.itemKey == itemKey && it.index == index }
+        shownStableTarget = if (idx >= 0) stableKeyAt(entries, idx) else null
     }
 
     fun close() {
         shownAt = null
-        shownFileName = null
+        shownStableTarget = null
     }
 
     // The next one (1) or the one before (-1); nothing past the first or the last
     fun go(by: Int) {
         val at = shown ?: return
-        val next = entries.getOrNull(at + by) ?: return
+        val nextIndex = at + by
+        val next = entries.getOrNull(nextIndex) ?: return
         shownAt = next.itemKey to next.index
-        shownFileName = next.file.name
+        shownStableTarget = stableKeyAt(entries, nextIndex)
     }
 
-    // The note built again: the one shown stays, or re-anchors by filename if itemKeys shifted,
-    // or closes when the note no longer holds it
+    // The note built again: the one shown stays anchored to the same media file even when earlier
+    // attachments appear or merge and shift itemKeys, or closes when the note no longer holds it.
     fun update(media: List<NoteeLargeEntry>) {
         entries = media
-        if (shownAt != null && shown == null) {
-            val fallback = shownFileName?.let { name -> media.firstOrNull { it.file.name == name } }
-            if (fallback != null) {
-                shownAt = fallback.itemKey to fallback.index
+        val at = shownAt ?: return
+        val currentIdx = media.indexOfFirst { it.itemKey == at.first && it.index == at.second }
+        val expected = shownStableTarget
+        if (expected != null) {
+            if (currentIdx >= 0 && media[currentIdx].file.name == expected.first) {
+                shownStableTarget = stableKeyAt(media, currentIdx)
+                return
+            }
+            val match = media.indices.firstOrNull { stableKeyAt(media, it) == expected }
+                ?: media.indexOfFirst { it.file.name == expected.first }.takeIf { it >= 0 }
+            if (match != null) {
+                shownAt = media[match].itemKey to media[match].index
+                shownStableTarget = stableKeyAt(media, match)
             } else {
                 close()
             }
-        } else if (shownAt != null && shownFileName == null) {
-            shownFileName = shownEntry?.file?.name
+            return
         }
+        if (currentIdx >= 0) {
+            shownStableTarget = stableKeyAt(media, currentIdx)
+        } else {
+            close()
+        }
+    }
+
+    private fun stableKeyAt(list: List<NoteeLargeEntry>, index: Int): Pair<String, Int> {
+        val targetName = list[index].file.name
+        var occurrence = 0
+        for (i in 0 until index) {
+            if (list[i].file.name == targetName) occurrence++
+        }
+        return targetName to occurrence
     }
 }
 

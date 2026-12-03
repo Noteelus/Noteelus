@@ -518,6 +518,7 @@ class CompositionViewModel(
         currentSealedContainerUuid = {
             noteEditorSession.editorStateFlow.value.noteId?.let { vault?.containerOfNote(it)?.uuid }
         },
+        onActiveMediaChanged = { name -> noteeManager.setActivePlaybackMedia(name) },
     )
 
     // An attachment with what its chip or its player does
@@ -568,6 +569,7 @@ class CompositionViewModel(
                 thumbnailsOf = attachments::thumbnailsOf,
                 onCommitPoster = attachments::commitPoster,
                 onStopPlayback = attachments::stop,
+                onPauseIfPlaying = attachments::pauseIfPlaying,
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },
                 onRenameCaption = paragraph?.let { block ->
@@ -830,6 +832,11 @@ class CompositionViewModel(
         viewModelScope.launch {
             noteeManager.stopPlaybackRequestedSharedFlow.collect {
                 attachments.stop()
+            }
+        }
+        viewModelScope.launch {
+            noteeManager.pausePlaybackRequestedSharedFlow.collect {
+                attachments.pause()
             }
         }
     }
