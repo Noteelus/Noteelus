@@ -47,18 +47,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_exit_cancel
 import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_remaining
 import noteelus.composeapp.generated.resources.drive_exit_sync_stage_files
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -397,6 +400,7 @@ class NoteSaveOnExitTest {
                     App(
                         appConfiguration = AppConfiguration(840.dp, 540.dp),
                         onQuitWithoutWaitingForDrive = {},
+                        onCancelExit = {},
                     )
                 }.use { scene ->
                     app.settle()
@@ -617,5 +621,118 @@ class NoteSaveOnExitTest {
         )
         saveOnHook.save()
         assertTrue(hookStopped.get(), "shutdown hook save() must also stop playback")
+    }
+
+    @Test
+    fun clickingCancelDismissesDialogKeepsAppOpenAndAllowsSubsequentQuit() = runBlocking<Unit> {
+        val flushes = listOf(CompletableDeferred<Unit>(), CompletableDeferred<Unit>())
+        val flushCount = AtomicInteger(0)
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                val idx = flushCount.getAndIncrement()
+                flushes.getOrNull(idx)?.await()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply { dialogDelayMillis = 20 }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            val cancelLabel = getString(Res.string.drive_exit_cancel)
+            val title = getString(Res.string.drive_exit_sync_title)
+
+            TestScene {
+                val waiting by saveOnExit.isWaitingForDrive.collectAsState()
+                App(
+                    appConfiguration = AppConfiguration(800.dp, 600.dp),
+                    onQuitWithoutWaitingForDrive = if (waiting) {
+                        { saveOnExit.quitWithoutWaiting(application::exitApplication) }
+                    } else null,
+                    onCancelExit = if (waiting) saveOnExit::cancelClose else null,
+                )
+            }.use { scene ->
+                app.settle()
+                app.ui {
+                    app.composedEditorField()("first edit")
+                    application.closeWindow(saveOnExit)
+                }
+
+                app.waitUntil("the Cancel button shows") { scene.texts.any { it.first == cancelLabel } }
+                scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == cancelLabel } == true }
+                app.waitUntil("the exit sync dialog closes") {
+                    !saveOnExit.isWaitingForDrive.value && scene.texts.none { it.first == title }
+                }
+
+                // Finishing the background Drive flush after cancelling must not quit the app
+                flushes[0].complete(Unit)
+                delay(80)
+                assertFalse(exited.get(), "cancelling must keep the app open even after background sync finishes")
+
+                // Editing again and quitting saves the new text cleanly
+                app.ui {
+                    app.composedEditorField()("second edit after cancel")
+                    application.closeWindow(saveOnExit)
+                }
+                app.waitUntil("the exit sync dialog shows on second quit") { scene.texts.any { it.first == title } }
+                flushes[1].complete(Unit)
+                app.waitUntil("the app exits after second quit finishes") { exited.get() }
+                assertEquals("second edit after cancel", app.databaseText(notes[0].id))
+            }
+        }
+    }
+
+    @Test
+    fun cancelCloseDoesNotBreakShutdownHookAfterEditing() = runBlocking {
+        val finishSync = CompletableDeferred<Unit>()
+        val drive = object : DriveSync {
+            override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+            override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+            override fun start() {}
+            override suspend fun syncNow() {}
+            override suspend fun flush() {
+                finishSync.await()
+            }
+            override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        }
+        EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit().apply {
+                dialogDelayMillis = 20
+                windowCloseSyncTimeoutMillis = 12_000
+            }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+
+            app.ui {
+                app.composedEditorField()("before cancel")
+                application.closeWindow(saveOnExit)
+            }
+            app.waitUntil("waiting for Drive") { saveOnExit.isWaitingForDrive.value }
+            saveOnExit.cancelClose()
+            assertFalse(saveOnExit.isWaitingForDrive.value)
+
+            app.ui { app.composedEditorField()("edited after cancel before hook") }
+            finishSync.complete(Unit)
+            saveOnExit.shutdownHook.run()
+            assertEquals("edited after cancel before hook", app.databaseText(notes[0].id))
+            assertFalse(exited.get())
+        }
     }
 }

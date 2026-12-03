@@ -1017,6 +1017,7 @@
     <string name="drive_exit_sync_stage_files">Envoi des fichiers (%1$d/%2$d)</string>
     <string name="drive_exit_sync_remaining">%1$s · temps estimé : jusqu’à %2$d s</string>
     <string name="drive_exit_quit_now">Quitter sans attendre</string>
+    <string name="drive_exit_cancel">Annuler</string>
     <string name="drive_warning_offline">Impossible de joindre Google Drive (hors connexion). Cliquez pour ouvrir les Réglages.</string>
     <!-- Spaces (docs/design/spaces.md) -->
     <string name="space_default_name">Personnel</string>
