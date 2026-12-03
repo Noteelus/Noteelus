@@ -2,6 +2,19 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.97] - 2026-12-03
+
+Buffered video playback across Desktop and Android, customizable PDF/JPG export preview modal, animated vault recovery progress, and update & UI polish.
+
+### New & Improved
+- **Buffered encrypted & plain video playback**: Added multi-layer chunk caching, adaptive sequential read-ahead, HTTP/1.1 Keep-Alive streaming, native AVFoundation forward buffering & zero-allocation frame pacing on macOS, and buffered `MediaDataSource` read-ahead with buffering state tracking on Android to eliminate playback micro-stutters.
+- **Customizable PDF & JPG export preview modal**: Added a print-style preview modal before exporting notes to PDF or JPG so you can inspect and customize the output layout.
+- **Animated vault file recovery progress**: Added live animated progress and per-stage counts while scanning and running encrypted vault file recovery.
+- **Clearer update prompts & exit sync wording**: Improved app update advertising across mobile and desktop, and polished the remaining-time wording in the Desktop Google Drive exit sync dialog.
+
+### Fixed
+- **Crash log actions on phone width**: Kept crash log action buttons cleanly on a single row on narrow mobile screens.
+
 ## [1.0.96] - 2026-12-03
 
 LAN collaborative peer-text selection fix, startup crash report dialog with iOS capture and GitHub issue reporting.
