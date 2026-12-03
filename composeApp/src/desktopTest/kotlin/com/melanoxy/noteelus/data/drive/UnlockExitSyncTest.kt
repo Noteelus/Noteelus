@@ -40,6 +40,7 @@ class UnlockExitSyncTest {
         val storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
         val readsQuota: Boolean = true,
         val dataFolder: File = createTempDirectory("unlock-exit-device").toFile(),
+        var activelyPlaying: (String) -> Boolean = { false },
     ) : AutoCloseable {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val sealedFiles = SealedFiles(dataFolder.path)
@@ -75,6 +76,7 @@ class UnlockExitSyncTest {
             database = database,
             settlesAtUnlock = true,
             readsQuota = readsQuota,
+            isFileActivelyPlaying = { name -> activelyPlaying(name) },
         )
 
         suspend fun syncedWithFiles() {
@@ -535,6 +537,231 @@ class UnlockExitSyncTest {
         assertFalse(
             restarted.sealedFiles.exists(restarted.sealedFiles.sealedFileOf(containerUuid, fileUuid)),
             "locked sync pass must not re-download evicted online-only video",
+        )
+    }
+
+    @Test
+    fun textOnlyEditFlushForExitSkipsBackgroundDownloadsWithoutWaiting() = runBlocking<Unit> {
+        val a = AppLikeDevice(drive).also { devices += it }
+        val folderA = a.repository.createFolder(
+            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+        )
+        val noteA = a.repository.createNote(
+            NotePlace.Folder(folderA),
+            "Texte",
+            "version 1",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        a.syncedWithFiles()
+
+        val b = AppLikeDevice(drive).also { devices += it }
+        b.syncedWithFiles()
+
+        // A adds a remote attachment while B is running
+        val remotePic = "11111111-2222-3333-4444-555555555555.png"
+        val bNoteId = b.database.driveDao().allNotes().single().id
+        val aExtraNote = a.repository.createNote(
+            NotePlace.Folder(folderA),
+            "Autre",
+            "![pic]($remotePic)",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        a.storage.files["${a.storage.getStoragePath()}/$remotePic"] = ByteArray(128) { 9 }
+        a.syncedWithFiles()
+        assertTrue(aExtraNote > 0)
+
+        val remoteFileId = drive.attachmentFiles().single().id
+        val downloadStarted = CompletableDeferred<Unit>()
+        val releaseDownload = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/drive/v3/files/$remoteFileId") {
+                downloadStarted.complete(Unit)
+                releaseDownload.await()
+            }
+        }
+
+        // Pull on B starts a slow background download of remotePic
+        b.sync.syncNow()
+        withTimeout(2_000) { downloadStarted.await() }
+
+        // User edits 1 line of text (no new attachment) on B and hits Cmd+Q -> flushForExit()
+        b.session.openNote(bNoteId)
+        b.session.edit(b.session.editorStateFlow.value.bufferId) { it.copy(text = "version 2") }
+        withTimeout(2_000) {
+            b.sync.flushForExit()
+        }
+
+        assertTrue(drive.noteFiles().any { it.content == "version 2" }, "text edit must reach Drive on exit")
+        assertFalse(releaseDownload.isCompleted, "text-only flushForExit must not wait for background downloads")
+        releaseDownload.complete(Unit)
+    }
+
+    @Test
+    fun newFileUploadFlushForExitPreemptsStalledBackgroundDownloads() = runBlocking<Unit> {
+        val a = AppLikeDevice(drive).also { devices += it }
+        val box = a.repository.createContainer("Coffre")
+        val noteA = a.repository.createNote(
+            NotePlace.Container(box),
+            "Secret",
+            "base",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        a.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(a.vault.encrypt(box, CONTAINER_PASSWORD.toCharArray()))
+        val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.syncedWithFiles()
+
+        val b = AppLikeDevice(drive).also { devices += it }
+        b.syncedWithFiles()
+        val boxB = b.database.driveDao().allContainers().single { it.name == "Coffre" }.id
+        assertEquals(VaultAnswer.Done, b.vault.unlock(boxB, CONTAINER_PASSWORD.toCharArray()))
+        b.syncedWithFiles()
+
+        // A uploads a remote sealed file referenced by noteA that B will try to download in background
+        val remoteStored = checkNotNull(a.vault.sealNewFile(noteA, "remote.jpg", ByteArray(256) { 5 }))
+        val remoteUuid = remoteStored.substringBefore('.')
+        a.session.openNote(noteA)
+        a.session.edit(a.session.editorStateFlow.value.bufferId) { it.copy(text = "![remote]($remoteStored)") }
+        a.syncedWithFiles()
+        val remoteDriveId = drive.ofKind(DRIVE_KIND_SEALED_FILE)
+            .single { it.appProperties[DRIVE_STORED_NAME] == remoteUuid }.id
+
+        val downloadStarted = CompletableDeferred<Unit>()
+        val neverFinishes = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/drive/v3/files/$remoteDriveId") {
+                downloadStarted.complete(Unit)
+                neverFinishes.await()
+            }
+        }
+
+        // Background sync on B stalls while downloading A's remote file
+        b.sync.syncNow()
+        withTimeout(2_000) { downloadStarted.await() }
+
+        // User adds a new local sealed file on B and quits -> flushForExit() must preempt the stalled
+        // background download and upload ONLY the new local file
+        val noteB = b.database.sealedDao().notesOfContainer(boxB).single().id
+        val localStored = checkNotNull(b.vault.sealNewFile(noteB, "mine.jpg", ByteArray(128) { 7 }))
+        val localUuid = localStored.substringBefore('.')
+        b.session.openNote(noteB)
+        b.session.edit(b.session.editorStateFlow.value.bufferId) { it.copy(text = "${it.text}\n![mine]($localStored)") }
+
+        withTimeout(2_000) {
+            b.sync.flushForExit()
+        }
+
+        assertTrue(
+            drive.ofKind(DRIVE_KIND_SEALED_FILE).any { it.appProperties[DRIVE_STORED_NAME] == localUuid },
+            "new local sealed file must be uploaded on flushForExit",
+        )
+        assertFalse(
+            b.sealedFiles.exists(b.sealedFiles.sealedFileOf(containerUuid, remoteUuid)),
+            "flushForExit must not download remote files",
+        )
+        neverFinishes.complete(Unit)
+    }
+
+    @Test
+    fun lockedContainerDefersLargeFilesUntilUnlockWithoutWastingDownloads() = runBlocking<Unit> {
+        val a = AppLikeDevice(drive).also { devices += it }
+        val box = a.repository.createContainer("Coffre")
+        val noteOnline = a.repository.createNote(
+            NotePlace.Container(box),
+            "Vidéo en ligne",
+            "base",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        val noteLocal = a.repository.createNote(
+            NotePlace.Container(box),
+            "Vidéo locale",
+            "base",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        a.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(a.vault.encrypt(box, CONTAINER_PASSWORD.toCharArray()))
+        val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+
+        val largeBytes = ByteArray(3_200_000) { (it % 251).toByte() }
+        val onlineVideo = checkNotNull(a.vault.sealNewFile(noteOnline, "online.mp4", largeBytes))
+        val onlineUuid = onlineVideo.substringBefore('.')
+        a.session.openNote(noteOnline)
+        a.session.edit(a.session.editorStateFlow.value.bufferId) { it.copy(text = "![o]($onlineVideo)") }
+        a.session.flush()
+        a.sync.applyNoteMediaStorage(noteOnline, NoteMediaStorage.ONLINE_ONLY_LARGE)
+
+        val localVideo = checkNotNull(a.vault.sealNewFile(noteLocal, "local.mp4", largeBytes))
+        val localUuid = localVideo.substringBefore('.')
+        a.session.openNote(noteLocal)
+        a.session.edit(a.session.editorStateFlow.value.bufferId) { it.copy(text = "![l]($localVideo)") }
+        a.session.flush()
+        a.syncedWithFiles()
+
+        // Fresh device B syncs while LOCKED: neither >= 3 MiB file should be downloaded while locked
+        val b = AppLikeDevice(drive).also { devices += it }
+        b.syncedWithFiles()
+        assertFalse(b.sealedFiles.exists(b.sealedFiles.sealedFileOf(containerUuid, onlineUuid)), "locked B must defer large online-only video")
+        assertFalse(b.sealedFiles.exists(b.sealedFiles.sealedFileOf(containerUuid, localUuid)), "locked B must defer large local video until unlocked")
+
+        // Unlock B: background sync downloads ONLY the LOCAL video and never downloads the ONLINE_ONLY_LARGE video
+        val boxB = b.database.driveDao().allContainers().single { it.name == "Coffre" }.id
+        assertEquals(VaultAnswer.Done, b.vault.unlock(boxB, CONTAINER_PASSWORD.toCharArray()))
+        waitFor("local large video downloaded after unlock") {
+            b.sealedFiles.exists(b.sealedFiles.sealedFileOf(containerUuid, localUuid))
+        }
+        assertFalse(
+            b.sealedFiles.exists(b.sealedFiles.sealedFileOf(containerUuid, onlineUuid)),
+            "online-only large video must never be downloaded on B even after unlock",
+        )
+    }
+
+    @Test
+    fun syncOnResumeSkipsRedundantSyncImmediatelyAfterCleanSync() = runBlocking<Unit> {
+        val device = AppLikeDevice(drive).also { devices += it }
+        val folder = device.repository.createFolder(
+            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+        )
+        device.repository.createNote(NotePlace.Folder(folder), "N", "hello", kotlin.uuid.Uuid.random().toString())
+        device.syncedWithFiles()
+
+        drive.requests.clear()
+        device.sync.syncOnResume()
+        assertTrue(drive.requests.isEmpty(), "immediate syncOnResume after clean sync must make 0 requests, got ${drive.requests}")
+    }
+
+    @Test
+    fun evictionSkipsActivelyPlayingSealedVideoUntilPlaybackStops() = runBlocking<Unit> {
+        val device = AppLikeDevice(drive).also { devices += it }
+        val box = device.repository.createContainer("Coffre")
+        val noteId = device.repository.createNote(
+            NotePlace.Container(box),
+            "Clip",
+            "base",
+            kotlin.uuid.Uuid.random().toString(),
+        )
+        device.syncedWithFiles()
+        assertIs<Encryption.Encrypted>(device.vault.encrypt(box, CONTAINER_PASSWORD.toCharArray()))
+        val containerUuid = checkNotNull(device.database.sealedDao().container(box)).uuid
+        val storedVideo = checkNotNull(device.vault.sealNewFile(noteId, "playing.mp4", ByteArray(256) { 3 }))
+        val fileUuid = storedVideo.substringBefore('.')
+        device.session.openNote(noteId)
+        device.session.edit(device.session.editorStateFlow.value.bufferId) { it.copy(text = "![v]($storedVideo)") }
+        device.session.flush()
+
+        device.activelyPlaying = { name -> name == storedVideo || name == fileUuid }
+        device.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        device.syncedWithFiles()
+
+        assertTrue(
+            device.sealedFiles.exists(device.sealedFiles.sealedFileOf(containerUuid, fileUuid)),
+            "actively playing video must NOT be evicted during sync",
+        )
+
+        device.activelyPlaying = { false }
+        device.syncedWithFiles()
+        assertFalse(
+            device.sealedFiles.exists(device.sealedFiles.sealedFileOf(containerUuid, fileUuid)),
+            "video should be evicted once playback has stopped",
         )
     }
 }

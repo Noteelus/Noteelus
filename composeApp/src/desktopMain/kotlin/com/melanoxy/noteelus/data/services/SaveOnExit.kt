@@ -118,7 +118,7 @@ class SaveOnExit(
         val flushJob = scope.async {
             withTimeoutOrNull(windowCloseSyncTimeoutMillis) {
                 try {
-                    sync.flush()
+                    sync.flushForExit()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -272,7 +272,7 @@ fun syncDriveNow(driveSync: DriveSync) {
     runBlocking {
         withTimeoutOrNull(DRIVE_SYNC_ON_SHUTDOWN_HOOK_TIMEOUT_MILLIS) {
             try {
-                driveSync.flush()
+                driveSync.flushForExit()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

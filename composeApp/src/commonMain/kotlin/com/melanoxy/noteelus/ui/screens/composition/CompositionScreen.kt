@@ -1247,11 +1247,14 @@ private class LargeViewerLocks(
     override fun onAbandoned() = onForgotten()
 }
 
-// The path of every file the items show, those inside a section or a frame too
+// The path and stored name of every file the items show, those inside a section or a frame too
 private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set<String> {
     items.forEach { item ->
         when (item) {
-            is CompositionItem.Attachment -> item.uiState.files.mapTo(into) { it.playbackKey }
+            is CompositionItem.Attachment -> item.uiState.files.forEach {
+                into += it.playbackKey
+                if (it.name.isNotEmpty()) into += it.name
+            }
             is CompositionItem.Map -> item.uiState.allViewerFiles.mapTo(into) { it.path }
             is CompositionItem.Details -> filesOf(item.items, into)
             is CompositionItem.Frame -> filesOf(item.items, into)

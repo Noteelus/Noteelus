@@ -292,7 +292,9 @@ fun main(args: Array<String>) {
                 }
                 val foregroundListener = object : AppForegroundListener {
                     override fun appMovedToBackground(e: AppForegroundEvent?) {
-                        noteeManager.requestStopPlayback()
+                        // Pause rather than destroy when another desktop app takes focus so returning
+                        // to a video in large view keeps its position and stream buffer intact.
+                        noteeManager.requestPausePlayback()
                         flushInBackground()
                     }
                     override fun appRaisedToForeground(e: AppForegroundEvent?) = Unit

@@ -500,13 +500,13 @@ private fun NoteeOnlineOnlyVideoCard(
     val audio by uiState.audio.collectAsStateWithLifecycle()
     val posterVersion by uiState.posterVersion.collectAsStateWithLifecycle()
     val transfer = tempTransfers[file.name]
-    val own = playback?.takeIf { it.path == file.playbackKey }
+    val own = playback?.takeIf { it.matches(file) }
     val loadedVideo = own?.video
     val isStreamLoading = own?.isLoading == true
     val isPlaying = own?.isPlaying == true
     val isBusy = isStreamLoading || transfer == AttachmentTransfer.Coming
     val isShownLarge = LocalNoteeLargeViewer.current?.shownEntry?.let {
-        it.kind == NoteeLargeKind.Video && it.file.playbackKey == file.playbackKey
+        it.kind == NoteeLargeKind.Video && it.file.name == file.name
     } == true
     val colors = Notee.colors
     var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }

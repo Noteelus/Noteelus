@@ -167,6 +167,9 @@ static uint8_t *nav_render_cgimage_bgra(
 @property (nonatomic, assign) BOOL released;
 @property (nonatomic, assign) BOOL ended;
 @property (nonatomic, assign) BOOL desiredPlaying;
+@property (nonatomic, assign) BOOL seeking;
+@property (nonatomic, assign) int64_t seekTargetMs;
+@property (nonatomic, assign) int64_t seekGen;
 @property (nonatomic, assign) int32_t displayW;
 @property (nonatomic, assign) int32_t displayH;
 @property (nonatomic, assign) int32_t turnDegrees;
@@ -471,8 +474,10 @@ int64_t nav_open(
             NavPlayerObj *strong = weakObj;
             if (!strong) return;
             [strong.lock lock];
-            strong.ended = YES;
-            strong.desiredPlaying = NO;
+            if (!strong.released && !strong.seeking) {
+                strong.ended = YES;
+                strong.desiredPlaying = NO;
+            }
             [strong.lock unlock];
         }];
 
@@ -515,15 +520,45 @@ void nav_play(int64_t handle) {
             return;
         }
         BOOL wasEnded = obj.ended;
+        BOOL alreadySeeking = obj.seeking;
         obj.ended = NO;
         obj.desiredPlaying = YES;
         AVPlayer *p = obj.player;
+        int64_t gen = 0;
+        if (wasEnded) {
+            obj.seeking = YES;
+            obj.seekTargetMs = 0;
+            obj.seekGen += 1;
+            gen = obj.seekGen;
+        }
         [obj.lock unlock];
 
         if (wasEnded) {
-            [p seekToTime:kCMTimeZero toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+            __weak NavPlayerObj *weakObj = obj;
+            [p seekToTime:kCMTimeZero
+          toleranceBefore:kCMTimeZero
+           toleranceAfter:kCMTimeZero
+        completionHandler:^(BOOL finished) {
+                NavPlayerObj *strong = weakObj;
+                if (!strong) return;
+                [strong.lock lock];
+                BOOL shouldStart = NO;
+                AVPlayer *player = nil;
+                if (!strong.released && strong.seekGen == gen) {
+                    strong.seeking = NO;
+                    if (finished && strong.desiredPlaying) {
+                        shouldStart = YES;
+                        player = strong.player;
+                    }
+                }
+                [strong.lock unlock];
+                if (shouldStart && player) {
+                    [player play];
+                }
+            }];
+        } else if (!alreadySeeking) {
+            [p play];
         }
-        [p play];
     }
 }
 
@@ -553,12 +588,37 @@ void nav_seek(int64_t handle, int64_t positionMs) {
         if (dur > 0 && clamped < dur) {
             obj.ended = NO;
         }
+        obj.seeking = YES;
+        obj.seekTargetMs = clamped;
+        obj.seekGen += 1;
+        int64_t gen = obj.seekGen;
         AVPlayer *p = obj.player;
         [obj.lock unlock];
 
-        CMTime target = CMTimeMakeWithSeconds((double)clamped / 1000.0, 600);
-        CMTime tol = CMTimeMakeWithSeconds(0.05, 600);
-        [p seekToTime:target toleranceBefore:tol toleranceAfter:tol];
+        CMTime target = clamped == 0 ? kCMTimeZero : CMTimeMakeWithSeconds((double)clamped / 1000.0, 600);
+        CMTime tol = clamped == 0 ? kCMTimeZero : CMTimeMakeWithSeconds(0.05, 600);
+        __weak NavPlayerObj *weakObj = obj;
+        [p seekToTime:target
+      toleranceBefore:tol
+       toleranceAfter:tol
+    completionHandler:^(BOOL finished) {
+            NavPlayerObj *strong = weakObj;
+            if (!strong) return;
+            [strong.lock lock];
+            BOOL shouldStart = NO;
+            AVPlayer *player = nil;
+            if (!strong.released && strong.seekGen == gen) {
+                strong.seeking = NO;
+                if (finished && strong.desiredPlaying) {
+                    shouldStart = YES;
+                    player = strong.player;
+                }
+            }
+            [strong.lock unlock];
+            if (shouldStart && player) {
+                [player play];
+            }
+        }];
     }
 }
 
@@ -618,12 +678,18 @@ int32_t nav_get_state(
         AVPlayer *p = obj.player;
         AVPlayerItem *it = obj.item;
         BOOL isEnded = obj.ended;
-        BOOL playing = !isEnded && (obj.desiredPlaying || p.rate > 0.0f);
+        BOOL isSeeking = obj.seeking;
+        int64_t targetMs = obj.seekTargetMs;
+        BOOL failed = (it.status == AVPlayerItemStatusFailed);
+        BOOL playing = !isEnded && !failed && (obj.desiredPlaying || p.rate > 0.0f);
         int64_t dur = obj.durationMs;
         [obj.lock unlock];
 
-        CMTime cur = it.currentTime;
-        int64_t posMs = CMTIME_IS_NUMERIC(cur) ? (int64_t)llround(CMTimeGetSeconds(cur) * 1000.0) : 0;
+        int64_t posMs = targetMs;
+        if (!isSeeking) {
+            CMTime cur = it.currentTime;
+            posMs = CMTIME_IS_NUMERIC(cur) ? (int64_t)llround(CMTimeGetSeconds(cur) * 1000.0) : 0;
+        }
         if (posMs < 0) posMs = 0;
         if (dur > 0 && posMs > dur) posMs = dur;
 

@@ -46,6 +46,8 @@ data class NoteeAttachmentUiState(
     val onCommitPoster: ((NoteeAttachedFile, Long, VideoPoster?) -> Unit)? = null,
     // Stops active playback (used before entering preview frame picker)
     val onStopPlayback: () -> Unit = {},
+    // Pauses this media only if it is currently playing (never starts or restarts it)
+    val onPauseIfPlaying: ((NoteeAttachedFile) -> Unit)? = null,
     // Stops what plays and shows the video full window, in the system's player
     val onFullWindow: (NoteeAttachedFile) -> Unit = {},
     // What its menu's Modifier la légende and Supprimer do to one of its files, null when read-only
@@ -161,9 +163,14 @@ data class NoteePlayback(
     val video: Video? = null,
     // Read from the disk still, off the main thread: a long sound takes a moment
     val isLoading: Boolean = false,
+    // Stored attachment filename so playback stays matched even if sync transitions stream <-> local disk
+    val storedName: String = "",
 ) {
     // Played to its end: it shows its length, and the next tap plays it again from the start
     val hasEnded: Boolean get() = !isPlaying && durationMillis > 0 && positionMillis >= durationMillis - ENDED_MARGIN_MILLIS
+
+    fun matches(file: NoteeAttachedFile): Boolean =
+        path == file.playbackKey || (storedName.isNotEmpty() && storedName == file.name)
 }
 
 private const val ENDED_MARGIN_MILLIS = 50L

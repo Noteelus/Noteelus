@@ -81,8 +81,22 @@ class MacAvVideoPlayerTest {
             val frameMap = assertNotNull(frame, "AVPlayerItemVideoOutput must produce frames during play").toPixelMap()
             assertTrue(isBlue(frameMap[frameMap.width / 2, frameMap.height / 2].toArgb()))
             loaded.seekTo(500L)
+            assertTrue(loaded.positionMillis in 350L..700L, "seekTo(500) must report target position without snapping back: ${loaded.positionMillis}")
             loaded.pause()
             assertFalse(loaded.isPlaying)
+            // Play to end and replay -> must seek to 0 before starting and play cleanly without resetting mid-loop
+            loaded.seekTo(900L)
+            loaded.play()
+            var endWait = 0
+            while (loaded.isPlaying && endWait < 1_500) {
+                delay(30)
+                endWait += 30
+            }
+            assertFalse(loaded.isPlaying, "video must stop at end")
+            loaded.play()
+            assertTrue(loaded.isPlaying, "replaying after end must report playing")
+            delay(200)
+            assertTrue(loaded.isPlaying, "video must continue playing cleanly after loop restart")
         } finally {
             loaded.release()
         }

@@ -208,7 +208,7 @@ fun App(
         LaunchedEffect(sharedDriveService) { sharedDriveService?.start() }
         LaunchedEffect(lanSpaceService) { lanSpaceService?.start() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-            coroutineScope.launch { driveSync.syncNow() }
+            coroutineScope.launch { driveSync.syncOnResume() }
             appUpdater?.checkIfDue()
         }
         LaunchedEffect(appUpdater) {
