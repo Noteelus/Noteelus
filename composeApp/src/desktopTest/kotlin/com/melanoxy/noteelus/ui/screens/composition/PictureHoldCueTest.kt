@@ -127,7 +127,7 @@ class PictureHoldCueTest {
 
     @Test
     fun theCueShowsWhileAMousesPressIsHeldAndAtItsEndItOpensTheButtonStillDownAndTheReleaseDoesNothing() = runBlocking {
-        for (which in listOf("the frame")) {
+        for (which in listOf("the expand badge")) {
             shown.clear()
             // A small picture over two lines of text: dragged down, its block would go under them
             val note = "![a](q.png){w=33%}\n\nTexte\n\nFin"

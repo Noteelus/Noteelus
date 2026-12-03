@@ -264,7 +264,7 @@ class PicturesLargeRedesignPicturesTest {
 
     // ---- THE HELD PRESS ----
 
-    // The cue of a press held on a picture, the Frame the owner chose, near the
+    // The cue of a press held on a picture, the Expand Badge, near the
     // start of the hold, at its half and at its end: a mouse on the left tile of two, a finger on a
     // picture alone. Written to docs/design/pictures-large/long-press
     @Test
