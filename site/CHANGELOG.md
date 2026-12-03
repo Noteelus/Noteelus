@@ -2,6 +2,21 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.101] - 2026-12-03
+
+Video long-press Play-button ring, looping & Drive online video Large View playback, stop media on app exit/background, and inline video preview frame picker.
+
+### New & Improved
+- **Video long-press ring around Play button**: On video cards, holding to open Large View now fills a circular progress ring directly around the centered Play button (`AroundCenterPlay`) instead of showing a separate floating badge.
+- **Auto-looping videos in Large View**: Videos started inside Large View now loop seamlessly when reaching the end instead of closing or stalling.
+- **Inline video preview frame picker**: Added an inline poster picker allowing users to choose a custom preview frame for video attachments.
+- **Larger custom PDF dimension separator**: Enlarged the `×` separator between custom width and height fields in the PDF/JPG export modal for better readability.
+
+### Fixed
+- **Encrypted & Drive online-only video Large View**: Wired Google Drive `OnlineOnly` videos into long-press and Large View streaming, preserved Large View across Drive/sync refreshes by matching the shown filename, and prevented modal dismissal from blocking subsequent reopens.
+- **Stop audio & video playback when leaving or quitting the app**: Immediately stop all active audio and video playback when backgrounding, minimizing, hiding, locking, or quitting Noteelus across Desktop, Android, and iOS.
+- **Read-only encrypted container unlock**: Avoided redundant Google Drive sync and exit waits when unlocking read-only encrypted containers.
+
 ## [1.0.98] - 2026-12-03
 
 Floating media long-press expand badge, custom export dimensions, desktop note media count, and Drive/vault polish.
