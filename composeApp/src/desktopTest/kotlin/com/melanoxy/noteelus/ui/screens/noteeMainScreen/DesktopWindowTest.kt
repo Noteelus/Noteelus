@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -12,6 +14,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
 import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
@@ -21,9 +25,14 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.footer_characters
+import noteelus.composeapp.generated.resources.footer_lines
+import noteelus.composeapp.generated.resources.footer_media
+import noteelus.composeapp.generated.resources.footer_words
 import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.tab_bar_next_note
 import noteelus.composeapp.generated.resources.tab_bar_previous_note
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -110,6 +119,59 @@ class DesktopWindowTest {
 
         app.noteRepository.noteEditorSession.openNote(notes[1].id)
         app.waitUntil("the footer counts the note's media") { counts.value.media == 1 }
+    }
+
+    @Test
+    fun theFooterHidesZeroCounts() = runBlocking {
+        val countsFlow = MutableStateFlow(NoteCounts(0, 0, 0, 0))
+        val uiState = TwoPaneLayoutUiState(
+            twoPaneLayoutEventSharedFlow = MutableSharedFlow(),
+            isOnMinimalistVersionStateFlow = MutableStateFlow(false),
+            isSecondScreenToFoldStateFlow = MutableStateFlow(false),
+            onUnFoldSecondScreen = {},
+            paneIndexStateFlow = MutableStateFlow(0),
+            noteCountsStateFlow = countsFlow,
+        )
+        val actionBarUiState = ActionBarUiState(
+            actionStateItems = emptyList(),
+            explorerToolItem = emptyList(),
+            onActionClick = {},
+            explorerEventSharedFlow = MutableSharedFlow(),
+            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
+        )
+
+        suspend fun words(n: Int) = getPluralString(Res.plurals.footer_words, n, n)
+        suspend fun chars(n: Int) = getPluralString(Res.plurals.footer_characters, n, n)
+        suspend fun lines(n: Int) = getPluralString(Res.plurals.footer_lines, n, n)
+        suspend fun media(n: Int) = getPluralString(Res.plurals.footer_media, n, n)
+
+        TestScene {
+            NoteeTheme {
+                TwoPaneLayout(
+                    modifier = Modifier.fillMaxSize(),
+                    twoPaneLayoutUiState = uiState,
+                    actionBarUiState = actionBarUiState,
+                    firstContent = { Box(Modifier.fillMaxSize()) },
+                    secondContent = { Box(Modifier.fillMaxSize()) },
+                    actionBar = {},
+                )
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertEquals(emptyList(), scene.texts.map { it.first })
+
+            countsFlow.value = NoteCounts(0, 4, 2, 0)
+            scene.renderFrame()
+            assertEquals(listOf(listOf(chars(4), lines(2)).joinToString(" • ")), scene.texts.map { it.first })
+
+            countsFlow.value = NoteCounts(4, 20, 2, 0)
+            scene.renderFrame()
+            assertEquals(listOf(listOf(words(4), chars(20), lines(2)).joinToString(" • ")), scene.texts.map { it.first })
+
+            countsFlow.value = NoteCounts(4, 20, 2, 1)
+            scene.renderFrame()
+            assertEquals(listOf(listOf(words(4), chars(20), lines(2), media(1)).joinToString(" • ")), scene.texts.map { it.first })
+        }
     }
 
     @Test
