@@ -404,6 +404,9 @@ int64_t nav_open(
         vo.suppressesPlayerRendering = YES;
 
         AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
+        if (@available(macOS 10.12, *)) {
+            item.preferredForwardBufferDuration = [url isFileURL] ? 2.0 : 8.0;
+        }
         [item addOutput:vo];
 
         NavPlayerObj *obj = [[NavPlayerObj alloc] init];
@@ -421,6 +424,9 @@ int64_t nav_open(
         obj.statusObserved = YES;
 
         AVPlayer *player = [AVPlayer playerWithPlayerItem:item];
+        if (@available(macOS 10.12, *)) {
+            player.automaticallyWaitsToMinimizeStalling = YES;
+        }
         obj.player = player;
 
         __weak NavPlayerObj *weakObj = obj;

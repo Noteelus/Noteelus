@@ -186,6 +186,8 @@ private class MediaVideo(
     private var hasError = false
     @Volatile
     private var wantsPlay = false
+    @Volatile
+    private var buffering = false
     private var volume = 1f
     private var isMuted = false
     private var videoWidth by mutableIntStateOf(
@@ -204,10 +206,27 @@ private class MediaVideo(
             videoWidth = if (isTurned) h else w
             videoHeight = if (isTurned) w else h
         }
-        player.setOnCompletionListener { wantsPlay = false }
+        player.setOnCompletionListener {
+            wantsPlay = false
+            buffering = false
+        }
+        player.setOnInfoListener { _, what, _ ->
+            when (what) {
+                MediaPlayer.MEDIA_INFO_BUFFERING_START -> {
+                    buffering = true
+                    true
+                }
+                MediaPlayer.MEDIA_INFO_BUFFERING_END -> {
+                    buffering = false
+                    true
+                }
+                else -> false
+            }
+        }
         player.setOnErrorListener { _, what, extra ->
             hasError = true
             wantsPlay = false
+            buffering = false
             AppDiagnostics.recordError(
                 tag = "android-video",
                 event = "playback_error",
@@ -224,7 +243,7 @@ private class MediaVideo(
     override val positionMillis
         get() = if (isReleased || hasError) 0L else runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
     override val isPlaying
-        get() = !isReleased && !hasError && (runCatching { player.isPlaying }.getOrDefault(false) || (wantsPlay && current == null))
+        get() = !isReleased && !hasError && (runCatching { player.isPlaying }.getOrDefault(false) || (wantsPlay && (current == null || buffering)))
 
     override fun play() {
         if (isReleased || hasError) return
@@ -237,6 +256,7 @@ private class MediaVideo(
 
     override fun pause() {
         wantsPlay = false
+        buffering = false
         if (!isReleased && !hasError) {
             runCatching { if (player.isPlaying) player.pause() }
         }
@@ -272,6 +292,7 @@ private class MediaVideo(
 
     override fun release() {
         wantsPlay = false
+        buffering = false
         isReleased = true
         textureView = null
         current = null

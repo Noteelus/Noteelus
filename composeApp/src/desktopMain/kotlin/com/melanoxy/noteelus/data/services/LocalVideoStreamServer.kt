@@ -12,7 +12,7 @@ import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-private const val STREAM_COPY_BUFFER_BYTES = 64 * 1024
+private const val STREAM_COPY_BUFFER_BYTES = 256 * 1024
 
 /**
  * Loopback-only HTTP/1.1 Range server exposing a single [RandomAccessByteSource] under a random
@@ -59,7 +59,6 @@ internal class LocalVideoStreamServer(
             headers.set("Content-Type", contentType)
             headers.set("Accept-Ranges", "bytes")
             headers.set("Cache-Control", "no-store")
-            headers.set("Connection", "close")
 
             val rangeHeader = exchange.requestHeaders.getFirst("Range")
             if (rangeHeader == null) {
