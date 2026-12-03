@@ -7,12 +7,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +58,7 @@ import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_exit_cancel
 import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_message
 import noteelus.composeapp.generated.resources.drive_exit_sync_remaining
@@ -83,12 +87,14 @@ private val HASH_BARS = arrayOf(
 @Composable
 fun DriveExitSyncDialog(
     onQuitNow: () -> Unit,
+    onCancelClose: (() -> Unit)? = null,
     progress: DriveSyncProgress? = null,
     remainingSeconds: Int? = null,
 ) {
-    NoteeFullWindow(onClose = onQuitNow) {
+    NoteeFullWindow(onClose = onCancelClose ?: onQuitNow) {
         DriveExitSyncOverlay(
             onQuitNow = onQuitNow,
+            onCancelClose = onCancelClose,
             progress = progress,
             remainingSeconds = remainingSeconds,
         )
@@ -98,6 +104,7 @@ fun DriveExitSyncDialog(
 @Composable
 internal fun DriveExitSyncOverlay(
     onQuitNow: () -> Unit,
+    onCancelClose: (() -> Unit)? = null,
     progress: DriveSyncProgress? = null,
     remainingSeconds: Int? = null,
 ) {
@@ -124,7 +131,7 @@ internal fun DriveExitSyncOverlay(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 32.dp)
-                .widthIn(max = 360.dp),
+                .widthIn(max = 400.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -177,27 +184,54 @@ internal fun DriveExitSyncOverlay(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = onQuitNow,
-                modifier = Modifier
-                    .height(36.dp)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .graphicsLayer { alpha = enterAlpha },
-                shape = RoundedCornerShape(CornerShapeInSize),
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(Res.string.drive_exit_quit_now),
-                    style = NoteeStyle().copy(
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                if (onCancelClose != null) {
+                    OutlinedButton(
+                        onClick = onCancelClose,
+                        modifier = Modifier
+                            .height(36.dp)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .graphicsLayer { alpha = enterAlpha },
+                        shape = RoundedCornerShape(CornerShapeInSize),
+                        border = BorderStroke(1.dp, colors.textMuted.copy(alpha = 0.28f)),
+                        contentPadding = PaddingValues(horizontal = 18.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.drive_exit_cancel),
+                            style = NoteeStyle().copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.text,
+                            ),
+                        )
+                    }
+                }
+                Button(
+                    onClick = onQuitNow,
+                    modifier = Modifier
+                        .height(36.dp)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .graphicsLayer { alpha = enterAlpha },
+                    shape = RoundedCornerShape(CornerShapeInSize),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                )
+                ) {
+                    Text(
+                        text = stringResource(Res.string.drive_exit_quit_now),
+                        style = NoteeStyle().copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    )
+                }
             }
         }
 
