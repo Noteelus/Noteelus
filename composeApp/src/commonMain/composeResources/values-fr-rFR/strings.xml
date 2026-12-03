@@ -762,8 +762,8 @@
     <string name="editor_suggestion_key_open">affichée ouverte</string>
 
 <!-- TAB BAR -->
-    <string name="tab_bar_to_minimal">Passer en minimal</string>
-    <string name="tab_bar_to_advanced">Passer en avancé</string>
+    <string name="tab_bar_to_minimal">Agrandir l'éditeur</string>
+    <string name="tab_bar_to_advanced">Réduire l'éditeur</string>
     <string name="tab_bar_collapse_editor">Replier l'éditeur</string>
     <string name="two_pane_unfold_editor">Afficher l'éditeur</string>
     <string name="two_pane_unfold_composition">Afficher l'écran de composition</string>
