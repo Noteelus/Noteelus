@@ -60,7 +60,7 @@ class MultiAccountDriveSync(
     private val scope: CoroutineScope,
     private val context: CoroutineContext = Dispatchers.Default,
     private val clock: Clock = Clock.System,
-    private val afterAnEdit: Duration = 5.seconds,
+    private val afterAnEdit: Duration = 2.seconds,
     private val every: Duration = 5.minutes,
     private val isHeld: () -> Boolean = { false },
     private val storage: FileStorageManager? = null,
