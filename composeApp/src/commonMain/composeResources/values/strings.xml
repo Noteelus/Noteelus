@@ -1012,7 +1012,7 @@
     <string name="drive_exit_sync_message">Sending your latest changes before closing. Your notes are already saved on this device.</string>
     <string name="drive_exit_sync_stage_notes">Syncing notes</string>
     <string name="drive_exit_sync_stage_files">Syncing files (%1$d/%2$d)</string>
-    <string name="drive_exit_sync_remaining">%1$s · max %2$d s</string>
+    <string name="drive_exit_sync_remaining">%1$s · up to %2$d s remaining</string>
     <string name="drive_exit_quit_now">Quit without waiting</string>
     <string name="drive_warning_offline">Google Drive could not be reached (offline). Click to open Settings.</string>
     <!-- Spaces (docs/design/spaces.md) -->
