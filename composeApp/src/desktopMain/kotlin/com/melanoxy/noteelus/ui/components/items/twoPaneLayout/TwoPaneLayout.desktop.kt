@@ -379,17 +379,15 @@ internal fun TwoPaneLayout(
 
                 // The open note's counts, which a fixed text stood in for until now
                 val counts by twoPaneLayoutUiState.noteCountsStateFlow.collectAsState()
-                Text(
-                    modifier = Modifier.wrapContentWidth(),
-                    color = MaterialTheme.colorScheme.surfaceTint,
-                    text = listOf(
-                        pluralStringResource(Res.plurals.footer_words, counts.words, counts.words),
-                        pluralStringResource(Res.plurals.footer_characters, counts.characters, counts.characters),
-                        pluralStringResource(Res.plurals.footer_lines, counts.lines, counts.lines),
-                        pluralStringResource(Res.plurals.footer_media, counts.media, counts.media),
-                    ).joinToString(" • "),
-                    fontSize = 12.sp,
-                )
+                val footerText = footerCountsText(counts)
+                if (footerText.isNotEmpty()) {
+                    Text(
+                        modifier = Modifier.wrapContentWidth(),
+                        color = MaterialTheme.colorScheme.surfaceTint,
+                        text = footerText,
+                        fontSize = 12.sp,
+                    )
+                }
 
             }
 
@@ -397,3 +395,11 @@ internal fun TwoPaneLayout(
 
     }
 }
+
+@Composable
+internal fun footerCountsText(counts: NoteCounts): String = buildList {
+    if (counts.words > 0) add(pluralStringResource(Res.plurals.footer_words, counts.words, counts.words))
+    if (counts.characters > 0) add(pluralStringResource(Res.plurals.footer_characters, counts.characters, counts.characters))
+    if (counts.lines > 0) add(pluralStringResource(Res.plurals.footer_lines, counts.lines, counts.lines))
+    if (counts.media > 0) add(pluralStringResource(Res.plurals.footer_media, counts.media, counts.media))
+}.joinToString(" • ")
