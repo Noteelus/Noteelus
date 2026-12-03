@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerType
@@ -10,14 +14,25 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NOTEE_MOUSE_HOLD_MILLIS
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeEntry
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldCueProbe
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeHoldMillis
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_frame_tile
 import noteelus.composeapp.generated.resources.composition_large_view
 import org.jetbrains.compose.resources.StringResource
@@ -253,8 +268,112 @@ class PictureHoldCueTest {
         assertEquals(note, noteText, "the note is as it was")
     }
 
+    @Test
+    fun anOnlineOnlyVideoLongPressOpensLargeViewAndStreamsInside() = runBlocking {
+        var streamCalls = 0
+        val file = NoteeAttachedFile(alt = "Drive clip", name = "clip.mp4", path = "", hasIgnoredAttributes = false)
+        val uiState = NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.OnlineOnly,
+            files = listOf(file),
+            onPlayStream = { streamCalls++ },
+        )
+        val screen = TestScene(width = 600) {
+            val viewer = remember { NoteeLargeViewer().apply { update(noteeLargeEntriesOf(listOf("vid" to uiState))) } }
+            NoteeTheme {
+                CompositionLocalProvider(LocalNoteeLargeViewer provides viewer, LocalPaneIsTouch provides false) {
+                    Box(Modifier.fillMaxSize()) {
+                        NoteeAttachment(uiState = uiState, itemKey = "vid")
+                        if (viewer.isOpen) NoteeLargeView(viewer, isTouch = false)
+                    }
+                }
+            }
+        }.also { scene = it }
+
+        val target = Offset(200f, 100f)
+        screen.renderFrame()
+        // Quick click plays the online-only stream without opening the large view
+        screen.clickAt(target.x, target.y)
+        app.waitUntil("quick click calls onPlayStream") { streamCalls == 1 }
+        assertFalse(screen.isLarge(), "quick click does not open large view")
+
+        // Long press shows the cue and opens the large view without triggering another play call
+        shown.clear()
+        screen.press(target)
+        app.waitUntil("cue shows on online-only video") { screen.renderFrame(); isShowing }
+        app.waitUntil("long press opens online-only video large") { screen.isLarge() }
+        assertEquals(1, streamCalls, "long press must not trigger onPlayStream")
+        screen.release(target)
+        app.waitUntil("cue disappears after opening") { screen.renderFrame(); shown.lastOrNull() == -1f }
+
+        // Clicking Play inside the large view streams the online-only video
+        val playBounds = screen.boundsOf(described(PLAY))
+        assertTrue(playBounds != null, "play button should be visible inside large view")
+        screen.clickAt(playBounds.center.x, playBounds.center.y)
+        app.waitUntil("play inside large view calls onPlayStream") { streamCalls == 2 }
+    }
+
+    @Test
+    fun aVideoPlayedInLargeViewLoopsAtEndStaysOpenAndCanReopenAfterEsc() = runBlocking {
+        app.fileStorageManager.files["${folder.path}/v.mp4"] = byteArrayOf(1)
+        val screen = scene()
+        openNote("![film](v.mp4)")
+
+        val posterSpot = Offset(140f, 100f)
+        screen.press(posterSpot)
+        app.waitUntil("cue shows on video") { screen.renderFrame(); isShowing }
+        app.waitUntil("long press opens video large") { screen.isLarge() }
+        screen.release(posterSpot)
+        app.waitUntil("cue disappears") { screen.renderFrame(); shown.lastOrNull() == -1f }
+
+        // Start playback inside the large view
+        screen.clickAt(400f, 250f)
+        app.waitUntil("video starts playing in large view") {
+            app.videoPlayer.loaded.singleOrNull()?.isPlaying == true
+        }
+        val video = app.videoPlayer.loaded.single()
+
+        // Simulate reaching end of media: stays in large view and auto-loops from 0
+        video.seekTo(video.durationMillis)
+        video.pause()
+        app.waitUntil("video auto-loops from start while staying in large view") {
+            screen.renderFrame()
+            video.isPlaying && video.positionMillis == 0L
+        }
+        assertTrue(screen.isLarge(), "large view must stay open when video loops")
+
+        // Closing with Esc pauses the video, and long pressing again reopens the large view
+        screen.pressKey(Key.Escape)
+        app.waitUntil("Esc closes large view") { !screen.isLarge() }
+        app.waitUntil("closed video is paused") { !video.isPlaying }
+        app.settle()
+
+        shown.clear()
+        screen.press(posterSpot)
+        app.waitUntil("cue shows on second long press") { screen.renderFrame(); isShowing }
+        app.waitUntil("second long press reopens large view") { screen.isLarge() }
+        screen.release(posterSpot)
+    }
+
+    @Test
+    fun noteeLargeViewerUpdatePreservesOpenEntryWhenItemKeyShifts() {
+        val file = NoteeAttachedFile(alt = "clip", name = "clip.mp4", path = "", hasIgnoredAttributes = false)
+        val uiState = NoteeAttachmentUiState(kind = NoteeAttachmentKind.OnlineOnly, files = listOf(file))
+        val viewer = NoteeLargeViewer()
+        viewer.update(listOf(NoteeLargeEntry("item-1", 0, file, NoteeLargeKind.Video, uiState)))
+        viewer.open("item-1", 0)
+        assertTrue(viewer.isOpen)
+
+        viewer.update(listOf(NoteeLargeEntry("item-2", 0, file, NoteeLargeKind.Video, uiState)))
+        assertTrue(viewer.isOpen, "viewer must stay open when itemKey shifts for the same file name")
+        assertEquals("item-2", viewer.shownEntry?.itemKey)
+
+        viewer.update(emptyList())
+        assertFalse(viewer.isOpen, "viewer must close when the media is removed from the note")
+    }
+
     private val LARGE = words(Res.string.composition_large_view)
     private val FRAMED = words(Res.string.composition_frame_tile)
+    private val PLAY = words(Res.string.composition_audio_play)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
 }

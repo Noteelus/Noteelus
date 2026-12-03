@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -104,7 +105,9 @@ import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureRatios
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -176,6 +179,15 @@ private const val REST_MILLIS = 2600L
 
 // A video played the moment before the view goes to the next one is paused if its playing shows within this
 private const val LEFT_PLAYING_MILLIS = 600L
+
+private fun NoteeLargeEntry.playOrPauseVideo() {
+    if (uiState.kind == NoteeAttachmentKind.OnlineOnly) {
+        val stream = uiState.onPlayStream
+        if (stream != null && uiState.playsItself) stream(file) else uiState.onFetchTemp?.invoke(file)
+    } else {
+        uiState.onPlayOrPause(file)
+    }
+}
 
 // The large view of the one the viewer shows, over the whole window: nothing is composed while it is
 // closed. The look is the owner's choice of 15 November (docs/design/pictures-large.md, « The look of
@@ -324,12 +336,12 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         val left = entry
         onDispose {
             if (left.kind == NoteeLargeKind.Video) {
-                val isPlaying = left.uiState.playback.value?.let { it.path == left.file.path && it.isPlaying } == true
-                if (isPlaying) left.uiState.onPlayOrPause(left.file) else scope.launch {
+                val isPlaying = left.uiState.playback.value?.let { it.path == left.file.playbackKey && it.isPlaying } == true
+                if (isPlaying) left.playOrPauseVideo() else scope.launch {
                     // Started the moment before it was left for the next one, its playing may not be
                     // known yet: it is paused as soon as it is. Closed, the view has no such moment
-                    val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) { left.uiState.playback.first { it?.path == left.file.path && it.isPlaying } }
-                    if (late != null) left.uiState.onPlayOrPause(left.file)
+                    val late = withTimeoutOrNull(LEFT_PLAYING_MILLIS) { left.uiState.playback.first { it?.path == left.file.playbackKey && it.isPlaying } }
+                    if (late != null) left.playOrPauseVideo()
                 }
             }
         }
@@ -449,17 +461,27 @@ private fun NoteeLargeStage(
     val whole = remember(file.look.rotation) { NoteePictureLook(rotation = file.look.rotation) }
     var pictureRatio by remember(file.path) { mutableStateOf(NoteePictureRatios[file.path]) }
     var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
+    var onlinePosterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
+    var onlinePosterRatio by remember(file.name) { mutableStateOf<Float?>(null) }
     val posterVersion by entry.uiState.posterVersion.collectAsStateWithLifecycle()
     val density = LocalDensity.current
-    if (isVideo) {
+    val isOnlineVideo = isVideo && entry.uiState.kind == NoteeAttachmentKind.OnlineOnly
+    if (isOnlineVideo) {
+        LaunchedEffect(file.name, file.posterPath, file.sizeBytes) {
+            if (onlinePosterPath == null) {
+                entry.uiState.onlinePosterPathOf?.invoke(file)?.let { onlinePosterPath = it }
+            }
+        }
+    } else if (isVideo) {
         val width = with(density) { 1600.dp.roundToPx() }
         LaunchedEffect(file.path, file.look.posterMillis, posterVersion) { poster = entry.uiState.posterOf(file, width) }
     }
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
-    val own = playback?.takeIf { it.path == file.path }
+    val own = playback?.takeIf { it.path == file.playbackKey }
     val ratio = if (isVideo) {
         poster?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
             ?: own?.video?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width / it.height.toFloat() }
+            ?: onlinePosterRatio
             ?: (16 / 9f)
     } else {
         val natural = pictureRatio ?: (4 / 3f)
@@ -470,6 +492,13 @@ private fun NoteeLargeStage(
     val currentClose by rememberUpdatedState(onClose)
     val shownAt = entry.itemKey to entry.index
     val latest by rememberUpdatedState(entry)
+    var playedHere by remember(file.playbackKey) { mutableStateOf(false) }
+    if (isVideo && own?.isPlaying == true) playedHere = true
+    LaunchedEffect(isVideo, file.playbackKey, own?.hasEnded, playedHere) {
+        if (isVideo && playedHere && own?.hasEnded == true) {
+            latest.playOrPauseVideo()
+        }
+    }
     // One that follows another comes from its side in a short fade; the one it opened on comes with the view
     val arriving = remember { Animatable(if (from == 0) 1f else 0f) }
     LaunchedEffect(Unit) {
@@ -546,7 +575,7 @@ private fun NoteeLargeStage(
                     val isOnIt = zoom.shown.contains(position)
                     when {
                         !isOnIt -> currentClose()
-                        isVideo -> latest.uiState.onPlayOrPause(latest.file)
+                        isVideo -> latest.playOrPauseVideo()
                     }
                 },
                 onDoubleClick = { position ->
@@ -565,7 +594,9 @@ private fun NoteeLargeStage(
             // one on the light backdrop. Shadow and hairline only once its proportions are known:
             // before, the box is a guess
             val edge = colors.menuBorder
-            val isKnown = if (isVideo) poster != null || own?.video?.let { it.width > 0 && it.height > 0 } == true else pictureRatio != null
+            val isKnown = if (isVideo) {
+                poster != null || onlinePosterRatio != null || own?.video?.let { it.width > 0 && it.height > 0 } == true
+            } else pictureRatio != null
             Box(
                 Modifier.graphicsLayer {
                     val grows = 0.96f + 0.04f * coming()
@@ -589,7 +620,14 @@ private fun NoteeLargeStage(
                     drawRoundRect(edge, topLeft = Offset(width / 2, width / 2), size = Size(size.width - width, size.height - width), cornerRadius = CornerRadius(radius), style = Stroke(width))
                 }
             ) {
-                if (isVideo) LargeVideoPicture(entry, poster, own) else NoteePicture(
+                if (isVideo) LargeVideoPicture(
+                    entry = entry,
+                    poster = poster,
+                    own = own,
+                    onlinePosterPath = onlinePosterPath,
+                    posterVersion = posterVersion,
+                    onOnlinePosterRatio = { onlinePosterRatio = it },
+                ) else NoteePicture(
                     path = file.path,
                     look = whole,
                     fill = true,
@@ -694,22 +732,56 @@ private fun LargeCounter(text: String) {
 
 // A video's picture: playing, its pictures; else its first one, with the pane's round play mark
 @Composable
-private fun LargeVideoPicture(entry: NoteeLargeEntry, poster: VideoPoster?, own: NoteePlayback?) {
+private fun LargeVideoPicture(
+    entry: NoteeLargeEntry,
+    poster: VideoPoster?,
+    own: NoteePlayback?,
+    onlinePosterPath: String? = null,
+    posterVersion: Int = 0,
+    onOnlinePosterRatio: (Float) -> Unit = {},
+) {
     val colors = Notee.colors
     val video = own?.video
     val picture = poster?.picture
+    val isLoading = own?.isLoading == true
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         when {
             video != null -> video.Picture(Modifier.fillMaxSize())
             picture != null -> Image(bitmap = picture, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            onlinePosterPath != null -> NoteePicture(
+                path = onlinePosterPath,
+                look = NoteePictureLook(),
+                fill = false,
+                modifier = Modifier.fillMaxSize(),
+                onSize = { size ->
+                    if (size.width > 0f && size.height > 0f) {
+                        onOnlinePosterRatio((size.width / size.height).coerceIn(0.4f, 3f))
+                    }
+                },
+                placeholderColor = Color.Black,
+                cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
+            )
         }
         if (own?.isPlaying != true) Box(
             Modifier.size(56.dp).shadow(DefaultElevation * 2, CircleShape).clip(CircleShape).background(colors.cardBg.copy(alpha = 0.92f), CircleShape)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button) { entry.uiState.onPlayOrPause(entry.file) },
+                .focusProperties { canFocus = false }
+                .then(
+                    if (isLoading) Modifier else Modifier
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(role = Role.Button) { entry.playOrPauseVideo() }
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(Res.string.composition_audio_play), tint = colors.icon, modifier = Modifier.size(30.dp))
+            if (isLoading) {
+                Icon(
+                    ActionbarIconPack.FileDownload,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(30.dp).noteeQuietWait(),
+                )
+            } else {
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(Res.string.composition_audio_play), tint = colors.icon, modifier = Modifier.size(30.dp))
+            }
         }
     }
 }
@@ -723,7 +795,7 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
     val isPlaying = own?.isPlaying == true
     val length = own?.durationMillis?.takeIf { it > 0 } ?: poster?.durationMillis?.takeIf { it > 0 }
     val basePosition = if (own?.hasEnded == true) 0L else own?.positionMillis ?: 0L
-    var scrubFraction by remember(entry.file.path) { mutableStateOf<Float?>(null) }
+    var scrubFraction by remember(entry.file.playbackKey) { mutableStateOf<Float?>(null) }
     val displayedPosition = scrubFraction?.let { frac -> length?.let { (frac * it).roundToLong() } } ?: basePosition
     val seekFraction = scrubFraction ?: if (length != null && length > 0L) (basePosition / length.toFloat()).coerceIn(0f, 1f) else 0f
     val isMuted = audio.isMuted || audio.effectiveVolume <= 0f
@@ -744,7 +816,7 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
             BarIcon(
                 if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
                 stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-            ) { entry.uiState.onPlayOrPause(entry.file) }
+            ) { entry.playOrPauseVideo() }
             if (length != null) Text(noteeTimeOf(displayedPosition), Modifier.padding(start = 4.dp), color = colors.text, maxLines = 1, softWrap = false, style = times)
             NoteeVideoSlider(
                 value = seekFraction,
@@ -772,7 +844,9 @@ private fun LargeVideoBar(entry: NoteeLargeEntry, own: NoteePlayback?, poster: V
                     )
                 }
             }
-            BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
+            if (entry.file.path.isNotEmpty()) {
+                BarIcon(NoteeIconPack.FullWindow, stringResource(Res.string.composition_video_full_window)) { entry.uiState.onFullWindow(entry.file) }
+            }
         }
     }
 }

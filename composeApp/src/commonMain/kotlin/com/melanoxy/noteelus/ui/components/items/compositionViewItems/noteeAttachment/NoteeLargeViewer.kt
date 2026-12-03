@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -47,6 +48,7 @@ class NoteeLargeViewer {
 
     // The one shown, by its block and rank: the same file can be twice in a note
     private var shownAt by mutableStateOf<Pair<String, Int>?>(null)
+    private var shownFileName: String? = null
 
     val isOpen: Boolean get() = shownAt != null
 
@@ -61,10 +63,12 @@ class NoteeLargeViewer {
 
     fun open(itemKey: String, index: Int) {
         shownAt = itemKey to index
+        shownFileName = entries.firstOrNull { it.itemKey == itemKey && it.index == index }?.file?.name
     }
 
     fun close() {
         shownAt = null
+        shownFileName = null
     }
 
     // The next one (1) or the one before (-1); nothing past the first or the last
@@ -72,12 +76,23 @@ class NoteeLargeViewer {
         val at = shown ?: return
         val next = entries.getOrNull(at + by) ?: return
         shownAt = next.itemKey to next.index
+        shownFileName = next.file.name
     }
 
-    // The note built again: the one shown stays, or the view closes when the note no longer holds it
+    // The note built again: the one shown stays, or re-anchors by filename if itemKeys shifted,
+    // or closes when the note no longer holds it
     fun update(media: List<NoteeLargeEntry>) {
         entries = media
-        if (shownAt != null && shown == null) close()
+        if (shownAt != null && shown == null) {
+            val fallback = shownFileName?.let { name -> media.firstOrNull { it.file.name == name } }
+            if (fallback != null) {
+                shownAt = fallback.itemKey to fallback.index
+            } else {
+                close()
+            }
+        } else if (shownAt != null && shownFileName == null) {
+            shownFileName = shownEntry?.file?.name
+        }
     }
 }
 
@@ -93,6 +108,11 @@ fun noteeLargeEntriesOf(attachments: List<Pair<String, NoteeAttachmentUiState>>)
                 NoteeLargeEntry(key, index, file, if (isNoteeGifName(file.path)) NoteeLargeKind.Gif else NoteeLargeKind.Picture, uiState)
             }
             NoteeAttachmentKind.Video -> uiState.files.mapIndexed { index, file -> NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState) }
+            NoteeAttachmentKind.OnlineOnly -> uiState.files.mapIndexedNotNull { index, file ->
+                if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
+                    NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState)
+                } else null
+            }
             else -> emptyList()
         }
     }

@@ -219,12 +219,13 @@ fun NoteeAttachment(
                 NoteeMissingAttachment(file, uiState)
             }
 
-            NoteeAttachmentKind.OnlineOnly -> uiState.files.forEach { file ->
+            NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->
                 if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
                     val minWidth = noteeVideoCardMinWidth()
+                    val open = opens?.let { openLarge -> { openLarge(index) } }
                     Box(Modifier.fillMaxWidth()) {
                         NoteePictureFrame(look = file.look, minWidth = minWidth) {
-                            NoteeOnlineOnlyVideoCard(file, uiState)
+                            NoteeOnlineOnlyVideoCard(file, uiState, onOpenLarge = open)
                         }
                     }
                 } else {
@@ -441,7 +442,11 @@ private fun NoteeOnlineOnlyAttachment(file: NoteeAttachedFile, uiState: NoteeAtt
 }
 
 @Composable
-private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+private fun NoteeOnlineOnlyVideoCard(
+    file: NoteeAttachedFile,
+    uiState: NoteeAttachmentUiState,
+    onOpenLarge: (() -> Unit)? = null,
+) {
     val tempTransfers by uiState.tempTransfers.collectAsStateWithLifecycle()
     val playback by uiState.playback.collectAsStateWithLifecycle()
     val audio by uiState.audio.collectAsStateWithLifecycle()
@@ -452,6 +457,9 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
     val isStreamLoading = own?.isLoading == true
     val isPlaying = own?.isPlaying == true
     val isBusy = isStreamLoading || transfer == AttachmentTransfer.Coming
+    val isShownLarge = LocalNoteeLargeViewer.current?.shownEntry?.let {
+        it.kind == NoteeLargeKind.Video && it.file.playbackKey == file.playbackKey
+    } == true
     val colors = Notee.colors
     var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
     var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
@@ -489,15 +497,14 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
                 .fillMaxWidth()
                 .aspectRatio(videoRatio)
                 .background(colors.inverseBar)
-                .then(
-                    if (!isBusy) {
-                        Modifier
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Button, onClick = playAction)
-                    } else {
-                        Modifier
-                    }
-                ),
+                .then(if (!isBusy) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .noteeLongPress(
+                    key = Pair(file.playbackKey, onOpenLarge != null),
+                    onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
+                    onTap = if (!isBusy) { { playAction() } } else null,
+                    cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
+                )
+                .noteeOpensLargeForAccessibility(onOpenLarge),
             contentAlignment = Alignment.Center,
         ) {
             posterPath?.let { path ->
@@ -515,7 +522,7 @@ private fun NoteeOnlineOnlyVideoCard(file: NoteeAttachedFile, uiState: NoteeAtta
                     cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
                 )
             }
-            if (loadedVideo != null) {
+            if (loadedVideo != null && !isShownLarge) {
                 loadedVideo.Picture(Modifier.fillMaxSize())
             }
             // Top-right Drive badge when idle or loading so online-only status stays clear at a glance

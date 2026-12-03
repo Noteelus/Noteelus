@@ -278,11 +278,20 @@ internal class AttachmentActions(
         val current = sound
         val played = playbackFlow.value?.takeIf { it.path == file.playbackKey }
         if (played != null && played.isLoading) return
-        // One that played to its end is loaded and played again, from the start
-        if (current != null && played != null && !played.hasEnded) {
-            if (current.isPlaying) current.pause() else current.play()
-            follow(file.playbackKey, current)
-            return
+        // One that played to its end seeks back to 0 and plays again when it's an already-loaded Video
+        if (current != null && played != null) {
+            if (played.hasEnded) {
+                if (current is Video) {
+                    current.seekTo(0L)
+                    current.play()
+                    follow(file.playbackKey, current)
+                    return
+                }
+            } else {
+                if (current.isPlaying) current.pause() else current.play()
+                follow(file.playbackKey, current)
+                return
+            }
         }
         loadAndPlay(file)
     }
@@ -294,10 +303,19 @@ internal class AttachmentActions(
         val key = file.playbackKey
         val current = sound
         val played = playbackFlow.value?.takeIf { it.path == key }
-        if (current != null && played != null && !played.hasEnded) {
-            if (current.isPlaying) current.pause() else current.play()
-            follow(key, current)
-            return
+        if (current != null && played != null) {
+            if (played.hasEnded) {
+                if (current is Video) {
+                    current.seekTo(0L)
+                    current.play()
+                    follow(key, current)
+                    return
+                }
+            } else {
+                if (current.isPlaying) current.pause() else current.play()
+                follow(key, current)
+                return
+            }
         }
         stop()
         val mine = request

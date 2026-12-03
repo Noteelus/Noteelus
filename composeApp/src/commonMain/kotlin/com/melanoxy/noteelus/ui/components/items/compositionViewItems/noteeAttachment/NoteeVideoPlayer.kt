@@ -231,6 +231,7 @@ internal fun NoteeVideoPlayer(
                         key = Pair(onOpenLarge != null, onTouchTap != null),
                         onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
                         onTouchTap = onTouchTap?.let { tap -> { _ -> tap() } },
+                        cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
                     )
                     .noteeOpensLargeForAccessibility(onOpenLargeForScreenReaders)
                     .then(if (onPicturePlaced != null) Modifier.onGloballyPositioned(onPicturePlaced) else Modifier),
