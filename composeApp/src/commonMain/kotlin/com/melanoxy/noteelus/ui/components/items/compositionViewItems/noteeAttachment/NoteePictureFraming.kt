@@ -23,6 +23,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -276,6 +277,8 @@ internal fun Modifier.noteeDoubleClickFrames(controls: NoteePictureControls, ind
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type != PointerEventType.Release) continue
             val change = event.changes.firstOrNull() ?: continue
+            // On touch, double-tap opens the large view; « Cadrer » is in the ··· / long-press submenu.
+            if (change.type == PointerType.Touch) continue
             val isNear = lastAt != Offset.Unspecified && (change.position - lastAt).getDistance() < viewConfiguration.touchSlop
             val isSoon = change.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis
             if (isNear && isSoon && controls.framing == null && controls.cropping == null && !controls.isMoving) {

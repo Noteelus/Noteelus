@@ -224,51 +224,58 @@ class PictureHoldCueTest {
     }
 
     @Test
-    fun aFingersHoldShowsTheCueAndOpensWhenItLifts() = runBlocking {
+    fun aFingersDoubleTapOpensLargeWithNoCueAndLongPressOpensMenu() = runBlocking {
         val note = "![a](q.png)"
         val screen = scene(width = 400, isTouch = true)
         openNote(note)
         val at = Offset(100f, 80f)
-        screen.touchDown(at, isLongPress = false)
-        screen.frames(20)
-        assertTrue(shown.isEmpty(), "no cue in the first moment of a touch: $shown")
-        app.waitUntil("the cue shows under a finger") { screen.renderFrame(); isShowing }
-        app.waitUntil("the cue is whole at the system's long press") { screen.renderFrame(); shown.last() == 1f }
-        assertFalse(screen.isLarge(), "it opens only when the finger lifts")
+        // Finger long press shows no hold cue and opens the picture's submenu (not large view)
+        screen.touchDown(at, isLongPress = true)
+        screen.frames(100)
+        assertTrue(shown.isEmpty(), "finger hold shows no large-view cue: $shown")
+        assertFalse(screen.isLarge(), "finger hold does not open large view")
         screen.touchUp(at)
-        app.waitUntil("it opens when the finger lifts") { screen.isLarge() }
-        app.waitUntil("the cue goes once the large view is open") { screen.renderFrame(); shown.last() == -1f }
+        app.waitUntil("finger long press opens picture menu") { screen.renderFrame(); screen.popupCount == 1 }
+        assertFalse(screen.isLarge(), "finger long press opens submenu, never large view")
+        assertTrue(shown.isEmpty(), "finger long press never shows large-view cue: $shown")
+        screen.back()
+        app.waitUntil("Back closes menu") { screen.renderFrame(); screen.popupCount == 0 }
+
+        // Finger double-tap opens the large view immediately with no cue and no menu
+        screen.touch(listOf(at, at))
+        screen.touch(listOf(at, at))
+        app.waitUntil("double tap opens large view") { screen.isLarge() }
+        assertEquals(1, screen.popupCount, "only large view popup on double tap")
+        assertTrue(shown.isEmpty(), "double tap never shows the hold cue: $shown")
         screen.back()
         app.waitUntil("Back closes it") { !screen.isLarge() }
         app.settle()
         assertEquals(note, noteText, "the note is as it was")
     }
 
-    // A finger held then moved drags the picture: the cue goes, nothing opens. Whatever the pane makes
-    // of the next hold after that drag, the cue is whole exactly when the hold opens the large view
+    // A finger held then moved drags the picture: no cue, no menu, no large view.
+    // A subsequent finger double-tap opens the large view cleanly.
     @Test
-    fun aFingerThatMovesAfterItsLongPressTakesTheCueAwayAndOpensNothing() = runBlocking {
+    fun aFingerThatMovesAfterItsLongPressOpensNothingAndDoubleTapOpensLarge() = runBlocking {
         val note = "![a](q.png)"
         val screen = scene(width = 400, isTouch = true)
         openNote(note)
         val at = Offset(100f, 80f)
-        screen.touchDown(at, isLongPress = false)
-        app.waitUntil("the cue is whole at the system's long press") { screen.renderFrame(); shown.lastOrNull() == 1f }
+        screen.touchDown(at, isLongPress = true)
         screen.touchMove(at, at + Offset(0f, 40f))
-        assertEquals(-1f, shown.last(), "a finger that moves after its long press takes the cue away")
         screen.frames(300)
-        assertEquals(-1f, shown.last(), "and it does not come back while the drag goes on")
         screen.touchUp(at + Offset(0f, 40f))
         screen.frames(300)
-        assertFalse(screen.isLarge(), "a finger's long press then a move opens nothing")
+        assertFalse(screen.isLarge(), "a finger's long press then a move opens no large view")
+        assertEquals(0, screen.popupCount, "a finger's long press then a move opens no menu")
+        assertTrue(shown.isEmpty(), "finger drag shows no large-view cue: $shown")
         app.settle()
-        shown.clear()
-        screen.touchDown(at, isLongPress = false)
-        screen.frames(800)
-        val wasWhole = shown.lastOrNull() == 1f
-        screen.touchUp(at)
-        screen.frames(500)
-        assertEquals(screen.isLarge(), wasWhole, "the cue is whole exactly when the hold opens the large view: $shown")
+        // Double-tap after drag opens the large view cleanly
+        screen.touch(listOf(at, at))
+        screen.touch(listOf(at, at))
+        app.waitUntil("double tap opens large view after drag") { screen.isLarge() }
+        screen.back()
+        app.waitUntil("Back closes it") { !screen.isLarge() }
         assertEquals(note, noteText, "the note is as it was")
     }
 
@@ -314,6 +321,43 @@ class PictureHoldCueTest {
         assertTrue(playBounds != null, "play button should be visible inside large view")
         screen.clickAt(playBounds.center.x, playBounds.center.y)
         app.waitUntil("play inside large view calls onPlayStream") { streamCalls == 2 }
+    }
+
+    @Test
+    fun anOnlineOnlyVideoOnTouchOpensLargeOnDoubleTapAndNotOnLongPress() = runBlocking {
+        var streamCalls = 0
+        val file = NoteeAttachedFile(alt = "Drive clip", name = "clip.mp4", path = "", hasIgnoredAttributes = false)
+        val uiState = NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.OnlineOnly,
+            files = listOf(file),
+            onPlayStream = { streamCalls++ },
+        )
+        val screen = TestScene(width = 400) {
+            val viewer = remember { NoteeLargeViewer().apply { update(noteeLargeEntriesOf(listOf("vid" to uiState))) } }
+            NoteeTheme {
+                CompositionLocalProvider(LocalNoteeLargeViewer provides viewer, LocalPaneIsTouch provides true) {
+                    Box(Modifier.fillMaxSize()) {
+                        NoteeAttachment(uiState = uiState, itemKey = "vid")
+                        if (viewer.isOpen) NoteeLargeView(viewer, isTouch = true)
+                    }
+                }
+            }
+        }.also { scene = it }
+
+        val target = Offset(80f, 60f)
+        screen.renderFrame()
+        // Long press on touch must NOT open large view (reserved for submenu)
+        screen.touch(listOf(target, target), isLongPress = true)
+        screen.frames(300)
+        assertFalse(screen.isLarge(), "touch long press on online-only video does not open large view")
+        assertTrue(shown.isEmpty(), "touch long press shows no hold cue: $shown")
+        assertEquals(0, streamCalls, "touch long press must not start streaming")
+
+        // Double tap on touch opens large view immediately
+        screen.touch(listOf(target, target))
+        screen.touch(listOf(target, target))
+        app.waitUntil("touch double tap opens online-only video large") { screen.isLarge() }
+        assertEquals(0, streamCalls, "opening large via double tap must not double-trigger play")
     }
 
     @Test

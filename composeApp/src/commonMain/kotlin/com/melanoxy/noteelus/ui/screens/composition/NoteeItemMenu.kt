@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -186,11 +187,13 @@ internal fun NoteeItemMenu(
 ) {
     val insert = paneItemInsert(item)
     val entries = paneItemMenuEntries(item, onEditInEditor, insert)
-    // A long press on a picture, a gif or a video opens the large view (also while it is cropped,
-    // and in a note that cannot change, where the tile has no menu area of its own): no item menu.
+    // A mouse long press on a picture, a gif or a video opens the large view: no item menu.
+    // On touch, double-tap opens the large view and long press is dedicated to the context submenu.
     // A map handles touch/pointer drag directly on its canvas, so long press stays clear of its menu.
-    val opensOnLongPress = item !is CompositionItem.Map && (item !is CompositionItem.Attachment ||
-        (item.uiState.kind != NoteeAttachmentKind.Gallery && !item.uiState.isVideoCard && !item.uiState.hasOnlineVideo))
+    val isMediaAttachment = item is CompositionItem.Attachment &&
+        (item.uiState.kind == NoteeAttachmentKind.Gallery || item.uiState.isVideoCard || item.uiState.hasOnlineVideo)
+    val opensOnLongPress = item !is CompositionItem.Map && !isMediaAttachment
+    val opensOnTouchLongPress = item !is CompositionItem.Map
     PaneMenuBox(
         menus = menus,
         key = item.key,
@@ -198,6 +201,7 @@ internal fun NoteeItemMenu(
         entries = entries,
         modifier = Modifier.fillMaxWidth(),
         opensOnLongPress = opensOnLongPress,
+        opensOnTouchLongPress = opensOnTouchLongPress,
     ) {
         CompositionLocalProvider(LocalPaneItemMenuEntries provides entries, LocalPaneItemInsert provides insert) { content() }
     }
@@ -382,13 +386,14 @@ internal fun PaneMenuArea(
     entries: List<NoteeMenuEntry>,
     modifier: Modifier = Modifier,
     opensOnLongPress: Boolean = true,
+    opensOnTouchLongPress: Boolean = opensOnLongPress,
     content: @Composable () -> Unit,
 ) {
     val scope = LocalPaneMenuScope.current
     if (scope == null) {
         Box(modifier) { content() }
     } else {
-        PaneMenuBox(scope.menus, key, scope.depth + 1, entries, modifier, opensOnLongPress, content)
+        PaneMenuBox(scope.menus, key, scope.depth + 1, entries, modifier, opensOnLongPress, opensOnTouchLongPress, content)
     }
 }
 
@@ -403,6 +408,7 @@ private fun PaneMenuBox(
     entries: List<NoteeMenuEntry>,
     modifier: Modifier,
     opensOnLongPress: Boolean = true,
+    opensOnTouchLongPress: Boolean = opensOnLongPress,
     content: @Composable () -> Unit,
 ) {
     val textMenus = remember { PaneTextMenus() }
@@ -421,12 +427,13 @@ private fun PaneMenuBox(
     Box(
         modifier = modifier
             .onGloballyPositioned { placed[0] = it }
-            .pointerInput(key, opensOnLongPress) {
+            .pointerInput(key, opensOnLongPress, opensOnTouchLongPress) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type != PointerEventType.Press) continue
                         val down = event.changes.firstOrNull { it.pressed } ?: continue
+                        val allowsLongPress = if (down.type == PointerType.Touch) opensOnTouchLongPress else opensOnLongPress
                         if (event.buttons.isSecondaryPressed) {
                             val winPos = inWindow(down.position)
                             if (paneSelection != null && paneSelection.hasMultiSelection) {
@@ -446,7 +453,7 @@ private fun PaneMenuBox(
                             // The text inside opens no menu of its own: this one holds its entries,
                             // and a text typed in keeps its caret and its selection
                             event.changes.forEach { it.consume() }
-                        } else if (!opensOnLongPress) {
+                        } else if (!allowsLongPress) {
                             menus.suppressedDown = down.uptimeMillis
                         } else if (event.changes.count { it.pressed } == 1 && staysDownAndStill(down)) {
                             menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)

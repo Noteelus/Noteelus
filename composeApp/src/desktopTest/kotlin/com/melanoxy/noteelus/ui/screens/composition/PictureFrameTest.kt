@@ -321,9 +321,10 @@ class PictureFrameTest {
         }
     }
 
-    // A finger's double tap on a tile frames it, a drag moves it and Enter/Valider writes the crop
+    // On touch, a finger's double tap on a mosaic tile opens the large view, while framing is
+    // entered from the long-press context menu (« Cadrer ») and drags/applies cleanly
     @Test
-    fun aFingerDoubleTapOnATileFramesAndDragsWithoutOpeningLarge() = runBlocking {
+    fun aFingerDoubleTapOpensLargeAndLongPressMenuFramesAndDrags() = runBlocking {
         val touchScene = TestScene {
             CompositionLocalProvider(LocalUriHandler provides platformUriHandler, LocalPaneIsTouch provides true) {
                 NoteeTheme {
@@ -335,13 +336,25 @@ class PictureFrameTest {
             val note = "![a](q.png)\n![b](r.png)"
             openNote(note)
             repeat(4) { app.settle(); touchScene.renderFrame(); Thread.sleep(100) }
+            // Finger double-tap opens the large view (not framing)
             touchScene.touch(listOf(second, second))
-            Thread.sleep(120)
+            Thread.sleep(80)
             touchScene.touch(listOf(second, second))
-            app.waitUntil("a double tap frames the tile") { touchScene.renderFrame(); touchScene.boundsOf(described(FRAMED)) != null }
-            Thread.sleep(700)
-            touchScene.renderFrame()
-            assertNull(touchScene.boundsOf(described(LARGE)), "no large view on a finger's double tap")
+            app.waitUntil("a finger's double tap opens the large view") { touchScene.renderFrame(); touchScene.boundsOf(described(LARGE)) != null }
+            assertNull(touchScene.boundsOf(described(FRAMED)), "double tap on touch opens large, not framing")
+            touchScene.back()
+            app.waitUntil("large view closes") { touchScene.renderFrame(); touchScene.boundsOf(described(LARGE)) == null }
+            Thread.sleep(400)
+            // Finger long-press opens the tile's context menu -> « Cadrer » frames and drags
+            touchScene.touch(listOf(second, second), isLongPress = true)
+            app.waitUntil("long press opens submenu with Cadrer") { touchScene.renderFrame(); touchScene.boundsOf(text(FRAME)) != null }
+            touchScene.clickOn(text(FRAME))
+            app.waitUntil("Cadrer frames the tile") {
+                touchScene.clockMillis += 100
+                touchScene.renderFrame()
+                touchScene.boundsOf(described(FRAMED)) != null && touchScene.popupCount == 0
+            }
+            assertNull(touchScene.boundsOf(described(LARGE)), "no large view when framing via submenu")
             touchScene.setProgress(slider, 2f)
             touchScene.renderFrame()
             touchScene.touch(listOf(second, second - Offset(300f, 0f)))

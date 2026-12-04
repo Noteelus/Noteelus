@@ -146,15 +146,35 @@ interface FileStorageManager {
         fileExists(posterPathOf(storedName))
     }
 
-    suspend fun savePosterFile(storedName: String, data: ByteArray): String = withContext(Dispatchers.Default) {
+    suspend fun posterMillisOf(storedName: String): Long? = withContext(Dispatchers.Default) {
         requirePlainFileName(storedName)
+        val system = FileSystem.SYSTEM
+        val target = getPosterStoragePath().toPath() / "$storedName.jpg"
+        if (!system.exists(target)) return@withContext null
+        runCatching {
+            val header = ByteArray(64)
+            var total = 0
+            system.read(target) {
+                while (total < header.size) {
+                    val n = read(header, total, header.size - total)
+                    if (n <= 0) break
+                    total += n
+                }
+            }
+            readPosterMillisMarker(if (total == header.size) header else header.copyOf(total))
+        }.getOrNull()
+    }
+
+    suspend fun savePosterFile(storedName: String, data: ByteArray, posterMillis: Long? = null): String = withContext(Dispatchers.Default) {
+        requirePlainFileName(storedName)
+        val payload = if (posterMillis != null) withPosterMillisMarker(data, posterMillis) else data
         val system = FileSystem.SYSTEM
         val folder = getPosterStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / "$storedName.jpg"
         val part = folder / "$storedName.jpg.part"
         try {
-            system.write(part) { write(data) }
+            system.write(part) { write(payload) }
             system.atomicMove(part, target)
             target.toString()
         } catch (t: Throwable) {

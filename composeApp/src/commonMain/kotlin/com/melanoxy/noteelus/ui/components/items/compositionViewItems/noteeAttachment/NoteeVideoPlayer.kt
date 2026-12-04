@@ -232,6 +232,7 @@ internal fun NoteeVideoPlayer(
                         key = Pair(onOpenLarge != null, onTouchTap != null),
                         onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
                         onTouchTap = onTouchTap?.let { tap -> { _ -> tap() } },
+                        onTouchDoubleTap = onOpenLarge?.let { open -> { _ -> open() } },
                         shows = showsHoldCue,
                         cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
                     )

@@ -581,6 +581,40 @@ class NoteMediaStorageSyncTest {
                     !drive.isTrashed(it)
             }
             assertEquals(1, activePosters.size)
+
+            // Now save a real JPEG poster with an embedded encrypted timestamp marker:
+            // Device B decrypts the timestamp privately with zero clear metadata in Drive appProperties.
+            val jpegImage = java.awt.image.BufferedImage(32, 18, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            val rawJpeg = java.io.ByteArrayOutputStream().also {
+                javax.imageio.ImageIO.write(jpegImage, "jpg", it)
+            }.toByteArray()
+            val tagged = com.melanoxy.noteelus.data.services.withPosterMillisMarker(rawJpeg, 42_500L)
+            assertEquals(42_500L, com.melanoxy.noteelus.data.services.readPosterMillisMarker(tagged))
+            // Re-tagging replaces the COM segment without duplicating it and stays a valid decodable JPEG
+            val retagged = com.melanoxy.noteelus.data.services.withPosterMillisMarker(tagged, 91_200L)
+            assertEquals(91_200L, com.melanoxy.noteelus.data.services.readPosterMillisMarker(retagged))
+            val decoded = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(retagged))
+            assertEquals(32, decoded.width)
+            assertEquals(18, decoded.height)
+
+            assertNotNull(vaultA.saveSealedPoster(containerUuid, stored, rawJpeg, markDirty = true, posterMillis = 42_500L))
+            a.syncedWithFiles()
+            // Sync Device B while LOCKED first, then unlock and confirm timestamp is read from ciphertext
+            b.vaultHere().lock(onB.id)
+            b.syncedWithFiles()
+            b.unlock(onB.id)
+            assertEquals(
+                42_500L,
+                b.vaultHere().sealedPosterMillisOf(onB.uuid, stored),
+                "Device B must recover the exact posterMillis from the encrypted JPEG after syncing while locked",
+            )
+            // Verify Drive appProperties never leaks posterMillis in plaintext
+            val latestDrivePoster = drive.files.values.single {
+                it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid &&
+                    !drive.isTrashed(it)
+            }
+            assertEquals(setOf(DRIVE_KIND, DRIVE_STORED_NAME), latestDrivePoster.appProperties.keys)
         } finally {
             a.close()
             b.close()

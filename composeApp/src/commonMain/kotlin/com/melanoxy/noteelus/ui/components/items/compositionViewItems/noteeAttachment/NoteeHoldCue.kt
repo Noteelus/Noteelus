@@ -80,36 +80,40 @@ internal enum class NoteeHoldCueStyle {
     AroundCenterPlay,
 }
 
-// A long press on a picture, gif or video's poster: held noteeHoldMillis without moving past the
-// slop, it opens (a mouse's at once, a finger's when it lifts), and only if nothing inside (grip,
-// pill, « ··· », gif's button, video's mark, « Agrandir ») consumed it. Optional onTap fires on
-// release before that time. Read in the final pass and consuming nothing until it has opened. While
-// it is held the cue shows, unless shows says no (a picture being framed, cropped or moved opens nothing)
+// A long press on a picture, gif or video's poster (mouse) or a double tap (touch):
+// - Mouse: held noteeHoldMillis without moving past slop opens at once with the hold cue, and only
+//   if nothing inside consumed it.
+// - Touch: when onTouchDoubleTap is supplied, a double tap opens the large view and a long press
+//   is left completely untouched so touch long-press can open the context submenu (or drag the
+//   picture) without any conflict.
 internal fun Modifier.noteeLongPress(
     key: Any?,
     onLongPress: ((Offset) -> Unit)?,
     onTap: ((Offset) -> Unit)? = null,
     onTouchTap: ((Offset) -> Unit)? = null,
+    onTouchDoubleTap: ((Offset) -> Unit)? = null,
     shows: () -> Boolean = { true },
     cueStyle: () -> NoteeHoldCueStyle = { NoteeHoldCueStyle.ExpandBadge },
-): Modifier = if (onLongPress == null && onTap == null && onTouchTap == null) this else this then NoteeHoldElement(key, onLongPress, onTap, onTouchTap, shows, cueStyle)
+): Modifier = if (onLongPress == null && onTap == null && onTouchTap == null && onTouchDoubleTap == null) this else this then NoteeHoldElement(key, onLongPress, onTap, onTouchTap, onTouchDoubleTap, shows, cueStyle)
 
 private class NoteeHoldElement(
     val key: Any?,
     val onLongPress: ((Offset) -> Unit)?,
     val onTap: ((Offset) -> Unit)?,
     val onTouchTap: ((Offset) -> Unit)?,
+    val onTouchDoubleTap: ((Offset) -> Unit)?,
     val shows: () -> Boolean,
     val cueStyle: () -> NoteeHoldCueStyle,
 ) : ModifierNodeElement<NoteeHoldNode>() {
-    override fun create() = NoteeHoldNode(key, onLongPress, onTap, onTouchTap, shows, cueStyle)
-    override fun update(node: NoteeHoldNode) = node.update(key, onLongPress, onTap, onTouchTap, shows, cueStyle)
+    override fun create() = NoteeHoldNode(key, onLongPress, onTap, onTouchTap, onTouchDoubleTap, shows, cueStyle)
+    override fun update(node: NoteeHoldNode) = node.update(key, onLongPress, onTap, onTouchTap, onTouchDoubleTap, shows, cueStyle)
     override fun equals(other: Any?) =
         other is NoteeHoldElement &&
             key == other.key &&
             onLongPress === other.onLongPress &&
             onTap === other.onTap &&
             onTouchTap === other.onTouchTap &&
+            onTouchDoubleTap === other.onTouchDoubleTap &&
             shows === other.shows &&
             cueStyle === other.cueStyle
     override fun hashCode() = key.hashCode()
@@ -120,6 +124,7 @@ private class NoteeHoldNode(
     private var onLongPress: ((Offset) -> Unit)?,
     private var onTap: ((Offset) -> Unit)?,
     private var onTouchTap: ((Offset) -> Unit)?,
+    private var onTouchDoubleTap: ((Offset) -> Unit)?,
     private var shows: () -> Boolean,
     private var cueStyle: () -> NoteeHoldCueStyle,
 ) : DelegatingNode(), DrawModifierNode, CompositionLocalConsumerModifierNode {
@@ -132,6 +137,8 @@ private class NoteeHoldNode(
     private var cue: Job? = null
 
     private val pointer = delegate(SuspendingPointerInputModifierNode {
+        var lastTouchTapUp = 0L
+        var lastTouchTapAt = Offset.Unspecified
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Final)
@@ -140,7 +147,8 @@ private class NoteeHoldNode(
                 if (down.type != PointerType.Touch && !event.buttons.isPrimaryPressed) continue
                 val hold = viewConfiguration.noteeHoldMillis(down.type)
                 val byFinger = down.type == PointerType.Touch
-                var isStill = onLongPress != null && !down.isConsumed && event.changes.count { it.pressed } == 1
+                val touchUsesDoubleTap = byFinger && onTouchDoubleTap != null
+                var isStill = !touchUsesDoubleTap && onLongPress != null && !down.isConsumed && event.changes.count { it.pressed } == 1
                 if (isStill && shows()) startCue(down, hold)
                 val onMoved = {
                     isStill = false
@@ -154,6 +162,7 @@ private class NoteeHoldNode(
                 val release = lifted?.release
                 when {
                     lifted == null -> {
+                        lastTouchTapAt = Offset.Unspecified
                         // Held to its end, the button still down. Still, and on a picture that opens,
                         // it opens now and the rest of the press is taken; else the press goes on as
                         // it was (the drag of a picture, the framing of a tile)
@@ -166,16 +175,42 @@ private class NoteeHoldNode(
                         }
                         awaitTheRestOfThePress(down, takes = opens)
                     }
-                    release == null -> stopCue()
+                    release == null -> {
+                        lastTouchTapAt = Offset.Unspecified
+                        stopCue()
+                    }
                     release.durationMillis >= hold && byFinger -> {
-                        endCueUnderTheLargeView()
-                        onLongPress?.invoke(release.up.position)
+                        lastTouchTapAt = Offset.Unspecified
+                        if (!touchUsesDoubleTap) {
+                            endCueUnderTheLargeView()
+                            onLongPress?.invoke(release.up.position)
+                        } else {
+                            stopCue()
+                        }
                     }
                     else -> {
                         stopCue()
                         if (release.durationMillis < hold) {
-                            onTap?.invoke(release.up.position)
-                            if (byFinger) onTouchTap?.invoke(release.up.position)
+                            if (touchUsesDoubleTap) {
+                                val tapPos = release.up.position
+                                val tapTime = release.up.uptimeMillis
+                                val doubleTapSlop = maxOf(viewConfiguration.touchSlop * 2f, 48.dp.toPx())
+                                val isDouble = lastTouchTapAt != Offset.Unspecified &&
+                                    (tapPos - lastTouchTapAt).getDistance() <= doubleTapSlop &&
+                                    tapTime - lastTouchTapUp < viewConfiguration.doubleTapTimeoutMillis
+                                if (isDouble && shows()) {
+                                    lastTouchTapAt = Offset.Unspecified
+                                    onTouchDoubleTap?.invoke(tapPos)
+                                } else {
+                                    lastTouchTapUp = tapTime
+                                    lastTouchTapAt = tapPos
+                                    onTap?.invoke(tapPos)
+                                    onTouchTap?.invoke(tapPos)
+                                }
+                            } else {
+                                onTap?.invoke(release.up.position)
+                                if (byFinger) onTouchTap?.invoke(release.up.position)
+                            }
                         }
                     }
                 }
@@ -188,6 +223,7 @@ private class NoteeHoldNode(
         onLongPress: ((Offset) -> Unit)?,
         onTap: ((Offset) -> Unit)?,
         onTouchTap: ((Offset) -> Unit)?,
+        onTouchDoubleTap: ((Offset) -> Unit)?,
         shows: () -> Boolean,
         cueStyle: () -> NoteeHoldCueStyle,
     ) {
@@ -196,6 +232,7 @@ private class NoteeHoldNode(
         this.onLongPress = onLongPress
         this.onTap = onTap
         this.onTouchTap = onTouchTap
+        this.onTouchDoubleTap = onTouchDoubleTap
         this.shows = shows
         this.cueStyle = cueStyle
         if (isAnother) {
