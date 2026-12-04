@@ -839,6 +839,16 @@ class CompositionViewModel(
                 attachments.pause()
             }
         }
+        viewModelScope.launch {
+            driveLocalMediaVersion.drop(1).collect {
+                attachments.notifyExternalPosterChanged()
+            }
+        }
+        viewModelScope.launch {
+            lanLocalMediaVersion.drop(1).collect {
+                attachments.notifyExternalPosterChanged()
+            }
+        }
     }
 
     // Reads the saved answers of a note when it becomes the open one, without asking the network or

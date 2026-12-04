@@ -1,13 +1,12 @@
 package com.melanoxy.noteelus.data.services
 
-import android.graphics.SurfaceTexture
-import android.media.AudioAttributes
-import android.media.MediaDataSource
+import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
-import android.view.Surface
 import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -21,18 +20,61 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import kotlin.math.roundToInt
 
-// The system's own MediaPlayer plays a video inside the note. Its pictures go to a TextureView,
-// which scrolls and is clipped with the pane, where a SurfaceView would draw over it. A video it
-// cannot read throws in load, and the pane opens it in the system's player instead
-class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : VideoPlayer {
+// Buffer targets for Media3 ExoPlayer:
+// - Remote Drive streams pre-buffer 2s before starting, hold up to 50s ahead in ExoPlayer's
+//   SampleQueue, and rebuffer 4s cleanly on mobile network dips instead of stuttering/dropping frames.
+// - Local (plain or sealed) files start quickly (250ms) while still keeping 5..15s demuxed ahead of
+//   AES-GCM decryption and I/O jitter.
+private const val STREAM_MIN_BUFFER_MS = 15_000
+private const val STREAM_MAX_BUFFER_MS = 50_000
+private const val STREAM_BUFFER_FOR_PLAYBACK_MS = 2_000
+private const val STREAM_BUFFER_AFTER_REBUFFER_MS = 4_000
+
+private const val LOCAL_MIN_BUFFER_MS = 5_000
+private const val LOCAL_MAX_BUFFER_MS = 15_000
+private const val LOCAL_BUFFER_FOR_PLAYBACK_MS = 250
+private const val LOCAL_BUFFER_AFTER_REBUFFER_MS = 500
+
+// In-process Media3 ExoPlayer plays local, encrypted, and progressive Drive videos inside the note
+// and in the large view. Pictures render onto a TextureView so scrolling and clipping follow Compose,
+// and ExoPlayer's DefaultLoadControl + Loader thread decouple network/cipher I/O from frame rendering.
+@OptIn(UnstableApi::class)
+class MediaVideoPlayer(
+    private val context: Context,
+    private val vault: () -> ContainerVault? = { null },
+) : VideoPlayer {
+
+    private val appContext = context.applicationContext
 
     override fun playsItself(name: String) = true
 
@@ -175,115 +217,284 @@ class MediaVideoPlayer(private val vault: () -> ContainerVault? = { null }) : Vi
         timeUs: Long,
         option: Int,
         maxWidth: Int,
-    ): android.graphics.Bitmap? = runCatching {
+    ): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            retriever.getScaledFrameAtTime(timeUs, option, maxWidth, maxWidth)
-        } else {
-            retriever.getFrameAtTime(timeUs, option)
+            val scaled = runCatching {
+                retriever.getScaledFrameAtTime(timeUs, option, maxWidth, maxWidth)
+            }.getOrNull()
+            if (scaled != null) return scaled
         }
-    }.getOrNull()
-
-    override suspend fun load(path: String): Video = withContext(Dispatchers.IO) {
-        val dataSource = openSealedMediaDataSource(vault(), path)
-        val player = MediaPlayer().apply { setAudioAttributes(mediaAudioAttributes()) }
-        var isTurned = false
-        try {
-            if (dataSource != null) {
-                player.setDataSource(dataSource)
-            } else {
-                java.io.FileInputStream(path).use { player.setDataSource(it.fd) }
+        val raw = runCatching { retriever.getFrameAtTime(timeUs, option) }.getOrNull() ?: return null
+        if (maxWidth <= 0 || (raw.width <= maxWidth && raw.height <= maxWidth)) return raw
+        val scale = maxWidth.toFloat() / maxOf(raw.width, raw.height).toFloat()
+        val dstW = (raw.width * scale).roundToInt().coerceAtLeast(1)
+        val dstH = (raw.height * scale).roundToInt().coerceAtLeast(1)
+        return runCatching {
+            Bitmap.createScaledBitmap(raw, dstW, dstH, true).also {
+                if (it !== raw) raw.recycle()
             }
-            player.prepare()
-            isTurned = readRotationTurned(path)
+        }.getOrDefault(raw)
+    }
+
+    override suspend fun load(path: String): Video {
+        val currentVault = vault()
+        val sealedSource: RandomAccessByteSource? = withContext(Dispatchers.IO) {
+            if (currentVault != null && currentVault.isSealedPath(path)) {
+                val reader = currentVault.openSealedFileReader(path)
+                    ?: throw IOException("sealed media cannot be opened")
+                reader.asThreadSafeSource()
+            } else {
+                null
+            }
+        }
+        return try {
+            if (sealedSource != null) {
+                prepareExoVideo(
+                    uri = Uri.parse("noteelus-sealed://${Uri.encode(path.substringAfterLast('/'))}"),
+                    dataSourceFactory = DataSource.Factory { RandomAccessExoDataSource(sealedSource, isNetwork = false) },
+                    ownedSource = sealedSource,
+                    isRemoteStream = false,
+                )
+            } else {
+                prepareExoVideo(
+                    uri = Uri.fromFile(File(path)),
+                    dataSourceFactory = FileDataSource.Factory(),
+                    ownedSource = null,
+                    isRemoteStream = false,
+                )
+            }
         } catch (e: Throwable) {
-            AppDiagnostics.recordError(
-                tag = "android-video",
-                event = "load_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealedStream=${dataSource != null}",
-                throwable = e,
-            )
-            runCatching { player.release() }
-            runCatching { dataSource?.close() }
+            if (e !is CancellationException) {
+                AppDiagnostics.recordError(
+                    tag = "android-video",
+                    event = "load_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(path)} sealedStream=${sealedSource != null}",
+                    throwable = e,
+                )
+            }
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { sealedSource?.close() }
+            }
             throw e
         }
-        MediaVideo(player, dataSource, isTurned)
     }
 
-    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video = withContext(Dispatchers.IO) {
-        val isTurned = readStreamRotationTurned(source)
-        val dataSource = RandomAccessMediaDataSource(source)
-        val player = MediaPlayer().apply { setAudioAttributes(mediaAudioAttributes()) }
-        try {
-            player.setDataSource(dataSource)
-            player.prepare()
-        } catch (e: Throwable) {
-            AppDiagnostics.recordError(
-                tag = "android-video",
-                event = "stream_load_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${runCatching { source.size }.getOrNull()}",
-                throwable = e,
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Video {
+        return try {
+            prepareExoVideo(
+                uri = Uri.parse("noteelus-stream://${Uri.encode(name)}"),
+                dataSourceFactory = DataSource.Factory { RandomAccessExoDataSource(source, isNetwork = true) },
+                ownedSource = source,
+                isRemoteStream = true,
             )
-            runCatching { player.release() }
-            runCatching { dataSource.close() }
+        } catch (e: Throwable) {
+            if (e !is CancellationException) {
+                AppDiagnostics.recordError(
+                    tag = "android-video",
+                    event = "stream_load_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${runCatching { source.size }.getOrNull()}",
+                    throwable = e,
+                )
+            }
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { source.close() }
+            }
             throw e
         }
-        MediaVideo(player, dataSource, isTurned)
     }
 
-    private fun mediaAudioAttributes(): AudioAttributes =
-        AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-            .build()
-
-    private fun readStreamRotationTurned(source: RandomAccessByteSource): Boolean {
-        val probeSource = RandomAccessMediaDataSource(source, closeUnderlying = false)
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(probeSource)
-            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toLongOrNull() ?: 0L
-            rotation % 180L != 0L
-        } catch (_: Throwable) {
-            false
-        } finally {
-            runCatching { retriever.release() }
-            runCatching { probeSource.close() }
+    private suspend fun prepareExoVideo(
+        uri: Uri,
+        dataSourceFactory: DataSource.Factory,
+        ownedSource: RandomAccessByteSource?,
+        isRemoteStream: Boolean,
+    ): ExoVideo {
+        val ready = CompletableDeferred<Unit>()
+        val player = withContext(Dispatchers.Main) {
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    if (isRemoteStream) STREAM_MIN_BUFFER_MS else LOCAL_MIN_BUFFER_MS,
+                    if (isRemoteStream) STREAM_MAX_BUFFER_MS else LOCAL_MAX_BUFFER_MS,
+                    if (isRemoteStream) STREAM_BUFFER_FOR_PLAYBACK_MS else LOCAL_BUFFER_FOR_PLAYBACK_MS,
+                    if (isRemoteStream) STREAM_BUFFER_AFTER_REBUFFER_MS else LOCAL_BUFFER_AFTER_REBUFFER_MS,
+                )
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build()
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build()
+            ExoPlayer.Builder(appContext)
+                .setLoadControl(loadControl)
+                .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ false)
+                .build()
         }
-    }
 
-    private suspend fun readRotationTurned(path: String): Boolean {
-        val rotationSource = openSealedMediaDataSource(vault(), path)
-        val retriever = MediaMetadataRetriever()
-        return try {
-            runCatching {
-                if (rotationSource != null) {
-                    retriever.setDataSource(rotationSource)
-                } else {
-                    java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
+        val prepareListener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) {
+                    ready.complete(Unit)
                 }
-                val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toLongOrNull() ?: 0L
-                rotation % 180L != 0L
-            }.getOrDefault(false)
-        } finally {
-            runCatching { retriever.release() }
-            runCatching { rotationSource?.close() }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                ready.completeExceptionally(error)
+            }
+        }
+
+        try {
+            withContext(Dispatchers.Main) {
+                player.addListener(prepareListener)
+                val mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory, DefaultExtractorsFactory())
+                    .createMediaSource(MediaItem.fromUri(uri))
+                player.playWhenReady = false
+                player.setMediaSource(mediaSource)
+                player.prepare()
+            }
+            ready.await()
+            return withContext(Dispatchers.Main) {
+                player.removeListener(prepareListener)
+                ExoVideo(player, ownedSource)
+            }
+        } catch (t: Throwable) {
+            // Abort the backing source BEFORE player.release() so ExoPlayer's Loader thread
+            // unblocks immediately instead of stalling player.release() on a network read.
+            ownedSource?.let { src ->
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { src.close() } }
+            }
+            withContext(NonCancellable + Dispatchers.Main) {
+                runCatching { player.removeListener(prepareListener) }
+                runCatching { player.release() }
+            }
+            throw t
         }
     }
 }
 
-// Called on the main thread only, as a Sound is: the flag keeps a view that goes after the release
-// from touching the released player
-private class MediaVideo(
-    private val player: MediaPlayer,
-    private val dataSource: MediaDataSource?,
-    private val isTurned: Boolean,
+/**
+ * In-process Media3 [DataSource] reading directly from a [RandomAccessByteSource] (Drive HTTP Range
+ * cache or decrypted [com.melanoxy.noteelus.data.cipher.SealedFileReader]).
+ * Intentionally does NOT close [source] in [close], because ExoPlayer opens and closes DataSource
+ * instances across `moov` probes and seeks; [ExoVideo.release] closes [source] once on teardown.
+ */
+@OptIn(UnstableApi::class)
+private class RandomAccessExoDataSource(
+    private val source: RandomAccessByteSource,
+    isNetwork: Boolean,
+) : BaseDataSource(isNetwork) {
+
+    private var uri: Uri? = null
+    private var position: Long = 0L
+    private var bytesRemaining: Long = 0L
+    private var opened: Boolean = false
+
+    override fun open(dataSpec: DataSpec): Long {
+        uri = dataSpec.uri
+        transferInitializing(dataSpec)
+        val totalSize = try {
+            source.size
+        } catch (e: Exception) {
+            throw IOException("Failed to read stream size", e)
+        }
+        if (dataSpec.position > totalSize) {
+            throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+        }
+        position = dataSpec.position
+        val available = totalSize - position
+        bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+            minOf(dataSpec.length, available)
+        } else {
+            available
+        }
+        opened = true
+        transferStarted(dataSpec)
+        return bytesRemaining
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+        val want = minOf(length.toLong(), bytesRemaining).toInt()
+        val read = try {
+            source.readAt(position, buffer, offset, want)
+        } catch (e: Exception) {
+            throw IOException("Failed reading video stream at $position", e)
+        }
+        if (read <= 0) return C.RESULT_END_OF_INPUT
+        position += read
+        bytesRemaining -= read
+        bytesTransferred(read)
+        return read
+    }
+
+    override fun getUri(): Uri? = uri
+
+    override fun close() {
+        uri = null
+        if (opened) {
+            opened = false
+            transferEnded()
+        }
+    }
+}
+
+// Called on the main thread (Compose UI / AttachmentActions). ExoPlayer's own Loader thread fetches,
+// decrypts, and buffers ahead without ever blocking the main thread or starving MediaCodec.
+@OptIn(UnstableApi::class)
+private class ExoVideo(
+    private val player: ExoPlayer,
+    private val ownedSource: RandomAccessByteSource?,
 ) : Video {
+
+    @Volatile
+    private var isReleased = false
+    @Volatile
+    private var hasError = false
+    @Volatile
+    private var wantsPlay = false
+    private var volume = 1f
+    private var isMuted = false
+    private var videoWidth by mutableIntStateOf(displayWidthOf(player.videoSize))
+    private var videoHeight by mutableIntStateOf(displayHeightOf(player.videoSize))
+    private var currentTextureView: TextureView? = null
+
+    private val listener = object : Player.Listener {
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            val w = displayWidthOf(videoSize)
+            val h = displayHeightOf(videoSize)
+            if (w > 0 && h > 0) {
+                videoWidth = w
+                videoHeight = h
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) {
+                wantsPlay = false
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            hasError = true
+            wantsPlay = false
+            AppDiagnostics.recordError(
+                tag = "android-video",
+                event = "playback_error",
+                details = "code=${error.errorCodeName}",
+                throwable = error,
+            )
+        }
+    }
+
+    init {
+        player.addListener(listener)
+    }
 
     override suspend fun captureCurrentFrame(): ImageBitmap? {
         if (isReleased || hasError) return null
         return withContext(Dispatchers.Main) {
             if (isReleased || hasError) return@withContext null
-            val tv = textureView ?: return@withContext null
+            val tv = currentTextureView ?: return@withContext null
             if (!tv.isAvailable || tv.width <= 0 || tv.height <= 0) return@withContext null
             val scale = minOf(1f, 640f / maxOf(tv.width, tv.height))
             val dstW = (tv.width * scale).roundToInt().coerceAtLeast(1)
@@ -292,98 +503,50 @@ private class MediaVideo(
         }
     }
 
-    @Volatile
-    private var isReleased = false
-    @Volatile
-    private var hasError = false
-    @Volatile
-    private var wantsPlay = false
-    @Volatile
-    private var buffering = false
-    private var volume = 1f
-    private var isMuted = false
-    private var videoWidth by mutableIntStateOf(
-        runCatching { if (isTurned) player.videoHeight else player.videoWidth }.getOrDefault(0),
-    )
-    private var videoHeight by mutableIntStateOf(
-        runCatching { if (isTurned) player.videoWidth else player.videoHeight }.getOrDefault(0),
-    )
-    // The surface the player draws on now: a view that goes after another took the player keeps
-    // its hands off it (the pane's card and the large view hand the video to each other)
-    private var current: Surface? = null
-    private var textureView: TextureView? = null
-
-    init {
-        player.setOnVideoSizeChangedListener { _, w, h ->
-            videoWidth = if (isTurned) h else w
-            videoHeight = if (isTurned) w else h
-        }
-        player.setOnCompletionListener {
-            wantsPlay = false
-            buffering = false
-        }
-        player.setOnInfoListener { _, what, _ ->
-            when (what) {
-                MediaPlayer.MEDIA_INFO_BUFFERING_START -> {
-                    buffering = true
-                    true
-                }
-                MediaPlayer.MEDIA_INFO_BUFFERING_END -> {
-                    buffering = false
-                    true
-                }
-                else -> false
-            }
-        }
-        player.setOnErrorListener { _, what, extra ->
-            hasError = true
-            wantsPlay = false
-            buffering = false
-            AppDiagnostics.recordError(
-                tag = "android-video",
-                event = "playback_error",
-                details = "what=$what extra=$extra",
-            )
-            true
-        }
-    }
-
     override val width get() = videoWidth
     override val height get() = videoHeight
-    override val durationMillis
-        get() = if (isReleased || hasError) 0L else runCatching { player.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
-    override val positionMillis
-        get() = if (isReleased || hasError) 0L else runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
-    override val isPlaying
-        get() = !isReleased && !hasError && (runCatching { player.isPlaying }.getOrDefault(false) || (wantsPlay && (current == null || buffering)))
+    override val durationMillis: Long
+        get() = if (isReleased || hasError) 0L else runCatching {
+            val dur = player.duration
+            if (dur == C.TIME_UNSET || dur < 0L) 0L else dur
+        }.getOrDefault(0L)
+    override val positionMillis: Long
+        get() = if (isReleased || hasError) 0L else runCatching {
+            val state = player.playbackState
+            val dur = durationMillis
+            if (state == Player.STATE_ENDED && dur > 0L) dur else player.currentPosition.coerceAtLeast(0L)
+        }.getOrDefault(0L)
+    override val isPlaying: Boolean
+        get() = !isReleased && !hasError && runCatching {
+            player.isPlaying || (wantsPlay && player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE)
+        }.getOrDefault(false)
 
     override fun play() {
         if (isReleased || hasError) return
         wantsPlay = true
-        // Wait for TextureView's Surface before starting MediaCodec so playback never glitches or black-screens
-        if (current != null) {
-            runCatching { if (!player.isPlaying) player.start() }
+        runCatching {
+            if (player.playbackState == Player.STATE_ENDED) {
+                player.seekTo(0L)
+            }
+            if (player.playbackState == Player.STATE_IDLE) {
+                player.prepare()
+            }
+            player.play()
         }
     }
 
     override fun pause() {
         wantsPlay = false
-        buffering = false
         if (!isReleased && !hasError) {
-            runCatching { if (player.isPlaying) player.pause() }
+            runCatching { player.pause() }
         }
     }
 
     override fun seekTo(positionMillis: Long) {
         if (isReleased || hasError) return
-        val target = positionMillis.coerceIn(0L, durationMillis.coerceAtLeast(0L))
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                player.seekTo(target, MediaPlayer.SEEK_CLOSEST)
-            } else {
-                player.seekTo(target.toInt())
-            }
-        }
+        val dur = durationMillis
+        val target = if (dur > 0L) positionMillis.coerceIn(0L, dur) else positionMillis.coerceAtLeast(0L)
+        runCatching { player.seekTo(target) }
     }
 
     override fun setVolume(volume: Float) {
@@ -399,19 +562,24 @@ private class MediaVideo(
     private fun applyAudio() {
         if (isReleased || hasError) return
         val effective = if (isMuted) 0f else volume
-        runCatching { player.setVolume(effective, effective) }
+        runCatching { player.volume = effective }
     }
 
     override fun release() {
+        if (isReleased) return
         wantsPlay = false
-        buffering = false
         isReleased = true
-        textureView = null
-        current = null
-        try {
-            runCatching { player.release() }
-        } finally {
-            runCatching { dataSource?.close() }
+        val tv = currentTextureView
+        currentTextureView = null
+        // Abort the backing DriveRangeSource / SealedFileReader BEFORE player.release() so
+        // ExoPlayer's Loader thread unwinds immediately instead of stalling the main thread.
+        ownedSource?.let { src ->
+            Thread({ runCatching { src.close() } }, "noteelus-exo-close").apply { isDaemon = true }.start()
+        }
+        runCatching {
+            player.removeListener(listener)
+            if (tv != null) player.clearVideoTextureView(tv)
+            player.release()
         }
     }
 
@@ -433,48 +601,44 @@ private class MediaVideo(
             }
             AndroidView(
                 modifier = viewModifier,
-                factory = { context ->
-                    TextureView(context).also { view ->
-                        textureView = view
-                        view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            private var surface: Surface? = null
-
-                            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-                                if (isReleased || hasError) return
-                                val created = Surface(texture)
-                                val attached = runCatching {
-                                    player.setSurface(created)
-                                    true
-                                }.getOrDefault(false)
-                                if (!attached) {
-                                    created.release()
-                                    return
-                                }
-                                surface = created
-                                current = created
-                                if (wantsPlay && !isReleased && !hasError) {
-                                    runCatching { if (!player.isPlaying) player.start() }
-                                }
-                            }
-
-                            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                                // The video goes on, its sound heard, until a view shows it again
-                                if (!isReleased && !hasError && current === surface) {
-                                    runCatching { player.setSurface(null) }
-                                }
-                                if (current === surface) current = null
-                                if (textureView === view) textureView = null
-                                runCatching { surface?.release() }
-                                surface = null
-                                return true
-                            }
-
-                            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
-                            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+                factory = { ctx ->
+                    TextureView(ctx).also { view ->
+                        currentTextureView = view
+                        if (!isReleased && !hasError) {
+                            runCatching { player.setVideoTextureView(view) }
                         }
                     }
-                }
+                },
+                update = { view ->
+                    if (!isReleased && !hasError && currentTextureView !== view) {
+                        currentTextureView = view
+                        runCatching { player.setVideoTextureView(view) }
+                    }
+                },
+                onRelease = { view ->
+                    if (currentTextureView === view) {
+                        currentTextureView = null
+                        if (!isReleased && !hasError) {
+                            runCatching { player.clearVideoTextureView(view) }
+                        }
+                    }
+                },
             )
+        }
+    }
+
+    companion object {
+        private fun displayWidthOf(size: VideoSize): Int {
+            if (size.width <= 0 || size.height <= 0) return 0
+            val turned = size.unappliedRotationDegrees % 180 != 0
+            val rawW = if (turned) size.height else size.width
+            return (rawW * size.pixelWidthHeightRatio).roundToInt().coerceAtLeast(1)
+        }
+
+        private fun displayHeightOf(size: VideoSize): Int {
+            if (size.width <= 0 || size.height <= 0) return 0
+            val turned = size.unappliedRotationDegrees % 180 != 0
+            return if (turned) size.width else size.height
         }
     }
 }

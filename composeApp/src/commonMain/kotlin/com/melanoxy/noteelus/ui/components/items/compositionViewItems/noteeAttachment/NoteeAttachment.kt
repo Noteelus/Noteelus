@@ -224,6 +224,7 @@ fun NoteeAttachment(
                                         tap != null -> { { tap.toggle() } }
                                         else -> null
                                     },
+                                    showsHoldCue = { shown?.isBusy != true },
                                     onOpenLargeForScreenReaders = open,
                                     onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
                                 ) {
@@ -252,6 +253,8 @@ fun NoteeAttachment(
                     val shown = if (index == 0) controls else null
                     val minWidth = noteeVideoCardMinWidth()
                     val open = opens?.let { openLarge -> { openLarge(index) } }
+                    val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
+                    val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
                     val isPickingPoster = shown != null && shown.pickingPoster == index
                     Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
                         NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
@@ -262,12 +265,18 @@ fun NoteeAttachment(
                                     NoteeOnlineOnlyVideoCard(
                                         file = file,
                                         uiState = uiState,
-                                        onOpenLarge = open,
-                                        onTouchTap = shown?.takeIf { it.isTouch }?.let { c -> { c.toggleTap(index) } },
+                                        onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
+                                        onTouchTap = when {
+                                            shown != null && shown.isTouch -> { { shown.toggleTap(index) } }
+                                            tap != null -> { { tap.toggle() } }
+                                            else -> null
+                                        },
+                                        showsHoldCue = { shown?.isBusy != true },
                                         onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
                                     ) {
                                         NoteePictureMenuButton(shown, file, index)
                                         NoteePictureGripControl(shown, minWidth = minWidth)
+                                        if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
                                     }
                                 }
                             }
@@ -492,6 +501,7 @@ private fun NoteeOnlineOnlyVideoCard(
     uiState: NoteeAttachmentUiState,
     onOpenLarge: (() -> Unit)? = null,
     onTouchTap: (() -> Unit)? = null,
+    showsHoldCue: () -> Boolean = { true },
     onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -510,9 +520,9 @@ private fun NoteeOnlineOnlyVideoCard(
     } == true
     val colors = Notee.colors
     var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
-    var decodedPoster by remember(file.playbackKey) { mutableStateOf<VideoPoster?>(null) }
-    var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
     val targetPosterMillis = file.look.posterMillis
+    var decodedPoster by remember(file.playbackKey, targetPosterMillis) { mutableStateOf<VideoPoster?>(null) }
+    var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
     var seenCustomPoster by remember(file.playbackKey) { mutableStateOf(targetPosterMillis != null) }
     if (targetPosterMillis != null) seenCustomPoster = true
     LaunchedEffect(file.name, file.posterPath, targetPosterMillis, posterVersion, file.sizeBytes, loadedVideo == null) {
@@ -560,11 +570,9 @@ private fun NoteeOnlineOnlyVideoCard(
                 .noteeLongPress(
                     key = Triple(file.playbackKey, onOpenLarge != null, onTouchTap != null),
                     onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
-                    onTap = when {
-                        onTouchTap != null -> { _ -> onTouchTap() }
-                        !isBusy -> { _ -> playAction() }
-                        else -> null
-                    },
+                    onTap = if (onTouchTap == null && !isBusy) { _ -> playAction() } else null,
+                    onTouchTap = onTouchTap?.let { tap -> { _ -> tap() } },
+                    shows = showsHoldCue,
                     cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
                 )
                 .noteeOpensLargeForAccessibility(onOpenLarge)
@@ -590,7 +598,7 @@ private fun NoteeOnlineOnlyVideoCard(
                         }
                     },
                     placeholderColor = colors.inverseBar,
-                    cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
+                    cacheKeySuffix = "${posterVersion}_${targetPosterMillis ?: 0L}",
                 )
             }
             if (loadedVideo != null && !isShownLarge) {

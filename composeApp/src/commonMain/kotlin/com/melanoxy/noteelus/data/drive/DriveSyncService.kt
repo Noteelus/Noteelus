@@ -269,6 +269,7 @@ class DriveSyncService(
         val sf = vault?.sealedFiles
         if (sf != null && (
                 sf.resealedUuidsOf(containerUuid).isNotEmpty() ||
+                    sf.dirtyPosterUuidsOf(containerUuid).isNotEmpty() ||
                     sf.filesAreLeft(containerUuid) ||
                     sf.mergeMarkOf(containerUuid) != null
                 )

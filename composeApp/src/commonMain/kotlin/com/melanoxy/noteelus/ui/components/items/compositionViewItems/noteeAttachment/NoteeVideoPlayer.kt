@@ -170,6 +170,7 @@ internal fun NoteeVideoPlayer(
     // selection controls), and onOpenLargeForScreenReaders still opens it
     onOpenLarge: (() -> Unit)? = null,
     onTouchTap: (() -> Unit)? = null,
+    showsHoldCue: () -> Boolean = { true },
     onOpenLargeForScreenReaders: (() -> Unit)? = onOpenLarge,
     // Hears where its picture is, its bar left out: the pill of its sizes goes by the grip at its corner
     onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
@@ -231,6 +232,7 @@ internal fun NoteeVideoPlayer(
                         key = Pair(onOpenLarge != null, onTouchTap != null),
                         onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
                         onTouchTap = onTouchTap?.let { tap -> { _ -> tap() } },
+                        shows = showsHoldCue,
                         cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
                     )
                     .noteeOpensLargeForAccessibility(onOpenLargeForScreenReaders)
@@ -259,7 +261,7 @@ internal fun NoteeVideoPlayer(
                             }
                         },
                         placeholderColor = colors.inverseBar,
-                        cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
+                        cacheKeySuffix = "${posterVersion}_${targetPosterMillis ?: 0L}",
                     )
                 }
                 if (!isPlaying) {

@@ -529,4 +529,61 @@ class NoteMediaStorageSyncTest {
             b.close()
         }
     }
+
+    @Test
+    fun replacedSealedVideoPosterOnDeviceASyncsAndOverwritesOldPosterOnDeviceB() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "Secret", "Texte")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val stored = checkNotNull(a.vaultHere().sealNewFile(noteId, "secret.mp4", videoBytes))
+            val fileUuid = stored.substringBefore('.')
+            val vaultA = a.vaultHere()
+            a.type(noteId, "![Vidéo]($stored)\n")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+
+            val initialPoster = "FRAME-0-INITIAL-POSTER".encodeToByteArray()
+            a.onCaptureVideoPoster = { filePath, _ ->
+                vaultA.saveSealedPosterForShownPath(filePath, initialPoster)
+            }
+            a.syncedWithFiles()
+
+            // Device B receives the initial frame-0 poster
+            b.syncedWithFiles()
+            val onB = b.containerNamed("Coffre")
+            b.unlock(onB.id)
+            b.syncedWithFiles()
+            val shownPosterB = checkNotNull(b.vaultHere().shownPosterPathOf(onB.uuid, stored))
+            assertContentEquals(initialPoster, b.vaultHere().openPicture(shownPosterB))
+
+            // Device A chooses a custom preview frame (marks poster dirty + replaces on Drive)
+            val customPoster = "FRAME-30S-CUSTOM-POSTER-UPDATED".encodeToByteArray()
+            assertNotNull(vaultA.saveSealedPoster(containerUuid, stored, customPoster, markDirty = true))
+            a.syncedWithFiles()
+
+            // Device B syncs and must re-download the updated encrypted poster over its cached frame-0 poster
+            val versionBefore = b.sync.localMediaVersion.value
+            b.syncedWithFiles()
+            assertTrue(b.sync.localMediaVersion.value > versionBefore, "Device B must bump localMediaVersion when a remote poster is replaced")
+            assertContentEquals(
+                customPoster,
+                b.vaultHere().openPicture(shownPosterB),
+                "Device B must overwrite its cached frame-0 poster with the updated custom frame from Drive",
+            )
+            // Only the newest poster remains active on Drive (the old copy was trashed)
+            val activePosters = drive.files.values.filter {
+                it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid &&
+                    !drive.isTrashed(it)
+            }
+            assertEquals(1, activePosters.size)
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
 }

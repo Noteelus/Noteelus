@@ -574,4 +574,105 @@ class DriveVideoStreamingTest {
         assertTrue(readerDone.await(2, java.util.concurrent.TimeUnit.SECONDS), "stalled readAt must exit promptly on close")
         readerThread.join(1_000L)
     }
+
+    @Test
+    fun interleavedAudioVideoTracksStillPrefetchAndLockFreePrefetchNeverStallsCachedReads() = runBlocking<Unit> {
+        // 1. Interleaved video + audio track reads (with backward hops between tracks) must STILL
+        // accumulate sequential bytes per track and trigger DriveRangeSource read-ahead.
+        val blockBytes = 64 * 1024
+        val payload = ByteArray(10 * blockBytes) { i -> ((i * 31 + 17) and 0xFF).toByte() }
+        val drive = FakeDrive()
+        val now = kotlin.time.Instant.fromEpochMilliseconds(1_000L)
+        val remoteId = "interleaved-video"
+        drive.files[remoteId] = FakeDrive.File(
+            id = remoteId,
+            name = "interleaved.mp4",
+            isFolder = false,
+            parents = mutableListOf("root"),
+            bytes = payload,
+            modifiedTime = now,
+            createdTime = now,
+            appProperties = mutableMapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT),
+        )
+        val client = DriveClient(driveHttpClient(drive.engine()), FakeDriveAuth())
+        val rangeSource = DriveRangeSource(
+            drive = client,
+            fileId = remoteId,
+            size = payload.size.toLong(),
+            blockBytes = blockBytes,
+            maxCachedBlocks = 8,
+            prefetchBlocks = 3,
+            maxPrefetchConcurrency = 2,
+        )
+        try {
+            val videoBuf = ByteArray(16 * 1024)
+            val audioBuf = ByteArray(2 * 1024)
+            // Interleave 16 KiB video reads starting at block 2 (128 KiB) with backward audio reads at block 0 (0..8 KiB)
+            for (step in 0 until 4) {
+                val vPos = 2L * blockBytes + step * 16L * 1024L
+                val aPos = step * 2L * 1024L
+                assertEquals(videoBuf.size, rangeSource.readAt(vPos, videoBuf, 0, videoBuf.size))
+                assertEquals(audioBuf.size, rangeSource.readAt(aPos, audioBuf, 0, audioBuf.size))
+            }
+            // Wait briefly for read-ahead of video blocks 3..5
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (drive.rangeRequests.none { it.first >= 4L * blockBytes } && System.currentTimeMillis() < deadline) {
+                delay(20)
+            }
+            assertTrue(
+                drive.rangeRequests.any { it.first >= 4L * blockBytes },
+                "Interleaved audio/video hops must not reset DriveRangeSource read-ahead: ${drive.rangeRequests}",
+            )
+        } finally {
+            rangeSource.close()
+        }
+
+        // 2. Lock-free pre-decryption: when background prefetch of chunk 3 stalls on slow I/O,
+        // active playback reading already-cached chunk 0 must complete immediately without waiting.
+        val key = containerKey()
+        val plain = ByteArray(6 * CHUNK_BYTES) { i -> ((i * 43 + 7) and 0xFF).toByte() }
+        val sealedOut = ByteArrayOutputStream()
+        cipher.sealFile(key, NOTE, ByteArrayInputStream(plain)::read, sealedOut::write)
+        val sealedBytes = sealedOut.toByteArray()
+
+        val prefetchChunk3Entered = java.util.concurrent.CountDownLatch(1)
+        val releaseChunk3 = java.util.concurrent.CountDownLatch(1)
+        val gatingSource = object : RandomAccessByteSource {
+            override val size: Long = sealedBytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                val chunkIdx = if (position >= FILE_HEADER_BYTES) (position - FILE_HEADER_BYTES) / SEALED_CHUNK_BYTES else -1L
+                if (chunkIdx == 3L) {
+                    prefetchChunk3Entered.countDown()
+                    releaseChunk3.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                val count = minOf(length, sealedBytes.size - position.toInt())
+                sealedBytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+                return count
+            }
+            override fun close() {
+                releaseChunk3.countDown()
+            }
+        }
+        val reader = assertIs<FileReaderOpening.Opened>(cipher.openFileReader(key, NOTE, gatingSource)).reader
+        val safe = reader.asThreadSafeSource(prefetchChunks = 2)
+        try {
+            val chunkBuf = ByteArray(CHUNK_BYTES)
+            // Read chunks 0..2 sequentially so background prefetch enters chunk 3 and stalls there
+            for (c in 0L..2L) {
+                assertEquals(CHUNK_BYTES, safe.readAt(c * CHUNK_BYTES, chunkBuf, 0, CHUNK_BYTES))
+            }
+            assertTrue(prefetchChunk3Entered.await(2, java.util.concurrent.TimeUnit.SECONDS), "prefetch should enter chunk 3")
+
+            // Reading already-cached chunk 0 must NOT stall behind chunk 3's slow I/O
+            val cachedBuf = ByteArray(4096)
+            val cachedMs = kotlin.system.measureTimeMillis {
+                assertEquals(4096, safe.readAt(0L, cachedBuf, 0, cachedBuf.size))
+            }
+            assertContentEquals(plain.copyOfRange(0, 4096), cachedBuf)
+            assertTrue(cachedMs < 300L, "Cached chunk read must never stall behind background prefetch I/O (took ${cachedMs}ms)")
+        } finally {
+            releaseChunk3.countDown()
+            safe.close()
+        }
+    }
 }
