@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.108] - 2026-12-04
+
+Instant placeholder cards when importing multiple or large files, linear-feeling media volume control, and full keyboard controls for large-view videos.
+
+### New & Improved
+- **Instant placeholders on file drop, paste, and pick**: Dropping, pasting, or picking multiple or large files now inserts temporary placeholder lines immediately (folded as `importing…` / `importation…` in the editor and rendered as an `Adding to note…` / `Ajout à la note…` progress card in the note view), swapping each file in-place as it finishes without breaking single-step Undo or persisting temporary tokens.
+- **Linear-feeling media volume control**: Applied a perceptual quadratic taper (`x²`) to video and audio volume sliders so perceived loudness scales smoothly across 0%–100% instead of bunching up near 0%.
+- **Large-view video keyboard controls**: Added `Space` (play/pause), `←` / `→` (±5s seek), `↑` / `↓` (±5% volume), `M` (mute/unmute), and `Shift+←` / `Shift+→` or `PageUp` / `PageDown` (previous/next media item) when viewing videos in Large View.
+
 ## [1.0.107] - 2026-12-04
 
 Buffered mobile video playback with Media3 ExoPlayer, synced custom video preview frames across devices, mobile double-tap Large View & long-press menus, direct mobile Back exit, and upload-only exit Google Drive sync.
