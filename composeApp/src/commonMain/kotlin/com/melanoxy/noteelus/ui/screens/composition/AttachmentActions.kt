@@ -661,7 +661,7 @@ internal class AttachmentActions(
 
     private fun applyAudio(target: Sound) {
         val state = audioFlow.value
-        target.setVolume(state.volume)
+        target.setVolume(perceptualVolumeGain(state.volume))
         target.setMuted(state.isMuted)
     }
 
@@ -771,4 +771,12 @@ internal fun ImageBitmap.encodePosterJpeg(quality: Int = 82): ByteArray? {
     val pixels = IntArray(width * height)
     readArgb(pixels, 0)
     return jpegOf(pixels, width, height, quality)
+}
+
+// Maps a 0..1 slider position to linear amplitude gain (x^2: ~-12 dB at 50%, -24 dB at 25%,
+// -40 dB at 10%) so perceived loudness scales linearly along the slider instead of bunching
+// up near 0%.
+internal fun perceptualVolumeGain(slider: Float): Float {
+    val clamped = slider.coerceIn(0f, 1f)
+    return clamped * clamped
 }

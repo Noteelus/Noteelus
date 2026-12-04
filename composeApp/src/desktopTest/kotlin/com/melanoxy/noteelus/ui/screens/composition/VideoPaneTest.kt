@@ -302,20 +302,27 @@ class VideoPaneTest {
             waitUntil("v plays") { app.videoPlayer.loaded.size == 1 && app.videoPlayer.playing.size == 1 }
             val firstVideo = app.videoPlayer.loaded[0]
 
-            // Lower volume to 0.35
+            // Lower volume to 0.35 -> UI keeps linear slider position 0.35, player gets quadratic gain
             waitUntil("volume slider laid out") { screen.boundsOf(withVisibleDescription(volumeLabel)) != null }
             screen.setProgress(withVisibleDescription(volumeLabel), 0.35f)
-            waitUntil("volume updated") { abs(firstVideo.volume - 0.35f) < 0.01f && !firstVideo.isMuted }
+            waitUntil("volume updated") {
+                abs(v.audio.value.effectiveVolume - 0.35f) < 0.01f &&
+                    abs(firstVideo.volume - perceptualVolumeGain(0.35f)) < 0.001f &&
+                    !firstVideo.isMuted
+            }
 
             // Click mute icon -> mutes and shows unmute label
             waitUntil("mute button laid out") { screen.boundsOf(withVisibleDescription(muteLabel)) != null }
             screen.clickOn(withVisibleDescription(muteLabel))
             waitUntil("muted") { firstVideo.isMuted && screen.boundsOf(withVisibleDescription(unmuteLabel)) != null }
 
-            // Click unmute icon -> restores previous 0.35 volume
+            // Click unmute icon -> restores previous 0.35 slider position and tapered gain
             screen.clickOn(withVisibleDescription(unmuteLabel))
             waitUntil("unmuted with restored volume") {
-                !firstVideo.isMuted && abs(firstVideo.volume - 0.35f) < 0.01f && screen.boundsOf(withVisibleDescription(muteLabel)) != null
+                !firstVideo.isMuted &&
+                    abs(v.audio.value.effectiveVolume - 0.35f) < 0.01f &&
+                    abs(firstVideo.volume - perceptualVolumeGain(0.35f)) < 0.001f &&
+                    screen.boundsOf(withVisibleDescription(muteLabel)) != null
             }
 
             // Dragging volume to 0 mutes
@@ -325,7 +332,10 @@ class VideoPaneTest {
             // Dragging volume back above 0 unmutes
             screen.setProgress(withVisibleDescription(volumeLabel), 0.6f)
             waitUntil("volume > 0 unmutes") {
-                !firstVideo.isMuted && abs(firstVideo.volume - 0.6f) < 0.01f && screen.boundsOf(withVisibleDescription(muteLabel)) != null
+                !firstVideo.isMuted &&
+                    abs(v.audio.value.effectiveVolume - 0.6f) < 0.01f &&
+                    abs(firstVideo.volume - perceptualVolumeGain(0.6f)) < 0.001f &&
+                    screen.boundsOf(withVisibleDescription(muteLabel)) != null
             }
 
             // Mute again and verify next video inherits muted state
@@ -334,9 +344,22 @@ class VideoPaneTest {
             val w = attachmentOf("w.mp4")
             app.ui { w.onPlayOrPause(w.files.single()) }
             waitUntil("second video loaded and inherits mute + volume") {
-                app.videoPlayer.loaded.size == 2 && app.videoPlayer.loaded[1].isMuted && abs(app.videoPlayer.loaded[1].volume - 0.6f) < 0.01f
+                app.videoPlayer.loaded.size == 2 &&
+                    app.videoPlayer.loaded[1].isMuted &&
+                    abs(app.videoPlayer.loaded[1].volume - perceptualVolumeGain(0.6f)) < 0.001f
             }
         }
+    }
+
+    @Test
+    fun perceptualVolumeCurveScalesQuadraticallyAndClamps() {
+        assertEquals(0f, perceptualVolumeGain(-0.2f))
+        assertEquals(0f, perceptualVolumeGain(0f))
+        assertEquals(0.25f, perceptualVolumeGain(0.5f))
+        assertEquals(1f, perceptualVolumeGain(1f))
+        assertEquals(1f, perceptualVolumeGain(1.5f))
+        val samples = (0..10).map { perceptualVolumeGain(it / 10f) }
+        assertTrue(samples.zipWithNext().all { (a, b) -> b > a })
     }
 
     @Test
