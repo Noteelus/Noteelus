@@ -74,7 +74,7 @@ actual fun platformModule(
     }
     single<VideoPlayer> {
         val koinScope = this
-        MediaVideoPlayer { koinScope.getOrNullIfOpen<ContainerVault>() }
+        MediaVideoPlayer(androidContext()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }

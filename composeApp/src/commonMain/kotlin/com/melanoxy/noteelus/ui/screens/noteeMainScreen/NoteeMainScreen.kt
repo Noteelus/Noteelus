@@ -193,7 +193,6 @@ import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
-import com.melanoxy.noteelus.ui.components.utils.BackGoesToThePreviousNote
 import com.melanoxy.noteelus.ui.components.utils.DragKeys
 import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
 import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
@@ -370,11 +369,6 @@ fun NoteeMainScreen(
                 false
             }
     ) {
-        // Before the drawer, the toolbar's menus and the pane alone, which take Back first
-        BackGoesToThePreviousNote(isAPhone = !platformIsDesktop(), editorViewModel.noteHistoryStateFlow) {
-            editorViewModel.onKeyShortcutPressed(KeyShortcut.NAVIGATE_BACK)
-        }
-
         if (!isFullScreen) TwoPaneLayout(modifier = Modifier.fillMaxSize(),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
             actionBarUiState = actionBarUiState.copy(

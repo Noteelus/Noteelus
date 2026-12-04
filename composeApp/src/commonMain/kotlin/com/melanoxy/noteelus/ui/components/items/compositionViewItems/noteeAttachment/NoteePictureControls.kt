@@ -268,7 +268,7 @@ internal class NoteePictureControls(val isTouch: Boolean) {
     }
 
     // Framing a tile, cropping, picking a video poster, or moving a picture: a click opens nothing then
-    val isBusy: Boolean get() = framing != null || cropping != null || pickingPoster != null || isMoving
+    val isBusy: Boolean get() = framing != null || cropping != null || pickingPoster != null || isMoving || openMenu != null
 
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look

@@ -74,7 +74,7 @@ internal const val FILE_HEADER_BYTES = 4 + 1 + FILE_SALT_BYTES + PREFIX_BYTES
 
 // The 4 bytes of a chunk's number allow 2^32 chunks, 256 TiB
 private const val MAX_CHUNKS = 1L shl 32
-private const val MAX_CACHED_CHUNKS = 32 // 2 MiB bounded plaintext LRU cache across interleaved tracks
+private const val MAX_CACHED_CHUNKS = 96 // 6 MiB bounded plaintext LRU cache across interleaved tracks & prefetch
 
 // The buffers one stream holds, each made once: a chunk and one byte to see whether another comes,
 // and the chunk sealed or opened. Nothing else of the file is kept
@@ -222,7 +222,7 @@ class SealedFileReader internal constructor(
     val size: Long,
 ) : AutoCloseable {
 
-    private class CachedChunk(val bytes: ByteArray, val length: Int)
+    internal class CachedChunk(val bytes: ByteArray, val length: Int)
 
     private val chunkCache = linkedMapOf<Long, CachedChunk>()
     private var recycledPlain: ByteArray? = null
@@ -266,6 +266,105 @@ class SealedFileReader internal constructor(
         if (chunkIndex in chunkCache) return false
         loadChunk(chunkIndex)
         return true
+    }
+
+    // Fast cache-only lookup for lock-free concurrent readers (must be called under reader mutex).
+    // Returns copied byte count (>0) if the requested slice at position is already cached, 0 on miss,
+    // or -1 at EOF.
+    internal fun copyFromCacheLocked(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+        check(!closed) { "the sealed file reader is closed" }
+        if (containerKey.isWiped) {
+            invalidateCache()
+            containerKey.checkWhole()
+        }
+        if (length == 0) return 0
+        if (position >= size) return -1
+        val want = minOf(length.toLong(), size - position).toInt()
+        val chunkIndex = position / CHUNK_BYTES
+        val hit = chunkCache.remove(chunkIndex) ?: return 0
+        chunkCache[chunkIndex] = hit
+        val inChunk = (position % CHUNK_BYTES).toInt()
+        val available = hit.length - inChunk
+        if (available <= 0) throw SealedFileDamagedException()
+        val take = minOf(want, available)
+        hit.bytes.copyInto(buffer, offset, inChunk, inChunk + take)
+        return take
+    }
+
+    internal fun getCachedChunkLocked(chunkIndex: Long): CachedChunk? {
+        if (closed || containerKey.isWiped) return null
+        return chunkCache.remove(chunkIndex)?.also { chunkCache[chunkIndex] = it }
+    }
+
+    // Snapshots the per-file key for lock-free reading & AES-GCM decryption outside the reader mutex.
+    // Returns null if closed, key wiped, out of bounds, or already cached.
+    internal fun snapshotKeyForChunkLocked(chunkIndex: Long): ByteArray? {
+        if (closed || containerKey.isWiped || chunkIndex !in 0L until chunkCount) return null
+        if (chunkIndex in chunkCache) return null
+        return fileKey.copyOf()
+    }
+
+    // Reads and decrypts a single chunk WITHOUT touching mutable reader state, so slow network
+    // Range reads never stall active playback on already-cached chunks. Always wipes keyCopy.
+    internal fun fetchAndDecryptChunkLockFree(chunkIndex: Long, keyCopy: ByteArray): CachedChunk {
+        val isLast = chunkIndex == chunkCount - 1
+        val sealedLength = if (isLast && lastChunkSealedBytes != 0) lastChunkSealedBytes else SEALED_CHUNK_BYTES
+        val sealedOffset = FILE_HEADER_BYTES.toLong() + chunkIndex * SEALED_CHUNK_BYTES.toLong()
+        val localSealed = ByteArray(sealedLength)
+        val localNonce = ByteArray(NONCE_BYTES)
+        val plain = ByteArray(CHUNK_BYTES)
+        try {
+            val got = fillAt(source, sealedOffset, localSealed, sealedLength)
+            if (got != sealedLength) {
+                plain.fill(0)
+                throw SealedFileDamagedException()
+            }
+            chunkNonce(prefix, chunkIndex, isLast, localNonce)
+            if (!suite.aesGcm.open(keyCopy, localNonce, associatedData, localSealed, 0, sealedLength, plain, 0)) {
+                plain.fill(0)
+                throw SealedFileDamagedException()
+            }
+            if (containerKey.isWiped || closed) {
+                plain.fill(0)
+                containerKey.checkWhole()
+                throw IllegalStateException("the sealed file reader is closed")
+            }
+            return CachedChunk(plain, sealedLength - TAG_BYTES)
+        } catch (t: Throwable) {
+            plain.fill(0)
+            throw t
+        } finally {
+            keyCopy.fill(0)
+            localSealed.fill(0)
+            localNonce.fill(0)
+        }
+    }
+
+    // Inserts a chunk decrypted lock-free into the bounded LRU cache (must be called under mutex).
+    internal fun putDecryptedChunkLocked(chunkIndex: Long, entry: CachedChunk): CachedChunk {
+        if (closed || containerKey.isWiped) {
+            entry.bytes.fill(0)
+            invalidateCache()
+            if (containerKey.isWiped) containerKey.checkWhole()
+            throw IllegalStateException("the sealed file reader is closed")
+        }
+        chunkCache.remove(chunkIndex)?.let { existing ->
+            existing.bytes.fill(0)
+        }
+        chunkCache[chunkIndex] = entry
+        while (chunkCache.size > MAX_CACHED_CHUNKS) {
+            val eldestKey = chunkCache.keys.first()
+            chunkCache.remove(eldestKey)?.let { evicted ->
+                evicted.bytes.fill(0)
+                recycledPlain?.fill(0)
+                recycledPlain = evicted.bytes
+            }
+        }
+        return entry
+    }
+
+    internal fun invalidateCacheLocked() {
+        invalidateCache()
     }
 
     private fun loadChunk(chunkIndex: Long): CachedChunk {

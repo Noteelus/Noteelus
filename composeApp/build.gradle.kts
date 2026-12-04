@@ -148,6 +148,8 @@ kotlin {
             implementation(libs.androidx.fragment)
             // background Drive sync surviving app swipe/process death
             implementation(libs.androidx.work.runtime.ktx)
+            // in-process buffered video playback (local, encrypted, and Drive progressive streams)
+            implementation(libs.androidx.media3.exoplayer)
         }
 
         desktopMain.dependencies {

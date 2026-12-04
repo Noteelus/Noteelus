@@ -341,6 +341,67 @@ class SealedFiles(
         setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) - uuids.toSet())
     }
 
+    // ---- SYNCED REMOTE POSTER DRIVE IDs & LOCALLY UPDATED (DIRTY) POSTERS ----
+    // Tracks which Drive fileId was last synced for each sealed video poster so another device
+    // choosing a new preview frame ("Choisir l'aperçu") replaces the old cached poster on sync.
+    private fun postersSyncMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_SYNC_MARK
+    private fun postersDirtyMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_DIRTY_MARK
+
+    fun syncedPosterDriveIdsOf(containerUuid: String): Map<String, String> {
+        val mark = postersSyncMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptyMap()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && '\t' in it }
+            .associate { line -> line.substringBefore('\t') to line.substringAfter('\t') }
+    }
+
+    private fun writeSyncedPosterDriveIds(containerUuid: String, map: Map<String, String>) {
+        if (map.isEmpty()) fileSystem.delete(postersSyncMark(containerUuid), mustExist = false)
+        else writeWhole(postersSyncMark(containerUuid)) { sink ->
+            map.entries.joinToString("\n") { (u, id) -> "$u\t$id" }.encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun rememberSyncedPosterDriveId(containerUuid: String, uuid: String, driveFileId: String) {
+        val current = syncedPosterDriveIdsOf(containerUuid)
+        if (current[uuid] == driveFileId) return
+        writeSyncedPosterDriveIds(containerUuid, current + (uuid to driveFileId))
+    }
+
+    fun forgetSyncedPosterDriveIds(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        val current = syncedPosterDriveIdsOf(containerUuid)
+        val next = current - uuids.toSet()
+        if (next.size != current.size) writeSyncedPosterDriveIds(containerUuid, next)
+    }
+
+    fun dirtyPosterUuidsOf(containerUuid: String): Set<String> {
+        val mark = postersDirtyMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptySet()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    private fun writeDirtyPosters(containerUuid: String, uuids: Set<String>) {
+        if (uuids.isEmpty()) fileSystem.delete(postersDirtyMark(containerUuid), mustExist = false)
+        else writeWhole(postersDirtyMark(containerUuid)) { sink ->
+            uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun markPosterDirty(containerUuid: String, uuid: String) {
+        val current = dirtyPosterUuidsOf(containerUuid)
+        if (uuid in current) return
+        writeDirtyPosters(containerUuid, current + uuid)
+    }
+
+    fun forgetDirtyPosters(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        val current = dirtyPosterUuidsOf(containerUuid)
+        val next = current - uuids.toSet()
+        if (next.size != current.size) writeDirtyPosters(containerUuid, next)
+    }
+
     // The uuids of the files sealed whole in a container's folder (its parts left out)
     fun sealedUuidsOf(containerUuid: String): List<String> {
         val folder = sealedFolder(containerUuid)
@@ -495,4 +556,6 @@ private const val MERGE_FOLDER = "merge"
 private const val ARCHIVED_KEYS_FOLDER = "archived-keys"
 private const val FILES_RESEALED_MARK = "files.resealed"
 private const val FILES_ONLINE_ONLY_MARK = "files.online"
+private const val FILES_POSTERS_SYNC_MARK = "posters.sync"
+private const val FILES_POSTERS_DIRTY_MARK = "posters.dirty"
 private const val SEALED_POSTER_SHOWN_SUFFIX = ".poster.jpg"

@@ -60,17 +60,12 @@ class BackToThePreviousNoteTest {
 
     @Test
     fun backGoesThroughTheNotesOpenedThenLeavesTheApp() = runBlocking {
-        val (first, second, _) = threeNotesOpenedInTurn()
+        val (_, _, third) = threeNotesOpenedInTurn()
 
+        // Mobile Back gesture must exit/leave the app directly without navigating back through note history
         back()
-        app.waitUntil("Back opened the second note") { app.openNoteId == second }
-        back()
-        app.waitUntil("Back opened the first note") { app.openNoteId == first }
-        assertEquals(0, wentHome.get(), "the app was left with notes still to go back to")
-
-        back()
-        assertEquals(1, wentHome.get(), "with no note before, Back leaves the app as it did")
-        assertEquals(first, app.openNoteId)
+        assertEquals(1, wentHome.get(), "Back on mobile must leave the app instead of navigating back in note history")
+        assertEquals(third, app.openNoteId, "open note must remain unchanged")
     }
 
     @Test

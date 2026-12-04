@@ -36,6 +36,7 @@ import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.hasOnlineVideo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import noteelus.composeapp.generated.resources.composition_menu_title_level
@@ -189,7 +190,7 @@ internal fun NoteeItemMenu(
     // and in a note that cannot change, where the tile has no menu area of its own): no item menu.
     // A map handles touch/pointer drag directly on its canvas, so long press stays clear of its menu.
     val opensOnLongPress = item !is CompositionItem.Map && (item !is CompositionItem.Attachment ||
-        (item.uiState.kind != NoteeAttachmentKind.Gallery && !item.uiState.isVideoCard))
+        (item.uiState.kind != NoteeAttachmentKind.Gallery && !item.uiState.isVideoCard && !item.uiState.hasOnlineVideo))
     PaneMenuBox(
         menus = menus,
         key = item.key,

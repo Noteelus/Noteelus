@@ -481,9 +481,15 @@ private fun NoteeLargeStage(
     val density = LocalDensity.current
     val isOnlineVideo = isVideo && entry.uiState.kind == NoteeAttachmentKind.OnlineOnly
     if (isOnlineVideo) {
-        LaunchedEffect(file.name, file.posterPath, file.sizeBytes) {
-            if (onlinePosterPath == null) {
+        val width = with(density) { 1200.dp.roundToPx() }
+        LaunchedEffect(file.name, file.posterPath, file.look.posterMillis, posterVersion, file.sizeBytes) {
+            if (onlinePosterPath == null || posterVersion > 0) {
                 entry.uiState.onlinePosterPathOf?.invoke(file)?.let { onlinePosterPath = it }
+            }
+            if (file.look.posterMillis != null) {
+                poster = entry.uiState.posterOf(file, width)
+            } else {
+                poster = null
             }
         }
     } else if (isVideo) {
@@ -774,7 +780,7 @@ private fun LargeVideoPicture(
                     }
                 },
                 placeholderColor = Color.Black,
-                cacheKeySuffix = posterVersion.takeIf { it > 0 }?.toString(),
+                cacheKeySuffix = "${posterVersion}_${entry.file.look.posterMillis ?: 0L}",
             )
         }
         if (own?.isPlaying != true) Box(

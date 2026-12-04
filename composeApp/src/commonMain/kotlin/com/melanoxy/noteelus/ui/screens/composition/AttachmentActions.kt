@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.snackbar_attachment_missing
 import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
@@ -99,6 +101,7 @@ internal class AttachmentActions(
     }
 
     private val posterStreamMutex = Mutex()
+    private val cardPosterStreamPermits = Semaphore(2)
     private var activePosterStream: ActivePosterStream? = null
     private var posterStreamGeneration = 0
 
@@ -133,6 +136,14 @@ internal class AttachmentActions(
         }
     }
 
+    // Called when Drive or LAN sync updates local media/poster files on disk so video cards
+    // invalidate cached bitmaps and Coil reloads the updated poster immediately.
+    fun notifyExternalPosterChanged() {
+        posters.clear()
+        lastDiskPosterMillis.clear()
+        posterVersionFlow.value += 1
+    }
+
     // Read at a width rounded up, so that a window being resized does not read it at each step
     suspend fun posterOf(file: NoteeAttachedFile, maxWidth: Int): VideoPoster? {
         val atMillis = file.look.posterMillis ?: 0L
@@ -142,8 +153,16 @@ internal class AttachmentActions(
         val poster = try {
             if (file.path.isEmpty()) {
                 if (!canStream(file.name)) return null
-                val stream = acquirePosterStream(file) ?: return null
-                videos().posterOfStream(file.name, NonClosingByteSource(stream), width, atMillis)
+                // Use a dedicated per-call stream bounded by a semaphore so multiple online videos
+                // in the same note never close each other's stream mid-decode (reserving
+                // activePosterStream for interactive scrubbing in the preview frame picker).
+                cardPosterStreamPermits.withPermit {
+                    val sealedUuid = currentSealedContainerUuid()
+                    val oneShot = withContext(Dispatchers.IO) {
+                        runCatching { openStream?.invoke(file.name, sealedUuid) }.getOrNull()
+                    } ?: return@withPermit null
+                    videos().posterOfStream(file.name, oneShot, width, atMillis)
+                }
             } else {
                 videos().posterOf(file.path, width, atMillis)
             }
@@ -257,7 +276,7 @@ internal class AttachmentActions(
                 val currentVault = vault()
                 if (sealedUuid != null && currentVault != null) {
                     val existed = currentVault.hasSealedPoster(sealedUuid, file.name)
-                    if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg) != null) {
+                    if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = true) != null) {
                         onSealedPosterSaved?.invoke(sealedUuid, file.name, existed)
                     }
                 } else {
@@ -295,7 +314,7 @@ internal class AttachmentActions(
                     val needsOverwrite = existed && (lastKnown != null || atMillis != 0L)
                     if (!existed || needsOverwrite) {
                         picture.encodePosterJpeg()?.let { jpeg ->
-                            if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg) != null) {
+                            if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = existed) != null) {
                                 onSealedPosterSaved?.invoke(sealedUuid, file.name, existed)
                                 if (existed) posterVersionFlow.value += 1
                             }

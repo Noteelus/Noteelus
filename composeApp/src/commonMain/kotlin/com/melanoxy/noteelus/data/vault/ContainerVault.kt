@@ -2576,7 +2576,12 @@ class ContainerVault(
         return files.openFolder(containerUuid) / storedName
     }
 
-    suspend fun saveSealedPoster(containerUuid: String, storedName: String, jpegBytes: ByteArray): String? {
+    suspend fun saveSealedPoster(
+        containerUuid: String,
+        storedName: String,
+        jpegBytes: ByteArray,
+        markDirty: Boolean = false,
+    ): String? {
         val files = files ?: return null
         val cipher = cipher ?: return null
         val uuid = uuidPartOf(storedName) ?: return null
@@ -2586,6 +2591,9 @@ class ContainerVault(
                 val sealed = cipher.seal(key, PieceKind.FilePoster, uuid, jpegBytes)
                 files.writeWhole(files.sealedPosterOf(containerUuid, uuid)) { sink ->
                     sink.write(sealed, 0, sealed.size)
+                }
+                if (markDirty) {
+                    files.markPosterDirty(containerUuid, uuid)
                 }
                 files.shownPosterPath(containerUuid, storedName)
             }.getOrNull()

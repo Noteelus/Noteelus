@@ -27,10 +27,56 @@ import kotlin.concurrent.Volatile
 
 private const val DEFAULT_BLOCK_BYTES = 1024 * 1024 // 1 MiB per Drive Range request
 private const val DEFAULT_MAX_CACHED_BLOCKS = 32 // 32 MiB bounded LRU cache
-private const val DEFAULT_PREFETCH_BLOCKS = 4 // 4 MiB sequential read-ahead buffer
-private const val DEFAULT_MAX_PREFETCH_CONCURRENCY = 2
-private const val SEQUENTIAL_GAP_TOLERANCE_BYTES = 256 * 1024L
-private const val DEFAULT_SEALED_PREFETCH_CHUNKS = 8 // 512 KiB pre-decryption read-ahead
+private const val DEFAULT_PREFETCH_BLOCKS = 8 // 8 MiB sequential read-ahead buffer
+private const val DEFAULT_MAX_PREFETCH_CONCURRENCY = 3
+private const val SEQUENTIAL_GAP_TOLERANCE_BYTES = 512 * 1024L
+private const val BACKWARD_OVERLAP_TOLERANCE_BYTES = 64 * 1024L
+private const val MAX_TRACK_CURSORS = 4 // tracks interleaved video/audio streams independently
+private const val DEFAULT_SEALED_PREFETCH_CHUNKS = 32 // 2 MiB pre-decryption read-ahead
+
+// Tracks an independent sequential read stream (e.g. interleaved video & audio tracks in MP4)
+// so jumping between tracks never resets sequential read-ahead.
+private class ReadCursor(
+    var lastEnd: Long,
+    var lastIndex: Long,
+    var sequentialBytes: Long,
+)
+
+private fun MutableList<ReadCursor>.recordRead(
+    position: Long,
+    want: Long,
+    startIndex: Long,
+    endIndex: Long,
+    thresholdBytes: Long,
+): Boolean {
+    var bestIdx = -1
+    var bestDist = Long.MAX_VALUE
+    for (i in indices) {
+        val c = this[i]
+        val minPos = (c.lastEnd - BACKWARD_OVERLAP_TOLERANCE_BYTES).coerceAtLeast(0L)
+        val maxPos = c.lastEnd + SEQUENTIAL_GAP_TOLERANCE_BYTES
+        if (position in minPos..maxPos) {
+            val dist = kotlin.math.abs(position - c.lastEnd)
+            if (dist < bestDist) {
+                bestDist = dist
+                bestIdx = i
+            }
+        }
+    }
+    if (bestIdx >= 0) {
+        val cursor = removeAt(bestIdx)
+        val prevLastIndex = cursor.lastIndex
+        val forward = (position + want - cursor.lastEnd).coerceAtLeast(0L)
+        cursor.sequentialBytes += if (forward > 0L) forward else want
+        if (position + want > cursor.lastEnd) cursor.lastEnd = position + want
+        if (endIndex > cursor.lastIndex) cursor.lastIndex = endIndex
+        add(cursor) // MRU at end
+        return cursor.sequentialBytes >= thresholdBytes || (prevLastIndex >= 0L && startIndex == prevLastIndex + 1L)
+    }
+    if (size >= MAX_TRACK_CURSORS) removeAt(0)
+    add(ReadCursor(lastEnd = position + want, lastIndex = endIndex, sequentialBytes = want))
+    return want >= thresholdBytes
+}
 
 /**
  * Random-access reader backed by Google Drive HTTP Range requests, a bounded in-memory LRU cache,
@@ -54,9 +100,7 @@ class DriveRangeSource(
     private val cache = linkedMapOf<Long, ByteArray>()
     private val inflight = mutableMapOf<Long, Deferred<ByteArray>>()
     private val totalBlocks = if (size == 0L) 0L else (size - 1L) / blockBytes + 1L
-    private var lastReadEnd = -1L
-    private var lastReadBlock = -1L
-    private var sequentialBytes = 0L
+    private val cursors = mutableListOf<ReadCursor>()
 
     @Volatile
     private var closed = false
@@ -106,14 +150,13 @@ class DriveRangeSource(
         if (prefetchBlocks <= 0 || totalBlocks <= 1L) return
         mutex.withLock {
             if (closed) return
-            if (lastReadEnd >= 0L && position in lastReadEnd..(lastReadEnd + SEQUENTIAL_GAP_TOLERANCE_BYTES)) {
-                sequentialBytes += want
-            } else {
-                sequentialBytes = want
-            }
-            val shouldPrefetch = sequentialBytes >= blockBytes / 4 || (lastReadBlock >= 0L && startBlock == lastReadBlock + 1L)
-            lastReadEnd = position + want
-            lastReadBlock = endBlock
+            val shouldPrefetch = cursors.recordRead(
+                position = position,
+                want = want,
+                startIndex = startBlock,
+                endIndex = endBlock,
+                thresholdBytes = (blockBytes / 4L).coerceAtLeast(1L),
+            )
             if (!shouldPrefetch) return
             val lastPrefetch = minOf(totalBlocks - 1L, endBlock + prefetchBlocks)
             for (blockIndex in (endBlock + 1L)..lastPrefetch) {
@@ -247,13 +290,10 @@ internal class ThreadSafeRandomAccessSource(
 ) : RandomAccessByteSource {
 
     private val mutex = Mutex()
-    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var prefetchJob: Job? = null
-    private var lastReadEnd = -1L
-    private var lastChunk = -1L
-    private var sequentialBytes = 0L
-    private var prefetchCursor = 0L
-    private var prefetchTargetChunk = -1L
+    private val cursors = mutableListOf<ReadCursor>()
+    private val prefetchQueue = ArrayDeque<Long>()
 
     @Volatile
     private var closed = false
@@ -267,22 +307,18 @@ internal class ThreadSafeRandomAccessSource(
                 if (read > 0 && onPrefetchChunk != null && prefetchChunks > 0) {
                     val startChunk = position / CHUNK_BYTES
                     val endChunk = (position + read - 1L) / CHUNK_BYTES
-                    if (lastReadEnd >= 0L && position in lastReadEnd..(lastReadEnd + SEQUENTIAL_GAP_TOLERANCE_BYTES)) {
-                        sequentialBytes += read
-                    } else {
-                        sequentialBytes = read.toLong()
-                        prefetchTargetChunk = -1L
-                    }
-                    val shouldPrefetch = sequentialBytes >= 2L * CHUNK_BYTES || (lastChunk >= 0L && startChunk == lastChunk + 1L)
-                    lastReadEnd = position + read
-                    lastChunk = endChunk
+                    val shouldPrefetch = cursors.recordRead(
+                        position = position,
+                        want = read.toLong(),
+                        startIndex = startChunk,
+                        endIndex = endChunk,
+                        thresholdBytes = 2L * CHUNK_BYTES,
+                    )
                     if (shouldPrefetch) {
-                        val nextStart = endChunk + 1L
-                        val target = endChunk + prefetchChunks
-                        if (prefetchCursor < nextStart || prefetchTargetChunk < nextStart) {
-                            prefetchCursor = nextStart
+                        for (c in (endChunk + 1L)..(endChunk + prefetchChunks)) {
+                            if (c !in prefetchQueue) prefetchQueue.addLast(c)
                         }
-                        prefetchTargetChunk = maxOf(prefetchTargetChunk, target)
+                        while (prefetchQueue.size > prefetchChunks * 2) prefetchQueue.removeFirst()
                         if (prefetchJob?.isActive != true) {
                             prefetchJob = launchPrefetchLoop()
                         }
@@ -296,10 +332,8 @@ internal class ThreadSafeRandomAccessSource(
     private fun launchPrefetchLoop(): Job = prefetchScope.launch {
         while (!closed) {
             val chunkIndex = mutex.withLock {
-                if (closed || prefetchCursor > prefetchTargetChunk) return@launch
-                val next = prefetchCursor
-                prefetchCursor = next + 1L
-                next
+                if (closed || prefetchQueue.isEmpty()) return@launch
+                prefetchQueue.removeFirst()
             }
             val fetched = mutex.withLock {
                 if (closed) return@launch
@@ -318,8 +352,167 @@ internal class ThreadSafeRandomAccessSource(
         runCatching { onAbort?.invoke() }
         runBlocking {
             mutex.withLock {
-                prefetchTargetChunk = -1L
+                prefetchQueue.clear()
                 onClose()
+            }
+        }
+    }
+}
+
+/**
+ * Lock-free concurrent wrapper around [SealedFileReader]: encrypted source reads and AES-GCM
+ * decryption happen outside [mutex] on [Dispatchers.IO] with per-chunk coalescing, so background
+ * pre-decryption and slow Drive HTTP Range fetches never stall active playback reads of cached or
+ * concurrent chunks. Multi-cursor tracking preserves read-ahead across interleaved video/audio tracks.
+ */
+private class SealedThreadSafeSource(
+    private val reader: SealedFileReader,
+    private val prefetchChunks: Int,
+) : RandomAccessByteSource {
+
+    override val size: Long = reader.size
+
+    private val mutex = Mutex()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inflightChunks = mutableMapOf<Long, Deferred<SealedFileReader.CachedChunk>>()
+    private val cursors = mutableListOf<ReadCursor>()
+    private val prefetchQueue = ArrayDeque<Long>()
+    private var prefetchJob: Job? = null
+
+    @Volatile
+    private var closed = false
+
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+        require(position >= 0L && offset >= 0 && length >= 0 && offset + length <= buffer.size)
+        if (closed) throw IOException("stream closed")
+        if (length == 0) return 0
+        if (position >= size) return -1
+        return runBlocking {
+            val want = minOf(length.toLong(), size - position).toInt()
+            var copied = 0
+            while (copied < want) {
+                if (closed) throw IOException("stream closed")
+                val at = position + copied
+                val remaining = want - copied
+                val cachedRead = mutex.withLock {
+                    if (closed) throw IOException("stream closed")
+                    reader.copyFromCacheLocked(at, buffer, offset + copied, remaining)
+                }
+                if (cachedRead < 0) {
+                    return@runBlocking if (copied > 0) copied else -1
+                }
+                if (cachedRead > 0) {
+                    copied += cachedRead
+                    continue
+                }
+                val chunkIndex = at / CHUNK_BYTES
+                loadChunkCoalesced(chunkIndex)
+                val loadedRead = mutex.withLock {
+                    if (closed) throw IOException("stream closed")
+                    reader.copyFromCacheLocked(at, buffer, offset + copied, remaining)
+                }
+                if (loadedRead < 0) {
+                    return@runBlocking if (copied > 0) copied else -1
+                }
+                if (loadedRead > 0) {
+                    copied += loadedRead
+                }
+            }
+            if (copied > 0 && prefetchChunks > 0) {
+                schedulePrefetch(position, copied.toLong())
+            }
+            copied
+        }
+    }
+
+    private suspend fun loadChunkCoalesced(chunkIndex: Long): SealedFileReader.CachedChunk {
+        val (deferred, isNew) = mutex.withLock {
+            if (closed) throw IOException("stream closed")
+            reader.getCachedChunkLocked(chunkIndex)?.let { return it }
+            inflightChunks[chunkIndex]?.let { return@withLock it to false }
+            val keyCopy = reader.snapshotKeyForChunkLocked(chunkIndex)
+                ?: throw IOException("stream closed")
+            val created = ioScope.async {
+                val decrypted = try {
+                    reader.fetchAndDecryptChunkLockFree(chunkIndex, keyCopy)
+                } catch (e: com.melanoxy.noteelus.data.cipher.SealedFileDamagedException) {
+                    withContext(NonCancellable) {
+                        mutex.withLock { reader.invalidateCacheLocked() }
+                    }
+                    throw e
+                }
+                mutex.withLock {
+                    reader.putDecryptedChunkLocked(chunkIndex, decrypted)
+                }
+            }
+            inflightChunks[chunkIndex] = created
+            created to true
+        }
+        return try {
+            deferred.await()
+        } finally {
+            if (isNew) {
+                withContext(NonCancellable) {
+                    mutex.withLock {
+                        if (inflightChunks[chunkIndex] === deferred) inflightChunks.remove(chunkIndex)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun schedulePrefetch(position: Long, read: Long) {
+        val startChunk = position / CHUNK_BYTES
+        val endChunk = (position + read - 1L) / CHUNK_BYTES
+        mutex.withLock {
+            if (closed) return
+            val shouldPrefetch = cursors.recordRead(
+                position = position,
+                want = read,
+                startIndex = startChunk,
+                endIndex = endChunk,
+                thresholdBytes = 2L * CHUNK_BYTES,
+            )
+            if (!shouldPrefetch) return
+            for (c in (endChunk + 1L)..(endChunk + prefetchChunks)) {
+                if (c !in prefetchQueue) prefetchQueue.addLast(c)
+            }
+            while (prefetchQueue.size > prefetchChunks * 2) prefetchQueue.removeFirst()
+            if (prefetchJob?.isActive != true) {
+                prefetchJob = launchPrefetchLoop()
+            }
+        }
+    }
+
+    private fun launchPrefetchLoop(): Job = ioScope.launch {
+        while (!closed) {
+            val chunkIndex = mutex.withLock {
+                if (closed || prefetchQueue.isEmpty()) return@launch
+                prefetchQueue.removeFirst()
+            }
+            val alreadyCachedOrInflight = mutex.withLock {
+                if (closed) return@launch
+                chunkIndex in inflightChunks || reader.snapshotKeyForChunkLocked(chunkIndex)?.also { it.fill(0) } == null
+            }
+            if (alreadyCachedOrInflight) continue
+            runCatching { loadChunkCoalesced(chunkIndex) }
+            yield()
+        }
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        ioScope.cancel()
+        // Abort the underlying source BEFORE waiting on mutex so a blocked Drive HTTP Range read
+        // inside readAt() unwinds immediately instead of stalling close() until HTTP timeout.
+        runCatching { reader.abortSource() }
+        runBlocking {
+            mutex.withLock {
+                prefetchQueue.clear()
+                inflightChunks.values.forEach { it.cancel() }
+                inflightChunks.clear()
+                reader.close()
             }
         }
     }
@@ -330,11 +523,4 @@ private const val RANGE_TRANSIENT_RETRIES = 2
 internal fun SealedFileReader.asThreadSafeSource(
     prefetchChunks: Int = DEFAULT_SEALED_PREFETCH_CHUNKS,
 ): RandomAccessByteSource =
-    ThreadSafeRandomAccessSource(
-        size = size,
-        onReadAt = ::readAt,
-        onClose = ::close,
-        onAbort = ::abortSource,
-        onPrefetchChunk = ::prefetchChunk,
-        prefetchChunks = prefetchChunks,
-    )
+    SealedThreadSafeSource(reader = this, prefetchChunks = prefetchChunks)
