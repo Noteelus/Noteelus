@@ -398,6 +398,66 @@ class VideoPaneTest {
         }
     }
 
+    @Test
+    fun largeViewVideoSupportsKeyboardPlayPauseSeekVolumeAndMute(): Unit = runBlocking {
+        onTheDevice("v.mp4", "w.mp4")
+        openNote("![Vacances](v.mp4)\n\n![Autre](w.mp4)")
+        val v = attachmentOf("v.mp4")
+        attachmentOf("w.mp4")
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val poster = assertNotNull(boxOf(frameOnce(screen) { boxOf(it, FIRST) != null }, FIRST))
+            screen.longPressAt(poster.left + 20f, poster.top + 20f)
+            val largeLabel = getString(Res.string.composition_large_view)
+            waitUntil("large view open") { screen.boundsOf(withDescription(largeLabel)) != null }
+            screen.renderFrame()
+
+            // Space plays
+            screen.pressKey(Key.Spacebar)
+            waitUntil("space plays video") { app.videoPlayer.loaded.singleOrNull()?.isPlaying == true }
+            val player = app.videoPlayer.loaded.single()
+
+            // Right arrow seeks forward +5s, twice to ~10s, then Left arrow seeks back -5s
+            screen.pressKey(Key.DirectionRight)
+            waitUntil("right arrow seeks +5s") { player.positionMillis >= 5_000L }
+            screen.pressKey(Key.DirectionRight)
+            waitUntil("second right arrow seeks +10s") { player.positionMillis >= 10_000L }
+            screen.pressKey(Key.DirectionLeft)
+            waitUntil("left arrow seeks back -5s") { player.positionMillis in 4_500L..8_000L }
+
+            // Space pauses
+            screen.pressKey(Key.Spacebar)
+            waitUntil("space pauses video") { !player.isPlaying }
+
+            // Down/Up arrows adjust volume by 5%
+            screen.pressKey(Key.DirectionDown)
+            waitUntil("down arrow lowers volume") {
+                abs(v.audio.value.effectiveVolume - 0.95f) < 0.01f &&
+                    abs(player.volume - perceptualVolumeGain(0.95f)) < 0.001f
+            }
+            screen.pressKey(Key.DirectionUp)
+            waitUntil("up arrow raises volume") {
+                abs(v.audio.value.effectiveVolume - 1.0f) < 0.01f &&
+                    abs(player.volume - 1.0f) < 0.001f
+            }
+
+            // M toggles mute
+            screen.pressKey(Key.M)
+            waitUntil("M mutes video") { player.isMuted }
+            screen.pressKey(Key.M)
+            waitUntil("M unmutes video") { !player.isMuted }
+
+            // Shift+Right navigates to the next media entry
+            screen.pressKey(Key.DirectionRight, withShift = true)
+            waitUntil("shift+right moves to second video") {
+                screen.renderFrame()
+                screen.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "2 / 2" } == true } != null
+            }
+        }
+    }
+
     // ---- HOW IT PLAYS ----
 
     @Test

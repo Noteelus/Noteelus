@@ -74,6 +74,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -179,6 +183,9 @@ private const val REST_MILLIS = 2600L
 
 // A video played the moment before the view goes to the next one is paused if its playing shows within this
 private const val LEFT_PLAYING_MILLIS = 600L
+
+private const val VIDEO_KEY_SEEK_STEP_MILLIS = 5_000L
+private const val VIDEO_KEY_VOLUME_STEP = 0.05f
 
 private fun NoteeLargeEntry.playOrPauseVideo() {
     if (uiState.kind == NoteeAttachmentKind.OnlineOnly) {
@@ -369,6 +376,20 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
         )
     }
 
+    fun seekVideoBy(deltaMillis: Long) {
+        val own = entry.uiState.playback.value?.takeIf { it.matches(entry.file) }
+        if (own?.isLoading == true) return
+        if (own == null) {
+            if (deltaMillis <= 0L || entry.file.path.isEmpty()) return
+            entry.uiState.onSeek(entry.file, deltaMillis)
+            return
+        }
+        val base = if (own.hasEnded) 0L else own.positionMillis
+        val max = own.durationMillis
+        val target = (base + deltaMillis).let { if (max > 0L) it.coerceIn(0L, max) else it.coerceAtLeast(0L) }
+        entry.uiState.onSeek(entry.file, target)
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -378,15 +399,67 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { event ->
-                val isOurs = event.key == Key.Escape || event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                val isVideo = entry.kind == NoteeLargeKind.Video
+                val canControlVideo = isVideo && entry.uiState.playsItself
+                val hasCommandMod = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
+                val isOurs = event.key == Key.Escape ||
+                    (!hasCommandMod && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight || event.key == Key.PageUp || event.key == Key.PageDown)) ||
+                    (isVideo && !hasCommandMod && event.key == Key.Spacebar) ||
+                    (canControlVideo && !hasCommandMod && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.M))
                 if (event.type != KeyEventType.KeyDown) {
                     if (isOurs) keyed = 0
                     return@onPreviewKeyEvent isOurs
                 }
                 when (event.key) {
                     Key.Escape -> leave()
-                    Key.DirectionLeft -> { keyed = -1; awake++; go(-1) }
-                    Key.DirectionRight -> { keyed = 1; awake++; go(1) }
+                    Key.Spacebar -> if (isVideo && !hasCommandMod) {
+                        awake++
+                        if (entry.uiState.playback.value?.takeIf { it.matches(entry.file) }?.isLoading != true) {
+                            entry.playOrPauseVideo()
+                        }
+                    } else return@onPreviewKeyEvent false
+                    Key.DirectionLeft -> if (!hasCommandMod) {
+                        if (canControlVideo && !event.isShiftPressed) {
+                            awake++
+                            seekVideoBy(-VIDEO_KEY_SEEK_STEP_MILLIS)
+                        } else {
+                            keyed = -1
+                            awake++
+                            go(-1)
+                        }
+                    } else return@onPreviewKeyEvent false
+                    Key.DirectionRight -> if (!hasCommandMod) {
+                        if (canControlVideo && !event.isShiftPressed) {
+                            awake++
+                            seekVideoBy(VIDEO_KEY_SEEK_STEP_MILLIS)
+                        } else {
+                            keyed = 1
+                            awake++
+                            go(1)
+                        }
+                    } else return@onPreviewKeyEvent false
+                    Key.PageUp -> if (!hasCommandMod) {
+                        keyed = -1
+                        awake++
+                        go(-1)
+                    } else return@onPreviewKeyEvent false
+                    Key.PageDown -> if (!hasCommandMod) {
+                        keyed = 1
+                        awake++
+                        go(1)
+                    } else return@onPreviewKeyEvent false
+                    Key.DirectionUp -> if (canControlVideo && !hasCommandMod) {
+                        awake++
+                        entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume + VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
+                    } else return@onPreviewKeyEvent false
+                    Key.DirectionDown -> if (canControlVideo && !hasCommandMod) {
+                        awake++
+                        entry.uiState.onVolumeChange((entry.uiState.audio.value.effectiveVolume - VIDEO_KEY_VOLUME_STEP).coerceIn(0f, 1f))
+                    } else return@onPreviewKeyEvent false
+                    Key.M -> if (canControlVideo && !hasCommandMod) {
+                        awake++
+                        entry.uiState.onToggleMute()
+                    } else return@onPreviewKeyEvent false
                     else -> return@onPreviewKeyEvent false
                 }
                 true
