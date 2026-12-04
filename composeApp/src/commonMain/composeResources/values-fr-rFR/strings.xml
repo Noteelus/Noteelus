@@ -211,6 +211,7 @@
     <string name="composition_warning_attributes_ignored">{…} ignoré dans cette version</string>
     <string name="composition_attachment_missing">fichier absent de cet appareil</string>
     <string name="composition_attachment_coming">Arrive de Google Drive…</string>
+    <string name="composition_attachment_importing">Ajout à la note…</string>
     <string name="composition_attachment_failed">N'a pas pu venir de Google Drive</string>
     <string name="composition_attachment_coming_lan">Arrive du réseau local…</string>
     <string name="composition_attachment_failed_lan">N'a pas pu venir du réseau local</string>
@@ -610,6 +611,7 @@
     <string name="editor_fold_video">vidéo</string>
     <string name="editor_fold_sound">son</string>
     <string name="editor_fold_file">fichier</string>
+    <string name="editor_fold_importing">importation…</string>
     <string name="editor_fold_click_hint">Cliquer pour voir l'identifiant</string>
     <string name="editor_table_add_column">Ajouter une colonne</string>
     <string name="editor_table_add_row">Ajouter une ligne</string>

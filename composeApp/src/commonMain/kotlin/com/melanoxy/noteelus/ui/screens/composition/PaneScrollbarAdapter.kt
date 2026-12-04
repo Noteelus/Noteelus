@@ -380,7 +380,7 @@ private fun estimateItemHeightDp(
             NoteeAttachmentKind.OnlineOnly ->
                 if (item.uiState.files.any { FileType.fromExtension(it.name.substringAfterLast('.', "")) == FileType.VIDEO }) 260f
                 else 56f
-            NoteeAttachmentKind.Audio, NoteeAttachmentKind.File, NoteeAttachmentKind.Missing -> 56f
+            NoteeAttachmentKind.Audio, NoteeAttachmentKind.File, NoteeAttachmentKind.Missing, NoteeAttachmentKind.Importing -> 56f
         }
         is CompositionItem.Details -> {
             val header = 40f

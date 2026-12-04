@@ -20,6 +20,8 @@ import com.melanoxy.noteelus.data.repository.noteRepository.LocalCursorLocation
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.notee.format.hasPendingImports
+import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -277,11 +279,11 @@ class LanSpaceService(
                                     lastSyncedContentByNoteUuid.putIfAbsent(meta.noteUuid, text)
                                 }
                             }
-                            if (state.noteId == noteId && text != state.savedText) {
+                            if (state.noteId == noteId && text != state.savedText && !hasPendingImports(text)) {
                                 editSignal.trySend(noteId)
                             }
                         }
-                    } else if (isLocalTextEdit && noteId != null) {
+                    } else if (isLocalTextEdit && noteId != null && !hasPendingImports(text)) {
                         editSignal.trySend(noteId)
                     }
                 }
@@ -904,6 +906,7 @@ class LanSpaceService(
         }
         val state = noteRepository.noteEditorSession.editorStateFlow.value
         val text = if (state.noteId == cursor.noteId) state.textFieldValue.text else return
+        if (hasPendingImports(text)) return
         val start = cursor.selectionStart.coerceIn(0, text.length)
         val end = cursor.selectionEnd.coerceIn(0, text.length)
         val key = Triple(meta.roomUuid, meta.noteUuid, start to end)
@@ -929,6 +932,7 @@ class LanSpaceService(
         if (meta.roomUuid != session.roomUuid) return
         val state = noteRepository.noteEditorSession.editorStateFlow.value
         val text = if (state.noteId == cursor.noteId) state.textFieldValue.text else return
+        if (hasPendingImports(text)) return
         val msg = LanMessage.NoteCursorUpdate(
             roomUuid = meta.roomUuid,
             noteUuid = meta.noteUuid,
@@ -1245,7 +1249,8 @@ class LanSpaceService(
         val meta = cachedOpenLanNoteMeta?.takeIf { it.noteUuid == noteUuid }
         val openState = noteRepository.noteEditorSession.editorStateFlow.value
         if (meta != null && openState.noteId == meta.noteId) {
-            return openState.textFieldValue.text
+            val raw = openState.textFieldValue.text
+            return if (hasPendingImports(raw)) stripPendingImportEmbeds(raw) else raw
         }
         return lastSyncedContentByNoteUuid[noteUuid] ?: sealedDao.noteByUuid(noteUuid)?.takeIf { it.holdsItsText }?.content
     }

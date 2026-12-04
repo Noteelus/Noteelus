@@ -218,6 +218,7 @@
     <string name="composition_warning_attributes_ignored">{…} ignored in this version</string>
     <string name="composition_attachment_missing">file not on this device</string>
     <string name="composition_attachment_coming">Coming from Google Drive…</string>
+    <string name="composition_attachment_importing">Adding to note…</string>
     <string name="composition_attachment_failed">Could not come from Google Drive</string>
     <string name="composition_attachment_coming_lan">Coming from local network…</string>
     <string name="composition_attachment_failed_lan">Could not come from local network</string>
@@ -618,6 +619,7 @@
     <string name="editor_fold_video">video</string>
     <string name="editor_fold_sound">sound</string>
     <string name="editor_fold_file">file</string>
+    <string name="editor_fold_importing">importing…</string>
     <string name="editor_fold_click_hint">Click to show the identifier</string>
     <string name="editor_table_add_column">Add column</string>
     <string name="editor_table_add_row">Add row</string>

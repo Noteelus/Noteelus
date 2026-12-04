@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
 import com.melanoxy.noteelus.notee.NoteeEmbed
 import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.notee.format.isPendingImportDest
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.noteeVideoLookOf
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
@@ -62,7 +63,12 @@ internal suspend fun attachmentItemsOf(
             endText()
             embeds.forEachIndexed { index, embed ->
                 val place = NoteeEmbedPlace(start, end, index)
-                if (isWebAddress(embed.dest)) {
+                if (isPendingImportDest(embed.dest)) {
+                    endGallery()
+                    val pendingFile = attachedFile(embed = embed, path = "").copy(place = place)
+                    items += CompositionItem.Attachment(
+                        nextKey(), NoteeAttachmentUiState(NoteeAttachmentKind.Importing, listOf(pendingFile)))
+                } else if (isWebAddress(embed.dest)) {
                     // Coil has no network module: a picture on the web is a link to it
                     endGallery()
                     items += CompositionItem.Text(nextKey(), styled("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))

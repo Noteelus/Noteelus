@@ -17,6 +17,7 @@ enum class NoteeAttachmentKind {
     File, // any other file, in a chip that opens it
     Missing, // a file that is not on this device
     OnlineOnly, // stored on Google Drive only; click Play/Open for temporary load or Download locally
+    Importing, // dropped/picked file currently being copied/sealed into the note
 }
 
 // An attachment: one file, or the pictures of a gallery
