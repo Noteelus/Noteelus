@@ -37,9 +37,13 @@ class SameFileAddedTest {
     private fun storedFiles(): Map<String, ByteArray> =
         app.fileStorageManager.files.filterKeys { isAStoredName(it.substringAfterLast('/')) }.mapKeys { it.key.substringAfterLast('/') }
 
-    // The (legend, stored name) of each embed of the open note, in order
+    // The (legend, stored name) of each stored embed of the open note, in order
     private fun embeds(): List<Pair<String, String>> =
-        Regex("""!\[([^\]]*)]\(([^)]+)\)""").findAll(app.editorText).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        Regex("""!\[([^\]]*)]\(([^)]+)\)""")
+            .findAll(app.editorText)
+            .filter { isAStoredName(it.groupValues[2]) }
+            .map { it.groupValues[1] to it.groupValues[2] }
+            .toList()
 
     private suspend fun openNote(content: String = "Texte"): Long {
         val (_, notes) = app.folder("Projets ${System.nanoTime()}", "Note" to content)

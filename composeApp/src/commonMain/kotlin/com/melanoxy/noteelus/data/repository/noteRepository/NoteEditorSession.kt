@@ -21,6 +21,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
 import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.hasPendingImports
+import com.melanoxy.noteelus.notee.format.removePendingImportDests
+import com.melanoxy.noteelus.notee.format.replacePendingImportDest
+import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -323,6 +327,139 @@ class NoteEditorSession(
     private fun isCurrentNoteReadOnly(state: NoteEditorState): Boolean {
         val noteId = state.noteId ?: return false
         return noteId in readOnlyNoteIds()
+    }
+
+    data class PendingImportBatch(
+        val bufferId: Long,
+        val beforeText: String,
+        val beforeSelection: TextRange,
+        val afterText: String,
+        val dests: List<String>,
+    )
+
+    private data class PendingCleanSnapshot(
+        val bufferId: Long,
+        val beforeText: String,
+        val afterText: String,
+    )
+
+    @kotlin.concurrent.Volatile
+    private var pendingCleanSnapshot: PendingCleanSnapshot? = null
+
+    fun registerPendingImport(
+        bufferId: Long,
+        before: TextFieldValue,
+        afterText: String,
+        dests: List<String>,
+    ): PendingImportBatch {
+        val existing = pendingCleanSnapshot
+        val cleanBefore = if (existing != null && existing.bufferId == bufferId && existing.afterText == before.text) {
+            existing.beforeText
+        } else {
+            stripPendingImportEmbeds(before.text)
+        }
+        pendingCleanSnapshot = PendingCleanSnapshot(bufferId, cleanBefore, afterText)
+        return PendingImportBatch(bufferId, before.text, before.selection, afterText, dests)
+    }
+
+    fun replacePendingImportToken(bufferId: Long, oldDest: String, newDest: String) {
+        var changed = false
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId != bufferId) return@update current
+            val currentReplaced = replacePendingImportDest(
+                text = current.textFieldValue.text,
+                selection = current.textFieldValue.selection,
+                oldDest = oldDest,
+                newDest = newDest,
+            )
+            val nextField = if (currentReplaced.text == current.textFieldValue.text) {
+                current.textFieldValue
+            } else {
+                changed = true
+                TextFieldValue(highlight(currentReplaced.text), currentReplaced.selection)
+            }
+            fun mapSteps(steps: List<TextFieldValue>): List<TextFieldValue> = steps.map { step ->
+                val mapped = replacePendingImportDest(step.text, step.selection, oldDest, newDest)
+                if (mapped.text == step.text) step else TextFieldValue(mapped.text, mapped.selection)
+            }
+            val nextHistory = current.undoHistory.copy(
+                undoSteps = mapSteps(current.undoHistory.undoSteps),
+                redoSteps = mapSteps(current.undoHistory.redoSteps),
+            )
+            current.copy(
+                textFieldValue = nextField,
+                undoHistory = nextHistory,
+                textVersion = if (changed) current.textVersion + 1L else current.textVersion,
+            )
+        }
+        if (pendingCleanSnapshot?.bufferId == bufferId) {
+            pendingCleanSnapshot = null
+        }
+        if (changed) {
+            lastLocalEditMillis = now()
+            clearRecentRemoteBeforeTexts(bufferId)
+        }
+    }
+
+    fun removePendingImportTokens(batch: PendingImportBatch, destsToRemove: Set<String>) {
+        if (destsToRemove.isEmpty()) return
+        var changed = false
+        var stillHasPending = false
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId != batch.bufferId) return@update current
+            if (destsToRemove.containsAll(batch.dests) &&
+                current.textFieldValue.text == batch.afterText &&
+                current.undoHistory.undoSteps.lastOrNull()?.text == batch.beforeText
+            ) {
+                changed = current.textFieldValue.text != batch.beforeText
+                stillHasPending = hasPendingImports(batch.beforeText)
+                return@update current.copy(
+                    textFieldValue = TextFieldValue(highlight(batch.beforeText), batch.beforeSelection),
+                    undoHistory = current.undoHistory.copy(
+                        undoSteps = current.undoHistory.undoSteps.dropLast(1),
+                    ),
+                    textVersion = if (changed) current.textVersion + 1L else current.textVersion,
+                )
+            }
+
+            val stripped = removePendingImportDests(current.textFieldValue.text, destsToRemove)
+            stillHasPending = hasPendingImports(stripped)
+            changed = stripped != current.textFieldValue.text
+            val nextField = if (changed) {
+                val selStart = current.textFieldValue.selection.start.coerceIn(0, stripped.length)
+                val selEnd = current.textFieldValue.selection.end.coerceIn(0, stripped.length)
+                TextFieldValue(highlight(stripped), TextRange(selStart, selEnd))
+            } else {
+                current.textFieldValue
+            }
+            fun cleanSteps(steps: List<TextFieldValue>): List<TextFieldValue> = steps.map { step ->
+                val cleaned = removePendingImportDests(step.text, destsToRemove)
+                if (cleaned == step.text) step
+                else TextFieldValue(
+                    cleaned,
+                    TextRange(
+                        step.selection.start.coerceIn(0, cleaned.length),
+                        step.selection.end.coerceIn(0, cleaned.length),
+                    ),
+                )
+            }
+            var nextUndo = cleanSteps(current.undoHistory.undoSteps)
+            if (nextUndo.lastOrNull()?.text == stripped) {
+                nextUndo = nextUndo.dropLast(1)
+            }
+            val nextRedo = cleanSteps(current.undoHistory.redoSteps)
+            current.copy(
+                textFieldValue = nextField,
+                undoHistory = current.undoHistory.copy(undoSteps = nextUndo, redoSteps = nextRedo),
+                textVersion = if (changed) current.textVersion + 1L else current.textVersion,
+            )
+        }
+        if (!stillHasPending && pendingCleanSnapshot?.bufferId == batch.bufferId) {
+            pendingCleanSnapshot = null
+        }
+        if (changed) {
+            clearRecentRemoteBeforeTexts(batch.bufferId)
+        }
     }
 
     // ---- EDIT ----
@@ -1219,7 +1356,14 @@ class NoteEditorSession(
     }
 
     private suspend fun save(state: NoteEditorState) {
-        val text = state.textFieldValue.text
+        val rawText = state.textFieldValue.text
+        val text = if (hasPendingImports(rawText)) {
+            val snap = pendingCleanSnapshot
+            if (snap != null && snap.bufferId == state.bufferId && snap.afterText == rawText) snap.beforeText
+            else stripPendingImportEmbeds(rawText)
+        } else {
+            rawText
+        }
         if (text == state.savedText) return
 
         if (state.noteId != null) {
@@ -1231,7 +1375,7 @@ class NoteEditorSession(
         } else if (text.isNotBlank()) {
             // A draft never lands in a locked or Keychain container: it goes to the first plain folder instead
             val place = state.place?.takeUnless { sealed.isLocked(it) || sealed.isKeychain(it) } ?: NotePlace.Folder(firstFolderId())
-            adoptDraft(state, place)
+            adoptDraft(state, place, text)
         }
     }
 
@@ -1240,8 +1384,8 @@ class NoteEditorSession(
 
     // The buffer takes the new id unless it has moved on to another note in the meantime. Keys
     // typed during the insert stay in it, and the next save writes them
-    private suspend fun adoptDraft(draft: NoteEditorState, place: NotePlace): Long {
-        val text = draft.textFieldValue.text
+    private suspend fun adoptDraft(draft: NoteEditorState, place: NotePlace, cleanText: String = draft.textFieldValue.text): Long {
+        val text = cleanText
         val note = insertNote(place, text)
         noteIdAdopted = note.id
         editorStateMutableStateFlow.update { current ->

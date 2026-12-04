@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.notee.format.PENDING_IMPORT_PREFIX
+
 // The raw editor folds the identifiers the app writes into a note: the uuid of a ::note line and the
 // stored name of a file. The note keeps them byte for byte (they keep a link through a rename, a
 // move, a copy, another device, Drive and encryption); the editor shows the link's name alone and the
@@ -58,7 +60,13 @@ fun List<NoteeFold>.without(unfold: NoteeUnfold?): List<NoteeFold> = if (unfold 
 fun noteeUnfoldedCaret(fold: NoteeFold, place: Int): Int = (fold.start + place.coerceAtLeast(0)).coerceIn(fold.areaStart + 1, fold.end - 1)
 
 // How a fold shows a file whose name is not known on this device, by its kind: image.png, vidéo.mp4
-class NoteeFoldWords(val image: String, val video: String, val sound: String, val file: String)
+class NoteeFoldWords(
+    val image: String,
+    val video: String,
+    val sound: String,
+    val file: String,
+    val importing: String = "importing…",
+)
 
 private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg", "tif", "tiff", "avif")
 private val VIDEO_EXTENSIONS = setOf("mp4", "mov", "m4v", "webm", "mkv", "avi", "3gp")
@@ -136,12 +144,31 @@ private fun noteLinkFold(text: String, start: Int, end: Int): NoteeFold? {
     return NoteeFold(equals, idEnd + 1, after.toString(), idStart, idEnd, areaStart = brace)
 }
 
-// Each ](<uuid>) or ](<uuid>.<ext>) of the line: the target of a file the app wrote
+// Each ](<uuid>), ](<uuid>.<ext>), or ](~pending-import-<id>[.<ext>]) of the line: the target of a file the app wrote
 private fun fileFolds(text: String, start: Int, end: Int, nameOf: (String) -> String?, words: NoteeFoldWords, folds: MutableList<NoteeFold>) {
     var at = text.indexOf("](", start)
     while (at in start until end) {
         val open = at + 1
         val idStart = open + 1
+        if (text.startsWith(PENDING_IMPORT_PREFIX, idStart)) {
+            var digitEnd = idStart + PENDING_IMPORT_PREFIX.length
+            while (digitEnd < end && text[digitEnd] in '0'..'9') digitEnd++
+            if (digitEnd > idStart + PENDING_IMPORT_PREFIX.length) {
+                var close = digitEnd
+                var extension = ""
+                if (close < end && text[close] == '.') {
+                    var index = close + 1
+                    while (index < end && index - close <= 16 && (text[index] in 'a'..'z' || text[index] in 'A'..'Z' || text[index] in '0'..'9')) index++
+                    extension = text.substring(close + 1, index)
+                    close = index
+                }
+                if (close < end && text[close] == ')' && (extension.isNotEmpty() || close == digitEnd)) {
+                    folds += NoteeFold(open, close + 1, "(${words.importing})", idStart, close)
+                    at = text.indexOf("](", close + 1)
+                    continue
+                }
+            }
+        }
         val idEnd = idStart + 36
         if (idEnd < end && isNoteeUuid(text.substring(idStart, idEnd))) {
             var close = idEnd

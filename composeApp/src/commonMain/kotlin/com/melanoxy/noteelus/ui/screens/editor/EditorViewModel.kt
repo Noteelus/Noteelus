@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.notee.noteeFoldsOf
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
@@ -34,10 +35,12 @@ import com.melanoxy.noteelus.notee.format.StoredAttachment
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
+import com.melanoxy.noteelus.notee.format.hasPendingImports
 import com.melanoxy.noteelus.notee.format.insertAttachments
 import com.melanoxy.noteelus.notee.format.insertAttachmentsAsBlock
 import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.notee.format.isAPicture
+import com.melanoxy.noteelus.notee.format.pendingImportDest
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
@@ -721,60 +724,131 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
         }
 
+    private var pendingImportSeq = 0L
+    private fun nextPendingImportId(): Long = ++pendingImportSeq
+
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
 
-            // The system's file picker answers on its own time: files chosen while the app is
-            // locked are dropped, never written into the note behind the lock
-            if (isLocked()) return
+        // The system's file picker answers on its own time: files chosen while the app is
+        // locked are dropped, never written into the note behind the lock
+        if (isLocked()) return
 
-            platformFiles?.let { files ->
+        val files = platformFiles?.takeIf { it.isNotEmpty() } ?: return
+        val state = editorStateFlow.value
+        val bufferId = state.bufferId
+        val noteId = state.noteId
+        val place = state.place
+        val batch = noteFiles()?.batch(noteId, place, state.textFieldValue.text, filesLegendMutableStateFlow.value)
 
-                val bufferId = editorStateFlow.value.bufferId
-                val noteId = editorStateFlow.value.noteId
-                val place = editorStateFlow.value.place
-                val batch = noteFiles()?.batch(noteId, place, editorStateFlow.value.textFieldValue.text, filesLegendMutableStateFlow.value)
+        val canShowPlaceholders = picturesBeside == null &&
+            !isOpenNoteReadOnlyStateFlow.value &&
+            !isNoteeOfANewerVersion(state.textFieldValue.text)
 
-                viewModelScope.launch {
+        if (!canShowPlaceholders) {
+            viewModelScope.launch {
+                val attachments = mutableListOf<StoredAttachment>()
+                var isAFileMissing = false
 
-                    val attachments = mutableListOf<StoredAttachment>()
-                    var isAFileMissing = false
-
-                    files.forEach {
-
-                        try {
-                            val size = if (it.supportsStreams()) runCatching { it.getSize() }.getOrNull() else null
-                            if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
-                                attachments.add(
-                                    storeAttachmentStream(batch, noteId, place, it.name, it.extension, size, it::getStream)
-                                        ?: storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
-                                )
-                            } else {
-                                attachments.add(storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes()))
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Throwable) { // a file too big for memory is one more failed read
-                            AppDiagnostics.recordError(
-                                tag = "attach",
-                                event = "pick_failed",
-                                details = "ext=${AppDiagnostics.safeExtensionOf(it.name)} size=${runCatching { it.getSize() }.getOrNull()}",
-                                throwable = e,
+                files.forEach {
+                    try {
+                        val size = if (it.supportsStreams()) runCatching { it.getSize() }.getOrNull() else null
+                        if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
+                            attachments.add(
+                                storeAttachmentStream(batch, noteId, place, it.name, it.extension, size, it::getStream)
+                                    ?: storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
                             )
-                            isAFileMissing = true
+                        } else {
+                            attachments.add(storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes()))
                         }
-
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) { // a file too big for memory is one more failed read
+                        AppDiagnostics.recordError(
+                            tag = "attach",
+                            event = "pick_failed",
+                            details = "ext=${AppDiagnostics.safeExtensionOf(it.name)} size=${runCatching { it.getSize() }.getOrNull()}",
+                            throwable = e,
+                        )
+                        isAFileMissing = true
                     }
-
-                    if (isAFileMissing) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
-                    }
-
-                    writeJoinedFiles(bufferId, attachments)
-                    filesLegendMutableStateFlow.value = ""
                 }
 
-            }
+                if (isAFileMissing) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
+                }
 
+                writeJoinedFiles(bufferId, attachments)
+                filesLegendMutableStateFlow.value = ""
+            }
+            return
+        }
+
+        val beforeValue = state.textFieldValue
+        val pendingDests = files.map { pendingImportDest(nextPendingImportId(), it.name) }
+        val placeholders = files.mapIndexed { index, file ->
+            StoredAttachment(storedName = pendingDests[index], originalName = file.name)
+        }
+        writeJoinedFiles(bufferId, placeholders)
+        val afterState = editorStateFlow.value
+        val pendingBatch = if (afterState.bufferId == bufferId && hasPendingImports(afterState.textFieldValue.text)) {
+            noteEditorSession.registerPendingImport(
+                bufferId = bufferId,
+                before = beforeValue,
+                afterText = afterState.textFieldValue.text,
+                dests = pendingDests,
+            )
+        } else {
+            null
+        }
+        val remaining = pendingDests.toMutableSet()
+
+        viewModelScope.launch {
+            var isAFileMissing = false
+            try {
+                for (index in files.indices) {
+                    if (isLocked() || editorStateFlow.value.bufferId != bufferId) break
+                    val it = files[index]
+                    val dest = pendingDests[index]
+                    try {
+                        val size = if (it.supportsStreams()) runCatching { it.getSize() }.getOrNull() else null
+                        val stored = if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
+                            storeAttachmentStream(batch, noteId, place, it.name, it.extension, size, it::getStream)
+                                ?: storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
+                        } else {
+                            storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
+                        }
+                        if (isLocked() || editorStateFlow.value.bufferId != bufferId) break
+                        if (pendingBatch != null) {
+                            noteEditorSession.replacePendingImportToken(bufferId, dest, stored.storedName)
+                        }
+                        remaining.remove(dest)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) { // a file too big for memory is one more failed read
+                        AppDiagnostics.recordError(
+                            tag = "attach",
+                            event = "pick_failed",
+                            details = "ext=${AppDiagnostics.safeExtensionOf(it.name)} size=${runCatching { it.getSize() }.getOrNull()}",
+                            throwable = e,
+                        )
+                        if (pendingBatch != null) {
+                            noteEditorSession.removePendingImportTokens(pendingBatch, setOf(dest))
+                        }
+                        remaining.remove(dest)
+                        isAFileMissing = true
+                    }
+                }
+                if (isAFileMissing) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
+                }
+            } finally {
+                if (pendingBatch != null && remaining.isNotEmpty()) {
+                    noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
+                    remaining.clear()
+                }
+                filesLegendMutableStateFlow.value = ""
+            }
+        }
     }
 
     // Where the files of « Joindre des fichiers » go, its picker's and its gallery's alike: pictures
@@ -940,24 +1014,98 @@ class EditorViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    // Files that come in at once: every one is read before any is kept, so that a folder or a file
-    // that cannot be read leaves the note and the attachments as they were. Then all are written in
-    // one step, which Annuler takes back at once
+    // Files that come in at once: every one is checked before any is kept, so that a folder or a file
+    // that cannot be read leaves the note and the attachments as they were. Placeholders appear
+    // immediately in the note for files from disk and swap in-place as each one finishes storing
     private fun joinTogether(files: List<FileToJoin>, place: FileDropPlace?, pane: NoteePaneFocus?) {
-        val bufferId = editorStateFlow.value.bufferId
-        val noteId = editorStateFlow.value.noteId
-        val draftPlace = editorStateFlow.value.place
-        val batch = noteFiles()?.batch(noteId, draftPlace, editorStateFlow.value.textFieldValue.text, filesLegendMutableStateFlow.value)
+        val state = editorStateFlow.value
+        val bufferId = state.bufferId
+        val noteId = state.noteId
+        val draftPlace = state.place
+        val beforeValue = state.textFieldValue
+        val batch = noteFiles()?.batch(noteId, draftPlace, beforeValue.text, filesLegendMutableStateFlow.value)
+        val usePlaceholders = files.any { it.platformFile != null }
+        val pendingDests: List<String>
+        val pendingBatch: NoteEditorSession.PendingImportBatch?
+        if (usePlaceholders) {
+            pendingDests = files.map { pendingImportDest(nextPendingImportId(), it.name) }
+            val placeholders = files.mapIndexed { index, file ->
+                StoredAttachment(storedName = pendingDests[index], originalName = file.name)
+            }
+            insertBatchAttachments(bufferId, placeholders, place, pane)
+            val afterState = editorStateFlow.value
+            pendingBatch = if (afterState.bufferId == bufferId && hasPendingImports(afterState.textFieldValue.text)) {
+                noteEditorSession.registerPendingImport(
+                    bufferId = bufferId,
+                    before = beforeValue,
+                    afterText = afterState.textFieldValue.text,
+                    dests = pendingDests,
+                )
+            } else {
+                null
+            }
+        } else {
+            pendingDests = emptyList()
+            pendingBatch = null
+        }
+        val remaining = pendingDests.toMutableSet()
+
         viewModelScope.launch {
-            val read = files.map { file ->
+            try {
+                val validated = withContext(Dispatchers.Default) {
+                    files.map { file ->
+                        try {
+                            val pf = file.platformFile
+                            if (pf != null && pf.supportsStreams()) {
+                                val streamSize = file.streamSizeIfEligible()
+                                pf.getStream().close()
+                                Triple(file, null as ByteArray?, streamSize)
+                            } else {
+                                Triple(file, file.read(), null as Long?)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            AppDiagnostics.recordError(
+                                tag = "attach",
+                                event = "drop_or_paste_failed",
+                                details = "stage=read ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                                throwable = e,
+                            )
+                            null
+                        }
+                    }
+                }
+                if (validated.any { it == null }) {
+                    if (pendingBatch != null && remaining.isNotEmpty()) {
+                        noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
+                        remaining.clear()
+                    }
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
+                    return@launch
+                }
+                // The lock may have come while the files were checked: nothing is kept behind it
+                if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
+                // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
+                // its file is then refused, as a drop that failed, and nothing is written
+                val storedList = if (pendingBatch == null) mutableListOf<StoredAttachment>() else null
                 try {
-                    val streamSize = file.streamSizeIfEligible()
-                    if (streamSize != null) {
-                        val pf = checkNotNull(file.platformFile)
-                        pf.getStream().close()
-                        Triple(file, null as ByteArray?, streamSize)
-                    } else {
-                        Triple(file, file.read(), null as Long?)
+                    validated.filterNotNull().forEachIndexed { index, (file, preReadBytes, streamSize) ->
+                        if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
+                        val stored = if (streamSize != null && file.platformFile != null) {
+                            storeAttachmentStream(batch, noteId, draftPlace, file.name, file.extension, streamSize, file.platformFile::getStream)
+                                ?: storeAttachment(batch, noteId, draftPlace, file.name, file.extension, preReadBytes ?: file.read())
+                        } else {
+                            storeAttachment(batch, noteId, draftPlace, file.name, file.extension, preReadBytes ?: file.read())
+                        }
+                        if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
+                        if (pendingBatch != null) {
+                            val dest = pendingDests[index]
+                            noteEditorSession.replacePendingImportToken(bufferId, dest, stored.storedName)
+                            remaining.remove(dest)
+                        } else {
+                            storedList?.add(stored)
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -965,62 +1113,51 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     AppDiagnostics.recordError(
                         tag = "attach",
                         event = "drop_or_paste_failed",
-                        details = "stage=read ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                        details = "stage=store count=${files.size}",
                         throwable = e,
                     )
-                    null
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
+                    return@launch
+                }
+                if (storedList != null && !isLocked() && editorStateFlow.value.bufferId == bufferId) {
+                    insertBatchAttachments(bufferId, storedList, place, pane)
+                }
+            } finally {
+                if (pendingBatch != null && remaining.isNotEmpty()) {
+                    noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
+                    remaining.clear()
                 }
             }
-            if (read.any { it == null }) {
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
-                return@launch
+        }
+    }
+
+    private fun insertBatchAttachments(
+        bufferId: Long,
+        attachments: List<StoredAttachment>,
+        place: FileDropPlace?,
+        pane: NoteePaneFocus?,
+    ) {
+        val at = place?.takeIf { it.bufferId == bufferId }
+        val intoPictures = at?.intoPictures
+        if (pane != null && pane.bufferId == bufferId) {
+            // At the line of the pane's caret, as a block of its own
+            pane.insertAtCaretLine(asBlock = { text, offset -> text.insertAttachmentsAsBlock(attachments, offset) }) {
+                it.insertAttachments(attachments)
             }
-            // The lock may have come while the files were read: nothing is kept behind it
-            if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
-            // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
-            // its file is then refused, as a drop that failed, and nothing is written
-            val attachments = try {
-                read.filterNotNull().map { (file, bytes, streamSize) ->
-                    if (streamSize != null && file.platformFile != null) {
-                        storeAttachmentStream(batch, noteId, draftPlace, file.name, file.extension, streamSize, file.platformFile::getStream)
-                            ?: storeAttachment(batch, noteId, draftPlace, file.name, file.extension, file.read())
-                    } else {
-                        storeAttachment(batch, noteId, draftPlace, file.name, file.extension, checkNotNull(bytes))
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppDiagnostics.recordError(
-                    tag = "attach",
-                    event = "drop_or_paste_failed",
-                    details = "stage=store count=${files.size}",
-                    throwable = e,
-                )
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
-                return@launch
+        } else if (intoPictures != null) {
+            // On a picture or a gallery: its pictures join it, the other files go under its block,
+            // all in one step. Where the note no longer holds it, they go at the cursor
+            val (pictures, others) = attachments.partition { it.isAPicture }
+            format(bufferId) { current ->
+                val (joined, blockEnd) = intoPictures(current.text, pictures.map { it.embed })
+                    ?: return@format current.insertAttachments(attachments)
+                val withPictures = TextAndSelection(joined, TextRange(blockEnd, blockEnd))
+                if (others.isEmpty()) withPictures else withPictures.insertAttachmentsAsBlock(others, blockEnd)
             }
-            if (isLocked()) return@launch
-            val at = place?.takeIf { it.bufferId == bufferId }
-            val intoPictures = at?.intoPictures
-            if (pane != null && pane.bufferId == bufferId) {
-                // At the line of the pane's caret, as a block of its own
-                pane.insertAtCaretLine(asBlock = { text, at -> text.insertAttachmentsAsBlock(attachments, at) }) { it.insertAttachments(attachments) }
-            } else if (intoPictures != null) {
-                // On a picture or a gallery: its pictures join it, the other files go under its block,
-                // all in one step. Where the note no longer holds it, they go at the cursor
-                val (pictures, others) = attachments.partition { it.isAPicture }
-                format(bufferId) { current ->
-                    val (joined, blockEnd) = intoPictures(current.text, pictures.map { it.embed })
-                        ?: return@format current.insertAttachments(attachments)
-                    val withPictures = TextAndSelection(joined, TextRange(blockEnd, blockEnd))
-                    if (others.isEmpty()) withPictures else withPictures.insertAttachmentsAsBlock(others, blockEnd)
-                }
-            } else {
-                format(bufferId) { current ->
-                    if (at != null && current.text == at.text) current.insertAttachmentsAsBlock(attachments, at.offset)
-                    else current.insertAttachments(attachments)
-                }
+        } else {
+            format(bufferId) { current ->
+                if (at != null && current.text == at.text) current.insertAttachmentsAsBlock(attachments, at.offset)
+                else current.insertAttachments(attachments)
             }
         }
     }

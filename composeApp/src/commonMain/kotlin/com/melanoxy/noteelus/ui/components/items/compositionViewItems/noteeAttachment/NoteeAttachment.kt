@@ -248,6 +248,10 @@ fun NoteeAttachment(
                 NoteeMissingAttachment(file, uiState)
             }
 
+            NoteeAttachmentKind.Importing -> uiState.files.forEach { file ->
+                NoteeImportingAttachment(label = file.alt.ifEmpty { file.name })
+            }
+
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->
                 if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
                     val shown = if (index == 0) controls else null

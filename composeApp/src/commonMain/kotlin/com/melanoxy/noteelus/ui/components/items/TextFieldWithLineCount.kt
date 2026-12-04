@@ -113,6 +113,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.editor_fold_file
 import noteelus.composeapp.generated.resources.editor_fold_image
+import noteelus.composeapp.generated.resources.editor_fold_importing
 import noteelus.composeapp.generated.resources.editor_fold_sound
 import noteelus.composeapp.generated.resources.editor_fold_video
 import com.melanoxy.noteelus.utils.getString
@@ -289,6 +290,7 @@ fun TextFieldWithLineCount(
         foldWords = NoteeFoldWords(
             getString(Res.string.editor_fold_image), getString(Res.string.editor_fold_video),
             getString(Res.string.editor_fold_sound), getString(Res.string.editor_fold_file),
+            getString(Res.string.editor_fold_importing),
         )
     }
     // The identifier a click showed again, for this note only: Esc, another note, the editor losing the

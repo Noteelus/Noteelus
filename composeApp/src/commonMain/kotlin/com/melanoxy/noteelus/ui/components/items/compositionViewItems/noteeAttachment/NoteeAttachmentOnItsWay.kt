@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import noteelus.composeapp.generated.resources.composition_attachment_coming
 import noteelus.composeapp.generated.resources.composition_attachment_coming_lan
 import noteelus.composeapp.generated.resources.composition_attachment_failed
 import noteelus.composeapp.generated.resources.composition_attachment_failed_lan
+import noteelus.composeapp.generated.resources.composition_attachment_importing
 import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
 import noteelus.composeapp.generated.resources.composition_attachment_retry
 import org.jetbrains.compose.resources.stringResource
@@ -117,6 +119,41 @@ internal fun NoteeAttachmentOnItsWay(
 
 // The breath's low point, and the icon of a file that waits for Drive
 private const val RestingAlpha = 0.35f
+
+@Composable
+internal fun NoteeImportingAttachment(
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg)
+            .padding(horizontal = MediumPadding + 4.dp, vertical = MediumPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MediumPadding + 4.dp),
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = Notee.colors.accent,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = Notee.colors.text,
+                style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(Res.string.composition_attachment_importing),
+                color = Notee.colors.textMuted,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+            )
+        }
+    }
+}
 
 // A small text button with the icon buttons' look: lit under the pointer, more while pressed
 @Composable

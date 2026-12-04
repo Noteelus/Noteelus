@@ -18,9 +18,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.EditorDropLine
 import com.melanoxy.noteelus.ui.components.items.editorDropLineAt
+import com.melanoxy.noteelus.notee.NoteeFoldWords
+import com.melanoxy.noteelus.notee.format.PENDING_IMPORT_PREFIX
 import com.melanoxy.noteelus.notee.format.StoredAttachment
 import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.hasPendingImports
 import com.melanoxy.noteelus.notee.format.insertAttachmentsAsBlock
+import com.melanoxy.noteelus.notee.format.removePendingImportDests
+import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
+import com.melanoxy.noteelus.notee.noteeFoldsOf
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.atomic.AtomicInteger
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.utils.NativeText
@@ -463,5 +472,169 @@ class FilesDroppedTest {
         // Under the end of the text, as under a short note: at its end
         assertEquals(EditorDropLine(text.length, bottom(last)), editorDropLineAt(layout, text, bottom(last) + 500))
         assertEquals(EditorDropLine(0, 0f), editorDropLineAt(layout, "", 40f))
+    }
+
+    @Test
+    fun droppingMultipleFilesInsertsTempPlaceholdersImmediatelyAndNeverPersistsThem() = runBlocking {
+        val noteId = openNote("Avant\nAprès")
+        val firstWriteStarted = CompletableDeferred<Unit>()
+        val releaseFirstWrite = CompletableDeferred<Unit>()
+        val releaseSecondWrite = CompletableDeferred<Unit>()
+        val writeIndex = AtomicInteger(0)
+        app.fileStorageManager.beforeWrite = {
+            when (writeIndex.incrementAndGet()) {
+                1 -> {
+                    firstWriteStarted.complete(Unit)
+                    releaseFirstWrite.await()
+                }
+                2 -> releaseSecondWrite.await()
+            }
+        }
+
+        drop(fileNamed("photo.png", "pixels"), fileNamed("devis.pdf", "pdf"), at = 5)
+        // Synchronously after dropFiles returns on the UI thread, temp placeholders are already present
+        val immediate = app.editorText
+        assertTrue(hasPendingImports(immediate), "temp placeholders should appear immediately: $immediate")
+        assertTrue("![photo]($PENDING_IMPORT_PREFIX" in immediate)
+        assertTrue("![devis]($PENDING_IMPORT_PREFIX" in immediate)
+
+        // Editor folds pending destinations cleanly to (importing…)
+        val folds = noteeFoldsOf(immediate, { null }, NoteeFoldWords("image", "video", "sound", "file", "importing…"))
+        assertEquals(listOf("(importing…)", "(importing…)"), folds.map { it.shown })
+
+        // Pane renders Importing cards while writes are still blocked
+        app.waitUntil("pane shows importing cards") {
+            app.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+                .count { it.uiState.kind == NoteeAttachmentKind.Importing } == 2
+        }
+
+        // Flushing to DB while pending never persists ~pending-import- tokens
+        firstWriteStarted.await()
+        app.noteRepository.noteEditorSession.flush()
+        assertFalse(hasPendingImports(app.databaseText(noteId).orEmpty()), "DB must never hold pending tokens")
+        assertEquals("Avant\nAprès", app.databaseText(noteId))
+
+        // First file completes while second is still importing
+        releaseFirstWrite.complete(Unit)
+        app.waitUntil("first file is stored") { app.joinedFiles().size == 1 }
+        val storedPhoto = stored("photo.png")
+        app.waitUntil("first placeholder swapped while second stays pending") {
+            "![photo]($storedPhoto)" in app.editorText &&
+                app.editorText.count { it == '~' } == 1
+        }
+        assertFalse(hasPendingImports(app.databaseText(noteId).orEmpty()))
+
+        // Second file completes
+        releaseSecondWrite.complete(Unit)
+        app.waitUntil("both files are stored") { app.joinedFiles().size == 2 }
+        val storedDevis = stored("devis.pdf")
+        app.waitForEditorText("Avant\n\n![photo]($storedPhoto)\n![devis]($storedDevis)\n\nAprès")
+
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("Avant\n\n![photo]($storedPhoto)\n![devis]($storedDevis)\n\nAprès", app.databaseText(noteId))
+
+        // Single undo reverts the whole drop cleanly
+        undo()
+        app.waitForEditorText("Avant\nAprès")
+    }
+
+    @Test
+    fun concurrentTypingDuringDropPreservesTypedTextWhenTokensSwap() = runBlocking {
+        val noteId = openNote("Debut\nFin")
+        val firstStarted = CompletableDeferred<Unit>()
+        val releaseWrites = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            firstStarted.complete(Unit)
+            releaseWrites.await()
+        }
+
+        drop(fileNamed("a.png", "a"), fileNamed("b.pdf", "b"), at = 5)
+        firstStarted.await()
+
+        // User types above and below while files are still importing
+        app.ui {
+            app.noteRepository.noteEditorSession.edit(app.bufferId) { current ->
+                val updated = "Plus " + current.text + "\nSuite"
+                TextFieldValue(updated, TextRange(updated.length))
+            }
+        }
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("Plus Debut\n\nFin\nSuite", app.databaseText(noteId))
+
+        releaseWrites.complete(Unit)
+        app.waitUntil("both files stored") { app.joinedFiles().size == 2 }
+        val n = storedNames()
+        app.waitForEditorText("Plus Debut\n\n![a](${n["a.png"]})\n![b](${n["b.pdf"]})\n\nFin\nSuite")
+    }
+
+    @Test
+    fun unreadableDropLockMidImportAndNoteSwitchMidImportRollBackCleanly() = runBlocking {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        val (folder, notes) = app.folder("Folder", "One" to "Premier", "Two" to "Deuxieme")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("Premier")
+
+        // 1. Folder drop rolls back placeholder immediately
+        val dir = createTempDirectory(files.toPath()).toFile()
+        drop(fileNamed("ok.png", "ok"), dir, at = 7)
+        app.waitUntil("drop failed snackbar shown") { app.noteeManager.snackbars == dropFailed }
+        app.waitForEditorText("Premier")
+        assertFalse(hasPendingImports(app.editorText))
+        assertEquals("Premier", app.databaseText(notes[0].id))
+
+        // 2. Lock mid-import rolls back remaining placeholder
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        val writeStarted = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            writeStarted.complete(Unit)
+            releaseWrite.await()
+        }
+        drop(fileNamed("secret.png", "data"), at = 7)
+        assertTrue(hasPendingImports(app.editorText))
+        writeStarted.await()
+        lock.lock()
+        releaseWrite.complete(Unit)
+        app.waitUntil("placeholder removed after lock") { !hasPendingImports(app.editorText) }
+        assertEquals("Premier", app.editorText)
+        assertEquals("Premier", app.databaseText(notes[0].id))
+
+        // 3. Note switch mid-import keeps both notes clean
+        assertEquals(com.melanoxy.noteelus.data.lock.PasswordCheck.Right, lock.unlock("bon"))
+        val switchWriteStarted = CompletableDeferred<Unit>()
+        val switchRelease = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            switchWriteStarted.complete(Unit)
+            switchRelease.await()
+        }
+        drop(fileNamed("later.png", "later"), at = 7)
+        assertTrue(hasPendingImports(app.editorText))
+        switchWriteStarted.await()
+        app.ui { app.clickNote(folder, notes[1]) }
+        app.waitForEditorText("Deuxieme")
+        switchRelease.complete(Unit)
+        app.settle()
+        assertEquals("Premier", app.databaseText(notes[0].id))
+        assertEquals("Deuxieme", app.databaseText(notes[1].id))
+        assertEquals("Deuxieme", app.editorText)
+    }
+
+    @Test
+    fun pendingImportStripAndPartialRemovalPreserveFormattingAndGalleryAttributes() {
+        val singleBlock = "Un\n\n![photo](${PENDING_IMPORT_PREFIX}1.png)\n\nDeux"
+        assertEquals("Un\n\nDeux", stripPendingImportEmbeds(singleBlock))
+
+        val atStart = "![photo](${PENDING_IMPORT_PREFIX}1.png)\n\nUn"
+        assertEquals("Un", stripPendingImportEmbeds(atStart))
+
+        val atEnd = "Un\n\n![photo](${PENDING_IMPORT_PREFIX}1.png)"
+        assertEquals("Un", stripPendingImportEmbeds(atEnd))
+
+        val multiFilePartial = "Un\n\n![a](uuid-a.png)\n![b](${PENDING_IMPORT_PREFIX}2.pdf)\n\nDeux"
+        assertEquals("Un\n\n![a](uuid-a.png)\n\nDeux", removePendingImportDests(multiFilePartial, setOf("${PENDING_IMPORT_PREFIX}2.pdf")))
+
+        val galleryWithAttrs = "Avant\n\n![n](${PENDING_IMPORT_PREFIX}1.png){w=50%} ![m](${PENDING_IMPORT_PREFIX}2.jpg) ![a](a.png)\n\nAprès"
+        assertEquals("Avant\n\n![a](a.png){w=50%}\n\nAprès", stripPendingImportEmbeds(galleryWithAttrs))
     }
 }

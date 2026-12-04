@@ -531,7 +531,7 @@ class CompositionViewModel(
         openNoteId: Long?,
         isLanNote: Boolean,
     ): CompositionItem =
-        if (item !is CompositionItem.Attachment) item
+        if (item !is CompositionItem.Attachment || item.uiState.kind == NoteeAttachmentKind.Importing) item
         else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph, calls), calls, openNoteId, isLanNote)
 
     private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, calls: PaneCalls): NoteeGalleryPlace? {
@@ -1047,7 +1047,8 @@ class CompositionViewModel(
                                                 it.isTemporary || (
                                                     it.path.isNotEmpty() &&
                                                         item.uiState.kind != NoteeAttachmentKind.OnlineOnly &&
-                                                        item.uiState.kind != NoteeAttachmentKind.Missing
+                                                        item.uiState.kind != NoteeAttachmentKind.Missing &&
+                                                        item.uiState.kind != NoteeAttachmentKind.Importing
                                                     )
                                                 )
                                         }?.let { file ->
