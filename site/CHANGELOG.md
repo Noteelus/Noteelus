@@ -2,6 +2,22 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.107] - 2026-12-04
+
+Buffered mobile video playback with Media3 ExoPlayer, synced custom video preview frames across devices, mobile double-tap Large View & long-press menus, direct mobile Back exit, and upload-only exit Google Drive sync.
+
+### New & Improved
+- **Buffered Android video playback (Media3 ExoPlayer)**: Replaced Android's `MediaPlayer` with Media3 ExoPlayer adaptive buffering (`DefaultLoadControl`) combined with multi-cursor interleaved MP4 read-ahead and lock-free AES-GCM pre-decryption so local, encrypted, and Drive online-only videos stream smoothly without stuttering.
+- **Mobile media gestures (double-tap to open Large View, long-press for menu)**: On touch devices, double-tapping any picture, mosaic tile, GIF, or local/online-only video opens Large View immediately, while long-pressing is dedicated to the context submenu (including **Cadrer** on mosaic tiles; long-press + drag still reorders pictures). Desktop mouse gestures remain unchanged.
+- **Cross-device custom video preview sync**: Video preview frames chosen via **Choisir l'aperçu** embed an encrypted JPEG timestamp marker and sync cleanly across Desktop and Mobile (including encrypted containers and Drive online-only videos) without redundant re-streaming or stale cache thumbnails.
+- **Direct mobile Back exit**: Pressing or swiping Back from the root note view on mobile now exits Noteelus directly instead of stepping back through note history.
+- **Cleaner desktop note footer**: Zero counts are hidden in the desktop note footer bar.
+
+### Fixed
+- **Upload-only exit Google Drive sync**: Closing Noteelus now preempts background downloads, waits only for pending uploads, reports an accurate upload-only counter, and defers large locked encrypted files so playing a video never triggers a multi-minute download stall on exit.
+- **Zero Large View video resets**: Preserved Large View video identity across sibling attachment/sync updates, paused desktop video playback without resetting position when switching window focus, and eliminated seek/loop resets on macOS AVFoundation.
+- **Online-only video touch controls**: Added the missing **Agrandir** touch button on Drive online-only video cards and fixed multi-file online-only menu detection.
+
 ## [1.0.104] - 2026-12-03
 
 Proactive background Google Drive sync, cancellable exit Drive sync dialog, and inline attachment renaming on double-click.
