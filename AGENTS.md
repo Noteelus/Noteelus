@@ -30,3 +30,8 @@
   - Before reusing an icon from `ActionbarIconPack` / `ToolbarIconPack` / `NoteeIconPack`, grep the codebase to verify it is not already assigned to another feature.
   - For new visual designs or custom icons, render a Light/Dark preview image first for user validation before packaging a release.
   - Whenever visible app UI changes, check whether website visuals (`site/assets/` via `ShowcaseCaptureTest.kt` + `./tools/site/build_media.sh`, and `site/CHANGELOG.md`) should be updated too.
+
+## 4. Fast, Targeted Verification
+- **Run only what the change touches:** While iterating, run only the specific `--tests "Class.method"` or 1–2 directly affected test classes — avoid broad multi-suite runs unless editing shared core infrastructure (Room migrations, `ContainerVault`, `DriveSyncService`, parser) or explicitly asked.
+- **Never re-run already-green untouched suites:** After fixing a failing test, re-run only the failing test(s) or directly modified class(es), not suites that already passed in an earlier step and whose code was not changed.
+- **Skip invariant tests when untouched:** Run `StringResourcesTest` only when `strings.xml` files changed, and `ContentDescriptionsTest` only when UI `contentDescription` usages in `commonMain` changed.

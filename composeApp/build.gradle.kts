@@ -179,9 +179,11 @@ kotlin {
 
 // Each test class in a JVM of its own: what a class leaves behind, like the uncaught coroutine
 // exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one.
-// Cap at 4 parallel JVMs so Skia/Swing UI tests stay responsive while running ~3-4x faster
+// Cap at 6 parallel JVMs (half of CPU cores, overridable via -PtestForks=N) so Skia/Swing UI tests
+// stay responsive while multi-class runs finish noticeably faster.
 tasks.named<Test>("desktopTest") {
-    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 3).coerceIn(1, 4)
+    maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()?.coerceAtLeast(1)
+        ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 6)
     forkEvery = 1
     // A test that builds the app's real graph must never reach the owner's Drive with the sign-in
     // kept in his keychain (di/AppModules.desktop.kt)
