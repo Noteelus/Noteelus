@@ -444,20 +444,25 @@ class PictureLargeViewTest {
     }
 
     @Test
-    fun onAPhoneADoubleTapFramesATileAndALongPressOpensTheLargeViewWithNoMenu() = runBlocking {
+    fun onAPhoneADoubleTapOpensLargeAndALongPressOpensThePictureMenu() = runBlocking {
         val screen = scene(width = 400, isTouch = true)
         openNote("![a](q.png) ![b](r.png)")
         screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
         screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
-        app.waitUntil("a double tap frames the tile") { screen.renderFrame(); screen.boundsOf(described(FRAMED)) != null }
+        screen.waitLarge("a finger's double tap opens the large view")
+        assertNull(screen.boundsOf(described(FRAMED)), "a finger's double tap opens large, not framing")
+        assertNull(screen.boundsOf(text(ROTATE)), "no picture menu on double tap")
+        assertEquals(1, screen.popupCount, "only the large view popup on double tap")
+        screen.back()
+        screen.waitClosed()
         screen.pastTheDoubleClick()
-        assertFalse(screen.isLarge(), "a double tap never opens the large view")
-        screen.pressKey(Key.Escape)
-        screen.renderFrame()
+        // Finger long press opens the picture's submenu (including framing/rotation), never the large view
         screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)), isLongPress = true)
-        screen.waitLarge("a finger's long press opens the large view")
-        assertNull(screen.boundsOf(text(ROTATE)), "no picture menu after a long press")
-        assertEquals(1, screen.popupCount, "only the large view popup, no menu open after a long press")
+        app.waitUntil("a finger's long press opens the picture menu") { screen.renderFrame(); screen.boundsOf(text(ROTATE)) != null }
+        assertFalse(screen.isLarge(), "a finger's long press never opens the large view")
+        assertEquals(1, screen.popupCount, "only the picture submenu popup on long press")
+        screen.back()
+        app.waitUntil("Back closes submenu") { screen.renderFrame(); screen.popupCount == 0 }
     }
 
     // A mouse's pane: a long press opens it, and the button is never there, hovered or not
@@ -494,8 +499,16 @@ class PictureLargeViewTest {
         app.waitUntil("the button goes after a moment") { screen.clockMillis += 500; screen.renderFrame(); screen.boundsOf(described(OPEN)) == null }
         val target = assertNotNull(screen.boxOf(RED)).center
         screen.touch(listOf(target, target), isLongPress = true)
-        screen.waitLarge("a finger's long press opens a read-only picture too")
-        assertEquals(1, screen.popupCount, "only the large view popup, no block menu on a read-only picture's long press")
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a finger's long press does not open a read-only picture large")
+        if (screen.popupCount > 0) {
+            screen.back()
+            app.waitUntil("submenu closes before double tap") { screen.renderFrame(); screen.popupCount == 0 }
+        }
+        screen.touch(listOf(target, target))
+        screen.touch(listOf(target, target))
+        screen.waitLarge("a finger's double tap opens a read-only picture too")
+        assertEquals(1, screen.popupCount, "only the large view popup on a read-only picture's double tap")
         screen.back()
         screen.waitClosed()
         assertEquals(0, screen.popupCount, "no menu lingering after closing large view")
@@ -631,23 +644,35 @@ class PictureLargeViewTest {
         screen.waitShown("video overlay controls", OPTIONS, OPEN, GRIP)
         app.waitUntil("size pill shows") { screen.renderFrame(); screen.boundsOf(text(MEDIUM)) != null }
 
-        // Second quick tap hides all overlay controls
+        // Separate single tap (past double-tap window) hides all overlay controls
+        screen.pastTheDoubleClick()
         screen.touch(listOf(pictureSpot, pictureSpot))
         screen.waitHidden("video overlay controls", OPTIONS, OPEN, GRIP)
         assertNull(screen.boundsOf(text(MEDIUM)), "size pill hidden after second tap")
 
-        // Third quick tap shows them again
+        // Third separate single tap shows them again
+        screen.pastTheDoubleClick()
         screen.touch(listOf(pictureSpot, pictureSpot))
         screen.waitShown("video overlay controls", OPTIONS, OPEN, GRIP)
 
-        // Tapping outside hides them, then a tap on the video shows them and the next hides them
+        // Tapping outside hides them, then separate taps toggle them off and on
         val after = screen.texts.first { it.first == "Après" }.second
         screen.tapOn(after)
         screen.waitHidden("video overlay controls after tap outside", OPTIONS, OPEN, GRIP)
+        screen.pastTheDoubleClick()
         screen.touch(listOf(pictureSpot, pictureSpot))
         screen.waitShown("video overlay controls after tap outside", OPTIONS, OPEN, GRIP)
+        screen.pastTheDoubleClick()
         screen.touch(listOf(pictureSpot, pictureSpot))
         screen.waitHidden("video overlay controls after toggle", OPTIONS, OPEN, GRIP)
+
+        // Rapid double-tap on the video opens it large
+        screen.pastTheDoubleClick()
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitLarge("double tap on video opens large view")
+        screen.back()
+        screen.waitClosed()
     }
 
     @Test
@@ -673,7 +698,8 @@ class PictureLargeViewTest {
         screen.waitShown("video overlay controls while playing", OPTIONS, OPEN, GRIP)
         assertTrue(app.videoPlayer.loaded.any { it.isPlaying }, "video keeps playing when showing controls")
 
-        // Second quick tap hides overlays without stopping playback
+        // Separate single tap hides overlays without stopping playback
+        screen.pastTheDoubleClick()
         screen.touch(listOf(pictureSpot, pictureSpot))
         screen.waitHidden("video overlay controls while playing", OPTIONS, OPEN, GRIP)
         assertNull(screen.boundsOf(text(MEDIUM)), "size pill hidden while playing")
@@ -693,10 +719,17 @@ class PictureLargeViewTest {
         screen.touch(listOf(pictureSpot, pictureSpot))
         screen.waitShown("read-only open button", OPEN)
 
-        // Second quick tap hides Agrandir right away without waiting 3s
+        // Separate single tap hides Agrandir right away without waiting 3s
+        screen.pastTheDoubleClick()
         screen.touch(listOf(pictureSpot, pictureSpot))
         repeat(5) { screen.clockMillis += 100; screen.renderFrame() }
         assertNull(screen.boundsOf(described(OPEN)), "open button hides immediately on second quick tap")
+
+        // Rapid double-tap opens the read-only video large
+        screen.pastTheDoubleClick()
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.touch(listOf(pictureSpot, pictureSpot))
+        screen.waitLarge("double tap opens read-only video large")
     }
 
     // ---- THE LOCK OF A CONTAINER ----
@@ -864,22 +897,28 @@ class PictureLargeViewTest {
             val phone = scene(width = 400, isTouch = true)
             openNote(note)
             val finger = assertNotNull(phone.boxOf(RED)).center
+            // On a phone, long press opens the picture's submenu (not large view)
             phone.touchDown(finger, isLongPress = true)
-            assertFalse(phone.isLarge(), "finger held 800 ms must not open large before lift: $note")
+            assertFalse(phone.isLarge(), "finger held 800 ms must not open large: $note")
             assertEquals(0, phone.popupCount, "no menu while finger held on $note: ${phone.popupTexts}")
             phone.touchUp(finger)
-            phone.waitLarge("finger lift opens large: $note")
-            assertEquals(1, phone.popupCount, "only the large view popup, no menu after finger long press on $note: ${phone.popupTexts}")
+            app.waitUntil("finger lift opens submenu: $note") { phone.renderFrame(); phone.popupCount == 1 }
+            assertFalse(phone.isLarge(), "finger long press opens submenu, never large view: $note")
+            phone.back()
+            app.waitUntil("Back closes submenu: $note") { phone.renderFrame(); phone.popupCount == 0 }
+            phone.pastTheDoubleClick()
+            // Double tap opens large view with no menu, including inside :::details
+            phone.touch(listOf(finger, finger))
+            phone.touch(listOf(finger, finger))
+            phone.waitLarge("finger double tap opens large: $note")
+            assertEquals(1, phone.popupCount, "only the large view popup, no menu after finger double tap on $note: ${phone.popupTexts}")
             phone.back()
             phone.waitClosed()
             assertEquals(0, phone.popupCount, "no menu behind large view on finger $note")
-            phone.renderFrame()
-            assertNull(phone.boundsOf(described(OPTIONS)), "long press leaves no picture controls open: $note")
-            assertNull(phone.boundsOf(described(MOVE)), "long press leaves no block drag handle open: $note")
             phone.close()
             scene = null
         }
-        // Video on mouse & phone
+        // Video on mouse (long press) & phone (double tap opens large, long press opens submenu)
         for (isTouch in listOf(false, true)) {
             val s = scene(width = if (isTouch) 400 else 800, isTouch = isTouch)
             openNote("![film](v.mp4)")
@@ -887,16 +926,22 @@ class PictureLargeViewTest {
             if (isTouch) {
                 s.touchDown(target, isLongPress = true)
                 assertFalse(s.isLarge(), "video finger held opens nothing before lift")
-                assertEquals(0, s.popupCount, "video finger held opens no menu: ${s.popupTexts}")
                 s.touchUp(target)
+                app.waitUntil("video finger long press opens submenu") { s.renderFrame(); s.popupCount == 1 }
+                assertFalse(s.isLarge(), "video finger long press opens submenu, not large")
+                s.back()
+                app.waitUntil("video submenu closes") { s.renderFrame(); s.popupCount == 0 }
+                s.pastTheDoubleClick()
+                s.touch(listOf(target, target))
+                s.touch(listOf(target, target))
             } else {
                 s.press(target)
                 s.waitLarge("a mouse's hold on a video's picture opens large at its end, the button still down")
                 s.release(target)
                 s.pastTheDoubleClick()
             }
-            s.waitLarge("video long press opens large (isTouch=$isTouch)")
-            assertEquals(1, s.popupCount, "only the large view popup, no menu on video after long press (isTouch=$isTouch): ${s.popupTexts}")
+            s.waitLarge("video opens large (isTouch=$isTouch)")
+            assertEquals(1, s.popupCount, "only the large view popup, no menu on video (isTouch=$isTouch): ${s.popupTexts}")
             if (isTouch) s.back() else s.pressKey(Key.Escape)
             s.waitClosed()
             assertEquals(0, s.popupCount, "no menu behind large view on video (isTouch=$isTouch)")

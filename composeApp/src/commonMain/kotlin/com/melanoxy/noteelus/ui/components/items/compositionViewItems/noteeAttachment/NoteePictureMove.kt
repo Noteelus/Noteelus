@@ -73,14 +73,23 @@ internal fun Modifier.noteePictureMove(controls: NoteePictureControls?): Modifie
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val isTouch = down.type == PointerType.Touch
                 if (controls.cropping != null || controls.framing != null || !isTouch && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-                // A primary press in a picture never opens an item or section menu on long press
-                controls.menus?.suppressedDown = down.uptimeMillis
+                if (isTouch) {
+                    // Hold the picture's long-press submenu until the finger lifts without moving:
+                    // dragging moves/reorders the picture, while lifting opens the picture's submenu.
+                    controls.menus?.heldDown = down.uptimeMillis
+                } else {
+                    // A primary mouse press in a picture never opens an item or section menu on long press
+                    controls.menus?.suppressedDown = down.uptimeMillis
+                }
                 // A finger first stays down for a long press: one that moves before scrolls, one
                 // that moves after it reorders or moves the block, and one that lifts without moving
-                // opens the large view via NoteePictureTile
+                // opens the picture's submenu cleanly
                 val moved = if (isTouch) {
                     if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
-                    awaitMoveBeyondTheSlop(down) ?: return@awaitEachGesture
+                    awaitMoveBeyondTheSlop(down) ?: run {
+                        controls.menus?.release(down.uptimeMillis)
+                        return@awaitEachGesture
+                    }
                 } else {
                     awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
                 }

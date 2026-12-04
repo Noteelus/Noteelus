@@ -440,12 +440,14 @@ internal fun NoteePictureTile(
     val isVideo = controls?.uiState?.isVideoCard == true
     if (controls == null) {
         // Nothing selects here (a note that cannot change, or an export): on a finger's pane a tap
-        // shows the « Agrandir » button for a moment, as it shows a gif's, and a long press opens
+        // shows the « Agrandir » button for a moment and a double-tap opens it large; with a mouse
+        // a long press opens it large
         val tap = if (onOpen != null && noteePaneIsTouch()) rememberNoteeTapShown() else null
         val longPress = Modifier.noteeLongPress(
             key = tap ?: (onOpen != null),
             onLongPress = onOpen?.let { open -> { _ -> open() } },
             onTap = tap?.let { shown -> { _ -> shown.taps++ } },
+            onTouchDoubleTap = onOpen?.let { open -> { _ -> open() } },
         )
         Box(modifier.then(longPress).noteeOpensLargeForAccessibility(onOpen)) {
             content()
@@ -454,7 +456,8 @@ internal fun NoteePictureTile(
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    // In a mosaic a double click frames the picture in its tile at once; a single click opens nothing
+    // In a mosaic a mouse double click frames the picture in its tile at once; on touch, double tap
+    // opens the large view and « Cadrer » lives in the ··· / long-press submenu
     val isMosaic = controls.uiState?.kind == NoteeAttachmentKind.Gallery && (controls.uiState?.files?.size ?: 0) > 1
     val focus = rememberFramingFocus(controls, index)
     val label = framingLabel()
@@ -463,10 +466,11 @@ internal fun NoteePictureTile(
         controls.framing == index -> Modifier.noteeFraming(controls, index, file, focus, label)
         else -> Modifier.noteeDoubleClickFrames(controls, index).noteeFramingDims(controls, index)
     }
-    // A long press opens the large view on release when not framing, cropping or moving
+    // Mouse long press or touch double tap opens the large view when not framing, cropping, moving or menu open
     val longPress = if (onOpen == null || isVideo) Modifier else Modifier.noteeLongPress(
         key = Pair(controls, index),
         onLongPress = { _ -> if (!controls.isBusy) onOpen() },
+        onTouchDoubleTap = { _ -> if (!controls.isBusy) onOpen() },
         shows = { !controls.isBusy },
     )
     PaneMenuArea(
@@ -474,6 +478,7 @@ internal fun NoteePictureTile(
         entries = entries,
         modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(longPress).noteeOpensLargeForAccessibility(onOpen?.takeIf { !isVideo }),
         opensOnLongPress = false,
+        opensOnTouchLongPress = !controls.isBusy,
     ) {
         Box {
             content()

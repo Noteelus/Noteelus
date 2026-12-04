@@ -114,13 +114,20 @@ class InMemoryFileStorageManager : FileStorageManager {
         return files.containsKey(posterPathOf(storedName))
     }
 
-    override suspend fun savePosterFile(storedName: String, data: ByteArray): String {
+    override suspend fun posterMillisOf(storedName: String): Long? {
         requirePlainFileName(storedName)
+        val bytes = files[posterPathOf(storedName)] ?: return null
+        return readPosterMillisMarker(bytes)
+    }
+
+    override suspend fun savePosterFile(storedName: String, data: ByteArray, posterMillis: Long?): String {
+        requirePlainFileName(storedName)
+        val payload = if (posterMillis != null) withPosterMillisMarker(data, posterMillis) else data
         val path = posterPathOf(storedName)
-        files[path] = data
+        files[path] = payload
         if (folder != "/memory") {
             java.io.File(getPosterStoragePath()).mkdirs()
-            java.io.File(path).writeBytes(data)
+            java.io.File(path).writeBytes(payload)
         }
         return path
     }

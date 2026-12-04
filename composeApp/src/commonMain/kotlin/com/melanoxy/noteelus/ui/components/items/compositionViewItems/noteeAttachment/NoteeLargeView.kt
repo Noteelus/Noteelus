@@ -478,15 +478,20 @@ private fun NoteeLargeStage(
     var onlinePosterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
     var onlinePosterRatio by remember(file.name) { mutableStateOf<Float?>(null) }
     val posterVersion by entry.uiState.posterVersion.collectAsStateWithLifecycle()
+    val externalPosterVersion by entry.uiState.externalPosterVersion.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val isOnlineVideo = isVideo && entry.uiState.kind == NoteeAttachmentKind.OnlineOnly
     if (isOnlineVideo) {
         val width = with(density) { 1200.dp.roundToPx() }
-        LaunchedEffect(file.name, file.posterPath, file.look.posterMillis, posterVersion, file.sizeBytes) {
+        LaunchedEffect(file.name, file.posterPath, file.look.posterMillis, posterVersion, externalPosterVersion, file.sizeBytes) {
             if (onlinePosterPath == null || posterVersion > 0) {
                 entry.uiState.onlinePosterPathOf?.invoke(file)?.let { onlinePosterPath = it }
             }
-            if (file.look.posterMillis != null) {
+            val checker = entry.uiState.isPosterUpToDate
+            val upToDate = onlinePosterPath != null && checker?.invoke(file) == true
+            if (upToDate) {
+                poster = null
+            } else if (file.look.posterMillis != null || (checker != null && onlinePosterPath != null)) {
                 poster = entry.uiState.posterOf(file, width)
             } else {
                 poster = null

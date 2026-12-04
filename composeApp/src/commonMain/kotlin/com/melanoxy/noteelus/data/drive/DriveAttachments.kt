@@ -511,6 +511,11 @@ internal class DriveAttachments(
                 for ((uuid, driveId) in downloadedPosters) {
                     files.rememberSyncedPosterDriveId(row.uuid, uuid, driveId)
                 }
+                if (downloadedPosters.isNotEmpty()) {
+                    // Drop any cached poster timestamp so the newly downloaded sealed poster's
+                    // encrypted JPEG marker is read fresh when the container is unlocked.
+                    files.forgetPosterMillis(row.uuid, downloadedPosters.map { it.first })
+                }
             }
             for (uuid in newPosterUploads) {
                 try {
@@ -1215,6 +1220,7 @@ internal class DriveAttachments(
             }.getOrDefault(false)
             if (downloaded) {
                 files.rememberSyncedPosterDriveId(containerUuid, fileUuid, remotePoster.id)
+                files.forgetPosterMillis(containerUuid, listOf(fileUuid))
                 knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
                     cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
                 }

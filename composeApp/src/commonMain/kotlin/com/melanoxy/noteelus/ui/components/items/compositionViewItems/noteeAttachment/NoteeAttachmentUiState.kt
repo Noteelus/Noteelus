@@ -38,6 +38,12 @@ data class NoteeAttachmentUiState(
     val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
     // Cache-busting version bumped whenever a video's persisted poster changes
     val posterVersion: StateFlow<Int> = noPosterVersion,
+    // Bumped specifically when external Drive/LAN sync replaces local poster files on disk
+    val externalPosterVersion: StateFlow<Int> = noPosterVersion,
+    // Checks whether the cached disk poster already matches the embed's target posterMillis
+    val isPosterUpToDate: (suspend (NoteeAttachedFile) -> Boolean)? = null,
+    // Fast RAM cache lookup for a poster already decoded/committed in this session
+    val cachedPosterOf: (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
     // Decodes a video frame at atMillis for scrubbing in the preview frame picker
     val posterAt: suspend (NoteeAttachedFile, Int, Long) -> VideoPoster? = { _, _, _ -> null },
     // Extracts evenly spaced thumbnails for the preview frame picker filmstrip

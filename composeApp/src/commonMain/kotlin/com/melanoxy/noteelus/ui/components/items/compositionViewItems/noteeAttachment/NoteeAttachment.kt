@@ -509,6 +509,7 @@ private fun NoteeOnlineOnlyVideoCard(
     val playback by uiState.playback.collectAsStateWithLifecycle()
     val audio by uiState.audio.collectAsStateWithLifecycle()
     val posterVersion by uiState.posterVersion.collectAsStateWithLifecycle()
+    val externalPosterVersion by uiState.externalPosterVersion.collectAsStateWithLifecycle()
     val transfer = tempTransfers[file.name]
     val own = playback?.takeIf { it.matches(file) }
     val loadedVideo = own?.video
@@ -521,16 +522,25 @@ private fun NoteeOnlineOnlyVideoCard(
     val colors = Notee.colors
     var posterPath by remember(file.name, file.posterPath) { mutableStateOf(file.posterPath) }
     val targetPosterMillis = file.look.posterMillis
-    var decodedPoster by remember(file.playbackKey, targetPosterMillis) { mutableStateOf<VideoPoster?>(null) }
+    var decodedPoster by remember(file.playbackKey, targetPosterMillis, externalPosterVersion) { mutableStateOf<VideoPoster?>(null) }
     var ratio by remember(file.name) { mutableFloatStateOf(16f / 9f) }
     var seenCustomPoster by remember(file.playbackKey) { mutableStateOf(targetPosterMillis != null) }
     if (targetPosterMillis != null) seenCustomPoster = true
-    LaunchedEffect(file.name, file.posterPath, targetPosterMillis, posterVersion, file.sizeBytes, loadedVideo == null) {
+    LaunchedEffect(file.name, file.posterPath, targetPosterMillis, posterVersion, externalPosterVersion, file.sizeBytes, loadedVideo == null) {
         if (loadedVideo == null) {
             if (posterPath == null || posterVersion > 0) {
                 uiState.onlinePosterPathOf?.invoke(file)?.let { posterPath = it }
             }
-            if (posterVersion > 0 || targetPosterMillis != null || seenCustomPoster) {
+            val checker = uiState.isPosterUpToDate
+            val upToDate = posterPath != null && checker?.invoke(file) == true
+            if (upToDate) {
+                uiState.cachedPosterOf(file, 640)?.let { decodedPoster = it }
+            } else if (
+                targetPosterMillis != null ||
+                    seenCustomPoster ||
+                    (checker != null && posterPath != null) ||
+                    (checker == null && posterVersion > 0)
+            ) {
                 uiState.posterOf(file, 640)?.let { decodedPoster = it }
             }
         }
@@ -572,6 +582,7 @@ private fun NoteeOnlineOnlyVideoCard(
                     onLongPress = onOpenLarge?.let { open -> { _ -> open() } },
                     onTap = if (onTouchTap == null && !isBusy) { _ -> playAction() } else null,
                     onTouchTap = onTouchTap?.let { tap -> { _ -> tap() } },
+                    onTouchDoubleTap = onOpenLarge?.let { open -> { _ -> open() } },
                     shows = showsHoldCue,
                     cueStyle = { if (!isPlaying) NoteeHoldCueStyle.AroundCenterPlay else NoteeHoldCueStyle.ExpandBadge },
                 )

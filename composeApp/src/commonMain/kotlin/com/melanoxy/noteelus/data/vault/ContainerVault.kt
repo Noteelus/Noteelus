@@ -2581,6 +2581,7 @@ class ContainerVault(
         storedName: String,
         jpegBytes: ByteArray,
         markDirty: Boolean = false,
+        posterMillis: Long? = null,
     ): String? {
         val files = files ?: return null
         val cipher = cipher ?: return null
@@ -2588,14 +2589,45 @@ class ContainerVault(
         val key = keyOf(containerUuid) ?: return null
         return withContext(Dispatchers.Default) {
             runCatching {
-                val sealed = cipher.seal(key, PieceKind.FilePoster, uuid, jpegBytes)
+                val payload = if (posterMillis != null) {
+                    com.melanoxy.noteelus.data.services.withPosterMillisMarker(jpegBytes, posterMillis)
+                } else {
+                    jpegBytes
+                }
+                val sealed = cipher.seal(key, PieceKind.FilePoster, uuid, payload)
                 files.writeWhole(files.sealedPosterOf(containerUuid, uuid)) { sink ->
                     sink.write(sealed, 0, sealed.size)
+                }
+                if (posterMillis != null) {
+                    files.rememberPosterMillis(containerUuid, uuid, posterMillis.coerceAtLeast(0L))
+                } else {
+                    files.forgetPosterMillis(containerUuid, listOf(uuid))
                 }
                 if (markDirty) {
                     files.markPosterDirty(containerUuid, uuid)
                 }
                 files.shownPosterPath(containerUuid, storedName)
+            }.getOrNull()
+        }
+    }
+
+    suspend fun sealedPosterMillisOf(containerUuid: String, storedName: String): Long? {
+        val files = files ?: return null
+        val cipher = cipher ?: return null
+        val uuid = uuidPartOf(storedName) ?: return null
+        val posterPath = files.sealedPosterOf(containerUuid, uuid)
+        if (!files.exists(posterPath)) return null
+        val cached = files.posterMillisMapOf(containerUuid)[uuid]
+        if (cached != null) return cached.takeIf { it >= 0L }
+        val key = keyOf(containerUuid) ?: return null
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val sealedBytes = files.readBytes(posterPath)
+                val opened = (cipher.open(key, PieceKind.FilePoster, uuid, sealedBytes) as? PieceOpening.Opened)?.bytes
+                    ?: return@runCatching null
+                val marker = com.melanoxy.noteelus.data.services.readPosterMillisMarker(opened)
+                files.rememberPosterMillis(containerUuid, uuid, marker ?: -1L)
+                marker
             }.getOrNull()
         }
     }
@@ -2941,7 +2973,13 @@ class ContainerVault(
             files.markGone(container.uuid, gone)
             for (uuid in gone) runCatching { files.delete(files.sealedFileOf(container.uuid, uuid)) }
         }
-        for (uuid in postersHere - named) runCatching { files.delete(files.sealedPosterOf(container.uuid, uuid)) }
+        val gonePosters = postersHere - named
+        if (gonePosters.isNotEmpty()) {
+            for (uuid in gonePosters) runCatching { files.delete(files.sealedPosterOf(container.uuid, uuid)) }
+            files.forgetSyncedPosterDriveIds(container.uuid, gonePosters)
+            files.forgetDirtyPosters(container.uuid, gonePosters)
+            files.forgetPosterMillis(container.uuid, gonePosters)
+        }
     }
 
     // Every uuid the texts of an encrypted container hold: its notes (the Corbeille's and those

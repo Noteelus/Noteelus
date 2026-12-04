@@ -346,6 +346,41 @@ class SealedFiles(
     // choosing a new preview frame ("Choisir l'aperçu") replaces the old cached poster on sync.
     private fun postersSyncMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_SYNC_MARK
     private fun postersDirtyMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_DIRTY_MARK
+    private fun postersMillisMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_MILLIS_MARK
+
+    fun posterMillisMapOf(containerUuid: String): Map<String, Long> {
+        val mark = postersMillisMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptyMap()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && '\t' in it }
+            .mapNotNull { line ->
+                val uuid = line.substringBefore('\t')
+                val ms = line.substringAfter('\t').toLongOrNull() ?: return@mapNotNull null
+                uuid to ms
+            }
+            .toMap()
+    }
+
+    private fun writePosterMillisMap(containerUuid: String, map: Map<String, Long>) {
+        if (map.isEmpty()) fileSystem.delete(postersMillisMark(containerUuid), mustExist = false)
+        else writeWhole(postersMillisMark(containerUuid)) { sink ->
+            map.entries.joinToString("\n") { (u, ms) -> "$u\t$ms" }.encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun rememberPosterMillis(containerUuid: String, uuid: String, atMillis: Long) {
+        val current = posterMillisMapOf(containerUuid)
+        if (current[uuid] == atMillis) return
+        writePosterMillisMap(containerUuid, current + (uuid to atMillis))
+    }
+
+    fun forgetPosterMillis(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        val current = posterMillisMapOf(containerUuid)
+        val next = current - uuids.toSet()
+        if (next.size != current.size) writePosterMillisMap(containerUuid, next)
+    }
 
     fun syncedPosterDriveIdsOf(containerUuid: String): Map<String, String> {
         val mark = postersSyncMark(containerUuid)
@@ -558,4 +593,5 @@ private const val FILES_RESEALED_MARK = "files.resealed"
 private const val FILES_ONLINE_ONLY_MARK = "files.online"
 private const val FILES_POSTERS_SYNC_MARK = "posters.sync"
 private const val FILES_POSTERS_DIRTY_MARK = "posters.dirty"
+private const val FILES_POSTERS_MILLIS_MARK = "posters.ms"
 private const val SEALED_POSTER_SHOWN_SUFFIX = ".poster.jpg"

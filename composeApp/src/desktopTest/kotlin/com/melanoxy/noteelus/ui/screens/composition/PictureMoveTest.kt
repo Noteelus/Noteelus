@@ -192,15 +192,23 @@ class PictureMoveTest {
         undo(note)
     }
 
-    // A long press that does not move opens the large view when the finger lifts, and no menu
+    // A finger long press that does not move opens the picture's submenu (not the large view),
+    // while a finger double-tap opens the large view with no menu
     @Test
-    fun aStillLongPressOfAFingerOpensTheLargeViewWithNoMenu() = runBlocking {
+    fun aStillLongPressOfAFingerOpensThePictureMenuAndDoubleTapOpensLarge() = runBlocking {
         openNote(note)
         val at = picture()
         scene.touch(listOf(at, at), isLongPress = true)
-        app.waitUntil("the large view is open") { scene.renderFrame(); scene.boundsOf(described(LARGE)) != null }
-        assertNull(scene.boundsOf(text(CROP)), "no picture menu on a long press")
-        assertEquals(1, scene.popupCount, "only the large view popup, no menu open after a long press")
+        app.waitUntil("the picture menu opens on finger long press") { scene.renderFrame(); scene.boundsOf(text(CROP)) != null }
+        assertNull(scene.boundsOf(described(LARGE)), "finger long press opens submenu, not large view")
+        scene.back()
+        app.waitUntil("the picture menu closes") { scene.renderFrame(); scene.popupCount == 0 }
+
+        scene.touch(listOf(at, at))
+        scene.touch(listOf(at, at))
+        app.waitUntil("the large view opens on double tap") { scene.renderFrame(); scene.boundsOf(described(LARGE)) != null }
+        assertNull(scene.boundsOf(text(CROP)), "no picture menu on a double tap")
+        assertEquals(1, scene.popupCount, "only the large view popup, no menu open after a double tap")
         scene.back()
         app.waitUntil("the large view closes") { scene.renderFrame(); scene.boundsOf(described(LARGE)) == null }
         assertEquals(0, scene.popupCount, "no menu open after closing the large view")
