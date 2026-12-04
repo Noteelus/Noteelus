@@ -247,7 +247,11 @@ class PictureLargeViewTest {
             order += listOf("un", "deux", "trois", "quatre", "cinq").first { screen.boundsOf(text(it)) != null }
             assertNotNull(screen.boundsOf(text("$step / 5")))
             if (step < 5) {
-                if (step % 2 == 0) screen.pressKey(Key.DirectionRight) else screen.clickOn(described(NEXT))
+                when {
+                    step == 4 -> screen.pressKey(Key.DirectionRight, withShift = true)
+                    step % 2 == 0 -> screen.pressKey(Key.DirectionRight)
+                    else -> screen.clickOn(described(NEXT))
+                }
                 app.waitUntil("the next one shows") { screen.renderFrame(); screen.boundsOf(text("${step + 1} / 5")) != null }
             }
         }
@@ -291,7 +295,7 @@ class PictureLargeViewTest {
         // There a click on it plays it, and going to the next pauses it
         screen.clickAt(400f, 250f)
         app.waitUntil("a click on the video in the large view plays it") { app.videoPlayer.loaded.any { it.isPlaying } }
-        screen.pressKey(Key.DirectionRight)
+        screen.pressKey(Key.DirectionRight, withShift = true)
         app.waitUntil("the video it leaves is paused") { app.videoPlayer.loaded.none { it.isPlaying } }
     }
 
