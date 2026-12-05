@@ -1212,20 +1212,31 @@ internal class DriveAttachments(
         vault.shownPosterPathOf(containerUuid, storedName)?.let { return it }
         val fileUuid = uuidPartOf(storedName) ?: return null
         return posterTurns.withPermit {
-            vault.shownPosterPathOf(containerUuid, storedName)?.let { return@withPermit it }
-            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return@withPermit null
-            val remotePoster = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull() ?: return@withPermit null
-            val downloaded = runCatching {
-                downloadSealedTo(files, files.sealedPosterOf(containerUuid, fileUuid), remotePoster)
-            }.getOrDefault(false)
-            if (downloaded) {
-                files.rememberSyncedPosterDriveId(containerUuid, fileUuid, remotePoster.id)
-                files.forgetPosterMillis(containerUuid, listOf(fileUuid))
-                knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
-                    cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
-                }
-                vault.shownPosterPathOf(containerUuid, storedName)
-            } else null
+            try {
+                vault.shownPosterPathOf(containerUuid, storedName)?.let { return@withPermit it }
+                val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return@withPermit null
+                val remotePoster = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull() ?: return@withPermit null
+                val downloaded = runCatching {
+                    downloadSealedTo(files, files.sealedPosterOf(containerUuid, fileUuid), remotePoster)
+                }.getOrDefault(false)
+                if (downloaded) {
+                    files.rememberSyncedPosterDriveId(containerUuid, fileUuid, remotePoster.id)
+                    files.forgetPosterMillis(containerUuid, listOf(fileUuid))
+                    knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
+                        cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
+                    }
+                    vault.shownPosterPathOf(containerUuid, storedName)
+                } else null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "fetch_sealed_poster_failed",
+                    details = failed::class.simpleName ?: "error",
+                )
+                null
+            }
         }
     }
 
@@ -1235,23 +1246,36 @@ internal class DriveAttachments(
         val posterPath = files.sealedPosterOf(containerUuid, fileUuid)
         if (!files.exists(posterPath)) return
         val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return
-        val existing = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()
-        if (!replace && existing != null) {
-            files.rememberSyncedPosterDriveId(containerUuid, fileUuid, existing.id)
-            files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
-            knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
-                cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
+        posterTurns.withPermit {
+            try {
+                if (!files.exists(posterPath)) return@withPermit
+                val existing = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()
+                if (!replace && existing != null) {
+                    files.rememberSyncedPosterDriveId(containerUuid, fileUuid, existing.id)
+                    files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
+                    knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
+                        cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
+                    }
+                    return@withPermit
+                }
+                val fresh = uploadSealedPosterFile(files, containerUuid, fileUuid, folderId) ?: return@withPermit
+                files.rememberSyncedPosterDriveId(containerUuid, fileUuid, fresh.id)
+                files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
+                knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
+                    cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
+                }
+                if (replace && existing != null && existing.id != fresh.id) {
+                    runCatching { drive.trash(existing.id) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "upload_sealed_poster_failed",
+                    details = failed::class.simpleName ?: "error",
+                )
             }
-            return
-        }
-        val fresh = uploadSealedPosterFile(files, containerUuid, fileUuid, folderId) ?: return
-        files.rememberSyncedPosterDriveId(containerUuid, fileUuid, fresh.id)
-        files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
-        knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
-            cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
-        }
-        if (replace && existing != null && existing.id != fresh.id) {
-            runCatching { drive.trash(existing.id) }
         }
     }
 

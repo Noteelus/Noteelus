@@ -15,6 +15,8 @@ import com.melanoxy.noteelus.data.services.NoteFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -618,6 +620,60 @@ class NoteMediaStorageSyncTest {
         } finally {
             a.close()
             b.close()
+        }
+    }
+
+    @Test
+    fun concurrentSealedPosterUploadsPreserveAllDriveIdsAndOfflineUploadDoesNotCrash() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "Vidéos", "Texte")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val vaultA = a.vaultHere()
+
+            val storedNames = (1..6).map { i ->
+                val stored = checkNotNull(vaultA.sealNewFile(noteId, "video-$i.mp4", videoBytes))
+                val poster = "POSTER-$i".encodeToByteArray()
+                assertNotNull(vaultA.saveSealedPoster(containerUuid, stored, poster))
+                stored
+            }
+            a.type(noteId, storedNames.joinToString("\n") { "![Vidéo]($it)" } + "\n")
+
+            // Sync once so the sealed container folder exists on Drive
+            a.synced()
+
+            // Concurrently upload all 6 posters without prior posters on Drive
+            storedNames.map { stored ->
+                async(Dispatchers.IO) {
+                    a.sync.uploadSealedVideoPoster(containerUuid, stored)
+                }
+            }.awaitAll()
+
+            val filesA = checkNotNull(a.sealedFiles)
+            val syncedMap = filesA.syncedPosterDriveIdsOf(containerUuid)
+            val fileUuids = storedNames.map { it.substringBefore('.') }.toSet()
+            assertEquals(fileUuids, syncedMap.keys)
+
+            val uploadedPosters = drive.files.values.filter {
+                it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER && !drive.isTrashed(it)
+            }
+            assertEquals(6, uploadedPosters.size)
+            assertEquals(fileUuids, uploadedPosters.mapNotNull { it.appProperties[DRIVE_STORED_NAME] }.toSet())
+            for (poster in uploadedPosters) {
+                val uuid = poster.appProperties.getValue(DRIVE_STORED_NAME)
+                assertEquals(poster.id, syncedMap[uuid])
+            }
+
+            // Offline replace upload must return cleanly without throwing an uncaught exception
+            val firstStored = storedNames.first()
+            assertNotNull(vaultA.saveSealedPoster(containerUuid, firstStored, "OFFLINE-POSTER".encodeToByteArray(), markDirty = true))
+            drive.offline = true
+            a.sync.uploadSealedVideoPoster(containerUuid, firstStored, replace = true)
+        } finally {
+            a.close()
         }
     }
 }

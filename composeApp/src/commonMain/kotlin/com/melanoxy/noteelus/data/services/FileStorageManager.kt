@@ -76,7 +76,7 @@ interface FileStorageManager {
         val folder = getTempStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / fileName
-        val part = folder / "$fileName.part"
+        val part = folder / "$fileName.$randomUUID.part"
         try {
             system.write(part) { write(data) }
             system.atomicMove(part, target)
@@ -172,7 +172,7 @@ interface FileStorageManager {
         val folder = getPosterStoragePath().toPath()
         system.createDirectories(folder)
         val target = folder / "$storedName.jpg"
-        val part = folder / "$storedName.jpg.part"
+        val part = folder / "$storedName.jpg.$randomUUID.part"
         try {
             system.write(part) { write(payload) }
             system.atomicMove(part, target)

@@ -31,6 +31,28 @@ class SealedFiles(
     private val root = dataFolder.toPath()
     private val sealedRoot = root / "sealed"
     private val openRoot = root / "open"
+    private val markLock = VaultLock()
+
+    private class PathLockEntry {
+        val lock = VaultLock()
+        var waiters = 0
+    }
+
+    private val pathLocksGuard = VaultLock()
+    private val pathLocks = mutableMapOf<Path, PathLockEntry>()
+
+    private inline fun <T> withPathLock(path: Path, block: () -> T): T {
+        val entry = pathLocksGuard.withLock {
+            pathLocks.getOrPut(path) { PathLockEntry() }.also { it.waiters++ }
+        }
+        return try {
+            entry.lock.withLock(block)
+        } finally {
+            pathLocksGuard.withLock {
+                if (--entry.waiters == 0) pathLocks.remove(path)
+            }
+        }
+    }
 
     fun plainFile(storedName: String): Path = root / storedName
 
@@ -133,12 +155,16 @@ class SealedFiles(
 
     private fun mergeFolder(containerUuid: String): Path = sealedFolder(containerUuid) / MERGE_FOLDER
 
-    fun writeMergeMark(containerUuid: String, keyFile: String) = writeWhole(mergeMark(containerUuid)) { sink ->
-        val bytes = keyFile.encodeToByteArray()
-        sink.write(bytes, 0, bytes.size)
+    fun writeMergeMark(containerUuid: String, keyFile: String) = markLock.withLock {
+        writeWhole(mergeMark(containerUuid)) { sink ->
+            val bytes = keyFile.encodeToByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
     }
 
-    fun mergeMarkOf(containerUuid: String): String? = mergeMark(containerUuid).takeIf { fileSystem.exists(it) }?.let { readBytes(it).decodeToString() }
+    fun mergeMarkOf(containerUuid: String): String? = markLock.withLock {
+        mergeMark(containerUuid).takeIf { fileSystem.exists(it) }?.let { readBytes(it).decodeToString() }
+    }
 
     // A file or poster sealed again under the adopted key, beside its old one until the commit
     fun mergedFileOf(containerUuid: String, uuid: String): Path = mergeFolder(containerUuid) / "$uuid.nfile"
@@ -156,7 +182,7 @@ class SealedFiles(
     fun putMergedInPlace(containerUuid: String, staged: Path) = fileSystem.atomicMove(staged, sealedFolder(containerUuid) / staged.name)
 
     // The merge over, or undone: its copies and its mark go
-    fun forgetMerge(containerUuid: String) {
+    fun forgetMerge(containerUuid: String) = markLock.withLock {
         fileSystem.deleteRecursively(mergeFolder(containerUuid), mustExist = false)
         fileSystem.delete(mergeMark(containerUuid), mustExist = false)
     }
@@ -165,7 +191,7 @@ class SealedFiles(
     // still be decrypted and recovered later with their password or recovery key
     private fun archivedKeysFolder(containerUuid: String): Path = sealedFolder(containerUuid) / ARCHIVED_KEYS_FOLDER
 
-    fun saveArchivedKeyFile(containerUuid: String, keyFileText: String, sha256: String) {
+    fun saveArchivedKeyFile(containerUuid: String, keyFileText: String, sha256: String) = markLock.withLock {
         val target = archivedKeysFolder(containerUuid) / "$sha256.nkey"
         if (fileSystem.exists(target)) return
         writeWhole(target) { sink ->
@@ -174,7 +200,7 @@ class SealedFiles(
         }
     }
 
-    fun archivedKeyFiles(containerUuid: String): List<String> {
+    fun archivedKeyFiles(containerUuid: String): List<String> = markLock.withLock {
         val folder = archivedKeysFolder(containerUuid)
         if (!fileSystem.exists(folder)) return emptyList()
         return fileSystem.list(folder)
@@ -230,16 +256,20 @@ class SealedFiles(
     // files its notes name (docs/design/encrypted-containers.md, « What the review of K4 changed »)
     private fun filesLeftMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_LEFT_MARK
 
-    fun markFilesLeft(containerUuid: String) {
+    fun markFilesLeft(containerUuid: String) = markLock.withLock {
         val mark = filesLeftMark(containerUuid)
         if (fileSystem.exists(mark)) return
         fileSystem.createDirectories(sealedFolder(containerUuid))
         fileSystem.write(mark) { }
     }
 
-    fun noFilesLeft(containerUuid: String) = fileSystem.delete(filesLeftMark(containerUuid), mustExist = false)
+    fun noFilesLeft(containerUuid: String) = markLock.withLock {
+        fileSystem.delete(filesLeftMark(containerUuid), mustExist = false)
+    }
 
-    fun filesAreLeft(containerUuid: String): Boolean = fileSystem.exists(filesLeftMark(containerUuid))
+    fun filesAreLeft(containerUuid: String): Boolean = markLock.withLock {
+        fileSystem.exists(filesLeftMark(containerUuid))
+    }
 
     // ---- THE FILES NO NOTE NAMES ANY MORE (docs/design/note-files.md) ----
 
@@ -251,53 +281,59 @@ class SealedFiles(
     private fun filesGoneMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_GONE_MARK
 
     // uuid to whether Drive was told
-    private fun gone(containerUuid: String): Map<String, Boolean> {
+    private fun gone(containerUuid: String): Map<String, Boolean> = markLock.withLock {
         val mark = filesGoneMark(containerUuid)
         if (!fileSystem.exists(mark)) return emptyMap()
         return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
             .associate { it.substringBefore(' ') to it.endsWith(GONE_TOLD) }
     }
 
-    private fun writeGone(containerUuid: String, gone: Map<String, Boolean>) {
+    private fun writeGone(containerUuid: String, gone: Map<String, Boolean>) = markLock.withLock {
         if (gone.isEmpty()) fileSystem.delete(filesGoneMark(containerUuid), mustExist = false)
         else writeWhole(filesGoneMark(containerUuid)) { sink ->
             gone.entries.joinToString("\n") { (uuid, told) -> if (told) "$uuid$GONE_TOLD" else uuid }.encodeToByteArray().let { sink.write(it, 0, it.size) }
         }
     }
 
-    fun goneUuidsOf(containerUuid: String): Set<String> = gone(containerUuid).keys
+    fun goneUuidsOf(containerUuid: String): Set<String> = markLock.withLock { gone(containerUuid).keys }
 
     // Those Drive's pass has not taken out of Drive yet
-    fun goneNotToldOf(containerUuid: String): Set<String> = gone(containerUuid).filterValues { !it }.keys
+    fun goneNotToldOf(containerUuid: String): Set<String> = markLock.withLock { gone(containerUuid).filterValues { !it }.keys }
 
     // Written whole before the files go, so that a file deleted here is always one Drive is told of
     fun markGone(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        writeGone(containerUuid, gone(containerUuid) + uuids.associateWith { false })
+        markLock.withLock {
+            writeGone(containerUuid, gone(containerUuid) + uuids.associateWith { false })
+        }
     }
 
     fun goneTold(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        val gone = gone(containerUuid)
-        writeGone(containerUuid, gone + uuids.filter { it in gone }.associateWith { true })
+        markLock.withLock {
+            val gone = gone(containerUuid)
+            writeGone(containerUuid, gone + uuids.filter { it in gone }.associateWith { true })
+        }
     }
 
     fun forgetGone(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        writeGone(containerUuid, gone(containerUuid) - uuids.toSet())
+        markLock.withLock {
+            writeGone(containerUuid, gone(containerUuid) - uuids.toSet())
+        }
     }
 
     // ---- THE FILES RE-SEALED UNDER A NEW KEY (merge or recovery) ----
     // DriveAttachments uploads these locally re-encrypted .nfile copies and trashes older Drive copies
     private fun filesResealedMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_RESEALED_MARK
 
-    fun resealedUuidsOf(containerUuid: String): Set<String> {
+    fun resealedUuidsOf(containerUuid: String): Set<String> = markLock.withLock {
         val mark = filesResealedMark(containerUuid)
         if (!fileSystem.exists(mark)) return emptySet()
         return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
 
-    private fun writeResealed(containerUuid: String, uuids: Set<String>) {
+    private fun writeResealed(containerUuid: String, uuids: Set<String>) = markLock.withLock {
         if (uuids.isEmpty()) fileSystem.delete(filesResealedMark(containerUuid), mustExist = false)
         else writeWhole(filesResealedMark(containerUuid)) { sink ->
             uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
@@ -306,25 +342,29 @@ class SealedFiles(
 
     fun markResealed(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        writeResealed(containerUuid, resealedUuidsOf(containerUuid) + uuids)
+        markLock.withLock {
+            writeResealed(containerUuid, resealedUuidsOf(containerUuid) + uuids)
+        }
     }
 
     fun forgetResealed(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        writeResealed(containerUuid, resealedUuidsOf(containerUuid) - uuids.toSet())
+        markLock.withLock {
+            writeResealed(containerUuid, resealedUuidsOf(containerUuid) - uuids.toSet())
+        }
     }
 
     // ---- THE FILES KEPT ONLINE-ONLY (UUIDs ONLY) ----
     // Persisted while the container is open so a locked sync pass does not re-download evicted media.
     private fun filesOnlineOnlyMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_ONLINE_ONLY_MARK
 
-    fun onlineOnlyUuidsOf(containerUuid: String): Set<String> {
+    fun onlineOnlyUuidsOf(containerUuid: String): Set<String> = markLock.withLock {
         val mark = filesOnlineOnlyMark(containerUuid)
         if (!fileSystem.exists(mark)) return emptySet()
         return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
 
-    fun setOnlineOnlyUuids(containerUuid: String, uuids: Set<String>) {
+    fun setOnlineOnlyUuids(containerUuid: String, uuids: Set<String>) = markLock.withLock {
         if (uuids.isEmpty()) fileSystem.delete(filesOnlineOnlyMark(containerUuid), mustExist = false)
         else writeWhole(filesOnlineOnlyMark(containerUuid)) { sink ->
             uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
@@ -333,12 +373,16 @@ class SealedFiles(
 
     fun markOnlineOnly(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) + uuids)
+        markLock.withLock {
+            setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) + uuids)
+        }
     }
 
     fun forgetOnlineOnly(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) - uuids.toSet())
+        markLock.withLock {
+            setOnlineOnlyUuids(containerUuid, onlineOnlyUuidsOf(containerUuid) - uuids.toSet())
+        }
     }
 
     // ---- SYNCED REMOTE POSTER DRIVE IDs & LOCALLY UPDATED (DIRTY) POSTERS ----
@@ -348,7 +392,7 @@ class SealedFiles(
     private fun postersDirtyMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_DIRTY_MARK
     private fun postersMillisMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_POSTERS_MILLIS_MARK
 
-    fun posterMillisMapOf(containerUuid: String): Map<String, Long> {
+    fun posterMillisMapOf(containerUuid: String): Map<String, Long> = markLock.withLock {
         val mark = postersMillisMark(containerUuid)
         if (!fileSystem.exists(mark)) return emptyMap()
         return fileSystem.read(mark) { readUtf8() }.lineSequence()
@@ -362,14 +406,14 @@ class SealedFiles(
             .toMap()
     }
 
-    private fun writePosterMillisMap(containerUuid: String, map: Map<String, Long>) {
+    private fun writePosterMillisMap(containerUuid: String, map: Map<String, Long>) = markLock.withLock {
         if (map.isEmpty()) fileSystem.delete(postersMillisMark(containerUuid), mustExist = false)
         else writeWhole(postersMillisMark(containerUuid)) { sink ->
             map.entries.joinToString("\n") { (u, ms) -> "$u\t$ms" }.encodeToByteArray().let { sink.write(it, 0, it.size) }
         }
     }
 
-    fun rememberPosterMillis(containerUuid: String, uuid: String, atMillis: Long) {
+    fun rememberPosterMillis(containerUuid: String, uuid: String, atMillis: Long) = markLock.withLock {
         val current = posterMillisMapOf(containerUuid)
         if (current[uuid] == atMillis) return
         writePosterMillisMap(containerUuid, current + (uuid to atMillis))
@@ -377,12 +421,14 @@ class SealedFiles(
 
     fun forgetPosterMillis(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        val current = posterMillisMapOf(containerUuid)
-        val next = current - uuids.toSet()
-        if (next.size != current.size) writePosterMillisMap(containerUuid, next)
+        markLock.withLock {
+            val current = posterMillisMapOf(containerUuid)
+            val next = current - uuids.toSet()
+            if (next.size != current.size) writePosterMillisMap(containerUuid, next)
+        }
     }
 
-    fun syncedPosterDriveIdsOf(containerUuid: String): Map<String, String> {
+    fun syncedPosterDriveIdsOf(containerUuid: String): Map<String, String> = markLock.withLock {
         val mark = postersSyncMark(containerUuid)
         if (!fileSystem.exists(mark)) return emptyMap()
         return fileSystem.read(mark) { readUtf8() }.lineSequence()
@@ -391,14 +437,14 @@ class SealedFiles(
             .associate { line -> line.substringBefore('\t') to line.substringAfter('\t') }
     }
 
-    private fun writeSyncedPosterDriveIds(containerUuid: String, map: Map<String, String>) {
+    private fun writeSyncedPosterDriveIds(containerUuid: String, map: Map<String, String>) = markLock.withLock {
         if (map.isEmpty()) fileSystem.delete(postersSyncMark(containerUuid), mustExist = false)
         else writeWhole(postersSyncMark(containerUuid)) { sink ->
             map.entries.joinToString("\n") { (u, id) -> "$u\t$id" }.encodeToByteArray().let { sink.write(it, 0, it.size) }
         }
     }
 
-    fun rememberSyncedPosterDriveId(containerUuid: String, uuid: String, driveFileId: String) {
+    fun rememberSyncedPosterDriveId(containerUuid: String, uuid: String, driveFileId: String) = markLock.withLock {
         val current = syncedPosterDriveIdsOf(containerUuid)
         if (current[uuid] == driveFileId) return
         writeSyncedPosterDriveIds(containerUuid, current + (uuid to driveFileId))
@@ -406,25 +452,27 @@ class SealedFiles(
 
     fun forgetSyncedPosterDriveIds(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        val current = syncedPosterDriveIdsOf(containerUuid)
-        val next = current - uuids.toSet()
-        if (next.size != current.size) writeSyncedPosterDriveIds(containerUuid, next)
+        markLock.withLock {
+            val current = syncedPosterDriveIdsOf(containerUuid)
+            val next = current - uuids.toSet()
+            if (next.size != current.size) writeSyncedPosterDriveIds(containerUuid, next)
+        }
     }
 
-    fun dirtyPosterUuidsOf(containerUuid: String): Set<String> {
+    fun dirtyPosterUuidsOf(containerUuid: String): Set<String> = markLock.withLock {
         val mark = postersDirtyMark(containerUuid)
         if (!fileSystem.exists(mark)) return emptySet()
         return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
 
-    private fun writeDirtyPosters(containerUuid: String, uuids: Set<String>) {
+    private fun writeDirtyPosters(containerUuid: String, uuids: Set<String>) = markLock.withLock {
         if (uuids.isEmpty()) fileSystem.delete(postersDirtyMark(containerUuid), mustExist = false)
         else writeWhole(postersDirtyMark(containerUuid)) { sink ->
             uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
         }
     }
 
-    fun markPosterDirty(containerUuid: String, uuid: String) {
+    fun markPosterDirty(containerUuid: String, uuid: String) = markLock.withLock {
         val current = dirtyPosterUuidsOf(containerUuid)
         if (uuid in current) return
         writeDirtyPosters(containerUuid, current + uuid)
@@ -432,9 +480,11 @@ class SealedFiles(
 
     fun forgetDirtyPosters(containerUuid: String, uuids: Collection<String>) {
         if (uuids.isEmpty()) return
-        val current = dirtyPosterUuidsOf(containerUuid)
-        val next = current - uuids.toSet()
-        if (next.size != current.size) writeDirtyPosters(containerUuid, next)
+        markLock.withLock {
+            val current = dirtyPosterUuidsOf(containerUuid)
+            val next = current - uuids.toSet()
+            if (next.size != current.size) writeDirtyPosters(containerUuid, next)
+        }
     }
 
     // The uuids of the files sealed whole in a container's folder (its parts left out)
@@ -472,13 +522,13 @@ class SealedFiles(
     }
 
     // Written aside then put in place whole: a file cut by a crash or a full disk never shows as one
-    fun <T> writeWhole(path: Path, write: (ByteSink) -> T): T {
+    fun <T> writeWhole(path: Path, write: (ByteSink) -> T): T = withPathLock(path) {
         path.parent?.let { fileSystem.createDirectories(it) }
         val part = "$path.part".toPath()
         try {
             val result = fileSystem.sink(part).buffer().use { sink -> write(ByteSink { buffer, offset, length -> sink.write(buffer, offset, length) }) }
             fileSystem.atomicMove(part, path)
-            return result
+            return@withPathLock result
         } catch (failure: Throwable) {
             fileSystem.delete(part, mustExist = false)
             throw failure
@@ -512,8 +562,9 @@ class SealedFiles(
         return OpenedPartSink(path)
     }
 
+    @OptIn(ExperimentalUuidApi::class)
     inner class OpenedPartSink(private val path: Path) : OpenedFileSink {
-        private val part = "$path.part".toPath()
+        private val part = "$path.${Uuid.random()}.part".toPath()
         private val sink = fileSystem.sink(part).buffer()
         private var closed = false
 
