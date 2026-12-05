@@ -125,6 +125,115 @@
       videos.forEach(function (v) { io.observe(v); });
     }
 
+    // Release Notes Version Jump Dropdown (/release-notes/)
+    document.querySelectorAll("[data-version-menu]").forEach(function (menu) {
+      var trigger = menu.querySelector("[data-version-trigger]");
+      var popover = menu.querySelector("[data-version-popover]");
+      var currentLabel = menu.querySelector("[data-version-current]");
+      if (!trigger || !popover || !currentLabel) return;
+      var opts = Array.prototype.slice.call(popover.querySelectorAll("[data-version-opt]"));
+      if (!opts.length) return;
+
+      function selectVersion(ver) {
+        var matched = null;
+        opts.forEach(function (opt) {
+          var isMatch = opt.getAttribute("data-version-opt") === ver;
+          opt.setAttribute("aria-selected", isMatch ? "true" : "false");
+          if (isMatch) matched = opt;
+        });
+        if (matched) currentLabel.textContent = ver;
+        return matched;
+      }
+
+      function syncFromHash() {
+        var hash = (window.location.hash || "").replace(/^#/, "");
+        if (hash) selectVersion(hash);
+      }
+
+      function openMenu(focusTarget) {
+        if (popover.hidden) {
+          popover.hidden = false;
+          trigger.setAttribute("aria-expanded", "true");
+        }
+        var selected = popover.querySelector('[aria-selected="true"]') || opts[0];
+        if (selected && selected.scrollIntoView) {
+          selected.scrollIntoView({ block: "nearest" });
+        }
+        if (focusTarget) focusTarget.focus();
+      }
+
+      function closeMenu(restoreFocus) {
+        if (popover.hidden) return;
+        popover.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        if (restoreFocus) trigger.focus();
+      }
+
+      trigger.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (popover.hidden) openMenu(null);
+        else closeMenu(false);
+      });
+
+      trigger.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          var selected = popover.querySelector('[aria-selected="true"]');
+          var fallback = e.key === "ArrowUp" ? opts[opts.length - 1] : opts[0];
+          openMenu(selected || fallback);
+        }
+      });
+
+      opts.forEach(function (opt, idx) {
+        opt.addEventListener("click", function (e) {
+          e.preventDefault();
+          var ver = opt.getAttribute("data-version-opt");
+          var href = opt.getAttribute("href");
+          selectVersion(ver);
+          closeMenu(false);
+          var target = ver ? document.getElementById(ver) : null;
+          if (target && target.scrollIntoView) {
+            target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+          }
+          if (href) {
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState(null, "", href);
+            } else {
+              window.location.hash = href;
+            }
+          }
+        });
+
+        opt.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            opts[(idx + 1) % opts.length].focus();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            opts[(idx - 1 + opts.length) % opts.length].focus();
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            opts[0].focus();
+          } else if (e.key === "End") {
+            e.preventDefault();
+            opts[opts.length - 1].focus();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            closeMenu(true);
+          }
+        });
+      });
+
+      document.addEventListener("click", function (e) {
+        if (!menu.contains(e.target)) closeMenu(false);
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeMenu(true);
+      });
+      window.addEventListener("hashchange", syncFromHash);
+      syncFromHash();
+    });
+
     // Platform + Architecture Auto-Detection & GitHub Releases Loader (/download/)
     var detected = detectPlatformAndArch();
     var releaseState = { tag: null, assets: null };

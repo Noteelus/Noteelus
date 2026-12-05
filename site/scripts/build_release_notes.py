@@ -47,9 +47,16 @@ def parse_changelog(md_text: str):
 
 
 def build_html(versions) -> str:
-    jump_pills = " ".join(
-        f'<a href="#v{html.escape(v["version"])}">v{html.escape(v["version"])}</a>' for v in versions
+    version_options = "\n            ".join(
+        f'<a class="version-option" role="option" href="#v{html.escape(v["version"])}" '
+        f'data-version-opt="v{html.escape(v["version"])}" '
+        f'aria-selected="{"true" if idx == 0 else "false"}">'
+        f'<span>v{html.escape(v["version"])}</span>'
+        f'<span class="version-date">{format_day(v["date"])}</span>'
+        f'</a>'
+        for idx, v in enumerate(versions)
     )
+    latest_ver = f'v{html.escape(versions[0]["version"])}' if versions else ""
 
     items = []
     for v in versions:
@@ -91,7 +98,7 @@ def build_html(versions) -> str:
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=14">
+<link rel="stylesheet" href="/assets/site.css?v=15">
 </head>
 <body>
 
@@ -136,7 +143,18 @@ def build_html(versions) -> str:
   <section class="page-head">
     <h1 data-i18n="rn.h1">Release Notes</h1>
     <p data-i18n="rn.sub">Recent improvements across desktop and mobile.</p>
-    <nav class="jump-pills" aria-label="Versions">{jump_pills}</nav>
+    <div class="version-jump" data-version-menu>
+      <span class="version-jump-label" data-i18n="rn.jump">Jump to version</span>
+      <div class="version-menu">
+        <button type="button" class="version-trigger" data-version-trigger aria-haspopup="listbox" aria-expanded="false" data-i18n-aria="rn.jump" aria-label="Jump to version">
+          <span class="version-trigger-val" data-version-current>{latest_ver}</span>
+          <svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+        </button>
+        <div class="version-popover" data-version-popover role="listbox" aria-label="Versions" hidden>
+          {version_options}
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="releases-list">
@@ -158,8 +176,8 @@ def build_html(versions) -> str:
   <div>© 2026 Noteelus</div>
 </footer>
 
-<script src="/assets/i18n.js?v=13"></script>
-<script src="/assets/site.js?v=12"></script>
+<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/site.js?v=13"></script>
 </body>
 </html>
 """
