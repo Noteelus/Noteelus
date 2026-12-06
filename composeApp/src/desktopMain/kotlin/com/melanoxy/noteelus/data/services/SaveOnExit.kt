@@ -2,6 +2,9 @@ package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncProgress
+import com.melanoxy.noteelus.data.drive.DriveSyncStage
+import com.melanoxy.noteelus.data.drive.SharedDriveService
+import com.melanoxy.noteelus.data.lan.LanSpaceService
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -12,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.Volatile
 
 data class ExitSyncStatus(
@@ -55,6 +60,14 @@ class SaveOnExit(
     // The files of encrypted containers opened for a player or another app: none outlives the run
     private val emptyOpenedCopies: () -> Unit = {
         KoinPlatform.getKoinOrNull()?.getOrNull<ContainerVault>()?.emptyOpenFolders()
+    },
+    // Shared Drive links & read-write contributions
+    private val sharedDriveFlush: () -> (suspend () -> Unit)? = {
+        KoinPlatform.getKoinOrNull()?.getOrNull<SharedDriveService>()?.let { it::flushForExit }
+    },
+    // Real-time LAN rooms: pending remote DB persists, throttled edits, and active attachment transfers
+    private val lanSpaceFlush: () -> (suspend () -> Unit)? = {
+        KoinPlatform.getKoinOrNull()?.getOrNull<LanSpaceService>()?.let { it::flushForExit }
     },
     // Stop and release any active audio/video playback immediately when quitting
     private val stopPlayback: () -> Unit = { stopDesktopPlayback() },
@@ -92,16 +105,18 @@ class SaveOnExit(
     private val saved = lazy {
         if (!finished) {
             val noteSaved = saveLocalNow()
-            if (noteSaved && !finished) driveSync()?.let { syncDriveNow(it) }
+            if (noteSaved && !finished) {
+                flushSyncsForShutdownHook(driveSync(), sharedDriveFlush(), lanSpaceFlush())
+            }
             finish()
         }
     }
 
     val shutdownHook = Thread { save() }
 
-    // Called when the window closes or Cmd+Q is pressed. If Drive finishes within dialogDelayMillis
-    // (or has nothing to send), exits at once; otherwise shows the dialog while Drive finishes in
-    // the background
+    // Called when the window closes or Cmd+Q is pressed. If Drive/Shared/LAN finish within
+    // dialogDelayMillis (or have nothing to send), exits at once; otherwise shows the dialog
+    // while sync finishes in the background
     fun closeWindow(exitApplication: () -> Unit) {
         val attempt = synchronized(stateLock) {
             if (closingWindow || finished) return
@@ -111,17 +126,54 @@ class SaveOnExit(
         runCatching { stopPlayback() }
         val noteSaved = saveLocalNow()
         val sync = if (noteSaved && !finished) driveSync() else null
-        if (sync == null) {
+        val sharedFlush = if (noteSaved && !finished) sharedDriveFlush() else null
+        val lanFlush = if (noteSaved && !finished) lanSpaceFlush() else null
+        if (sync == null && sharedFlush == null && lanFlush == null) {
             if (tryMarkFinished(attempt)) exitApplication()
             return
         }
+        val drivePending = AtomicBoolean(sync != null)
+        val sharedPending = AtomicBoolean(sharedFlush != null)
+        val lanPending = AtomicBoolean(lanFlush != null)
         val flushJob = scope.async {
             withTimeoutOrNull(windowCloseSyncTimeoutMillis) {
-                try {
-                    sync.flushForExit()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
+                coroutineScope {
+                    if (sync != null) {
+                        launch {
+                            try {
+                                sync.flushForExit()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                            } finally {
+                                drivePending.set(false)
+                            }
+                        }
+                    }
+                    if (sharedFlush != null) {
+                        launch {
+                            try {
+                                sharedFlush()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                            } finally {
+                                sharedPending.set(false)
+                            }
+                        }
+                    }
+                    if (lanFlush != null) {
+                        launch {
+                            try {
+                                lanFlush()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                            } finally {
+                                lanPending.set(false)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -140,7 +192,13 @@ class SaveOnExit(
                 val remaining = kotlin.math.ceil((deadlineMillis - System.currentTimeMillis()) / 1000.0)
                     .toInt()
                     .coerceAtLeast(0)
-                return ExitSyncStatus(remainingSeconds = remaining, progress = sync.syncProgress.value)
+                val progress = when {
+                    drivePending.get() -> sync?.syncProgress?.value
+                    sharedPending.get() -> DriveSyncProgress(DriveSyncStage.SharedLinks)
+                    lanPending.get() -> DriveSyncProgress(DriveSyncStage.Lan)
+                    else -> sync?.syncProgress?.value
+                }
+                return ExitSyncStatus(remainingSeconds = remaining, progress = progress)
             }
             val statusToShow = synchronized(stateLock) {
                 if (!closingWindow || finished || closeAttempt != attempt) return
@@ -266,6 +324,50 @@ private fun stopDesktopPlayback() {
     KoinPlatform.getKoinOrNull()?.getOrNull<NoteeManager>()?.requestStopPlayback()
     runCatching { letGoOfSounds() }
     runCatching { runBlocking { letGoOfVideos() } }
+}
+
+private fun flushSyncsForShutdownHook(
+    driveSync: DriveSync?,
+    sharedDriveFlush: (suspend () -> Unit)?,
+    lanSpaceFlush: (suspend () -> Unit)?,
+) {
+    if (driveSync == null && sharedDriveFlush == null && lanSpaceFlush == null) return
+    runBlocking {
+        withTimeoutOrNull(DRIVE_SYNC_ON_SHUTDOWN_HOOK_TIMEOUT_MILLIS) {
+            coroutineScope {
+                if (driveSync != null) {
+                    launch {
+                        try {
+                            driveSync.flushForExit()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                if (sharedDriveFlush != null) {
+                    launch {
+                        try {
+                            sharedDriveFlush()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                if (lanSpaceFlush != null) {
+                    launch {
+                        try {
+                            lanSpaceFlush()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fun syncDriveNow(driveSync: DriveSync) {

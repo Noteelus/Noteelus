@@ -63,8 +63,11 @@ import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_message
 import noteelus.composeapp.generated.resources.drive_exit_sync_remaining
 import noteelus.composeapp.generated.resources.drive_exit_sync_stage_files
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_lan
 import noteelus.composeapp.generated.resources.drive_exit_sync_stage_notes
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_shared
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
+import noteelus.composeapp.generated.resources.lan_exit_sync_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.abs
@@ -135,8 +138,13 @@ internal fun DriveExitSyncOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            val titleText = if (progress?.stage == DriveSyncStage.Lan) {
+                stringResource(Res.string.lan_exit_sync_title)
+            } else {
+                stringResource(Res.string.drive_exit_sync_title)
+            }
             Text(
-                text = stringResource(Res.string.drive_exit_sync_title),
+                text = titleText,
                 style = NoteeStyle().copy(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -163,10 +171,15 @@ internal fun DriveExitSyncOverlay(
                 track = colors.textMuted.copy(alpha = 0.16f * enterAlpha),
             )
             Spacer(Modifier.height(8.dp))
-            val stageLabel = if (progress?.stage == DriveSyncStage.Files && progress.totalFiles > 0) {
-                stringResource(Res.string.drive_exit_sync_stage_files, progress.completedFiles, progress.totalFiles)
-            } else {
-                stringResource(Res.string.drive_exit_sync_stage_notes)
+            val stageLabel = when {
+                progress?.stage == DriveSyncStage.Files && progress.totalFiles > 0 ->
+                    stringResource(Res.string.drive_exit_sync_stage_files, progress.completedFiles, progress.totalFiles)
+                progress?.stage == DriveSyncStage.SharedLinks ->
+                    stringResource(Res.string.drive_exit_sync_stage_shared)
+                progress?.stage == DriveSyncStage.Lan ->
+                    stringResource(Res.string.drive_exit_sync_stage_lan)
+                else ->
+                    stringResource(Res.string.drive_exit_sync_stage_notes)
             }
             val statusText = if (remainingSeconds != null && remainingSeconds > 0) {
                 stringResource(Res.string.drive_exit_sync_remaining, stageLabel, remainingSeconds)

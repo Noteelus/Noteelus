@@ -913,4 +913,111 @@ class LanSpaceSyncTest {
             "BOB" in a && "ALICE" in a && a == b
         }
     }
+
+    @Test
+    fun flushForExitPersistsPendingRemoteEditsAndBroadcastsLocalEdits(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-exit-a", "Mac", 5091)
+        val bob = createNode(network, "dev-exit-b", "Phone", 5092)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-exit-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-exit-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Exit LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val aliceNoteId = alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Exit Note",
+            content = "Start",
+            uuid = "note-exit-lan-1",
+        )
+        alice.repo.openNoteAcrossSpaces(aliceNoteId)
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-exit-lan-1" }
+        }
+        val bobNote = bob.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == bobSpaceId }.tree.allNotes().first { it.uuid == "note-exit-lan-1" }
+
+        // Alice edits and flushes for exit immediately; Bob flushes pending remote DB persist immediately
+        val buf = alice.repo.noteEditorSession.editorStateFlow.value.bufferId
+        alice.repo.noteEditorSession.edit(buf) { it.copy(text = "Start + local flush") }
+        alice.service.flushForExit()
+
+        waitUntil {
+            bob.service.flushForExit()
+            bob.db.noteDao().getNoteById(bobNote.id).first()?.content == "Start + local flush"
+        }
+    }
+
+    @Test
+    fun flushForExitWaitsForActiveAttachmentTransfers(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-att-a", "Mac", 5101)
+        val bob = createNode(network, "dev-att-b", "Phone", 5102)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-att-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-att-b" }
+
+        val aliceSpaceId = alice.service.createLanSpace("Attachment Exit LAN", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+
+        val picName = "22222222-3333-4444-5555-666666666666.png"
+        val picBytes = byteArrayOf(1, 3, 5, 7, 9)
+        alice.storage.saveFileNamed(picName, picBytes)
+
+        val writeStarted = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+        bob.storage.beforeWrite = {
+            writeStarted.complete(Unit)
+            releaseWrite.await()
+        }
+
+        alice.repo.createNote(
+            place = NotePlace.Folder(aliceFolderId),
+            title = "Media",
+            content = "![pic]($picName)",
+            uuid = "note-att-exit-1",
+        )
+
+        withTimeout(3_000) { writeStarted.await() }
+        assertEquals(AttachmentTransfer.Coming, bob.service.attachmentTransfersFlow.value[picName])
+
+        val bobExitFinished = CompletableDeferred<Unit>()
+        val flushJob = bob.scope.launch {
+            bob.service.flushForExit()
+            bobExitFinished.complete(Unit)
+        }
+        delay(100)
+        assertFalse(bobExitFinished.isCompleted, "flushForExit must wait while LAN attachment transfer is active")
+
+        releaseWrite.complete(Unit)
+        withTimeout(3_000) {
+            bobExitFinished.await()
+            flushJob.join()
+        }
+        assertTrue(bob.storage.fileExists("${bob.storage.getStoragePath()}/$picName"))
+        assertTrue(bob.service.attachmentTransfersFlow.value.isEmpty())
+    }
 }

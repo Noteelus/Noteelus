@@ -64,7 +64,7 @@ data class DriveQuota(
     val noteelusBytes: Long,
 )
 
-enum class DriveSyncStage { Notes, Files }
+enum class DriveSyncStage { Notes, Files, SharedLinks, Lan }
 
 data class DriveSyncProgress(
     val stage: DriveSyncStage,

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -763,5 +764,55 @@ class UnlockExitSyncTest {
             device.sealedFiles.exists(device.sealedFiles.sealedFileOf(containerUuid, fileUuid)),
             "video should be evicted once playback has stopped",
         )
+    }
+
+    @Test
+    fun flushForExitWaitsForInFlightNotePullEvenWithoutLocalEdits(): Unit = runBlocking {
+        val a = AppLikeDevice(drive).also { devices += it }
+        val folderA = a.repository.createFolder(
+            com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity(name = "Notes"),
+        )
+        val noteUuid = kotlin.uuid.Uuid.random().toString()
+        a.repository.createNote(NotePlace.Folder(folderA), "Titre", "version distante", noteUuid)
+        a.syncedWithFiles()
+
+        val b = AppLikeDevice(drive).also { devices += it }
+        b.syncedWithFiles()
+
+        // Device A updates the note on Drive while B has NO local edits
+        val aNote = a.database.driveDao().allNotes().single()
+        a.database.noteDao().updateContentNote(aNote.id, "version distante v2", System.currentTimeMillis() + 5_000)
+        a.syncedWithFiles()
+
+        val remoteNoteFileId = drive.noteFiles().single().id
+        val pullStarted = CompletableDeferred<Unit>()
+        val releasePull = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/drive/v3/files/$remoteNoteFileId") {
+                pullStarted.complete(Unit)
+                releasePull.await()
+            }
+        }
+
+        // Start a pull on B and block it mid-flight
+        val pullJob = b.scope.launch { b.sync.syncNow() }
+        withTimeout(2_000) { pullStarted.await() }
+
+        // With zero local edits on B, flushForExit() must wait for the in-flight note pull
+        val exitFlushFinished = CompletableDeferred<Unit>()
+        val exitJob = b.scope.launch {
+            b.sync.flushForExit()
+            exitFlushFinished.complete(Unit)
+        }
+        delay(100)
+        assertFalse(exitFlushFinished.isCompleted, "flushForExit must wait while note pull is in flight")
+
+        releasePull.complete(Unit)
+        withTimeout(3_000) {
+            exitFlushFinished.await()
+            pullJob.join()
+            exitJob.join()
+        }
+        assertEquals("version distante v2", b.database.driveDao().allNotes().single().content)
     }
 }

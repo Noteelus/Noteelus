@@ -17,13 +17,16 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.ui.theme.AppearanceState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -447,5 +450,88 @@ class SharedDriveSyncTest {
         assertTrue(bob.shared.syncSharedLink(conn1.linkId))
         author.shared.refreshAllSharedOutManifests()
         assertEquals("A", author.db.noteDao().getNoteById(sharedNoteId).first()!!.content)
+    }
+
+    @Test
+    fun flushForExitWaitsForInFlightSharedSync(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+        val receiver = receiverDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val fId = author.repo.createFolder(FolderEntity(name = "Pub", spaceId = space.id))
+        val noteId = author.db.noteDao().upsert(NoteEntity(folderId = fId, title = "Pub", content = "V1"))
+        author.sync!!.syncNow()
+
+        val share = assertIs<SharePublicOutcome.Ok>(author.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId))
+        val conn = assertIs<ConnectSharedOutcome.Connected>(receiver.shared.connectSharedLink(share.shareUrl))
+
+        author.db.noteDao().updateContentNote(noteId, "V2", System.currentTimeMillis() + 5_000)
+        author.sync.syncNow()
+        author.shared.refreshAllSharedOutManifests()
+
+        val syncStarted = CompletableDeferred<Unit>()
+        val releaseSync = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/uc") {
+                syncStarted.complete(Unit)
+                releaseSync.await()
+            }
+        }
+
+        val syncJob = receiver.scope.launch { receiver.shared.syncSharedLink(conn.linkId) }
+        withTimeout(2_000) { syncStarted.await() }
+
+        val exitDone = CompletableDeferred<Unit>()
+        val flushJob = receiver.scope.launch {
+            receiver.shared.flushForExit()
+            exitDone.complete(Unit)
+        }
+        delay(100)
+        assertFalse(exitDone.isCompleted, "flushForExit must wait for in-flight shared link sync")
+
+        releaseSync.complete(Unit)
+        withTimeout(3_000) {
+            exitDone.await()
+            syncJob.join()
+            flushJob.join()
+        }
+        assertEquals("V2", receiver.shared.sharedWithMeFlow.first().entries.single().directNotes.single().content)
+    }
+
+    @Test
+    fun flushForExitPublishesDirtyReadWriteContributionAndSkipsWhenAlreadyPublished(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+        val bob = signedInCollaboratorDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val fId = author.repo.createFolder(FolderEntity(name = "Collab", spaceId = space.id))
+        val noteId = author.db.noteDao().upsert(NoteEntity(folderId = fId, title = "Plan", content = "Base"))
+        author.sync!!.syncNow()
+
+        val share = assertIs<SharePublicOutcome.Ok>(
+            author.shared.shareItemPublicly(SHARED_KIND_NOTE, noteId, accessMode = SHARED_MODE_READ_WRITE)
+        )
+        val conn = assertIs<ConnectSharedOutcome.Connected>(bob.shared.connectSharedLink(share.shareUrl))
+        val contribUrl = assertNotNull(conn.contributorShareUrl)
+        val out = author.shared.sharedOutFlow.first().single()
+        assertIs<AddCollaboratorOutcome.Ok>(author.shared.addCollaboratorLink(out, contribUrl))
+
+        val bobNote = bob.shared.sharedWithMeFlow.first().entries.single().directNotes.single()
+        bob.repo.openNoteAcrossSpaces(bobNote.id)
+        val buf = bob.repo.noteEditorSession.editorStateFlow.value.bufferId
+        bob.repo.noteEditorSession.edit(buf) { it.copy(text = "Base\nEdited just before Cmd+Q") }
+
+        // Do NOT wait for the 4s debounce or call syncSharedLink: flushForExit() must publish immediately
+        bob.shared.flushForExit()
+
+        author.shared.refreshAllSharedOutManifests()
+        assertEquals("Base\nEdited just before Cmd+Q", author.db.noteDao().getNoteById(noteId).first()!!.content)
+
+        // Calling flushForExit() a second time with no further edits must perform zero Drive requests
+        drive.requests.clear()
+        bob.shared.flushForExit()
+        assertTrue(drive.requests.isEmpty(), "expected no extra Drive requests when already published, got ${drive.requests}")
     }
 }
