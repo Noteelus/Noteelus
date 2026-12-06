@@ -1426,8 +1426,10 @@
     <string name="snackbar_media_download_failed">Could not download attachment from Google Drive</string>
     <string name="snackbar_media_export_saved">Copy saved</string>
     <string name="snackbar_media_export_failed">Could not export attachment</string>
-    <string name="drive_default_media_storage_title">Default storage for large files</string>
-    <string name="drive_default_media_storage_desc">Storage rule for new notes: everything on this device (Local), videos and files ≥ 3 MB on Drive only (Large media), or all attachments on Drive (All online).</string>
+    <string name="drive_default_media_storage_title">Default media storage</string>
+    <string name="drive_default_media_storage_desc_local">New notes: media kept locally</string>
+    <string name="drive_default_media_storage_desc_large">New notes: videos and files ≥ 3 MB on Drive</string>
+    <string name="drive_default_media_storage_desc_online">New notes: all media on Drive</string>
     <string name="export_dialog_title_pdf">Export as PDF</string>
     <string name="export_dialog_title_jpg">Export as Image</string>
     <string name="export_dialog_tab_preview">Preview</string>

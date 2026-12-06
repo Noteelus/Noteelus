@@ -51,7 +51,9 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.SecondaryDriveStatus
 import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
-import noteelus.composeapp.generated.resources.drive_default_media_storage_desc
+import noteelus.composeapp.generated.resources.drive_default_media_storage_desc_large
+import noteelus.composeapp.generated.resources.drive_default_media_storage_desc_local
+import noteelus.composeapp.generated.resources.drive_default_media_storage_desc_online
 import noteelus.composeapp.generated.resources.drive_default_media_storage_title
 import noteelus.composeapp.generated.resources.note_storage_local_short
 import noteelus.composeapp.generated.resources.note_storage_online_only_large_short
@@ -753,7 +755,13 @@ fun driveSettingsRows(
             rows.add {
                 SettingsRow(
                     label = stringResource(Res.string.drive_default_media_storage_title),
-                    description = stringResource(Res.string.drive_default_media_storage_desc),
+                    description = stringResource(
+                        when (defaultMediaStorage) {
+                            NoteMediaStorage.LOCAL -> Res.string.drive_default_media_storage_desc_local
+                            NoteMediaStorage.ONLINE_ONLY_LARGE -> Res.string.drive_default_media_storage_desc_large
+                            NoteMediaStorage.ONLINE_ONLY -> Res.string.drive_default_media_storage_desc_online
+                        }
+                    ),
                     below = {
                         SettingsSegmented(
                             options = listOf(
