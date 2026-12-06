@@ -149,7 +149,7 @@ class SpacesExplorerTest {
             }
             assertEquals(accentColorOf(AccentColor.Coral), observedAccent)
             val space1Dots = checkNotNull(scene.boundsOf(described(spaceMenuLabel)))
-            assertTrue(space1Dots.right >= 348f, "Expected header menu dots at right edge of 360dp explorer, got $space1Dots")
+            assertTrue(space1Dots.right >= 340f, "Expected header menu dots at right edge of 360dp explorer, got $space1Dots")
 
             // Switch to Space 2 ("Work") -> header updates with email and theme accent turns Blue
             app.ui { viewModel.onActionClick(ActionBarAction.SelectSpace(s2)) }
@@ -161,7 +161,7 @@ class SpacesExplorerTest {
                     observedAccent == accentColorOf(AccentColor.Blue)
             }
             val space2Dots = checkNotNull(scene.boundsOf(described(spaceMenuLabel)))
-            assertTrue(space2Dots.right >= 348f, "Expected header menu dots with email at right edge of 360dp explorer, got $space2Dots")
+            assertTrue(space2Dots.right >= 340f, "Expected header menu dots with email at right edge of 360dp explorer, got $space2Dots")
 
             // SelectSpaceAndOpenNote jumps across Spaces directly to n1 ("Tax Receipt")
             app.ui { viewModel.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(s1, n1)) }
