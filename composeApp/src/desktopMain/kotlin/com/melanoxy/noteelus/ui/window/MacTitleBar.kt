@@ -1,12 +1,15 @@
 package com.melanoxy.noteelus.ui.window
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -16,6 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowState
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
@@ -38,6 +42,7 @@ import javax.swing.SwingUtilities
 
 // The height of the Mac's title bar, which the window's content now draws under
 val MacTitleBarHeight = 28.dp
+val MacUnifiedTitleBarHeight = 32.dp
 
 // Réglages asked from the Mac's app menu (Cmd+,): nothing opens while the app is locked
 fun requestSettingsUnlessLocked(lock: AppLock?, manager: NoteeManager) {
@@ -68,30 +73,45 @@ fun MacTitleBar(
     // opens Réglages, no padlock, no pin. It stays an empty band, so the window does not move
     isLocked: Boolean = false,
     leftContent: @Composable RowScope.() -> Unit = {},
+    height: Dp = MacTitleBarHeight,
+    centerContent: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().height(MacTitleBarHeight)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
             .background(MaterialTheme.colorScheme.surfaceVariant),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isLocked) {
-            Spacer(Modifier.weight(1f))
-            return@Row
-        }
+        if (isLocked) return@Box
         Row(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            leftContent()
+            Row(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leftContent()
+                if (centerContent != null) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 78.dp, end = 8.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        centerContent()
+                    }
+                }
+            }
+            beforePin()
+            // The buttons are 24 dp around their 16 dp icons: the icons stay where they were
+            if (onLock != null) {
+                TitleBarPadlock(onLock)
+                Spacer(Modifier.width(2.dp))
+            }
+            TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
+            Spacer(Modifier.width(6.dp))
         }
-        beforePin()
-        // The buttons are 24 dp around their 16 dp icons: the icons stay where they were
-        if (onLock != null) {
-            TitleBarPadlock(onLock)
-            Spacer(Modifier.width(2.dp))
-        }
-        TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
-        Spacer(Modifier.width(6.dp))
     }
 }
 

@@ -20,6 +20,7 @@ actual fun TwoPaneLayout(
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
     singlePaneContent: (@Composable () -> Unit)?,
+    topBar: (@Composable () -> Unit)?,
 ) {
     MobileTwoPaneLayout(
         modifier = modifier,

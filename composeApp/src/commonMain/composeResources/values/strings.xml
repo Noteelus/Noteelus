@@ -1522,4 +1522,11 @@
     <string name="link_browser_system_default">System default</string>
     <string name="link_browser_inherit">Inherit (%1$s)</string>
     <string name="link_browser_unavailable">%1$s (not installed)</string>
+
+    <!-- Desktop pure top bar -->
+    <string name="top_bar_search_hint">Search a note, a file or a command…</string>
+    <string name="top_bar_search_a11y">Quick search and commands</string>
+    <string name="top_bar_quick_actions">Quick actions</string>
+    <string name="top_bar_find_in_note">Find in current note</string>
+    <string name="top_bar_no_matching_notes">No matching notes</string>
 </resources>

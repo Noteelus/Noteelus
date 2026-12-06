@@ -303,7 +303,7 @@ fun ExplorerSearchAndSortRow(
         fontWeight = FontWeight.Normal,
         color = colors.text,
     )
-    val searchShape = RoundedCornerShape(if (isTouch) 8.dp else 7.dp)
+    val searchShape = if (isTouch) RoundedCornerShape(8.dp) else CircleShape
 
     Row(
         modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -313,15 +313,19 @@ fun ExplorerSearchAndSortRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(if (isTouch) 38.dp else 28.dp)
+                .height(if (isTouch) 38.dp else 30.dp)
                 .clip(searchShape)
-                .background(colors.insetBg, searchShape)
+                .background(if (isTouch) colors.insetBg else colors.cardBg, searchShape)
                 .border(
-                    width = if (isFocused) 1.dp else 0.75.dp,
-                    color = if (isFocused) colors.accent.copy(alpha = 0.65f) else colors.border,
+                    width = if (isFocused || !isTouch) 1.dp else 0.75.dp,
+                    color = when {
+                        isFocused -> colors.accent.copy(alpha = 0.65f)
+                        !isTouch -> colors.cardBorder
+                        else -> colors.border
+                    },
                     shape = searchShape,
                 )
-                .padding(start = if (isTouch) 10.dp else 8.dp, end = 6.dp),
+                .padding(start = 10.dp, end = if (isTouch) 6.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {

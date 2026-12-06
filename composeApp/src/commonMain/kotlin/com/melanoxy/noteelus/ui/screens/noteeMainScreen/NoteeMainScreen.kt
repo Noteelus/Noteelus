@@ -19,7 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -64,7 +67,11 @@ import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
+import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
+import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopPureTopBar
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
@@ -96,6 +103,7 @@ import com.melanoxy.noteelus.data.local.domain.model.matching
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
@@ -155,8 +163,11 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
@@ -373,13 +384,64 @@ fun NoteeMainScreen(
     }
 
     val dragKeys = remember { DragKeys() }
+    var isQuickPaletteOpen by remember { mutableStateOf(false) }
+    var searchBarRootBounds by remember { mutableStateOf<Rect?>(null) }
+    val isMacDesktop = getPlatform().platformOs == PlatformOs.MAC
+    val topBarSlot = LocalDesktopTopBarSlot.current
+    val isMinimal by sharedComponentViewModel.twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
+    if (topBarSlot != null) {
+        val showInTitleBar = platformIsDesktop() && !isFullScreen && !isMinimal && keychainSinglePane == null
+        val latestActionBarUiState by rememberUpdatedState(actionBarUiState)
+        val latestIsPaletteOpen by rememberUpdatedState(isQuickPaletteOpen)
+        val latestOnToggleFindInNote by rememberUpdatedState {
+            editorViewModel.editorUiState.searchBarEditorUiState.onToggleSearchBar()
+        }
+        val latestOnPaletteOpenChange by rememberUpdatedState<(Boolean) -> Unit> { isQuickPaletteOpen = it }
+        DisposableEffect(topBarSlot, showInTitleBar) {
+            topBarSlot.content = if (showInTitleBar) {
+                {
+                    DesktopPureTopBar(
+                        actionBarUiState = latestActionBarUiState,
+                        onToggleFindInNote = latestOnToggleFindInNote,
+                        isPaletteOpen = latestIsPaletteOpen,
+                        onPaletteOpenChange = latestOnPaletteOpenChange,
+                        inTitleBar = true,
+                    )
+                }
+            } else {
+                null
+            }
+            onDispose { topBarSlot.content = null }
+        }
+    }
     CompositionLocalProvider(LocalDragKeys provides dragKeys) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .dragKeysHome(dragKeys)
+            .pointerInput(isQuickPaletteOpen, topBarSlot) {
+                if (!isQuickPaletteOpen) return@pointerInput
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press) {
+                            val pos = event.changes.firstOrNull()?.position
+                            val onInlineTopBar = topBarSlot == null && pos != null && searchBarRootBounds?.contains(pos) == true
+                            if (!onInlineTopBar) {
+                                isQuickPaletteOpen = false
+                                focusManager.clearFocus()
+                            }
+                        }
+                    }
+                }
+            }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
+                    val isCmdMod = if (isMacDesktop) event.isMetaPressed && !event.isCtrlPressed else event.isCtrlPressed && !event.isMetaPressed
+                    if (platformIsDesktop() && !isFullScreen && isCmdMod && !event.isShiftPressed && !event.isAltPressed && event.key == Key.P) {
+                        isQuickPaletteOpen = !isQuickPaletteOpen
+                        return@onPreviewKeyEvent true
+                    }
                     val spacesTree = actionBarUiState.spacesTreeStateFlow.value
                     val spaces = spacesTree.spaces
                     val currentIndex = spaces.indexOfFirst { it.space.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
@@ -405,10 +467,24 @@ fun NoteeMainScreen(
                         onClose = { sharedComponentViewModel.closeSettings() },
                         sharedComponentViewModel = sharedComponentViewModel,
                         background = Color.Transparent,
+                        inSidePanel = true,
                     )
                 },
             ),
             singlePaneContent = keychainSinglePane,
+            topBar = if (platformIsDesktop() && topBarSlot == null) {
+                {
+                    DesktopPureTopBar(
+                        actionBarUiState = actionBarUiState,
+                        onToggleFindInNote = {
+                            editorViewModel.editorUiState.searchBarEditorUiState.onToggleSearchBar()
+                        },
+                        isPaletteOpen = isQuickPaletteOpen,
+                        onPaletteOpenChange = { isQuickPaletteOpen = it },
+                        onSearchBarBoundsChanged = { searchBarRootBounds = it },
+                    )
+                }
+            } else null,
             firstContent = {
                 WithTextScale(textScale) {
                     EditorScreen(
@@ -709,7 +785,7 @@ fun ExplorerContent(
         )
 
         ResponsiveToolbar(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
             responsiveToolbarStyle = ResponsiveToolbarStyle(
                 iconSize = if (!isTouch) SmallIconSize else IconSize,
                 iconTint = Notee.colors.icon,
@@ -740,7 +816,7 @@ fun ExplorerContent(
                 if (!isTouch) {
                     it.clip(spaceCardShape)
                         .background(Notee.colors.cardBg, spaceCardShape)
-                        .border(1.dp, Notee.colors.border, spaceCardShape)
+                        .border(1.dp, Notee.colors.cardBorder, spaceCardShape)
                 } else {
                     it.background(Notee.colors.cardBg)
                 }

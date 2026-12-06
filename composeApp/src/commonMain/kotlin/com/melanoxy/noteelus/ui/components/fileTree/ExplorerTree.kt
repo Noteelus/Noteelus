@@ -202,8 +202,8 @@ fun ExplorerBonsaiStyle(
             nodeCollapsedIcon = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> when {
-                        content.isLocked -> lockPainter
                         content.isKeychain -> shieldKeyPainter
+                        content.isLocked -> lockPainter
                         content.isEncrypted -> lockOpenPainter
                         else -> boxPainter
                     }
@@ -214,8 +214,8 @@ fun ExplorerBonsaiStyle(
             nodeExpandedIcon = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> when {
-                        content.isLocked -> lockPainter
                         content.isKeychain -> shieldKeyPainter
+                        content.isLocked -> lockPainter
                         content.isEncrypted -> lockOpenPainter
                         else -> boxPainter
                     }

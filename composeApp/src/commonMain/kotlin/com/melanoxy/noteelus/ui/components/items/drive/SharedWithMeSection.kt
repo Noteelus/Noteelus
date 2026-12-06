@@ -112,8 +112,7 @@ fun SharedWithMeSection(
     val expandedLinks = remember { mutableStateMapOf<Long, Boolean>() }
     val expandedFolders = remember { mutableStateMapOf<Long, Boolean>() }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border)
+    Column(modifier = modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

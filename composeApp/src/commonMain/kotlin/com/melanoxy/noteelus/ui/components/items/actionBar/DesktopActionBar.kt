@@ -41,10 +41,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.melanoxy.noteelus.ui.components.items.drive.shareButtonMenuEntries
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.KeychainIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -58,7 +65,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrain
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
@@ -71,7 +77,6 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
-import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -93,6 +98,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_icon_settings
+import noteelus.composeapp.generated.resources.keychain_container_type_keychain
 import noteelus.composeapp.generated.resources.lock_padlock
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.koin.compose.currentKoinScope
@@ -151,18 +157,19 @@ fun DesktopActionBar(
     // Match the macOS window's bottom-left 16.dp corner inside TwoPaneLayout's 4.dp outer padding
     // so the bottom-left corner stays concentric and never pokes past the rounded window
     val barShape = RoundedCornerShape(
-        topStart = CornerShapeMinSize,
-        topEnd = CornerShapeMinSize,
-        bottomEnd = CornerShapeMinSize,
-        bottomStart = if (isMac) CornerShapeMaxSize - DefaultPadding else CornerShapeMinSize,
+        topStart = 10.dp,
+        topEnd = 10.dp,
+        bottomEnd = 10.dp,
+        bottomStart = if (isMac) CornerShapeMaxSize - DefaultPadding else 10.dp,
     )
-    val barBg = if (isToggled) Notee.colors.windowBg else MaterialTheme.colorScheme.tertiaryContainer
+    val isDarkTheme = Notee.colors.isDark
+    val barBg = if (isDarkTheme) Notee.colors.headerBg else Color(0xFFF4F5F8)
+    val barBorder = Notee.colors.cardBorder
     val hasUpdate = LocalAppUpdater.current?.state?.collectAsState()?.value?.advertisedUpdate != null
     Column(
-        modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
-            .shadow(elevation = DefaultElevation, shape = barShape)
+        modifier = modifier.fillMaxHeight().wrapContentHeight()
             .background(barBg, barShape)
-            .then(if (isToggled) Modifier.border(0.5.dp, Notee.colors.border, barShape) else Modifier),
+            .border(1.dp, barBorder, barShape),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -178,7 +185,7 @@ fun DesktopActionBar(
             // Top section with menu and settings ICONS
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(DefaultPadding),
+                    .padding(horizontal = if (isToggled) 8.dp else DefaultPadding, vertical = DefaultPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 // Alone in the closed bar, the menu sign sits in its middle, over the cards: at the
                 // bar's left edge it looked off, with an odd padding (the owner, 12 November)
@@ -190,26 +197,18 @@ fun DesktopActionBar(
                 ) {
                     // The icon follows the panel, not its own clicks: the three bars while it is closed,
                     // the cross while it is open.
-                    Box {
-                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
-                            iconColor = Notee.colors.icon,
-                            animationType = AnimationType.CLICK,
-                            active = isToggled,
-                            modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
-                            onClick = {
-                                val opens = !isToggled
-                                actionBarUiState.onExplorerOpenChange(opens)
-                                // Closing the panel closes Réglages with it
-                                if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
-                                actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
-                            })
-                        if (!isToggled && hasUpdate) {
-                            AppUpdateBadgeDot(
-                                ringColor = barBg,
-                                modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
-                            )
-                        }
-                    }
+                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
+                        iconColor = Notee.colors.icon,
+                        animationType = AnimationType.CLICK,
+                        active = isToggled,
+                        modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
+                        onClick = {
+                            val opens = !isToggled
+                            actionBarUiState.onExplorerOpenChange(opens)
+                            // Closing the panel closes Réglages with it
+                            if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
+                            actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                        })
 
                     if (isToggled) {
                         HorizontalDivider(
@@ -228,64 +227,8 @@ fun DesktopActionBar(
                 )
 
                 if (isToggled) {
-                    val gear = @Composable {
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isHovered by interactionSource.collectIsHoveredAsState()
-                        val rotation by animateFloatAsState(
-                            targetValue = when {
-                                isSettingsOpen -> 45f
-                                isHovered -> 30f
-                                else -> 0f
-                            },
-                            animationSpec = tween(220),
-                            label = "settings_gear_rotation",
-                        )
-                        val tint by animateColorAsState(
-                            targetValue = when {
-                                isSettingsOpen -> Notee.colors.accent
-                                isHovered -> Notee.colors.icon
-                                else -> Notee.colors.icon.copy(alpha = 0.72f)
-                            },
-                            animationSpec = tween(120),
-                            label = "settings_gear_tint",
-                        )
-                        NoteeIconButtonBox(
-                            onClick = {
-                                if (isSettingsOpen) actionBarUiState.onCloseSettings()
-                                else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                            },
-                            modifier = if (isSettingsOpen) {
-                                Modifier.background(Notee.colors.accent.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-                            } else {
-                                Modifier
-                            },
-                            size = IconSize,
-                            label = stringResource(Res.string.a11y_icon_settings),
-                            tooltip = Res.string.a11y_icon_settings,
-                            shortcut = if (isMac) "⌘," else null,
-                            isSelected = isSettingsOpen,
-                            interactionSource = interactionSource,
-                        ) {
-                            Box {
-                                Icon(
-                                    imageVector = ActionbarIconPack.Settings,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(ExplorerHeaderIconSize)
-                                        .graphicsLayer { rotationZ = rotation },
-                                    tint = tint,
-                                )
-                                if (hasUpdate) {
-                                    AppUpdateBadgeDot(
-                                        ringColor = barBg,
-                                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
                     // Windows and Linux have no title band of the app's own: the padlock and the
-                    // pin sit beside the gear there. The Mac has them in its band
+                    // pin sit at the right of the open header there. The Mac keeps its title centered.
                     val appLock = currentKoinScope().getOrNull<AppLock>()
                     val userPreferencesRepository = currentKoinScope().getOrNull<UserPreferencesRepository>()
                     val hasLockHere = !isMac && appLock != null && appLock.canLock
@@ -294,7 +237,6 @@ fun DesktopActionBar(
                         val scope = rememberCoroutineScope()
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (hasLockHere) {
-                                // The bars' icon button, as the Mac's padlock in its title band
                                 NoteeIconButton(
                                     icon = ActionbarIconPack.Lock,
                                     onClick = appLock::onPadlock,
@@ -310,10 +252,9 @@ fun DesktopActionBar(
                                     onToggle = { scope.launch { userPreferencesRepository.toggleAlwaysOnTop() } },
                                 )
                             }
-                            gear()
                         }
                     } else {
-                        gear()
+                        Spacer(Modifier.size(IconSize))
                     }
                 }
             }
@@ -342,25 +283,19 @@ fun DesktopActionBar(
 
                 }
 
-                if (isToggled) VerticalDivider(
-                    modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
-                    color = Notee.colors.border,
-                    thickness = 0.5.dp
-                )
+                if (isToggled) Spacer(Modifier.width(4.dp))
 
 
                 Column(
                     modifier = Modifier.fillMaxHeight().wrapContentWidth()
-                        .padding(top = BigPadding),
+                        .padding(top = BigPadding, start = 4.dp, end = 4.dp),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
 
-                    // Each group of actions in one card (the owner's choice « groupes en cartes » of
-                    // 12 November, from pictures, after tiles tried on the real app): bare heavy icons
-                    // and three-dot separators, which read as menus, did not sit with the rest
-                    val card = RoundedCornerShape(ActionBarCardCorner)
+                    // Soft floating white capsules per category with ambient halo shadows and hairline borders;
+                    // « Fichiers » (+ any Keychain vault) shares a bottom capsule above Spaces & Settings.
                     val groups = buildList<List<ActionStateItem>> {
                         var group = mutableListOf<ActionStateItem>()
                         actionBarUiState.actionStateItems.forEach { item ->
@@ -371,87 +306,224 @@ fun DesktopActionBar(
                         }
                         if (group.isNotEmpty()) add(group)
                     }
-                    // « Fichiers » is a place, not an action on the open note: its card stands apart
+                    // « Fichiers » is a place, not an action on the open note: its slot stands apart
                     // from the actions', last, at the bar's foot (the owner's choice, FilesEntry.kt)
                     val places = groups.filter { group -> group.any { it.isAPlace } }
-                    val cardOf: @Composable (List<ActionStateItem>) -> Unit = { group ->
+                    val capsuleShape = RoundedCornerShape(13.dp)
+                    val capsuleBg = if (isDarkTheme) Notee.colors.menuBg else Notee.colors.cardBg
+                    val capsuleBorder = if (isDarkTheme) {
+                        Notee.colors.border
+                    } else {
+                        Color(0xFF0F172A).copy(alpha = 0.055f)
+                    }
+                    val capsuleBorderWidth = if (isDarkTheme) 1.dp else 0.5.dp
+                    val railIconTint = if (isDarkTheme) {
+                        Notee.colors.icon.copy(alpha = 0.88f)
+                    } else {
+                        Color(0xFF475569)
+                    }
+                    val capsuleModifier = Modifier
+                        .padding(vertical = 5.dp)
+                        .softRailCapsuleShadow(13.dp, isDarkTheme)
+                        .background(capsuleBg, capsuleShape)
+                        .border(capsuleBorderWidth, capsuleBorder, capsuleShape)
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                    val renderActionItem: @Composable (ActionStateItem) -> Unit = { actionItem ->
+                        if (actionItem.imageVector == ActionbarIconPack.Share) {
+                            var shareMenuOpen by remember { mutableStateOf(false) }
+                            val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
+                            val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
+                            val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
+                            Box {
+                                NoteeIconButtonBox(
+                                    onClick = { shareMenuOpen = true },
+                                    size = ActionBarButtonSize,
+                                    label = actionItem.labelResourceId?.let { stringResource(it) },
+                                    tooltip = actionItem.labelResourceId,
+                                    shortcut = null,
+                                ) {
+                                    Icon(
+                                        imageVector = actionItem.imageVector,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ActionBarIconSize),
+                                        tint = actionItem.iconTint ?: railIconTint,
+                                    )
+                                }
+                                if (shareMenuOpen) {
+                                    NoteeMenu(
+                                        expanded = true,
+                                        onDismissRequest = { shareMenuOpen = false },
+                                        entries = shareButtonMenuEntries(
+                                            isDriveConnected = isDriveConnected,
+                                            canShareCurrentNote = canSharePublicly,
+                                            currentNoteOutShare = currentOutShare,
+                                            onAction = actionBarUiState.onActionClick,
+                                        ),
+                                    )
+                                }
+                            }
+                        } else {
+                            NoteeIconButtonBox(
+                                onClick = { actionItem.onClick?.invoke() },
+                                size = ActionBarButtonSize,
+                                label = actionItem.labelResourceId?.let { stringResource(it) },
+                                tooltip = actionItem.labelResourceId,
+                                // « Fichiers » has keys of its own, said after its name
+                                shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
+                            ) {
+                                Icon(
+                                    imageVector = actionItem.imageVector,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(ActionBarIconSize),
+                                    tint = actionItem.iconTint ?: railIconTint,
+                                )
+                            }
+                        }
+                    }
+                    val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
+                    val explorerTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+                    val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
+                    val keychainTargets = remember(spacesTree, explorerTree) {
+                        val trees = if (spacesTree.spaces.isNotEmpty()) {
+                            spacesTree.spaces.map { it.space.id as Long? to it.tree }
+                        } else {
+                            listOf(null to explorerTree)
+                        }
+                        trees.flatMap { (spaceId, tree) ->
+                            tree.containers
+                                .filter { it.container.isKeychain }
+                                .map { branch -> Triple(spaceId, branch.container, branch.isLocked) }
+                        }
+                    }
+                    val actionGroups = groups - places.toSet()
+                    actionGroups.forEach { group ->
                         Column(
-                            modifier = Modifier.padding(vertical = 4.dp)
-                                .background(Notee.colors.cardBg, card)
-                                .border(0.5.dp, Notee.colors.border, card)
-                                .padding(ActionBarCardPadding),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = capsuleModifier,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            group.forEach { actionItem ->
-                                if (actionItem.imageVector == ActionbarIconPack.Share) {
-                                    var shareMenuOpen by remember { mutableStateOf(false) }
-                                    val isDriveConnected by actionBarUiState.isAnyDriveConnectedStateFlow.collectAsState()
-                                    val canSharePublicly by actionBarUiState.canShareCurrentNotePubliclyStateFlow.collectAsState()
-                                    val currentOutShare by actionBarUiState.currentNoteSharedOutStateFlow.collectAsState()
-                                    Box {
-                                        NoteeIconButtonBox(
-                                            onClick = { shareMenuOpen = true },
-                                            size = ActionBarButtonSize,
-                                            label = actionItem.labelResourceId?.let { stringResource(it) },
-                                            tooltip = actionItem.labelResourceId,
-                                            shortcut = null,
-                                        ) {
-                                            Icon(
-                                                imageVector = actionItem.imageVector,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(ActionBarIconSize),
-                                                tint = actionItem.iconTint ?: Notee.colors.icon,
-                                            )
-                                        }
-                                        if (shareMenuOpen) {
-                                            NoteeMenu(
-                                                expanded = true,
-                                                onDismissRequest = { shareMenuOpen = false },
-                                                entries = shareButtonMenuEntries(
-                                                    isDriveConnected = isDriveConnected,
-                                                    canShareCurrentNote = canSharePublicly,
-                                                    currentNoteOutShare = currentOutShare,
-                                                    onAction = actionBarUiState.onActionClick,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                } else {
+                            group.forEach { renderActionItem(it) }
+                        }
+                    }
+                    if (places.isNotEmpty() || keychainTargets.isNotEmpty()) {
+                        Column(
+                            modifier = capsuleModifier,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            places.flatten().forEach { renderActionItem(it) }
+                            if (keychainTargets.isNotEmpty()) {
+                                var keychainMenuOpen by remember { mutableStateOf(false) }
+                                val keychainLabel = stringResource(Res.string.keychain_container_type_keychain)
+                                Box {
                                     NoteeIconButtonBox(
-                                        onClick = { actionItem.onClick?.invoke() },
+                                        onClick = {
+                                            if (keychainTargets.size == 1) {
+                                                val (spaceId, container, isLocked) = keychainTargets.first()
+                                                actionBarUiState.onActionClick(
+                                                    ActionBarAction.OpenKeychainContainer(spaceId, container, isLocked)
+                                                )
+                                            } else {
+                                                keychainMenuOpen = true
+                                            }
+                                        },
                                         size = ActionBarButtonSize,
-                                        label = actionItem.labelResourceId?.let { stringResource(it) },
-                                        tooltip = actionItem.labelResourceId,
-                                        // « Fichiers » has keys of its own, said after its name
-                                        shortcut = if (actionItem.isAPlace) KeyShortcut.FILES.keysName() else null,
+                                        label = keychainLabel,
+                                        tooltip = Res.string.keychain_container_type_keychain,
                                     ) {
                                         Icon(
-                                            imageVector = actionItem.imageVector,
+                                            imageVector = KeychainIcons.ShieldKey,
                                             contentDescription = null,
                                             modifier = Modifier.size(ActionBarIconSize),
-                                            tint = actionItem.iconTint ?: Notee.colors.icon,
+                                            tint = railIconTint,
+                                        )
+                                    }
+                                    if (keychainMenuOpen && keychainTargets.size > 1) {
+                                        NoteeMenu(
+                                            expanded = true,
+                                            onDismissRequest = { keychainMenuOpen = false },
+                                            entries = keychainTargets.map { (spaceId, container, isLocked) ->
+                                                NoteeMenuEntry.Action(
+                                                    label = container.name,
+                                                    onClick = {
+                                                        actionBarUiState.onActionClick(
+                                                            ActionBarAction.OpenKeychainContainer(spaceId, container, isLocked)
+                                                        )
+                                                    },
+                                                )
+                                            },
                                         )
                                     }
                                 }
                             }
                         }
                     }
-                    val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
-                    val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
-                    (groups - places.toSet()).forEach { cardOf(it) }
-                    if (places.isNotEmpty()) {
-                        Spacer(Modifier.weight(1f))
-                        if (!isToggled) {
-                            CollapsedRailSpaceCard(
-                                spaces = spacesTree.spaces.map { it.space },
-                                activeSpaceId = spacesTree.activeSpaceId,
-                                defaultAccent = defaultAccent,
-                                onSelectSpace = { actionBarUiState.onActionClick(ActionBarAction.SelectSpace(it)) },
-                                onCreateSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateNewSpace) },
-                            )
+                    Spacer(Modifier.weight(1f))
+                    if (!isToggled) {
+                        CollapsedRailSpaceCard(
+                            spaces = spacesTree.spaces.map { it.space },
+                            activeSpaceId = spacesTree.activeSpaceId,
+                            defaultAccent = defaultAccent,
+                            onSelectSpace = { actionBarUiState.onActionClick(ActionBarAction.SelectSpace(it)) },
+                            onCreateSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateNewSpace) },
+                        )
+                    }
+                    run {
+                        val settingsInteractionSource = remember { MutableInteractionSource() }
+                        val isSettingsHovered by settingsInteractionSource.collectIsHoveredAsState()
+                        val settingsRotation by animateFloatAsState(
+                            targetValue = when {
+                                isSettingsOpen -> 45f
+                                isSettingsHovered -> 30f
+                                else -> 0f
+                            },
+                            animationSpec = tween(220),
+                            label = "rail_settings_gear_rotation",
+                        )
+                        val settingsTint by animateColorAsState(
+                            targetValue = when {
+                                isSettingsOpen -> Notee.colors.accent
+                                else -> railIconTint
+                            },
+                            animationSpec = tween(120),
+                            label = "rail_settings_gear_tint",
+                        )
+                        Box(modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)) {
+                            NoteeIconButtonBox(
+                                onClick = {
+                                    if (isSettingsOpen) actionBarUiState.onCloseSettings()
+                                    else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                                },
+                                modifier = if (isSettingsOpen) {
+                                    Modifier.background(Notee.colors.accent.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                                } else {
+                                    Modifier
+                                },
+                                size = ActionBarButtonSize,
+                                label = stringResource(Res.string.a11y_icon_settings),
+                                tooltip = Res.string.a11y_icon_settings,
+                                shortcut = if (isMac) "⌘," else null,
+                                isSelected = isSettingsOpen,
+                                interactionSource = settingsInteractionSource,
+                            ) {
+                                Box {
+                                    Icon(
+                                        imageVector = ActionbarIconPack.Settings,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(ActionBarIconSize)
+                                            .graphicsLayer { rotationZ = settingsRotation },
+                                        tint = settingsTint,
+                                    )
+                                    if (hasUpdate) {
+                                        AppUpdateBadgeDot(
+                                            ringColor = Notee.colors.windowBg,
+                                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        places.forEach { cardOf(it) }
                     }
                 }
             }
@@ -459,11 +531,30 @@ fun DesktopActionBar(
     }
 }
 
-// The cards of the bar's groups of actions
+// Multi-layer Canvas ambient halo for floating white rail capsules in light themes
+private fun Modifier.softRailCapsuleShadow(cornerRadius: Dp, isDark: Boolean): Modifier =
+    if (isDark) this
+    else drawBehind {
+        val baseCorner = cornerRadius.toPx()
+        val layers = listOf(
+            Triple(0.032f, 1.dp.toPx(), 1.dp.toPx()),
+            Triple(0.020f, 2.5.dp.toPx(), 2.dp.toPx()),
+            Triple(0.012f, 4.5.dp.toPx(), 3.5.dp.toPx()),
+        )
+        for ((alpha, offsetY, spread) in layers) {
+            val r = baseCorner + spread
+            drawRoundRect(
+                color = Color(0xFF0F172A).copy(alpha = alpha),
+                topLeft = Offset(-spread, offsetY - spread),
+                size = Size(size.width + spread * 2f, size.height + spread * 2f),
+                cornerRadius = CornerRadius(r, r),
+            )
+        }
+    }
+
+// The groups of actions in the rail
 private val ActionBarButtonSize = 30.dp
-private val ActionBarIconSize = 19.dp
-private val ActionBarCardCorner = 9.dp
-private val ActionBarCardPadding = 4.dp
+private val ActionBarIconSize = 18.dp
 private val ExplorerHeaderIconSize = 18.dp
 
 @Composable

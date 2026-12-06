@@ -42,6 +42,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
+import com.melanoxy.noteelus.ui.window.MacUnifiedTitleBarHeight
+import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopTopBarSlot
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.window.ReopenFromTheMacDock
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
@@ -91,6 +94,7 @@ import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.SystemTrust
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.AppUpdateTitleBarPill
+import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
@@ -338,9 +342,20 @@ fun main(args: Array<String>) {
                 val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
                 val headerController = remember { koin.get<PaneNoteHeaderController>() }
                 val isPaneMaximized by noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()
+                val topBarSlot = remember { DesktopTopBarSlot() }
+                val lockState by remember { koin.getOrNull<AppLock>()?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
+                val hostedTopBar = if (!isPaneMaximized) topBarSlot.content else null
+                val effectiveTitleBarHeight = if (hostedTopBar != null && !lockState.isLocked) {
+                    MacUnifiedTitleBarHeight
+                } else {
+                    MacTitleBarHeight
+                }
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else MacTitleBarHeight)) {
-                        CompositionLocalProvider(LocalWindowTitleBarHostsMaximizedNoteHeader provides !isFullScreen) {
+                    Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else effectiveTitleBarHeight)) {
+                        CompositionLocalProvider(
+                            LocalWindowTitleBarHostsMaximizedNoteHeader provides !isFullScreen,
+                            LocalDesktopTopBarSlot provides if (isFullScreen) null else topBarSlot,
+                        ) {
                             app()
                         }
                     }
@@ -353,32 +368,33 @@ fun main(args: Array<String>) {
                             LaunchedEffect(Unit) {
                                 window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
                             }
-                            // The band is outside App's gate: it follows the lock itself
-                            val lockState by remember { koin.getOrNull<AppLock>()?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
-                            MacTitleBar(
-                                isLocked = lockState.isLocked,
-                                isAlwaysOnTop = alwaysOnTop,
-                                onTogglePin = {
-                                    scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
-                                },
-                                leftContent = {
-                                    if (isPaneMaximized) {
-                                        Spacer(Modifier.width(76.dp))
-                                        PaneNoteHeader(headerController)
-                                    }
-                                },
-                                beforePin = {
-                                    AppUpdateTitleBarPill(
-                                        appUpdater = koin.getOrNull<AppUpdater>(),
-                                        modifier = Modifier.padding(end = 6.dp),
+                            ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
+                                CompositionLocalProvider(LocalAppUpdater provides koin.getOrNull<AppUpdater>()) {
+                                    MacTitleBar(
+                                        isLocked = lockState.isLocked,
+                                        isAlwaysOnTop = alwaysOnTop,
+                                        onTogglePin = {
+                                            scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
+                                        },
+                                        height = effectiveTitleBarHeight,
+                                        centerContent = hostedTopBar,
+                                        leftContent = {
+                                            if (isPaneMaximized) {
+                                                Spacer(Modifier.width(76.dp))
+                                                PaneNoteHeader(headerController)
+                                            }
+                                        },
+                                        beforePin = {
+                                            AppUpdateTitleBarPill(
+                                                appUpdater = koin.getOrNull<AppUpdater>(),
+                                                modifier = Modifier.padding(end = 6.dp),
+                                            )
+                                            DriveWarning(modifier = Modifier.padding(end = 2.dp))
+                                        },
+                                        onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
                                     )
-                                    // The band is outside the app's screen: it asks the same queue of conflicts
-                                    ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
-                                        DriveWarning(modifier = Modifier.padding(end = 2.dp))
-                                    }
-                                },
-                                onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
-                            )
+                                }
+                            }
                         }
                     }
                 }
