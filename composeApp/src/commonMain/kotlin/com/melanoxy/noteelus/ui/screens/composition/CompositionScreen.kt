@@ -419,9 +419,11 @@ fun CompositionScreen(
         ) {*/
 
 
-        // A link of the note opens through the platform, and one it cannot open does nothing
+        // A link of the note opens through the note's chosen browser if any, otherwise the platform default
         val platformUriHandler = LocalUriHandler.current
-        val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
+        val uriHandler = remember(platformUriHandler, compositionUiState.onOpenLink) {
+            NoteeUriHandler(platformUriHandler, compositionUiState.onOpenLink)
+        }
         val itemMenuState = remember { ItemMenuState() }
         val graphPanels = remember { PaneGraphPanels() }
         val mapPanels = remember { PaneMapPanels() }
@@ -1144,12 +1146,17 @@ private fun withPlacedParagraph(items: List<CompositionItem>, placed: PlacedPara
     return items.toMutableList().apply { add(if (placed.after) anchor + 1 else anchor, placed.item) }
 }
 
-// Opens the links of the rendered pane through the platform. Compose catches only some of what the
-// platform throws: an address it cannot read on desktop, or no browser on Android, would end the app
-internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : UriHandler {
+// Opens the links of the rendered pane through the note's chosen browser (if any) or the platform default.
+// Compose catches only some of what the platform throws: an address it cannot read on desktop, or no
+// browser on Android, would end the app
+internal class NoteeUriHandler(
+    private val platformUriHandler: UriHandler,
+    private val openInPreferredBrowser: ((String) -> Boolean)? = null,
+) : UriHandler {
 
     override fun openUri(uri: String) {
         try {
+            if (openInPreferredBrowser?.invoke(uri) == true) return
             platformUriHandler.openUri(uri)
         } catch (e: Exception) {
             // Nothing opens, and the note stays as it is

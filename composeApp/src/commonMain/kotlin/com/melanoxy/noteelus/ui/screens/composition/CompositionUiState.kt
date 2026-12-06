@@ -101,6 +101,9 @@ data class CompositionUiState(
     val onSyncReadOnly: () -> Unit = {},
     val remoteCursorsStateFlow: StateFlow<List<LanRemoteCursor>> = MutableStateFlow(emptyList()),
     val onPaneCursorChange: (bufferId: Long, startSource: Int, endSource: Int) -> Unit = { _, _, _ -> },
+    // Opens an http/https link in the browser chosen for the current note (or its folder/container/space).
+    // Returns true if launched in a chosen browser, false to fall back to the OS default UriHandler.
+    val onOpenLink: ((String) -> Boolean)? = null,
 )
 
 // An empty paragraph shown right after, right before, or inside an item anchorKey, not in the note yet

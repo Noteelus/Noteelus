@@ -1499,4 +1499,10 @@
     <string name="export_dialog_a11y_zoom_out">Zoom out preview</string>
     <string name="export_dialog_a11y_zoom_in">Zoom in preview</string>
     <string name="export_dialog_a11y_zoom_reset">Reset preview zoom</string>
+
+    <!-- Link browser selector (Space / Container / Folder / Note) -->
+    <string name="link_browser_menu">Link browser</string>
+    <string name="link_browser_system_default">System default</string>
+    <string name="link_browser_inherit">Inherit (%1$s)</string>
+    <string name="link_browser_unavailable">%1$s (not installed)</string>
 </resources>

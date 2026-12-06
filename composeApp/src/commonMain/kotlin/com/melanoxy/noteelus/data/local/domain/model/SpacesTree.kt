@@ -26,7 +26,84 @@ data class SpacesTree(
 
     fun favouritesOnly(): SpacesTree =
         copy(spaces = spaces.map { it.copy(tree = it.tree.favouritesOnly()) })
+
+    fun ancestryForNoteId(noteId: Long): NodeAncestryUuids? {
+        for (spaceBranch in spaces) {
+            val spaceUuid = spaceBranch.space.uuid
+            for (containerBranch in spaceBranch.tree.containers) {
+                val containerUuid = containerBranch.container.uuid
+                containerBranch.notes.firstOrNull { it.id == noteId }?.let { note ->
+                    return NodeAncestryUuids(
+                        noteUuid = note.uuid,
+                        containerUuid = containerUuid,
+                        spaceUuid = spaceUuid,
+                    )
+                }
+                for (folderBranch in containerBranch.folders) {
+                    folderBranch.notes.firstOrNull { it.id == noteId }?.let { note ->
+                        return NodeAncestryUuids(
+                            noteUuid = note.uuid,
+                            folderUuid = folderBranch.folder.uuid,
+                            containerUuid = containerUuid,
+                            spaceUuid = spaceUuid,
+                        )
+                    }
+                }
+            }
+            for (folderBranch in spaceBranch.tree.folders) {
+                folderBranch.notes.firstOrNull { it.id == noteId }?.let { note ->
+                    return NodeAncestryUuids(
+                        noteUuid = note.uuid,
+                        folderUuid = folderBranch.folder.uuid,
+                        spaceUuid = spaceUuid,
+                    )
+                }
+            }
+        }
+        return null
+    }
+
+    fun ancestryForFolderId(folderId: Long): NodeAncestryUuids? {
+        for (spaceBranch in spaces) {
+            val spaceUuid = spaceBranch.space.uuid
+            for (containerBranch in spaceBranch.tree.containers) {
+                containerBranch.folders.firstOrNull { it.folder.id == folderId }?.let { folderBranch ->
+                    return NodeAncestryUuids(
+                        folderUuid = folderBranch.folder.uuid,
+                        containerUuid = containerBranch.container.uuid,
+                        spaceUuid = spaceUuid,
+                    )
+                }
+            }
+            spaceBranch.tree.folders.firstOrNull { it.folder.id == folderId }?.let { folderBranch ->
+                return NodeAncestryUuids(
+                    folderUuid = folderBranch.folder.uuid,
+                    spaceUuid = spaceUuid,
+                )
+            }
+        }
+        return null
+    }
+
+    fun ancestryForContainerId(containerId: Long): NodeAncestryUuids? {
+        for (spaceBranch in spaces) {
+            spaceBranch.tree.containers.firstOrNull { it.container.id == containerId }?.let { containerBranch ->
+                return NodeAncestryUuids(
+                    containerUuid = containerBranch.container.uuid,
+                    spaceUuid = spaceBranch.space.uuid,
+                )
+            }
+        }
+        return null
+    }
 }
+
+data class NodeAncestryUuids(
+    val noteUuid: String? = null,
+    val folderUuid: String? = null,
+    val containerUuid: String? = null,
+    val spaceUuid: String? = null,
+)
 
 fun NotesTree.isEmpty(): Boolean = containers.isEmpty() && folders.isEmpty()
 

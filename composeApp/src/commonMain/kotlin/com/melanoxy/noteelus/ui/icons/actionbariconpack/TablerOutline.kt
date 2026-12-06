@@ -268,3 +268,14 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.CircleArrowUp: ImageVector
     ).also { circleArrowUp = it }
 
 private var circleArrowUp: ImageVector? = null
+
+// Tabler's « browser », for per-note / folder / container / space link browser selection
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Browser: ImageVector
+    get() = browser ?: tablerOutline(
+        "Browser",
+        "M4 4m0 1a1 1 0 0 1 1 -1h14a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1z",
+        "M4 8l16 0",
+        "M8 4l0 4",
+    ).also { browser = it }
+
+private var browser: ImageVector? = null
