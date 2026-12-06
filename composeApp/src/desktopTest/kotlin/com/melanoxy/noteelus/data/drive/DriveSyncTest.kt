@@ -784,7 +784,7 @@ class DriveSyncTest {
         var typed = false
         drive.beforeAnswer = { method, path ->
             // The listing: the notes are read right after it
-            if (!typed && method == "GET" && path.endsWith("/files")) {
+            if (!typed && method == "GET" && (path.endsWith("/files") || path.endsWith("/changes"))) {
                 typed = true
                 b.session.edit(bufferId) { TextFieldValue("typed during the sync", TextRange(21)) }
             }
@@ -840,12 +840,12 @@ class DriveSyncTest {
 
     // Another device writes the file between this sync's listing and its write
     private fun anotherDeviceWritesRightAfterTheListing(file: FakeDrive.File, text: String) {
-        var listings = 0
+        var listed = false
         var written = false
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path.endsWith("/files")) {
-                listings++
-            } else if (listings == 2 && !written) {
+            if (method == "GET" && (path.endsWith("/files") || path.endsWith("/changes"))) {
+                listed = true
+            } else if (listed && !written) {
                 written = true
                 file.content = text
                 file.revision++
@@ -899,14 +899,14 @@ class DriveSyncTest {
         a.synced()
         var listingsForOneSync = 0
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path.endsWith("/files")) listingsForOneSync++
+            if (method == "GET" && (path.endsWith("/files") || path.endsWith("/changes"))) listingsForOneSync++
         }
         b.synced()
         assertEquals(2, b.conflicts().size)
 
         var listingsForResolveAll = 0
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path.endsWith("/files")) listingsForResolveAll++
+            if (method == "GET" && (path.endsWith("/files") || path.endsWith("/changes"))) listingsForResolveAll++
         }
         b.sync.resolveAll(b.conflicts(), ConflictChoice.ThisDevice)
         drive.beforeAnswer = null

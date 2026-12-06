@@ -97,6 +97,7 @@ internal class DriveAttachments(
     private val syncProgressFlow: MutableStateFlow<DriveSyncProgress?>? = null,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
 ) {
+    private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
     private val posterTurns = Semaphore(4)
     private val tempSealedLock = Mutex()
     private val remoteLock = Mutex()
@@ -104,6 +105,12 @@ internal class DriveAttachments(
     private var sealedRemoteAttachments: Map<String, DriveAttachmentInfo> = emptyMap()
     // Sealed files temporarily downloaded for ONLINE_ONLY preview/playback: (containerUuid, fileUuid)
     private val tempSealedFiles = mutableSetOf<Pair<String, String>>()
+
+    private class MediaSnapshot(
+        val plain: MutableList<DriveFile>,
+        val sealedFiles: MutableList<DriveFile>,
+        val sealedPosters: MutableList<DriveFile>,
+    )
 
     // In-memory snapshot of what Drive already holds, updated after listings/uploads so exit flushes
     // can skip zero-upload passes without hitting Drive or waiting behind background downloads.
@@ -202,14 +209,57 @@ internal class DriveAttachments(
         notesJustSynced.value = true
     }
 
-    suspend fun syncOnce(uploadsOnly: Boolean = false) {
+    suspend fun syncOnce(uploadsOnly: Boolean = false, freshDeltaFromNotes: Boolean = false): Boolean {
         try {
-            val rootId = dao.rootFolderId() ?: return
-            syncPlainFiles(rootId, uploadsOnly = uploadsOnly)
-            syncSealedFiles(uploadsOnly = uploadsOnly)
+            val rootId = dao.rootFolderId() ?: return false
+            var cachedSnapshot: MediaSnapshot? = null
+            suspend fun snapshot(): MediaSnapshot {
+                cachedSnapshot?.let { return it }
+                return loadMediaSnapshot(freshDeltaFromNotes = freshDeltaFromNotes).also { cachedSnapshot = it }
+            }
+            val plainMutated = syncPlainFiles(rootId, uploadsOnly = uploadsOnly, getSnapshot = ::snapshot)
+            val sealedMutated = syncSealedFiles(uploadsOnly = uploadsOnly, getSnapshot = ::snapshot)
+            return plainMutated || sealedMutated
         } finally {
             syncProgressFlow?.value = null
         }
+    }
+
+    private suspend fun loadMediaSnapshot(freshDeltaFromNotes: Boolean): MediaSnapshot {
+        val accountRoot = dao.accountRoot()
+        val mediaFiles: List<DriveFile> = if (accountRoot != null && !accountRoot.changePageToken.isNullOrBlank()) {
+            if (!accountRoot.attachmentsCacheSeeded) {
+                val all = drive.listAllMediaFiles()
+                dao.replaceRemoteFilesByKinds(DRIVE_MEDIA_KINDS, all.map { it.toRemoteEntity(accountKey) })
+                dao.markAttachmentsCacheSeeded(true)
+                all
+            } else if (!freshDeltaFromNotes) {
+                val delta = applyDriveChanges(drive, dao, accountRoot, accountKey)
+                if (delta.requiresFullSync) {
+                    val all = drive.listAllMediaFiles()
+                    dao.replaceRemoteFilesByKinds(DRIVE_MEDIA_KINDS, all.map { it.toRemoteEntity(accountKey) })
+                    all
+                } else {
+                    dao.remoteFilesByKinds(DRIVE_MEDIA_KINDS).filter { !it.trashed }.map { it.toDriveFile() }
+                }
+            } else {
+                dao.remoteFilesByKinds(DRIVE_MEDIA_KINDS).filter { !it.trashed }.map { it.toDriveFile() }
+            }
+        } else {
+            drive.listAllMediaFiles()
+        }
+        val plain = mutableListOf<DriveFile>()
+        val sealedFiles = mutableListOf<DriveFile>()
+        val sealedPosters = mutableListOf<DriveFile>()
+        for (file in mediaFiles) {
+            if (file.trashed) continue
+            when (file.appProperties[DRIVE_KIND]) {
+                DRIVE_KIND_ATTACHMENT -> plain += file
+                DRIVE_KIND_SEALED_FILE -> sealedFiles += file
+                DRIVE_KIND_SEALED_POSTER -> sealedPosters += file
+            }
+        }
+        return MediaSnapshot(plain = plain, sealedFiles = sealedFiles, sealedPosters = sealedPosters)
     }
 
     // The sealed files of the encrypted containers, by listing (§6): a sealed file cannot be found
@@ -218,9 +268,12 @@ internal class DriveAttachments(
     // Drive only with its container's folder, deleted for good. The plain copy in « Attachments »
     // of a file sealed on Drive now, that no plain note here names, is deleted for good: the one
     // exception to « sync never deletes a file »
-    private suspend fun syncSealedFiles(uploadsOnly: Boolean = false) {
-        val files = vault?.sealedFiles ?: return
-        val sealedDao = sealedDao ?: return
+    private suspend fun syncSealedFiles(
+        uploadsOnly: Boolean = false,
+        getSnapshot: suspend () -> MediaSnapshot,
+    ): Boolean {
+        val files = vault?.sealedFiles ?: return false
+        val sealedDao = sealedDao ?: return false
         val encrypted = sealedDao.encryptedContainers().map { it.uuid }.toSet()
         // A merge whose files the disk refused after its commit ends here if the disk now takes them
         if (!uploadsOnly) vault?.finishMergesLeft()
@@ -240,7 +293,7 @@ internal class DriveAttachments(
                 lockedDeferredLargeByContainer = emptyMap()
                 updateSealedRemoteAttachments { emptyMap() }
             }
-            return
+            return false
         }
         if (uploadsOnly) {
             val knownFiles = knownRemoteSealedFiles
@@ -256,11 +309,12 @@ internal class DriveAttachments(
                         local.isNotEmpty() && (knownPosters == null || local.any { it !in knownPosters[row.uuid].orEmpty() })
                     }
             }
-            if (!needsNetwork) return
+            if (!needsNetwork) return false
         }
-        val listedSealed = drive.listSealedFilesAndPosters()
-        val onDrive = listedSealed.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE }
-        val postersOnDrive = listedSealed.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_POSTER }
+        var mutatedDrive = false
+        val snapshot = getSnapshot()
+        val onDrive = snapshot.sealedFiles
+        val postersOnDrive = snapshot.sealedPosters
         // Only once its folder turned sealed: until then a device may still read the plain copy
         val sealedOnDrive = mutableSetOf<String>()
         val newlySealedOnDrive = mutableSetOf<String>()
@@ -296,8 +350,16 @@ internal class DriveAttachments(
                     files.forgetGone(row.uuid, gone intersect (named + here))
                     notToTake = gone - named - here
                     val toTell = files.goneNotToldOf(row.uuid)
-                    onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach { drive.trash(it.id) }
-                    postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach { drive.trash(it.id) }
+                    onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach {
+                        val trashed = drive.trash(it.id)
+                        dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                        mutatedDrive = true
+                    }
+                    postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in toTell }.forEach {
+                        val trashed = drive.trash(it.id)
+                        dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                        mutatedDrive = true
+                    }
                     files.goneTold(row.uuid, toTell)
                     trashedNow = toTell
                 }
@@ -398,8 +460,14 @@ internal class DriveAttachments(
             for (uuid in resealedFileTargets) {
                 try {
                     val fresh = uploadSealed(files, row.uuid, uuid, folderId) ?: continue
+                    mutatedDrive = true
                     onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != fresh.id }
-                        .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
+                        .forEach { oldCopy ->
+                            runCatching {
+                                val trashed = drive.trash(oldCopy.id)
+                                dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                            }
+                        }
                     uploaded[uuid] = fresh
                 } finally {
                     uploadCompleted++
@@ -408,7 +476,10 @@ internal class DriveAttachments(
             }
             for (uuid in newFileUploads) {
                 try {
-                    uploadSealed(files, row.uuid, uuid, folderId)?.let { uploaded[uuid] = it }
+                    uploadSealed(files, row.uuid, uuid, folderId)?.let {
+                        uploaded[uuid] = it
+                        mutatedDrive = true
+                    }
                 } finally {
                     uploadCompleted++
                     stepUploadProgress()
@@ -474,8 +545,14 @@ internal class DriveAttachments(
             for (uuid in replacePosterTargets) {
                 try {
                     val freshPoster = uploadSealedPosterFile(files, row.uuid, uuid, folderId) ?: continue
+                    mutatedDrive = true
                     postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != freshPoster.id }
-                        .forEach { oldCopy -> runCatching { drive.trash(oldCopy.id) } }
+                        .forEach { oldCopy ->
+                            runCatching {
+                                val trashed = drive.trash(oldCopy.id)
+                                dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                            }
+                        }
                     uploadedPosters[uuid] = freshPoster
                     files.rememberSyncedPosterDriveId(row.uuid, uuid, freshPoster.id)
                 } finally {
@@ -521,6 +598,7 @@ internal class DriveAttachments(
                 try {
                     uploadSealedPosterFile(files, row.uuid, uuid, folderId)?.let { fresh ->
                         uploadedPosters[uuid] = fresh
+                        mutatedDrive = true
                         files.rememberSyncedPosterDriveId(row.uuid, uuid, fresh.id)
                     }
                 } finally {
@@ -546,15 +624,22 @@ internal class DriveAttachments(
         }
         // The plain twins of files sealed on Drive. Not while a crossing waits here: a note moved
         // out on another device may name one, and that copy is the only one a third device can read
-        if (crossingsWait()) return
+        if (crossingsWait()) return mutatedDrive
         val twinsToCheck = if (uploadsOnly) newlySealedOnDrive else sealedOnDrive
-        if (twinsToCheck.isEmpty()) return
-        for (plain in drive.listAttachments()) {
+        if (twinsToCheck.isEmpty()) return mutatedDrive
+        val deletedIds = mutableListOf<String>()
+        for (plain in snapshot.plain) {
             val stored = plain.appProperties[DRIVE_STORED_NAME] ?: continue
             if (stored.substringBefore('.').lowercase() !in twinsToCheck) continue
             if (sealedDao.aPlainNoteNames(stored)) continue
             drive.delete(plain.id)
+            deletedIds += plain.id
+            mutatedDrive = true
         }
+        if (deletedIds.isNotEmpty()) {
+            dao.deleteRemoteFiles(deletedIds)
+        }
+        return mutatedDrive
     }
 
     private suspend fun downloadSealed(files: SealedFiles, containerUuid: String, uuid: String, file: DriveFile): Boolean =
@@ -642,14 +727,21 @@ internal class DriveAttachments(
         }
     }
 
-    private suspend fun syncPlainFiles(rootId: String, uploadsOnly: Boolean = false) {
+    private suspend fun syncPlainFiles(
+        rootId: String,
+        uploadsOnly: Boolean = false,
+        getSnapshot: suspend () -> MediaSnapshot,
+    ): Boolean {
         val notes = dao.allNotes()
         val used = mutableSetOf<String>() // by every note, the Corbeille's too, to have on Drive
         for (note in notes) {
             used += attachmentNamesOf(note.content)
         }
+        var mutatedDrive = false
         val afterTheNotes = notesJustSynced.value
-        if (afterTheNotes) deleteWhatWentHere(used)
+        if (afterTheNotes) {
+            if (deleteWhatWentHere(used, getSnapshot)) mutatedDrive = true
+        }
         // Nothing to ask Drive: no note has a file
         if (used.isEmpty()) {
             if (!uploadsOnly) {
@@ -658,14 +750,14 @@ internal class DriveAttachments(
                 updatePlainRemoteAttachments { emptyMap() }
             }
             knownRemotePlainNames = emptySet()
-            return
+            return mutatedDrive
         }
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
         if (uploadsOnly) {
-            if (here.isEmpty()) return
+            if (here.isEmpty()) return mutatedDrive
             val knownPlain = knownRemotePlainNames
-            if (knownPlain != null && here.all { it in knownPlain }) return
-            val live = oldestCopies(drive.listAttachments())
+            if (knownPlain != null && here.all { it in knownPlain }) return mutatedDrive
+            val live = oldestCopies(getSnapshot().plain)
             val uploads = here - live.keys
             val uploadedConfirmed = mutableMapOf<String, DriveFile>()
             if (uploads.isNotEmpty()) {
@@ -675,7 +767,10 @@ internal class DriveAttachments(
                 syncProgressFlow?.value = DriveSyncProgress(DriveSyncStage.Files, 0, totalUploads)
                 for (name in uploads) {
                     try {
-                        upload(name, folderId)?.let { uploadedConfirmed[name] = it }
+                        upload(name, folderId)?.let {
+                            uploadedConfirmed[name] = it
+                            mutatedDrive = true
+                        }
                     } finally {
                         completedUploads++
                         syncProgressFlow?.value = DriveSyncProgress(DriveSyncStage.Files, completedUploads, totalUploads)
@@ -690,15 +785,17 @@ internal class DriveAttachments(
                     }
                 }
             }
-            return
+            return mutatedDrive
         }
         val pinned = storage.pinnedLocalFiles()
         val evicted = storage.evictedLocalFiles()
-        val live = oldestCopies(drive.listAttachments())
+        val live = oldestCopies(getSnapshot().plain)
         // One a note names, that is neither here nor on Drive, may be in Drive's Corbeille: a device
         // that knew of no note naming it deleted it (docs/design/note-files.md). Taken back
         val lost = used - here - live.keys
-        val onDrive = if (lost.isEmpty() || !afterTheNotes) live else live + takenBackFromDrivesCorbeille(lost)
+        val restored = if (lost.isEmpty() || !afterTheNotes) emptyMap() else takenBackFromDrivesCorbeille(lost)
+        if (restored.isNotEmpty()) mutatedDrive = true
+        val onDrive = live + restored
         updatePlainRemoteAttachments { onDrive.mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) } }
         notesJustSynced.value = false
         val liveLocalWanted = mutableSetOf<String>() // by live LOCAL notes (and small/image items of ONLINE_ONLY_LARGE), to have here
@@ -773,6 +870,7 @@ internal class DriveAttachments(
         }
         knownRemotePlainNames = onDrive.keys + uploadedConfirmed.keys
         if (uploadedConfirmed.isNotEmpty()) {
+            mutatedDrive = true
             updatePlainRemoteAttachments { current ->
                 current + uploadedConfirmed.mapValues { (name, f) ->
                     DriveAttachmentInfo(name, f.size, f.thumbnailLink ?: current[name]?.thumbnailLink)
@@ -821,6 +919,7 @@ internal class DriveAttachments(
         if (downloadedAny || evictedAny) {
             localMediaVersionFlow.update { it + 1 }
         }
+        return mutatedDrive
     }
 
     // The plain files the launch deleted here because no note named them (docs/design/note-files.md)
@@ -832,32 +931,53 @@ internal class DriveAttachments(
     // stays; a device that names it and holds it sends it up again, as any file a note uses and
     // Drive lacks. Not while a crossing of the border made elsewhere waits here: a note this device
     // still holds sealed may be plain on another, which names the plain copy (the names wait)
-    private suspend fun deleteWhatWentHere(used: Set<String>) {
+    private suspend fun deleteWhatWentHere(
+        used: Set<String>,
+        getSnapshot: suspend () -> MediaSnapshot,
+    ): Boolean {
         val gone = storage.goneFileNames()
-        if (gone.isEmpty() || crossingsWait()) return
+        if (gone.isEmpty() || crossingsWait()) return false
         val usedLower = used.mapTo(mutableSetOf()) { it.lowercase() }
         // A conflict this sync has just shown keeps the files of both its sides
         for (conflict in dao.conflicts()) {
             (attachmentNamesOf(conflict.localText) + attachmentNamesOf(conflict.driveText)).forEach { usedLower += it.lowercase() }
         }
         val toDelete = gone.filter { it.lowercase() !in usedLower && !isHere(it) }.mapTo(mutableSetOf()) { it.lowercase() }
+        var trashedAny = false
         if (toDelete.isNotEmpty()) {
-            for (copy in drive.listAttachments()) {
+            val snapshot = getSnapshot()
+            val trashedIds = mutableSetOf<String>()
+            val trashedEntities = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity>()
+            for (copy in snapshot.plain) {
                 val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
-                if (stored.lowercase() in toDelete) drive.trash(copy.id)
+                if (stored.lowercase() in toDelete) {
+                    val trashed = drive.trash(copy.id)
+                    trashedIds += copy.id
+                    trashedEntities += trashed.toRemoteEntity(accountKey)
+                    trashedAny = true
+                }
+            }
+            if (trashedIds.isNotEmpty()) {
+                snapshot.plain.removeAll { it.id in trashedIds }
+                dao.upsertRemoteFiles(trashedEntities)
             }
         }
         onForgetGone(gone)
+        return trashedAny
     }
 
     // The copies of these names in Drive's Corbeille, taken out of it: the oldest of each
     private suspend fun takenBackFromDrivesCorbeille(names: Set<String>): Map<String, DriveFile> {
         val back = mutableMapOf<String, DriveFile>()
+        val restoredEntities = mutableListOf<com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity>()
         for (copy in drive.listTrashedAttachments().sortedWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })) {
             val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
             if (stored !in names || stored in back) continue
-            back[stored] = drive.trash(copy.id, trashed = false)
+            val restored = drive.trash(copy.id, trashed = false)
+            back[stored] = restored
+            restoredEntities += restored.toRemoteEntity(accountKey)
         }
+        if (restoredEntities.isNotEmpty()) dao.upsertRemoteFiles(restoredEntities)
         return back
     }
 
@@ -880,9 +1000,13 @@ internal class DriveAttachments(
     }
 
     private suspend fun attachmentsFolder(rootId: String): String {
-        val existing = drive.findAttachmentsFolder(rootId)
-        if (existing != null) return existing.id
-        return drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS)).id
+        val cached = dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENTS))
+            .map { it.toDriveFile() }
+            .firstOrNull { !it.trashed && rootId in it.parents }
+        if (cached != null) return cached.id
+        val folder = drive.findAttachmentsFolder(rootId)
+            ?: drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS))
+        return folder.id
     }
 
     // A download that fails says so in the pane and is tried again at the next pass. One cut by the
@@ -933,24 +1057,57 @@ internal class DriveAttachments(
         }.toSet()
         if (pending.isEmpty()) return
         tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Coming } }
-        val onDrive = try {
-            oldestCopies(drive.listAttachments())
+        val resolvedPlain = mutableMapOf<String, DriveFile>()
+        val resolvedSealed = mutableMapOf<String, Pair<String, DriveFile>>()
+        try {
+            val cachedPlain = oldestCopies(
+                dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                    .filter { !it.trashed }
+                    .map { it.toDriveFile() }
+            )
+            val missingAfterPlainCache = mutableListOf<String>()
+            for (name in pending) {
+                val hit = cachedPlain[name]
+                if (hit != null) resolvedPlain[name] = hit else missingAfterPlainCache += name
+            }
+            if (missingAfterPlainCache.isNotEmpty() && vault != null && sealedDao != null) {
+                val cachedSealed = findCachedSealedOnDrive(missingAfterPlainCache.toSet())
+                resolvedSealed += cachedSealed
+                val stillMissing = missingAfterPlainCache.filter { it !in cachedSealed }
+                for (name in stillMissing) {
+                    val plainHit = drive.findAttachment(name)
+                    if (plainHit != null) {
+                        dao.upsertRemoteFiles(listOf(plainHit.toRemoteEntity(accountKey)))
+                        resolvedPlain[name] = plainHit
+                    } else {
+                        findSealedOnDriveTargeted(setOf(name))[name]?.let { found ->
+                            resolvedSealed[name] = found
+                        }
+                    }
+                }
+            } else {
+                for (name in missingAfterPlainCache) {
+                    val plainHit = drive.findAttachment(name)
+                    if (plainHit != null) {
+                        dao.upsertRemoteFiles(listOf(plainHit.toRemoteEntity(accountKey)))
+                        resolvedPlain[name] = plainHit
+                    }
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Failed } }
             return
         }
-        updatePlainRemoteAttachments { current ->
-            current + onDrive.mapValues { (n, f) -> DriveAttachmentInfo(n, f.size, f.thumbnailLink ?: current[n]?.thumbnailLink) }
+        if (resolvedPlain.isNotEmpty()) {
+            updatePlainRemoteAttachments { current ->
+                current + resolvedPlain.mapValues { (n, f) -> DriveAttachmentInfo(n, f.size, f.thumbnailLink ?: current[n]?.thumbnailLink) }
+            }
         }
-        val remainingForSealed = pending.filter { it !in onDrive }
-        val sealedMatch = if (remainingForSealed.isNotEmpty() && vault != null && sealedDao != null) {
-            findSealedOnDrive(remainingForSealed.toSet())
-        } else emptyMap()
 
         for (name in pending) {
-            val plainFile = onDrive[name]
+            val plainFile = resolvedPlain[name]
             if (plainFile != null) {
                 try {
                     try {
@@ -972,7 +1129,7 @@ internal class DriveAttachments(
                     tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
                 }
             } else {
-                val sealedTarget = sealedMatch[name]
+                val sealedTarget = resolvedSealed[name]
                 val files = vault?.sealedFiles
                 if (sealedTarget != null && files != null) {
                     val (containerUuid, driveFile) = sealedTarget
@@ -1040,8 +1197,7 @@ internal class DriveAttachments(
             }
         }
         return try {
-            val onDrive = oldestCopies(drive.listAttachments())
-            val plainFile = onDrive[name]
+            val plainFile = findPlainAttachmentCachedOrTargeted(name)
             if (plainFile != null) {
                 updatePlainRemoteAttachments {
                     it + (name to DriveAttachmentInfo(name, plainFile.size, plainFile.thumbnailLink ?: it[name]?.thumbnailLink))
@@ -1050,7 +1206,7 @@ internal class DriveAttachments(
                 if (ok) localMediaVersionFlow.update { it + 1 }
                 ok
             } else {
-                val sealedMatch = findSealedOnDrive(setOf(name))[name]
+                val sealedMatch = findCachedOrTargetedSealedOnDrive(name)
                 if (sealedMatch != null && files != null && fileUuid != null) {
                     updateSealedRemoteAttachments { it + (name to DriveAttachmentInfo(name, sealedMatch.second.size)) }
                     val ok = downloadSealed(files, sealedMatch.first, fileUuid, sealedMatch.second)
@@ -1071,10 +1227,12 @@ internal class DriveAttachments(
     }
 
     suspend fun evictLocally(name: String): Boolean {
-        // Check plain local file first
+        // Check plain local file first — always verify remote copy directly on Drive before deleting last local copy.
         if (isHere(name)) {
             val confirmedOnDrive = try {
-                val existing = oldestCopies(drive.listAttachments())[name]
+                val existing = drive.findAttachment(name)?.also {
+                    dao.upsertRemoteFiles(listOf(it.toRemoteEntity(accountKey)))
+                }
                 if (existing != null) {
                     val localSize = storage.fileSize(pathOf(name))
                     existing.size == null || localSize == existing.size
@@ -1118,8 +1276,8 @@ internal class DriveAttachments(
                 if (!files.exists(sealedPath)) continue
                 val folderId = row.fileId ?: continue
                 val confirmedFile = try {
-                    val existing = drive.listSealedFiles().firstOrNull {
-                        folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid
+                    val existing = drive.findSealedFile(folderId, fileUuid)?.also {
+                        dao.upsertRemoteFiles(listOf(it.toRemoteEntity(accountKey)))
                     }
                     existing ?: uploadSealed(files, row.uuid, fileUuid, folderId)
                 } catch (cancelled: CancellationException) {
@@ -1167,13 +1325,13 @@ internal class DriveAttachments(
             }
         }
         return try {
-            val plainFile = oldestCopies(drive.listAttachments())[name]
+            val plainFile = findPlainAttachmentCachedOrTargeted(name)
             if (plainFile != null) {
                 var bytes: ByteArray? = null
                 drive.downloadTo(plainFile.id) { channel -> bytes = channel.toByteArray() }
                 bytes
             } else {
-                val sealedMatch = findSealedOnDrive(setOf(name))[name] ?: return null
+                val sealedMatch = findCachedOrTargetedSealedOnDrive(name) ?: return null
                 val (containerUuid, driveFile) = sealedMatch
                 val files = vault?.sealedFiles ?: return null
                 val fileUuid = uuidPartOf(name) ?: return null
@@ -1197,11 +1355,27 @@ internal class DriveAttachments(
             if (runCatching { storage.posterFileExists(storedName) }.getOrDefault(false)) {
                 return@withPermit storage.posterPathOf(storedName)
             }
-            val link = remoteAttachmentsFlow.value[storedName]?.thumbnailLink
-                ?: runCatching { drive.findAttachment(storedName)?.thumbnailLink }.getOrNull()
-                ?: return@withPermit null
-            val bytes = drive.downloadThumbnail(link) ?: return@withPermit null
-            if (bytes.isEmpty()) return@withPermit null
+            val cachedLink = remoteAttachmentsFlow.value[storedName]?.thumbnailLink
+                ?: oldestCopies(
+                    dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                        .filter { !it.trashed }
+                        .map { it.toDriveFile() }
+                )[storedName]?.thumbnailLink
+            var bytes = cachedLink?.let { drive.downloadThumbnail(it) }?.takeIf { it.isNotEmpty() }
+            if (bytes == null) {
+                val freshFile = runCatching { drive.findAttachment(storedName) }.getOrNull()
+                if (freshFile != null) {
+                    dao.upsertRemoteFiles(listOf(freshFile.toRemoteEntity(accountKey)))
+                    updatePlainRemoteAttachments {
+                        it + (storedName to DriveAttachmentInfo(storedName, freshFile.size, freshFile.thumbnailLink ?: it[storedName]?.thumbnailLink))
+                    }
+                    val freshLink = freshFile.thumbnailLink
+                    if (freshLink != null && freshLink != cachedLink) {
+                        bytes = drive.downloadThumbnail(freshLink)?.takeIf { it.isNotEmpty() }
+                    }
+                }
+            }
+            if (bytes == null) return@withPermit null
             runCatching { storage.savePosterFile(storedName, bytes) }.getOrNull()
         }
     }
@@ -1215,10 +1389,26 @@ internal class DriveAttachments(
             try {
                 vault.shownPosterPathOf(containerUuid, storedName)?.let { return@withPermit it }
                 val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return@withPermit null
-                val remotePoster = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull() ?: return@withPermit null
-                val downloaded = runCatching {
+                val cachedPoster = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_POSTER))
+                    .map { it.toDriveFile() }
+                    .filter { !it.trashed && folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+                    .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+                var remotePoster = cachedPoster ?: runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()?.also {
+                    dao.upsertRemoteFiles(listOf(it.toRemoteEntity(accountKey)))
+                } ?: return@withPermit null
+                var downloaded = runCatching {
                     downloadSealedTo(files, files.sealedPosterOf(containerUuid, fileUuid), remotePoster)
                 }.getOrDefault(false)
+                if (!downloaded && cachedPoster != null) {
+                    val refreshed = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()
+                    if (refreshed != null && refreshed.id != remotePoster.id) {
+                        dao.upsertRemoteFiles(listOf(refreshed.toRemoteEntity(accountKey)))
+                        remotePoster = refreshed
+                        downloaded = runCatching {
+                            downloadSealedTo(files, files.sealedPosterOf(containerUuid, fileUuid), refreshed)
+                        }.getOrDefault(false)
+                    }
+                }
                 if (downloaded) {
                     files.rememberSyncedPosterDriveId(containerUuid, fileUuid, remotePoster.id)
                     files.forgetPosterMillis(containerUuid, listOf(fileUuid))
@@ -1265,7 +1455,10 @@ internal class DriveAttachments(
                     cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
                 }
                 if (replace && existing != null && existing.id != fresh.id) {
-                    runCatching { drive.trash(existing.id) }
+                    runCatching {
+                        val trashed = drive.trash(existing.id)
+                        dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1287,7 +1480,14 @@ internal class DriveAttachments(
             val vault = vault ?: return null
             val fileUuid = uuidPartOf(storedName) ?: return null
             val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId ?: return null
-            val copies = runCatching { drive.listSealedFileCopies(folderId, fileUuid) }.getOrDefault(emptyList())
+            val cachedCopies = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                .map { it.toDriveFile() }
+                .filter { !it.trashed && folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+            val copies = cachedCopies.ifEmpty {
+                runCatching { drive.listSealedFileCopies(folderId, fileUuid) }
+                    .getOrDefault(emptyList())
+                    .also { found -> if (found.isNotEmpty()) dao.upsertRemoteFiles(found.map { it.toRemoteEntity(accountKey) }) }
+            }
             if (copies.isEmpty()) return null
             // Prefer newest copy first so re-sealed replacements take precedence if an older copy also exists
             val orderedCopies = copies.sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
@@ -1309,7 +1509,7 @@ internal class DriveAttachments(
             }
             return null
         }
-        val remote = runCatching { drive.findAttachment(storedName) }.getOrNull() ?: return null
+        val remote = findPlainAttachmentCachedOrTargeted(storedName) ?: return null
         val size = remote.size ?: return null
         updatePlainRemoteAttachments {
             it + (storedName to DriveAttachmentInfo(storedName, size, remote.thumbnailLink ?: it[storedName]?.thumbnailLink))
@@ -1388,7 +1588,25 @@ internal class DriveAttachments(
         return vault.state.value.open.any { containerUuid -> vault.shownPathOf(containerUuid, name) != null }
     }
 
-    private suspend fun findSealedOnDrive(names: Set<String>): Map<String, Pair<String, DriveFile>> {
+    private suspend fun findPlainAttachmentCachedOrTargeted(name: String): DriveFile? {
+        val cached = oldestCopies(
+            dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                .filter { !it.trashed }
+                .map { it.toDriveFile() }
+        )[name]
+        if (cached != null) return cached
+        return runCatching { drive.findAttachment(name) }.getOrNull()?.also { found ->
+            dao.upsertRemoteFiles(listOf(found.toRemoteEntity(accountKey)))
+        }
+    }
+
+    private suspend fun findCachedOrTargetedSealedOnDrive(name: String): Pair<String, DriveFile>? {
+        val cached = findCachedSealedOnDrive(setOf(name))[name]
+        if (cached != null) return cached
+        return findSealedOnDriveTargeted(setOf(name))[name]
+    }
+
+    private suspend fun findCachedSealedOnDrive(names: Set<String>): Map<String, Pair<String, DriveFile>> {
         val vault = vault ?: return emptyMap()
         val sealedDao = sealedDao ?: return emptyMap()
         val openUuids = vault.state.value.open
@@ -1397,7 +1615,9 @@ internal class DriveAttachments(
         if (rows.isEmpty()) return emptyMap()
         val byUuid = names.mapNotNull { name -> uuidPartOf(name)?.let { it to name } }.toMap()
         if (byUuid.isEmpty()) return emptyMap()
-        val onDrive = drive.listSealedFiles()
+        val onDrive = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+            .filter { !it.trashed }
+            .map { it.toDriveFile() }
         val result = mutableMapOf<String, Pair<String, DriveFile>>()
         for (row in rows) {
             val folderId = row.fileId ?: continue
@@ -1407,6 +1627,30 @@ internal class DriveAttachments(
             for ((fileUuid, file) in matches) {
                 val name = byUuid[fileUuid] ?: continue
                 result.putIfAbsent(name, row.uuid to file)
+            }
+        }
+        return result
+    }
+
+    private suspend fun findSealedOnDriveTargeted(names: Set<String>): Map<String, Pair<String, DriveFile>> {
+        val vault = vault ?: return emptyMap()
+        val sealedDao = sealedDao ?: return emptyMap()
+        val openUuids = vault.state.value.open
+        if (openUuids.isEmpty()) return emptyMap()
+        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in openUuids && it.fileId != null }
+        if (rows.isEmpty()) return emptyMap()
+        val byUuid = names.mapNotNull { name -> uuidPartOf(name)?.let { it to name } }.toMap()
+        if (byUuid.isEmpty()) return emptyMap()
+        val result = mutableMapOf<String, Pair<String, DriveFile>>()
+        for ((fileUuid, name) in byUuid) {
+            for (row in rows) {
+                val folderId = row.fileId ?: continue
+                val found = runCatching { drive.findSealedFile(folderId, fileUuid) }.getOrNull()
+                if (found != null) {
+                    dao.upsertRemoteFiles(listOf(found.toRemoteEntity(accountKey)))
+                    result.putIfAbsent(name, row.uuid to found)
+                    break
+                }
             }
         }
         return result

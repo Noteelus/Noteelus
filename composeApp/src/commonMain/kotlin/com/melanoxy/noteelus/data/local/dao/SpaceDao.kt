@@ -229,6 +229,9 @@ interface SpaceDao {
     @Query("DELETE FROM driveAccountRoot WHERE accountKey = :accountKey")
     suspend fun deleteAccountRoot(accountKey: String)
 
+    @Query("DELETE FROM driveRemoteFile WHERE accountKey = :accountKey")
+    suspend fun deleteRemoteFilesForAccount(accountKey: String)
+
     // Cleanly removes all Spaces, containers, folders, notes (via CASCADE) and sync state belonging
     // to a secondary Google account on this device without touching Drive itself.
     @Transaction
@@ -244,5 +247,6 @@ interface SpaceDao {
         deleteSealedConflictsForAccount(accountKey)
         deleteDeleteForGoodForAccount(accountKey)
         deleteAccountRoot(accountKey)
+        deleteRemoteFilesForAccount(accountKey)
     }
 }

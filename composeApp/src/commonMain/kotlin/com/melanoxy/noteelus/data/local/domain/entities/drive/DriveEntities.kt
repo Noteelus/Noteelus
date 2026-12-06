@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.local.domain.entities.drive
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 
@@ -99,11 +100,42 @@ data class DriveConflictEntity(
     val accountKey: String = "",
 )
 
-// The « Noteelus » root folder on Google Drive per accountKey. Another one means every sync row for
-// that account is stale
+// The « Noteelus » root folder on Google Drive per accountKey, plus its persistent Drive Changes API
+// token and cache markers. Another rootFolderId means every sync row for that account is stale
 @Entity(tableName = "driveAccountRoot")
 data class DriveAccountRootEntity(
     @PrimaryKey
     val accountKey: String,
     val rootFolderId: String,
+    val changePageToken: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val lastFullSyncMillis: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val attachmentsCacheSeeded: Boolean = false,
+    val accountEmail: String? = null,
+)
+
+// Cached Google Drive file metadata per accountKey so incremental syncs via Changes API only fetch
+// deltas instead of re-listing every item and attachment on every pass. Holds metadata only
+// (never plaintext note content or container keys).
+@Entity(
+    tableName = "driveRemoteFile",
+    primaryKeys = ["accountKey", "fileId"],
+    indices = [Index(value = ["accountKey", "kind"])],
+)
+data class DriveRemoteFileEntity(
+    val accountKey: String,
+    val fileId: String,
+    val kind: String,
+    val name: String,
+    val parentsJson: String,
+    val trashed: Boolean,
+    val revision: String,
+    val version: String,
+    val md5Checksum: String,
+    val modifiedMillis: Long,
+    val createdMillis: Long,
+    val appPropertiesJson: String,
+    val size: Long? = null,
+    val thumbnailLink: String? = null,
 )

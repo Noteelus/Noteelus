@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFil
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedLinkEntity
@@ -47,6 +48,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
         FolderSyncEntity::class,
         DriveConflictEntity::class,
         DriveAccountRootEntity::class,
+        DriveRemoteFileEntity::class,
         ContainerEntity::class,
         ContainerSyncEntity::class,
         SpaceSyncEntity::class,
@@ -63,7 +65,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 13: Collaborative read/write Drive mirror columns & 3-way auto-merge baseline, migrated via MIGRATION_12_13.
     // 14: Dedicated Keychain containers (`container.isKeychain`), migrated via MIGRATION_13_14.
     // 15: Per-note Drive attachment storage mode (`note.mediaStorage` / `noteSync.mediaStorage`), migrated via MIGRATION_14_15.
-    version = 15,
+    // 16: Persistent Drive Changes API token & remote file metadata cache (`driveAccountRoot` + `driveRemoteFile`), migrated via MIGRATION_15_16.
+    version = 16,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

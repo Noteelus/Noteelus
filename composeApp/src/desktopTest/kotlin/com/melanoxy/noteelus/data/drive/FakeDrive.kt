@@ -81,6 +81,43 @@ class FakeDrive(private val idPrefix: String = "file") {
     var beforeAnswer: (suspend (method: String, path: String) -> Unit)? = null
 
     private var nextId = 1
+    private var nextChangeSeq = 1
+
+    private data class FileSnapshot(
+        val id: String,
+        val name: String,
+        val parents: List<String>,
+        val trashed: Boolean,
+        val revision: Int,
+        val version: Int,
+        val md5: String,
+        val modifiedTime: Instant,
+        val appProperties: Map<String, String>,
+        val size: Long?,
+        val hasThumb: Boolean,
+    )
+
+    private val changeSnapshots = mutableMapOf<String, Map<String, FileSnapshot>>()
+    private val changePageCursors = mutableMapOf<String, Pair<List<JsonObject>, String>>()
+
+    private fun snapshotOf(file: File): FileSnapshot = FileSnapshot(
+        id = file.id,
+        name = file.name,
+        parents = file.parents.toList(),
+        trashed = isTrashed(file),
+        revision = file.revision,
+        version = file.version,
+        md5 = md5Hex(file.bytes ?: file.content.encodeToByteArray()),
+        modifiedTime = file.modifiedTime,
+        appProperties = file.appProperties.toMap(),
+        size = file.bytes?.let { file.reportedSize ?: it.size.toLong() },
+        hasThumb = file.thumbnailBytes != null,
+    )
+
+    fun expireChangeTokens() {
+        changeSnapshots.clear()
+        changePageCursors.clear()
+    }
 
     // Each change at a later millisecond, so times tell changes apart
     private var lastTime = Instant.fromEpochMilliseconds(0)
@@ -284,6 +321,14 @@ class FakeDrive(private val idPrefix: String = "file") {
             val limit = quotaLimitBytes?.let { ""","limit":"$it"""" }.orEmpty()
             return 200 to """{"user":{"emailAddress":"$accountEmail"},"storageQuota":{"usage":"$quotaUsageBytes"$limit}}"""
         }
+        if (path == "/drive/v3/changes/startPageToken" && request.method == HttpMethod.Get) {
+            val token = "$idPrefix-chg-${nextChangeSeq++}"
+            changeSnapshots[token] = files.values.associate { it.id to snapshotOf(it) }
+            return 200 to """{"startPageToken":"$token"}"""
+        }
+        if (path == "/drive/v3/changes" && request.method == HttpMethod.Get) {
+            return answerChanges(parameters["pageToken"], parameters["pageSize"]?.toIntOrNull() ?: maxPageSize)
+        }
         val permMatch = Regex("^/drive/v3/files/([^/]+)/permissions(?:/([^/]+))?$").find(path)
         if (permMatch != null) {
             val fileId = permMatch.groupValues[1]
@@ -398,6 +443,49 @@ class FakeDrive(private val idPrefix: String = "file") {
         }
         if (held.size() > 0) range = "bytes=0-${held.size() - 1}"
         return 308 to ""
+    }
+
+    private fun answerChanges(pageToken: String?, requestedPageSize: Int): Pair<Int, String> {
+        if (pageToken.isNullOrBlank()) {
+            return 400 to """{"error":{"code":400,"errors":[{"reason":"invalid"}]}}"""
+        }
+        val (allChanges, finalNewToken) = changePageCursors.remove(pageToken) ?: run {
+            val oldSnap = changeSnapshots[pageToken]
+                ?: return 400 to """{"error":{"code":400,"errors":[{"reason":"invalid"}]}}"""
+            val entries = mutableListOf<JsonObject>()
+            for (removedId in oldSnap.keys - files.keys) {
+                entries += buildJsonObject {
+                    put("fileId", removedId)
+                    put("removed", true)
+                }
+            }
+            for ((id, file) in files) {
+                if (oldSnap[id] != snapshotOf(file)) {
+                    entries += buildJsonObject {
+                        put("fileId", id)
+                        put("removed", false)
+                        put("file", json(file))
+                    }
+                }
+            }
+            val newToken = "$idPrefix-chg-${nextChangeSeq++}"
+            changeSnapshots[newToken] = files.values.associate { it.id to snapshotOf(it) }
+            entries to newToken
+        }
+        val size = minOf(requestedPageSize, maxPageSize).coerceAtLeast(1)
+        val page = allChanges.take(size)
+        val rest = allChanges.drop(size)
+        val body = buildJsonObject {
+            put("changes", buildJsonArray { page.forEach { add(it) } })
+            if (rest.isNotEmpty()) {
+                val nextCursor = "$idPrefix-chg-page-${nextChangeSeq++}"
+                changePageCursors[nextCursor] = rest to finalNewToken
+                put("nextPageToken", nextCursor)
+            } else {
+                put("newStartPageToken", finalNewToken)
+            }
+        }.toString()
+        return 200 to body
     }
 
     private fun list(query: String, pageToken: String?, pageSize: Int): String {

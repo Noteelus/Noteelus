@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
@@ -430,6 +431,7 @@ interface DriveDao {
         deleteAllContainerSyncRows(accountKey)
         deleteAllSpaceSyncRows(accountKey)
         detachConflictsFromTheirFiles(accountKey)
+        clearRemoteFiles(accountKey)
         setAccountRoot(DriveAccountRootEntity(accountKey = accountKey, rootFolderId = rootFolderId))
     }
 
@@ -443,6 +445,76 @@ interface DriveDao {
 
     @Upsert
     suspend fun setAccountRoot(root: DriveAccountRootEntity)
+
+    @Query("SELECT * FROM driveAccountRoot WHERE accountKey = :accountKey")
+    suspend fun accountRoot(accountKey: String): DriveAccountRootEntity?
+    suspend fun accountRoot(): DriveAccountRootEntity? = accountRoot("")
+
+    @Query("UPDATE driveAccountRoot SET changePageToken = :changePageToken WHERE accountKey = :accountKey")
+    suspend fun updateChangePageToken(accountKey: String, changePageToken: String?)
+    suspend fun updateChangePageToken(changePageToken: String?) = updateChangePageToken("", changePageToken)
+
+    @Query("UPDATE driveAccountRoot SET attachmentsCacheSeeded = :seeded WHERE accountKey = :accountKey")
+    suspend fun markAttachmentsCacheSeeded(accountKey: String, seeded: Boolean)
+    suspend fun markAttachmentsCacheSeeded(seeded: Boolean) = markAttachmentsCacheSeeded("", seeded)
+
+    // ---- REMOTE FILE METADATA CACHE ----
+
+    @Query("SELECT * FROM driveRemoteFile WHERE accountKey = :accountKey")
+    suspend fun remoteFiles(accountKey: String): List<DriveRemoteFileEntity>
+    suspend fun remoteFiles(): List<DriveRemoteFileEntity> = remoteFiles("")
+
+    @Query("SELECT * FROM driveRemoteFile WHERE accountKey = :accountKey AND kind IN (:kinds)")
+    suspend fun remoteFilesByKindsRaw(accountKey: String, kinds: List<String>): List<DriveRemoteFileEntity>
+
+    suspend fun remoteFilesByKinds(accountKey: String, kinds: List<String>): List<DriveRemoteFileEntity> =
+        if (kinds.isEmpty()) emptyList() else remoteFilesByKindsRaw(accountKey, kinds)
+
+    suspend fun remoteFilesByKinds(kinds: List<String>): List<DriveRemoteFileEntity> =
+        remoteFilesByKinds("", kinds)
+
+    @Query("SELECT * FROM driveRemoteFile WHERE accountKey = :accountKey AND fileId = :fileId")
+    suspend fun remoteFile(accountKey: String, fileId: String): DriveRemoteFileEntity?
+    suspend fun remoteFile(fileId: String): DriveRemoteFileEntity? = remoteFile("", fileId)
+
+    @Upsert
+    suspend fun upsertRemoteFilesRaw(files: List<DriveRemoteFileEntity>)
+
+    suspend fun upsertRemoteFiles(files: List<DriveRemoteFileEntity>) {
+        if (files.isNotEmpty()) upsertRemoteFilesRaw(files)
+    }
+
+    @Query("DELETE FROM driveRemoteFile WHERE accountKey = :accountKey AND fileId IN (:fileIds)")
+    suspend fun deleteRemoteFilesRaw(accountKey: String, fileIds: List<String>)
+
+    suspend fun deleteRemoteFiles(accountKey: String, fileIds: List<String>) {
+        if (fileIds.isEmpty()) return
+        fileIds.chunked(500).forEach { chunk -> deleteRemoteFilesRaw(accountKey, chunk) }
+    }
+
+    suspend fun deleteRemoteFiles(fileIds: List<String>) = deleteRemoteFiles("", fileIds)
+
+    @Query("DELETE FROM driveRemoteFile WHERE accountKey = :accountKey AND kind IN (:kinds)")
+    suspend fun deleteRemoteFilesByKindsRaw(accountKey: String, kinds: List<String>)
+
+    suspend fun deleteRemoteFilesByKinds(accountKey: String, kinds: List<String>) {
+        if (kinds.isNotEmpty()) deleteRemoteFilesByKindsRaw(accountKey, kinds)
+    }
+
+    suspend fun deleteRemoteFilesByKinds(kinds: List<String>) = deleteRemoteFilesByKinds("", kinds)
+
+    @Query("DELETE FROM driveRemoteFile WHERE accountKey = :accountKey")
+    suspend fun clearRemoteFiles(accountKey: String)
+    suspend fun clearRemoteFiles() = clearRemoteFiles("")
+
+    @Transaction
+    suspend fun replaceRemoteFilesByKinds(accountKey: String, kinds: List<String>, files: List<DriveRemoteFileEntity>) {
+        deleteRemoteFilesByKinds(accountKey, kinds)
+        if (files.isNotEmpty()) upsertRemoteFiles(files)
+    }
+
+    suspend fun replaceRemoteFilesByKinds(kinds: List<String>, files: List<DriveRemoteFileEntity>) =
+        replaceRemoteFilesByKinds("", kinds, files)
 
     // ---- CONFLICTS ----
 

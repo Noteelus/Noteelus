@@ -103,6 +103,7 @@ internal class DriveCrossings(
 
     // The plain file of each note on Drive: the one this device's sync knows, otherwise the oldest
     private var plainSides: Map<String, DriveFile> = emptyMap()
+    private var plainFiles: Map<String, List<DriveFile>> = emptyMap()
 
     // Every uuid Drive holds on some side, to tell a note never sent from one on its way elsewhere
     private var onDrive: Set<String> = emptySet()
@@ -237,6 +238,7 @@ internal class DriveCrossings(
         val sealedRows = (dao.sealedSyncRowsOfKind(SEALED_NOTE) + dao.sealedSyncRowsOfKind(SEALED_FOLDER)).filter { !it.isOldPlainFile && it.fileId != null }
             .associate { (it.kind to it.uuid) to (it.containerUuid to it.fileId) }
         val plainRows = driveDao.noteSyncRows().filter { it.fileId.isNotEmpty() }.associate { it.uuid to it.fileId } + driveDao.folderSyncRows().associate { it.uuid to it.fileId }
+        plainFiles = plainNotes
         plainSides = plainNotes.mapValues { (uuid, same) -> same.firstOrNull { it.id == plainRows[uuid] } ?: same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
         // The file it remembers on its own side, null when it has none
         fun remembered(uuid: String, kind: String, sealedIn: String?): String? =
@@ -627,7 +629,12 @@ internal class DriveCrossings(
     // The twin of each note of a folder going into `to`, by uuid: null when one cannot go now (its own
     // side still on Drive, a place not here, a file that does not read). A note Drive does not hold
     // anywhere (never sent, or deleted there) is only here: it has no twin and follows the folder
-    private suspend fun twinsIn(folder: FolderEntity, notes: List<NoteEntity>, to: ContainerEntity): Map<String, Twin>? {
+    private suspend fun twinsIn(
+        folder: FolderEntity,
+        notes: List<NoteEntity>,
+        to: ContainerEntity,
+        lostPlainFolderIds: Set<String> = emptySet(),
+    ): Map<String, Twin>? {
         val twins = mutableMapOf<String, Twin>()
         suspend fun twin(file: DriveFile, asAChange: Boolean): Twin? {
             val folderUuid = file.noteFolder
@@ -646,6 +653,11 @@ internal class DriveCrossings(
                 // goes to: it goes with the folder, its text here kept as a change. Left to wait, it
                 // waited for a file the plain pass could never make, and the folder with it
                 seen == null && there != null && plainSides[note.uuid] == null -> twins[note.uuid] = twin(there, asAChange = true) ?: return null
+                // Note whose only presence on Drive is plain file(s) inside a losing plain folder from
+                // this folder race: it follows the folder into `to` and its losing plain file is queued for deletion
+                seen == null && there == null && sealedSides[note.uuid].isNullOrEmpty() &&
+                    lostPlainFolderIds.isNotEmpty() &&
+                    plainFiles[note.uuid].orEmpty().let { files -> files.isNotEmpty() && files.all { f -> f.parents.any { it in lostPlainFolderIds } } } -> Unit
                 note.uuid in onDrive -> return null
             }
         }
@@ -663,7 +675,8 @@ internal class DriveCrossings(
     private suspend fun folderIn(local: FolderEntity, notes: List<NoteEntity>, seen: Seen): Boolean {
         val to = encryptedHere(seen.containerUuid) ?: return false
         val head = sealedFolderOf(drive.download(seen.file.id)) ?: return false
-        val twins = twinsIn(local, notes, to) ?: return false
+        val lostPlainFolderIds = seen.lost.filter { it.first.kind == DRIVE_KIND_FOLDER }.map { it.first.id }.toSet()
+        val twins = twinsIn(local, notes, to, lostPlainFolderIds) ?: return false
         val file = seen.file
         vault.sealedNotesCome(to.uuid)
         val done = leaving(notes.map { it.id }.toSet(), setOf(local.id)) {
@@ -689,6 +702,24 @@ internal class DriveCrossings(
                             writeIn(written, to, notePlaceIn(to, current, twin.file), twin.file, twin.bytes, twin.asAChange)
                             this@DriveCrossings.notes[note.uuid]?.let { queueLost(it, to) }
                         } else {
+                            val syncRow = border.noteSyncRow(written.uuid)
+                            if (lostPlainFolderIds.isNotEmpty()) {
+                                for (plain in plainFiles[written.uuid].orEmpty()) {
+                                    if (plain.parents.any { it in lostPlainFolderIds }) {
+                                        val matched = syncRow?.takeIf { it.fileId == plain.id }
+                                        dao.upsertDeleteForGood(
+                                            DriveDeleteForGoodEntity(
+                                                fileId = plain.id,
+                                                containerUuid = to.uuid,
+                                                uuid = written.uuid,
+                                                kind = DELETE_PLAIN_NOTE,
+                                                revision = matched?.revision,
+                                                plainVersion = matched?.version,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                             dao.setNoteWaiting(written.id)
                             dao.deleteNoteSyncRows(listOf(written.uuid))
                             dao.deleteConflicts(listOf(written.uuid))
@@ -895,6 +926,7 @@ internal class DriveCrossings(
 
     private suspend fun deleteForGood(fileId: String) {
         drive.delete(fileId)
+        driveDao.deleteRemoteFiles(listOf(fileId))
         dao.deleteDeleteForGood(fileId)
     }
 

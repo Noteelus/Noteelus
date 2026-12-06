@@ -249,7 +249,7 @@ class UnlockExitSyncTest {
         val filePassEntered = CompletableDeferred<Unit>()
         val releaseFilePass = CompletableDeferred<Unit>()
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path == "/drive/v3/files") {
+            if (method == "GET" && (path == "/drive/v3/files" || path == "/drive/v3/changes")) {
                 filePassEntered.complete(Unit)
                 releaseFilePass.await()
             }
@@ -285,13 +285,11 @@ class UnlockExitSyncTest {
         a.note(folderOnA, "Deuxième", "deux\n![p]($picture)")
         a.syncedWithFiles()
 
-        var quotaSeen = false
+        val pictureFileId = drive.attachmentFiles().single().id
         val filePassEntered = CompletableDeferred<Unit>()
         val releaseFilePass = CompletableDeferred<Unit>()
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path == "/drive/v3/about") {
-                quotaSeen = true
-            } else if (quotaSeen && method == "GET" && path == "/drive/v3/files") {
+            if (method == "GET" && path == "/drive/v3/files/$pictureFileId") {
                 filePassEntered.complete(Unit)
                 releaseFilePass.await()
             }
@@ -477,7 +475,7 @@ class UnlockExitSyncTest {
         val filePassEntered = CompletableDeferred<Unit>()
         val releaseFilePass = CompletableDeferred<Unit>()
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path == "/drive/v3/files") {
+            if (method == "GET" && (path == "/drive/v3/files" || path == "/drive/v3/changes")) {
                 filePassEntered.complete(Unit)
                 releaseFilePass.await()
             }

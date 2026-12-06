@@ -74,8 +74,8 @@ class AttachmentSyncTest {
         assertEquals(1, uploadsOf(picture))
         drive.requests.clear()
         a.sync.syncFilesNow()
-        // One listing, nothing sent, nothing fetched
-        assertEquals(listOf("GET /drive/v3/files"), drive.requests)
+        // One delta listing, nothing sent, nothing fetched
+        assertEquals(listOf("GET /drive/v3/changes"), drive.requests)
     }
 
     @Test
@@ -280,7 +280,7 @@ class AttachmentSyncTest {
         // also looks in Drive's Corbeille (docs/design/note-files.md), those that look again do not
         soon.syncedWithFiles()
         val listings = java.util.concurrent.CopyOnWriteArrayList<Long>()
-        drive.beforeAnswer = { method, path -> if (method == "GET" && path == "/drive/v3/files") listings += System.nanoTime() / 1_000_000 }
+        drive.beforeAnswer = { method, path -> if (method == "GET" && (path == "/drive/v3/files" || path == "/drive/v3/changes")) listings += System.nanoTime() / 1_000_000 }
         soon.sync.fetchAttachments(setOf(picture))
         // The pass asked for, then after 100, 200, 400 and 800 ms: 1,600 is the regular sync's
         delay(3_500)
@@ -352,7 +352,7 @@ class AttachmentSyncTest {
         drive.failDownloads = true
         b.synced()
         drive.requests.clear()
-        fun listings() = drive.requests.count { it == "GET /drive/v3/files" }
+        fun listings() = drive.requests.count { it == "GET /drive/v3/files" || it == "GET /drive/v3/changes" }
         suspend fun failedAgain() {
             withTimeout(5_000) { while (b.sync.attachments.value[picture] != AttachmentTransfer.Failed) delay(10) }
             delay(300) // a pass asked for meanwhile would have run by now
@@ -418,7 +418,7 @@ class AttachmentSyncTest {
         // Whether the open note's files were all here when the other one was asked for
         var openHereBeforeOther: Boolean? = null
         drive.beforeAnswer = { method, path ->
-            if (method == "GET" && path == "/drive/v3/files" && !listed.isCompleted) {
+            if (method == "GET" && (path == "/drive/v3/files" || path == "/drive/v3/changes") && !listed.isCompleted) {
                 listed.complete(Unit)
                 release.await()
             }

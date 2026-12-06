@@ -185,3 +185,33 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
         connection.execSQL("ALTER TABLE `noteSync` ADD COLUMN `mediaStorage` TEXT NOT NULL DEFAULT 'LOCAL'")
     }
 }
+
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `driveAccountRoot` ADD COLUMN `changePageToken` TEXT DEFAULT NULL")
+        connection.execSQL("ALTER TABLE `driveAccountRoot` ADD COLUMN `lastFullSyncMillis` INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE `driveAccountRoot` ADD COLUMN `attachmentsCacheSeeded` INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE `driveAccountRoot` ADD COLUMN `accountEmail` TEXT DEFAULT NULL")
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `driveRemoteFile` (" +
+                "`accountKey` TEXT NOT NULL, " +
+                "`fileId` TEXT NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, " +
+                "`parentsJson` TEXT NOT NULL, " +
+                "`trashed` INTEGER NOT NULL, " +
+                "`revision` TEXT NOT NULL, " +
+                "`version` TEXT NOT NULL, " +
+                "`md5Checksum` TEXT NOT NULL, " +
+                "`modifiedMillis` INTEGER NOT NULL, " +
+                "`createdMillis` INTEGER NOT NULL, " +
+                "`appPropertiesJson` TEXT NOT NULL, " +
+                "`size` INTEGER, " +
+                "`thumbnailLink` TEXT, " +
+                "PRIMARY KEY(`accountKey`, `fileId`))"
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_driveRemoteFile_accountKey_kind` ON `driveRemoteFile` (`accountKey`, `kind`)"
+        )
+    }
+}
