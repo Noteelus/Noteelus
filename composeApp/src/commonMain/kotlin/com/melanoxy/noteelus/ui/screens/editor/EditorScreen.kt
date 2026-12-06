@@ -39,7 +39,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
+import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
@@ -71,10 +74,19 @@ fun EditorFilePicker(editorUiState: EditorUiState) {
         onResult = editorUiState.onSelectedNewFilesToJoin,
         platformSettings = LocalAppConfiguration.current.platformSettings
     )
+    val mediaToEditPicker = rememberFilePickerLauncher(
+        type = PickerType.ImageAndVideo,
+        mode = PickerMode.Single,
+        title = stringResource(Res.string.dialog_box_confirm_edit_file),
+        initialDirectory = null,
+        onResult = editorUiState.onSelectedMediaToEdit,
+        platformSettings = LocalAppConfiguration.current.platformSettings,
+    )
     LaunchedEffect(true) {
         editorUiState.editorEventSharedFlow.collectLatest { event ->
             when (event) {
                 EditorEvent.OpenPickerFiles -> multipleFilesPicker.launch()
+                EditorEvent.OpenPickerMediaToEdit -> mediaToEditPicker.launch()
             }
         }
     }

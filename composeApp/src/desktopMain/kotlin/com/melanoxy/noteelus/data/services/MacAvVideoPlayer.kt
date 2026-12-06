@@ -116,6 +116,16 @@ private interface NoteelusAvPlayerLib : Library {
     ): Int
 
     fun nav_release(handle: Long)
+
+    fun nav_export_segments(
+        inputPathUtf8: String,
+        outputPathUtf8: String,
+        startsMs: LongArray,
+        endsMs: LongArray,
+        segmentCount: Int,
+        errBuf: ByteArray,
+        errBufLen: Int,
+    ): Int
 }
 
 private object MacAvNativeLoader {
@@ -162,6 +172,38 @@ class MacAvVideoPlayer : VideoPlayer {
 
     companion object {
         val isAvailable: Boolean get() = MacAvNativeLoader.lib != null
+
+        internal suspend fun exportVideoSegments(
+            sourcePath: String,
+            keptRanges: List<LongRange>,
+            outputPath: String,
+        ): Result<Unit> = withContext(Dispatchers.IO) {
+            val lib = MacAvNativeLoader.lib ?: return@withContext Result.failure(
+                IllegalStateException("AVFoundation native library unavailable")
+            )
+            if (keptRanges.isEmpty()) {
+                return@withContext Result.failure(IllegalArgumentException("No video segments to keep"))
+            }
+            val starts = LongArray(keptRanges.size) { keptRanges[it].first }
+            val ends = LongArray(keptRanges.size) { keptRanges[it].last }
+            val errBuf = ByteArray(512)
+            val rc = lib.nav_export_segments(
+                inputPathUtf8 = File(sourcePath).absolutePath,
+                outputPathUtf8 = File(outputPath).absolutePath,
+                startsMs = starts,
+                endsMs = ends,
+                segmentCount = keptRanges.size,
+                errBuf = errBuf,
+                errBufLen = errBuf.size,
+            )
+            if (rc == 0) {
+                Result.success(Unit)
+            } else {
+                val nul = errBuf.indexOf(0.toByte()).let { if (it < 0) errBuf.size else it }
+                val msg = errBuf.copyOf(nul).decodeToString().ifBlank { "AVAssetExportSession failed ($rc)" }
+                Result.failure(IllegalStateException(msg))
+            }
+        }
     }
 
     override fun playsItself(name: String): Boolean =

@@ -681,7 +681,7 @@ internal val CONTROL = 40.dp
 // the search and the description of the gallery. Its label is its placeholder, and what a screen
 // reader says of it
 @Composable
-private fun CompactField(
+internal fun CompactField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

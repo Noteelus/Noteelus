@@ -20,6 +20,8 @@ import com.melanoxy.noteelus.data.services.IosBrowserOpener
 import com.melanoxy.noteelus.data.services.QuickLookFileOpener
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.IosMediaEditorEngine
 import com.melanoxy.noteelus.data.services.OutsideVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
@@ -49,6 +51,7 @@ actual fun platformModule() = module {
     single<BrowserOpener> { IosBrowserOpener() }
     single<SoundPlayer> { AvSoundPlayer() }
     single<VideoPlayer> { OutsideVideoPlayer }
+    single<MediaEditorEngine> { IosMediaEditorEngine() }
     single<DeviceSettings> { IosDeviceSettings() }
     // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
     single<DriveAuth> { UnavailableDriveAuth() }

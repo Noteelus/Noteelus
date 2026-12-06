@@ -273,6 +273,7 @@ class EditorTestApp(
     systemUnlock: com.melanoxy.noteelus.data.lock.SystemUnlock = com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock,
     biometricStore: com.melanoxy.noteelus.data.services.NoteeKeyStore? = null,
     val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
+    val mediaEditorEngine: com.melanoxy.noteelus.data.services.MediaEditorEngine = com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine(),
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
@@ -360,6 +361,7 @@ class EditorTestApp(
                 single<VideoPlayer> {
                     if (vault != null) com.melanoxy.noteelus.data.vault.SealedVideoPlayer(videoPlayer) { vault } else videoPlayer
                 }
+                single<com.melanoxy.noteelus.data.services.MediaEditorEngine> { mediaEditorEngine }
                 single { noteSnapshotter }
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }

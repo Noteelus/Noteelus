@@ -30,6 +30,11 @@ data class NoteeDialogBoxStateItem (
     // fichiers » to its gallery: the dialog it gives takes this one's place at once, with no frame
     // without a dialog between them (null: the dialog closes)
     val additionalStep: (() -> NoteeDialogBoxStateItem?)? = null,
+    // Optional second full-width secondary button placed below additionalButtonTextResourceId
+    val secondaryAdditionalButtonTextResourceId: StringResource? = null,
+    val onSecondaryAdditionalButtonClicked: suspend () -> Unit = {},
+    val secondaryAdditionalStep: (() -> NoteeDialogBoxStateItem?)? = null,
+    val keepsDialogOpenOnSecondaryAdditional: Boolean = false,
     // A dialog that draws the whole of itself in the host's place, as that gallery. steps.show puts
     // another dialog in its place at once (its first step again on Back), or closes it with null.
     // The host closes it at the app's lock and at any container's lock, as any other

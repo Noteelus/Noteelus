@@ -854,4 +854,142 @@ void nav_release(int64_t handle) {
     }
 }
 
+int32_t nav_export_segments(
+    const char *inputPathUtf8,
+    const char *outputPathUtf8,
+    const int64_t *startsMs,
+    const int64_t *endsMs,
+    int32_t segmentCount,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    @autoreleasepool {
+        if (!inputPathUtf8 || !outputPathUtf8 || !startsMs || !endsMs || segmentCount <= 0) {
+            nav_write_err(nil, "Invalid export arguments", errBuf, errBufLen);
+            return -1;
+        }
+        NSString *inStr = [NSString stringWithUTF8String:inputPathUtf8];
+        NSString *outStr = [NSString stringWithUTF8String:outputPathUtf8];
+        if (!inStr || inStr.length == 0 || !outStr || outStr.length == 0) {
+            nav_write_err(nil, "Invalid export paths", errBuf, errBufLen);
+            return -1;
+        }
+        NSURL *inUrl = nav_url_from_utf8(inputPathUtf8);
+        if (!inUrl) {
+            nav_write_err(nil, "Invalid input URL", errBuf, errBufLen);
+            return -1;
+        }
+
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:inUrl options:nil];
+        NSError *loadErr = nil;
+        if (!nav_wait_asset_keys(asset, @[@"tracks", @"duration"], 15.0, &loadErr)) {
+            nav_write_err(loadErr, "Failed to load media asset", errBuf, errBufLen);
+            return -1;
+        }
+
+        NSArray<AVAssetTrack *> *videoTracks = [asset tracksWithMediaType:AVMediaTypeVideo];
+        NSArray<AVAssetTrack *> *audioTracks = [asset tracksWithMediaType:AVMediaTypeAudio];
+        AVAssetTrack *srcVideo = videoTracks.firstObject;
+        AVAssetTrack *srcAudio = audioTracks.firstObject;
+        if (!srcVideo && !srcAudio) {
+            nav_write_err(nil, "No video or audio tracks found", errBuf, errBufLen);
+            return -1;
+        }
+
+        CMTime assetDur = asset.duration;
+        int64_t assetDurMs = CMTIME_IS_NUMERIC(assetDur) ? (int64_t)llround(CMTimeGetSeconds(assetDur) * 1000.0) : 0;
+        if (assetDurMs <= 0) {
+            nav_write_err(nil, "Asset duration is zero", errBuf, errBufLen);
+            return -1;
+        }
+
+        AVMutableComposition *composition = [AVMutableComposition composition];
+        AVMutableCompositionTrack *compVideo = nil;
+        if (srcVideo) {
+            compVideo = [composition addMutableTrackWithMediaType:AVMediaTypeVideo preferredTrackID:kCMPersistentTrackID_Invalid];
+            compVideo.preferredTransform = srcVideo.preferredTransform;
+        }
+        AVMutableCompositionTrack *compAudio = nil;
+        if (srcAudio) {
+            compAudio = [composition addMutableTrackWithMediaType:AVMediaTypeAudio preferredTrackID:kCMPersistentTrackID_Invalid];
+        }
+
+        CMTime cursor = kCMTimeZero;
+        BOOL insertedAny = NO;
+        for (int32_t i = 0; i < segmentCount; i++) {
+            int64_t sMs = startsMs[i];
+            int64_t eMs = endsMs[i];
+            if (sMs < 0) sMs = 0;
+            if (eMs > assetDurMs) eMs = assetDurMs;
+            if (eMs <= sMs) continue;
+
+            CMTime start = CMTimeMake(sMs, 1000);
+            CMTime dur = CMTimeMake(eMs - sMs, 1000);
+            CMTimeRange range = CMTimeRangeMake(start, dur);
+
+            if (compVideo && srcVideo) {
+                NSError *vErr = nil;
+                if (![compVideo insertTimeRange:range ofTrack:srcVideo atTime:cursor error:&vErr]) {
+                    nav_write_err(vErr, "Failed to insert video segment", errBuf, errBufLen);
+                    return -1;
+                }
+            }
+            if (compAudio && srcAudio) {
+                CMTime audioEnd = CMTimeRangeGetEnd(srcAudio.timeRange);
+                if (CMTimeCompare(start, audioEnd) < 0) {
+                    CMTime segEnd = CMTimeAdd(start, dur);
+                    CMTime clampedAudioEnd = CMTimeMinimum(segEnd, audioEnd);
+                    if (CMTimeCompare(clampedAudioEnd, start) > 0) {
+                        CMTimeRange audioRange = CMTimeRangeMake(start, CMTimeSubtract(clampedAudioEnd, start));
+                        NSError *aErr = nil;
+                        [compAudio insertTimeRange:audioRange ofTrack:srcAudio atTime:cursor error:&aErr];
+                    }
+                }
+            }
+            cursor = CMTimeAdd(cursor, dur);
+            insertedAny = YES;
+        }
+
+        if (!insertedAny) {
+            nav_write_err(nil, "No valid segments to export", errBuf, errBufLen);
+            return -1;
+        }
+
+        NSFileManager *fm = [NSFileManager defaultManager];
+        [fm createDirectoryAtPath:[outStr stringByDeletingLastPathComponent]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:nil];
+        if ([fm fileExistsAtPath:outStr]) {
+            [fm removeItemAtPath:outStr error:nil];
+        }
+
+        AVAssetExportSession *exporter = [AVAssetExportSession exportSessionWithAsset:composition
+                                                                           presetName:AVAssetExportPresetHighestQuality];
+        if (!exporter) {
+            nav_write_err(nil, "Could not create AVAssetExportSession", errBuf, errBufLen);
+            return -1;
+        }
+        exporter.outputURL = [NSURL fileURLWithPath:outStr];
+        exporter.outputFileType = AVFileTypeMPEG4;
+        exporter.shouldOptimizeForNetworkUse = YES;
+
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        [exporter exportAsynchronouslyWithCompletionHandler:^{
+            dispatch_semaphore_signal(sem);
+        }];
+        dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300.0 * NSEC_PER_SEC));
+        if (dispatch_semaphore_wait(sem, timeout) != 0) {
+            [exporter cancelExport];
+            nav_write_err(nil, "Video export timed out", errBuf, errBufLen);
+            return -1;
+        }
+        if (exporter.status == AVAssetExportSessionStatusCompleted) {
+            return 0;
+        }
+        nav_write_err(exporter.error, "Video export failed", errBuf, errBufLen);
+        return -1;
+    }
+}
+
 #pragma clang diagnostic pop

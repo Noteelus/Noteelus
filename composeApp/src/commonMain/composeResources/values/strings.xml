@@ -76,6 +76,7 @@
     <string name="dialog_box_text_file_drop">Drop the files here</string>
     <string name="dialog_box_confirm_add_new_files">Add new files</string>
     <string name="dialog_box_confirm_add_old_files">Use earlier files</string>
+    <string name="dialog_box_confirm_edit_file">Edit a file</string>
     <string name="dialog_box_hint_legend">Legend for files</string>
     <plurals name="gallery_subtitle"><item quantity="one">%1$d file your notes use</item><item quantity="other">%1$d files your notes use</item></plurals>
     <string name="gallery_subtitle_sealed">Only the files of “%1$s”, an encrypted container</string>
@@ -123,6 +124,39 @@
     <string name="gallery_tag_pdf" translatable="false">PDF</string>
     <string name="gallery_tag_no_legend">No legend</string>
     <string name="gallery_tag_sealed">Encrypted</string>
+    <string name="media_editor_image_title">Edit image</string>
+    <string name="media_editor_video_title">Edit video</string>
+    <string name="media_editor_back">Back to Join files</string>
+    <string name="media_editor_close">Close</string>
+    <string name="media_editor_reset">Reset</string>
+    <string name="media_editor_add">Add</string>
+    <string name="media_editor_exporting">Preparing…</string>
+    <string name="media_editor_ratio_free">Free</string>
+    <string name="media_editor_ratio_original">Original</string>
+    <string name="media_editor_rotate_left">Rotate left</string>
+    <string name="media_editor_rotate_right">Rotate right</string>
+    <string name="media_editor_flip_horizontal">Flip horizontally</string>
+    <string name="media_editor_flip_vertical">Flip vertically</string>
+    <string name="media_editor_gif_static_note">Editing a GIF saves it as a static PNG image.</string>
+    <string name="media_editor_video_split">Split</string>
+    <string name="media_editor_video_cut_segment">Cut passage</string>
+    <string name="media_editor_video_keep_segment">Keep passage</string>
+    <string name="media_editor_video_merge">Merge</string>
+    <string name="media_editor_video_play">Play</string>
+    <string name="media_editor_video_pause">Pause</string>
+    <string name="media_editor_video_step_back_1s">Back 1 second</string>
+    <string name="media_editor_video_step_back">Back 0.1 second</string>
+    <string name="media_editor_video_step_forward">Forward 0.1 second</string>
+    <string name="media_editor_video_step_forward_1s">Forward 1 second</string>
+    <string name="media_editor_video_hint">Move the playhead and split to cut out unwanted passages.</string>
+    <string name="media_editor_video_kept_summary">%1$s kept of %2$s</string>
+    <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
+    <string name="media_editor_video_export_unavailable">Video cutting is unavailable on this system (install ffmpeg to enable it). You can still import the original video.</string>
+    <string name="media_editor_video_export_failed">Could not export the edited video.</string>
+    <string name="media_editor_image_export_failed">Could not process the edited image.</string>
+    <string name="snackbar_media_editor_unsupported">Only images and videos can be edited before import.</string>
+    <string name="a11y_media_editor_crop_frame">Image crop frame</string>
+    <string name="a11y_media_editor_timeline">Video cut timeline</string>
     <string name="gallery_no_match_tags">No file has these tags together</string>
     <string name="gallery_clear_tags">Remove the tags</string>
     <string name="action_item_files">Files</string>

@@ -27,6 +27,8 @@ import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.services.MediaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.AndroidMediaEditorEngine
 import com.melanoxy.noteelus.data.services.MediaVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveBackgroundSync
@@ -79,6 +81,7 @@ actual fun platformModule(
         val koinScope = this
         MediaVideoPlayer(androidContext()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
+    single<MediaEditorEngine> { AndroidMediaEditorEngine() }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single<DriveBackgroundSync> { AndroidDriveBackgroundSync(androidContext()) }
