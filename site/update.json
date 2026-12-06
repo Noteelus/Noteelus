@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.108",
-  "publishedAt": "2026-12-04",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.108",
-  "summary": "Instant placeholder cards when importing multiple or large files, linear-feeling media volume control, and full keyboard controls for large-view videos.",
+  "version": "1.0.109",
+  "publishedAt": "2026-12-06",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.109",
+  "summary": "Per-note, folder, container, and space link browser selection, clearer default Drive storage settings, and a concurrent sealed-file write race fix.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.108-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.108/Noteelus-1.0.108-mac-apple-silicon.pkg",
-      "size": 125287189,
-      "sha256": "aa5d1f937132f4fb1601f9d42a794b6ed6e131105952921a8fcbf32feb46df0c"
+      "name": "Noteelus-1.0.109-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.109/Noteelus-1.0.109-mac-apple-silicon.pkg",
+      "size": 125360204,
+      "sha256": "f9e43fc9297216bccbd2ff350eae7895a625a08417c2b023fce70ca439eddd6f"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.108-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.108/Noteelus-1.0.108-mac-intel.pkg",
-      "size": 137108921,
-      "sha256": "858b398b6933a6db5463d4eaf8952385c29848db4bd882897d916773b19793e7"
+      "name": "Noteelus-1.0.109-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.109/Noteelus-1.0.109-mac-intel.pkg",
+      "size": 137178831,
+      "sha256": "9c7bd46074b0293508b3136462265cd48c5a5ac1b87b0fc4ea4281e66607a2f7"
     },
     "windows": {
-      "name": "Noteelus-1.0.108-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.108/Noteelus-1.0.108-windows.exe",
-      "size": 92476583,
-      "sha256": "ee5f1b18aeaff5ebd06b4ca69c8b114fca20846ef7934861689f24b8596a92a6"
+      "name": "Noteelus-1.0.109-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.109/Noteelus-1.0.109-windows.exe",
+      "size": 92544633,
+      "sha256": "f081352d30a7aeb9508c15a93be09086b5f35e7296b8d9b893dd472e047632a3"
     },
     "android": {
-      "name": "Noteelus-1.0.108-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.108/Noteelus-1.0.108-android.apk",
-      "size": 15103812,
-      "sha256": "73d1680f968c77401b8517004a034a3c17b880c5d49129bc115c58619d9f800d"
+      "name": "Noteelus-1.0.109-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.109/Noteelus-1.0.109-android.apk",
+      "size": 15120620,
+      "sha256": "ce7697fc81e23726e52dd18778e12a860912ef31ac26b26c10e3771b24198747"
     }
   }
 }
