@@ -47,7 +47,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 // Réglages drawn as grouped cards: small grey headings, cards with a hairline between their rows,
 // and compact controls in the accent. Narrow enough for the Mac's left panel
 
-private val CardShape = RoundedCornerShape(10.dp)
+private val CardShape = RoundedCornerShape(12.dp)
 private val RowPadding = 12.dp
 
 @Composable
@@ -66,7 +66,7 @@ fun SettingsCard(vararg rows: (@Composable () -> Unit)?) {
         Modifier.fillMaxWidth()
             .clip(CardShape)
             .background(Notee.colors.cardBg)
-            .border(0.5.dp, Notee.colors.border, CardShape)
+            .border(1.dp, Notee.colors.cardBorder, CardShape)
     ) {
         rows.filterNotNull().forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border, modifier = Modifier.padding(start = RowPadding))

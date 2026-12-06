@@ -687,19 +687,19 @@ class CompositionViewModel(
 
     private val windowControlButtonListInitial = listOf(
 
-        WindowControlButtonStateItem(color = ForestGreenColor.copy(alpha = 0.7f),
+        WindowControlButtonStateItem(color = ForestGreenColor.copy(alpha = 0.48f),
             colorHover = ForestGreenColor,
             iconImageVector = NoteeIconPack.CaretLeft,
             contentDescriptionResourceId = Res.string.tab_bar_collapse_editor,
             onClick = { onWindowControlActionClick(WindowControlAction.OnFoldEditorClick) }),
 
-        WindowControlButtonStateItem(color = CoralOrangeColor.copy(alpha = 0.7f),
+        WindowControlButtonStateItem(color = CoralOrangeColor.copy(alpha = 0.48f),
             colorHover = CoralOrangeColor,
             iconImageVector = NoteeIconPack.CaretRight,
             contentDescriptionResourceId = Res.string.window_control_button_collapse_composition_screen,
             onClick = { onWindowControlActionClick(WindowControlAction.OnFoldCompositionScreenClick) }),
 
-        WindowControlButtonStateItem(color = AmberGoldColor.copy(alpha = 0.7f),
+        WindowControlButtonStateItem(color = AmberGoldColor.copy(alpha = 0.48f),
             colorHover = AmberGoldColor,
             iconImageVector = NoteeIconPack.ExpandTraffic,
             contentDescriptionResourceId = Res.string.window_control_button_maximize_minimize_composition_screen,

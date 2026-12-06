@@ -1373,6 +1373,24 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
                 closeDrawer()
             }
+            is ActionBarAction.OpenKeychainContainer -> {
+                if (isSettingsOpenStateFlow.value) closeSettings()
+                viewModelScope.launch {
+                    val targetSpaceId = actionBarAction.spaceId
+                    if (targetSpaceId != null && spacesTreeStateFlow.value.activeSpaceId != targetSpaceId) {
+                        noteRepository.selectSpace(targetSpaceId, reopenLastNote = false)
+                    }
+                    val container = actionBarAction.container
+                    if (actionBarAction.isLocked) {
+                        containerDialogs?.unlock(container) {
+                            viewModelScope.launch { noteEditorSession.selectContainer(container.id) }
+                        }
+                    } else {
+                        noteEditorSession.selectContainer(container.id)
+                    }
+                }
+                closeDrawer()
+            }
             ActionBarAction.CreateNewContainer -> createContainer()
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()

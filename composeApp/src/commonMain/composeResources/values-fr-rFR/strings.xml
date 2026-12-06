@@ -1517,4 +1517,11 @@
     <string name="link_browser_system_default">Par défaut du système</string>
     <string name="link_browser_inherit">Hériter (%1$s)</string>
     <string name="link_browser_unavailable">%1$s (non installé)</string>
+
+    <!-- Desktop pure top bar -->
+    <string name="top_bar_search_hint">Rechercher une note, un fichier ou une commande…</string>
+    <string name="top_bar_search_a11y">Recherche rapide et commandes</string>
+    <string name="top_bar_quick_actions">Actions rapides</string>
+    <string name="top_bar_find_in_note">Rechercher dans la note</string>
+    <string name="top_bar_no_matching_notes">Aucune note correspondante</string>
 </resources>

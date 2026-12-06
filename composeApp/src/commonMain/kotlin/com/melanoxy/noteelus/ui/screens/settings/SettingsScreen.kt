@@ -273,6 +273,7 @@ fun SettingsScreen(
     appUpdater: AppUpdater? = currentKoinScope().getOrNull(),
     clipboardController: SecureClipboardController? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
+    inSidePanel: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
@@ -342,8 +343,6 @@ fun SettingsScreen(
         focusRequester.requestFocus()
     }
 
-    val closeText = stringResource(Res.string.settings_close)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -362,7 +361,12 @@ fun SettingsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             // The title, and the way out
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = if (inSidePanel) 4.dp else 16.dp,
+                    end = 4.dp,
+                    top = 6.dp,
+                    bottom = if (inSidePanel) 6.dp else 2.dp,
+                ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -370,8 +374,11 @@ fun SettingsScreen(
                     text = stringResource(Res.string.settings_title),
                     style = NoteeStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text)
                 )
-                IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = closeText }) {
-                    Icon(imageVector = NoteeIconPack.X, contentDescription = closeText, tint = Notee.colors.icon, modifier = Modifier.size(18.dp))
+                if (!inSidePanel) {
+                    val closeText = stringResource(Res.string.settings_close)
+                    IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = closeText }) {
+                        Icon(imageVector = NoteeIconPack.X, contentDescription = closeText, tint = Notee.colors.icon, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
 
@@ -379,7 +386,11 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
+                    .padding(
+                        start = if (inSidePanel) 0.dp else 12.dp,
+                        end = if (inSidePanel) 0.dp else 12.dp,
+                        bottom = 24.dp,
+                    )
             ) {
                 if (appUpdater != null) {
                     SettingsUpdateCalloutCard(

@@ -56,11 +56,11 @@ import com.sun.jna.platform.win32.WinCrypt
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_icon_menu
+import noteelus.composeapp.generated.resources.a11y_icon_settings
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_keys_title
 import noteelus.composeapp.generated.resources.import_lost_footnotes
 import noteelus.composeapp.generated.resources.import_lost_line
-import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_title
 import noteelus.composeapp.generated.resources.toolbar_bold
 import com.melanoxy.noteelus.utils.getString
@@ -384,7 +384,7 @@ private suspend fun SelfTestApp.wholeApp(): String {
 
         noteeManager.requestSettings()
         waitUntil("Réglages open", shown) { getString(Res.string.settings_title) in scene.texts }
-        scene.clickOn(getString(Res.string.settings_close))
+        scene.clickOn(getString(Res.string.a11y_icon_settings))
         waitUntil("Réglages close", shown) { getString(Res.string.settings_title) !in scene.texts }
 
         if (!canKeepKeys) return "explorer, toolbar, Réglages; no keys dialog: no key store on this system"

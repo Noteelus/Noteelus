@@ -2,8 +2,12 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -117,13 +121,18 @@ fun EditorScreen(
         }
     }
 
+    val isDesktop = platformIsDesktop()
+    val tabs by editorUiState.noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
+    val selectedTabIndex = tabs.indexOfFirst { it.selected }
+
     Column(
         modifier = Modifier
             .onFocusChanged { editorUiState.searchBarEditorUiState.editorHasFocus = it.hasFocus }
             .leadsTheScroll(scrollSync, SyncSide.Editor)
-            .padding(top = SmallPadding)
+            .padding(top = if (isDesktop) 0.dp else SmallPadding)
+            .padding(horizontal = if (isDesktop) DefaultPadding else 0.dp)
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(if (isDesktop) Notee.colors.windowBg else MaterialTheme.colorScheme.primaryContainer)
     ) {
 
         // ---- TAB NOTE SELECTION (IN THE CURRENT SPACE) ----
@@ -133,6 +142,25 @@ fun EditorScreen(
             noteeTabUiState = editorUiState.noteeTabUiState,
             onTabMenuAction = onTabMenuAction,
         )
+
+        val editorCardShape = RoundedCornerShape(
+            topStart = if (selectedTabIndex == 0) 0.dp else 10.dp,
+            topEnd = 10.dp,
+            bottomEnd = 10.dp,
+            bottomStart = 10.dp,
+        )
+        val editorBodyModifier = if (isDesktop) {
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(editorCardShape)
+                .background(Notee.colors.cardBg, editorCardShape)
+                .border(1.dp, Notee.colors.cardBorder, editorCardShape)
+        } else {
+            Modifier.weight(1f).fillMaxWidth()
+        }
+
+        Column(modifier = editorBodyModifier) {
 
         // ---- SEARCH BAR & REPLACE BAR ----
 
@@ -230,13 +258,15 @@ fun EditorScreen(
         if (!isReadOnly && !keyboardLeavesNoRoom()) ResponsiveToolbar(
             // On a desktop the bar floats in the editor's card, rounded as the window's corners are: a
             // square slab stuck out of them. A phone keeps it edge to edge over its bottom bar
-            modifier = if (platformIsDesktop()) {
-                Modifier.fillMaxWidth().padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding).clip(RoundedCornerShape(CornerShapeInSize))
+            modifier = if (isDesktop) {
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp))
             } else Modifier.fillMaxWidth(),
             responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),
             items = toolbarItemList,
             isFocusable = false,
         )
+
+        }
 
     }
 

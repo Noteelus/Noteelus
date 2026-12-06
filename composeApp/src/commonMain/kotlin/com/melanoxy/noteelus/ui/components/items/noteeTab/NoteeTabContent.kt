@@ -57,9 +57,11 @@ fun NoteeTabContent(
         }
     }
 
+    val isDesktop = platformIsDesktop()
+
     Row(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = SmallPadding),
+        modifier = modifier.background(if (isDesktop) Notee.colors.windowBg else MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = if (isDesktop) 0.dp else SmallPadding),
         verticalAlignment = Alignment.Bottom
     ) {
 
@@ -68,7 +70,7 @@ fun NoteeTabContent(
             accentColor = MaterialTheme.colorScheme.secondary,
             modifier = modifier.weight(1f),
             // On the Mac a « + » shows when the mouse comes past the last tab: a click adds a note
-            trailing = if (platformIsDesktop()) {
+            trailing = if (isDesktop) {
                 { NewNoteAfterTabs { noteeTabUiState.onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) } }
             } else null,
         ) {
@@ -86,9 +88,12 @@ fun NoteeTabContent(
                             Row(
                                 modifier = Modifier
                                     .wrapContentSize()
-                                    .padding(bottom = SmallPadding)
+                                    .padding(
+                                        top = if (isDesktop) 4.dp else 0.dp,
+                                        bottom = if (isDesktop) 4.dp else SmallPadding,
+                                    )
                                     // Room around the title: the Mac has width to spare, the phone keeps it tight
-                                    .padding(horizontal = if (platformIsDesktop()) MediumPadding else DefaultPadding),
+                                    .padding(horizontal = if (isDesktop) MediumPadding else DefaultPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(

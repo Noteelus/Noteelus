@@ -43,6 +43,7 @@ import noteelus.composeapp.generated.resources.pane_header_switch_note
 import noteelus.composeapp.generated.resources.tab_bar_collapse_editor
 import noteelus.composeapp.generated.resources.tab_bar_next_note
 import noteelus.composeapp.generated.resources.tab_bar_previous_note
+import noteelus.composeapp.generated.resources.top_bar_search_a11y
 import noteelus.composeapp.generated.resources.two_pane_unfold_composition
 import noteelus.composeapp.generated.resources.two_pane_unfold_editor
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
@@ -547,13 +548,14 @@ class LayoutModesTest {
     // What a click acts on in the tab bar and on the pane, by the name a screen reader says, left
     // to right. Not the explorer's bar, left of the editor, nor the toolbar, whose buttons are named
     // by their icons
-    private fun TestScene.tabBarAndPaneControls(): List<String> {
+    private suspend fun TestScene.tabBarAndPaneControls(): List<String> {
         val editorLeft = boundsOf { it.config.getOrNull(SemanticsProperties.EditableText)?.text == note }?.left ?: 0f
+        val topBarSearch = getString(Res.string.top_bar_search_a11y)
         val found = mutableListOf<Pair<Float, String>>()
         allBoundsOf { node ->
             val name = node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
             val bounds = node.boundsInRoot
-            val isAControl = name != null && node.config.getOrNull(SemanticsActions.OnClick) != null && !bounds.isEmpty
+            val isAControl = name != null && name != topBarSearch && node.config.getOrNull(SemanticsActions.OnClick) != null && !bounds.isEmpty
             if (isAControl && bounds.left >= editorLeft) found += bounds.left to name!!
             false
         }

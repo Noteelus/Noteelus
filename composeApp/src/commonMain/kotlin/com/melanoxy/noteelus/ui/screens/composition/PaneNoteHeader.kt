@@ -293,7 +293,7 @@ fun RowScope.PaneNoteHeader(
                             style = TextStyle(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Notee.colors.textMuted,
+                                color = if (isHeaderHovered || isNotesMenuOpen) Notee.colors.textMuted else Notee.colors.textMuted.copy(alpha = 0.72f),
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

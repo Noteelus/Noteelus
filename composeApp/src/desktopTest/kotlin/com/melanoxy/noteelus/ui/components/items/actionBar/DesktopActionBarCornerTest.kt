@@ -122,12 +122,11 @@ class DesktopActionBarCornerTest {
             )
             val settingsBounds = assertNotNull(
                 scene.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(settingsLabel) == true },
-                "Settings gear icon should be present in open header",
+                "Settings gear icon should be present at the bottom of the rail",
             )
             assertTrue(
-                abs(menuBounds.width - settingsBounds.width) <= 1.5f &&
-                    abs(menuBounds.height - settingsBounds.height) <= 1.5f,
-                "Expected menu ($menuBounds) and settings ($settingsBounds) icons to share a similar size",
+                settingsBounds.top > menuBounds.bottom,
+                "Expected settings icon ($settingsBounds) at the bottom of the rail below menu icon ($menuBounds)",
             )
 
             val titleBounds = scene.texts.first { it.first == "Noteelus" }.second

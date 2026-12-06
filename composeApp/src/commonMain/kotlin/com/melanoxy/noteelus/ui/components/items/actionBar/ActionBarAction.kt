@@ -65,6 +65,7 @@ sealed class ActionBarAction {
     // Verrouiller locks at once
     data class ContainerEncryption(val container: ContainerEntity, val action: EncryptionAction) : ActionBarAction()
     // Keychain ("Trousseau") container actions
+    data class OpenKeychainContainer(val spaceId: Long?, val container: ContainerEntity, val isLocked: Boolean) : ActionBarAction()
     data class CreateKeychainEntryIn(val containerId: Long, val folderId: Long? = null) : ActionBarAction()
     data class OpenKeychainAudit(val containerId: Long) : ActionBarAction()
     data class ImportKeychainCsv(val containerId: Long) : ActionBarAction()

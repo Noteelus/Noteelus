@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -501,11 +500,8 @@ fun ExplorerSpaceStrip(
                             .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
                             .width(with(density) { indicatorWidth.value.toDp() })
                             .height(pillHeight)
-                            .then(
-                                if (!Notee.colors.isDark) Modifier.shadow(1.dp, pillShape) else Modifier
-                            )
                             .background(Notee.colors.cardBg, pillShape)
-                            .border(0.5.dp, Notee.colors.border, pillShape),
+                            .border(1.dp, Notee.colors.cardBorder, pillShape),
                     )
                 }
                 Row(
@@ -557,15 +553,12 @@ fun ExplorerSpaceStrip(
                             Row(
                                 modifier = Modifier
                                     .height(pillHeight)
-                                    .then(
-                                        if (showInlineCard && !Notee.colors.isDark) Modifier.shadow(1.dp, pillShape) else Modifier
-                                    )
                                     .clip(pillShape)
                                     .background(bg, pillShape)
                                     .then(
                                         when {
                                             isDropTarget -> Modifier.border(1.dp, resolvedColor, pillShape)
-                                            showInlineCard -> Modifier.border(0.5.dp, Notee.colors.border, pillShape)
+                                            showInlineCard -> Modifier.border(1.dp, Notee.colors.cardBorder, pillShape)
                                             else -> Modifier
                                         }
                                     )

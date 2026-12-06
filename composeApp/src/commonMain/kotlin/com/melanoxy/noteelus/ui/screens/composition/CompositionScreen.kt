@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.isVideoCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -46,6 +47,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -125,7 +126,6 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -328,28 +328,32 @@ fun CompositionScreen(
             .onFocusChanged { paneBlocks.cardHasFocus = it.hasFocus }
             .padding(top = if (isDesktopChrome && !isFullScreen) DefaultPadding else 0.dp)
             .padding(horizontal = if (isDesktopChrome && !isFullScreen) DefaultPadding else 0.dp),
-        shape = RoundedCornerShape(if (isDesktopChrome && !isFullScreen) CornerShapeInSize else 0.dp),
+        shape = RoundedCornerShape(if (isDesktopChrome && !isFullScreen) 10.dp else 0.dp),
+        border = if (isDesktopChrome && !isFullScreen) BorderStroke(1.dp, Notee.colors.cardBorder) else null,
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isDesktopChrome && !isFullScreen) DefaultElevation else 0.dp
+            defaultElevation = 0.dp
         ),
         colors = CardDefaults.cardColors(
             containerColor = Notee.colors.cardBg
         )
     ) {
 
+        val headerBandBg = if (Notee.colors.isDark) Notee.colors.headerBg else Color(0xFFF4F5F8)
         if (isDesktopChrome) Column(
-            modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
-                elevation = if (isFullScreen) 0.dp else DefaultElevation,
-            ).background(if (isFullScreen) Notee.colors.cardBg else Notee.colors.headerBg),
-            verticalArrangement = Arrangement.Bottom,
-
-            ) {
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp)
+                .background(headerBandBg),
+        ) {
 
             val showNoteHeaderInBand = !isFullScreen || !LocalWindowTitleBarHostsMaximizedNoteHeader.current
             val headerController = compositionUiState.noteHeader?.takeIf { showNoteHeaderInBand }
 
             Row(
-                modifier = Modifier.fillMaxSize().weight(1f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
 
@@ -376,6 +380,11 @@ fun CompositionScreen(
                 )
 
             }
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = Notee.colors.cardBorder.copy(alpha = 0.85f),
+            )
 
         }
 

@@ -61,6 +61,7 @@ data class NoteeColors(
     val menuBg: Color,
     val menuBorder: Color,
     val menuLit: Color, // the entry under the pointer or the keys, laid over menuBg
+    val cardBorder: Color, // ultra-soft hairline border around floating cards & pills
 )
 
 fun accentColorOf(accent: AccentColor): Color = when (accent) {
@@ -123,29 +124,30 @@ fun lightNoteeColors(accent: AccentColor = AccentColor.Coral) = NoteeColors(
     menuBg = PureWhiteColor,
     menuBorder = RavenBlackColor.copy(alpha = 0.12f),
     menuLit = RavenBlackColor.copy(alpha = 0.06f),
+    cardBorder = Color(0xFFE2E5EC),
 )
 
 // The owner's three dark backgrounds, from the mockup he approved (2026-11-05)
 private class DarkPalette(
     val window: Long, val card: Long, val header: Long, val raised: Long, val raisedMore: Long,
-    val line: Long, val text: Long, val muted: Long, val hint: Long, val icon: Long,
+    val line: Long, val cardBorder: Long, val text: Long, val muted: Long, val hint: Long, val icon: Long,
     val bar: Long, val barContent: Long,
 )
 
 private fun paletteOf(background: DarkBackground) = when (background) {
     DarkBackground.Graphite -> DarkPalette(
         window = 0xFF1e1f22, card = 0xFF26272b, header = 0xFF2a2b2f, raised = 0xFF2e2f34, raisedMore = 0xFF34353a,
-        line = 0xFF3a3b40, text = 0xFFe6e6e8, muted = 0xFF8b8d93, hint = 0xFF5c5e64, icon = 0xFFd0d1d4,
+        line = 0xFF3a3b40, cardBorder = 0xFF30333a, text = 0xFFe6e6e8, muted = 0xFF8b8d93, hint = 0xFF5c5e64, icon = 0xFFd0d1d4,
         bar = 0xFF18191b, barContent = 0xFFd6d7da,
     )
     DarkBackground.Ink -> DarkPalette(
         window = 0xFF151a21, card = 0xFF1c222b, header = 0xFF202733, raised = 0xFF242b36, raisedMore = 0xFF2a323e,
-        line = 0xFF2e3644, text = 0xFFe3e7ee, muted = 0xFF8792a2, hint = 0xFF566070, icon = 0xFFccd3dd,
+        line = 0xFF2e3644, cardBorder = 0xFF28303d, text = 0xFFe3e7ee, muted = 0xFF8792a2, hint = 0xFF566070, icon = 0xFFccd3dd,
         bar = 0xFF10141a, barContent = 0xFFd3d9e2,
     )
     DarkBackground.Moka -> DarkPalette(
         window = 0xFF1d1a18, card = 0xFF262220, header = 0xFF2a2522, raised = 0xFF2e2925, raisedMore = 0xFF342e2a,
-        line = 0xFF3a332e, text = 0xFFece6e1, muted = 0xFF9a8f86, hint = 0xFF6a615a, icon = 0xFFd9d0c8,
+        line = 0xFF3a332e, cardBorder = 0xFF332d28, text = 0xFFece6e1, muted = 0xFF9a8f86, hint = 0xFF6a615a, icon = 0xFFd9d0c8,
         bar = 0xFF151311, barContent = 0xFFe0d9d3,
     )
 }
@@ -193,6 +195,7 @@ fun darkNoteeColors(background: DarkBackground, accent: AccentColor = AccentColo
         menuBg = Color(p.raised),
         menuBorder = Color(p.line),
         menuLit = Color.White.copy(alpha = 0.07f),
+        cardBorder = Color(p.cardBorder),
     )
 }
 

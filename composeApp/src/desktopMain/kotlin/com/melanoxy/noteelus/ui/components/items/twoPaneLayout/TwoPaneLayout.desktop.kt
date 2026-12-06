@@ -90,6 +90,7 @@ actual fun TwoPaneLayout(
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
     singlePaneContent: (@Composable () -> Unit)?,
+    topBar: (@Composable () -> Unit)?,
 ) {
     TwoPaneLayout(
         modifier = modifier,
@@ -100,6 +101,7 @@ actual fun TwoPaneLayout(
         actionBar = actionBar,
         splitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.keptSplitPosition()),
         singlePaneContent = singlePaneContent,
+        topBar = topBar,
     )
 }
 
@@ -117,6 +119,7 @@ internal fun TwoPaneLayout(
     actionBar: @Composable (ActionBarUiState) -> Unit,
     splitPaneState: SplitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.keptSplitPosition()),
     singlePaneContent: (@Composable () -> Unit)? = null,
+    topBar: (@Composable () -> Unit)? = null,
 ) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
@@ -198,7 +201,7 @@ internal fun TwoPaneLayout(
             )
         ) {
             if (!isOnMinimalist) Box(
-                modifier = Modifier.wrapContentSize().padding(end = DefaultPadding),
+                modifier = Modifier.wrapContentSize().padding(end = if (hideFirstScreen) 0.dp else DefaultPadding),
             ) {
                 actionBar(actionBarUiState)
             }
@@ -208,6 +211,9 @@ internal fun TwoPaneLayout(
             modifier = Modifier,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (!isOnMinimalist && singlePaneContent == null) {
+                topBar?.invoke()
+            }
             if (singlePaneContent != null) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     singlePaneContent()
@@ -238,7 +244,7 @@ internal fun TwoPaneLayout(
                     visiblePart {
 
                         Box(
-                            modifier = Modifier.width(20.dp).fillMaxHeight()
+                            modifier = Modifier.width(if (hideFirstScreen || hideSecondScreen) 12.dp else 20.dp).fillMaxHeight()
                         )
                     }
 
@@ -345,9 +351,9 @@ internal fun TwoPaneLayout(
 
                                 HoverAccentIcon(
                                     modifier = Modifier
-                                        .size(SmallIconSize)
+                                        .size(20.dp)
                                         .pointerHoverIcon(PointerIcon.Hand)
-                                        .padding(SmallPadding)
+                                        .padding(2.dp)
                                         .aspectRatio(1f)
                                         .align(Alignment.Center),
                                     imageVector = if (isEditorHidden) NoteeIconPack.CaretRight else NoteeIconPack.CaretLeft,

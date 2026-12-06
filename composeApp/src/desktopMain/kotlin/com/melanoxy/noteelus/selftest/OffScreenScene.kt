@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -97,11 +98,14 @@ internal class OffScreenScene(width: Int, height: Int, content: @Composable () -
     private fun centerOf(description: String): Offset? {
         var center: Offset? = null
         SwingUtilities.invokeAndWait {
+            val matches: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(description) == true ||
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == description } == true
+            }
             center = scene.semanticsOwners.firstNotNullOfOrNull { owner ->
                 firstMatch(owner.rootSemanticsNode) { node ->
-                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(description) == true ||
-                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == description } == true
-                }
+                    matches(node) && node.config.getOrNull(SemanticsActions.OnClick) != null
+                } ?: firstMatch(owner.rootSemanticsNode, matches)
             }?.boundsInRoot?.center
         }
         return center

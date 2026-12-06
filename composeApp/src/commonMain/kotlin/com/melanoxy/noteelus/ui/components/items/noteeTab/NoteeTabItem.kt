@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.utils.platformIsDesktop
 
 
 @Composable
@@ -26,15 +28,16 @@ fun NoteeTabItem(
     selectedTabColor: Color,
     content: @Composable () -> Unit
 ) {
+    val isDesktop = platformIsDesktop()
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+            .clip(RoundedCornerShape(topStart = if (isDesktop) 8.dp else 4.dp, topEnd = if (isDesktop) 8.dp else 4.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .let { if(selected) it else it.clickable(role = Role.Tab, onClick = onClick) },
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides if (selected) selectedTabColor else MaterialTheme.colorScheme.surfaceTint
+            LocalContentColor provides if (selected) selectedTabColor else if (isDesktop) Notee.colors.textMuted else MaterialTheme.colorScheme.surfaceTint
         ) {
             ProvideTextStyle(
                 MaterialTheme.typography.bodyLarge.copy(
