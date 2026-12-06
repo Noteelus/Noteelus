@@ -1421,8 +1421,8 @@
     <string name="snackbar_media_download_failed">Impossible de télécharger la pièce jointe depuis Google Drive</string>
     <string name="snackbar_media_export_saved">Copie enregistrée</string>
     <string name="snackbar_media_export_failed">Impossible d’exporter la pièce jointe</string>
-    <string name="drive_default_media_storage_title">Stockage par défaut des nouvelles notes</string>
-    <string name="drive_default_media_storage_desc">Par défaut, les vidéos et fichiers ≥ 3 Mo sont stockés sur Drive uniquement et les images restent en local</string>
+    <string name="drive_default_media_storage_title">Stockage par défaut des fichiers volumineux</string>
+    <string name="drive_default_media_storage_desc">Critère de stockage pour les nouvelles notes : tout sur cet appareil (Local), vidéos et fichiers ≥ 3 Mo sur Drive uniquement (Volumineux), ou toutes les pièces jointes sur Drive (Tout en ligne).</string>
     <string name="export_dialog_title_pdf">Exporter en PDF</string>
     <string name="export_dialog_title_jpg">Exporter en image</string>
     <string name="export_dialog_tab_preview">Aperçu</string>
