@@ -14,7 +14,9 @@ import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import io.ktor.client.engine.darwin.Darwin
 import com.melanoxy.noteelus.data.services.noteeApiClient
 import com.melanoxy.noteelus.data.services.AvSoundPlayer
+import com.melanoxy.noteelus.data.services.BrowserOpener
 import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.IosBrowserOpener
 import com.melanoxy.noteelus.data.services.QuickLookFileOpener
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
@@ -44,6 +46,7 @@ actual fun platformModule() = module {
     single<NoteeKeyStore> { KeychainNoteeKeyStore() }
     single<BackupFolder> { IosBackupFolder() }
     single<FileOpener> { QuickLookFileOpener() }
+    single<BrowserOpener> { IosBrowserOpener() }
     single<SoundPlayer> { AvSoundPlayer() }
     single<VideoPlayer> { OutsideVideoPlayer }
     single<DeviceSettings> { IosDeviceSettings() }

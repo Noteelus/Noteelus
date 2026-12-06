@@ -79,6 +79,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.displayDriveAccountEmail
 import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.services.InstalledBrowser
+import com.melanoxy.noteelus.data.services.LinkBrowserChoice
+import com.melanoxy.noteelus.data.services.LinkBrowserScope
+import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
@@ -189,6 +193,9 @@ fun spaceMenuEntries(
     onDownloadZip: () -> Unit,
     onDelete: () -> Unit,
     onLeaveLanSpace: (() -> Unit)? = null,
+    installedBrowsers: List<InstalledBrowser> = emptyList(),
+    linkBrowserOverrides: Map<String, String> = emptyMap(),
+    onSetLinkBrowser: ((LinkBrowserChoice) -> Unit)? = null,
 ): List<NoteeMenuEntry> {
     val swatches = accentSwatches()
     val defaultAccentLabel = stringResource(Res.string.space_accent_default) + if (space.accentColor == null) "  ✓" else ""
@@ -232,6 +239,15 @@ fun spaceMenuEntries(
                 )
             )
         }
+        if (onSetLinkBrowser != null) {
+            linkBrowserSubMenu(
+                scope = LinkBrowserScope.SPACE,
+                nodeUuid = space.uuid,
+                installedBrowsers = installedBrowsers,
+                overrides = linkBrowserOverrides,
+                onSelect = onSetLinkBrowser,
+            )?.let { add(it) }
+        }
         add(NoteeMenuEntry.Action(stringResource(Res.string.space_download_zip), ActionbarIconPack.FileDownload, onClick = onDownloadZip))
         add(NoteeMenuEntry.Divider)
         add(
@@ -262,6 +278,9 @@ fun ExplorerSpaceHeader(
     onDelete: () -> Unit,
     lanStatus: LanRoomStatus? = null,
     onLeaveLanSpace: (() -> Unit)? = null,
+    installedBrowsers: List<InstalledBrowser> = emptyList(),
+    linkBrowserOverrides: Map<String, String> = emptyMap(),
+    onSetLinkBrowser: ((LinkBrowserChoice) -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val resolvedColor = accentColorOf(space.accentColor ?: defaultAccent)
@@ -378,6 +397,9 @@ fun ExplorerSpaceHeader(
                         onDownloadZip = onDownloadZip,
                         onDelete = onDelete,
                         onLeaveLanSpace = onLeaveLanSpace,
+                        installedBrowsers = installedBrowsers,
+                        linkBrowserOverrides = linkBrowserOverrides,
+                        onSetLinkBrowser = onSetLinkBrowser,
                     ),
                 )
             }
@@ -412,6 +434,9 @@ fun ExplorerSpaceStrip(
     onCreateLanSpace: (LanPeer?) -> Unit = {},
     onJoinLanRoom: (LanRoomAnnouncement, LanPeer) -> Unit = { _, _ -> },
     onLeaveLanSpace: (Long) -> Unit = {},
+    installedBrowsers: List<InstalledBrowser> = emptyList(),
+    linkBrowserOverrides: Map<String, String> = emptyMap(),
+    onSetSpaceLinkBrowser: ((String, LinkBrowserChoice) -> Unit)? = null,
 ) {
     val pillBounds = remember { mutableStateMapOf<Long, Rect>() }
     val latestSpaces by rememberUpdatedState(spaces)
@@ -690,6 +715,9 @@ fun ExplorerSpaceStrip(
                             onDownloadZip = { onDownloadSpaceZip(space.id) },
                             onDelete = { onDeleteSpace(space.id) },
                             onLeaveLanSpace = { onLeaveLanSpace(space.id) },
+                            installedBrowsers = installedBrowsers,
+                            linkBrowserOverrides = linkBrowserOverrides,
+                            onSetLinkBrowser = onSetSpaceLinkBrowser?.let { cb -> { choice -> cb(space.uuid, choice) } },
                         ),
                         at = menuOffset,
                     )

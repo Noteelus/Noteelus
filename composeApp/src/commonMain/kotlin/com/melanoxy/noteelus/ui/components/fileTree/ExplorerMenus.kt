@@ -47,10 +47,13 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.services.InstalledBrowser
+import com.melanoxy.noteelus.data.services.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.drive.explorerShareSubMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.items.menu.linkBrowserSubMenu
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
@@ -301,12 +304,31 @@ fun explorerMenuEntries(
     defaultAccent: AccentColor = AccentColor.Coral,
     isDriveConnected: Boolean = false,
     sharedOutMap: Map<Pair<String, String>, SharedOutEntity> = emptyMap(),
+    installedBrowsers: List<InstalledBrowser> = emptyList(),
+    linkBrowserOverrides: Map<String, String> = emptyMap(),
+    spaceUuid: String? = null,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
         onAction(action)
     }
-    if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption, spaces, activeSpaceId, defaultAccent)
+    if (element is ContainerElement && element.isEncrypted) {
+        return encryptedContainerMenuEntries(
+            element = element,
+            hasSomethingToPaste = hasSomethingToPaste,
+            onAction = onAction,
+            onSelect = onSelect,
+            encryption = encryption,
+            spaces = spaces,
+            activeSpaceId = activeSpaceId,
+            defaultAccent = defaultAccent,
+            isDriveConnected = isDriveConnected,
+            sharedOutMap = sharedOutMap,
+            installedBrowsers = installedBrowsers,
+            linkBrowserOverrides = linkBrowserOverrides,
+            spaceUuid = spaceUuid,
+        )
+    }
     val rename = NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil, onClick = on(ActionBarAction.EditExplorerSelectedItem))
     val newNoteLabel = if (element.container?.isKeychain == true) {
         stringResource(Res.string.keychain_new_entry)
@@ -330,8 +352,43 @@ fun explorerMenuEntries(
         stringResource(Res.string.explorer_tool_delete), ActionbarIconPack.Trash,
         isDestructive = true, onClick = on(ActionBarAction.DeleteExplorerSelectedItem),
     )
+    val linkBrowserEntry: NoteeMenuEntry.SubMenu? = when (element) {
+        is ContainerElement -> linkBrowserSubMenu(
+            scope = LinkBrowserScope.CONTAINER,
+            nodeUuid = element.containerEntity.uuid,
+            installedBrowsers = installedBrowsers,
+            overrides = linkBrowserOverrides,
+            spaceUuid = spaceUuid,
+            onSelect = { choice ->
+                onAction(ActionBarAction.SetLinkBrowser(LinkBrowserScope.CONTAINER, element.containerEntity.uuid, choice))
+            },
+        )
+        is FolderElement -> linkBrowserSubMenu(
+            scope = LinkBrowserScope.FOLDER,
+            nodeUuid = element.folderEntity.uuid,
+            installedBrowsers = installedBrowsers,
+            overrides = linkBrowserOverrides,
+            containerUuid = element.container?.uuid,
+            spaceUuid = spaceUuid,
+            onSelect = { choice ->
+                onAction(ActionBarAction.SetLinkBrowser(LinkBrowserScope.FOLDER, element.folderEntity.uuid, choice))
+            },
+        )
+        is NoteElement -> linkBrowserSubMenu(
+            scope = LinkBrowserScope.NOTE,
+            nodeUuid = element.noteEntity.uuid,
+            installedBrowsers = installedBrowsers,
+            overrides = linkBrowserOverrides,
+            folderUuid = element.folderEntity?.uuid,
+            containerUuid = element.container?.uuid,
+            spaceUuid = spaceUuid,
+            onSelect = { choice ->
+                onAction(ActionBarAction.SetLinkBrowser(LinkBrowserScope.NOTE, element.noteEntity.uuid, choice))
+            },
+        )
+    }
     val own: List<NoteeMenuEntry> = when (element) {
-        is ContainerElement -> listOf(
+        is ContainerElement -> listOfNotNull(
             rename,
             NoteeMenuEntry.Swatches(
                 label = stringResource(Res.string.explorer_menu_color),
@@ -340,16 +397,18 @@ fun explorerMenuEntries(
                 selectedIndex = ContainerColor.entries.indexOf(element.containerEntity.color),
                 onSelect = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.entries[it])) },
             ),
+            linkBrowserEntry,
             NoteeMenuEntry.Divider,
             NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_new_folder), ActionbarIconPack.FolderPlus, onClick = on(ActionBarAction.CreateNewFolder)),
             newNote,
         )
-        is FolderElement -> listOf(rename, NoteeMenuEntry.Divider, newNote)
+        is FolderElement -> listOfNotNull(rename, linkBrowserEntry, NoteeMenuEntry.Divider, newNote)
         // Dupliquer: a copy of the note beside it, in one go
         is NoteElement -> buildList {
             add(rename)
             add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus, onClick = on(ActionBarAction.DuplicateNote(element.id))))
             add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_details), ActionbarIconPack.InfoCircle, onClick = on(ActionBarAction.OpenNoteDetails(element.id))))
+            if (linkBrowserEntry != null) add(linkBrowserEntry)
             if (isDriveConnected) {
                 val mode = element.noteEntity.mediaStorageMode
                 add(
@@ -425,6 +484,9 @@ private fun encryptedContainerMenuEntries(
     defaultAccent: AccentColor = AccentColor.Coral,
     isDriveConnected: Boolean = false,
     sharedOutMap: Map<Pair<String, String>, SharedOutEntity> = emptyMap(),
+    installedBrowsers: List<InstalledBrowser> = emptyList(),
+    linkBrowserOverrides: Map<String, String> = emptyMap(),
+    spaceUuid: String? = null,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -498,8 +560,18 @@ private fun encryptedContainerMenuEntries(
             onClick = { onAction(ActionBarAction.ImportKeychainCsv(element.id)) },
         ),
     ) else emptyList()
-    return listOf(
-        rename, color,
+    val linkBrowserEntry = linkBrowserSubMenu(
+        scope = LinkBrowserScope.CONTAINER,
+        nodeUuid = element.containerEntity.uuid,
+        installedBrowsers = installedBrowsers,
+        overrides = linkBrowserOverrides,
+        spaceUuid = spaceUuid,
+        onSelect = { choice ->
+            onAction(ActionBarAction.SetLinkBrowser(LinkBrowserScope.CONTAINER, element.containerEntity.uuid, choice))
+        },
+    )
+    return listOfNotNull(
+        rename, color, linkBrowserEntry,
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_new_folder), ActionbarIconPack.FolderPlus, onClick = on(ActionBarAction.CreateNewFolder)),
         newEntryItem,

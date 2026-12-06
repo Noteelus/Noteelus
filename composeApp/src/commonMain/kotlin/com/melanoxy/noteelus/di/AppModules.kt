@@ -281,6 +281,7 @@ val repositoryModule = module {
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     // The platform's module gives the store of the settings kept out of the database
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get(), getOrNull() ?: InMemoryDeviceSettings()) }
+    single { com.melanoxy.noteelus.data.services.LinkBrowserPreferences(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings()) }
     single { PaneNoteHeaderController(get(), getOrNull(), get(), get()) }
     single { com.melanoxy.noteelus.data.keychain.KeychainRepository(get(), get()) }
     single {

@@ -16,6 +16,8 @@ import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import io.ktor.client.engine.okhttp.OkHttp
 import com.melanoxy.noteelus.data.services.noteeApiClient
 import org.koin.android.ext.koin.androidContext
+import com.melanoxy.noteelus.data.services.AndroidBrowserOpener
+import com.melanoxy.noteelus.data.services.BrowserOpener
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.IntentFileOpener
 import com.melanoxy.noteelus.data.services.AndroidSystemClipboard
@@ -63,6 +65,7 @@ actual fun platformModule(
         val koinScope = this
         SealedFileOpener(IntentFileOpener()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
+    single<BrowserOpener> { AndroidBrowserOpener(androidContext()) }
     single<SystemClipboard> { AndroidSystemClipboard(androidContext()) }
     // The recovery key printed through Android's print screen
     single<RecoveryKeyPrinter> { AndroidRecoveryKeyPrinter(androidContext()) }

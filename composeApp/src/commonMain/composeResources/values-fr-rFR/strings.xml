@@ -1494,4 +1494,10 @@
     <string name="export_dialog_a11y_zoom_out">Dézoomer l’aperçu</string>
     <string name="export_dialog_a11y_zoom_in">Zoomer l’aperçu</string>
     <string name="export_dialog_a11y_zoom_reset">Réinitialiser le zoom de l’aperçu</string>
+
+    <!-- Link browser selector (Space / Container / Folder / Note) -->
+    <string name="link_browser_menu">Navigateur des liens</string>
+    <string name="link_browser_system_default">Par défaut du système</string>
+    <string name="link_browser_inherit">Hériter (%1$s)</string>
+    <string name="link_browser_unavailable">%1$s (non installé)</string>
 </resources>

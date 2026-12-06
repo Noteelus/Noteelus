@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -173,7 +174,9 @@ import com.melanoxy.noteelus.ui.components.scroller.ScrollSyncEffect
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollSync
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
+import com.melanoxy.noteelus.data.services.LinkBrowserScope
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
+import com.melanoxy.noteelus.ui.screens.composition.NoteeUriHandler
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
@@ -238,20 +241,38 @@ fun NoteeMainScreen(
     val keychainSinglePane: (@Composable () -> Unit)? = activeKeychain?.let { state ->
         if (keychainRepository != null && containerVault != null) {
             {
-                KeychainScreen(
-                    container = state.container,
-                    selectedNoteId = state.selectedNoteId,
-                    selectedFolderId = state.selectedFolderId,
-                    isLocked = state.isLocked,
-                    keychainRepository = keychainRepository,
-                    vault = containerVault,
-                    containerDialogs = containerDialogs,
-                    clipboardController = secureClipboardController,
-                    uiTrigger = keychainUiTrigger,
-                    onConsumeTrigger = { sharedComponentViewModel.consumeKeychainUiTrigger() },
-                    onSelectNoteId = { noteId -> sharedComponentViewModel.openKeychainEntry(noteId) },
-                    onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
-                )
+                val platformUriHandler = LocalUriHandler.current
+                val keychainUriHandler = remember(
+                    platformUriHandler,
+                    state.container.uuid,
+                    state.selectedNoteId,
+                    state.selectedFolderId,
+                ) {
+                    NoteeUriHandler(platformUriHandler) { url ->
+                        sharedComponentViewModel.openLinkForKeychain(
+                            url = url,
+                            noteId = state.selectedNoteId,
+                            folderId = state.selectedFolderId,
+                            containerUuid = state.container.uuid,
+                        )
+                    }
+                }
+                CompositionLocalProvider(LocalUriHandler provides keychainUriHandler) {
+                    KeychainScreen(
+                        container = state.container,
+                        selectedNoteId = state.selectedNoteId,
+                        selectedFolderId = state.selectedFolderId,
+                        isLocked = state.isLocked,
+                        keychainRepository = keychainRepository,
+                        vault = containerVault,
+                        containerDialogs = containerDialogs,
+                        clipboardController = secureClipboardController,
+                        uiTrigger = keychainUiTrigger,
+                        onConsumeTrigger = { sharedComponentViewModel.consumeKeychainUiTrigger() },
+                        onSelectNoteId = { noteId -> sharedComponentViewModel.openKeychainEntry(noteId) },
+                        onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
+                    )
+                }
             }
         } else null
     }
@@ -333,6 +354,7 @@ fun NoteeMainScreen(
             onDropFilesOnPictures = { files, pictures, at -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlaceOn(pictures, at)) },
             onPasteFiles = editorViewModel.editorUiState.onPasteFiles,
             searchBarEditorUiState = { editorViewModel.editorUiState.searchBarEditorUiState },
+            onOpenLink = sharedComponentViewModel::openLinkForCurrentNote,
         )
     }
     LaunchedEffect(editorFocusRequests) {
@@ -758,6 +780,9 @@ fun ExplorerContent(
                 }
                 var resyncPagerRequest by remember { mutableStateOf(0) }
 
+                val installedBrowsers by actionBarUiState.installedBrowsersStateFlow.collectAsState()
+                val linkBrowserOverrides by actionBarUiState.linkBrowserOverridesStateFlow.collectAsState()
+
                 Column(cardModifier) {
                     ExplorerSpaceHeader(
                         space = activeSpaceEntity,
@@ -774,6 +799,11 @@ fun ExplorerContent(
                         onDelete = { actionBarUiState.onActionClick(ActionBarAction.DeleteSpace(activeSpaceEntity.id)) },
                         lanStatus = lanRoomStatusByUuid[activeSpaceEntity.uuid],
                         onLeaveLanSpace = { actionBarUiState.onActionClick(ActionBarAction.LeaveLanSpace(activeSpaceEntity.id)) },
+                        installedBrowsers = installedBrowsers,
+                        linkBrowserOverrides = linkBrowserOverrides,
+                        onSetLinkBrowser = { choice ->
+                            actionBarUiState.onActionClick(ActionBarAction.SetLinkBrowser(LinkBrowserScope.SPACE, activeSpaceEntity.uuid, choice))
+                        },
                     )
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                         val hasOtherSpaceMatches = isFiltered && filteredSpacesTree.spaces.any {
@@ -982,6 +1012,11 @@ fun ExplorerContent(
                         onCreateLanSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateLanSpace(it)) },
                         onJoinLanRoom = { room, peer -> actionBarUiState.onActionClick(ActionBarAction.JoinLanRoom(room, peer)) },
                         onLeaveLanSpace = { actionBarUiState.onActionClick(ActionBarAction.LeaveLanSpace(it)) },
+                        installedBrowsers = installedBrowsers,
+                        linkBrowserOverrides = linkBrowserOverrides,
+                        onSetSpaceLinkBrowser = { spaceUuid, choice ->
+                            actionBarUiState.onActionClick(ActionBarAction.SetLinkBrowser(LinkBrowserScope.SPACE, spaceUuid, choice))
+                        },
                     )
                 }
             }
@@ -1382,6 +1417,11 @@ fun BonsaiContent(
         { node: Node<ExplorerElement> -> latestOpenMenuOf(node, null, false) }
     }
     val openNoteId by actionBarUiState.openNoteIdStateFlow.collectAsState()
+    val installedBrowsers by actionBarUiState.installedBrowsersStateFlow.collectAsState()
+    val linkBrowserOverrides by actionBarUiState.linkBrowserOverridesStateFlow.collectAsState()
+    val activeSpaceUuid = remember(spaces, activeSpaceId) {
+        spaces.firstOrNull { it.id == activeSpaceId }?.uuid
+    }
 
     Bonsai(
         tree = tree,
@@ -1481,6 +1521,9 @@ fun BonsaiContent(
                             defaultAccent = defaultAccent,
                             isDriveConnected = isDriveConnected,
                             sharedOutMap = sharedOutMap,
+                            installedBrowsers = installedBrowsers,
+                            linkBrowserOverrides = linkBrowserOverrides,
+                            spaceUuid = activeSpaceUuid,
                         )
                     },
                     at = shown.offset,

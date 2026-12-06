@@ -6,6 +6,8 @@ import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.services.LinkBrowserChoice
+import com.melanoxy.noteelus.data.services.LinkBrowserScope
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 
@@ -56,6 +58,7 @@ sealed class ActionBarAction {
     data class DuplicateNote(val noteId: Long) : ActionBarAction()
     data class OpenNoteDetails(val noteId: Long) : ActionBarAction()
     data class SetNoteMediaStorage(val noteId: Long, val mode: NoteMediaStorage) : ActionBarAction()
+    data class SetLinkBrowser(val scope: LinkBrowserScope, val uuid: String, val choice: LinkBrowserChoice) : ActionBarAction()
     data class SetContainerColor(val containerId: Long, val color: ContainerColor) : ActionBarAction()
     // An encrypted container's menu (docs/design/encrypted-containers.md, §7): each opens its dialog,
     // Verrouiller locks at once

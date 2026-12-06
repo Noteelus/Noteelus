@@ -46,11 +46,16 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.mediaStorageMode
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.BrowserOpener
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.InstalledBrowser
+import com.melanoxy.noteelus.data.services.LinkBrowserPreferences
+import com.melanoxy.noteelus.data.services.NoOpBrowserOpener
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import kotlinx.coroutines.flow.flatMapLatest
@@ -398,6 +403,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val noteSharer: NoteSharer by inject()
     private val deviceSettings: DeviceSettings by lazy { getKoin().getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings() }
     private val exportPreferences by lazy { NoteExportPreferences(deviceSettings) }
+    private val browserOpener: BrowserOpener by lazy { getKoin().getOrNull<BrowserOpener>() ?: NoOpBrowserOpener }
+    private val linkBrowserPreferences: LinkBrowserPreferences by lazy {
+        getKoin().getOrNull<LinkBrowserPreferences>() ?: LinkBrowserPreferences(deviceSettings)
+    }
+    private val installedBrowsersMutableStateFlow = MutableStateFlow<List<InstalledBrowser>>(emptyList())
+    val installedBrowsersStateFlow: StateFlow<List<InstalledBrowser>> = installedBrowsersMutableStateFlow.asStateFlow()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
@@ -422,10 +433,63 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         isSettingsOpenMutableStateFlow.value = false
     }
 
+    // Opens a web link from the currently open note in the browser chosen for that note
+    // (or inherited from its folder, container, or space). Returns false to fall back to OS default.
+    fun openLinkForCurrentNote(url: String): Boolean {
+        if (!isWebUrl(url)) return false
+        val tree = spacesTreeStateFlow.value
+        val noteId = openNoteIdStateFlow.value
+        val ancestry = noteId?.let { tree.ancestryForNoteId(it) }
+        val browserId = if (ancestry != null) {
+            linkBrowserPreferences.resolveEffectiveBrowserId(
+                noteUuid = ancestry.noteUuid,
+                folderUuid = ancestry.folderUuid,
+                containerUuid = ancestry.containerUuid,
+                spaceUuid = ancestry.spaceUuid,
+            )
+        } else {
+            linkBrowserPreferences.resolveEffectiveBrowserId(
+                spaceUuid = tree.activeBranch()?.space?.uuid,
+            )
+        }
+        if (browserId == null) return false
+        return browserOpener.openInBrowser(url, browserId)
+    }
+
+    // Opens a web link from a Keychain entry respecting Note -> Folder -> Container -> Space browser inheritance.
+    fun openLinkForKeychain(
+        url: String,
+        noteId: Long?,
+        folderId: Long?,
+        containerUuid: String,
+    ): Boolean {
+        if (!isWebUrl(url)) return false
+        val tree = spacesTreeStateFlow.value
+        val noteAncestry = noteId?.let { tree.ancestryForNoteId(it) }
+        val folderAncestry = if (noteAncestry == null && folderId != null) tree.ancestryForFolderId(folderId) else null
+        val spaceUuid = noteAncestry?.spaceUuid
+            ?: folderAncestry?.spaceUuid
+            ?: tree.spaces.firstOrNull { branch -> branch.tree.containers.any { it.container.uuid == containerUuid } }?.space?.uuid
+            ?: tree.activeBranch()?.space?.uuid
+        val browserId = linkBrowserPreferences.resolveEffectiveBrowserId(
+            noteUuid = noteAncestry?.noteUuid,
+            folderUuid = noteAncestry?.folderUuid ?: folderAncestry?.folderUuid,
+            containerUuid = noteAncestry?.containerUuid ?: folderAncestry?.containerUuid ?: containerUuid,
+            spaceUuid = spaceUuid,
+        )
+        if (browserId == null) return false
+        return browserOpener.openInBrowser(url, browserId)
+    }
+
     private var spaceSwitchJob: Job? = null
 
     init {
         viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+        viewModelScope.launch {
+            installedBrowsersMutableStateFlow.value = withContext(Dispatchers.Default) {
+                runCatching { browserOpener.installedBrowsers() }.getOrDefault(emptyList())
+            }
+        }
         // Switching to another Space clears any stale explorer highlight/selection from the old Space
         viewModelScope.launch {
             noteRepository.activeSpaceIdFlow.drop(1).collect {
@@ -1126,6 +1190,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             isSyncingSharedStateFlow = isSyncingSharedStateFlow,
             lanPeersStateFlow = lanPeersStateFlow,
             lanRoomStatusStateFlow = lanRoomStatusStateFlow,
+            installedBrowsersStateFlow = installedBrowsersStateFlow,
+            linkBrowserOverridesStateFlow = linkBrowserPreferences.overridesFlow,
             onToggleFavouritesOnly = {
                 viewModelScope.launch {
                     userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)
@@ -1498,6 +1564,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             }
             is ActionBarAction.SetNoteMediaStorage -> {
                 setNoteMediaStorage(actionBarAction.noteId, actionBarAction.mode)
+            }
+            is ActionBarAction.SetLinkBrowser -> {
+                linkBrowserPreferences.setChoice(actionBarAction.scope, actionBarAction.uuid, actionBarAction.choice)
             }
 
             // ---- SPACES ----

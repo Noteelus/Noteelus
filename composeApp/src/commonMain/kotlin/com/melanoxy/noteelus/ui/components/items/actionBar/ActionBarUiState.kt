@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
+import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -57,4 +58,6 @@ data class ActionBarUiState(
     val isSyncingSharedStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val lanPeersStateFlow: StateFlow<List<LanPeer>> = MutableStateFlow(emptyList()),
     val lanRoomStatusStateFlow: StateFlow<Map<String, LanRoomStatus>> = MutableStateFlow(emptyMap()),
+    val installedBrowsersStateFlow: StateFlow<List<InstalledBrowser>> = MutableStateFlow(emptyList()),
+    val linkBrowserOverridesStateFlow: StateFlow<Map<String, String>> = MutableStateFlow(emptyMap()),
 )

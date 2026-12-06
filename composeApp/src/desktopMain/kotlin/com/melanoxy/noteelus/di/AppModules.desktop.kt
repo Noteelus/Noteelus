@@ -17,6 +17,8 @@ import io.ktor.client.engine.java.Java
 import com.melanoxy.noteelus.data.services.noteeApiClient
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
+import com.melanoxy.noteelus.data.services.BrowserOpener
+import com.melanoxy.noteelus.data.services.DesktopBrowserOpener
 import com.melanoxy.noteelus.data.services.DesktopFileOpener
 import com.melanoxy.noteelus.data.services.AwtSystemClipboard
 import com.melanoxy.noteelus.data.vault.ContainerVault
@@ -81,6 +83,7 @@ actual fun platformModule() = module {
         val koinScope = this
         SealedFileOpener(DesktopFileOpener()) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
+    single<BrowserOpener> { DesktopBrowserOpener() }
     single<SystemClipboard> { AwtSystemClipboard() }
     // The recovery key printed through the system's print dialog
     single<RecoveryKeyPrinter> { AwtRecoveryKeyPrinter() }
