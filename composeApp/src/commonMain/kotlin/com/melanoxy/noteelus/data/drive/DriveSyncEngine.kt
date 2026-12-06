@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
@@ -230,6 +231,12 @@ private class DriveTree(
     }
 }
 
+internal data class NotesSyncResult(
+    val fullSync: Boolean,
+    val remoteItemsChanged: Boolean,
+    val remoteMediaChanged: Boolean,
+)
+
 // One sync, both ways, by uuid. A side changed since the last sync is one that differs from the
 // sync row; a note changed on both is set aside as a conflict and written on neither. Every change
 // is saved in the sync rows as soon as Drive took it, so a sync cut anywhere picks up where it was
@@ -275,11 +282,19 @@ internal class DriveSyncEngine(
     // old side's file only once the new side's is there)
     private val made = mutableSetOf<String>()
 
-    suspend fun syncOnce() {
+    private class LoadedRemoteItems(
+        val rootId: String,
+        val files: List<DriveFile>,
+        val fullSync: Boolean,
+        val remoteItemsChanged: Boolean,
+        val remoteMediaChanged: Boolean,
+    )
+
+    suspend fun syncOnce(signedInEmail: String? = null): NotesSyncResult {
         session.flush()
-        val rootId = root()
-        // The whole listing before anything is written: a deletion is only ever read from all of it
-        val files = drive.listItems()
+        val loaded = loadRemoteItems(signedInEmail)
+        val rootId = loaded.rootId
+        val files = loaded.files
         val remoteSpacesBefore = files.filter {
             it.appProperties[DRIVE_KIND] == DRIVE_KIND_SPACE && it.appProperties[FOLDER_GONE] != "1" && rootId in it.parents
         }
@@ -356,6 +371,11 @@ internal class DriveSyncEngine(
             locallyModifiedNoteUuids = locallyModifiedNoteUuids,
             skipIndexWrite = skipIndexWrite,
         )
+        return NotesSyncResult(
+            fullSync = loaded.fullSync,
+            remoteItemsChanged = loaded.remoteItemsChanged,
+            remoteMediaChanged = loaded.remoteMediaChanged,
+        )
     }
 
     // Whether a row here differs from its sync row and would be sent by the next sync
@@ -419,13 +439,70 @@ internal class DriveSyncEngine(
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
 
-    private suspend fun root(): String {
-        val root = drive.findRoot() ?: drive.createFolder(DRIVE_ROOT_NAME, null, mapOf(DRIVE_KIND to DRIVE_KIND_ROOT))
-        if (dao.rootFolderId() != root.id) {
+    private suspend fun loadRemoteItems(signedInEmail: String?): LoadedRemoteItems {
+        val accountRoot = dao.accountRoot()
+        val nowMs = now()
+        val sameEmail = accountRoot?.accountEmail == null ||
+            signedInEmail == null ||
+            accountRoot.accountEmail.equals(signedInEmail, ignoreCase = true)
+        val deltaEligible = accountRoot != null &&
+            !accountRoot.changePageToken.isNullOrBlank() &&
+            sameEmail &&
+            (nowMs - accountRoot.lastFullSyncMillis) < FULL_SYNC_RECONCILE_INTERVAL_MS
+
+        if (deltaEligible) {
+            val delta = applyDriveChanges(drive, dao, accountRoot, accountKey)
+            if (!delta.requiresFullSync) {
+                val cachedRoot = dao.remoteFile(accountRoot.rootFolderId)?.toDriveFile()
+                if (cachedRoot != null && !cachedRoot.trashed && cachedRoot.appProperties[DRIVE_KIND] == DRIVE_KIND_ROOT) {
+                    val cachedItems = dao.remoteFilesByKinds(DRIVE_ITEM_KINDS).map { it.toDriveFile() }
+                    return LoadedRemoteItems(
+                        rootId = cachedRoot.id,
+                        files = cachedItems,
+                        fullSync = false,
+                        remoteItemsChanged = delta.remoteItemsChanged,
+                        remoteMediaChanged = delta.remoteMediaChanged,
+                    )
+                }
+            }
+        }
+
+        // Full sync: obtain the startPageToken BEFORE listing so changes made mid-listing are never missed.
+        val startToken = drive.getStartPageToken()
+        val listed = drive.listSyncItems()
+        val existingRoot = listed
+            .filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_ROOT && !it.trashed }
+            .minWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+        val root = existingRoot ?: drive.createFolder(DRIVE_ROOT_NAME, null, mapOf(DRIVE_KIND to DRIVE_KIND_ROOT))
+        // If we just created the root folder ourselves, refresh the startPageToken so the root's own
+        // creation is inside the token's baseline (if it gets deleted before next sync, changes.list reports it).
+        val effectiveStartToken = if (existingRoot == null) drive.getStartPageToken() else startToken
+        val rootChanged = accountRoot?.rootFolderId != root.id ||
+            (accountRoot.accountEmail != null && signedInEmail != null && !accountRoot.accountEmail.equals(signedInEmail, ignoreCase = true))
+        if (rootChanged) {
             dao.startOverWithRoot(root.id)
             sealed?.startOver()
         }
-        return root.id
+        val itemsWithoutRoot = listed.filter { it.appProperties[DRIVE_KIND] != DRIVE_KIND_ROOT }
+        val toCache = (itemsWithoutRoot + root).distinctBy { it.id }.map { it.toRemoteEntity(accountKey) }
+        dao.replaceRemoteFilesByKinds(DRIVE_ITEM_KINDS + DRIVE_KIND_ROOT, toCache)
+        dao.setAccountRoot(
+            DriveAccountRootEntity(
+                accountKey = accountKey,
+                rootFolderId = root.id,
+                changePageToken = effectiveStartToken,
+                lastFullSyncMillis = nowMs,
+                attachmentsCacheSeeded = false,
+                accountEmail = signedInEmail ?: accountRoot?.accountEmail,
+            )
+        )
+        return LoadedRemoteItems(
+            rootId = root.id,
+            files = itemsWithoutRoot,
+            fullSync = true,
+            remoteItemsChanged = true,
+            remoteMediaChanged = true,
+        )
     }
 
     // ---- SPACES ----
@@ -612,7 +689,10 @@ internal class DriveSyncEngine(
                             remote!!.id in it.parents
                     }
                     if (!holdsPlain && !holdsSealed) {
-                        drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        val updated = drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        if (dao.remoteFile(remote.id) != null) {
+                            dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
+                        }
                     }
                     rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
                 }
@@ -743,7 +823,10 @@ internal class DriveSyncEngine(
                         tree.folders.any { (uuid, folder) -> remote!!.id in folder.parents && uuid !in goneFolders }
                     if (!holds) {
                         touched += remote!!.id
-                        drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        val updated = drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        if (dao.remoteFile(remote.id) != null) {
+                            dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
+                        }
                         gone += base.uuid
                     }
                     dao.deleteContainerSyncRow(base.uuid)
@@ -917,7 +1000,10 @@ internal class DriveSyncEngine(
                     val holdsNotes = tree.notes.values.any { remote!!.id in it.parents && it.uuid !in deletedOnDrive }
                     if (!holdsNotes) {
                         touched += remote!!.id
-                        drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        val updated = drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
+                        if (dao.remoteFile(remote.id) != null) {
+                            dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
+                        }
                         gone += base.uuid
                     }
                     dao.deleteFolderSyncRow(base.uuid)
@@ -994,6 +1080,7 @@ internal class DriveSyncEngine(
                     if (drive.changedSinceTheListing(remote)) return
                     touched += remote.id
                     drive.delete(remote.id)
+                    dao.deleteRemoteFiles(listOf(remote.id))
                     dao.deleteNoteSyncRow(uuid)
                     deletedOnDrive += uuid
                 } else {

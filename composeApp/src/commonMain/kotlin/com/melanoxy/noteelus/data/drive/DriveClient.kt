@@ -41,6 +41,7 @@ import kotlin.uuid.Uuid
 
 private const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
 private const val ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
+private const val CHANGES_URL = "https://www.googleapis.com/drive/v3/changes"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
@@ -122,6 +123,17 @@ data class DrivePermission(
     val role: String,
 )
 
+data class DriveChange(
+    val fileId: String,
+    val removed: Boolean,
+    val file: DriveFile?,
+)
+
+data class DriveChangesPage(
+    val changes: List<DriveChange>,
+    val newStartPageToken: String,
+)
+
 // What a call to Drive can end with, never with a url, a token or a text in it
 sealed class DriveException(message: String) : Exception(message) {
     // No network, or no answer in time: sync waits for the next try, it is not an error to show
@@ -130,12 +142,16 @@ sealed class DriveException(message: String) : Exception(message) {
     // No token, or Drive refused a fresh one too: the account must reconnect
     class Unauthorized : DriveException("Drive refused the sign-in")
 
-    class Http(val status: Int, val reason: String?) : DriveException("Drive answered $status ${reason.orEmpty()}") {
+    class Http(
+        val status: Int,
+        val reason: String?,
+        val retryAfterMillis: Long? = null,
+    ) : DriveException("Drive answered $status ${reason.orEmpty()}") {
         val isRateLimit: Boolean get() = status == 429 || reason in RATE_LIMIT_REASONS
     }
 }
 
-private val RATE_LIMIT_REASONS = setOf("rateLimitExceeded", "userRateLimitExceeded")
+private val RATE_LIMIT_REASONS = setOf("rateLimitExceeded", "userRateLimitExceeded", "sharingRateLimitExceeded")
 
 // A client for Drive: no redirect is followed, so the token goes to Google alone, and a status is
 // read, not thrown
@@ -202,6 +218,75 @@ class DriveClient(
             DRIVE_KIND_AGENT_GUIDE, DRIVE_KIND_AGENT_INBOX, DRIVE_KIND_AGENT_INDEX,
         ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
         return list(if (modifiedAfter == null) kinds else "$kinds and modifiedTime > '$modifiedAfter'")
+    }
+
+    // Same as listItems() plus DRIVE_KIND_ROOT so a full sync loads the root folder and all items
+    // in a single Drive listing call instead of issuing a separate findRoot() request.
+    suspend fun listSyncItems(): List<DriveFile> {
+        val kinds = listOf(
+            DRIVE_KIND_ROOT,
+            DRIVE_KIND_SPACE,
+            DRIVE_KIND_ATTACHMENTS,
+            DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
+            DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
+            DRIVE_KIND_AGENT_GUIDE, DRIVE_KIND_AGENT_INBOX, DRIVE_KIND_AGENT_INDEX,
+        ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
+        return list(kinds)
+    }
+
+    // Plain attachments, sealed files (.nfile), and sealed video posters (.nposter) in one Drive listing request.
+    suspend fun listAllMediaFiles(): List<DriveFile> {
+        return list(
+            "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } or " +
+                "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } or " +
+                "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' }) and trashed = false"
+        )
+    }
+
+    suspend fun getStartPageToken(): String {
+        return json.decodeFromString<StartPageTokenJson>(
+            call {
+                method = HttpMethod.Get
+                url.takeFrom("$CHANGES_URL/startPageToken")
+                parameter("spaces", "drive")
+            }
+        ).startPageToken
+    }
+
+    // Lists all incremental Drive changes since [pageToken], or returns null if the token expired/invalid (400/410).
+    suspend fun listChanges(pageToken: String): DriveChangesPage? {
+        val changes = mutableListOf<DriveChange>()
+        var currentPageToken: String? = pageToken
+        var nextStartToken = pageToken
+        try {
+            while (currentPageToken != null) {
+                val page = json.decodeFromString<ChangeListJson>(
+                    call {
+                        method = HttpMethod.Get
+                        url.takeFrom(CHANGES_URL)
+                        parameter("pageToken", currentPageToken)
+                        parameter("pageSize", 1000)
+                        parameter("spaces", "drive")
+                        parameter("includeRemoved", "true")
+                        parameter("restrictToMyDrive", "true")
+                        parameter("fields", "nextPageToken,newStartPageToken,changes(fileId,removed,file($FIELDS))")
+                    }
+                )
+                changes += page.changes.map { entry ->
+                    DriveChange(
+                        fileId = entry.fileId,
+                        removed = entry.removed,
+                        file = entry.file?.toDriveFile(),
+                    )
+                }
+                page.newStartPageToken?.takeIf { it.isNotBlank() }?.let { nextStartToken = it }
+                currentPageToken = page.nextPageToken?.takeIf { it.isNotBlank() }
+            }
+        } catch (expired: DriveException.Http) {
+            if (expired.status == 400 || expired.status == 410) return null
+            throw expired
+        }
+        return DriveChangesPage(changes = changes, newStartPageToken = nextStartToken)
     }
 
     // The files of the encrypted containers, out of the trash, oldest first
@@ -545,7 +630,8 @@ class DriveClient(
                 }
             } catch (failed: DriveException.Http) {
                 if (!(failed.isRateLimit || failed.status >= 500) || failures >= MAX_RETRIES) throw failed
-                pause((1000L shl failures) + Random.nextLong(1000))
+                val backoff = (1000L shl failures) + Random.nextLong(1000)
+                pause(maxOf(backoff, failed.retryAfterMillis ?: 0L))
                 failures++
                 // Where Drive stopped: part of the piece may have arrived
                 callFor(::uploadStep, accept = { it == RESUME_INCOMPLETE }) {
@@ -704,16 +790,20 @@ class DriveClient(
             forceRefresh = false
             // Read inside the call, where its body still streams: a file is not held whole
             var success: Result<T>? = null
-            val (status, body) = try {
+            val (status, body, retryAfterMillis) = try {
                 http.prepareRequest {
                     setUp() // not build(), which is HttpRequestBuilder's own
                     header(HttpHeaders.Authorization, "Bearer $token")
                 }.execute { response ->
                     if (response.status.value in 200..299 || accept(response.status.value)) {
                         success = Result.success(read(response))
-                        response.status.value to ""
+                        Triple(response.status.value, "", null)
                     } else {
-                        response.status.value to response.bodyAsText()
+                        val retryAfter = response.headers[HttpHeaders.RetryAfter]
+                            ?.trim()
+                            ?.toLongOrNull()
+                            ?.let { (it * 1000L).coerceIn(1_000L, 60_000L) }
+                        Triple(response.status.value, response.bodyAsText(), retryAfter)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -729,10 +819,12 @@ class DriveClient(
                 }
                 status == 401 -> throw DriveException.Unauthorized()
                 else -> {
-                    val error = DriveException.Http(status, reasonOf(body))
+                    val error = DriveException.Http(status, reasonOf(body), retryAfterMillis)
                     if (!retry || !(error.isRateLimit || status >= 500) || retries >= MAX_RETRIES) throw error
-                    // 1, 2, 4, 8 then 16 seconds, and up to one more so that two devices do not meet again
-                    pause((1000L shl retries) + Random.nextLong(1000))
+                    // 1, 2, 4, 8 then 16 seconds, and up to one more so that two devices do not meet again;
+                    // honor Google's Retry-After header when larger.
+                    val backoff = (1000L shl retries) + Random.nextLong(1000)
+                    pause(maxOf(backoff, retryAfterMillis ?: 0L))
                     retries++
                 }
             }
@@ -844,6 +936,23 @@ private data class RevisionJson(val id: String = "")
 
 @Serializable
 private data class RevisionListJson(val revisions: List<RevisionJson> = emptyList())
+
+@Serializable
+private data class StartPageTokenJson(val startPageToken: String = "")
+
+@Serializable
+private data class ChangeJson(
+    val fileId: String = "",
+    val removed: Boolean = false,
+    val file: FileJson? = null,
+)
+
+@Serializable
+private data class ChangeListJson(
+    val changes: List<ChangeJson> = emptyList(),
+    val nextPageToken: String? = null,
+    val newStartPageToken: String? = null,
+)
 
 // A text sent over one another device sent since the listing would be lost: the next sync
 // sees both changes instead

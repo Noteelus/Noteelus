@@ -34,12 +34,12 @@ class SealedSyncMeasureTest {
                 before = drive.requests.size
                 val idle = measureTime { a.synced() }
                 val idleRequests = drive.requests.drop(before)
-                // findRoot and the one listing: never a file read or written
-                assertEquals(listOf("GET /drive/v3/files", "GET /drive/v3/files"), idleRequests)
+                // Single delta listing: never a file read or written
+                assertEquals(listOf("GET /drive/v3/changes"), idleRequests)
                 before = drive.requests.size
                 a.lock(box)
                 val idleLocked = measureTime { a.synced() }
-                assertEquals(2, drive.requests.size - before)
+                assertEquals(1, drive.requests.size - before)
 
                 val onB = b.containerNamed("Coffre").id
                 a.unlock(box)

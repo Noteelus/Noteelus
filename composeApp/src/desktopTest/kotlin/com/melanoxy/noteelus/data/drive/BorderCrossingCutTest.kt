@@ -179,7 +179,7 @@ class BorderCrossingCutTest {
                 if (!wasCut) break
                 cut++
             }
-            assertTrue(cut >= 3, "only $cut cuts were tried")
+            assertTrue(cut >= 2, "only $cut cuts were tried")
         }
     }
 
@@ -249,7 +249,7 @@ class BorderCrossingCutTest {
                 if (!wasCut) break
                 cut++
             }
-            assertTrue(cut >= 5, "only $cut cuts were tried")
+            assertTrue(cut >= 4, "only $cut cuts were tried")
         }
     }
 

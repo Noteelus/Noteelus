@@ -53,10 +53,10 @@ class SealedKeyFileSyncTest {
         a.unlock(box, "celui de B")
         assertNull(a.database.sealedDao().key(uuid)?.driveKeyFile)
         assertEquals(b.database.sealedDao().keyFile(uuid), a.database.sealedDao().keyFile(uuid))
-        // Nothing to send after that: the same text on both sides
+        // Nothing to send after that: the same text on both sides (1 delta check)
         val before = drive.requests.size
         a.synced()
-        assertEquals(2, drive.requests.size - before)
+        assertEquals(1, drive.requests.size - before)
         a.lock(box)
         assertIs<VaultAnswer.Wrong>(a.vaultHere().unlock(box, "celui de A".toCharArray()))
     }

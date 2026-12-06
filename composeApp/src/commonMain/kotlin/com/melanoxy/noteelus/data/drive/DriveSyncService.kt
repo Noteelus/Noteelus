@@ -8,7 +8,10 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.evictedLocalFiles
 import com.melanoxy.noteelus.data.services.forgetFilesGone
+import com.melanoxy.noteelus.data.services.goneFileNames
+import com.melanoxy.noteelus.data.services.pinnedLocalFiles
 import com.melanoxy.noteelus.data.services.unevictLocalFiles
 import com.melanoxy.noteelus.data.services.unpinLocalFiles
 import kotlinx.coroutines.CancellationException
@@ -120,6 +123,14 @@ class DriveSyncService(
     private var started = false
     @kotlin.concurrent.Volatile
     private var syncedStamp: ChangeStamp? = null
+    @kotlin.concurrent.Volatile
+    private var inFlightSyncStamp: ChangeStamp? = null
+    @kotlin.concurrent.Volatile
+    private var lastQuotaReadAt: Instant? = null
+    @kotlin.concurrent.Volatile
+    private var lastMediaSignature: Int? = null
+    @kotlin.concurrent.Volatile
+    private var freshDeltaAvailableForFiles = false
 
     private suspend fun currentStamp(): ChangeStamp =
         ChangeStamp(accountDao.changes().first(), vault?.sealedChanges?.value ?: 0L)
@@ -411,8 +422,18 @@ class DriveSyncService(
             }
             launch {
                 while (true) {
-                    delay(every)
-                    syncNow()
+                    val last = lastSyncedAt
+                    val waitFor = if (last == null) {
+                        every
+                    } else {
+                        val elapsed = clock.now() - last
+                        if (elapsed >= every) minOf(every, 1.seconds) else (every - elapsed).coerceAtLeast(minOf(every, 1.seconds))
+                    }
+                    delay(waitFor)
+                    val latest = lastSyncedAt
+                    if (latest == null || clock.now() - latest >= every) {
+                        syncNow()
+                    }
                 }
             }
         }
@@ -427,6 +448,10 @@ class DriveSyncService(
     }
 
     override suspend fun syncOnResume() {
+        val stamp = currentStamp()
+        if (oneAtATime.isLocked && inFlightSyncStamp == stamp) {
+            return
+        }
         val last = lastSyncedAt
         if (last != null &&
             stateFlow.value is DriveSyncState.Synced &&
@@ -584,12 +609,14 @@ class DriveSyncService(
         if (account !is DriveAccount.SignedIn) {
             syncedStamp = null
             lastSyncedAt = null
+            lastQuotaReadAt = null
+            lastMediaSignature = null
+            freshDeltaAvailableForFiles = false
             quotaFlow.value = null
             filesUrgentForExit = false
             stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off
             return false
         }
-        if (filesAfterNotes && files != null && !forExit) filesPassClean = false
         stateFlow.value = DriveSyncState.Syncing
         syncProgressFlow.value = DriveSyncProgress(DriveSyncStage.Notes)
         var hadLocalChangesToPush = false
@@ -597,7 +624,8 @@ class DriveSyncService(
             session.flush()
             hadLocalChangesToPush = engine.hasChangesToPush()
             val before = currentStamp()
-            engine.syncOnce()
+            inFlightSyncStamp = before
+            val syncResult = engine.syncOnce(signedInEmail = account.email)
             val after = currentStamp()
             syncedStamp = if (after == before || (after.sealed == before.sealed && !engine.hasChangesToPush())) after else null
             readKeptOut()
@@ -606,12 +634,27 @@ class DriveSyncService(
             askedSinceSync.value = emptySet()
             files?.notesSynced()
             if (!forExit) {
-                if (readsQuota) readQuota()
+                readQuotaIfDue(force = false)
                 // The notes are synced already: their files go after, out of this lock, so
                 // that a large one never holds back the next sync of the notes
-                if (filesAfterNotes) {
-                    val urgentFiles = hadLocalChangesToPush && (files?.hasPendingLocalUploads() == true)
-                    startFiles(urgentForExit = urgentFiles)
+                if (filesAfterNotes && files != null) {
+                    val mediaSig = computeMediaSignature()
+                    val cacheSeeded = accountDao.accountRoot()?.attachmentsCacheSeeded == true
+                    val shouldRunFiles = syncResult.fullSync ||
+                        syncResult.remoteMediaChanged ||
+                        !cacheSeeded ||
+                        !filesPassClean ||
+                        filesPassFailed ||
+                        transfers.value.isNotEmpty() ||
+                        mediaSig != lastMediaSignature ||
+                        files.hasPendingLocalUploads()
+                    lastMediaSignature = mediaSig
+                    if (shouldRunFiles) {
+                        filesPassClean = false
+                        freshDeltaAvailableForFiles = true
+                        val urgentFiles = hadLocalChangesToPush && files.hasPendingLocalUploads()
+                        startFiles(urgentForExit = urgentFiles)
+                    }
                 }
             }
             val now = clock.now()
@@ -630,11 +673,54 @@ class DriveSyncService(
             lastUnexpected = unexpected
             DriveSyncState.Error(DriveSyncError.Unexpected)
         } finally {
+            inFlightSyncStamp = null
             if (syncProgressFlow.value?.stage == DriveSyncStage.Notes) {
                 syncProgressFlow.value = null
             }
         }
         return hadLocalChangesToPush
+    }
+
+    private suspend fun computeMediaSignature(): Int {
+        var h = 17
+        val notes = accountDao.allNotes().sortedBy { it.uuid }
+        for (note in notes) {
+            h = 31 * h + note.uuid.hashCode()
+            h = 31 * h + attachmentNamesOf(note.content).hashCode()
+            h = 31 * h + note.mediaStorage.hashCode()
+            h = 31 * h + (note.deletedAt != null).hashCode()
+        }
+        val encrypted = accountDao.encryptedContainerUuids().sorted()
+        h = 31 * h + encrypted.hashCode()
+        val v = vault
+        if (v != null) {
+            for (cUuid in encrypted) {
+                val entries = v.sealedMediaStorageEntries(cUuid)
+                if (entries != null) {
+                    h = 31 * h + cUuid.hashCode()
+                    for (entry in entries) {
+                        h = 31 * h + entry.names.hashCode()
+                        h = 31 * h + entry.mode.hashCode()
+                        h = 31 * h + entry.deleted.hashCode()
+                    }
+                }
+            }
+        }
+        storage?.let { mgr ->
+            h = 31 * h + mgr.goneFileNames().hashCode()
+            h = 31 * h + mgr.pinnedLocalFiles().hashCode()
+            h = 31 * h + mgr.evictedLocalFiles().hashCode()
+        }
+        return h
+    }
+
+    private suspend fun readQuotaIfDue(force: Boolean) {
+        if (!readsQuota) return
+        val lastRead = lastQuotaReadAt
+        if (!force && quotaFlow.value != null && lastRead != null && clock.now() - lastRead < QUOTA_REFRESH_INTERVAL) {
+            return
+        }
+        readQuota()
     }
 
     private suspend fun readQuota() {
@@ -645,6 +731,7 @@ class DriveSyncService(
                 limitBytes = limit,
                 noteelusBytes = noteelusBytes(),
             )
+            lastQuotaReadAt = clock.now()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -733,14 +820,16 @@ class DriveSyncService(
             return
         }
         if (!uploadsOnly) filesPassClean = false
+        val freshDelta = freshDeltaAvailableForFiles
+        freshDeltaAvailableForFiles = false
         try {
-            files.syncOnce(uploadsOnly = uploadsOnly)
+            val mutatedDrive = files.syncOnce(uploadsOnly = uploadsOnly, freshDeltaFromNotes = freshDelta)
             if (uploadsOnly) {
                 filesUrgentForExit = false
                 filesPassFailed = false
                 return
             }
-            if (readsQuota) readQuota()
+            if (mutatedDrive) readQuotaIfDue(force = true)
             val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming }
             filesPassFailed = unfinished
             if (!unfinished && !filesAgain) {
@@ -963,6 +1052,7 @@ class DriveSyncService(
 }
 
 private val RESUME_SYNC_COOLDOWN: Duration = 30.seconds
+private val QUOTA_REFRESH_INTERVAL: Duration = 30.minutes
 
 private fun DriveConflictEntity.toDriveConflict(noteId: Long?) = DriveConflict(
     noteUuid = noteUuid,

@@ -527,6 +527,7 @@ internal class SealedDrivePass(
             }
             if (!changedThere) {
                 drive.delete(folder.id)
+                driveDao.deleteRemoteFiles((listOf(folder.id) + tree.childrenOf(folder.id).map { it.id }).distinct())
                 deletedFolders += folder.id
             }
         }
@@ -1285,7 +1286,10 @@ internal class SealedDrivePass(
         val gone = mutableSetOf<String>()
         for (plain in wholes) {
             if (plain.id !in whole) continue
-            if (!goesAlong(plain)) drive.delete(plain.id)
+            if (!goesAlong(plain)) {
+                drive.delete(plain.id)
+                driveDao.deleteRemoteFiles(listOf(plain.id))
+            }
             gone += plain.id
         }
         for (note in done) {
@@ -1296,6 +1300,7 @@ internal class SealedDrivePass(
             if (!goesAlong(note)) drive.delete(note.id)
             gone += note.id
         }
+        if (gone.isNotEmpty()) driveDao.deleteRemoteFiles(gone.toList())
         gone.forEach { id -> byFile[id]?.let { dao.deleteDeleteForGood(it.fileId) } }
         val seenHere = plainNotes.map { it.id }.toSet() + crossedIds
         // What else it remembers: files no longer under its folder, or gone already
@@ -1323,6 +1328,7 @@ internal class SealedDrivePass(
 
     private suspend fun deleteForGood(deletion: DriveDeleteForGoodEntity) {
         drive.delete(deletion.fileId)
+        driveDao.deleteRemoteFiles(listOf(deletion.fileId))
         dao.deleteDeleteForGood(deletion.fileId)
     }
 

@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
@@ -126,6 +127,43 @@ internal class AccountDriveDao(
 
     override suspend fun setAccountRoot(root: DriveAccountRootEntity) =
         raw.setAccountRoot(root.copy(accountKey = accountKey))
+
+    override suspend fun accountRoot(): DriveAccountRootEntity? = raw.accountRoot(accountKey)
+
+    override suspend fun updateChangePageToken(changePageToken: String?) =
+        raw.updateChangePageToken(accountKey, changePageToken)
+
+    override suspend fun markAttachmentsCacheSeeded(seeded: Boolean) =
+        raw.markAttachmentsCacheSeeded(accountKey, seeded)
+
+    override suspend fun remoteFiles(): List<DriveRemoteFileEntity> = raw.remoteFiles(accountKey)
+
+    override suspend fun remoteFilesByKinds(kinds: List<String>): List<DriveRemoteFileEntity> =
+        raw.remoteFilesByKinds(accountKey, kinds)
+
+    override suspend fun remoteFile(fileId: String): DriveRemoteFileEntity? =
+        raw.remoteFile(accountKey, fileId)
+
+    override suspend fun upsertRemoteFiles(files: List<DriveRemoteFileEntity>) {
+        if (files.isNotEmpty()) {
+            raw.upsertRemoteFiles(files.map { if (it.accountKey == accountKey) it else it.copy(accountKey = accountKey) })
+        }
+    }
+
+    override suspend fun deleteRemoteFiles(fileIds: List<String>) =
+        raw.deleteRemoteFiles(accountKey, fileIds)
+
+    override suspend fun deleteRemoteFilesByKinds(kinds: List<String>) =
+        raw.deleteRemoteFilesByKinds(accountKey, kinds)
+
+    override suspend fun clearRemoteFiles() = raw.clearRemoteFiles(accountKey)
+
+    override suspend fun replaceRemoteFilesByKinds(kinds: List<String>, files: List<DriveRemoteFileEntity>) =
+        raw.replaceRemoteFilesByKinds(
+            accountKey,
+            kinds,
+            files.map { if (it.accountKey == accountKey) it else it.copy(accountKey = accountKey) },
+        )
 
     override fun conflictsFlow(): Flow<List<DriveConflictEntity>> = raw.conflictsFlow(accountKey)
 

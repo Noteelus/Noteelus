@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 // The calls themselves, against the fake Drive: tokens, pauses, pages, the network
@@ -125,5 +126,64 @@ class DriveClientTest {
 
         drive.quotaLimitBytes = null
         assertEquals(4_200_000_000L to null, client.storageQuota())
+    }
+
+    @Test
+    fun retryAfterHeaderAndSharingRateLimitAreRespected() = runBlocking {
+        val localPauses = mutableListOf<Long>()
+        var attempt = 0
+        val engine = io.ktor.client.engine.mock.MockEngine { _ ->
+            attempt++
+            when (attempt) {
+                1 -> respond(
+                    "{}",
+                    io.ktor.http.HttpStatusCode.TooManyRequests,
+                    io.ktor.http.headersOf(io.ktor.http.HttpHeaders.RetryAfter, "5"),
+                )
+                2 -> respond(
+                    """{"error":{"code":403,"errors":[{"reason":"sharingRateLimitExceeded"}]}}""",
+                    io.ktor.http.HttpStatusCode.Forbidden,
+                )
+                else -> respond(
+                    """{"id":"folder-1","name":"Noteelus","parents":[]}""",
+                    io.ktor.http.HttpStatusCode.OK,
+                )
+            }
+        }
+        val customClient = DriveClient(driveHttpClient(engine), auth) { localPauses += it }
+        val created = customClient.createFolder("Noteelus", null, mapOf(DRIVE_KIND to DRIVE_KIND_ROOT))
+        assertEquals("folder-1", created.id)
+        assertEquals(2, localPauses.size)
+        assertTrue(localPauses[0] >= 5_000L, "expected Retry-After >= 5000 ms, got ${localPauses[0]}")
+        assertTrue(localPauses[1] in 2_000L..2_999L, "expected second backoff in 2000..2999 ms, got ${localPauses[1]}")
+    }
+
+    @Test
+    fun changesApiTracksCreationsUpdatesDeletionsAndExpiredTokenReturnsNull() = runBlocking {
+        drive.maxPageSize = 2
+        val root = folder()
+        val f0 = client.createFolder("F0", root.id, mapOf(DRIVE_KIND to DRIVE_KIND_FOLDER, DRIVE_UUID to "f0"))
+        val n2 = client.createFile("N2.md", f0.id, mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to "n2"), "world")
+        val startToken = client.getStartPageToken()
+
+        val f1 = client.createFolder("F1", root.id, mapOf(DRIVE_KIND to DRIVE_KIND_FOLDER, DRIVE_UUID to "f1"))
+        val n1 = client.createFile("N1.md", f1.id, mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to "n1"), "hello")
+        client.update(n1.id, content = "updated")
+        client.delete(n2.id)
+
+        val delta = client.listChanges(startToken)!!
+        assertTrue(delta.changes.any { it.fileId == f1.id && !it.removed })
+        assertTrue(delta.changes.any { it.fileId == n1.id && !it.removed })
+        assertTrue(delta.changes.any { it.fileId == n2.id && it.removed })
+
+        val tokenAfter = delta.newStartPageToken
+        val n3 = client.createFile("N3.md", f1.id, mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to "n3"), "third")
+        client.delete(n1.id)
+        val delta2 = client.listChanges(tokenAfter)!!
+        assertTrue(delta2.changes.any { it.fileId == n1.id && it.removed })
+        assertTrue(delta2.changes.any { it.fileId == n3.id && !it.removed })
+
+        drive.expireChangeTokens()
+        assertNull(client.listChanges(delta2.newStartPageToken))
     }
 }
