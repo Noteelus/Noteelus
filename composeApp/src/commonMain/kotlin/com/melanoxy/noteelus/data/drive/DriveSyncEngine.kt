@@ -28,6 +28,10 @@ import com.melanoxy.noteelus.data.local.domain.model.containerColorOf
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import kotlinx.coroutines.CancellationException
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -47,6 +51,47 @@ internal const val CONTAINER_KEYCHAIN = "noteelusKeychain"
 // When the note was last edited, by the device that sent it: Drive's own time is when it was sent,
 // and « keep the most recent » is about the edits
 internal const val NOTE_EDITED_AT = "editedAt"
+
+// Time window (30 minutes) within which an external Drive overwrite is always treated as competing
+// with recent user edits even if the local note already synced cleanly to Drive.
+internal const val EXTERNAL_EDIT_RECENT_WINDOW_MS = 30L * 60 * 1000
+
+private val EXTERNAL_GUARD_URL_REGEX = Regex("https?://[^\\s\\])>\"']+")
+
+internal fun nextNoteSyncId(remote: DriveFile?): String =
+    ((remote?.appProperties?.get(NOTE_SYNC_ID)?.toLongOrNull() ?: 0L) + 1L).toString()
+
+internal fun isExternalContentEdit(remote: DriveFile, downloadedContent: String): Boolean {
+    val appMd5 = remote.appProperties[NOTE_CONTENT_MD5] ?: return false
+    return !md5Hex(downloadedContent).equals(appMd5, ignoreCase = true)
+}
+
+internal fun isRecentlyEditedForExternalGuard(
+    localUpdatedMillis: Long,
+    remoteModifiedMillis: Long,
+    nowMillis: Long,
+): Boolean {
+    val sinceLocalEdit = nowMillis - localUpdatedMillis
+    if (sinceLocalEdit in 0L..EXTERNAL_EDIT_RECENT_WINDOW_MS) return true
+    return abs(remoteModifiedMillis - localUpdatedMillis) <= EXTERNAL_EDIT_RECENT_WINDOW_MS
+}
+
+internal fun externalEditLosesContent(localContent: String, remoteContent: String): Boolean {
+    if (localContent.isBlank()) return false
+    if (remoteContent.isBlank()) return true
+    val localTrim = localContent.trim()
+    val remoteTrim = remoteContent.trim()
+    val droppedChars = localTrim.length - remoteTrim.length
+    if (droppedChars >= 20 || (localTrim.isNotEmpty() && droppedChars > 0 && droppedChars * 10 >= localTrim.length)) {
+        return true
+    }
+    val localLines = localContent.lineSequence().count { it.isNotBlank() }
+    val remoteLines = remoteContent.lineSequence().count { it.isNotBlank() }
+    if (remoteLines < localLines) return true
+    val localUrls = EXTERNAL_GUARD_URL_REGEX.findAll(localContent).map { it.value }.toSet()
+    if (localUrls.any { url -> url !in remoteContent }) return true
+    return false
+}
 
 // A note on one side, what sync compares with its sync row
 internal data class NoteState(
@@ -248,10 +293,11 @@ internal class DriveSyncEngine(
     // The encrypted containers' pass (lot K5); none on a device without them, as in some tests
     private val sealed: SealedDrivePass? = null,
     private val onRemoteMediaStorageChanged: suspend (Set<String>, NoteMediaStorage) -> Unit = { _, _ -> },
+    private val versionHistory: NoteVersionHistoryStore? = null,
 ) {
     private val rawDao: DriveDao = (dao as? AccountDriveDao)?.raw ?: dao
     private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
-    private val agentPass = DriveAgentPass(drive, dao, rawDao, accountKey, session, clock)
+    private val agentPass = DriveAgentPass(drive, dao, rawDao, accountKey, session, clock, versionHistory)
 
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
@@ -1032,6 +1078,14 @@ internal class DriveSyncEngine(
             sealedHere.places
 
     private suspend fun syncNotes(tree: DriveTree, folderFileIds: Map<String, String>): Set<String> {
+        if (versionHistory != null) {
+            for (sealedUuid in sealedHere.notes) {
+                if (versionHistory.hasSnapshots(sealedUuid)) {
+                    versionHistory.deleteForNote(sealedUuid)
+                }
+                versionHistory.clearExternalConflict(accountKey, sealedUuid)
+            }
+        }
         val pass = Pass(tree, folderFileIds, places())
         val locals = dao.allNotes().associateBy { it.uuid }
         val bases = dao.noteSyncRows().associateBy { it.uuid }
@@ -1045,6 +1099,7 @@ internal class DriveSyncEngine(
                 if (!mergedByHand) continue
                 // Its sync row is Drive's side already: the merged text goes as an edit made here
                 dao.deleteConflict(uuid)
+                versionHistory?.clearExternalConflict(accountKey, uuid)
             }
             // A row that keeps only the note's file (moved into an encrypted container and out again
             // before any sync) is no base: both sides are compared, as after a sync cut
@@ -1109,10 +1164,25 @@ internal class DriveSyncEngine(
                 val localContentChanged = localState.copy(mediaStorage = baseState.mediaStorage) != baseState
                 val driveContentChanged = driveState.copy(mediaStorage = baseState.mediaStorage) != baseState
                 val sameContent = localState.copy(mediaStorage = baseState.mediaStorage) == driveState.copy(mediaStorage = baseState.mediaStorage)
+                val contentChangedExternally = contentChangedOnDrive &&
+                    driveState.content != localState.content &&
+                    isExternalContentEdit(remote, driveState.content)
                 // The owner's rule: content/title/folder/deleted changed on both sides is a conflict,
                 // while mediaStorage merges independently without creating a text conflict.
                 if (localContentChanged && driveContentChanged && !sameContent) {
-                    setAside(uuid, local, remote, driveState)
+                    setAside(uuid, local, remote, driveState, isExternalEdit = contentChangedExternally)
+                    return
+                }
+                // Guard against stale/unexpected external Drive overwrites (e.g. an AI agent writing
+                // over a freshly synced local note without updating Noteelus's private appProperties).
+                if (!localContentChanged &&
+                    driveContentChanged &&
+                    !sameContent &&
+                    contentChangedExternally &&
+                    (isRecentlyEditedForExternalGuard(local.updatedInstant, remote.modifiedTime.toEpochMilliseconds(), now()) ||
+                        externalEditLosesContent(local.content, driveState.content))
+                ) {
+                    setAside(uuid, local, remote, driveState, isExternalEdit = true)
                     return
                 }
                 val contentMerged = when {
@@ -1166,6 +1236,7 @@ internal class DriveSyncEngine(
             put(DRIVE_UUID, local.uuid)
             put(NOTE_EDITED_AT, local.updatedInstant.toString())
             put(NOTE_CONTENT_MD5, md5Hex(state.content))
+            put(NOTE_SYNC_ID, "1")
             if (state.mediaStorage != MEDIA_STORAGE_LOCAL) put(NOTE_MEDIA_STORAGE, state.mediaStorage)
         }
         val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
@@ -1204,6 +1275,7 @@ internal class DriveSyncEngine(
         if (target.content != driveState.content && drive.changedSinceTheListing(remote)) return
         val moved = target.folderUuid != driveState.folderUuid
         val updatedContent = target.content.takeIf { it != driveState.content }
+        val needsBackfill = updatedContent == null && remote.appProperties[NOTE_CONTENT_MD5] == null
         val storageChanged = target.mediaStorage != driveState.mediaStorage
         touched += remote.id
         val file = drive.update(
@@ -1215,7 +1287,13 @@ internal class DriveSyncEngine(
             content = updatedContent,
             appProperties = buildMap {
                 put(NOTE_EDITED_AT, editedAt.toString())
-                if (updatedContent != null) put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
+                if (updatedContent != null) {
+                    put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
+                    put(NOTE_SYNC_ID, nextNoteSyncId(remote))
+                } else if (needsBackfill) {
+                    put(NOTE_CONTENT_MD5, md5Hex(target.content))
+                    put(NOTE_SYNC_ID, nextNoteSyncId(remote))
+                }
                 if (storageChanged) {
                     put(NOTE_MEDIA_STORAGE, if (target.mediaStorage != MEDIA_STORAGE_LOCAL) target.mediaStorage else null)
                 }
@@ -1228,7 +1306,18 @@ internal class DriveSyncEngine(
     // yet, writes nothing, and the next sync sees both changes
     private suspend fun Pass.pull(read: SyncedNoteRow, target: NoteState, editedAt: Long): Boolean {
         val place = places[target.folderUuid] ?: return false
-        return session.holdForDrive { writeNote(read, target, place, editedAt) }
+        val written = session.holdForDrive { writeNote(read, target, place, editedAt) }
+        if (written && (target.title != read.title || target.content != read.content)) {
+            versionHistory?.recordSnapshot(
+                noteUuid = read.uuid,
+                title = read.title,
+                content = read.content,
+                noteUpdatedMillis = read.updatedInstant,
+                savedAtMillis = now(),
+                reason = NoteSnapshotReason.DRIVE_PULL,
+            )
+        }
+        return written
     }
 
     // Inside holdForDrive
@@ -1273,7 +1362,18 @@ internal class DriveSyncEngine(
         }
     }
 
-    private suspend fun setAside(uuid: String, local: SyncedNoteRow, remote: DriveFile, driveState: NoteState) {
+    private suspend fun setAside(
+        uuid: String,
+        local: SyncedNoteRow,
+        remote: DriveFile,
+        driveState: NoteState,
+        isExternalEdit: Boolean = false,
+    ) {
+        if (isExternalEdit) {
+            versionHistory?.markExternalConflict(accountKey, uuid)
+        } else {
+            versionHistory?.clearExternalConflict(accountKey, uuid)
+        }
         dao.upsertConflict(
             DriveConflictEntity(
                 noteUuid = uuid,
@@ -1361,6 +1461,7 @@ internal class DriveSyncEngine(
         val local = dao.note(uuid)
         when (choice) {
             ConflictChoice.ThisDevice -> keepThisDevice(conflict)
+            ConflictChoice.Drive -> keepDrive(conflict, local)
             ConflictChoice.MostRecent -> {
                 val localMillis = local?.updatedInstant ?: conflict.localMillis
                 if ((conflict.driveMillis ?: Long.MIN_VALUE) > localMillis) keepDrive(conflict, local) else keepThisDevice(conflict)
@@ -1385,13 +1486,30 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun keepThisDevice(conflict: DriveConflictEntity) {
-        setRowToDriveSide(conflict)
+        val externalMeta = versionHistory?.externalConflictMeta(accountKey, conflict.noteUuid)
+        if (externalMeta?.driveNotPushed != true) {
+            setRowToDriveSide(conflict)
+        }
         dao.deleteConflict(conflict.noteUuid)
+        versionHistory?.clearExternalConflict(accountKey, conflict.noteUuid)
     }
 
     // The sync row becomes this device's note, with no revision Drive can have, so Drive's side is
     // the only change
     private suspend fun keepDrive(conflict: DriveConflictEntity, local: SyncedNoteRow?) {
+        val externalMeta = versionHistory?.externalConflictMeta(accountKey, conflict.noteUuid)
+        if (externalMeta?.driveNotPushed == true) {
+            if (local == null) {
+                dao.deleteNoteSyncRow(conflict.noteUuid)
+            } else {
+                // Drive still holds the newer user version while conflict.driveText holds the stale
+                // INBOX.md proposal: apply it locally and leave noteSync unchanged so the next sync pushes it.
+                if (!writeDriveSide(conflict)) return
+            }
+            dao.deleteConflict(conflict.noteUuid)
+            versionHistory?.clearExternalConflict(accountKey, conflict.noteUuid)
+            return
+        }
         if (local == null) {
             dao.deleteNoteSyncRow(conflict.noteUuid) // gone here: Drive's comes back as a new note
         } else if (conflict.driveFileId == null && conflict.driveMillis == null) {
@@ -1414,6 +1532,9 @@ internal class DriveSyncEngine(
                         deleted = conflict.driveDeleted,
                     )
                 )
+                if (externalMeta?.externalEdit == true && targetPlace != null) {
+                    tryAcknowledgeExternalRevision(conflict)
+                }
             } else {
                 dao.upsertNoteSyncRow(
                     NoteSyncEntity(
@@ -1424,6 +1545,46 @@ internal class DriveSyncEngine(
             }
         }
         dao.deleteConflict(conflict.noteUuid)
+        versionHistory?.clearExternalConflict(accountKey, conflict.noteUuid)
+    }
+
+    private suspend fun tryAcknowledgeExternalRevision(conflict: DriveConflictEntity) {
+        val fileId = conflict.driveFileId ?: return
+        if (conflict.driveRevision.isBlank()) return
+        try {
+            val remote = drive.fileMetadata(fileId) ?: return
+            if (remote.revision != conflict.driveRevision) return
+            val expectedMd5 = md5Hex(conflict.driveText)
+            if (remote.appProperties[NOTE_CONTENT_MD5]?.equals(expectedMd5, ignoreCase = true) == true) return
+            val updated = drive.update(
+                fileId = fileId,
+                appProperties = mapOf(
+                    NOTE_CONTENT_MD5 to expectedMd5,
+                    NOTE_EDITED_AT to (conflict.driveMillis ?: now()).toString(),
+                    NOTE_SYNC_ID to nextNoteSyncId(remote),
+                ),
+            )
+            if (dao.remoteFile(fileId) != null) {
+                dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
+            }
+            dao.upsertNoteSyncRow(
+                NoteSyncEntity(
+                    uuid = conflict.noteUuid,
+                    fileId = updated.id,
+                    revision = updated.revision,
+                    title = conflict.driveTitle,
+                    content = conflict.driveText,
+                    folderUuid = conflict.driveFolderUuid,
+                    deleted = conflict.driveDeleted,
+                    version = updated.version,
+                    mediaStorage = dao.note(conflict.noteUuid)?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+                )
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: DriveException) {
+            // Best effort only: local note and sync row already reflect the accepted Drive version.
+        }
     }
 
     // Drive's side of the conflict into the note, as a download is. false when keys typed since win
@@ -1431,21 +1592,44 @@ internal class DriveSyncEngine(
         val places = places()
         val read = dao.note(conflict.noteUuid)
         val target = NoteState(conflict.driveTitle, conflict.driveText, conflict.driveFolderUuid, conflict.driveDeleted, read?.mediaStorage ?: MEDIA_STORAGE_LOCAL)
+        var before: SyncedNoteRow? = null
         val written = session.holdForDrive {
             val current = dao.note(conflict.noteUuid) ?: return@holdForDrive false
+            before = current
             writeNote(current, target, places[target.folderUuid] ?: current.place, conflict.driveMillis ?: now())
         }
-        if (written) dao.restoreFoldersOfLiveNotes(now())
+        if (written) {
+            dao.restoreFoldersOfLiveNotes(now())
+            val prev = before
+            if (prev != null && (prev.title != target.title || prev.content != target.content)) {
+                versionHistory?.recordSnapshot(
+                    noteUuid = prev.uuid,
+                    title = prev.title,
+                    content = prev.content,
+                    noteUpdatedMillis = prev.updatedInstant,
+                    savedAtMillis = now(),
+                    reason = NoteSnapshotReason.CONFLICT_DRIVE,
+                )
+            }
+        }
         return written
     }
 
     // Both texts in the note, out of the Corbeille, as one step that Annuler takes back. The
     // conflict stays, and sync leaves the note alone while a marker line is left
     private suspend fun mergeByHand(conflict: DriveConflictEntity, local: SyncedNoteRow) {
+        var beforeTitle = local.title
+        var beforeContent = local.content
+        var beforeUpdated = local.updatedInstant
+        var mergedText = local.content
         val written = session.holdForDrive {
             val read = dao.note(local.uuid) ?: return@holdForDrive false
+            beforeTitle = read.title
+            beforeContent = read.content
+            beforeUpdated = read.updatedInstant
             // From the text as it is now, saved keys included: none is lost to the merge
             val text = mergeWithMarkers(read.content, conflict.driveText)
+            mergedText = text
             var content = read.content
             if (session.openNoteId == read.id && text != read.content) {
                 if (!session.replaceOpenText(read.id, read.content, text)) return@holdForDrive false
@@ -1457,8 +1641,21 @@ internal class DriveSyncEngine(
             ) == 1
         }
         if (!written) return
+        if (beforeContent != mergedText) {
+            versionHistory?.recordSnapshot(
+                noteUuid = local.uuid,
+                title = beforeTitle,
+                content = beforeContent,
+                noteUpdatedMillis = beforeUpdated,
+                savedAtMillis = now(),
+                reason = NoteSnapshotReason.CONFLICT_MERGE,
+            )
+        }
         dao.restoreFoldersOfLiveNotes(now())
-        setRowToDriveSide(conflict)
+        val externalMeta = versionHistory?.externalConflictMeta(accountKey, conflict.noteUuid)
+        if (externalMeta?.driveNotPushed != true) {
+            setRowToDriveSide(conflict)
+        }
         dao.upsertConflict(conflict.copy(mergingByHand = true))
     }
 }

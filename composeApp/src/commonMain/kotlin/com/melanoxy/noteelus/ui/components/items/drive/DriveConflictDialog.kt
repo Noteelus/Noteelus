@@ -49,7 +49,10 @@ import noteelus.composeapp.generated.resources.drive_conflict_changed_at
 import noteelus.composeapp.generated.resources.drive_conflict_deleted_on_drive
 import noteelus.composeapp.generated.resources.drive_conflict_dialog_title
 import noteelus.composeapp.generated.resources.drive_conflict_drive
+import noteelus.composeapp.generated.resources.drive_conflict_drive_external
+import noteelus.composeapp.generated.resources.drive_conflict_external_title
 import noteelus.composeapp.generated.resources.drive_conflict_in_trash
+import noteelus.composeapp.generated.resources.drive_conflict_keep_drive
 import noteelus.composeapp.generated.resources.drive_conflict_keep_most_recent
 import noteelus.composeapp.generated.resources.drive_conflict_keep_this_device
 import noteelus.composeapp.generated.resources.drive_conflict_later
@@ -112,7 +115,11 @@ fun DriveConflictDialog(
 
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Refresh,
-        dialogTitleResourceId = Res.string.drive_conflict_dialog_title,
+        dialogTitleResourceId = if (conflict.isExternalEdit) {
+            Res.string.drive_conflict_external_title
+        } else {
+            Res.string.drive_conflict_dialog_title
+        },
         dialogTextResourceId = null,
         dialogTextArgument = null,
         dismissTextResourceId = Res.string.drive_conflict_later,
@@ -160,7 +167,13 @@ fun DriveConflictDialog(
 
                 // Block 2: Drive
                 ConflictSideBlock(
-                    header = stringResource(Res.string.drive_conflict_drive),
+                    header = stringResource(
+                        if (conflict.isExternalEdit) {
+                            Res.string.drive_conflict_drive_external
+                        } else {
+                            Res.string.drive_conflict_drive
+                        }
+                    ),
                     side = conflict.drive,
                     lines = driveDiffering,
                     isDeletedForGood = conflict.driveDeletedForGood,
@@ -172,21 +185,39 @@ fun DriveConflictDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ConflictActionRow(
-                        label = stringResource(Res.string.drive_conflict_keep_most_recent),
-                        isPrimary = true,
-                        onClick = { choose(ConflictChoice.MostRecent) },
-                    )
-                    ConflictActionRow(
-                        label = stringResource(Res.string.drive_conflict_keep_this_device),
-                        isPrimary = false,
-                        onClick = { choose(ConflictChoice.ThisDevice) },
-                    )
-                    ConflictActionRow(
-                        label = stringResource(Res.string.drive_conflict_merge_by_hand),
-                        isPrimary = false,
-                        onClick = { choose(ConflictChoice.MergeByHand) },
-                    )
+                    if (conflict.isExternalEdit) {
+                        ConflictActionRow(
+                            label = stringResource(Res.string.drive_conflict_keep_this_device),
+                            isPrimary = true,
+                            onClick = { choose(ConflictChoice.ThisDevice) },
+                        )
+                        ConflictActionRow(
+                            label = stringResource(Res.string.drive_conflict_keep_drive),
+                            isPrimary = false,
+                            onClick = { choose(ConflictChoice.Drive) },
+                        )
+                        ConflictActionRow(
+                            label = stringResource(Res.string.drive_conflict_merge_by_hand),
+                            isPrimary = false,
+                            onClick = { choose(ConflictChoice.MergeByHand) },
+                        )
+                    } else {
+                        ConflictActionRow(
+                            label = stringResource(Res.string.drive_conflict_keep_most_recent),
+                            isPrimary = true,
+                            onClick = { choose(ConflictChoice.MostRecent) },
+                        )
+                        ConflictActionRow(
+                            label = stringResource(Res.string.drive_conflict_keep_this_device),
+                            isPrimary = false,
+                            onClick = { choose(ConflictChoice.ThisDevice) },
+                        )
+                        ConflictActionRow(
+                            label = stringResource(Res.string.drive_conflict_merge_by_hand),
+                            isPrimary = false,
+                            onClick = { choose(ConflictChoice.MergeByHand) },
+                        )
+                    }
                 }
             }
         },

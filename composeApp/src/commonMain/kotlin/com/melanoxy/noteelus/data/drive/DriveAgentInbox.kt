@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
+import kotlin.time.Instant
+
 internal const val INBOX_WRITE_BELOW_MARKER = "<!-- noteelus:write-below -->"
 internal const val INBOX_RECEIPT_START = "<!-- noteelus:last-imports -->"
 internal const val INBOX_RECEIPT_END = "<!-- /noteelus:last-imports -->"
@@ -17,6 +19,8 @@ internal data class InboxNoteRequest(
     val folder: String?,
     val uuid: String?,
     val content: String,
+    val baseHash: String? = null,
+    val baseModified: String? = null,
 )
 
 internal data class InboxImportReceipt(
@@ -194,7 +198,18 @@ private fun parseYamlFrontmatterNote(lines: List<String>): InboxNoteRequest? {
     return buildRequestFromMeta(meta, body)
 }
 
-private val KNOWN_META_KEYS = setOf("title", "space", "container", "container_color", "color", "folder", "uuid")
+private val KNOWN_META_KEYS = setOf(
+    "title",
+    "space",
+    "container",
+    "container_color",
+    "color",
+    "folder",
+    "uuid",
+    "base_hash",
+    "base_md5",
+    "base_modified",
+)
 
 private fun parseMetadataLine(line: String): Pair<String, String>? {
     val trimmed = line.trim()
@@ -238,7 +253,19 @@ private fun buildRequestFromMeta(meta: Map<String, String>, content: String): In
         folder = meta["folder"]?.takeIf { it.isNotBlank() },
         uuid = meta["uuid"]?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
         content = content,
+        baseHash = (meta["base_hash"] ?: meta["base_md5"])?.trim()?.lowercase()?.takeIf { it.isNotBlank() },
+        baseModified = meta["base_modified"]?.trim()?.takeIf { it.isNotBlank() },
     )
+}
+
+internal fun parseBaseModifiedMillis(raw: String): Long? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    if (trimmed.all { it.isDigit() }) {
+        val numeric = trimmed.toLongOrNull() ?: return null
+        return if (numeric < 10_000_000_000L) numeric * 1000L else numeric
+    }
+    return runCatching { Instant.parse(trimmed).toEpochMilliseconds() }.getOrNull()
 }
 
 internal fun inferTitleFromMarkdown(content: String): String? {

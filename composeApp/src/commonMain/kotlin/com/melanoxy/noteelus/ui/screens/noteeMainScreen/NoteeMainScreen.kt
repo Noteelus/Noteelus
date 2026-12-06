@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,6 +59,7 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
@@ -482,6 +484,7 @@ fun NoteeMainScreen(
                 onDownloadAttachmentLocally = { storedName -> sharedComponentViewModel.downloadAttachmentLocally(details.noteId, storedName) },
                 onRemoveAttachmentLocally = { storedName -> sharedComponentViewModel.removeAttachmentLocally(details.noteId, storedName) },
                 onSaveAttachmentCopy = { item -> sharedComponentViewModel.saveAttachmentCopy(details.noteId, item) },
+                onRestoreVersion = { snapshotId -> sharedComponentViewModel.restoreNoteVersion(details.noteId, snapshotId) },
             )
         }
 
@@ -1499,6 +1502,22 @@ fun BonsaiContent(
                     } else {
                         // Read as the menu opens: the encryption's entries, where the app has a vault
                         val vault = currentKoinScope().getOrNull<ContainerVault>()
+                        val versionHistory = currentKoinScope().getOrNull<NoteVersionHistoryStore>()
+                        val historyVersion by (versionHistory?.versionFlow ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsState()
+                        val noteEl = node.content as? NoteElement
+                        val isSealed = noteEl?.container?.isEncrypted == true
+                        val hasPreviousVersion by produceState(
+                            initialValue = false,
+                            key1 = noteEl?.noteEntity?.uuid,
+                            key2 = historyVersion,
+                            key3 = isSealed,
+                        ) {
+                            value = if (noteEl == null || isSealed || versionHistory == null) {
+                                false
+                            } else {
+                                versionHistory.hasSnapshots(noteEl.noteEntity.uuid)
+                            }
+                        }
                         explorerMenuEntries(
                             node.content, clipboard != null, onAction,
                             // A finger has no Cmd key: Sélectionner takes this row and starts the mode
@@ -1524,6 +1543,7 @@ fun BonsaiContent(
                             installedBrowsers = installedBrowsers,
                             linkBrowserOverrides = linkBrowserOverrides,
                             spaceUuid = activeSpaceUuid,
+                            hasPreviousVersion = hasPreviousVersion,
                         )
                     },
                     at = shown.offset,

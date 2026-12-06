@@ -214,20 +214,26 @@ class DriveAgentEntryPointTest {
         assertEquals(listOf(root.id), index.parents)
 
         // Verify AGENTS.md content has clean Notee 1 docs and zero unescaped template artifacts
+        assertEquals("2", DRIVE_AGENT_DOC_VERSION_CURRENT)
+        assertEquals(DRIVE_AGENT_DOC_VERSION_CURRENT, guide.appProperties[DRIVE_AGENT_DOC_VERSION])
         assertTrue("INBOX.md" in guide.content)
         assertTrue("INDEX.md" in guide.content)
         assertTrue("Attachments/" in guide.content)
         assertTrue("map-3d" in guide.content)
         assertTrue("::note[" in guide.content)
         assertTrue("\\\$US" in guide.content)
+        assertTrue("base_hash" in guide.content)
+        assertTrue("base_modified" in guide.content)
+        assertTrue("Read-Before-Write" in guide.content)
         assertFalse("\${'$'}" in guide.content)
 
-        // Verify INDEX.md includes note title, uuid, drive_id, vars, and tables (without field values!)
+        // Verify INDEX.md includes note title, uuid, drive_id, md5, vars, and tables (without field values!)
         val budgetNote = a.note("Budget")
         val budgetDriveFile = drive.noteFiles().single { it.appProperties[DRIVE_UUID] == budgetNote.uuid }
         assertTrue("Budget" in index.content)
         assertTrue("uuid: ${budgetNote.uuid}" in index.content)
         assertTrue("drive_id: ${budgetDriveFile.id}" in index.content)
+        assertTrue("md5: ${md5Hex(budgetNote.content)}" in index.content)
         assertTrue("vars: limit" in index.content)
         assertTrue("tables: items(label, cost)" in index.content)
         assertFalse("500" in index.content, "field value must not leak into INDEX.md")
@@ -670,5 +676,105 @@ class DriveAgentEntryPointTest {
         // Cross-account UUID update was blocked and Personal Note stayed untouched
         assertEquals("private home", db.driveDao().allNotesForAccount("").single { it.title == "Personal Note" }.content)
         assertTrue(extractInboxReceiptLines(sInbox.content).any { personalNoteUuid in it && "| ERROR |" in it })
+    }
+
+    // ---- 11. Optimistic concurrency in INBOX.md (base_hash / base_modified) ----
+
+    @Test
+    fun inboxBaseHashAndBaseModifiedRouteStaleUpdatesToConflictWithoutOverwritingDrive() = runBlocking<Unit> {
+        val a = device()
+        val b = device()
+        val work = a.folder("Work")
+        val idA = a.note(work, "Backlog", "v1 initial")
+        a.synced()
+        b.synced()
+
+        val uuid = a.note("Backlog").uuid
+        val v1Hash = md5Hex("v1 initial")
+        val inbox = assertNotNull(drive.agentFile(DRIVE_KIND_AGENT_INBOX))
+
+        // Matching base_hash applies cleanly and records an INBOX_UPDATE snapshot
+        drive.editExternally(
+            inbox,
+            """
+                === NEW NOTE ===
+                uuid: $uuid
+                base_hash: $v1Hash
+                === CONTENT ===
+                v2 from AI
+                === END NOTE ===
+            """.trimIndent(),
+        )
+        a.synced()
+        assertEquals("v2 from AI", a.note("Backlog").content)
+        assertTrue(extractInboxReceiptLines(inbox.content).first().contains("| UPDATED |"))
+        val snapshots = a.versionHistory.snapshotsFor(uuid)
+        assertEquals("v1 initial", snapshots.first().content)
+        assertEquals(com.melanoxy.noteelus.data.services.NoteSnapshotReason.INBOX_UPDATE, snapshots.first().reason)
+
+        // User edits on device A and syncs cleanly -> v3
+        Thread.sleep(5)
+        a.edit(idA, "v3 edited by user")
+        a.synced()
+        val driveFile = drive.noteFiles().single { it.appProperties[DRIVE_UUID] == uuid }
+        assertEquals("v3 edited by user", driveFile.content)
+
+        // AI submits stale base_hash (v1Hash) -> routes to CONFLICT without overwriting Drive!
+        drive.editExternally(
+            inbox,
+            """
+                === NEW NOTE ===
+                uuid: $uuid
+                base_hash: $v1Hash
+                === CONTENT ===
+                v2.1 stale AI copy
+                === END NOTE ===
+            """.trimIndent(),
+        )
+        a.synced()
+        assertEquals("v3 edited by user", a.note("Backlog").content)
+        assertEquals("v3 edited by user", driveFile.content, "Drive must NOT be polluted by stale base_hash update")
+        assertTrue(extractInboxReceiptLines(inbox.content).first().contains("| CONFLICT |"))
+        val conflict = a.conflicts().single()
+        assertTrue(conflict.isExternalEdit)
+        assertEquals("v3 edited by user", conflict.thisDevice.text)
+        assertEquals("v2.1 stale AI copy", conflict.drive.text)
+
+        // Resolve with Drive -> pushes AI's version to Drive cleanly and converges on B
+        a.sync.resolve(conflict, ConflictChoice.Drive)
+        assertTrue(a.conflicts().isEmpty())
+        assertEquals("v2.1 stale AI copy", a.note("Backlog").content)
+        assertEquals("v2.1 stale AI copy", driveFile.content)
+        b.synced()
+        assertEquals("v2.1 stale AI copy", b.note("Backlog").content)
+
+        // Test stale base_modified timestamp too
+        val oldTimestampIso = kotlin.time.Instant.fromEpochMilliseconds(a.note("Backlog").updatedInstant - 60_000L).toString()
+        drive.editExternally(
+            inbox,
+            """
+                === NEW NOTE ===
+                uuid: $uuid
+                base_modified: $oldTimestampIso
+                === CONTENT ===
+                stale timestamp AI copy
+                === END NOTE ===
+            """.trimIndent(),
+        )
+        a.synced()
+        val conflict2 = a.conflicts().single()
+        assertTrue(conflict2.isExternalEdit)
+        assertEquals("v2.1 stale AI copy", driveFile.content)
+
+        // Resolve with ThisDevice -> keeps current note and keeps Drive intact
+        a.sync.resolve(conflict2, ConflictChoice.ThisDevice)
+        assertTrue(a.conflicts().isEmpty())
+        assertEquals("v2.1 stale AI copy", a.note("Backlog").content)
+        assertEquals("v2.1 stale AI copy", driveFile.content)
+
+        assertEquals(1_700_000_000_000L, parseBaseModifiedMillis("1700000000"))
+        assertEquals(1_700_000_000_123L, parseBaseModifiedMillis("1700000000123"))
+        assertEquals(1_700_000_000_000L, parseBaseModifiedMillis("2023-11-14T22:13:20Z"))
+        assertNull(parseBaseModifiedMillis("not-a-date"))
     }
 }

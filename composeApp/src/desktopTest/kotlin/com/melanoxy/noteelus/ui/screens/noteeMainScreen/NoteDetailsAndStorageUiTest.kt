@@ -48,10 +48,13 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_play
 import noteelus.composeapp.generated.resources.explorer_menu_details
 import noteelus.composeapp.generated.resources.explorer_menu_drive_storage
+import noteelus.composeapp.generated.resources.explorer_menu_restore_previous_version
 import noteelus.composeapp.generated.resources.note_details_action_download_local
 import noteelus.composeapp.generated.resources.note_details_action_remove_local
 import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import noteelus.composeapp.generated.resources.note_details_title
+import noteelus.composeapp.generated.resources.note_details_version_restore
+import noteelus.composeapp.generated.resources.note_details_versions_section
 import noteelus.composeapp.generated.resources.note_storage_online_only
 import noteelus.composeapp.generated.resources.note_storage_online_only_large
 import org.jetbrains.compose.resources.getString
@@ -418,6 +421,97 @@ class NoteDetailsAndStorageUiTest {
             assertFalse(itemFor(smallPdf).uiState.files.single().isTempFetch)
             assertEquals(NoteeAttachmentKind.Missing, itemFor(picture).uiState.kind)
             assertFalse(itemFor(picture).uiState.files.single().isTempFetch)
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun noteDetailsAndExplorerMenuShowAndRestorePreviousVersions() = runBlocking<Unit> {
+        val app = EditorTestApp()
+        try {
+            val folderId = app.folderDao.upsert(FolderEntity(name = "Work"))
+            val folder = app.liveFolders().single { it.id == folderId }
+            val noteId = app.noteDao.insertLast(
+                NoteEntity(
+                    folderId = folderId,
+                    title = "Spec",
+                    content = "Latest overwritten content",
+                )
+            )
+            val note = app.liveNotes().single { it.id == noteId }
+
+            app.versionHistory.recordSnapshot(
+                noteUuid = note.uuid,
+                title = "Spec",
+                content = "Original version with links",
+                noteUpdatedMillis = 1_700_000_000_000L,
+                savedAtMillis = 1_700_000_050_000L,
+                reason = com.melanoxy.noteelus.data.services.NoteSnapshotReason.DRIVE_PULL,
+            )
+
+            // Explorer menu entry visibility depends on hasPreviousVersion
+            val restoreMenuLabel = getString(Res.string.explorer_menu_restore_previous_version)
+            val element = NoteElement(id = note.id, name = note.title, folderEntity = folder, noteEntity = note)
+            val entriesWithout = mutableListOf<NoteeMenuEntry>()
+            val entriesWith = mutableListOf<NoteeMenuEntry>()
+            val menuScene = TestScene(400, 300) {
+                NoteeTheme {
+                    entriesWithout.clear()
+                    entriesWithout += explorerMenuEntries(element, hasSomethingToPaste = false, onAction = {}, hasPreviousVersion = false)
+                    entriesWith.clear()
+                    entriesWith += explorerMenuEntries(element, hasSomethingToPaste = false, onAction = {}, hasPreviousVersion = true)
+                }
+            }
+            try {
+                menuScene.renderFrame()
+                assertFalse(entriesWithout.filterIsInstance<NoteeMenuEntry.Action>().any { it.label == restoreMenuLabel })
+                assertTrue(entriesWith.filterIsInstance<NoteeMenuEntry.Action>().any { it.label == restoreMenuLabel })
+            } finally {
+                menuScene.close()
+            }
+
+            // Open Note Details dialog -> shows Previous versions (1) and Restore restores content
+            val versionsHeader = getString(Res.string.note_details_versions_section, 1)
+            val restoreBtn = getString(Res.string.note_details_version_restore)
+            val detailsScene = TestScene(900, 900) {
+                CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(900.dp, 900.dp)) {
+                    NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                        val details by app.sharedComponentViewModel.noteDetailsStateFlow.collectAsStateWithLifecycle()
+                        Box(Modifier.fillMaxSize()) {
+                            details?.let { state ->
+                                NoteDetailsDialog(
+                                    state = state,
+                                    onDismiss = { app.sharedComponentViewModel.dismissNoteDetails() },
+                                    onSetMediaStorage = { mode -> app.sharedComponentViewModel.setNoteMediaStorage(state.noteId, mode) },
+                                    onDownloadAttachmentLocally = {},
+                                    onRemoveAttachmentLocally = {},
+                                    onSaveAttachmentCopy = {},
+                                    onRestoreVersion = { snapId -> app.sharedComponentViewModel.restoreNoteVersion(state.noteId, snapId) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteDetails(noteId)) }
+                app.waitUntil("note details state has 1 previous version") {
+                    app.sharedComponentViewModel.noteDetailsStateFlow.value?.previousVersions?.size == 1
+                }
+                app.waitUntil("versions header rendered") {
+                    detailsScene.texts.any { it.first == versionsHeader }
+                }
+                detailsScene.clickOn(hasText(restoreBtn))
+                app.waitUntil("note restored to original version") {
+                    app.liveNotes().single { it.id == noteId }.content == "Original version with links"
+                }
+                app.waitUntil("BEFORE_RESTORE snapshot recorded") {
+                    app.versionHistory.snapshotsFor(note.uuid).firstOrNull()?.content == "Latest overwritten content"
+                }
+            } finally {
+                detailsScene.close()
+            }
         } finally {
             app.close()
         }

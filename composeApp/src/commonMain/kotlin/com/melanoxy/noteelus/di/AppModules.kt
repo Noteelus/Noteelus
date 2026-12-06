@@ -38,6 +38,7 @@ import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -216,6 +217,7 @@ val repositoryModule = module {
         NoteFiles(get(), get(), documentFiles = get(), vault = get(), session = { koinScope.getOrNullIfOpen<NoteRepository>()?.noteEditorSession })
     }
     // DriveAuth and DriveClient come from the platform's module
+    single { NoteVersionHistoryStore(get<FileStorageManager>()) }
     single { DriveConflictQueue() }
     single<DriveSync> {
         // The lock comes from the platform's module, and is read only when a sync starts
@@ -232,6 +234,7 @@ val repositoryModule = module {
             onAfterSync = { koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.SharedDriveService>()?.refreshAllSharedOutManifests() },
             backgroundSync = getOrNull() ?: com.melanoxy.noteelus.data.drive.NoOpDriveBackgroundSync,
             isFileActivelyPlaying = { name -> koinScope.getOrNullIfOpen<NoteeManager>()?.isPlaybackActiveFor(name) == true },
+            versionHistory = get(),
             captureVideoPoster = { filePath, storedName ->
                 val player = koinScope.getOrNullIfOpen<VideoPlayer>() ?: return@MultiAccountDriveSync
                 val storage = koinScope.getOrNullIfOpen<FileStorageManager>() ?: return@MultiAccountDriveSync

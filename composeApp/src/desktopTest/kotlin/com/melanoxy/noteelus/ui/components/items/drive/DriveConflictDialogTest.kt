@@ -13,6 +13,9 @@ import noteelus.composeapp.generated.resources.drive_conflict_apply_to_all
 import noteelus.composeapp.generated.resources.drive_conflict_deleted_on_drive
 import noteelus.composeapp.generated.resources.drive_conflict_dialog_title
 import noteelus.composeapp.generated.resources.drive_conflict_drive
+import noteelus.composeapp.generated.resources.drive_conflict_drive_external
+import noteelus.composeapp.generated.resources.drive_conflict_external_title
+import noteelus.composeapp.generated.resources.drive_conflict_keep_drive
 import noteelus.composeapp.generated.resources.drive_conflict_keep_most_recent
 import noteelus.composeapp.generated.resources.drive_conflict_keep_this_device
 import noteelus.composeapp.generated.resources.drive_conflict_later
@@ -366,6 +369,48 @@ class DriveConflictDialogTest {
             waitUntil("all choice called after initialApplyToAll switched to true") {
                 allChoice.get() == ConflictChoice.MostRecent
             }
+        }
+    }
+
+    @Test
+    fun externalEditConflictShowsExternalHeaderAndKeepDriveAction() = runBlocking {
+        val conflict = DriveConflict(
+            noteUuid = "ext-uuid",
+            noteId = 99L,
+            thisDevice = ConflictSide(title = "BD", text = "user links", inCorbeille = false, changedAt = Instant.parse("2026-12-06T14:46:54Z")),
+            drive = ConflictSide(title = "BD", text = "stale copy", inCorbeille = false, changedAt = Instant.parse("2026-12-06T14:47:31Z")),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+            isExternalEdit = true,
+        )
+        val chosen = AtomicReference<ConflictChoice?>()
+        TestScene {
+            NoteeTheme {
+                DriveConflictDialog(
+                    conflict = conflict,
+                    onChoose = { chosen.set(it) },
+                    onDismiss = {},
+                )
+            }
+        }.use { scene ->
+            val externalTitle = getString(Res.string.drive_conflict_external_title)
+            val externalDriveHeader = getString(Res.string.drive_conflict_drive_external)
+            val keepThisDevice = getString(Res.string.drive_conflict_keep_this_device)
+            val keepDrive = getString(Res.string.drive_conflict_keep_drive)
+            val mergeByHand = getString(Res.string.drive_conflict_merge_by_hand)
+            val mostRecent = getString(Res.string.drive_conflict_keep_most_recent)
+
+            waitUntil("external dialog title shown") { scene.texts.any { it.first == externalTitle } }
+            assertTrue(scene.texts.any { it.first == externalDriveHeader })
+            assertTrue(scene.texts.any { it.first == keepThisDevice })
+            assertTrue(scene.texts.any { it.first == keepDrive })
+            assertTrue(scene.texts.any { it.first == mergeByHand })
+            assertFalse(scene.texts.any { it.first == mostRecent })
+
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == keepDrive } == true
+            }
+            waitUntil("ConflictChoice.Drive chosen") { chosen.get() == ConflictChoice.Drive }
         }
     }
 }

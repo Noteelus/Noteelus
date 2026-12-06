@@ -67,6 +67,7 @@ const val DRIVE_SHARE_MANIFESTS_NAME = "Shared"
 const val DRIVE_UUID = "uuid"
 const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
 const val NOTE_CONTENT_MD5 = "contentMd5" // MD5 of the last content Noteelus wrote, to detect external Drive edits
+const val NOTE_SYNC_ID = "syncId" // Monotonic Noteelus write generation, private to appProperties
 const val NOTE_MEDIA_STORAGE = "mediaStorage" // Per-note attachment storage policy (LOCAL / ONLINE_ONLY)
 
 // AI agent entry-point files maintained at the root of each synced « Noteelus » folder
@@ -703,9 +704,8 @@ class DriveClient(
         }
     }
 
-    // The file's content revision now, null when it is gone. Drive v3 has no If-Match: read just
-    // before a write, it leaves a window of a moment instead of the whole sync
-    suspend fun revision(fileId: String): String? {
+    // The file's current metadata now, null when it is gone.
+    suspend fun fileMetadata(fileId: String): DriveFile? {
         return try {
             parse(
                 call {
@@ -713,11 +713,15 @@ class DriveClient(
                     url.takeFrom("$FILES_URL/$fileId")
                     parameter("fields", FIELDS)
                 }
-            ).revision
+            )
         } catch (gone: DriveException.Http) {
             if (gone.status == 404) null else throw gone
         }
     }
+
+    // The file's content revision now, null when it is gone. Drive v3 has no If-Match: read just
+    // before a write, it leaves a window of a moment instead of the whole sync
+    suspend fun revision(fileId: String): String? = fileMetadata(fileId)?.revision
 
     // Each argument left null stays as it is on Drive. In appProperties a null value removes the key
     suspend fun update(

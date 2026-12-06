@@ -1555,6 +1555,7 @@ internal class SealedDrivePass(
         val theirs = open.openNote(uuid, conflict.theirHead, conflict.theirBody) ?: return true
         when (choice) {
             ConflictChoice.ThisDevice -> keepMine(conflict)
+            ConflictChoice.Drive -> keepTheirs(container, conflict, local, keepPlace = false)
             ConflictChoice.MostRecent -> if (theirs.edited > mine.edited) keepTheirs(container, conflict, local, keepPlace = false) else keepMine(conflict)
             ConflictChoice.MergeByHand -> {
                 val merged = open.sealNote(uuid, mine.copy(text = mergeWithMarkers(mine.text, theirs.text), edited = now()))

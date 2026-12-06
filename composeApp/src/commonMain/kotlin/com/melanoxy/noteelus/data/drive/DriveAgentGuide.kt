@@ -4,7 +4,7 @@ const val DRIVE_AGENT_GUIDE_NAME = "AGENTS.md"
 const val DRIVE_AGENT_INBOX_NAME = "INBOX.md"
 const val DRIVE_AGENT_INDEX_NAME = "INDEX.md"
 const val DRIVE_AGENT_DEFAULT_FOLDER = "Inbox"
-const val DRIVE_AGENT_DOC_VERSION_CURRENT = "1"
+const val DRIVE_AGENT_DOC_VERSION_CURRENT = "2"
 
 internal const val AGENT_USER_SECTION_START = "<!-- noteelus:user-instructions -->"
 internal const val AGENT_USER_SECTION_END = "<!-- /noteelus:user-instructions -->"
@@ -62,7 +62,9 @@ Because Noteelus uses Google Drive's non-sensitive `drive.file` scope, **Noteelu
 - **To edit an existing plain note:** either:
   1. Update its `.md` file directly on Google Drive using its `drive_id` from `INDEX.md`, **or**
   2. Submit an update block in `INBOX.md` with `uuid: <note-uuid>`.
-  If the user edited the same note concurrently on a device, Noteelus safely routes both versions into its built-in conflict resolver (`MostRecent` / `ThisDevice` / `MergeByHand`).
+  - **Read-Before-Write Rule (CRITICAL):** **ALWAYS re-download the latest version of an existing note from Google Drive immediately before editing or overwriting it.** Never write back from a cached or earlier copy in your context — the user may have edited the note in Noteelus seconds ago.
+  - Noteelus tracks its own private Drive metadata and automatically routes unexpected external overwrites of recently edited notes (or overwrites that drop content) to its built-in conflict resolver (`ThisDevice` / `Drive` / `MergeByHand`) instead of silently replacing user edits.
+  If the user edited the same note concurrently on a device, Noteelus safely routes both versions into its conflict resolver.
 
 ### Do Not Touch
 - **`Attachments/`**: managed binary storage for embedded pictures, audio, video, and files. Never create, rename, or delete files inside it.
@@ -102,6 +104,8 @@ folder: Alpha
 | `container_color` | Optional colour when auto-creating a container: `Grey` (default), `Coral`, `Blue`, `Green`, `Violet`, `Gold`. |
 | `folder` | Target Folder name inside `container` (or at Space root if `container` is omitted). Auto-created if absent. |
 | `uuid` | Optional Noteelus UUID of an **existing plain note** (from `INDEX.md`) to update it through `INBOX.md` instead of creating a new note. |
+| `base_hash` | Optional MD5 hex hash (alias `base_md5`) of the note content you read before editing (from `INDEX.md` `md5:` or Drive `md5Checksum`). If the note changed in the meantime, Noteelus routes the update to the conflict resolver (`CONFLICT` receipt) instead of overwriting. |
+| `base_modified` | Optional ISO-8601 timestamp (e.g. `2026-12-06T14:35:19Z`) or epoch ms of the version you read. If the note was modified more recently in Noteelus, Noteelus routes the update to the conflict resolver (`CONFLICT` receipt). |
 
 ### Routing & Deduplication Rules
 - Neither `container` nor `folder` given -> routed to root folder **`Inbox`** in the target Space (created on demand).

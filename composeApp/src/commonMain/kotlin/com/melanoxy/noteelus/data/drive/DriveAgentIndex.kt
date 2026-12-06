@@ -29,7 +29,7 @@ internal fun buildAgentIndexMarkdown(
     appendLine()
     appendLine("Auto-maintained by Noteelus. Do not edit manually. Read `AGENTS.md` for instructions and `INBOX.md` to create notes.")
     appendLine("- Use `drive_id` to read or update an existing `.md` note directly on Google Drive.")
-    appendLine("- Use `uuid` for cross-note links (`::note[Label]{alias=<uuid>}`) or `INBOX.md` updates.")
+    appendLine("- Use `uuid` for cross-note links (`::note[Label]{alias=<uuid>}`) or `INBOX.md` updates (pass `md5` as `base_hash` for optimistic concurrency).")
     appendLine("- Encrypted containers are marked `[encrypted — do not modify]`; their contents are intentionally omitted.")
     appendLine()
 
@@ -195,6 +195,8 @@ private fun StringBuilder.appendNoteLine(note: SyncedNoteRow, path: String, driv
     append(note.uuid)
     append(" | drive_id: ")
     append(driveId)
+    append(" | md5: ")
+    append(md5Hex(note.content))
     if (schema.vars.isNotEmpty()) {
         append(" | vars: ")
         append(schema.vars.joinToString(", "))
