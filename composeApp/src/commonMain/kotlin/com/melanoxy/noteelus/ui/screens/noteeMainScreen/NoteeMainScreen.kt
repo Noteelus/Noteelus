@@ -759,11 +759,20 @@ fun ExplorerContent(
     val isTouch = com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch.current ?: !platformIsDesktop()
     val sharedDrag = remember { ExplorerDrag() }
 
+    val explorerInsetShape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (!isTouch) Notee.colors.windowBg else Color.Transparent)
-            .padding(bottom = if (!isTouch) SmallPadding else 0.dp),
+            .then(
+                if (!isTouch) {
+                    Modifier
+                        .clip(explorerInsetShape)
+                        .background(Notee.colors.windowBg, explorerInsetShape)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         ExplorerSearchAndSortRow(
             searchQuery = searchQuery,
@@ -781,7 +790,6 @@ fun ExplorerContent(
                 actionBarUiState.onToggleFavouritesOnly()
             },
             isTouch = isTouch,
-            modifier = Modifier.padding(top = if (!isTouch) 2.dp else 0.dp),
         )
 
         ResponsiveToolbar(
