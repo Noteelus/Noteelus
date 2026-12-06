@@ -2,6 +2,14 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.110] - 2026-12-06
+
+Hardened desktop exit sync protection (`Cmd+Q` / window close) for Google Drive pulls, shared links, and LAN spaces, plus more compact Drive storage setting text.
+
+### New & Improved
+- **Comprehensive desktop exit sync guard (`Cmd+Q` / window close)**: Closing Noteelus now also waits for in-flight Google Drive note pulls (even without local edits), in-flight shared-link syncs, unpublished read-write shared contributions, pending LAN remote persists and throttled edits/structure deltas, and active incoming/outgoing LAN attachment transfers—showing dedicated shared-link and local-network progress labels while keeping instant exit when idle and **Cancel** / **Quit without waiting**.
+- **Compact default Drive storage setting**: Refined the default large-file Drive storage preference in Settings with concise per-mode hints.
+
 ## [1.0.109] - 2026-12-06
 
 Per-note, folder, container, and space link browser selection, clearer default Drive storage settings, and a concurrent sealed-file write race fix.
