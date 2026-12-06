@@ -1,0 +1,327 @@
+package com.melanoxy.noteelus.ui.screens.editor
+
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.vault.uuidsIn
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
+import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
+import noteelus.composeapp.generated.resources.dialog_box_hint_legend
+import noteelus.composeapp.generated.resources.media_editor_add
+import noteelus.composeapp.generated.resources.media_editor_back
+import noteelus.composeapp.generated.resources.media_editor_image_title
+import noteelus.composeapp.generated.resources.media_editor_reset
+import noteelus.composeapp.generated.resources.media_editor_rotate_right
+import noteelus.composeapp.generated.resources.media_editor_video_cut_segment
+import noteelus.composeapp.generated.resources.media_editor_video_split
+import noteelus.composeapp.generated.resources.media_editor_video_title
+import noteelus.composeapp.generated.resources.toolbar_media
+import noteelus.composeapp.generated.resources.toolbar_undo
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
+import java.io.File
+import java.util.Locale
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+class MediaEditorDialogTest {
+
+    private val tempDir = createTempDirectory("media-editor-ui-test").toFile()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val fakeEngine = object : MediaEditorEngine by DesktopMediaEditorEngine() {
+        override val supportsVideoExport: Boolean = true
+        var lastExportRanges: List<LongRange>? = null
+        override suspend fun exportVideoSegments(
+            sourcePath: String,
+            keptRanges: List<LongRange>,
+            outputPath: String,
+            onProgress: (Float) -> Unit,
+        ): Result<Unit> {
+            lastExportRanges = keptRanges
+            File(outputPath).apply {
+                parentFile?.mkdirs()
+                writeBytes("FAKE-EDITED-MP4".encodeToByteArray())
+            }
+            return Result.success(Unit)
+        }
+    }
+    private val app = EditorTestApp(withVault = true, mediaEditorEngine = fakeEngine)
+    private val locale = Locale.getDefault()
+
+    @BeforeTest
+    fun french() {
+        Locale.setDefault(Locale.FRANCE)
+        app.fileStorageManager.folder = File(tempDir, "storage").apply { mkdirs() }.absolutePath
+    }
+
+    @AfterTest
+    fun close() {
+        Locale.setDefault(locale)
+        scope.cancel()
+        app.close()
+        tempDir.deleteRecursively()
+    }
+
+    private fun scene() = TestScene { App(AppConfiguration(960.dp, 720.dp)) }
+
+    private fun hasText(label: String): (SemanticsNode) -> Boolean =
+        { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true }
+
+    private fun described(label: String): (SemanticsNode) -> Boolean =
+        { it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { text -> text == label } == true }
+
+    private fun TestScene.editableTexts(): List<String> {
+        val found = mutableListOf<String>()
+        allBoundsOf { node ->
+            node.config.getOrNull(SemanticsProperties.EditableText)?.let { found += it.text }
+            false
+        }
+        return found
+    }
+
+    private suspend fun TestScene.typeInto(label: String, text: String) {
+        clickOn {
+            it.config.getOrNull(SemanticsProperties.EditableText) != null &&
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+        }
+        typeText(text)
+        app.settle()
+    }
+
+    private suspend fun TestScene.typeIntoOutlineField(label: String, text: String) {
+        clickOn {
+            it.config.getOrNull(SemanticsProperties.EditableText) != null &&
+                it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == label } == true
+        }
+        typeText(text)
+        app.settle()
+    }
+
+    private fun createSamplePng(name: String = "photo.png", w: Int = 80, h: Int = 40): File {
+        val surface = Surface.makeRasterN32Premul(w, h)
+        val c = surface.canvas
+        c.drawRect(Rect.makeXYWH(0f, 0f, w.toFloat(), h.toFloat()), Paint().apply { color = 0xFF3366CC.toInt() })
+        c.drawRect(Rect.makeXYWH(0f, 0f, w / 2f, h / 2f), Paint().apply { color = 0xFFE65100.toInt() })
+        val bytes = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
+        return File(tempDir, name).apply { writeBytes(bytes) }
+    }
+
+    private suspend fun TestScene.openJoinDialog() {
+        app.waitUntil("App listens", 10_000) { app.noteeManager.isListenedTo }
+        app.ui { app.editorViewModel.editorUiState.toolbarItemList.value.single { it.labelResourceId == Res.string.toolbar_media }.action!!() }
+        app.waitUntil("Join dialog shown") { boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))) != null }
+        app.settle()
+    }
+
+    @Test
+    fun joinDialogShowsEditFileButtonAndCancellingPickerKeepsDialogOpen() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "Une note" to "Texte")
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_add_new_files))))
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))))
+
+            // Clicking Edit a file keeps Join dialog open and waits for picker
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            app.settle()
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))))
+
+            // Cancelling the OS file picker leaves Join dialog open
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(null) }
+            app.settle()
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))))
+        }
+    }
+
+    @Test
+    fun editImageRotateAndImportIntoPlainNoteAndUndo() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "Voyage" to "Bonjour")
+        val pngFile = createSamplePng("plage.png", 80, 40)
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Bonjour")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
+            app.waitUntil("Image editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_image_title))) != null
+            }
+            app.settle()
+
+            // Verify subtitle shows original dimensions 80 x 40
+            assertNotNull(screen.boundsOf(hasText("plage.png · 80 × 40")))
+
+            // Rotate 90 degrees clockwise -> dimensions become 40 x 80 and Reset appears
+            screen.clickOn(described(getString(Res.string.media_editor_rotate_right)))
+            app.settle()
+            assertNotNull(screen.boundsOf(hasText("plage.png · 80 × 40 → 40 × 80")))
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.media_editor_reset))))
+
+            // Type legend and click Add
+            screen.typeInto(getString(Res.string.dialog_box_hint_legend), "Vue tournée")
+            screen.clickOn(hasText(getString(Res.string.media_editor_add)))
+            app.waitUntil("Edited image inserted") {
+                app.editorText.contains("![plage](")
+            }
+            assertEquals("Vue tournée", app.joinedFiles().single().fileDescription)
+
+            val storedName = app.fileStorageManager.files.keys.single { it.endsWith(".png") }
+            val storedBytes = app.fileStorageManager.files.getValue(storedName)
+            val storedSize = DesktopMediaEditorEngine().probeImageSize(storedBytes)
+            assertEquals(40 to 80, storedSize)
+
+            // Single undo step reverts insertion
+            app.ui { app.editorViewModel.editorUiState.toolbarItemList.value.single { it.labelResourceId == Res.string.toolbar_undo }.action!!() }
+            app.waitForEditorText("Bonjour")
+        }
+    }
+
+    @Test
+    fun editedImageInsideEncryptedContainerIsSealedNeverPlain() = runBlocking<Unit> {
+        val vault = checkNotNull(app.vault)
+        val coffre = app.noteRepository.createContainer("Coffre")
+        vault.encrypt(coffre, "secret".toCharArray())
+        val uuid = checkNotNull(app.database.sealedDao().container(coffre)).uuid
+        val noteId = app.noteRepository.createNote(NotePlace.Container(coffre), "Confidentiel", "Texte", Uuid.random().toString())
+        val pngFile = createSamplePng("secret.png", 60, 30)
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(noteId)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
+            app.waitUntil("Image editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_image_title))) != null
+            }
+            app.settle()
+
+            screen.clickOn(described(getString(Res.string.media_editor_rotate_right)))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_add)))
+            app.waitUntil("Sealed image inserted") {
+                app.editorText.contains(".png)")
+            }
+
+            // No plain file on disk and no DocumentFileEntity row in DB
+            assertTrue(app.fileStorageManager.files.isEmpty(), "No plain file may exist for encrypted container")
+            assertTrue(app.joinedFiles().isEmpty(), "No DocumentFile row may exist in clear")
+            assertEquals(1, vault.sealedFilesHere(uuid).size)
+        }
+    }
+
+    @Test
+    fun backButtonRestoresJoinDialogWithLegendAndLockClosesEditor() = runBlocking<Unit> {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        val (_, notes) = app.folder("Notes", "Note" to "Texte")
+        val pngFile = createSamplePng("test.png", 50, 50)
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.typeIntoOutlineField(getString(Res.string.dialog_box_hint_legend), "Ma légende")
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
+            app.waitUntil("Image editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_image_title))) != null
+            }
+            app.settle()
+
+            // Back returns to Join dialog with legend preserved
+            screen.clickOn(described(getString(Res.string.media_editor_back)))
+            app.waitUntil("Back to Join dialog") {
+                screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))) != null
+            }
+            assertTrue("Ma légende" in screen.editableTexts(), "legend preserved: ${screen.editableTexts()}")
+
+            // Re-open editor and trigger AppLock -> editor closes cleanly without writing
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
+            app.waitUntil("Image editor shown again") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_image_title))) != null
+            }
+            assertTrue(lock.setPassword("1234", lockNow = true))
+            app.waitUntil("Editor closed on lock") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_image_title))) == null
+            }
+            assertEquals("Texte", app.editorText)
+        }
+    }
+
+    @Test
+    fun editVideoSplitCutAndExportWritesEditedVideoToNote() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "VideoNote" to "Début")
+        val videoFile = File(tempDir, "clip.mp4").apply { writeBytes("RAW-MP4".encodeToByteArray()) }
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Début")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(videoFile)) }
+            app.waitUntil("Video editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) != null
+            }
+            app.settle()
+
+            // Seek forward 2 seconds, split, cut second segment, export
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_cut_segment)))
+            app.settle()
+
+            screen.clickOn(hasText(getString(Res.string.media_editor_add)))
+            app.waitUntil("Edited video written to note") {
+                app.editorText.contains(".mp4)")
+            }
+
+            assertEquals(listOf(0L..2_000L), fakeEngine.lastExportRanges)
+            val storedName = app.fileStorageManager.files.keys.single { it.endsWith(".mp4") }
+            assertEquals("FAKE-EDITED-MP4", app.fileStorageManager.files.getValue(storedName).decodeToString())
+            val uuid = mutableSetOf<String>()
+            uuidsIn(app.editorText, uuid)
+            assertFalse(uuid.isEmpty())
+        }
+    }
+}

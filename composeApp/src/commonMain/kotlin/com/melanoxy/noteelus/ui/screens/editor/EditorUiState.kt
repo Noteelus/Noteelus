@@ -27,6 +27,7 @@ data class EditorUiState(
     val editorHintStateFlow: StateFlow<EditorHintUiState?>, // what the editor says about the lines of its cursor
     val toolbarItemList: StateFlow<List<ToolbarItem>>,
     val onSelectedNewFilesToJoin: (PlatformFiles?) -> Unit,
+    val onSelectedMediaToEdit: (PlatformFile?) -> Unit = {},
     // The names a note defines, read off the main thread, for the choices of a formula
     val suggestionNamesOf: suspend (String) -> List<NoteeDefinedName> = { emptyList() },
     // A choice taken: the change it makes to the note of that buffer, one step to Annuler

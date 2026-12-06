@@ -47,7 +47,10 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformInputStream
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GallerySide
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.notee.format.embed
 import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryFilter
@@ -171,6 +174,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
+import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
 import noteelus.composeapp.generated.resources.dialog_box_text_file_drop
@@ -192,6 +196,7 @@ import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.snackbar_drop_failed
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
 import noteelus.composeapp.generated.resources.snackbar_join_file_failed
+import noteelus.composeapp.generated.resources.snackbar_media_editor_unsupported
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_toolbar_newer_version
 import noteelus.composeapp.generated.resources.toolbar_blockquote
@@ -698,6 +703,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorHintStateFlow = editorHintStateFlow,
         toolbarItemList = toolbarItemListStateFlow,
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote,
+        onSelectedMediaToEdit = ::onSelectedMediaToEdit,
         suggestionNamesOf = ::suggestionNamesOf,
         onSuggestionTaken = ::onSuggestionTaken,
         noteLinkChoices = noteLinkChoicesFlow(),
@@ -726,6 +732,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private var pendingImportSeq = 0L
     private fun nextPendingImportId(): Long = ++pendingImportSeq
+    private var mediaEditReturnStep: NoteeDialogBoxStateItem? = null
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
 
@@ -1792,8 +1799,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                 confirmTextResourceId = Res.string.dialog_box_confirm_add_new_files,
                 additionalButtonTextResourceId = Res.string.dialog_box_confirm_add_old_files,
+                secondaryAdditionalButtonTextResourceId = Res.string.dialog_box_confirm_edit_file,
+                keepsDialogOpenOnSecondaryAdditional = true,
                 onConfirmation = {
                         emitEditorEvent(EditorEvent.OpenPickerFiles)
+                },
+                onSecondaryAdditionalButtonClicked = {
+                        requestMediaToEdit(firstStep)
                 },
                 // What « Ajouter de nouveaux fichiers » gives back, given by the drop instead: the
                 // description typed, the place the dialog was opened for, the same refusals. A
@@ -1850,6 +1862,111 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     steps.show(null)
                     addNewFilesToJoinInCurrentNote(files)
                 } else null,
+            )
+        })
+    }
+
+    private fun requestMediaToEdit(firstStep: NoteeDialogBoxStateItem) {
+        if (isLocked()) return
+        val open = editorStateFlow.value
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        mediaEditReturnStep = firstStep
+        emitEditorEvent(EditorEvent.OpenPickerMediaToEdit)
+    }
+
+    private fun onSelectedMediaToEdit(file: PlatformFile?) {
+        if (isLocked() || file == null) return
+        val kind = FileType.fromExtension(file.extension)
+        if (kind != FileType.PICTURE && kind != FileType.VIDEO) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_editor_unsupported))
+            return
+        }
+        val returnStep = mediaEditReturnStep
+        mediaEditReturnStep = null
+        noteeManager.triggerNoteeDialogBox(mediaEditorStep(returnStep, file))
+    }
+
+    internal fun openMediaEditorForFile(file: PlatformFile, returnStep: NoteeDialogBoxStateItem? = null) {
+        if (isLocked()) return
+        val kind = FileType.fromExtension(file.extension)
+        if (kind != FileType.PICTURE && kind != FileType.VIDEO) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_editor_unsupported))
+            return
+        }
+        noteeManager.triggerNoteeDialogBox(mediaEditorStep(returnStep, file))
+    }
+
+    private fun mediaEditorStep(
+        returnStep: NoteeDialogBoxStateItem?,
+        file: PlatformFile,
+    ): NoteeDialogBoxStateItem {
+        val open = editorStateFlow.value
+        val bufferId = open.bufferId
+        val noteId = open.noteId
+        val place = open.place
+        val engine = getKoin().getOrNull<MediaEditorEngine>() ?: return returnStep ?: NoteeDialogBoxStateItem()
+        val videoPlayer = getKoin().getOrNull<VideoPlayer>()
+        val vaultState = getKoin().getOrNull<ContainerVault>()?.state
+
+        return NoteeDialogBoxStateItem(wholeContent = { steps ->
+            MediaEditorDialog(
+                file = file,
+                engine = engine,
+                videoPlayer = videoPlayer,
+                storage = fileStorageManager,
+                legend = filesLegendMutableStateFlow,
+                vaultState = vaultState,
+                onBack = {
+                    if (returnStep != null) steps.show(returnStep) else steps.show(null)
+                },
+                onClose = { steps.show(null) },
+                onConfirmImage = { edited ->
+                    if (!isLocked()) {
+                        val currentText = editorStateFlow.value.textFieldValue.text
+                        val legendText = filesLegendMutableStateFlow.value
+                        val batch = noteFiles()?.batch(noteId, place, currentText, legendText)
+                        val stored = storeAttachment(
+                            batch = batch,
+                            noteId = noteId,
+                            place = place,
+                            name = edited.fileName,
+                            extension = edited.extension,
+                            bytes = edited.bytes,
+                        )
+                        writeJoinedFiles(bufferId, listOf(stored))
+                        filesLegendMutableStateFlow.value = ""
+                    }
+                    steps.show(null)
+                },
+                onConfirmVideo = { exportedTempPath, originalFile, editedName ->
+                    if (exportedTempPath == null) {
+                        steps.show(null)
+                        addNewFilesToJoinInCurrentNote(listOf(originalFile))
+                    } else {
+                        try {
+                            if (!isLocked()) {
+                                val currentText = editorStateFlow.value.textFieldValue.text
+                                val legendText = filesLegendMutableStateFlow.value
+                                val batch = noteFiles()?.batch(noteId, place, currentText, legendText)
+                                val ext = editedName.substringAfterLast('.', "mp4").lowercase()
+                                val stored = if (batch != null) {
+                                    batch.storeLocalFile(editedName, ext, exportedTempPath)
+                                } else {
+                                    val bytes = fileStorageManager.readFile(exportedTempPath) ?: ByteArray(0)
+                                    storeAttachment(null, noteId, place, editedName, ext, bytes)
+                                }
+                                writeJoinedFiles(bufferId, listOf(stored))
+                                filesLegendMutableStateFlow.value = ""
+                            }
+                        } finally {
+                            runCatching { fileStorageManager.deleteFile(exportedTempPath) }
+                        }
+                        steps.show(null)
+                    }
+                },
             )
         })
     }

@@ -100,6 +100,8 @@ class AttachDropPicturesTest {
                             onConfirmation = {},
                             additionalButtonTextResourceId = item.additionalButtonTextResourceId,
                             onAdditionalButtonClicked = {},
+                            secondaryAdditionalButtonTextResourceId = item.secondaryAdditionalButtonTextResourceId,
+                            onSecondaryAdditionalButtonClicked = {},
                             additionalContent = item.additionalContent,
                             onFilesDropped = item.onFilesDropped,
                             dropTextResourceId = item.dropTextResourceId,

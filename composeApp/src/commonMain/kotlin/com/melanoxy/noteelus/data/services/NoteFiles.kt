@@ -22,6 +22,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.buffer
 
 // The files of the notes (docs/design/note-files.md): a file is kept once, and as long as a note
 // names it. A file added with the very bytes of one the app holds already, on the same side of the
@@ -87,11 +90,37 @@ class NoteFiles(
             extension: String,
             size: Long?,
             openStream: () -> PlatformInputStream,
+        ): StoredAttachment = storeStreamFromSource(
+            name = name,
+            extension = extension,
+            size = size,
+            openSource = { platformInputByteSource(openStream()) },
+        )
+
+        suspend fun storeLocalFile(
+            name: String,
+            extension: String,
+            localPath: String,
+        ): StoredAttachment {
+            val size = FileSystem.SYSTEM.metadataOrNull(localPath.toPath())?.size
+            return storeStreamFromSource(
+                name = name,
+                extension = extension,
+                size = size,
+                openSource = { okioFileByteSource(localPath) },
+            )
+        }
+
+        private suspend fun storeStreamFromSource(
+            name: String,
+            extension: String,
+            size: Long?,
+            openSource: () -> ByteSource,
         ): StoredAttachment {
             vault?.sealNewFileFromStream(
                 noteId = noteId,
                 originalName = name,
-                openSource = { platformInputByteSource(openStream()) },
+                openSource = openSource,
                 draftPlace = draftPlace,
             )?.let { return StoredAttachment(it.storedName, name) }
 
@@ -99,11 +128,11 @@ class NoteFiles(
             val filePath = coroutineScope {
                 val channel = ByteChannel(autoFlush = false)
                 val producer = launch(Dispatchers.Default) {
-                    val input = openStream()
+                    val source = openSource()
                     try {
                         val buf = ByteArray(64 * 1024)
                         while (true) {
-                            val n = input.readInto(buf, buf.size)
+                            val n = source.read(buf, 0, buf.size)
                             if (n <= 0) break
                             channel.writeFully(buf, 0, n)
                         }
@@ -112,7 +141,7 @@ class NoteFiles(
                         channel.close(t)
                         throw t
                     } finally {
-                        runCatching { input.close() }
+                        runCatching { (source as? AutoCloseable)?.close() }
                     }
                 }
                 try {
@@ -138,6 +167,20 @@ class NoteFiles(
                 )
             )
             return StoredAttachment(storedName = storedName, originalName = name)
+        }
+    }
+
+    private fun okioFileByteSource(localPath: String): ByteSource {
+        val buffered = FileSystem.SYSTEM.source(localPath.toPath()).buffer()
+        return object : ByteSource, AutoCloseable {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (length <= 0) return 0
+                return buffered.read(buffer, offset, length)
+            }
+
+            override fun close() {
+                buffered.close()
+            }
         }
     }
 

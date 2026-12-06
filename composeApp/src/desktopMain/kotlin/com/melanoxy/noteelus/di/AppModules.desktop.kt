@@ -29,6 +29,8 @@ import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine
 import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
 import com.melanoxy.noteelus.data.services.MacAvVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
@@ -98,6 +100,7 @@ actual fun platformModule() = module {
         }
         SealedVideoPlayer(inner) { koinScope.getOrNullIfOpen<ContainerVault>() }
     }
+    single<MediaEditorEngine> { DesktopMediaEditorEngine() }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
     // In the database's folder, out of the attachments' one, which the self-test and a test that
     // moves the data folder move too

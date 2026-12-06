@@ -378,6 +378,18 @@ fun App(
                                 noteeDialogBoxState.value = null
                             }
                         },
+                        secondaryAdditionalButtonTextResourceId = it.secondaryAdditionalButtonTextResourceId,
+                        onSecondaryAdditionalButtonClicked = {
+                            val step = it.secondaryAdditionalStep
+                            if (step != null) noteeDialogBoxState.value = step() else {
+                                coroutineScope.launch {
+                                    it.onSecondaryAdditionalButtonClicked()
+                                }
+                                if (!it.keepsDialogOpenOnSecondaryAdditional) {
+                                    noteeDialogBoxState.value = null
+                                }
+                            }
+                        },
                         additionalContent = it.additionalContent,
                         // Files dropped on the window: the dialog closes as after a button
                         onFilesDropped = it.onFilesDropped,

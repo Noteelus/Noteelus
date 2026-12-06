@@ -108,6 +108,8 @@ fun NoteeDialogBox(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
+    secondaryAdditionalButtonTextResourceId: StringResource? = null,
+    onSecondaryAdditionalButtonClicked: () -> Unit = {},
     // Off while what the dialog asks for is not filled in yet, as two passwords that differ
     isConfirmEnabled: Boolean = true,
     additionalContent: (@Composable () -> Unit)?,
@@ -172,6 +174,7 @@ fun NoteeDialogBox(
     val hasFooter = confirmTextResourceId != null ||
         dismissTextResourceId != null ||
         additionalButtonTextResourceId != null ||
+        secondaryAdditionalButtonTextResourceId != null ||
         footerLeadingContent != null
 
     Dialog(
@@ -336,6 +339,8 @@ fun NoteeDialogBox(
                                     onConfirmation = onConfirmation,
                                     additionalButtonTextResourceId = additionalButtonTextResourceId,
                                     onAdditionalButtonClicked = onAdditionalButtonClicked,
+                                    secondaryAdditionalButtonTextResourceId = secondaryAdditionalButtonTextResourceId,
+                                    onSecondaryAdditionalButtonClicked = onSecondaryAdditionalButtonClicked,
                                     footerLeadingContent = footerLeadingContent,
                                     stackFooterLeading = stackFooterLeading,
                                 )
@@ -388,6 +393,8 @@ private fun DialogFooterActions(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
+    secondaryAdditionalButtonTextResourceId: StringResource? = null,
+    onSecondaryAdditionalButtonClicked: () -> Unit = {},
     footerLeadingContent: (@Composable () -> Unit)?,
     stackFooterLeading: Boolean,
 ) {
@@ -415,7 +422,7 @@ private fun DialogFooterActions(
     }
 
     when {
-        additionalButtonTextResourceId != null -> {
+        additionalButtonTextResourceId != null || secondaryAdditionalButtonTextResourceId != null -> {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -423,27 +430,16 @@ private fun DialogFooterActions(
                 if (footerLeadingContent != null) {
                     Box(Modifier.fillMaxWidth()) { footerLeadingContent() }
                 }
-                OutlinedButton(
-                    onClick = onAdditionalButtonClicked,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = ButtonDefaults.MinHeight)
-                        .pointerHoverIcon(PointerIcon.Hand),
-                    shape = RoundedCornerShape(ButtonCornerRadius),
-                    border = BorderStroke(1.dp, Notee.colors.border),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Notee.colors.dialogBg,
-                        contentColor = Notee.colors.text,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                ) {
-                    Text(
-                        text = stringResource(additionalButtonTextResourceId),
-                        style = NoteeStyle().copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Notee.colors.text,
-                        ),
+                if (additionalButtonTextResourceId != null) {
+                    SecondaryDialogOutlineButton(
+                        label = stringResource(additionalButtonTextResourceId),
+                        onClick = onAdditionalButtonClicked,
+                    )
+                }
+                if (secondaryAdditionalButtonTextResourceId != null) {
+                    SecondaryDialogOutlineButton(
+                        label = stringResource(secondaryAdditionalButtonTextResourceId),
+                        onClick = onSecondaryAdditionalButtonClicked,
                     )
                 }
                 Row(
@@ -491,6 +487,36 @@ private fun DialogFooterActions(
                 actionButtons()
             }
         }
+    }
+}
+
+@Composable
+private fun SecondaryDialogOutlineButton(
+    label: String,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = ButtonDefaults.MinHeight)
+            .pointerHoverIcon(PointerIcon.Hand),
+        shape = RoundedCornerShape(ButtonCornerRadius),
+        border = BorderStroke(1.dp, Notee.colors.border),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Notee.colors.dialogBg,
+            contentColor = Notee.colors.text,
+        ),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+    ) {
+        Text(
+            text = label,
+            style = NoteeStyle().copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.text,
+            ),
+        )
     }
 }
 

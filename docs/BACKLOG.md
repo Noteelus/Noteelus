@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 1 December 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 6 December 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Commit and push when finished (owner rule, 18 November):** every completed task or batch must be committed on `main` and pushed to `origin/main` as soon as its checks pass — never leave finished changes uncommitted in the working tree.
@@ -11,6 +11,11 @@ Last updated: 1 December 2026. This file is the one place that says where the ap
 
 ## Done
 
+- **« Éditer un fichier » in « Joindre des fichiers » (pre-import Media Editor), 6 December:**
+  - **Join dialog mode:** « Éditer un fichier » opens a dedicated single-media picker (`ImageAndVideo`) and launches the Media Editor before storing the file into the open note, preserving the typed legend, undo step, and encrypted-container sealing border (zero orphan files, zero DB schema change).
+  - **Image editor (`ImageEditorContent`):** interactive crop with free and preset aspect ratios (`Libre`, `Original`, `1:1`, `16:9`, `4:3`, `3:2`), 90° clockwise/counter-clockwise rotation, horizontal/vertical mirror flip, EXIF orientation normalization, live dimension readout, identity passthrough when untouched, and reset.
+  - **Video editor (`VideoEditorContent`):** filmstrip multi-segment timeline with live playback preview that skips cut-out passages, start/end trim handles, split at playhead, cut/keep toggle per passage, merge boundary, and native multi-segment export (`AVMutableComposition`/`AVAssetExportSession` on macOS & iOS, `MediaExtractor`/`MediaMuxer` on Android, `ffmpeg` fallback on non-Mac desktop).
+  - **Verification & visual previews:** `MediaEditorModelsTest`, `DesktopMediaEditorEngineTest` (including macOS multi-segment & portrait export), `MediaEditorDialogTest`, `MediaEditorPicturesTest`, `StringResourcesTest`, `ContentDescriptionsTest`, and `:androidApp:assembleDebug` passed; `IosMediaEditorEngine.kt` compiles cleanly on `compileKotlinIosSimulatorArm64`. Light/Dark desktop and 360dp phone previews in `docs/design/media-editor/*.png` (release deferred until user validation of previews).
 - **Dedicated Keychain (« Conteneur Trousseau ») Password Manager (Option 1), merged on 1 December:**
   - **Schema v14 & always-encrypted SQLite invariants (`isKeychain = true`):** explicit forward `MIGRATION_13_14` preserving all user data; `sealedKeychainInsert`/`sealedKeychainUpdate` SQLite triggers aborting any unencrypted keychain container; `ContainerVault` atomic prepare/commit/discard creation (password, OS biometric/system unlock, or both) and structural refusal of `removeEncryption*`, plain sync, plain export, and copy/move across the Keychain boundary (`PasteOutcome.KeychainBoundary`); synced end-to-end encrypted over Google Drive (`appProperties["noteelusKeychain"] = "1"`).
   - **Domain engine & entry types (`data/keychain/`):** Logins (URLs, Android app packages, live RFC 6238/4226 2FA TOTP countdown, password history up to 20 versions), Payment Cards (virtual card badge, masked pan, expiry, CVV, PIN), Secure Notes/API keys, custom fields, CSPRNG password & FR/EN passphrase generator, strength & reuse/2FA security audit, domain/package URL matcher, and Bitwarden/Chrome/Edge/Firefox/KeePassXC/1Password CSV import/export.
