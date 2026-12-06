@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.125] - 2026-12-06
+
+Pre-import **Edit a file** (« Éditer un fichier ») Media Editor inside **Join File(s)** for tailoring images and videos before importing them into a note.
+
+### New & Improved
+- **Edit a file (« Éditer un fichier ») in Join File(s)**: Added a dedicated pre-import Media Editor accessible directly from the Join File(s) dialog while keeping your typed legend, undo history, and encrypted-container sealing boundary intact.
+- **Image editor**: Interactive crop frame with free and aspect-ratio presets (`Free`, `Original`, `1:1`, `16:9`, `4:3`, `3:2`), ±90° rotation, horizontal/vertical mirror flip, EXIF orientation normalization, live output dimension readout, reset, and lossless identity passthrough when unmodified.
+- **Video editor**: Filmstrip multi-segment timeline with live playback preview that skips cut-out passages, start/end trim handles, split at playhead, cut/keep toggles per passage, segment merge, and native multi-segment export (macOS & iOS `AVFoundation`, Android `MediaExtractor`/`MediaMuxer`, desktop `ffmpeg` fallback).
+
 ## [1.0.124] - 2026-12-06
 
 Rounded and padded desktop Explorer inset container for cleaner visual breathing room.
