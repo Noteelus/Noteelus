@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.123",
+  "version": "1.0.124",
   "publishedAt": "2026-12-06",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.123",
-  "summary": "Studio A\u00e9r\u00e9 desktop UI modernization, external Google Drive overwrite guard with local note version history, and Room v16 Google Drive API delta cache.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.124",
+  "summary": "Rounded and padded desktop Explorer inset container for cleaner visual breathing room.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.123-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.123/Noteelus-1.0.123-mac-apple-silicon.pkg",
-      "size": 125745359,
-      "sha256": "c36179610b9226b7775749fb056de5b385f5b01c02bdff6da01087a1773cd07f"
+      "name": "Noteelus-1.0.124-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.124/Noteelus-1.0.124-mac-apple-silicon.pkg",
+      "size": 125745886,
+      "sha256": "b4f8c3836674f81cf3440e75dc046d4f2231b611063b104bbb9d24882d7819de"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.123-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.123/Noteelus-1.0.123-mac-intel.pkg",
-      "size": 137559103,
-      "sha256": "b70a091e0e910f5db011d52726ca607b04b14671deb1c6c5234ffcdec1670b64"
+      "name": "Noteelus-1.0.124-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.124/Noteelus-1.0.124-mac-intel.pkg",
+      "size": 137564757,
+      "sha256": "72195e035ca4c49c618dcdcc987912f06987a5de36fd189f19cca457bab2d974"
     },
     "windows": {
-      "name": "Noteelus-1.0.123-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.123/Noteelus-1.0.123-windows.exe",
-      "size": 92925939,
-      "sha256": "e27aefd462a983719e28a177fa808cb4bd221e3c939c76b0a4010f09f142c53f"
+      "name": "Noteelus-1.0.124-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.124/Noteelus-1.0.124-windows.exe",
+      "size": 92930715,
+      "sha256": "f09bdbd2caec681213e0ae29da65f750054ea66938e38070357b3df73d52266a"
     },
     "android": {
-      "name": "Noteelus-1.0.123-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.123/Noteelus-1.0.123-android.apk",
+      "name": "Noteelus-1.0.124-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.124/Noteelus-1.0.124-android.apk",
       "size": 15170464,
-      "sha256": "a350d477a3a705cd035bd951b1a072e996eb51c10fa271c3f558ae146a0943f2"
+      "sha256": "a4a8e32f11fbe0da074aba71f0866d23462e83679dd96ba39df1007fe89059b0"
     }
   }
 }

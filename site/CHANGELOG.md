@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.124] - 2026-12-06
+
+Rounded and padded desktop Explorer inset container for cleaner visual breathing room.
+
+### New & Improved
+- **Rounded Explorer inset container**: Added `12.dp` rounded corners and symmetric `8.dp` inner padding around the desktop Explorer panel content so the search bar, toolbar, Space card, and Shared section breathe cleanly inside the sidebar.
+
 ## [1.0.123] - 2026-12-06
 
 Studio Aéré desktop UI modernization, external Google Drive overwrite guard with local note version history, and Room v16 Google Drive API delta cache.
