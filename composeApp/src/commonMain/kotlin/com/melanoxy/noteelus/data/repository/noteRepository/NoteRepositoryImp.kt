@@ -804,6 +804,32 @@ class NoteRepositoryImp(
         }
     }
 
+    override suspend fun restoreNoteSnapshot(
+        noteId: Long,
+        title: String,
+        content: String,
+        beforeApply: suspend (NoteEntity) -> Unit,
+    ): Boolean {
+        if (vault != null && vault.containerOfNote(noteId) != null) return false
+        return noteEditorSession.holdForDrive {
+            val current = noteDao.getNoteById(noteId).first() ?: return@holdForDrive false
+            if (current.deletedAt != null || current.sealedHead != null) return@holdForDrive false
+            if (current.title == title && current.content == content) return@holdForDrive true
+            beforeApply(current)
+            if (noteEditorSession.openNoteId == noteId && content != current.content) {
+                if (!noteEditorSession.replaceOpenText(noteId, current.content, content)) return@holdForDrive false
+            }
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            if (content != current.content) {
+                noteDao.updateContentNote(noteId, content, nowMs)
+            }
+            if (title != current.title) {
+                noteDao.rename(noteId, title, nowMs)
+            }
+            true
+        }
+    }
+
     override suspend fun deleteNote(noteId: Long) {
         noteEditorSession.deleteNote(noteId)
     }

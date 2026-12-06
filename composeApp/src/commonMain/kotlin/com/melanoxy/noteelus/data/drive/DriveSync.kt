@@ -48,12 +48,16 @@ data class DriveConflict(
     // Merge by hand was chosen: the note holds both texts between marker lines, and syncs again
     // once no marker line is left
     val mergingByHand: Boolean,
+    // True when the conflict was raised by an external Drive modification (e.g. an AI agent or
+    // third-party editor) rather than another Noteelus device.
+    val isExternalEdit: Boolean = false,
 )
 
-// The owner's three answers to a conflict
+// The owner's answers to a conflict
 enum class ConflictChoice {
     MostRecent, // the side changed last, whole
     ThisDevice, // this device's note, whole, goes to Drive
+    Drive, // Drive's note, whole, replaces this device's
     MergeByHand, // one text, the parts that differ between marker lines, as git writes them
 }
 

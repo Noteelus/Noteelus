@@ -33,6 +33,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudOff
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.History
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -104,6 +105,7 @@ import noteelus.composeapp.generated.resources.explorer_menu_color
 import noteelus.composeapp.generated.resources.explorer_menu_details
 import noteelus.composeapp.generated.resources.explorer_menu_drive_storage
 import noteelus.composeapp.generated.resources.explorer_menu_new_note
+import noteelus.composeapp.generated.resources.explorer_menu_restore_previous_version
 import noteelus.composeapp.generated.resources.note_storage_download_all_local
 import noteelus.composeapp.generated.resources.note_storage_free_local
 import noteelus.composeapp.generated.resources.note_storage_local
@@ -307,6 +309,7 @@ fun explorerMenuEntries(
     installedBrowsers: List<InstalledBrowser> = emptyList(),
     linkBrowserOverrides: Map<String, String> = emptyMap(),
     spaceUuid: String? = null,
+    hasPreviousVersion: Boolean = false,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -408,6 +411,15 @@ fun explorerMenuEntries(
             add(rename)
             add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus, onClick = on(ActionBarAction.DuplicateNote(element.id))))
             add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_details), ActionbarIconPack.InfoCircle, onClick = on(ActionBarAction.OpenNoteDetails(element.id))))
+            if (hasPreviousVersion) {
+                add(
+                    NoteeMenuEntry.Action(
+                        stringResource(Res.string.explorer_menu_restore_previous_version),
+                        ActionbarIconPack.History,
+                        onClick = on(ActionBarAction.RestorePreviousNoteVersion(element.id)),
+                    )
+                )
+            }
             if (linkBrowserEntry != null) add(linkBrowserEntry)
             if (isDriveConnected) {
                 val mode = element.noteEntity.mediaStorageMode
@@ -487,6 +499,7 @@ private fun encryptedContainerMenuEntries(
     installedBrowsers: List<InstalledBrowser> = emptyList(),
     linkBrowserOverrides: Map<String, String> = emptyMap(),
     spaceUuid: String? = null,
+    hasPreviousVersion: Boolean = false,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))

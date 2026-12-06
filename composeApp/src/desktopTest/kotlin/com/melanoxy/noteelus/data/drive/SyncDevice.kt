@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -55,6 +56,7 @@ class SyncDevice(
     )
     val session get() = repository.noteEditorSession
     val dao = database.driveDao()
+    val versionHistory = NoteVersionHistoryStore(storage)
     val pauses = mutableListOf<Long>()
     var onCaptureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null
     val sync = DriveSyncService(
@@ -62,6 +64,7 @@ class SyncDevice(
         storage = storage, filesAfterNotes = filesAfterNotes, lookAgainFirst = lookAgainFirst,
         vault = vault, database = if (encrypts) database else null, settlesAtUnlock = false,
         captureVideoPoster = { filePath, storedName -> onCaptureVideoPoster?.invoke(filePath, storedName) },
+        versionHistory = versionHistory,
     )
 
     // A sync of the notes, then a pass of their files

@@ -54,6 +54,8 @@ import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.data.services.LinkBrowserPreferences
 import com.melanoxy.noteelus.data.services.NoOpBrowserOpener
 import com.melanoxy.noteelus.data.services.NoteSharer
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.isWebUrl
 import com.melanoxy.noteelus.notee.noteeMapEmbedsIn
@@ -63,6 +65,8 @@ import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocalStatus
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsAttachmentItem
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsUiState
+import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsVersionItem
+import noteelus.composeapp.generated.resources.note_version_restored
 import noteelus.composeapp.generated.resources.snackbar_media_download_failed
 import noteelus.composeapp.generated.resources.snackbar_media_downloaded_local
 import noteelus.composeapp.generated.resources.snackbar_media_export_failed
@@ -595,6 +599,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val fileStorageManager: FileStorageManager? = getKoin().getOrNull()
     private val documentFileRepository: DocumentFileRepository? = getKoin().getOrNull()
     private val vault: ContainerVault? = getKoin().getOrNull()
+    private val versionHistory: NoteVersionHistoryStore? = getKoin().getOrNull()
 
     private val lanPeersStateFlow: StateFlow<List<LanPeer>> = lanSpaceService?.discoveredPeersFlow
         ?: MutableStateFlow(emptyList())
@@ -767,7 +772,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 val mediaVersionFlow = combine(
                     driveSync?.localMediaVersion ?: MutableStateFlow(0L),
                     lanSpaceService?.localMediaVersionFlow ?: MutableStateFlow(0L),
-                ) { dv, lv -> dv + lv }
+                    versionHistory?.versionFlow ?: MutableStateFlow(0L),
+                ) { dv, lv, hv -> dv + lv + hv }
                 val combinedTransfersFlow = combine(
                     transfersFlow,
                     lanSpaceService?.attachmentTransfersFlow ?: MutableStateFlow(emptyMap()),
@@ -912,6 +918,25 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             )
         }
 
+        val isReadOnly = noteId in readOnlyIds || inLanSpace
+        val previousVersions = if (sealedContainerUuid == null && !isReadOnly && versionHistory != null) {
+            versionHistory.snapshotsFor(note.uuid).map { snap ->
+                val preview = snap.content.lineSequence()
+                    .map { it.trim() }
+                    .firstOrNull { it.isNotEmpty() }
+                    .orEmpty()
+                NoteDetailsVersionItem(
+                    id = snap.id,
+                    title = snap.title,
+                    savedAt = kotlin.time.Instant.fromEpochMilliseconds(snap.savedAtMillis),
+                    reason = snap.reason,
+                    lineCount = if (snap.content.isEmpty()) 0 else snap.content.count { it == '\n' } + 1,
+                    charCount = snap.content.length,
+                    previewLine = preview,
+                )
+            }
+        } else emptyList()
+
         NoteDetailsUiState(
             noteId = noteId,
             title = note.title,
@@ -927,8 +952,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             totalLocalBytes = totalLocal,
             totalDriveBytes = totalDrive,
             attachments = items,
-            isReadOnly = noteId in readOnlyIds || inLanSpace,
+            isReadOnly = isReadOnly,
             isBusy = isBusy,
+            previousVersions = previousVersions,
         )
     }
 
@@ -962,6 +988,43 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     fun dismissNoteDetails() {
         noteDetailsNoteIdMutableStateFlow.value = null
+    }
+
+    fun restoreNoteVersion(noteId: Long, snapshotId: String? = null) {
+        val store = versionHistory ?: return
+        if (noteId in readOnlyNoteIdsStateFlow.value) return
+        val (_, inLanSpace) = resolveNoteLocation(noteId, spacesTreeStateFlow.value, explorerTreeStateFlow.value)
+        if (inLanSpace) return
+        viewModelScope.launch {
+            if (vault?.containerOfNote(noteId) != null) return@launch
+            noteDetailsBusyMutableStateFlow.value = true
+            try {
+                val note = noteRepository.getNoteById(noteId).first() ?: return@launch
+                if (note.sealedHead != null || note.deletedAt != null) return@launch
+                val snapshots = store.snapshotsFor(note.uuid)
+                val target = if (snapshotId != null) snapshots.firstOrNull { it.id == snapshotId } else snapshots.firstOrNull()
+                if (target == null) return@launch
+                val restored = noteRepository.restoreNoteSnapshot(
+                    noteId = noteId,
+                    title = target.title,
+                    content = target.content,
+                ) { current ->
+                    store.recordSnapshot(
+                        noteUuid = current.uuid,
+                        title = current.title,
+                        content = current.content,
+                        noteUpdatedMillis = current.updatedInstant.toEpochMilliseconds(),
+                        savedAtMillis = Clock.System.now().toEpochMilliseconds(),
+                        reason = NoteSnapshotReason.BEFORE_RESTORE,
+                    )
+                }
+                if (restored) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.note_version_restored))
+                }
+            } finally {
+                noteDetailsBusyMutableStateFlow.value = false
+            }
+        }
     }
 
     fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {
@@ -1561,6 +1624,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
             is ActionBarAction.OpenNoteDetails -> {
                 noteDetailsNoteIdMutableStateFlow.value = actionBarAction.noteId
+            }
+            is ActionBarAction.RestorePreviousNoteVersion -> {
+                restoreNoteVersion(actionBarAction.noteId)
             }
             is ActionBarAction.SetNoteMediaStorage -> {
                 setNoteMediaStorage(actionBarAction.noteId, actionBarAction.mode)

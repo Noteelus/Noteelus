@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.forgetFilesGone
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.ExitPass
@@ -73,6 +74,7 @@ class MultiAccountDriveSync(
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val backgroundSync: DriveBackgroundSync = NoOpDriveBackgroundSync,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
+    private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
 ) : DriveSync {
 
     private val driveDao = database.driveDao()
@@ -143,6 +145,7 @@ class MultiAccountDriveSync(
         onForgetGone = { names -> forgetGoneForAccount("", names) },
         captureVideoPoster = captureVideoPoster,
         isFileActivelyPlaying = isFileActivelyPlaying,
+        versionHistory = versionHistory,
     )
 
     val primaryState: StateFlow<DriveSyncState> = primary.state
@@ -339,6 +342,7 @@ class MultiAccountDriveSync(
                         onForgetGone = { names -> forgetGoneForAccount(key, names) },
                         captureVideoPoster = captureVideoPoster,
                         isFileActivelyPlaying = isFileActivelyPlaying,
+                        versionHistory = versionHistory,
                     )
                     val worker = Worker(sec.email, key, childAuth, workerScope, service)
                     workersMap[key] = worker

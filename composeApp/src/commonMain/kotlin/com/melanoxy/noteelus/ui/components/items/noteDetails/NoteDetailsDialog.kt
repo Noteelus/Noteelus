@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -43,6 +44,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.History
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
 import com.melanoxy.noteelus.ui.screens.composition.FileType
@@ -77,6 +79,13 @@ import noteelus.composeapp.generated.resources.note_details_storage_connect_driv
 import noteelus.composeapp.generated.resources.note_details_storage_section
 import noteelus.composeapp.generated.resources.note_details_title
 import noteelus.composeapp.generated.resources.note_details_updated
+import noteelus.composeapp.generated.resources.note_details_version_reason_conflict_drive
+import noteelus.composeapp.generated.resources.note_details_version_reason_conflict_merge
+import noteelus.composeapp.generated.resources.note_details_version_reason_drive_pull
+import noteelus.composeapp.generated.resources.note_details_version_reason_inbox
+import noteelus.composeapp.generated.resources.note_details_version_reason_restore
+import noteelus.composeapp.generated.resources.note_details_version_restore
+import noteelus.composeapp.generated.resources.note_details_versions_section
 import noteelus.composeapp.generated.resources.note_storage_download_all_local
 import noteelus.composeapp.generated.resources.note_storage_free_local
 import noteelus.composeapp.generated.resources.note_storage_local
@@ -107,6 +116,16 @@ data class NoteDetailsAttachmentItem(
     val canExport: Boolean,
 )
 
+data class NoteDetailsVersionItem(
+    val id: String,
+    val title: String,
+    val savedAt: Instant,
+    val reason: NoteSnapshotReason,
+    val lineCount: Int,
+    val charCount: Int,
+    val previewLine: String,
+)
+
 data class NoteDetailsUiState(
     val noteId: Long,
     val title: String,
@@ -124,6 +143,7 @@ data class NoteDetailsUiState(
     val attachments: List<NoteDetailsAttachmentItem>,
     val isReadOnly: Boolean = false,
     val isBusy: Boolean = false,
+    val previousVersions: List<NoteDetailsVersionItem> = emptyList(),
 )
 
 @Composable
@@ -134,6 +154,7 @@ fun NoteDetailsDialog(
     onDownloadAttachmentLocally: (String) -> Unit,
     onRemoveAttachmentLocally: (String) -> Unit,
     onSaveAttachmentCopy: (NoteDetailsAttachmentItem) -> Unit,
+    onRestoreVersion: (String) -> Unit = {},
 ) {
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.InfoCircle,
@@ -342,6 +363,27 @@ fun NoteDetailsDialog(
                         }
                     }
                 }
+
+                if (state.previousVersions.isNotEmpty() && !state.isReadOnly) {
+                    HorizontalDivider(color = Notee.colors.border.copy(alpha = 0.6f))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(Res.string.note_details_versions_section, state.previousVersions.size),
+                            style = NoteeStyle().copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Notee.colors.text,
+                            ),
+                        )
+                        state.previousVersions.forEach { version ->
+                            VersionHistoryRow(
+                                item = version,
+                                isBusy = state.isBusy,
+                                onRestore = { onRestoreVersion(version.id) },
+                            )
+                        }
+                    }
+                }
             }
         },
     )
@@ -498,5 +540,71 @@ private fun AttachmentDetailRow(
                 tint = Notee.colors.textMuted,
             )
         }
+    }
+}
+
+@Composable
+private fun VersionHistoryRow(
+    item: NoteDetailsVersionItem,
+    isBusy: Boolean,
+    onRestore: () -> Unit,
+) {
+    val reasonLabel = stringResource(
+        when (item.reason) {
+            NoteSnapshotReason.DRIVE_PULL -> Res.string.note_details_version_reason_drive_pull
+            NoteSnapshotReason.INBOX_UPDATE -> Res.string.note_details_version_reason_inbox
+            NoteSnapshotReason.CONFLICT_DRIVE -> Res.string.note_details_version_reason_conflict_drive
+            NoteSnapshotReason.CONFLICT_MERGE -> Res.string.note_details_version_reason_conflict_merge
+            NoteSnapshotReason.BEFORE_RESTORE -> Res.string.note_details_version_reason_restore
+        }
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Notee.colors.insetBg)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = ActionbarIconPack.History,
+            contentDescription = null,
+            tint = Notee.colors.textMuted,
+            modifier = Modifier.size(16.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "${formatDriveDateTime(item.savedAt)} · $reasonLabel",
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val detailText = if (item.previewLine.isNotBlank()) {
+                "${item.lineCount} L · ${item.charCount} c — ${item.previewLine}"
+            } else {
+                "${item.lineCount} L · ${item.charCount} c"
+            }
+            Text(
+                text = detailText,
+                style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = stringResource(Res.string.note_details_version_restore),
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.accent,
+            ),
+            modifier = Modifier
+                .alpha(if (isBusy) 0.5f else 1f)
+                .clip(RoundedCornerShape(6.dp))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(enabled = !isBusy, role = Role.Button, onClick = onRestore)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
     }
 }

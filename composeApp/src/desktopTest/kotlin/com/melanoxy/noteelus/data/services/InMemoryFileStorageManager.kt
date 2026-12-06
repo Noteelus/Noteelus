@@ -156,4 +156,28 @@ class InMemoryFileStorageManager : FileStorageManager {
         val path = "${getStoragePath()}/$PENDING_CRASH_FILE_NAME"
         files[path] = capPendingCrashBytes(entry.encodeToByteArray())
     }
+
+    override suspend fun readNoteSnapshotsJson(key: String): String? {
+        requirePlainFileName(key)
+        val path = "${getNoteSnapshotsPath()}/$key.json"
+        return files[path]?.decodeToString()
+            ?: if (folder != "/memory") java.io.File(path).takeIf { it.exists() }?.readText() else null
+    }
+
+    override suspend fun writeNoteSnapshotsJson(key: String, json: String) {
+        requirePlainFileName(key)
+        val path = "${getNoteSnapshotsPath()}/$key.json"
+        files[path] = json.encodeToByteArray()
+        if (folder != "/memory") {
+            java.io.File(getNoteSnapshotsPath()).mkdirs()
+            java.io.File(path).writeText(json)
+        }
+    }
+
+    override suspend fun deleteNoteSnapshots(key: String) {
+        requirePlainFileName(key)
+        val path = "${getNoteSnapshotsPath()}/$key.json"
+        files.remove(path)
+        if (folder != "/memory") java.io.File(path).delete()
+    }
 }

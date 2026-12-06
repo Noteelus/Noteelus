@@ -57,6 +57,7 @@ sealed class ActionBarAction {
     data class RevealNote(val noteId: Long) : ActionBarAction()
     data class DuplicateNote(val noteId: Long) : ActionBarAction()
     data class OpenNoteDetails(val noteId: Long) : ActionBarAction()
+    data class RestorePreviousNoteVersion(val noteId: Long) : ActionBarAction()
     data class SetNoteMediaStorage(val noteId: Long, val mode: NoteMediaStorage) : ActionBarAction()
     data class SetLinkBrowser(val scope: LinkBrowserScope, val uuid: String, val choice: LinkBrowserChoice) : ActionBarAction()
     data class SetContainerColor(val containerId: Long, val color: ContainerColor) : ActionBarAction()

@@ -200,6 +200,47 @@ interface FileStorageManager {
             }
         }
     }
+
+    // Device-local note version snapshots & external-conflict metadata, stored outside the root
+    // storage folder so storedFileSizes() ignores them and no Room schema migration is needed.
+    fun getNoteSnapshotsPath(): String = "${getStoragePath()}/note-snapshots"
+
+    suspend fun readNoteSnapshotsJson(key: String): String? = withContext(Dispatchers.Default) {
+        requirePlainFileName(key)
+        val system = FileSystem.SYSTEM
+        val target = getNoteSnapshotsPath().toPath() / "$key.json"
+        if (!system.exists(target)) return@withContext null
+        runCatching { system.read(target) { readUtf8() } }.getOrNull()
+    }
+
+    suspend fun writeNoteSnapshotsJson(key: String, json: String) {
+        withContext(Dispatchers.Default) {
+            requirePlainFileName(key)
+            val system = FileSystem.SYSTEM
+            val folder = getNoteSnapshotsPath().toPath()
+            system.createDirectories(folder)
+            val target = folder / "$key.json"
+            val part = folder / "$key.json.$randomUUID.part"
+            try {
+                system.write(part) { writeUtf8(json) }
+                system.atomicMove(part, target)
+            } catch (t: Throwable) {
+                runCatching { system.delete(part, mustExist = false) }
+                throw t
+            }
+        }
+    }
+
+    suspend fun deleteNoteSnapshots(key: String) {
+        withContext(Dispatchers.Default) {
+            requirePlainFileName(key)
+            val system = FileSystem.SYSTEM
+            val target = getNoteSnapshotsPath().toPath() / "$key.json"
+            if (system.exists(target)) {
+                runCatching { system.delete(target, mustExist = false) }
+            }
+        }
+    }
 }
 
 // A file that came at another size than the one it was said to have: thrown away, never put in place

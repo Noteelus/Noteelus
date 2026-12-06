@@ -695,6 +695,7 @@ class SharedDriveService(
                                 appProperties = mapOf(
                                     NOTE_EDITED_AT to mergedAtFinal.toString(),
                                     NOTE_CONTENT_MD5 to md5Hex(mergedContentFinal!!),
+                                    NOTE_SYNC_ID to mergedAtFinal.toString(),
                                 ),
                             )
                             driveDao.upsertNoteSyncRow(

@@ -279,3 +279,13 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Browser: ImageVector
     ).also { browser = it }
 
 private var browser: ImageVector? = null
+
+// Tabler's « history », for restoring a note's previous local version
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.History: ImageVector
+    get() = history ?: tablerOutline(
+        "History",
+        "M12 8l0 4l2 2",
+        "M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5",
+    ).also { history = it }
+
+private var history: ImageVector? = null

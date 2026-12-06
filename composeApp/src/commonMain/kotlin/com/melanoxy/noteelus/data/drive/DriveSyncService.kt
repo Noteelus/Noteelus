@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.evictedLocalFiles
 import com.melanoxy.noteelus.data.services.forgetFilesGone
 import com.melanoxy.noteelus.data.services.goneFileNames
@@ -78,6 +79,7 @@ class DriveSyncService(
     private val onForgetGone: (suspend (Set<String>) -> Unit)? = null,
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
+    private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
 ) : DriveSync {
 
     private enum class UnlockFilesWork { None, Background, Urgent }
@@ -118,6 +120,7 @@ class DriveSyncService(
                 localMediaVersionFlow.update { it + 1 }
             }
         },
+        versionHistory = versionHistory,
     )
     private val oneAtATime = Mutex()
     private var started = false
@@ -357,7 +360,12 @@ class DriveSyncService(
     // Those of sealed notes only while their container is open, opened in memory: a conflict of a
     // locked container does not light Drive's warning (§4)
     override val conflicts: Flow<List<DriveConflict>> = run {
-        val plain = accountDao.conflictsFlow().map { conflicts -> conflicts.map { it.toDriveConflict(accountDao.note(it.noteUuid)?.id) } }
+        val plain = accountDao.conflictsFlow().map { conflicts ->
+            conflicts.map { entity ->
+                val isExternal = versionHistory?.externalConflictMeta(accountKey, entity.noteUuid)?.externalEdit == true
+                entity.toDriveConflict(accountDao.note(entity.noteUuid)?.id, isExternal)
+            }
+        }
         val sealed = sealed
         val sealedDao = sealedDao
         val vault = vault
@@ -1054,11 +1062,12 @@ class DriveSyncService(
 private val RESUME_SYNC_COOLDOWN: Duration = 30.seconds
 private val QUOTA_REFRESH_INTERVAL: Duration = 30.minutes
 
-private fun DriveConflictEntity.toDriveConflict(noteId: Long?) = DriveConflict(
+private fun DriveConflictEntity.toDriveConflict(noteId: Long?, isExternalEdit: Boolean = false) = DriveConflict(
     noteUuid = noteUuid,
     noteId = noteId,
     thisDevice = ConflictSide(localTitle, localText, localDeleted, Instant.fromEpochMilliseconds(localMillis)),
     drive = ConflictSide(driveTitle, driveText, driveDeleted, driveMillis?.let(Instant::fromEpochMilliseconds)),
     driveDeletedForGood = driveFileId == null && driveMillis == null,
     mergingByHand = mergingByHand,
+    isExternalEdit = isExternalEdit,
 )

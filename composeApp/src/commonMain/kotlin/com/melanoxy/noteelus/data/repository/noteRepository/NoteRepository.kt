@@ -184,6 +184,12 @@ interface NoteRepository {
     ): Long
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) = Unit
+    suspend fun restoreNoteSnapshot(
+        noteId: Long,
+        title: String,
+        content: String,
+        beforeApply: suspend (NoteEntity) -> Unit = {},
+    ): Boolean = false
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>

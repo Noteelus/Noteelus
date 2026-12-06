@@ -16,6 +16,8 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.notee.isNoteeUuid
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -34,6 +36,7 @@ internal class DriveAgentPass(
     private val accountKey: String,
     private val session: NoteEditorSession,
     private val clock: Clock,
+    private val versionHistory: NoteVersionHistoryStore? = null,
 ) {
     suspend fun sync(
         rootId: String,
@@ -135,9 +138,10 @@ internal class DriveAgentPass(
                 .filter { it.containerId in encryptedIds }
                 .mapTo(HashSet()) { it.id }
 
+            val filesById = files.associateBy { it.id }
             for ((index, req) in requests.withIndex()) {
                 val receipt = if (req.uuid != null) {
-                    applyInboxUpdate(req, sealedNotes, encryptedIds, encryptedFolderIds, locallyModifiedNoteUuids)
+                    applyInboxUpdate(req, sealedNotes, encryptedIds, encryptedFolderIds, locallyModifiedNoteUuids, filesById)
                 } else {
                     applyInboxCreate(rootId, existing, index, req, spaceContext, sealedContainers)
                 }
@@ -164,6 +168,7 @@ internal class DriveAgentPass(
         encryptedContainerIds: Set<Long>,
         encryptedFolderIds: Set<Long>,
         locallyModifiedNoteUuids: Set<String>,
+        filesById: Map<String, DriveFile> = emptyMap(),
     ): InboxImportReceipt {
         val ts = clock.now().toString()
         val requestedUuid = req.uuid!!
@@ -181,12 +186,19 @@ internal class DriveAgentPass(
         val nowInstant = clock.now()
         val nowMs = nowInstant.toEpochMilliseconds()
         val syncRow = dao.noteSyncRow(local.uuid)
+        val remoteFile = syncRow?.fileId?.let { filesById[it] }
         val existingConflict = dao.conflict(local.uuid)
         val localState = NoteState(local.title, local.content, local.folderUuid, local.deletedAt != null)
         val hasLocalChanges = local.uuid in locallyModifiedNoteUuids ||
             (syncRow != null && localState != NoteState(syncRow.title, syncRow.content, syncRow.folderUuid, syncRow.deleted))
         val targetPlace = local.place
         val location = describePlace(targetPlace)
+
+        val currentContentMd5 = md5Hex(local.content)
+        val staleBaseHash = req.baseHash != null && !req.baseHash.equals(currentContentMd5, ignoreCase = true)
+        val parsedBaseModified = req.baseModified?.let(::parseBaseModifiedMillis)
+        val staleBaseModified = parsedBaseModified != null && local.updatedInstant > parsedBaseModified + 1_000L
+        val hasStaleBase = staleBaseHash || staleBaseModified
 
         suspend fun pushRemoteForConflict(): Pair<String?, String> {
             if (syncRow == null || syncRow.fileId.isEmpty()) return null to ""
@@ -198,6 +210,7 @@ internal class DriveAgentPass(
                 appProperties = mapOf(
                     NOTE_EDITED_AT to nowMs.toString(),
                     NOTE_CONTENT_MD5 to md5Hex(targetContent),
+                    NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
                 ),
             )
             return updatedRemote.id to updatedRemote.revision
@@ -205,6 +218,7 @@ internal class DriveAgentPass(
 
         suspend fun recordConflict(): InboxImportReceipt {
             val (remoteId, remoteRev) = pushRemoteForConflict()
+            versionHistory?.clearExternalConflict(accountKey, local.uuid)
             dao.upsertConflict(
                 DriveConflictEntity(
                     noteUuid = local.uuid,
@@ -233,6 +247,37 @@ internal class DriveAgentPass(
             return InboxImportReceipt(ts, "SKIPPED", targetTitle, location, local.uuid, syncRow?.fileId, "Already up to date")
         }
 
+        if (hasStaleBase) {
+            // Stale optimistic-concurrency base_hash/base_modified: do NOT push stale AI text to Drive;
+            // route straight to the conflict resolver while keeping Drive and local intact.
+            versionHistory?.markExternalConflict(accountKey, local.uuid, driveNotPushed = true)
+            dao.upsertConflict(
+                DriveConflictEntity(
+                    noteUuid = local.uuid,
+                    localTitle = local.title,
+                    localText = local.content,
+                    localDeleted = local.deletedAt != null,
+                    localMillis = local.updatedInstant,
+                    driveFileId = syncRow?.fileId,
+                    driveRevision = syncRow?.revision.orEmpty(),
+                    driveTitle = targetTitle,
+                    driveText = targetContent,
+                    driveFolderUuid = local.folderUuid,
+                    driveDeleted = false,
+                    driveMillis = nowMs,
+                )
+            )
+            return InboxImportReceipt(
+                ts,
+                "CONFLICT",
+                targetTitle,
+                location,
+                local.uuid,
+                syncRow?.fileId,
+                "Note changed since base_hash/base_modified; resolve in Noteelus",
+            )
+        }
+
         // No local divergence: apply locally (respecting an open editor) and push cleanly to Drive.
         val writtenLocally = session.holdForDrive {
             var readContent = local.content
@@ -248,6 +293,16 @@ internal class DriveAgentPass(
         if (!writtenLocally) {
             return recordConflict()
         }
+        if (targetTitle != local.title || targetContent != local.content) {
+            versionHistory?.recordSnapshot(
+                noteUuid = local.uuid,
+                title = local.title,
+                content = local.content,
+                noteUpdatedMillis = local.updatedInstant,
+                savedAtMillis = nowMs,
+                reason = NoteSnapshotReason.INBOX_UPDATE,
+            )
+        }
         dao.restoreFoldersOfLiveNotes(nowMs)
 
         val pushedFile = if (syncRow != null && syncRow.fileId.isNotEmpty()) {
@@ -259,6 +314,7 @@ internal class DriveAgentPass(
                 appProperties = mapOf(
                     NOTE_EDITED_AT to nowMs.toString(),
                     NOTE_CONTENT_MD5 to md5Hex(targetContent),
+                    NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
                 ),
             )
         } else {
@@ -272,6 +328,7 @@ internal class DriveAgentPass(
                         DRIVE_UUID to local.uuid,
                         NOTE_EDITED_AT to nowMs.toString(),
                         NOTE_CONTENT_MD5 to md5Hex(targetContent),
+                        NOTE_SYNC_ID to "1",
                     ),
                     content = targetContent,
                 )
@@ -497,6 +554,7 @@ internal class DriveAgentPass(
                 DRIVE_UUID to noteUuid,
                 NOTE_EDITED_AT to nowMs.toString(),
                 NOTE_CONTENT_MD5 to md5Hex(req.content),
+                NOTE_SYNC_ID to "1",
             ),
             content = req.content,
         )
