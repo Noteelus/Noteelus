@@ -58,7 +58,10 @@ import noteelus.composeapp.generated.resources.drive_exit_cancel
 import noteelus.composeapp.generated.resources.drive_exit_quit_now
 import noteelus.composeapp.generated.resources.drive_exit_sync_remaining
 import noteelus.composeapp.generated.resources.drive_exit_sync_stage_files
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_lan
+import noteelus.composeapp.generated.resources.drive_exit_sync_stage_shared
 import noteelus.composeapp.generated.resources.drive_exit_sync_title
+import noteelus.composeapp.generated.resources.lan_exit_sync_title
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -734,5 +737,154 @@ class NoteSaveOnExitTest {
             assertEquals("edited after cancel before hook", app.databaseText(notes[0].id))
             assertFalse(exited.get())
         }
+    }
+
+    @Test
+    fun closeWindowWaitsForSlowSharedDriveFlushAndShowsSharedStage() = runBlocking<Unit> {
+        val finishShared = CompletableDeferred<Unit>()
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit(
+                driveSync = { null },
+                sharedDriveFlush = { { finishShared.await() } },
+                lanSpaceFlush = { null },
+            ).apply {
+                dialogDelayMillis = 20
+                windowCloseSyncTimeoutMillis = 12_000
+            }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            val expectedTitle = getString(Res.string.drive_exit_sync_title)
+            val expectedStage = getString(Res.string.drive_exit_sync_stage_shared)
+            val expectedRemainingTexts = (1..12).map { sec ->
+                getString(Res.string.drive_exit_sync_remaining, expectedStage, sec)
+            }.toSet()
+
+            TestScene {
+                val waiting by saveOnExit.isWaitingForDrive.collectAsState()
+                val exitStatus by saveOnExit.exitSyncStatus.collectAsState()
+                App(
+                    appConfiguration = AppConfiguration(800.dp, 600.dp),
+                    onQuitWithoutWaitingForDrive = if (waiting) {
+                        { saveOnExit.quitWithoutWaiting(application::exitApplication) }
+                    } else null,
+                    onCancelExit = if (waiting) saveOnExit::cancelClose else null,
+                    exitSyncProgress = exitStatus?.progress,
+                    exitSyncRemainingSeconds = exitStatus?.remainingSeconds,
+                )
+            }.use { scene ->
+                app.settle()
+                app.ui {
+                    application.closeWindow(saveOnExit)
+                }
+
+                app.waitUntil("shared links exit dialog shows") {
+                    scene.texts.any { it.first == expectedTitle } &&
+                        scene.texts.any { it.first in expectedRemainingTexts }
+                }
+                assertFalse(exited.get())
+
+                finishShared.complete(Unit)
+                app.waitUntil("app exits after shared flush finishes") { exited.get() }
+            }
+        }
+    }
+
+    @Test
+    fun closeWindowWaitsForSlowLanFlushShowsLanTitleAndCancelsOnQuitWithoutWaiting() = runBlocking<Unit> {
+        val lanStarted = CompletableDeferred<Unit>()
+        val lanCancelled = AtomicBoolean(false)
+        val finishLan = CompletableDeferred<Unit>()
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val saveOnExit = SaveOnExit(
+                driveSync = { null },
+                sharedDriveFlush = { null },
+                lanSpaceFlush = {
+                    {
+                        lanStarted.complete(Unit)
+                        try {
+                            finishLan.await()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            lanCancelled.set(true)
+                            throw e
+                        }
+                    }
+                },
+            ).apply {
+                dialogDelayMillis = 20
+                windowCloseSyncTimeoutMillis = 12_000
+            }
+            val exited = AtomicBoolean(false)
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    exited.set(true)
+                }
+            }
+            val expectedTitle = getString(Res.string.lan_exit_sync_title)
+            val expectedStage = getString(Res.string.drive_exit_sync_stage_lan)
+            val expectedRemainingTexts = (1..12).map { sec ->
+                getString(Res.string.drive_exit_sync_remaining, expectedStage, sec)
+            }.toSet()
+            val quitNow = getString(Res.string.drive_exit_quit_now)
+
+            TestScene {
+                val waiting by saveOnExit.isWaitingForDrive.collectAsState()
+                val exitStatus by saveOnExit.exitSyncStatus.collectAsState()
+                App(
+                    appConfiguration = AppConfiguration(800.dp, 600.dp),
+                    onQuitWithoutWaitingForDrive = if (waiting) {
+                        { saveOnExit.quitWithoutWaiting(application::exitApplication) }
+                    } else null,
+                    onCancelExit = if (waiting) saveOnExit::cancelClose else null,
+                    exitSyncProgress = exitStatus?.progress,
+                    exitSyncRemainingSeconds = exitStatus?.remainingSeconds,
+                )
+            }.use { scene ->
+                app.settle()
+                app.ui {
+                    application.closeWindow(saveOnExit)
+                }
+
+                lanStarted.await()
+                app.waitUntil("LAN exit dialog shows") {
+                    scene.texts.any { it.first == expectedTitle } &&
+                        scene.texts.any { it.first in expectedRemainingTexts }
+                }
+                assertFalse(exited.get())
+
+                scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == quitNow } == true }
+                app.waitUntil("app exits immediately on Quit without waiting") { exited.get() }
+                app.waitUntil("LAN flush job is cancelled") { lanCancelled.get() }
+            }
+        }
+    }
+
+    @Test
+    fun shutdownHookFlushesSharedDriveAndLanWithinBudget() = runBlocking {
+        val sharedFlushed = AtomicBoolean(false)
+        val lanFlushed = AtomicBoolean(false)
+        val saveOnExit = SaveOnExit(
+            noteEditorSession = { null },
+            saveLayout = {},
+            driveSync = { null },
+            emptyOpenedCopies = {},
+            stopPlayback = {},
+            sharedDriveFlush = { { sharedFlushed.set(true) } },
+            lanSpaceFlush = { { lanFlushed.set(true) } },
+        )
+
+        saveOnExit.shutdownHook.run()
+
+        assertTrue(sharedFlushed.get(), "shutdown hook must flush SharedDriveService")
+        assertTrue(lanFlushed.get(), "shutdown hook must flush LanSpaceService")
     }
 }

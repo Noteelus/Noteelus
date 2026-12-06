@@ -33,8 +33,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -94,6 +96,9 @@ class LanSpaceService(
 
     private val attachmentTransfersState = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     val attachmentTransfersFlow: StateFlow<Map<String, AttachmentTransfer>> = attachmentTransfersState.asStateFlow()
+
+    private val incomingAttachmentCountState = MutableStateFlow(0)
+    private val outgoingAttachmentCountState = MutableStateFlow(0)
 
     private val localMediaVersionState = MutableStateFlow(0L)
     val localMediaVersionFlow: StateFlow<Long> = localMediaVersionState.asStateFlow()
@@ -371,6 +376,61 @@ class LanSpaceService(
             cleanupOnStop()
         }
         transport.stop()
+    }
+
+    suspend fun flushForExit() {
+        flushAllPendingRemotePersists()
+
+        if (started) {
+            val openNoteId = noteRepository.noteEditorSession.editorStateFlow.value.noteId
+            if (openNoteId != null) {
+                try {
+                    onLocalOpenNoteEdited(openNoteId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+            }
+            val activeRoomUuids = sessionsMutex.withLock {
+                sessionsByRoom.filterValues { it.isNotEmpty() }.keys.toList()
+            }
+            for (roomUuid in activeRoomUuids) {
+                val sessions = roomSessions(roomUuid)
+                if (sessions.isEmpty()) continue
+                val deltaToSend: LanMessage.SpaceStructureDelta? = roomMutexFor(roomUuid).withLock {
+                    val space = spaceDao.spaceByUuid(roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+                        ?: return@withLock null
+                    val delta = buildDeltaLocked(space)
+                    val hash = structureFingerprint(delta)
+                    if (lastStructureHashByRoomUuid[roomUuid] == hash) return@withLock null
+                    lastStructureHashByRoomUuid[roomUuid] = hash
+                    delta
+                }
+                if (deltaToSend != null) {
+                    val bytes = encodeLanMessage(deltaToSend)
+                    for (s in sessions) {
+                        try {
+                            s.connection.send(bytes)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+        }
+
+        val lockedMutexes = roomMutexesMutex.withLock { roomMutexes.values.filter { it.isLocked } }
+        for (mutex in lockedMutexes) {
+            mutex.withLock {}
+        }
+
+        flushAllPendingRemotePersists()
+
+        if (incomingAttachmentCountState.value > 0 || outgoingAttachmentCountState.value > 0) {
+            combine(incomingAttachmentCountState, outgoingAttachmentCountState) { inc, out -> inc + out }
+                .first { it == 0 }
+        }
     }
 
     private suspend fun cleanupOnStop() {
@@ -2321,38 +2381,43 @@ class LanSpaceService(
             }
             return
         }
-        attachmentSendSemaphore.withPermit {
-            val path = "${mgr.getStoragePath()}/$storedName"
-            val size = runCatching { mgr.fileSize(path) }.getOrNull()
-            if (size == null || size <= 0L || size > LAN_MAX_ATTACHMENT_BYTES) {
-                runCatching {
-                    session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "missing-or-too-large")))
-                }
-                return@withPermit
-            }
-            val totalChunks = ((size + LAN_ATTACHMENT_CHUNK_BYTES - 1) / LAN_ATTACHMENT_CHUNK_BYTES).toInt().coerceAtLeast(1)
-            var offset = 0L
-            for (chunkIdx in 0 until totalChunks) {
-                val len = minOf(LAN_ATTACHMENT_CHUNK_BYTES.toLong(), size - offset).toInt()
-                val bytes = runCatching { mgr.readPiece(path, offset, len) }.getOrNull()
-                if (bytes == null) {
+        outgoingAttachmentCountState.update { it + 1 }
+        try {
+            attachmentSendSemaphore.withPermit {
+                val path = "${mgr.getStoragePath()}/$storedName"
+                val size = runCatching { mgr.fileSize(path) }.getOrNull()
+                if (size == null || size <= 0L || size > LAN_MAX_ATTACHMENT_BYTES) {
                     runCatching {
-                        session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "read-failed")))
+                        session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "missing-or-too-large")))
                     }
                     return@withPermit
                 }
-                offset += bytes.size
-                val chunkMsg = LanMessage.AttachmentChunk(
-                    roomUuid = session.roomUuid,
-                    storedName = storedName,
-                    chunkIndex = chunkIdx,
-                    totalChunks = totalChunks,
-                    dataBase64 = Base64.encode(bytes),
-                )
-                val sent = runCatching { session.connection.send(encodeLanMessage(chunkMsg)) }.isSuccess
-                if (!sent) return@withPermit
-                if (chunkIdx + 1 < totalChunks) yield()
+                val totalChunks = ((size + LAN_ATTACHMENT_CHUNK_BYTES - 1) / LAN_ATTACHMENT_CHUNK_BYTES).toInt().coerceAtLeast(1)
+                var offset = 0L
+                for (chunkIdx in 0 until totalChunks) {
+                    val len = minOf(LAN_ATTACHMENT_CHUNK_BYTES.toLong(), size - offset).toInt()
+                    val bytes = runCatching { mgr.readPiece(path, offset, len) }.getOrNull()
+                    if (bytes == null) {
+                        runCatching {
+                            session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "read-failed")))
+                        }
+                        return@withPermit
+                    }
+                    offset += bytes.size
+                    val chunkMsg = LanMessage.AttachmentChunk(
+                        roomUuid = session.roomUuid,
+                        storedName = storedName,
+                        chunkIndex = chunkIdx,
+                        totalChunks = totalChunks,
+                        dataBase64 = Base64.encode(bytes),
+                    )
+                    val sent = runCatching { session.connection.send(encodeLanMessage(chunkMsg)) }.isSuccess
+                    if (!sent) return@withPermit
+                    if (chunkIdx + 1 < totalChunks) yield()
+                }
             }
+        } finally {
+            outgoingAttachmentCountState.update { (it - 1).coerceAtLeast(0) }
         }
     }
 
@@ -2434,6 +2499,7 @@ class LanSpaceService(
             }
         }
         attachmentTransfersState.value = merged
+        incomingAttachmentCountState.value = activeAttachmentRequests.size
     }
 
     private suspend fun onPeerDisconnectedAttachments(roomUuid: String, peerDeviceId: String) {

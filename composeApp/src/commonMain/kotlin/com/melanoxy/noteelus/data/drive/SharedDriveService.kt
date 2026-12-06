@@ -133,6 +133,7 @@ class SharedDriveService(
     private val incomingMutex = Mutex()
     private val lastUploadedHashByOutKey = mutableMapOf<Triple<String, String, String>, String>()
     private val lastPublishedContentByNoteUuid = mutableMapOf<String, String>()
+    private val lastPublishedContribHashByLinkId = mutableMapOf<Long, String>()
 
     private val syncingSharedState = MutableStateFlow(false)
     val syncingSharedFlow: StateFlow<Boolean> = syncingSharedState.asStateFlow()
@@ -910,8 +911,64 @@ class SharedDriveService(
                 }
                 sharedDao.deleteRemoteItemsForLink(linkId)
                 sharedDao.deleteSharedLink(linkId)
+                lastPublishedContribHashByLinkId.remove(linkId)
             }
         }
+    }
+
+    suspend fun flushForExit() {
+        if (isHeld()) return
+        withContext(context) {
+            if (outgoingMutex.isLocked) {
+                outgoingMutex.withLock {}
+            }
+            if (incomingMutex.isLocked) {
+                incomingMutex.withLock {}
+            }
+            if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return@withContext
+            val rwLinks = sharedDao.allSharedLinks().filter { it.accessMode == SHARED_MODE_READ_WRITE }
+            if (rwLinks.isEmpty()) return@withContext
+            val openId = noteRepository.noteEditorSession.editorStateFlow.value.noteId
+            if (openId != null && rwLinks.any { openId in collectLocalNoteIdsForLink(it) }) {
+                noteRepository.noteEditorSession.flush()
+            }
+            val dirtyLinks = rwLinks.filter { computePendingContributionFingerprint(it) != null }
+            if (dirtyLinks.isEmpty()) return@withContext
+            incomingMutex.withLock {
+                syncingSharedState.value = true
+                try {
+                    for (link in dirtyLinks) {
+                        val fresh = sharedDao.sharedLinkById(link.id) ?: continue
+                        if (computePendingContributionFingerprint(fresh) != null) {
+                            publishContributionManifestLocked(fresh)
+                        }
+                    }
+                } finally {
+                    syncingSharedState.value = false
+                }
+            }
+        }
+    }
+
+    private suspend fun computePendingContributionFingerprint(link: SharedLinkEntity): String? {
+        if (link.accessMode != SHARED_MODE_READ_WRITE) return null
+        val remotes = sharedDao.remoteItems(link.id).filter { it.kind == SHARED_KIND_NOTE }
+        val dirtyEntries = mutableListOf<String>()
+        for (remote in remotes) {
+            val noteUuid = remote.remoteKey.removePrefix("note:")
+            val local = sharedDao.noteById(remote.localId)?.takeIf { it.deletedAt == null } ?: continue
+            val localMd5 = md5Hex(local.content)
+            if (localMd5 != remote.baseContentMd5 || local.title != remote.title) {
+                dirtyEntries += "$noteUuid:${local.title}:$localMd5"
+            }
+        }
+        if (dirtyEntries.isEmpty()) return null
+        dirtyEntries.sort()
+        val hash = md5Hex(dirtyEntries.joinToString("\n"))
+        if (link.contributorManifestFileId != null && lastPublishedContribHashByLinkId[link.id] == hash) {
+            return null
+        }
+        return hash
     }
 
     suspend fun duplicateSharedItemLocally(linkId: Long, targetSpaceId: Long? = null): PasteOutcome =
@@ -1441,6 +1498,14 @@ class SharedDriveService(
             drive.setPublicReaderPermission(file.id)
             if (link.contributorManifestFileId != file.id) {
                 sharedDao.upsertSharedLink(link.copy(contributorManifestFileId = file.id))
+            }
+            if (contribNotes.isNotEmpty()) {
+                val contribFingerprint = md5Hex(
+                    contribNotes.map { "${it.uuid}:${it.title}:${it.contentMd5}" }.sorted().joinToString("\n")
+                )
+                lastPublishedContribHashByLinkId[link.id] = contribFingerprint
+            } else {
+                lastPublishedContribHashByLinkId.remove(link.id)
             }
             file.id
         } catch (cancelled: CancellationException) {

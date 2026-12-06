@@ -493,7 +493,7 @@ class DriveSyncService(
         return withContext(context) {
             if (isHeld() || auth.account.value !is DriveAccount.SignedIn) return@withContext false
             var pushedNotes = false
-            if (hasUnsyncedChanges()) {
+            if (hasUnsyncedChanges() || oneAtATime.isLocked) {
                 oneAtATime.withLock {
                     session.flush()
                     if (hasUnsyncedChanges()) {
