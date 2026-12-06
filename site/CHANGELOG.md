@@ -2,6 +2,17 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.109] - 2026-12-06
+
+Per-note, folder, container, and space link browser selection, clearer default Drive storage settings, and a concurrent sealed-file write race fix.
+
+### New & Improved
+- **Per-note and inheritable link browser selection**: Right-click or open the menu on any Space, Container, Folder, or Note and pick **Link browser** (**Navigateur des liens**) to choose which installed browser opens `http`/`https` links (with **Note -> Folder -> Container -> Space -> System default** inheritance, local per-device storage, and automatic fallback to the OS default if a browser is unavailable). Also applies to website links in Keychain entries.
+- **Clearer large-file Drive storage setting**: Clarified the title and description of the default large-file Drive storage preference in Settings.
+
+### Fixed
+- **Concurrent sealed-file sync race**: Fixed a `FileNotFoundException` race in `SealedFiles.writeWhole` when concurrent poster syncs wrote the same sealed file simultaneously.
+
 ## [1.0.108] - 2026-12-04
 
 Instant placeholder cards when importing multiple or large files, linear-feeling media volume control, and full keyboard controls for large-view videos.
