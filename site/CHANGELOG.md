@@ -2,6 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.123] - 2026-12-06
+
+Studio Aéré desktop UI modernization, external Google Drive overwrite guard with local note version history, and Room v16 Google Drive API delta cache.
+
+### New & Improved
+- **Studio Aéré desktop UI**: Unified macOS titlebar with an integrated right-aligned live search bar and quick command palette (`⌘P`), structured left rail and explorer panel matching the preview header surface (`#F4F5F8` / `headerBg`) with floating category capsules, permanent bottom 8-tooth Settings icon, conditional Keychain rail shortcut, cleaner side-panel Settings without a duplicate close button, crisp `10.dp` card corners, and tighter folded-editor spacing.
+- **External Google Drive overwrite guard & local note version history**: Protects against silent external Google Drive overwrites and preserves local note version history.
+- **Google Drive API optimization (Room v16 delta cache)**: Added Room v16 delta caching and request deduplication to cut redundant Google Drive API calls.
+
+### Fixed
+- **Locked Keychain container icon**: Prioritized the Keychain shield icon over the generic padlock for locked Keychain containers in the Explorer tree.
+
 ## [1.0.110] - 2026-12-06
 
 Hardened desktop exit sync protection (`Cmd+Q` / window close) for Google Drive pulls, shared links, and LAN spaces, plus more compact Drive storage setting text.
