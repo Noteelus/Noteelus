@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.TextStyle
@@ -37,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.ui.components.scroller.rememberAutoHideScrollbarAlpha
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.extension.ExpandableTree
@@ -179,15 +180,27 @@ fun <T> Bonsai(
                 }
             }
 
+            val scrollbarAlpha = rememberAutoHideScrollbarAlpha(
+                scrollPosition = { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset },
+                isScrollInProgress = { listState.isScrollInProgress },
+                interactionSource = interactionSource,
+                resetKey = listState,
+            )
+
             VerticalScrollbar(
-                modifier = Modifier.padding(vertical = SmallPadding).align(Alignment.TopEnd)
-                    .fillMaxHeight(),
-                adapter = rememberScrollbarAdapter(
-                    scrollState = listState
+                modifier = Modifier
+                    .padding(top = SmallPadding, bottom = SmallPadding, end = 2.dp)
+                    .align(Alignment.TopEnd)
+                    .fillMaxHeight()
+                    .graphicsLayer { alpha = scrollbarAlpha.value },
+                adapter = rememberBonsaiScrollbarAdapter(
+                    scrollState = listState,
+                    nodes = tree.nodes,
+                    style = style,
                 ),
                 interactionSource = interactionSource,
                 style = DefaultSpaceExploreScrollbarStyle(),
-                enablePressToScroll = false,
+                enablePressToScroll = true,
             )
 
             overlay?.invoke(this, scope)
