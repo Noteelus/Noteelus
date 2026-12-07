@@ -55,6 +55,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -480,6 +483,7 @@ private fun VideoCutFilmstripTimeline(
     val timelineA11y = stringResource(Res.string.a11y_media_editor_timeline)
     val accent = Notee.colors.accent
     val handleHitPx = with(density) { 12.dp.toPx() }
+    val handleTopPx = with(density) { 9.dp.toPx() }
     val currentTimeline by rememberUpdatedState(timeline)
     val currentDuration by rememberUpdatedState(durationMs)
     val currentSupportsExport by rememberUpdatedState(supportsExport)
@@ -608,7 +612,7 @@ private fun VideoCutFilmstripTimeline(
                 Box(
                     modifier = Modifier
                         .width(zoomedTrackWidthDp + 16.dp)
-                        .height(64.dp)
+                        .height(66.dp)
                         .padding(horizontal = 8.dp)
                         .semantics { contentDescription = timelineA11y }
                         .onSizeChanged { trackWidthPx = it.width.toFloat() }
@@ -628,7 +632,7 @@ private fun VideoCutFilmstripTimeline(
                     val endTrimMs = if (tl.segments.lastOrNull()?.kept == false) tl.segments.last().startMs else dur
 
                     var mode: TimelineDragMode = TimelineDragMode.Scrub
-                    if (currentSupportsExport) {
+                    if (currentSupportsExport && down.position.y >= handleTopPx) {
                         var bestDist = handleHitPx
                         for (i in 0 until tl.segments.lastIndex) {
                             val bx = msToX(tl.segments[i].endMs)
@@ -681,13 +685,14 @@ private fun VideoCutFilmstripTimeline(
                     }
                 }
             },
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.TopStart,
     ) {
         // Filmstrip base bar
         Box(
             modifier = Modifier
+                .padding(top = 12.dp)
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(50.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Notee.colors.insetBg)
                 .border(1.dp, Notee.colors.dividerSoft, RoundedCornerShape(8.dp)),
@@ -767,6 +772,29 @@ private fun VideoCutFilmstripTimeline(
             }
         }
 
+        // Playhead needle (drawn behind trim pills so handles stay crisp)
+        if (durationMs > 0L && trackWidthPx > 0f) {
+            Canvas(Modifier.matchParentSize()) {
+                val playheadX = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * size.width
+                val topY = 8.dp.toPx()
+                val bottomY = 62.dp.toPx()
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    start = Offset(playheadX, topY),
+                    end = Offset(playheadX, bottomY),
+                    strokeWidth = 3.5.dp.toPx(),
+                    cap = StrokeCap.Butt,
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(playheadX, topY),
+                    end = Offset(playheadX, bottomY),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Butt,
+                )
+            }
+        }
+
         // Outer trim pills + interior boundary pills
         if (durationMs > 0L && trackWidthPx > 0f && supportsExport) {
             val startTrimMs = if (timeline.segments.firstOrNull()?.kept == false) timeline.segments.first().endMs else 0L
@@ -786,25 +814,32 @@ private fun VideoCutFilmstripTimeline(
             }
         }
 
-        // Playhead needle
+        // Playhead top pointer above trim handles
         if (durationMs > 0L && trackWidthPx > 0f) {
-            val playheadX = ((positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * trackWidthPx).roundToInt()
-            val needleHalfPx = with(density) { 1.5.dp.toPx() }.roundToInt()
-            Column(
-                modifier = Modifier.offset { IntOffset(playheadX - needleHalfPx - with(density) { 3.dp.toPx() }.roundToInt(), 0) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(accent),
+            val playheadHeadColor = Notee.colors.textDefault
+            val playheadHeadOutline = Notee.colors.dialogBg
+            Canvas(Modifier.matchParentSize()) {
+                val playheadX = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * size.width
+                val halfW = 5.dp.toPx()
+                val topY = 0.5.dp.toPx()
+                val shoulderY = 4.5.dp.toPx()
+                val tipY = 9.dp.toPx()
+                val path = Path().apply {
+                    moveTo(playheadX - halfW, topY)
+                    lineTo(playheadX + halfW, topY)
+                    lineTo(playheadX + halfW, shoulderY)
+                    lineTo(playheadX, tipY)
+                    lineTo(playheadX - halfW, shoulderY)
+                    close()
+                }
+                drawPath(
+                    path = path,
+                    color = playheadHeadOutline,
+                    style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round),
                 )
-                Box(
-                    modifier = Modifier
-                        .width(2.5.dp)
-                        .height(54.dp)
-                        .background(Color.White, RoundedCornerShape(2.dp)),
+                drawPath(
+                    path = path,
+                    color = playheadHeadColor,
                 )
             }
         }
@@ -890,11 +925,12 @@ private fun TrimGripPill(xPx: Float, isAccent: Boolean) {
     val density = LocalDensity.current
     val pillW = 8.dp
     val halfPx = with(density) { (pillW / 2).toPx() }.roundToInt()
+    val topPx = with(density) { 10.dp.toPx() }.roundToInt()
     Box(
         modifier = Modifier
-            .offset { IntOffset(xPx.roundToInt() - halfPx, 0) }
+            .offset { IntOffset(xPx.roundToInt() - halfPx, topPx) }
             .width(pillW)
-            .height(56.dp)
+            .height(54.dp)
             .shadow(2.dp, RoundedCornerShape(4.dp))
             .clip(RoundedCornerShape(4.dp))
             .background(if (isAccent) Notee.colors.accent else Notee.colors.dialogBg)
