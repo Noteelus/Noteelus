@@ -126,12 +126,37 @@ import noteelus.composeapp.generated.resources.media_editor_video_title
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val MEDIA_EDITOR_NARROW = 600.dp
 private val MEDIA_EDITOR_MIN_HEIGHT = 320.dp
 private const val FILMSTRIP_COUNT = 10
+
+sealed interface MediaEditorSource {
+    val displayName: String
+    val extension: String
+
+    data class Picked(val file: PlatformFile) : MediaEditorSource {
+        override val displayName: String get() = file.name
+        override val extension: String get() = file.extension
+    }
+
+    class ExistingVideo(
+        val path: String,
+        override val displayName: String,
+        val resolveLocalPath: suspend () -> String? = { path },
+    ) : MediaEditorSource {
+        override val extension: String
+            get() = displayName.substringAfterLast('.', path.substringAfterLast('.', ""))
+
+        override fun equals(other: Any?): Boolean =
+            other is ExistingVideo && other.path == path && other.displayName == displayName
+
+        override fun hashCode(): Int = 31 * path.hashCode() + displayName.hashCode()
+    }
+}
 
 @Composable
 fun MediaEditorDialog(
@@ -150,14 +175,55 @@ fun MediaEditorDialog(
     initialVideoTimeline: VideoCutTimeline? = null,
     initialVideoPositionMs: Long = 0L,
 ) {
+    MediaEditorDialog(
+        source = MediaEditorSource.Picked(file),
+        engine = engine,
+        videoPlayer = videoPlayer,
+        storage = storage,
+        legend = legend,
+        vaultState = vaultState,
+        onBack = onBack,
+        onClose = onClose,
+        onConfirmImage = onConfirmImage,
+        onConfirmVideo = { exportedTempPath, editedName ->
+            onConfirmVideo(exportedTempPath, file, editedName)
+        },
+        hasAPointer = hasAPointer,
+        initialPreviewImage = initialPreviewImage,
+        initialVideoTimeline = initialVideoTimeline,
+        initialVideoPositionMs = initialVideoPositionMs,
+    )
+}
+
+@Composable
+fun MediaEditorDialog(
+    source: MediaEditorSource,
+    engine: MediaEditorEngine,
+    videoPlayer: VideoPlayer?,
+    storage: FileStorageManager,
+    legend: MutableStateFlow<String>,
+    vaultState: StateFlow<VaultState>?,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
+    onConfirmImage: suspend (EditedImageResult) -> Unit = {},
+    onConfirmVideo: suspend (exportedTempPath: String?, editedName: String) -> Unit,
+    confirmLabelRes: StringResource = Res.string.media_editor_add,
+    requireChangesToConfirm: Boolean = false,
+    hasAPointer: Boolean = remember { platformIsDesktop() },
+    initialPreviewImage: ImagePreviewData? = null,
+    initialVideoTimeline: VideoCutTimeline? = null,
+    initialVideoPositionMs: Long = 0L,
+) {
     val close by rememberUpdatedState(onClose)
     if (vaultState != null) {
         val open = vaultState.collectAsState().value.open
-        val atFirst = remember(file) { open }
+        val atFirst = remember(source) { open }
         LaunchedEffect(open) { if (!open.containsAll(atFirst)) close() }
     }
 
-    val isVideo = remember(file) { FileType.fromExtension(file.extension) == FileType.VIDEO }
+    val isVideo = remember(source) {
+        source is MediaEditorSource.ExistingVideo || FileType.fromExtension(source.extension) == FileType.VIDEO
+    }
     val density = LocalDensity.current
     var roomLeft by remember { mutableStateOf(Dp.Infinity) }
     Box(Modifier.fillMaxSize().safeDrawingPadding().onSizeChanged { roomLeft = with(density) { it.height.toDp() } })
@@ -169,40 +235,42 @@ fun MediaEditorDialog(
         else min(min(configuration.screenHeightInDp * 0.9f, roomLeft - 24.dp), 800.dp)
 
     // Image state
-    var rawImageBytes by remember(file) { mutableStateOf<ByteArray?>(null) }
-    var imagePreview by remember(file) { mutableStateOf(initialPreviewImage) }
-    var imageSpec by remember(file) { mutableStateOf(ImageEditSpec()) }
-    var selectedPreset by remember(file) { mutableStateOf(CropAspectPreset.Free) }
+    var rawImageBytes by remember(source) { mutableStateOf<ByteArray?>(null) }
+    var imagePreview by remember(source) { mutableStateOf(initialPreviewImage) }
+    var imageSpec by remember(source) { mutableStateOf(ImageEditSpec()) }
+    var selectedPreset by remember(source) { mutableStateOf(CropAspectPreset.Free) }
 
     // Video state
-    var stagedInputTempName by remember(file) { mutableStateOf<String?>(null) }
-    var localVideoPath by remember(file) { mutableStateOf<String?>(null) }
-    var loadedVideo by remember(file) { mutableStateOf<Video?>(null) }
-    var videoPoster by remember(file) { mutableStateOf<VideoPoster?>(null) }
-    var videoDurationMs by remember(file) { mutableStateOf(0L) }
-    var videoThumbnails by remember(file) { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
-    var videoTimeline by remember(file) { mutableStateOf(initialVideoTimeline ?: VideoCutTimeline.full(0L)) }
-    var selectedSegmentId by remember(file) {
+    var stagedInputTempName by remember(source) { mutableStateOf<String?>(null) }
+    var localVideoPath by remember(source) { mutableStateOf<String?>(null) }
+    var loadedVideo by remember(source) { mutableStateOf<Video?>(null) }
+    var videoPoster by remember(source) { mutableStateOf<VideoPoster?>(null) }
+    var videoDurationMs by remember(source) { mutableStateOf(0L) }
+    var videoThumbnails by remember(source) { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
+    var videoTimeline by remember(source) { mutableStateOf(initialVideoTimeline ?: VideoCutTimeline.full(0L)) }
+    var selectedSegmentId by remember(source) {
         mutableStateOf(
             initialVideoTimeline?.segments?.firstOrNull { !it.kept }?.id
                 ?: initialVideoTimeline?.segments?.firstOrNull()?.id
                 ?: 1L
         )
     }
-    var videoPositionMs by remember(file) { mutableStateOf(initialVideoPositionMs) }
-    var isVideoPlaying by remember(file) { mutableStateOf(false) }
+    var videoPositionMs by remember(source) { mutableStateOf(initialVideoPositionMs) }
+    var isVideoPlaying by remember(source) { mutableStateOf(false) }
 
-    var lastDecodedFrameMs by remember(file) { mutableStateOf<Long?>(null) }
+    var lastDecodedFrameMs by remember(source) { mutableStateOf<Long?>(null) }
+    val initialLegend = remember(source) { legend.value }
+    val currentLegend by legend.collectAsState()
 
-    var isLoading by remember(file) { mutableStateOf(true) }
-    var isExporting by remember(file) { mutableStateOf(false) }
-    var exportProgress by remember(file) { mutableStateOf(0f) }
-    var errorRes by remember(file) { mutableStateOf<org.jetbrains.compose.resources.StringResource?>(null) }
-    val supportsExportForFile = remember(file, engine) { engine.supportsVideoExportFor(file.name) }
+    var isLoading by remember(source) { mutableStateOf(true) }
+    var isExporting by remember(source) { mutableStateOf(false) }
+    var exportProgress by remember(source) { mutableStateOf(0f) }
+    var errorRes by remember(source) { mutableStateOf<StringResource?>(null) }
+    val supportsExportForFile = remember(source, engine) { engine.supportsVideoExportFor(source.displayName) }
     val scope = rememberCoroutineScope()
 
     // Cleanup video player & staged temp files on dispose
-    DisposableEffect(file) {
+    DisposableEffect(source) {
         onDispose {
             loadedVideo?.release()
             loadedVideo = null
@@ -213,11 +281,11 @@ fun MediaEditorDialog(
     }
 
     // Load media
-    LaunchedEffect(file) {
+    LaunchedEffect(source) {
         isLoading = true
         errorRes = null
-        if (!isVideo) {
-            val bytes = runCatching { file.readBytes() }.getOrNull()
+        if (!isVideo && source is MediaEditorSource.Picked) {
+            val bytes = runCatching { source.file.readBytes() }.getOrNull()
             if (bytes == null) {
                 errorRes = Res.string.media_editor_image_export_failed
                 isLoading = false
@@ -231,37 +299,45 @@ fun MediaEditorDialog(
             }
             isLoading = false
         } else {
-            val directPath = file.path?.takeIf { path ->
-                runCatching { FileSystem.SYSTEM.exists(path.toPath()) }.getOrDefault(false)
-            }
-            val resolvedPath = directPath ?: runCatching {
-                val ext = file.extension.lowercase().ifBlank { "mp4" }
-                val tempName = "edit-src-$randomUUID.$ext"
-                val tempDir = storage.getTempStoragePath().toPath()
-                withContext(Dispatchers.Default) {
-                    FileSystem.SYSTEM.createDirectories(tempDir)
-                    val dst = tempDir / tempName
-                    val input = file.getStream()
-                    try {
-                        val sink = FileSystem.SYSTEM.sink(dst).buffer()
-                        try {
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                val n = input.readInto(buf, buf.size)
-                                if (n <= 0) break
-                                sink.write(buf, 0, n)
-                            }
-                            sink.flush()
-                        } finally {
-                            sink.close()
-                        }
-                    } finally {
-                        runCatching { input.close() }
-                    }
-                    stagedInputTempName = tempName
-                    dst.toString()
+            val resolvedPath = when (source) {
+                is MediaEditorSource.ExistingVideo -> runCatching { source.resolveLocalPath() }.getOrNull()?.takeIf { path ->
+                    runCatching { FileSystem.SYSTEM.exists(path.toPath()) }.getOrDefault(false)
                 }
-            }.getOrNull()
+                is MediaEditorSource.Picked -> {
+                    val file = source.file
+                    val directPath = file.path?.takeIf { path ->
+                        runCatching { FileSystem.SYSTEM.exists(path.toPath()) }.getOrDefault(false)
+                    }
+                    directPath ?: runCatching {
+                        val ext = file.extension.lowercase().ifBlank { "mp4" }
+                        val tempName = "edit-src-$randomUUID.$ext"
+                        val tempDir = storage.getTempStoragePath().toPath()
+                        withContext(Dispatchers.Default) {
+                            FileSystem.SYSTEM.createDirectories(tempDir)
+                            val dst = tempDir / tempName
+                            val input = file.getStream()
+                            try {
+                                val sink = FileSystem.SYSTEM.sink(dst).buffer()
+                                try {
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val n = input.readInto(buf, buf.size)
+                                        if (n <= 0) break
+                                        sink.write(buf, 0, n)
+                                    }
+                                    sink.flush()
+                                } finally {
+                                    sink.close()
+                                }
+                            } finally {
+                                runCatching { input.close() }
+                            }
+                            stagedInputTempName = tempName
+                            dst.toString()
+                        }
+                    }.getOrNull()
+                }
+            }
 
             if (resolvedPath == null) {
                 errorRes = Res.string.media_editor_video_export_failed
@@ -279,7 +355,7 @@ fun MediaEditorDialog(
             }
             var dur = poster?.durationMillis?.takeIf { it > 0L } ?: 0L
 
-            if (videoPlayer != null && videoPlayer.playsItself(file.name)) {
+            if (videoPlayer != null && videoPlayer.playsItself(source.displayName)) {
                 val loaded = runCatching { videoPlayer.load(resolvedPath) }.getOrNull()
                 if (loaded != null) {
                     loadedVideo = loaded
@@ -359,15 +435,16 @@ fun MediaEditorDialog(
     }
 
     val isModified = if (!isVideo) !imageSpec.isIdentity else !videoTimeline.isUnmodified()
+    val hasAnyEdit = isModified || currentLegend != initialLegend
 
-    val canConfirm = !isLoading && !isExporting && (if (!isVideo) {
+    val canConfirm = !isLoading && !isExporting && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
     } else {
         localVideoPath != null && (videoTimeline.isUnmodified() || supportsExportForFile)
     })
 
     Dialog(
-        onDismissRequest = { if (!isExporting) onBack() },
+        onDismissRequest = { if (!isExporting) (onBack ?: onClose)() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
         var card by remember { mutableStateOf(Rect.Zero) }
@@ -401,7 +478,7 @@ fun MediaEditorDialog(
                 Column(Modifier.fillMaxSize()) {
                     // Header
                     EditorHeader(
-                        fileName = file.name,
+                        fileName = source.displayName,
                         isVideo = isVideo,
                         isNarrow = isNarrow,
                         side = side,
@@ -438,7 +515,7 @@ fun MediaEditorDialog(
                             isLoading -> CircularProgressIndicator(color = Notee.colors.accent)
                             !isVideo && imagePreview != null -> ImageEditorContent(
                                 preview = imagePreview!!,
-                                originalName = file.name,
+                                originalName = source.displayName,
                                 spec = imageSpec,
                                 selectedPreset = selectedPreset,
                                 isTouch = !hasAPointer,
@@ -533,6 +610,7 @@ fun MediaEditorDialog(
                         side = side,
                         canConfirm = canConfirm,
                         isExporting = isExporting,
+                        confirmLabelRes = confirmLabelRes,
                         onDismiss = onClose,
                         onConfirm = {
                             if (!canConfirm) return@EditorBottom
@@ -543,14 +621,14 @@ fun MediaEditorDialog(
                                 try {
                                     if (!isVideo) {
                                         val bytes = rawImageBytes ?: return@launch
-                                        val edited = engine.applyImageEdit(bytes, file.name, imageSpec)
+                                        val edited = engine.applyImageEdit(bytes, source.displayName, imageSpec)
                                         onConfirmImage(edited)
                                     } else if (videoTimeline.isUnmodified()) {
                                         loadedVideo?.pause()
                                         isVideoPlaying = false
                                         loadedVideo?.release()
                                         loadedVideo = null
-                                        onConfirmVideo(null, file, file.name)
+                                        onConfirmVideo(null, source.displayName)
                                     } else {
                                         val srcPath = localVideoPath ?: return@launch
                                         loadedVideo?.pause()
@@ -571,8 +649,8 @@ fun MediaEditorDialog(
                                             onProgress = { exportProgress = it },
                                         )
                                         if (res.isSuccess) {
-                                            val (editedName, _) = editedFileNameFor(file.name, "mp4")
-                                            onConfirmVideo(outPath, file, editedName)
+                                            val (editedName, _) = editedFileNameFor(source.displayName, "mp4")
+                                            onConfirmVideo(outPath, editedName)
                                         } else {
                                             runCatching { FileSystem.SYSTEM.delete(outPath.toPath(), mustExist = false) }
                                             errorRes = Res.string.media_editor_video_export_failed
@@ -608,7 +686,7 @@ private fun EditorHeader(
     imageSpec: ImageEditSpec,
     videoDurationMs: Long,
     videoTimeline: VideoCutTimeline,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onClose: () -> Unit,
     onReset: () -> Unit,
 ) {
@@ -639,33 +717,39 @@ private fun EditorHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = side - 11.dp, end = side - 9.dp, top = if (isNarrow) 10.dp else 16.dp),
+            .padding(
+                start = if (onBack != null) side - 11.dp else side,
+                end = side - 9.dp,
+                top = if (isNarrow) 10.dp else 16.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(CornerShapeInSize))
-                .background(if (backHovered) Notee.colors.menuLit else Color.Transparent)
-                .then(if (!isExporting) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-                .clickable(
-                    interactionSource = backInteraction,
-                    indication = null,
-                    enabled = !isExporting,
-                    role = Role.Button,
-                    onClick = onBack,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = ActionbarIconPack.ArrowLeft,
-                contentDescription = stringResource(Res.string.media_editor_back),
-                tint = Notee.colors.icon,
-                modifier = Modifier.size(20.dp),
-            )
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(CornerShapeInSize))
+                    .background(if (backHovered) Notee.colors.menuLit else Color.Transparent)
+                    .then(if (!isExporting) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                    .clickable(
+                        interactionSource = backInteraction,
+                        indication = null,
+                        enabled = !isExporting,
+                        role = Role.Button,
+                        onClick = onBack,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.ArrowLeft,
+                    contentDescription = stringResource(Res.string.media_editor_back),
+                    tint = Notee.colors.icon,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
-        Column(Modifier.weight(1f).padding(start = 5.dp, end = 8.dp)) {
+        Column(Modifier.weight(1f).padding(start = if (onBack != null) 5.dp else 0.dp, end = 8.dp)) {
             Text(
                 text = stringResource(
                     if (isVideo) Res.string.media_editor_video_title else Res.string.media_editor_image_title
@@ -771,6 +855,7 @@ private fun EditorBottom(
     side: Dp,
     canConfirm: Boolean,
     isExporting: Boolean,
+    confirmLabelRes: StringResource,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -813,7 +898,7 @@ private fun EditorBottom(
             ),
         ) {
             Text(
-                text = stringResource(if (isExporting) Res.string.media_editor_exporting else Res.string.media_editor_add),
+                text = stringResource(if (isExporting) Res.string.media_editor_exporting else confirmLabelRes),
                 maxLines = 1,
             )
         }

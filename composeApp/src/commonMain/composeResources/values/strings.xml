@@ -130,6 +130,7 @@
     <string name="media_editor_close">Close</string>
     <string name="media_editor_reset">Reset</string>
     <string name="media_editor_add">Add</string>
+    <string name="media_editor_save">Save</string>
     <string name="media_editor_exporting">Preparing…</string>
     <string name="media_editor_ratio_free">Free</string>
     <string name="media_editor_ratio_original">Original</string>
@@ -271,6 +272,7 @@
     <string name="composition_video_mute">Mute</string>
     <string name="composition_video_unmute">Unmute</string>
     <string name="composition_menu_choose_preview">Choose preview</string>
+    <string name="composition_menu_edit_video">Edit video</string>
     <string name="composition_video_poster_picker">Choose video preview frame</string>
     <string name="composition_video_poster_step_back">Previous frame</string>
     <string name="composition_video_poster_step_forward">Next frame</string>

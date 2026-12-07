@@ -98,6 +98,8 @@ data class NoteeAttachmentUiState(
     val canChoosePoster: Boolean = false,
     // Releases any reusable Drive HTTP Range stream opened by the preview frame picker
     val onClosePosterSession: () -> Unit = {},
+    // Opens the post-import video editor for an attached video file; null when read-only or unavailable
+    val onEditVideo: ((NoteeAttachedFile) -> Unit)? = null,
     // True when the open note belongs to a LAN Space (Drive-free network transfers)
     val isLanSpace: Boolean = false,
 )

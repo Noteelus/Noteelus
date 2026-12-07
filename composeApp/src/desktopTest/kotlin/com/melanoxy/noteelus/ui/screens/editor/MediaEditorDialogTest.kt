@@ -20,6 +20,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_edit_video
+import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
@@ -28,6 +31,7 @@ import noteelus.composeapp.generated.resources.media_editor_back
 import noteelus.composeapp.generated.resources.media_editor_image_title
 import noteelus.composeapp.generated.resources.media_editor_reset
 import noteelus.composeapp.generated.resources.media_editor_rotate_right
+import noteelus.composeapp.generated.resources.media_editor_save
 import noteelus.composeapp.generated.resources.media_editor_video_cut_segment
 import noteelus.composeapp.generated.resources.media_editor_video_split
 import noteelus.composeapp.generated.resources.media_editor_video_title
@@ -323,6 +327,73 @@ class MediaEditorDialogTest {
             val uuid = mutableSetOf<String>()
             uuidsIn(app.editorText, uuid)
             assertFalse(uuid.isEmpty())
+        }
+    }
+
+    @Test
+    fun editExistingVideoViaThreeDotMenuReplacesEmbedAndSupportsUndo() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "ExistingVideo" to "![Vacances](v.mp4){w=70% poster=10s}")
+        val storage = app.fileStorageManager.getStoragePath()
+        val origBytes = "ORIG-MP4".encodeToByteArray()
+        app.fileStorageManager.files["$storage/v.mp4"] = origBytes
+        File(storage, "v.mp4").writeBytes(origBytes)
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("![Vacances](v.mp4){w=70% poster=10s}")
+
+            val seekLabel = getString(Res.string.composition_video_seek)
+            app.waitUntil("Video card rendered") {
+                screen.boundsOf(described(seekLabel)) != null
+            }
+            val seekBounds = screen.boundsOf(described(seekLabel))!!
+            screen.hoverAt(seekBounds.left + seekBounds.width / 2f, (seekBounds.top - 24f).coerceAtLeast(10f))
+            screen.clockMillis += 1_000
+            screen.renderFrame()
+
+            val optionsLabel = getString(Res.string.composition_picture_options)
+            app.waitUntil("Options button shows") {
+                screen.boundsOf(described(optionsLabel))?.isEmpty == false
+            }
+            screen.clickOn(described(optionsLabel))
+            screen.renderFrame()
+
+            val editVideoLabel = getString(Res.string.composition_menu_edit_video)
+            app.waitUntil("Edit video menu entry shows") {
+                screen.boundsOf(hasText(editVideoLabel)) != null
+            }
+            screen.clickOn(hasText(editVideoLabel))
+            app.waitUntil("Post-import video editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) != null
+            }
+            app.settle()
+
+            // Existing caption loaded and Back arrow hidden (no Join step to return to)
+            assertTrue("Vacances" in screen.editableTexts(), "caption should be prefilled: ${screen.editableTexts()}")
+            assertEquals(null, screen.boundsOf(described(getString(Res.string.media_editor_back))))
+
+            // Split at +2s and cut the second segment, then click Enregistrer
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_cut_segment)))
+            app.settle()
+
+            screen.clickOn(hasText(getString(Res.string.media_editor_save)))
+            app.waitUntil("Edited video replaced original embed") {
+                app.editorText != "![Vacances](v.mp4){w=70% poster=10s}" && app.editorText.contains(".mp4)")
+            }
+
+            assertEquals(listOf(0L..2_000L), fakeEngine.lastExportRanges)
+            assertTrue(app.editorText.contains("{w=70%}"), "Expected w=70% preserved in: ${app.editorText}")
+            assertFalse(app.editorText.contains("poster="), "Expected stale poster stripped in: ${app.editorText}")
+            assertFalse(app.editorText.contains("(v.mp4)"), "Expected new stored file in: ${app.editorText}")
+
+            // Undo restores original embed intact
+            screen.clickOn(described(getString(Res.string.toolbar_undo)))
+            app.waitForEditorText("![Vacances](v.mp4){w=70% poster=10s}")
         }
     }
 }
