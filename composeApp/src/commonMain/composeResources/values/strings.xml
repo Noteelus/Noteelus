@@ -151,8 +151,8 @@
     <string name="media_editor_video_step_forward">Forward 0.1 second</string>
     <string name="media_editor_video_step_forward_1s">Forward 1 second</string>
     <string name="media_editor_video_step_forward_10s">Forward 10 seconds</string>
-    <string name="media_editor_video_hint">Move the playhead and split to cut out unwanted passages.</string>
-    <string name="media_editor_video_frame_preview_hint">Frame-by-frame preview for this format. Move the playhead and split to cut passages (exported as MP4).</string>
+    <string name="media_editor_video_hint">Split at the start and end of a passage, then click Cut passage to remove it.</string>
+    <string name="media_editor_video_frame_preview_hint">Frame-by-frame preview for this format. Split at the start and end of a passage to cut it (exported as MP4).</string>
     <string name="media_editor_video_audio_track">Audio</string>
     <string name="media_editor_video_audio_track_number">Track</string>
     <string name="media_editor_video_audio_none">No audio</string>

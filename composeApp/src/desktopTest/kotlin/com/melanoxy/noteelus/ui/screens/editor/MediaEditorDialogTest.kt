@@ -458,4 +458,48 @@ class MediaEditorDialogTest {
             assertEquals(1, fakeEngine.lastSelectedAudioTrackIndex)
         }
     }
+
+    @Test
+    fun twoSplitsSelectAndCutMiddlePassageWithoutCuttingTail() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "MiddleCut" to "Texte")
+        val videoFile = File(tempDir, "clip.mp4").apply { writeBytes("RAW-MP4".encodeToByteArray()) }
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(videoFile)) }
+            app.waitUntil("Video editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) != null
+            }
+            app.settle()
+
+            // Seek to +2s, split; seek to +5s, split -> newly framed [2s..5s] is auto-selected
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
+            app.settle()
+
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_split)))
+            app.settle()
+
+            // Click Cut passage directly without manually re-selecting
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_cut_segment)))
+            app.settle()
+
+            screen.clickOn(hasText(getString(Res.string.media_editor_add)))
+            app.waitUntil("Exported video inserted") {
+                app.editorText.contains(".mp4)")
+            }
+            assertEquals(listOf(0L..2_000L, 5_000L..75_000L), fakeEngine.lastExportRanges)
+        }
+    }
 }
