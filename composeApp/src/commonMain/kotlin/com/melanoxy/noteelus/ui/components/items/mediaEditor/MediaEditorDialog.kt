@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -191,9 +192,13 @@ fun MediaEditorDialog(
     var videoPositionMs by remember(file) { mutableStateOf(initialVideoPositionMs) }
     var isVideoPlaying by remember(file) { mutableStateOf(false) }
 
+    var lastDecodedFrameMs by remember(file) { mutableStateOf<Long?>(null) }
+
     var isLoading by remember(file) { mutableStateOf(true) }
     var isExporting by remember(file) { mutableStateOf(false) }
+    var exportProgress by remember(file) { mutableStateOf(0f) }
     var errorRes by remember(file) { mutableStateOf<org.jetbrains.compose.resources.StringResource?>(null) }
+    val supportsExportForFile = remember(file, engine) { engine.supportsVideoExportFor(file.name) }
     val scope = rememberCoroutineScope()
 
     // Cleanup video player & staged temp files on dispose
@@ -267,8 +272,11 @@ fun MediaEditorDialog(
 
             val poster = videoPlayer?.let { vp ->
                 runCatching { vp.posterOf(resolvedPath, 960, 0L) }.getOrNull()
-            }
+            } ?: runCatching { engine.probeVideoPoster(resolvedPath, 960, 0L) }.getOrNull()
             videoPoster = poster
+            if (poster?.picture != null) {
+                lastDecodedFrameMs = 0L
+            }
             var dur = poster?.durationMillis?.takeIf { it > 0L } ?: 0L
 
             if (videoPlayer != null && videoPlayer.playsItself(file.name)) {
@@ -291,13 +299,39 @@ fun MediaEditorDialog(
             }
             isLoading = false
 
-            if (dur > 0L && videoPlayer != null) {
+            if (dur > 0L) {
                 val maxTs = (dur - 40L).coerceAtLeast(0L)
                 val stamps = List(FILMSTRIP_COUNT) { idx ->
                     if (FILMSTRIP_COUNT <= 1) 0L else (maxTs * idx) / (FILMSTRIP_COUNT - 1)
                 }
-                videoThumbnails = runCatching { videoPlayer.thumbnailsOf(resolvedPath, stamps, 160) }.getOrDefault(emptyList())
+                val nativeThumbs = videoPlayer?.let { vp ->
+                    runCatching { vp.thumbnailsOf(resolvedPath, stamps, 160) }.getOrDefault(emptyList())
+                }.orEmpty()
+                videoThumbnails = if (nativeThumbs.any { it != null }) {
+                    nativeThumbs
+                } else {
+                    runCatching { engine.extractVideoThumbnails(resolvedPath, stamps, 160) }.getOrDefault(emptyList())
+                }
             }
+        }
+    }
+
+    // Live debounced frame preview when scrubbing a container without native live playback (e.g. MKV/WebM/AVI)
+    LaunchedEffect(localVideoPath, loadedVideo, videoDurationMs, videoPositionMs) {
+        val path = localVideoPath ?: return@LaunchedEffect
+        if (loadedVideo != null || videoDurationMs <= 0L) return@LaunchedEffect
+        if (lastDecodedFrameMs == videoPositionMs && videoPoster?.picture != null) return@LaunchedEffect
+        delay(80L)
+        val frame = runCatching { engine.extractVideoFrame(path, 960, videoPositionMs) }.getOrNull()
+        if (frame != null) {
+            val prev = videoPoster
+            videoPoster = VideoPoster(
+                picture = frame,
+                width = prev?.width?.takeIf { it > 0 } ?: frame.width,
+                height = prev?.height?.takeIf { it > 0 } ?: frame.height,
+                durationMillis = videoDurationMs,
+            )
+            lastDecodedFrameMs = videoPositionMs
         }
     }
 
@@ -329,7 +363,7 @@ fun MediaEditorDialog(
     val canConfirm = !isLoading && !isExporting && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
     } else {
-        localVideoPath != null && (videoTimeline.isUnmodified() || engine.supportsVideoExport)
+        localVideoPath != null && (videoTimeline.isUnmodified() || supportsExportForFile)
     })
 
     Dialog(
@@ -422,7 +456,7 @@ fun MediaEditorDialog(
                                 selectedSegmentId = selectedSegmentId,
                                 positionMs = videoPositionMs,
                                 isPlaying = isVideoPlaying,
-                                supportsExport = engine.supportsVideoExport,
+                                supportsExport = supportsExportForFile,
                                 isNarrow = isNarrow,
                                 onTimelineChange = { updated ->
                                     videoTimeline = updated
@@ -481,7 +515,18 @@ fun MediaEditorDialog(
                     }
 
                     // Hairline + Footer
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
+                    if (isExporting) {
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(Notee.colors.insetBg)) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(exportProgress.coerceIn(0.03f, 1f))
+                                    .fillMaxHeight()
+                                    .background(Notee.colors.accent)
+                            )
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
+                    }
                     EditorBottom(
                         legend = legend,
                         isNarrow = isNarrow,
@@ -492,6 +537,7 @@ fun MediaEditorDialog(
                         onConfirm = {
                             if (!canConfirm) return@EditorBottom
                             errorRes = null
+                            exportProgress = 0f
                             isExporting = true
                             scope.launch {
                                 try {
@@ -522,6 +568,7 @@ fun MediaEditorDialog(
                                             sourcePath = srcPath,
                                             keptRanges = videoTimeline.keptRanges(),
                                             outputPath = outPath,
+                                            onProgress = { exportProgress = it },
                                         )
                                         if (res.isSuccess) {
                                             val (editedName, _) = editedFileNameFor(file.name, "mp4")
@@ -537,6 +584,7 @@ fun MediaEditorDialog(
                                     errorRes = if (isVideo) Res.string.media_editor_video_export_failed
                                     else Res.string.media_editor_image_export_failed
                                 } finally {
+                                    exportProgress = 0f
                                     isExporting = false
                                 }
                             }

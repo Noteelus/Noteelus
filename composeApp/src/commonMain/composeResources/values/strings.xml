@@ -145,10 +145,13 @@
     <string name="media_editor_video_play">Play</string>
     <string name="media_editor_video_pause">Pause</string>
     <string name="media_editor_video_step_back_1s">Back 1 second</string>
+    <string name="media_editor_video_step_back_10s">Back 10 seconds</string>
     <string name="media_editor_video_step_back">Back 0.1 second</string>
     <string name="media_editor_video_step_forward">Forward 0.1 second</string>
     <string name="media_editor_video_step_forward_1s">Forward 1 second</string>
+    <string name="media_editor_video_step_forward_10s">Forward 10 seconds</string>
     <string name="media_editor_video_hint">Move the playhead and split to cut out unwanted passages.</string>
+    <string name="media_editor_video_frame_preview_hint">Frame-by-frame preview for this format. Move the playhead and split to cut passages (exported as MP4).</string>
     <string name="media_editor_video_kept_summary">%1$s kept of %2$s</string>
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">Video cutting is unavailable on this system (install ffmpeg to enable it). You can still import the original video.</string>

@@ -184,6 +184,7 @@ class MediaEditorPicturesTest {
         }
         val previewEngine = object : MediaEditorEngine by DesktopMediaEditorEngine() {
             override val supportsVideoExport: Boolean = true
+            override fun supportsVideoExportFor(fileName: String): Boolean = true
         }
         val cutTimeline = VideoCutTimeline(
             durationMs = 42_000L,

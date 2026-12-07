@@ -142,4 +142,73 @@ class DesktopMediaEditorEngineTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun mkvVideoProbingThumbnailsAndMultiSegmentExportWork() = runBlocking {
+        if (!engine.supportsVideoExportFor("sample.mkv")) return@runBlocking
+        val ffmpegExe = sequenceOf(
+            System.getenv("NOTEELUS_FFMPEG"),
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/usr/bin/ffmpeg",
+        ).filterNotNull().firstOrNull { File(it).canExecute() } ?: "ffmpeg"
+
+        val tempDir = createTempDirectory("media-editor-mkv-test").toFile()
+        try {
+            val srtFile = File(tempDir, "subs.srt").apply {
+                writeText("1\n00:00:00,200 --> 00:00:03,500\nSample subtitle\n")
+            }
+            val mkvFile = File(tempDir, "sample.mkv")
+            val gen = ProcessBuilder(
+                ffmpegExe, "-y", "-v", "error",
+                "-f", "lavfi", "-i", "testsrc=duration=4.0:size=320x240:rate=24",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=4.0",
+                "-f", "lavfi", "-i", "sine=frequency=880:duration=4.0",
+                "-i", srtFile.absolutePath,
+                "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-c:s", "srt",
+                mkvFile.absolutePath,
+            ).redirectErrorStream(true).start()
+            val genOut = gen.inputStream.bufferedReader().readText()
+            assertEquals(0, gen.waitFor(), "Failed to generate test MKV: $genOut")
+
+            val poster = engine.probeVideoPoster(mkvFile.absolutePath, maxWidth = 320, atMillis = 0L)
+            assertNotNull(poster, "MKV poster should probe via ffprobe/ffmpeg")
+            assertNotNull(poster.picture, "MKV poster bitmap should decode")
+            assertEquals(320, poster.width)
+            assertEquals(240, poster.height)
+            assertTrue(poster.durationMillis in 3700L..4300L, "Expected ~4000ms, got ${poster.durationMillis}")
+
+            val scrubbedFrame = engine.extractVideoFrame(mkvFile.absolutePath, maxWidth = 320, atMillis = 2_000L)
+            assertNotNull(scrubbedFrame, "Scrubbed MKV frame at 2000ms should decode")
+
+            val thumbs = engine.extractVideoThumbnails(mkvFile.absolutePath, listOf(200L, 1_800L, 3_200L), maxWidth = 120)
+            assertEquals(3, thumbs.size)
+            assertTrue(thumbs.all { it != null }, "All 3 MKV filmstrip thumbnails should decode")
+
+            val outMp4 = File(tempDir, "cut-from-mkv.mp4")
+            val progressEvents = mutableListOf<Float>()
+            val exportRes = engine.exportVideoSegments(
+                sourcePath = mkvFile.absolutePath,
+                keptRanges = listOf(0L..1_000L, 2_500L..3_800L),
+                outputPath = outMp4.absolutePath,
+                onProgress = { progressEvents += it },
+            )
+            assertTrue(exportRes.isSuccess, "MKV export failed: ${exportRes.exceptionOrNull()}")
+            assertTrue(outMp4.exists() && outMp4.length() > 1000L)
+            assertTrue(progressEvents.lastOrNull() == 1f, "Expected final progress 1.0f, got $progressEvents")
+
+            val outPoster = engine.probeVideoPoster(outMp4.absolutePath, maxWidth = 320, atMillis = 0L)
+            assertNotNull(outPoster)
+            assertTrue(outPoster.durationMillis in 1900L..2700L, "Expected ~2300ms exported, got ${outPoster.durationMillis}")
+
+            if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
+                val avPoster = MacAvVideoPlayer().posterOf(outMp4.absolutePath, 320, 0L)
+                assertNotNull(avPoster, "Exported MP4 from MKV must play natively in MacAvVideoPlayer")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

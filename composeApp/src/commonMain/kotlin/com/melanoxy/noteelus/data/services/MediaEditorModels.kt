@@ -433,9 +433,17 @@ data class EditedImageResult(
 
 interface MediaEditorEngine {
     val supportsVideoExport: Boolean
+    fun supportsVideoExportFor(fileName: String): Boolean = supportsVideoExport
     suspend fun probeImageSize(bytes: ByteArray): Pair<Int, Int>?
     suspend fun decodeImagePreview(bytes: ByteArray, maxDimensionPx: Int = 1600): ImagePreviewData?
     suspend fun applyImageEdit(bytes: ByteArray, originalName: String, spec: ImageEditSpec): EditedImageResult
+    suspend fun probeVideoPoster(sourcePath: String, maxWidth: Int = 960, atMillis: Long = 0L): VideoPoster? = null
+    suspend fun extractVideoFrame(sourcePath: String, maxWidth: Int = 960, atMillis: Long): ImageBitmap? = null
+    suspend fun extractVideoThumbnails(
+        sourcePath: String,
+        timestampsMillis: List<Long>,
+        maxWidth: Int = 160,
+    ): List<ImageBitmap?> = emptyList()
     suspend fun exportVideoSegments(
         sourcePath: String,
         keptRanges: List<LongRange>,

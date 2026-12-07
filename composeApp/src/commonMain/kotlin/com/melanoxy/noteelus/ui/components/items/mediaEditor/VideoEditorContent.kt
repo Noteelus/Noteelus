@@ -87,6 +87,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_media_editor_timeline
 import noteelus.composeapp.generated.resources.media_editor_video_cut_segment
 import noteelus.composeapp.generated.resources.media_editor_video_export_unavailable
+import noteelus.composeapp.generated.resources.media_editor_video_frame_preview_hint
 import noteelus.composeapp.generated.resources.media_editor_video_hint
 import noteelus.composeapp.generated.resources.media_editor_video_keep_segment
 import noteelus.composeapp.generated.resources.media_editor_video_merge
@@ -94,8 +95,10 @@ import noteelus.composeapp.generated.resources.media_editor_video_pause
 import noteelus.composeapp.generated.resources.media_editor_video_play
 import noteelus.composeapp.generated.resources.media_editor_video_split
 import noteelus.composeapp.generated.resources.media_editor_video_step_back
+import noteelus.composeapp.generated.resources.media_editor_video_step_back_10s
 import noteelus.composeapp.generated.resources.media_editor_video_step_back_1s
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward
+import noteelus.composeapp.generated.resources.media_editor_video_step_forward_10s
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward_1s
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -104,6 +107,7 @@ import kotlin.math.roundToLong
 
 private const val STEP_SMALL_MS = 100L
 private const val STEP_LARGE_MS = 1_000L
+private const val STEP_TEN_SECONDS_MS = 10_000L
 
 private sealed interface TimelineDragMode {
     data object Scrub : TimelineDragMode
@@ -281,6 +285,15 @@ internal fun VideoEditorContent(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val showLongJump = durationMs >= 120_000L && !isNarrow
+                if (showLongJump) {
+                    StepSmallButton(
+                        label = "-10s",
+                        tooltip = stringResource(Res.string.media_editor_video_step_back_10s),
+                        enabled = durationMs > 0L,
+                        onClick = { onStepSeek(-STEP_TEN_SECONDS_MS) },
+                    )
+                }
                 StepSmallButton(
                     label = "-1s",
                     tooltip = stringResource(Res.string.media_editor_video_step_back_1s),
@@ -314,6 +327,14 @@ internal fun VideoEditorContent(
                     enabled = durationMs > 0L,
                     onClick = { onStepSeek(STEP_LARGE_MS) },
                 )
+                if (showLongJump) {
+                    StepSmallButton(
+                        label = "+10s",
+                        tooltip = stringResource(Res.string.media_editor_video_step_forward_10s),
+                        enabled = durationMs > 0L,
+                        onClick = { onStepSeek(STEP_TEN_SECONDS_MS) },
+                    )
+                }
             }
 
             FlowRow(
@@ -379,11 +400,12 @@ internal fun VideoEditorContent(
             onSeek = onSeek,
         )
 
-        val hintText = if (!supportsExport) {
-            stringResource(Res.string.media_editor_video_export_unavailable)
-        } else if (!isNarrow) {
-            stringResource(Res.string.media_editor_video_hint)
-        } else null
+        val hintText = when {
+            !supportsExport -> stringResource(Res.string.media_editor_video_export_unavailable)
+            video == null && durationMs > 0L -> stringResource(Res.string.media_editor_video_frame_preview_hint)
+            !isNarrow -> stringResource(Res.string.media_editor_video_hint)
+            else -> null
+        }
         if (hintText != null) {
             Text(
                 text = hintText,
