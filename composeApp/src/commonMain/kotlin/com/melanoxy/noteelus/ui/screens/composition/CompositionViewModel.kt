@@ -639,7 +639,11 @@ class CompositionViewModel(
                     }
                 },
                 onSaveCopy = fileSaver?.takeIf {
-                    item.uiState.kind == NoteeAttachmentKind.File || item.uiState.kind == NoteeAttachmentKind.OnlineOnly
+                    item.uiState.kind == NoteeAttachmentKind.Gallery ||
+                        item.uiState.kind == NoteeAttachmentKind.Video ||
+                        item.uiState.kind == NoteeAttachmentKind.Audio ||
+                        item.uiState.kind == NoteeAttachmentKind.File ||
+                        item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
                     calls.of1(item.key, "save copy") { file -> saveAttachmentCopy(file, openNoteId) }
                 },

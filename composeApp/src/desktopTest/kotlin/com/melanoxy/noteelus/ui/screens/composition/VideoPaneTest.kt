@@ -47,6 +47,7 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -66,6 +67,8 @@ import noteelus.composeapp.generated.resources.composition_video_poster_picker
 import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.composition_video_unmute
 import noteelus.composeapp.generated.resources.composition_video_volume
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
+import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -1228,6 +1231,41 @@ class VideoPaneTest {
             }
         } finally {
             vaultApp.close()
+        }
+    }
+
+    @Test
+    fun videoThreeDotsMenuSavesACopyViaFileSaver(): Unit = runBlocking {
+        val videoBytes = byteArrayOf(0, 0, 0, 24, 102, 116, 121, 112)
+        app.fileStorageManager.files["$storage/v.mp4"] = videoBytes
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        val optionsLabel = getString(Res.string.composition_picture_options)
+        val saveCopyLabel = getString(Res.string.note_details_action_save_copy)
+
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val initial = frameOnce(screen) { boxOf(it, FIRST) != null }
+            val posterBox = assertNotNull(boxOf(initial, FIRST))
+
+            screen.hoverAt(posterBox.left + 80f, posterBox.top + 80f)
+            screen.clockMillis += 1_000
+            screen.renderFrame()
+            waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
+            screen.clickOn(withVisibleDescription(optionsLabel))
+            screen.renderFrame()
+            waitUntil("save copy entry shows") { screen.boundsOf(withText(saveCopyLabel)) != null }
+            screen.clickOn(withText(saveCopyLabel))
+
+            waitUntil("video copy saved") { app.fileSaver.files.size == 1 }
+            val saved = app.fileSaver.files.single()
+            assertEquals("Vacances", saved.baseName)
+            assertEquals("mp4", saved.extension)
+            assertTrue(saved.bytes.contentEquals(videoBytes))
+            val savedSnack = NativeText.ResourceText(Res.string.snackbar_media_export_saved)
+            waitUntil("saved snackbar shown") { app.noteeManager.snackbars.toList() == listOf(savedSnack) }
         }
     }
 

@@ -87,6 +87,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
@@ -134,6 +135,7 @@ import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_align_left
 import noteelus.composeapp.generated.resources.composition_table_align_right
 import noteelus.composeapp.generated.resources.composition_table_column_align
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1025,7 +1027,16 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
     }.orEmpty()
+    val saveCopy = uiState.onSaveCopy?.let { onSaveCopy ->
+        listOf(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.note_details_action_save_copy),
+                icon = ActionbarIconPack.FileDownload,
+                onClick = { onSaveCopy(file) },
+            )
+        )
+    }.orEmpty()
     val delete = uiState.onDelete?.let { onDelete -> listOf(paneDeleteEntry { onDelete(file) }) }.orEmpty()
     // Supprimer comes last, under what its block's menu does, as in every menu of the pane
-    return groupedMenuEntries(looks, gallery, caption, LocalPaneItemMenuEntries.current, delete)
+    return groupedMenuEntries(looks, gallery, caption + saveCopy, LocalPaneItemMenuEntries.current, delete)
 }

@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
@@ -48,6 +49,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_move_up
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
 
 // The area of the rendered pane whose menu is open, where the pointer was, and the entries the text
@@ -349,16 +351,21 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
 // in an entry named after it
 @Composable
 private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMenuEntry> {
-    val onEditCaption = uiState.onEditCaption ?: return emptyList()
-    val onDelete = uiState.onDelete ?: return emptyList()
+    val onEditCaption = uiState.onEditCaption
+    val onSaveCopy = uiState.onSaveCopy
+    val onDelete = uiState.onDelete
+    if (onEditCaption == null && onSaveCopy == null && onDelete == null) return emptyList()
     val editCaption = stringResource(Res.string.composition_menu_edit_caption)
+    val saveCopyLabel = stringResource(Res.string.note_details_action_save_copy)
     val entriesOf: @Composable (NoteeAttachedFile) -> List<NoteeMenuEntry> = { file ->
-        listOf(
-            NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }),
-            paneDeleteEntry { onDelete(file) },
+        listOfNotNull(
+            onEditCaption?.let { edit -> NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { edit(file) }) },
+            onSaveCopy?.let { save -> NoteeMenuEntry.Action(label = saveCopyLabel, icon = ActionbarIconPack.FileDownload, onClick = { save(file) }) },
+            onDelete?.let { del -> paneDeleteEntry { del(file) } },
         )
     }
     val files = uiState.files.filter { it.place != null }
+    if (files.isEmpty()) return emptyList()
     return if (files.size == 1) entriesOf(files[0]) else files.map { file ->
         NoteeMenuEntry.SubMenu(label = file.alt.ifEmpty { file.name }, icon = ActionbarIconPack.FileTypeJpg, entries = entriesOf(file))
     }
