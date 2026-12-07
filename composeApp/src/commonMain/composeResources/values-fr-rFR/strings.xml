@@ -141,10 +141,13 @@
     <string name="media_editor_video_play">Lire</string>
     <string name="media_editor_video_pause">Pause</string>
     <string name="media_editor_video_step_back_1s">Reculer de 1 seconde</string>
+    <string name="media_editor_video_step_back_10s">Reculer de 10 secondes</string>
     <string name="media_editor_video_step_back">Reculer de 0,1 seconde</string>
     <string name="media_editor_video_step_forward">Avancer de 0,1 seconde</string>
     <string name="media_editor_video_step_forward_1s">Avancer de 1 seconde</string>
+    <string name="media_editor_video_step_forward_10s">Avancer de 10 secondes</string>
     <string name="media_editor_video_hint">Déplacez la tête de lecture puis scindez pour couper les passages indésirables.</string>
+    <string name="media_editor_video_frame_preview_hint">Aperçu image par image pour ce format. Déplacez la tête de lecture puis scindez pour couper (exporté en MP4).</string>
     <string name="media_editor_video_kept_summary">%1$s conservé sur %2$s</string>
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">La découpe vidéo n'est pas disponible sur ce système (installez ffmpeg pour l'activer). Vous pouvez tout de même importer la vidéo d'origine.</string>

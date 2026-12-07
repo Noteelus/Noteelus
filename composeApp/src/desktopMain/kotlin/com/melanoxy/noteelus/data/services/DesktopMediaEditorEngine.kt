@@ -6,6 +6,11 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
@@ -16,26 +21,82 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 import java.io.File
+import java.nio.file.Files
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 class DesktopMediaEditorEngine : MediaEditorEngine {
 
-    private val hasFfmpeg: Boolean by lazy {
-        if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
-            true
-        } else {
-            runCatching {
-                val proc = ProcessBuilder("ffmpeg", "-version")
-                    .redirectErrorStream(true)
-                    .start()
-                proc.waitFor() == 0
-            }.getOrDefault(false)
+    private val macNativeVideoExtensions = setOf("mp4", "m4v", "mov")
+
+    private fun isMacNativeContainer(pathOrName: String): Boolean =
+        pathOrName.substringAfterLast('.', "").lowercase(Locale.US) in macNativeVideoExtensions
+
+    private val ffmpegPath: String? by lazy { resolveBinary("ffmpeg") }
+    private val ffprobePath: String? by lazy { resolveBinary("ffprobe") }
+
+    private fun resolveBinary(name: String): String? {
+        val envOverride = System.getenv("NOTEELUS_${name.uppercase(Locale.US)}")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        val platformDirs = when (PlatformUtil.current) {
+            Platform.MacOS -> listOf("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin")
+            Platform.Linux -> listOf("/usr/local/bin", "/usr/bin", "/snap/bin")
+            else -> emptyList()
         }
+        val pathDirs = System.getenv("PATH")
+            ?.split(File.pathSeparator)
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
+
+        val candidates = buildList {
+            if (envOverride != null) add(envOverride)
+            val fileNames = if (PlatformUtil.current == Platform.Windows) {
+                listOf("$name.exe", name)
+            } else {
+                listOf(name)
+            }
+            for (dir in platformDirs + pathDirs) {
+                for (fileName in fileNames) {
+                    add(File(dir, fileName).absolutePath)
+                }
+            }
+        }.distinct()
+
+        for (candidate in candidates) {
+            val file = File(candidate)
+            if (!file.isFile || !file.canExecute()) continue
+            var proc: Process? = null
+            val ok = runCatching {
+                proc = ProcessBuilder(candidate, "-version")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                val finished = proc!!.waitFor(5, TimeUnit.SECONDS)
+                if (!finished) {
+                    proc!!.destroyForcibly()
+                    false
+                } else {
+                    proc!!.exitValue() == 0
+                }
+            }.getOrElse {
+                proc?.destroyForcibly()
+                false
+            }
+            if (ok) return candidate
+        }
+        return null
     }
 
     override val supportsVideoExport: Boolean
-        get() = (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) || hasFfmpeg
+        get() = (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) || ffmpegPath != null
+
+    override fun supportsVideoExportFor(fileName: String): Boolean =
+        (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable && isMacNativeContainer(fileName)) ||
+            ffmpegPath != null
 
     override suspend fun probeImageSize(bytes: ByteArray): Pair<Int, Int>? = withContext(Dispatchers.Default) {
         runCatching {
@@ -154,25 +215,180 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         )
     }
 
+    private data class ProbedVideoMeta(
+        val width: Int,
+        val height: Int,
+        val durationMs: Long,
+    )
+
+    override suspend fun probeVideoPoster(sourcePath: String, maxWidth: Int, atMillis: Long): VideoPoster? =
+        withContext(Dispatchers.IO) {
+            val meta = probeVideoMetadata(sourcePath) ?: return@withContext null
+            if (meta.durationMs <= 0L) return@withContext null
+            val frame = extractVideoFrame(sourcePath, maxWidth, atMillis)
+            VideoPoster(
+                picture = frame,
+                width = meta.width,
+                height = meta.height,
+                durationMillis = meta.durationMs,
+            )
+        }
+
+    override suspend fun extractVideoFrame(sourcePath: String, maxWidth: Int, atMillis: Long): ImageBitmap? =
+        withContext(Dispatchers.IO) {
+            val ffmpeg = ffmpegPath ?: return@withContext null
+            val safeMaxW = maxWidth.coerceAtLeast(16)
+            val firstAttempt = decodeSingleFrame(ffmpeg, sourcePath, safeMaxW, atMillis)
+            if (firstAttempt != null || atMillis <= 500L) {
+                firstAttempt
+            } else {
+                decodeSingleFrame(ffmpeg, sourcePath, safeMaxW, (atMillis - 500L).coerceAtLeast(0L))
+            }
+        }
+
+    override suspend fun extractVideoThumbnails(
+        sourcePath: String,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        if (timestampsMillis.isEmpty() || ffmpegPath == null) return emptyList()
+        val semaphore = Semaphore(4)
+        return coroutineScope {
+            timestampsMillis.map { ts ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        extractVideoFrame(sourcePath, maxWidth, ts)
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    private fun probeVideoMetadata(sourcePath: String): ProbedVideoMeta? {
+        val ffprobe = ffprobePath ?: return null
+        var process: Process? = null
+        try {
+            process = ProcessBuilder(
+                ffprobe,
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=width,height:stream_side_data=rotation:stream_tags=rotate:format=duration",
+                "-of", "default=noprint_wrappers=1",
+                sourcePath,
+            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+
+            val stdout = process.inputStream.bufferedReader().readText()
+            val finished = process.waitFor(15, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return null
+            }
+            if (process.exitValue() != 0) return null
+
+            var width = 0
+            var height = 0
+            var durationMs = 0L
+            var rotationDeg = 0
+            stdout.lineSequence().forEach { line ->
+                val idx = line.indexOf('=')
+                if (idx <= 0) return@forEach
+                val key = line.substring(0, idx).trim()
+                val value = line.substring(idx + 1).trim()
+                when (key) {
+                    "width" -> value.toIntOrNull()?.let { if (it > 0) width = it }
+                    "height" -> value.toIntOrNull()?.let { if (it > 0) height = it }
+                    "duration" -> value.toDoubleOrNull()?.let { sec ->
+                        if (sec.isFinite() && sec > 0.0) {
+                            durationMs = (sec * 1000.0).roundToLong()
+                        }
+                    }
+                    "rotation", "TAG:rotate" -> value.toDoubleOrNull()?.let { deg ->
+                        if (deg.isFinite()) rotationDeg = deg.roundToInt()
+                    }
+                }
+            }
+            if (width <= 0 || height <= 0 || durationMs <= 0L) return null
+            val normRot = ((rotationDeg % 360) + 360) % 360
+            return if (normRot == 90 || normRot == 270) {
+                ProbedVideoMeta(width = height, height = width, durationMs = durationMs)
+            } else {
+                ProbedVideoMeta(width = width, height = height, durationMs = durationMs)
+            }
+        } catch (e: CancellationException) {
+            process?.destroyForcibly()
+            throw e
+        } catch (_: Throwable) {
+            process?.destroyForcibly()
+            return null
+        }
+    }
+
+    private fun decodeSingleFrame(
+        ffmpeg: String,
+        sourcePath: String,
+        maxWidth: Int,
+        atMillis: Long,
+    ): ImageBitmap? {
+        var process: Process? = null
+        try {
+            val secStr = String.format(Locale.US, "%.3f", atMillis.coerceAtLeast(0L) / 1000.0)
+            val vf = "scale=max(2\\,trunc(min($maxWidth\\,iw)/2)*2):-2"
+            process = ProcessBuilder(
+                ffmpeg,
+                "-v", "error",
+                "-ss", secStr,
+                "-i", sourcePath,
+                "-frames:v", "1",
+                "-vf", vf,
+                "-f", "image2pipe",
+                "-vcodec", "mjpeg",
+                "-q:v", "4",
+                "-",
+            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+
+            val bytes = process.inputStream.readBytes()
+            val finished = process.waitFor(15, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return null
+            }
+            if (process.exitValue() != 0 || bytes.isEmpty()) return null
+            val img = Image.makeFromEncoded(bytes)
+            return Bitmap.makeFromImage(img).asComposeImageBitmap()
+        } catch (e: CancellationException) {
+            process?.destroyForcibly()
+            throw e
+        } catch (_: Throwable) {
+            process?.destroyForcibly()
+            return null
+        }
+    }
+
     override suspend fun exportVideoSegments(
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
         onProgress: (Float) -> Unit,
     ): Result<Unit> {
-        if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
+        if (PlatformUtil.current == Platform.MacOS &&
+            MacAvVideoPlayer.isAvailable &&
+            isMacNativeContainer(sourcePath)
+        ) {
             onProgress(0.1f)
             val res = MacAvVideoPlayer.exportVideoSegments(sourcePath, keptRanges, outputPath)
-            if (res.isSuccess) onProgress(1f)
-            return res
+            if (res.isSuccess) {
+                onProgress(1f)
+                return res
+            }
+            if (ffmpegPath == null) return res
         }
-        if (!hasFfmpeg) {
-            return Result.failure(IllegalStateException("ffmpeg is not available on this system"))
-        }
-        return exportWithFfmpeg(sourcePath, keptRanges, outputPath, onProgress)
+        val ffmpeg = ffmpegPath
+            ?: return Result.failure(IllegalStateException("ffmpeg is not available on this system"))
+        return exportWithFfmpeg(ffmpeg, sourcePath, keptRanges, outputPath, onProgress)
     }
 
     private suspend fun exportWithFfmpeg(
+        ffmpeg: String,
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
@@ -181,63 +397,134 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         if (keptRanges.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("No segments to export"))
         }
-        val hasAudio = runCatching {
-            val probe = ProcessBuilder(
-                "ffprobe", "-v", "error", "-select_streams", "a",
-                "-show_entries", "stream=index", "-of", "csv=p=0", sourcePath
-            ).redirectErrorStream(true).start()
-            val out = probe.inputStream.bufferedReader().readText().trim()
-            probe.waitFor() == 0 && out.isNotEmpty()
-        }.getOrDefault(false)
-
-        onProgress(0.15f)
+        onProgress(0.05f)
         File(outputPath).parentFile?.mkdirs()
 
-        val filter = buildString {
-            keptRanges.forEachIndexed { idx, range ->
-                val startSec = String.format(Locale.US, "%.3f", range.first / 1000.0)
-                val endSec = String.format(Locale.US, "%.3f", range.last / 1000.0)
-                append("[0:v]trim=start=$startSec:end=$endSec,setpts=PTS-STARTPTS[v$idx];")
-                if (hasAudio) {
-                    append("[0:a]atrim=start=$startSec:end=$endSec,asetpts=PTS-STARTPTS[a$idx];")
-                }
-            }
-            for (idx in keptRanges.indices) {
-                append("[v$idx]")
-                if (hasAudio) append("[a$idx]")
-            }
-            if (hasAudio) {
-                append("concat=n=${keptRanges.size}:v=1:a=1[outv][outa]")
-            } else {
-                append("concat=n=${keptRanges.size}:v=1:a=0[outv]")
-            }
-        }
-
-        val cmd = mutableListOf(
-            "ffmpeg", "-y", "-i", sourcePath,
-            "-filter_complex", filter,
-            "-map", "[outv]",
-        )
-        if (hasAudio) {
-            cmd += listOf("-map", "[outa]")
-        }
-        cmd += listOf("-movflags", "+faststart", outputPath)
-
+        var workDir: File? = null
         try {
-            val process = ProcessBuilder(cmd).redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().readText()
-            val exit = process.waitFor()
-            if (exit == 0 && File(outputPath).exists() && File(outputPath).length() > 0L) {
-                onProgress(1f)
-                Result.success(Unit)
-            } else {
-                runCatching { File(outputPath).delete() }
-                Result.failure(IllegalStateException("ffmpeg failed ($exit): ${output.takeLast(300)}"))
+            val encodeSegment: (LongRange, File, Boolean) -> Result<Unit> = { range, targetFile, faststart ->
+                val startMs = range.first.coerceAtLeast(0L)
+                val durMs = (range.last - range.first).coerceAtLeast(1L)
+                val startSec = String.format(Locale.US, "%.3f", startMs / 1000.0)
+                val durSec = String.format(Locale.US, "%.3f", durMs / 1000.0)
+
+                val encoderCandidates = if (PlatformUtil.current == Platform.MacOS) {
+                    listOf(
+                        listOf("-c:v", "h264_videotoolbox", "-q:v", "65"),
+                        listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "21"),
+                    )
+                } else {
+                    listOf(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "21"))
+                }
+
+                var lastError: Result<Unit>? = null
+                for (videoCodecArgs in encoderCandidates) {
+                    val cmd = mutableListOf(
+                        ffmpeg,
+                        "-y",
+                        "-v", "error",
+                        "-ss", startSec,
+                        "-i", sourcePath,
+                        "-t", durSec,
+                        "-map", "0:v:0",
+                        "-map", "0:a:0?",
+                        "-sn",
+                        "-dn",
+                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                        "-pix_fmt", "yuv420p",
+                    )
+                    cmd += videoCodecArgs
+                    cmd += listOf("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
+                    if (faststart) {
+                        cmd += listOf("-movflags", "+faststart")
+                    }
+                    cmd += targetFile.absolutePath
+
+                    val runRes = runFfmpegCommand(cmd, targetFile)
+                    if (runRes.isSuccess) {
+                        lastError = runRes
+                        break
+                    } else {
+                        lastError = runRes
+                    }
+                }
+                lastError ?: Result.failure(IllegalStateException("ffmpeg segment export failed"))
             }
+
+            if (keptRanges.size == 1) {
+                val res = encodeSegment(keptRanges.first(), File(outputPath), true)
+                if (res.isSuccess) {
+                    onProgress(1f)
+                }
+                return@withContext res
+            }
+
+            workDir = Files.createTempDirectory("noteelus-ffmpeg-").toFile()
+            val segmentFiles = mutableListOf<File>()
+            keptRanges.forEachIndexed { idx, range ->
+                val segFile = File(workDir, "seg_$idx.mp4")
+                val res = encodeSegment(range, segFile, false)
+                if (res.isFailure) {
+                    runCatching { File(outputPath).delete() }
+                    return@withContext res
+                }
+                segmentFiles += segFile
+                onProgress(0.1f + 0.75f * ((idx + 1).toFloat() / keptRanges.size.toFloat()))
+            }
+
+            val concatFile = File(workDir, "concat.txt")
+            concatFile.writeText(
+                segmentFiles.joinToString("\n") { seg ->
+                    val escaped = seg.absolutePath.replace("'", "'\\''")
+                    "file '$escaped'"
+                }
+            )
+            val concatCmd = listOf(
+                ffmpeg,
+                "-y",
+                "-v", "error",
+                "-f", "concat",
+                "-safe", "0",
+                "-i", concatFile.absolutePath,
+                "-c", "copy",
+                "-movflags", "+faststart",
+                outputPath,
+            )
+            val concatRes = runFfmpegCommand(concatCmd, File(outputPath))
+            if (concatRes.isSuccess) {
+                onProgress(1f)
+            }
+            concatRes
         } catch (e: CancellationException) {
+            runCatching { File(outputPath).delete() }
             throw e
         } catch (t: Throwable) {
             runCatching { File(outputPath).delete() }
+            Result.failure(t)
+        } finally {
+            runCatching { workDir?.deleteRecursively() }
+        }
+    }
+
+    private fun runFfmpegCommand(cmd: List<String>, outputFile: File): Result<Unit> {
+        var process: Process? = null
+        return try {
+            process = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            val exit = process.waitFor()
+            if (exit == 0 && outputFile.exists() && outputFile.length() > 0L) {
+                Result.success(Unit)
+            } else {
+                runCatching { outputFile.delete() }
+                Result.failure(IllegalStateException("ffmpeg failed ($exit): ${output.takeLast(300)}"))
+            }
+        } catch (e: CancellationException) {
+            process?.destroyForcibly()
+            runCatching { outputFile.delete() }
+            throw e
+        } catch (t: Throwable) {
+            process?.destroyForcibly()
+            runCatching { outputFile.delete() }
             Result.failure(t)
         }
     }

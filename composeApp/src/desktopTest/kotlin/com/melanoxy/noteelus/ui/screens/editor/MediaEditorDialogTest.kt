@@ -58,6 +58,7 @@ class MediaEditorDialogTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fakeEngine = object : MediaEditorEngine by DesktopMediaEditorEngine() {
         override val supportsVideoExport: Boolean = true
+        override fun supportsVideoExportFor(fileName: String): Boolean = true
         var lastExportRanges: List<LongRange>? = null
         override suspend fun exportVideoSegments(
             sourcePath: String,
