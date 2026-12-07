@@ -47,10 +47,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.IntrinsicMeasurable
@@ -309,25 +305,18 @@ fun DesktopActionBar(
                     // « Fichiers » is a place, not an action on the open note: its slot stands apart
                     // from the actions', last, at the bar's foot (the owner's choice, FilesEntry.kt)
                     val places = groups.filter { group -> group.any { it.isAPlace } }
-                    val capsuleShape = RoundedCornerShape(13.dp)
-                    val capsuleBg = if (isDarkTheme) Notee.colors.menuBg else Notee.colors.cardBg
-                    val capsuleBorder = if (isDarkTheme) {
-                        Notee.colors.border
-                    } else {
-                        Color(0xFF0F172A).copy(alpha = 0.055f)
-                    }
-                    val capsuleBorderWidth = if (isDarkTheme) 1.dp else 0.5.dp
+                    val cardShape = RoundedCornerShape(ActionBarCardCorner)
+                    val cardBg = if (isDarkTheme) Notee.colors.menuBg else Notee.colors.cardBg
                     val railIconTint = if (isDarkTheme) {
                         Notee.colors.icon.copy(alpha = 0.88f)
                     } else {
                         Color(0xFF475569)
                     }
-                    val capsuleModifier = Modifier
-                        .padding(vertical = 5.dp)
-                        .softRailCapsuleShadow(13.dp, isDarkTheme)
-                        .background(capsuleBg, capsuleShape)
-                        .border(capsuleBorderWidth, capsuleBorder, capsuleShape)
-                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                    val cardModifier = Modifier
+                        .padding(vertical = 4.dp)
+                        .background(cardBg, cardShape)
+                        .border(0.5.dp, Notee.colors.border, cardShape)
+                        .padding(ActionBarCardPadding)
                     val renderActionItem: @Composable (ActionStateItem) -> Unit = { actionItem ->
                         if (actionItem.imageVector == ActionbarIconPack.Share) {
                             var shareMenuOpen by remember { mutableStateOf(false) }
@@ -398,8 +387,8 @@ fun DesktopActionBar(
                     val actionGroups = groups - places.toSet()
                     actionGroups.forEach { group ->
                         Column(
-                            modifier = capsuleModifier,
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = cardModifier,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             group.forEach { renderActionItem(it) }
@@ -407,8 +396,8 @@ fun DesktopActionBar(
                     }
                     if (places.isNotEmpty() || keychainTargets.isNotEmpty()) {
                         Column(
-                            modifier = capsuleModifier,
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = cardModifier,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             places.flatten().forEach { renderActionItem(it) }
@@ -531,30 +520,11 @@ fun DesktopActionBar(
     }
 }
 
-// Multi-layer Canvas ambient halo for floating white rail capsules in light themes
-private fun Modifier.softRailCapsuleShadow(cornerRadius: Dp, isDark: Boolean): Modifier =
-    if (isDark) this
-    else drawBehind {
-        val baseCorner = cornerRadius.toPx()
-        val layers = listOf(
-            Triple(0.032f, 1.dp.toPx(), 1.dp.toPx()),
-            Triple(0.020f, 2.5.dp.toPx(), 2.dp.toPx()),
-            Triple(0.012f, 4.5.dp.toPx(), 3.5.dp.toPx()),
-        )
-        for ((alpha, offsetY, spread) in layers) {
-            val r = baseCorner + spread
-            drawRoundRect(
-                color = Color(0xFF0F172A).copy(alpha = alpha),
-                topLeft = Offset(-spread, offsetY - spread),
-                size = Size(size.width + spread * 2f, size.height + spread * 2f),
-                cornerRadius = CornerRadius(r, r),
-            )
-        }
-    }
-
 // The groups of actions in the rail
 private val ActionBarButtonSize = 30.dp
 private val ActionBarIconSize = 18.dp
+private val ActionBarCardCorner = 9.dp
+private val ActionBarCardPadding = 4.dp
 private val ExplorerHeaderIconSize = 18.dp
 
 @Composable
