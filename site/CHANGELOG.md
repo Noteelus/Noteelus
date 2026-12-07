@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.132] - 2026-12-07
+- Fixed a Google Drive delta-sync bug where newly uploaded or moved notes (including plain notes moved into an encrypted container) could be moved to the Trash if Drive's `changes.list` lagged behind the write: all Drive creates, updates, and deletes now write through immediately to the local delta cache, stale versions in `changes.list` are ignored, and sync verifies live Drive metadata before trashing or deleting local items.
+- Restored crisp `9.dp` hairline card framing (without drop shadows) on the desktop left rail action groups.
+
 ## [1.0.130] - 2026-12-07
 - Added Spacebar (and Play button) preview of the future cut result across all video formats — keeping Space, arrow keys, `I`/`O`, and `S` active anywhere in the video editor dialog (except when typing in the caption field), applying mute selection during native preview, and generating fast on-demand MP4 preview clips for MKV/WebM/AVI containers with synchronized playhead tracking across cuts.
 
