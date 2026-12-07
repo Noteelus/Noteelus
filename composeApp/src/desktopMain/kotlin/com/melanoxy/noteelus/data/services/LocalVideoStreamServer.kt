@@ -24,6 +24,7 @@ internal class LocalVideoStreamServer(
 ) : Closeable {
 
     private val closed = AtomicBoolean(false)
+    val isClosed: Boolean get() = closed.get()
     private val safeName = sanitizeStreamFileName(name)
     private val token = randomHexToken()
     private val expectedPath = "/$token/$safeName"

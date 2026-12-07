@@ -2710,15 +2710,17 @@ class ContainerVault(
         val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null
         val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing } } ?: return null
         val sealedFile = files.sealedFile(containerUuid, storedName) ?: return null
+        val uuid = uuidPartOf(storedName)
         if (!files.exists(sealedFile)) {
+            val onlineOnly = uuid != null && uuid in files.onlineOnlyUuidsOf(containerUuid)
             AppDiagnostics.recordError(
                 tag = "vault",
                 event = "open_reader_missing",
-                details = "ext=${AppDiagnostics.safeExtensionOf(storedName)}",
+                details = "ext=${AppDiagnostics.safeExtensionOf(storedName)} onlineOnly=$onlineOnly",
             )
             return null
         }
-        val uuid = uuidPartOf(storedName) ?: return null
+        if (uuid == null) return null
         val ext = AppDiagnostics.safeExtensionOf(storedName)
         return withContext(Dispatchers.Default) {
             var source: com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? = null

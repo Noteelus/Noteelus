@@ -534,14 +534,16 @@ class MultiAccountDriveSync(
             val notes = driveDao.allNotes()
             for (name in names) {
                 val ownerNote = notes.firstOrNull { name in attachmentNamesOf(it.content) }
-                val target = if (ownerNote != null) serviceForNote(ownerNote.id) else primary
-                byService.getOrPut(target) { mutableSetOf() } += name
+                if (ownerNote != null) {
+                    val target = serviceForNote(ownerNote.id)
+                    byService.getOrPut(target) { mutableSetOf() } += name
+                } else {
+                    allServices.forEach { target ->
+                        byService.getOrPut(target) { mutableSetOf() } += name
+                    }
+                }
             }
-            if (byService.isEmpty()) {
-                allServices.forEach { it.fetchTempAttachments(names) }
-            } else {
-                byService.forEach { (service, set) -> service.fetchTempAttachments(set) }
-            }
+            byService.forEach { (service, set) -> service.fetchTempAttachments(set) }
         }
     }
 

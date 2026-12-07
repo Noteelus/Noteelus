@@ -218,6 +218,7 @@ class MacAvVideoPlayer : VideoPlayer {
         if (!playsItself(path)) return null
         val lib = MacAvNativeLoader.lib ?: return null
         val file = File(path).absoluteFile
+        if (!file.exists()) return null
         return withContext(Dispatchers.IO) {
             createPosterFromUrl(lib, file.absolutePath, file.name, maxWidth, atMillis)
         }
@@ -242,7 +243,14 @@ class MacAvVideoPlayer : VideoPlayer {
             server = withContext(Dispatchers.IO) { LocalVideoStreamServer(name, source) }
             val activeServer = server
             withContext(Dispatchers.IO) {
-                createPosterFromUrl(lib, activeServer.url, name, maxWidth, atMillis)
+                createPosterFromUrl(
+                    lib = lib,
+                    url = activeServer.url,
+                    nameForDiag = name,
+                    maxWidth = maxWidth,
+                    atMillis = atMillis,
+                    suppressErrorLog = { activeServer.isClosed },
+                )
             }
         } catch (t: Throwable) {
             if (t !is CancellationException) {
@@ -269,6 +277,7 @@ class MacAvVideoPlayer : VideoPlayer {
         if (!playsItself(path) || timestampsMillis.isEmpty()) return emptyList()
         val lib = MacAvNativeLoader.lib ?: return emptyList()
         val file = File(path).absoluteFile
+        if (!file.exists()) return emptyList()
         return withContext(Dispatchers.IO) {
             timestampsMillis.map { ts ->
                 currentCoroutineContext().ensureActive()
@@ -298,7 +307,16 @@ class MacAvVideoPlayer : VideoPlayer {
             withContext(Dispatchers.IO) {
                 timestampsMillis.map { ts ->
                     currentCoroutineContext().ensureActive()
-                    runCatching { createPosterFromUrl(lib, activeServer.url, name, maxWidth, ts)?.picture }.getOrNull()
+                    runCatching {
+                        createPosterFromUrl(
+                            lib = lib,
+                            url = activeServer.url,
+                            nameForDiag = name,
+                            maxWidth = maxWidth,
+                            atMillis = ts,
+                            suppressErrorLog = { activeServer.isClosed },
+                        )?.picture
+                    }.getOrNull()
                 }
             }
         } finally {
@@ -360,6 +378,7 @@ class MacAvVideoPlayer : VideoPlayer {
         nameForDiag: String,
         maxWidth: Int,
         atMillis: Long = 0L,
+        suppressErrorLog: () -> Boolean = { false },
     ): VideoPoster? {
         val outW = IntByReference()
         val outH = IntByReference()
@@ -369,12 +388,14 @@ class MacAvVideoPlayer : VideoPlayer {
         val errBuf = ByteArray(512)
         val posterHandle = lib.nav_poster_create_at(url, maxWidth, atMillis, outW, outH, outPicW, outPicH, outDur, errBuf, errBuf.size)
         if (posterHandle == 0L) {
-            val err = errBuf.takeWhile { it != 0.toByte() }.toByteArray().decodeToString()
-            AppDiagnostics.recordError(
-                tag = "avfoundation",
-                event = "poster_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(nameForDiag)} reason=$err",
-            )
+            if (!suppressErrorLog()) {
+                val err = errBuf.takeWhile { it != 0.toByte() }.toByteArray().decodeToString()
+                AppDiagnostics.recordError(
+                    tag = "avfoundation",
+                    event = "poster_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(nameForDiag)} stream=${url.startsWith("http")} atMs=$atMillis reason=$err",
+                )
+            }
             return null
         }
         val picW = outPicW.value
