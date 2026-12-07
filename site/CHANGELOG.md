@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.128] - 2026-12-07
+- Fixed video timeline playhead alignment and visual overlap with trim handles by placing the playhead pointer in a dedicated top lane above handles, rendering the needle behind trim grips, and giving top-lane drags scrub priority.
+- Fixed second-split selection in the video editor so framing an interior passage between two splits automatically selects that passage instead of the tail to the end of the crop, with stronger selection highlighting, an exact time-range tooltip on Cut/Keep passage, and synchronized selection during scrub and step-seek.
+
 ## [1.0.127] - 2026-12-07
 - Added **Edit** directly in the `•••` / context menu of embedded videos inside notes so you can trim, crop, filter, or adjust tracks after import without losing association.
 - Added lossless passthrough cutting (`AVAssetExportPresetPassthrough` on macOS/iOS and keyframe-aligned remuxing/trimming for MKV/MP4 on desktop) to avoid generation-loss re-encoding on repeated edits.
