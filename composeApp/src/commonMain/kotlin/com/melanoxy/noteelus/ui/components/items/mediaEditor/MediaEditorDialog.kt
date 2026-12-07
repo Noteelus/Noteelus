@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,6 +109,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
@@ -402,23 +404,26 @@ fun MediaEditorDialog(
         }
     }
 
-    // Live debounced frame preview when scrubbing a container without native live playback (e.g. MKV/WebM/AVI)
-    LaunchedEffect(localVideoPath, loadedVideo, videoDurationMs, videoPositionMs) {
+    // Live throttled frame preview when scrubbing a container without native live playback (e.g. MKV/WebM/AVI)
+    LaunchedEffect(localVideoPath, loadedVideo, videoDurationMs) {
         val path = localVideoPath ?: return@LaunchedEffect
         if (loadedVideo != null || videoDurationMs <= 0L) return@LaunchedEffect
-        if (lastDecodedFrameMs == videoPositionMs && videoPoster?.picture != null) return@LaunchedEffect
-        delay(80L)
-        val frame = runCatching { engine.extractVideoFrame(path, 960, videoPositionMs) }.getOrNull()
-        if (frame != null) {
-            val prev = videoPoster
-            videoPoster = VideoPoster(
-                picture = frame,
-                width = prev?.width?.takeIf { it > 0 } ?: frame.width,
-                height = prev?.height?.takeIf { it > 0 } ?: frame.height,
-                durationMillis = videoDurationMs,
-            )
-            lastDecodedFrameMs = videoPositionMs
-        }
+        snapshotFlow { videoPositionMs }
+            .conflate()
+            .collect { targetMs ->
+                if (lastDecodedFrameMs == targetMs && videoPoster?.picture != null) return@collect
+                val frame = runCatching { engine.extractVideoFrame(path, 960, targetMs) }.getOrNull()
+                if (frame != null) {
+                    val prev = videoPoster
+                    videoPoster = VideoPoster(
+                        picture = frame,
+                        width = prev?.width?.takeIf { it > 0 } ?: frame.width,
+                        height = prev?.height?.takeIf { it > 0 } ?: frame.height,
+                        durationMillis = videoDurationMs,
+                    )
+                    lastDecodedFrameMs = targetMs
+                }
+            }
     }
 
     // Playback loop that skips cut-out passages
