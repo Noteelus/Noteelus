@@ -66,7 +66,7 @@ internal class DriveCrossings(
     private val session: NoteEditorSession,
     private val vault: ContainerVault,
     accountDriveDao: DriveDao = database.driveDao(),
-    accountKey: String = "",
+    private val accountKey: String = "",
     private val now: () -> Long,
 ) {
     private val rawSealedDao = database.sealedDao()
@@ -1003,6 +1003,7 @@ internal class DriveCrossings(
                 row.fileId, name = noteFileName(theirs.title), content = theirs.text,
                 appProperties = mapOf(NOTE_EDITED_AT to theirs.edited.toString()),
             )
+            driveDao.upsertRemoteFiles(listOf(sent.toRemoteEntity(accountKey)))
             driveDao.upsertConflict(conflict(sent.revision))
             return true
         }
