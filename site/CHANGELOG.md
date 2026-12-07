@@ -2,6 +2,15 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.126] - 2026-12-07
+
+Improved pre-import **Edit a file** (« Éditer un fichier ») Media Editor support for `.mkv`, `.webm`, and `.avi` videos, including long HEVC / multi-audio / subtitle files.
+
+### New & Improved
+- **MKV, WebM & AVI probing and preview**: Uses `ffprobe`/`ffmpeg` fallback metadata probing and filmstrip thumbnail generation when native AVFoundation playback is unavailable, plus debounced live frame decoding when scrubbing the timeline.
+- **Fast input-seeking MP4 segment export**: Reworked `ffmpeg` video segment export to use per-segment input seeking (`-ss` before `-i`), strip incompatible subtitle/data streams, preserve primary audio across multi-track containers, and use hardware H.264 acceleration (`h264_videotoolbox`) on macOS with `libx264` fallback.
+- **macOS GUI binary discovery & long-video navigation**: Explicitly resolves `ffmpeg`/`ffprobe` in Homebrew and system locations when launched from Finder/Spotlight, adds `-10s` / `+10s` jump controls for videos over 2 minutes, and displays a live export progress bar.
+
 ## [1.0.125] - 2026-12-06
 
 Pre-import **Edit a file** (« Éditer un fichier ») Media Editor inside **Join File(s)** for tailoring images and videos before importing them into a note.
