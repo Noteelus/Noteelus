@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.mediaEditor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -44,13 +45,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,6 +93,8 @@ import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.data.services.VideoSegment
 import com.melanoxy.noteelus.data.services.editedFileNameFor
+import com.melanoxy.noteelus.data.services.mapPreviewPositionToSourceMs
+import com.melanoxy.noteelus.data.services.mapSourcePositionToPreviewMs
 import com.melanoxy.noteelus.data.vault.VaultState
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
@@ -106,6 +118,7 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.utils.randomUUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -264,6 +277,16 @@ fun MediaEditorDialog(
     var defaultAudioTrackIndex by remember(source) { mutableStateOf<Int?>(null) }
     var selectedAudioTrackIndex by remember(source) { mutableStateOf<Int?>(null) }
 
+    var previewVideo by remember(source) { mutableStateOf<Video?>(null) }
+    var previewVideoPath by remember(source) { mutableStateOf<String?>(null) }
+    var previewVideoRanges by remember(source) { mutableStateOf<List<LongRange>>(emptyList()) }
+    var previewVideoAudioIndex by remember(source) { mutableStateOf<Int?>(null) }
+    var isPreparingPreview by remember(source) { mutableStateOf(false) }
+    var previewBuildJob by remember(source) { mutableStateOf<Job?>(null) }
+    val dialogFocusRequester = remember(source) { FocusRequester() }
+    var hasDialogFocus by remember(source) { mutableStateOf(false) }
+    var isLegendFocused by remember(source) { mutableStateOf(false) }
+
     var lastDecodedFrameMs by remember(source) { mutableStateOf<Long?>(null) }
     val initialLegend = remember(source) { legend.value }
     val currentLegend by legend.collectAsState()
@@ -275,13 +298,46 @@ fun MediaEditorDialog(
     val supportsExportForFile = remember(source, engine) { engine.supportsVideoExportFor(source.displayName) }
     val scope = rememberCoroutineScope()
 
+    fun releasePreviewVideo() {
+        previewBuildJob?.cancel()
+        previewBuildJob = null
+        isPreparingPreview = false
+        if (loadedVideo == null && isVideoPlaying) {
+            isVideoPlaying = false
+        }
+        previewVideo?.pause()
+        previewVideo?.release()
+        previewVideo = null
+        previewVideoRanges = emptyList()
+        previewVideoAudioIndex = null
+        val path = previewVideoPath
+        previewVideoPath = null
+        if (path != null) {
+            runCatching { FileSystem.SYSTEM.delete(path.toPath(), mustExist = false) }
+        }
+    }
+
     // Cleanup video player & staged temp files on dispose
     DisposableEffect(source) {
         onDispose {
+            releasePreviewVideo()
             loadedVideo?.release()
             loadedVideo = null
             stagedInputTempName?.let { tempName ->
                 scope.launch { runCatching { storage.deleteTempFile(tempName) } }
+            }
+        }
+    }
+
+    LaunchedEffect(loadedVideo, selectedAudioTrackIndex) {
+        loadedVideo?.setMuted(selectedAudioTrackIndex == -1)
+    }
+
+    LaunchedEffect(hasDialogFocus, isVideo, isLoading, isExporting, isLegendFocused) {
+        if (isVideo && !isLoading && !isExporting && !isLegendFocused && !hasDialogFocus) {
+            withFrameNanos { }
+            if (!hasDialogFocus && !isLegendFocused) {
+                runCatching { dialogFocusRequester.requestFocus() }
             }
         }
     }
@@ -411,6 +467,10 @@ fun MediaEditorDialog(
         snapshotFlow { videoPositionMs }
             .conflate()
             .collect { targetMs ->
+                if (isVideoPlaying) return@collect
+                if (previewVideo != null && mapSourcePositionToPreviewMs(previewVideoRanges, targetMs) != null) {
+                    return@collect
+                }
                 if (lastDecodedFrameMs == targetMs && videoPoster?.picture != null) return@collect
                 val frame = runCatching { engine.extractVideoFrame(path, 960, targetMs) }.getOrNull()
                 if (frame != null) {
@@ -426,32 +486,193 @@ fun MediaEditorDialog(
             }
     }
 
-    // Playback loop that skips cut-out passages
-    LaunchedEffect(loadedVideo, isVideoPlaying) {
-        val player = loadedVideo ?: return@LaunchedEffect
-        while (isVideoPlaying) {
-            val pos = player.positionMillis
-            videoPositionMs = pos
-            val target = videoTimeline.playbackTargetFor(pos)
-            if (target == -1L) {
-                player.pause()
-                isVideoPlaying = false
-                val startKept = videoTimeline.keptRanges().firstOrNull()?.first ?: 0L
-                player.seekTo(startKept)
-                videoPositionMs = startKept
-            } else if (target != null && target >= 0L) {
-                player.seekTo(target)
-                videoPositionMs = target
-            } else if (!player.isPlaying) {
-                isVideoPlaying = false
+    // Playback loop that skips cut-out passages (or maps preview-clip progress back to timeline ms)
+    LaunchedEffect(loadedVideo, previewVideo, isVideoPlaying) {
+        val nativePlayer = loadedVideo
+        val clipPlayer = previewVideo
+        if (nativePlayer != null) {
+            while (isVideoPlaying) {
+                val pos = nativePlayer.positionMillis
+                videoPositionMs = pos
+                val target = videoTimeline.playbackTargetFor(pos)
+                if (target == -1L) {
+                    nativePlayer.pause()
+                    isVideoPlaying = false
+                    val startKept = videoTimeline.keptRanges().firstOrNull()?.first ?: 0L
+                    nativePlayer.seekTo(startKept)
+                    videoPositionMs = startKept
+                } else if (target != null && target >= 0L) {
+                    nativePlayer.seekTo(target)
+                    videoPositionMs = target
+                } else if (!nativePlayer.isPlaying) {
+                    isVideoPlaying = false
+                }
+                delay(25L)
             }
-            delay(50L)
+        } else if (clipPlayer != null) {
+            val totalPreviewDur = previewVideoRanges.sumOf { (it.last - it.first).coerceAtLeast(0L) }
+            while (isVideoPlaying) {
+                val pPos = clipPlayer.positionMillis
+                videoPositionMs = mapPreviewPositionToSourceMs(previewVideoRanges, pPos)
+                if (!clipPlayer.isPlaying || (totalPreviewDur > 0L && pPos >= totalPreviewDur - 30L)) {
+                    clipPlayer.pause()
+                    isVideoPlaying = false
+                    clipPlayer.seekTo(0L)
+                    videoPositionMs = previewVideoRanges.firstOrNull()?.first ?: 0L
+                }
+                delay(25L)
+            }
         }
     }
 
     val audioChanged = selectedAudioTrackIndex != null && selectedAudioTrackIndex != defaultAudioTrackIndex
     val isModified = if (!isVideo) !imageSpec.isIdentity else (!videoTimeline.isUnmodified() || audioChanged)
     val hasAnyEdit = isModified || currentLegend != initialLegend
+    val canPlayPreview = loadedVideo != null ||
+        (videoPlayer != null && videoPlayer.playsItself("preview.mp4") && supportsExportForFile && videoDurationMs > 0L)
+
+    fun updateTimeline(updated: VideoCutTimeline) {
+        if (updated != videoTimeline) {
+            releasePreviewVideo()
+        }
+        videoTimeline = updated
+        if (updated.segments.none { it.id == selectedSegmentId }) {
+            selectedSegmentId = updated.segments.firstOrNull()?.id ?: -1L
+        }
+    }
+
+    fun seekToMs(targetMs: Long) {
+        val clamped = targetMs.coerceIn(0L, videoDurationMs)
+        videoPositionMs = clamped
+        val native = loadedVideo
+        if (native != null) {
+            native.seekTo(clamped)
+            return
+        }
+        val pv = previewVideo
+        if (pv != null) {
+            if (isVideoPlaying) {
+                pv.pause()
+                isVideoPlaying = false
+            }
+            val offset = mapSourcePositionToPreviewMs(previewVideoRanges, clamped)
+            if (offset != null) {
+                pv.seekTo(offset)
+            } else {
+                releasePreviewVideo()
+            }
+        }
+    }
+
+    fun stepSeek(deltaMs: Long) {
+        val clamped = (videoPositionMs + deltaMs).coerceIn(0L, videoDurationMs)
+        videoTimeline.segmentAt(clamped)?.let { selectedSegmentId = it.id }
+        seekToMs(clamped)
+    }
+
+    fun togglePlay() {
+        if (isPreparingPreview) {
+            previewBuildJob?.cancel()
+            previewBuildJob = null
+            isPreparingPreview = false
+            return
+        }
+        val native = loadedVideo
+        if (native != null) {
+            if (isVideoPlaying) {
+                native.pause()
+                isVideoPlaying = false
+            } else {
+                val startAt = videoTimeline.playbackTargetFor(videoPositionMs)
+                if (startAt == -1L) {
+                    val firstKept = videoTimeline.keptRanges().firstOrNull()?.first ?: 0L
+                    native.seekTo(firstKept)
+                    videoPositionMs = firstKept
+                } else if (startAt != null && startAt >= 0L) {
+                    native.seekTo(startAt)
+                    videoPositionMs = startAt
+                }
+                native.setMuted(selectedAudioTrackIndex == -1)
+                native.play()
+                isVideoPlaying = true
+            }
+            return
+        }
+        val pv = previewVideo
+        if (isVideoPlaying && pv != null) {
+            pv.pause()
+            videoPositionMs = mapPreviewPositionToSourceMs(previewVideoRanges, pv.positionMillis)
+            isVideoPlaying = false
+            return
+        }
+        if (!canPlayPreview) return
+        val vp = videoPlayer ?: return
+        val srcPath = localVideoPath ?: return
+        val target = videoTimeline.playbackTargetFor(videoPositionMs)
+        val firstKeptStart = videoTimeline.keptRanges().firstOrNull()?.first ?: return
+        val effectiveStartMs = when {
+            target == -1L -> firstKeptStart
+            target != null -> target
+            else -> videoPositionMs.coerceIn(0L, videoDurationMs)
+        }
+        val cachedOffset = if (pv != null && previewVideoAudioIndex == selectedAudioTrackIndex && previewVideoRanges.isNotEmpty()) {
+            val expectedFromCacheStart = videoTimeline.previewRangesFrom(previewVideoRanges.first().first, 30_000L)
+            if (previewVideoRanges == expectedFromCacheStart) {
+                mapSourcePositionToPreviewMs(previewVideoRanges, effectiveStartMs)
+            } else null
+        } else null
+        if (pv != null && cachedOffset != null) {
+            pv.seekTo(cachedOffset)
+            videoPositionMs = effectiveStartMs
+            pv.play()
+            isVideoPlaying = true
+            return
+        }
+        val ranges = videoTimeline.previewRangesFrom(effectiveStartMs, maxDurationMs = 30_000L)
+        if (ranges.isEmpty()) return
+        val audioChoice = selectedAudioTrackIndex
+        releasePreviewVideo()
+        isPreparingPreview = true
+        previewBuildJob = scope.launch {
+            var outPath: String? = null
+            try {
+                val tempDir = storage.getTempStoragePath().toPath()
+                withContext(Dispatchers.Default) {
+                    FileSystem.SYSTEM.createDirectories(tempDir)
+                }
+                val renderedPath = (tempDir / "edit-preview-$randomUUID.mp4").toString()
+                outPath = renderedPath
+                val res = engine.exportVideoPreview(
+                    sourcePath = srcPath,
+                    keptRanges = ranges,
+                    outputPath = renderedPath,
+                    selectedAudioTrackIndex = audioChoice,
+                    maxWidth = 854,
+                )
+                if (res.isSuccess) {
+                    val loaded = vp.load(renderedPath)
+                    previewVideo = loaded
+                    previewVideoPath = renderedPath
+                    previewVideoRanges = ranges
+                    previewVideoAudioIndex = audioChoice
+                    videoPositionMs = ranges.first().first
+                    loaded.play()
+                    isVideoPlaying = true
+                } else {
+                    runCatching { FileSystem.SYSTEM.delete(renderedPath.toPath(), mustExist = false) }
+                    errorRes = Res.string.media_editor_video_export_failed
+                }
+            } catch (e: CancellationException) {
+                outPath?.let { p -> runCatching { FileSystem.SYSTEM.delete(p.toPath(), mustExist = false) } }
+                throw e
+            } catch (_: Throwable) {
+                outPath?.let { p -> runCatching { FileSystem.SYSTEM.delete(p.toPath(), mustExist = false) } }
+            } finally {
+                isPreparingPreview = false
+                previewBuildJob = null
+            }
+        }
+    }
 
     val canConfirm = !isLoading && !isExporting && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
@@ -485,7 +706,54 @@ fun MediaEditorDialog(
                     .padding(top = if (isNarrow) 8.dp else 0.dp)
                     .onGloballyPositioned { card = it.boundsInParent() }
                     .width(width)
-                    .height(height.coerceAtLeast(MEDIA_EDITOR_MIN_HEIGHT)),
+                    .height(height.coerceAtLeast(MEDIA_EDITOR_MIN_HEIGHT))
+                    .onFocusChanged { hasDialogFocus = it.hasFocus }
+                    .focusRequester(dialogFocusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (!isVideo || isLoading || isExporting || isLegendFocused) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.Spacebar -> {
+                                if (event.type == KeyEventType.KeyDown) {
+                                    togglePlay()
+                                }
+                                true
+                            }
+                            Key.DirectionLeft -> if (event.type == KeyEventType.KeyDown) {
+                                stepSeek(if (event.isShiftPressed) -1_000L else -100L)
+                                true
+                            } else false
+                            Key.DirectionRight -> if (event.type == KeyEventType.KeyDown) {
+                                stepSeek(if (event.isShiftPressed) 1_000L else 100L)
+                                true
+                            } else false
+                            Key.I -> if (event.type == KeyEventType.KeyDown && supportsExportForFile) {
+                                val next = videoTimeline.trimStart(videoPositionMs)
+                                if (next != videoTimeline) {
+                                    updateTimeline(next)
+                                    next.segmentAt(videoPositionMs)?.let { selectedSegmentId = it.id }
+                                }
+                                true
+                            } else false
+                            Key.O -> if (event.type == KeyEventType.KeyDown && supportsExportForFile) {
+                                val next = videoTimeline.trimEnd(videoPositionMs)
+                                if (next != videoTimeline) {
+                                    updateTimeline(next)
+                                    next.segmentAt(videoPositionMs)?.let { selectedSegmentId = it.id }
+                                }
+                                true
+                            } else false
+                            Key.S -> if (event.type == KeyEventType.KeyDown && supportsExportForFile) {
+                                val (next, selectedId) = videoTimeline.splitAndSelect(videoPositionMs)
+                                if (selectedId != null) {
+                                    updateTimeline(next)
+                                    selectedSegmentId = selectedId
+                                }
+                                true
+                            } else false
+                            else -> false
+                        }
+                    },
                 shape = RoundedCornerShape(CornerShapeInSize),
                 elevation = CardDefaults.cardElevation(defaultElevation = BigElevation),
                 colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
@@ -511,6 +779,7 @@ fun MediaEditorDialog(
                                 imageSpec = ImageEditSpec()
                                 selectedPreset = CropAspectPreset.Free
                             } else {
+                                releasePreviewVideo()
                                 videoTimeline = VideoCutTimeline.full(videoDurationMs)
                                 selectedSegmentId = videoTimeline.segments.firstOrNull()?.id ?: 1L
                                 loadedVideo?.seekTo(0L)
@@ -542,7 +811,7 @@ fun MediaEditorDialog(
                                 modifier = Modifier.fillMaxSize(),
                             )
                             isVideo && localVideoPath != null -> VideoEditorContent(
-                                video = loadedVideo,
+                                video = loadedVideo ?: previewVideo,
                                 fallbackPoster = videoPoster,
                                 durationMs = videoDurationMs,
                                 thumbnails = videoThumbnails,
@@ -550,48 +819,23 @@ fun MediaEditorDialog(
                                 selectedSegmentId = selectedSegmentId,
                                 positionMs = videoPositionMs,
                                 isPlaying = isVideoPlaying,
+                                canPlay = canPlayPreview,
+                                isPreparingPreview = isPreparingPreview,
                                 supportsExport = supportsExportForFile,
                                 isNarrow = isNarrow,
                                 audioTracks = audioTracks,
                                 selectedAudioTrackIndex = selectedAudioTrackIndex,
-                                onSelectAudioTrack = { selectedAudioTrackIndex = it },
-                                onTimelineChange = { updated ->
-                                    videoTimeline = updated
-                                    if (updated.segments.none { it.id == selectedSegmentId }) {
-                                        selectedSegmentId = updated.segments.firstOrNull()?.id ?: -1L
+                                onSelectAudioTrack = { trackIdx ->
+                                    if (trackIdx != selectedAudioTrackIndex) {
+                                        releasePreviewVideo()
+                                        selectedAudioTrackIndex = trackIdx
                                     }
                                 },
+                                onTimelineChange = ::updateTimeline,
                                 onSelectSegment = { selectedSegmentId = it },
-                                onSeek = { targetMs ->
-                                    val clamped = targetMs.coerceIn(0L, videoDurationMs)
-                                    videoPositionMs = clamped
-                                    loadedVideo?.seekTo(clamped)
-                                },
-                                onStepSeek = { deltaMs ->
-                                    val clamped = (videoPositionMs + deltaMs).coerceIn(0L, videoDurationMs)
-                                    videoPositionMs = clamped
-                                    videoTimeline.segmentAt(clamped)?.let { selectedSegmentId = it.id }
-                                    loadedVideo?.seekTo(clamped)
-                                },
-                                onTogglePlay = {
-                                    val player = loadedVideo ?: return@VideoEditorContent
-                                    if (isVideoPlaying) {
-                                        player.pause()
-                                        isVideoPlaying = false
-                                    } else {
-                                        val startAt = videoTimeline.playbackTargetFor(videoPositionMs)
-                                        if (startAt == -1L) {
-                                            val firstKept = videoTimeline.keptRanges().firstOrNull()?.first ?: 0L
-                                            player.seekTo(firstKept)
-                                            videoPositionMs = firstKept
-                                        } else if (startAt != null && startAt >= 0L) {
-                                            player.seekTo(startAt)
-                                            videoPositionMs = startAt
-                                        }
-                                        player.play()
-                                        isVideoPlaying = true
-                                    }
-                                },
+                                onSeek = ::seekToMs,
+                                onStepSeek = ::stepSeek,
+                                onTogglePlay = ::togglePlay,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> Text(
@@ -632,6 +876,7 @@ fun MediaEditorDialog(
                         canConfirm = canConfirm,
                         isExporting = isExporting,
                         confirmLabelRes = confirmLabelRes,
+                        onLegendFocusChanged = { isLegendFocused = it },
                         onDismiss = onClose,
                         onConfirm = {
                             if (!canConfirm) return@EditorBottom
@@ -645,6 +890,7 @@ fun MediaEditorDialog(
                                         val edited = engine.applyImageEdit(bytes, source.displayName, imageSpec)
                                         onConfirmImage(edited)
                                     } else if (videoTimeline.isUnmodified() && !audioChanged) {
+                                        releasePreviewVideo()
                                         loadedVideo?.pause()
                                         isVideoPlaying = false
                                         loadedVideo?.release()
@@ -652,6 +898,7 @@ fun MediaEditorDialog(
                                         onConfirmVideo(null, source.displayName)
                                     } else {
                                         val srcPath = localVideoPath ?: return@launch
+                                        releasePreviewVideo()
                                         loadedVideo?.pause()
                                         isVideoPlaying = false
                                         loadedVideo?.release()
@@ -878,6 +1125,7 @@ private fun EditorBottom(
     canConfirm: Boolean,
     isExporting: Boolean,
     confirmLabelRes: StringResource,
+    onLegendFocusChanged: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -892,7 +1140,10 @@ private fun EditorBottom(
             icon = ActionbarIconPack.Pencil,
             isFocused = isFocused,
             modifier = mod,
-            fieldModifier = Modifier.onFocusChanged { isFocused = it.isFocused },
+            fieldModifier = Modifier.onFocusChanged {
+                isFocused = it.isFocused
+                onLegendFocusChanged(it.isFocused)
+            },
         )
     }
     val dismissButton: @Composable () -> Unit = {

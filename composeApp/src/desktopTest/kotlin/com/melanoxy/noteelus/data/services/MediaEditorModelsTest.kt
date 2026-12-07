@@ -199,6 +199,34 @@ class MediaEditorModelsTest {
     }
 
     @Test
+    fun videoCutTimelinePreviewRangesAndPositionMapping() {
+        val t = VideoCutTimeline.full(40_000L)
+            .splitAt(5_000L).first
+            .splitAt(10_000L).first
+            .let { tl -> tl.toggleKept(tl.segments[1].id) } // kept: [0..5s], cut: [5..10s], kept: [10..40s]
+
+        // From 2s: [2s..5s] (3s) + [10s..37s] (27s) = 30s capped
+        val from2s = t.previewRangesFrom(2_000L, maxDurationMs = 30_000L)
+        assertEquals(listOf(2_000L..5_000L, 10_000L..37_000L), from2s)
+
+        // From inside cut passage (7s): jumps to [10s..40s]
+        val fromCut = t.previewRangesFrom(7_000L, maxDurationMs = 30_000L)
+        assertEquals(listOf(10_000L..40_000L), fromCut)
+
+        // Past end: wraps to first kept segment
+        val fromEnd = t.previewRangesFrom(40_000L, maxDurationMs = 30_000L)
+        assertEquals(listOf(0L..5_000L, 10_000L..35_000L), fromEnd)
+
+        // Position mapping forward & inverse
+        assertEquals(3_500L, mapPreviewPositionToSourceMs(from2s, 1_500L))
+        assertEquals(11_000L, mapPreviewPositionToSourceMs(from2s, 4_000L))
+        assertEquals(37_000L, mapPreviewPositionToSourceMs(from2s, 99_000L))
+        assertEquals(1_500L, mapSourcePositionToPreviewMs(from2s, 3_500L))
+        assertEquals(4_000L, mapSourcePositionToPreviewMs(from2s, 11_000L))
+        assertEquals(null, mapSourcePositionToPreviewMs(from2s, 7_000L))
+    }
+
+    @Test
     fun noteeEmbedReplacedEditPreservesLayoutAndStripsStalePoster() {
         val line1 = "![Vacances](clip.mkv){w=70% align=center poster=12s}"
         val edit1 = noteeEmbedReplacedEdit(line1, 0, "cut-uuid.mp4", "Nouvelles vacances", stripPoster = true)

@@ -233,6 +233,19 @@ class DesktopMediaEditorEngineTest {
             assertNotNull(secondPoster)
             assertTrue(secondPoster.durationMillis in 1100L..1500L, "Expected ~1300ms on second cut, got ${secondPoster.durationMillis}")
 
+            val previewMp4 = File(tempDir, "preview-clip.mp4")
+            val previewRes = engine.exportVideoPreview(
+                sourcePath = mkvFile.absolutePath,
+                keptRanges = listOf(0L..1_000L, 2_500L..3_800L),
+                outputPath = previewMp4.absolutePath,
+                selectedAudioTrackIndex = 1,
+                maxWidth = 320,
+            )
+            assertTrue(previewRes.isSuccess, "MKV preview clip failed: ${previewRes.exceptionOrNull()}")
+            val previewPoster = engine.probeVideoPoster(previewMp4.absolutePath, maxWidth = 320, atMillis = 0L)
+            assertNotNull(previewPoster)
+            assertTrue(previewPoster.durationMillis in 2100L..2500L, "Expected ~2300ms preview, got ${previewPoster.durationMillis}")
+
             if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
                 val avPoster = MacAvVideoPlayer().posterOf(outMp4.absolutePath, 320, 0L)
                 assertNotNull(avPoster, "Exported MP4 from MKV must play natively in MacAvVideoPlayer")

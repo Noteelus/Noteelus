@@ -531,6 +531,31 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         return false
     }
 
+    override suspend fun exportVideoPreview(
+        sourcePath: String,
+        keptRanges: List<LongRange>,
+        outputPath: String,
+        selectedAudioTrackIndex: Int?,
+        maxWidth: Int,
+    ): Result<Unit> {
+        val ffmpeg = ffmpegPath
+            ?: return Result.failure(IllegalStateException("ffmpeg is not available on this system"))
+        val safeMaxW = maxWidth.coerceAtLeast(16)
+        return exportRangesWithFfmpeg(
+            ffmpeg = ffmpeg,
+            sourcePath = sourcePath,
+            keptRanges = keptRanges,
+            outputPath = outputPath,
+            selectedAudioTrackIndex = selectedAudioTrackIndex,
+            vfFilter = "scale=max(2\\,trunc(min($safeMaxW\\,iw)/2)*2):-2",
+            macQuality = 62,
+            x264Preset = "ultrafast",
+            x264Crf = 24,
+            audioBitrate = "128k",
+            onProgress = {},
+        )
+    }
+
     private suspend fun exportWithFfmpeg(
         ffmpeg: String,
         sourcePath: String,
@@ -570,6 +595,51 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
             return@withContext Result.success(Unit)
         }
 
+        exportRangesWithFfmpeg(
+            ffmpeg = ffmpeg,
+            sourcePath = sourcePath,
+            keptRanges = keptRanges,
+            outputPath = outputPath,
+            selectedAudioTrackIndex = selectedAudioTrackIndex,
+            vfFilter = "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            macQuality = 80,
+            x264Preset = "veryfast",
+            x264Crf = 17,
+            audioBitrate = "192k",
+            preProbedTracks = audioTracks,
+            onProgress = onProgress,
+        )
+    }
+
+    private suspend fun exportRangesWithFfmpeg(
+        ffmpeg: String,
+        sourcePath: String,
+        keptRanges: List<LongRange>,
+        outputPath: String,
+        selectedAudioTrackIndex: Int?,
+        vfFilter: String,
+        macQuality: Int,
+        x264Preset: String,
+        x264Crf: Int,
+        audioBitrate: String,
+        preProbedTracks: List<VideoAudioTrack>? = null,
+        onProgress: (Float) -> Unit,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        if (keptRanges.isEmpty()) {
+            return@withContext Result.failure(IllegalArgumentException("No segments to export"))
+        }
+        File(outputPath).parentFile?.mkdirs()
+
+        val audioTracks = preProbedTracks ?: probeVideoAudioTracks(sourcePath)
+        val includeAudio = selectedAudioTrackIndex != -1 && (audioTracks.isNotEmpty() || selectedAudioTrackIndex == null)
+        val selectedAudioTrack = if (includeAudio && audioTracks.isNotEmpty()) {
+            val defaultIdx = audioTracks.indexOfFirst { it.isDefault }.takeIf { it >= 0 } ?: 0
+            val targetIdx = (selectedAudioTrackIndex ?: defaultIdx).coerceIn(0, audioTracks.lastIndex)
+            audioTracks[targetIdx]
+        } else {
+            null
+        }
+
         var workDir: File? = null
         try {
             val reencodeAudioArgs = if (!includeAudio) {
@@ -578,13 +648,13 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                 listOf(
                     "-map", "0:a:${selectedAudioTrack.index}",
                     "-af", "aresample=async=1:first_pts=0",
-                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    "-c:a", "aac", "-b:a", audioBitrate, "-ar", "48000", "-ac", "2",
                 )
             } else {
                 listOf(
                     "-map", "0:a:0?",
                     "-af", "aresample=async=1:first_pts=0",
-                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    "-c:a", "aac", "-b:a", audioBitrate, "-ar", "48000", "-ac", "2",
                 )
             }
 
@@ -597,11 +667,11 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
 
                 val encoderCandidates = if (PlatformUtil.current == Platform.MacOS) {
                     listOf(
-                        listOf("-c:v", "h264_videotoolbox", "-q:v", "80"),
-                        listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "17"),
+                        listOf("-c:v", "h264_videotoolbox", "-q:v", macQuality.toString()),
+                        listOf("-c:v", "libx264", "-preset", x264Preset, "-crf", x264Crf.toString()),
                     )
                 } else {
-                    listOf(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "17"))
+                    listOf(listOf("-c:v", "libx264", "-preset", x264Preset, "-crf", x264Crf.toString()))
                 }
 
                 var lastError: Result<Unit>? = null
@@ -622,7 +692,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                         "-t", formatSec(durMs),
                         "-map", "0:v:0",
                         "-sn", "-dn",
-                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                        "-vf", vfFilter,
                         "-pix_fmt", "yuv420p",
                         "-g", "48",
                         "-video_track_timescale", "90000",
