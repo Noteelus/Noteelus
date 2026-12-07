@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.127",
+  "version": "1.0.128",
   "publishedAt": "2026-12-07",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.127",
-  "summary": "- Added **Edit** directly in the `\u2022\u2022\u2022` / context menu of embedded videos inside notes so you can trim, crop, filter, or adjust tracks after import without losing association. - Added lossless passthrough cutting (`AVAssetExportPresetPassthrough` on macOS/iOS and keyframe-aligned remuxing/trimming for MKV/MP4 on desktop) to avoid generation-loss re-encoding on repeated edits. - Added audio track selection (including \"No audio\") for multi-track MKV and MP4 videos before exporting. - Added video timeline zoom (`1\u00d7` to `64\u00d7` via `+`/`\u2212` or `\u2318`/`Ctrl`+scroll) with horizontal scrolling and an interactive minimap scrollbar for frame-accurate trimming. - Redesigned the **Join File(s)** dialog footer with side-by-side **Use existing files** (left) and **Add new files** (right) buttons, a top-right close button, and an **Edit before import** toggle.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.128",
+  "summary": "- Fixed video timeline playhead alignment and visual overlap with trim handles by placing the playhead pointer in a dedicated top lane above handles, rendering the needle behind trim grips, and giving top-lane drags scrub priority. - Fixed second-split selection in the video editor so framing an interior passage between two splits automatically selects that passage instead of the tail to the end of the crop, with stronger selection highlighting, an exact time-range tooltip on Cut/Keep passage, and synchronized selection during scrub and step-seek.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.127-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-mac-apple-silicon.pkg",
-      "size": 126214912,
-      "sha256": "6c87fa21f77de9157bbc67ea1059ed14e357c6ae269f46192421de499b0de529"
+      "name": "Noteelus-1.0.128-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-mac-apple-silicon.pkg",
+      "size": 126227685,
+      "sha256": "2cad9a3e68c12e97998be549abc02f7eeb68b9fc82fbf9c70fc432d4f7afc7f9"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.127-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-mac-intel.pkg",
-      "size": 138034999,
-      "sha256": "8abeff8f3f08e694e84bda2010ad7a7baffe7e273f38176c46152dc5c74ec286"
+      "name": "Noteelus-1.0.128-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-mac-intel.pkg",
+      "size": 138036677,
+      "sha256": "3616629d8646ce3ebe7da7ff9f990beba0c75ac6ace5c7cfd411fa5c4953b766"
     },
     "windows": {
-      "name": "Noteelus-1.0.127-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-windows.exe",
-      "size": 93397418,
-      "sha256": "702ff8c918501262e3ddf1aed5cfa8a6dcabc84c35304edd3a82360292da70e9"
+      "name": "Noteelus-1.0.128-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-windows.exe",
+      "size": 93398115,
+      "sha256": "c627955b2c94f114f5a3c7cbb90a859773a3eb1021221a62173dc6f98f6ac4c2"
     },
     "android": {
-      "name": "Noteelus-1.0.127-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-android.apk",
-      "size": 15237772,
-      "sha256": "bf1af7241a17956686ec56e7abc3ed1be76e63ef48db8402a7af39e82afdeff7"
+      "name": "Noteelus-1.0.128-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-android.apk",
+      "size": 15237768,
+      "sha256": "bc21e3187f2bc928006fc2313cc9cc1f23ba78b9d5c8befb4393543aeaf8276a"
     }
   }
 }
