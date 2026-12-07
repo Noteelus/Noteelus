@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.127] - 2026-12-07
+- Added **Edit** directly in the `•••` / context menu of embedded videos inside notes so you can trim, crop, filter, or adjust tracks after import without losing association.
+- Added lossless passthrough cutting (`AVAssetExportPresetPassthrough` on macOS/iOS and keyframe-aligned remuxing/trimming for MKV/MP4 on desktop) to avoid generation-loss re-encoding on repeated edits.
+- Added audio track selection (including "No audio") for multi-track MKV and MP4 videos before exporting.
+- Added video timeline zoom (`1×` to `64×` via `+`/`−` or `⌘`/`Ctrl`+scroll) with horizontal scrolling and an interactive minimap scrollbar for frame-accurate trimming.
+- Redesigned the **Join File(s)** dialog footer with side-by-side **Use existing files** (left) and **Add new files** (right) buttons, a top-right close button, and an **Edit before import** toggle.
+
 ## [1.0.126] - 2026-12-07
 
 Improved pre-import **Edit a file** (« Éditer un fichier ») Media Editor support for `.mkv`, `.webm`, and `.avi` videos, including long HEVC / multi-audio / subtitle files.
