@@ -251,7 +251,14 @@ class IosMediaEditorEngine : MediaEditorEngine {
         }
 
         val fm = NSFileManager.defaultManager
-        val presets = listOf(AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality)
+        val isWholeVideo = keptRanges.size == 1 &&
+            keptRanges[0].first <= 50L &&
+            keptRanges[0].last >= assetDurMs - 250L
+        val presets = if (isWholeVideo) {
+            listOf(AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality)
+        } else {
+            listOf(AVAssetExportPresetHighestQuality, AVAssetExportPresetPassthrough)
+        }
         var lastError: String? = null
         onProgress(0.2f)
         for (preset in presets) {

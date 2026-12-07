@@ -217,7 +217,7 @@ class DesktopMediaEditorEngineTest {
 
             val outPoster = engine.probeVideoPoster(outMp4.absolutePath, maxWidth = 320, atMillis = 0L)
             assertNotNull(outPoster)
-            assertTrue(outPoster.durationMillis in 1900L..2700L, "Expected ~2300ms exported, got ${outPoster.durationMillis}")
+            assertTrue(outPoster.durationMillis in 2100L..2500L, "Expected ~2300ms exported, got ${outPoster.durationMillis}")
 
             // Repeated cut on already-exported MP4 preserves passthrough cleanly + mute (-1) strips audio
             val secondCut = File(tempDir, "cut-second-pass.mp4")
@@ -231,12 +231,53 @@ class DesktopMediaEditorEngineTest {
             assertEquals(0, engine.probeVideoAudioTracks(secondCut.absolutePath).size, "Mute export should have 0 audio tracks")
             val secondPoster = engine.probeVideoPoster(secondCut.absolutePath, maxWidth = 320, atMillis = 0L)
             assertNotNull(secondPoster)
-            assertTrue(secondPoster.durationMillis in 900L..1800L, "Expected ~1300ms on second cut, got ${secondPoster.durationMillis}")
+            assertTrue(secondPoster.durationMillis in 1100L..1500L, "Expected ~1300ms on second cut, got ${secondPoster.durationMillis}")
 
             if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
                 val avPoster = MacAvVideoPlayer().posterOf(outMp4.absolutePath, 320, 0L)
                 assertNotNull(avPoster, "Exported MP4 from MKV must play natively in MacAvVideoPlayer")
             }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun longGopMkvCutIsFrameAccurate() = runBlocking {
+        if (!engine.supportsVideoExportFor("longgop.mkv")) return@runBlocking
+        val ffmpegExe = sequenceOf(
+            System.getenv("NOTEELUS_FFMPEG"),
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/usr/bin/ffmpeg",
+        ).filterNotNull().firstOrNull { File(it).canExecute() } ?: "ffmpeg"
+        val tempDir = createTempDirectory("noteelus-longgop-test").toFile()
+        try {
+            val mkvFile = File(tempDir, "longgop.mkv")
+            val gen = ProcessBuilder(
+                ffmpegExe, "-y", "-v", "error",
+                "-f", "lavfi", "-i", "testsrc=duration=6.0:size=320x240:rate=24",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=6.0",
+                "-c:v", "libx264", "-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-ac", "2",
+                mkvFile.absolutePath,
+            ).redirectErrorStream(true).start()
+            val genOut = gen.inputStream.bufferedReader().readText()
+            assertEquals(0, gen.waitFor(), "Failed to generate long-GOP MKV: $genOut")
+
+            val outMp4 = File(tempDir, "accurate-cut.mp4")
+            val exportRes = engine.exportVideoSegments(
+                sourcePath = mkvFile.absolutePath,
+                keptRanges = listOf(1_500L..3_200L, 4_100L..5_300L),
+                outputPath = outMp4.absolutePath,
+            )
+            assertTrue(exportRes.isSuccess, "Long-GOP MKV cut failed: ${exportRes.exceptionOrNull()}")
+            val outPoster = engine.probeVideoPoster(outMp4.absolutePath, maxWidth = 320, atMillis = 0L)
+            assertNotNull(outPoster)
+            assertTrue(
+                outPoster.durationMillis in 2_750L..3_050L,
+                "Expected frame-accurate ~2900ms exported, got ${outPoster.durationMillis}",
+            )
         } finally {
             tempDir.deleteRecursively()
         }

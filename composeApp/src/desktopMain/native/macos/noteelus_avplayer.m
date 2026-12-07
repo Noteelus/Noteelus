@@ -968,7 +968,10 @@ int32_t nav_export_segments(
                             error:nil];
 
         NSError *lastErr = nil;
-        NSArray<NSString *> *presets = @[AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality];
+        BOOL isWholeVideo = (segmentCount == 1 && startsMs[0] <= 50 && endsMs[0] >= assetDurMs - 250);
+        NSArray<NSString *> *presets = isWholeVideo
+            ? @[AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality]
+            : @[AVAssetExportPresetHighestQuality, AVAssetExportPresetPassthrough];
         for (NSString *preset in presets) {
             if ([fm fileExistsAtPath:outStr]) {
                 [fm removeItemAtPath:outStr error:nil];

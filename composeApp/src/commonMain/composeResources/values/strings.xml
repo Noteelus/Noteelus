@@ -159,6 +159,10 @@
     <string name="media_editor_video_zoom_in">Zoom in timeline</string>
     <string name="media_editor_video_zoom_out">Zoom out timeline</string>
     <string name="media_editor_video_zoom_reset">Reset timeline zoom</string>
+    <string name="media_editor_video_set_start">Start here</string>
+    <string name="media_editor_video_set_start_tooltip">Set trim start at playhead (I)</string>
+    <string name="media_editor_video_set_end">End here</string>
+    <string name="media_editor_video_set_end_tooltip">Set trim end at playhead (O)</string>
     <string name="media_editor_video_kept_summary">%1$s kept of %2$s</string>
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">Video cutting is unavailable on this system (install ffmpeg to enable it). You can still import the original video.</string>

@@ -35,6 +35,8 @@ import noteelus.composeapp.generated.resources.media_editor_reset
 import noteelus.composeapp.generated.resources.media_editor_rotate_right
 import noteelus.composeapp.generated.resources.media_editor_save
 import noteelus.composeapp.generated.resources.media_editor_video_cut_segment
+import noteelus.composeapp.generated.resources.media_editor_video_set_end
+import noteelus.composeapp.generated.resources.media_editor_video_set_start
 import noteelus.composeapp.generated.resources.media_editor_video_split
 import noteelus.composeapp.generated.resources.media_editor_video_title
 import noteelus.composeapp.generated.resources.toolbar_media
@@ -500,6 +502,48 @@ class MediaEditorDialogTest {
                 app.editorText.contains(".mp4)")
             }
             assertEquals(listOf(0L..2_000L, 5_000L..75_000L), fakeEngine.lastExportRanges)
+        }
+    }
+
+    @Test
+    fun setStartHereAndSetEndHereSnapTrimHandlesToPlayhead() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "SetStartEnd" to "Texte")
+        val videoFile = File(tempDir, "clip.mp4").apply { writeBytes("RAW-MP4".encodeToByteArray()) }
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(videoFile)) }
+            app.waitUntil("Video editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) != null
+            }
+            app.settle()
+
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_set_start)))
+            app.settle()
+
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            app.waitUntil("Tenths timecode displayed") {
+                screen.boundsOf(hasText("00:05.0 / 01:15.0")) != null
+            }
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_set_end)))
+            app.settle()
+
+            screen.clickOn(hasText(getString(Res.string.media_editor_add)))
+            app.waitUntil("Exported video inserted") {
+                app.editorText.contains(".mp4)")
+            }
+            assertEquals(listOf(2_000L..5_000L), fakeEngine.lastExportRanges)
         }
     }
 }

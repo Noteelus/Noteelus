@@ -155,6 +155,10 @@
     <string name="media_editor_video_zoom_in">Zoomer dans la frise</string>
     <string name="media_editor_video_zoom_out">Dézoomer la frise</string>
     <string name="media_editor_video_zoom_reset">Réinitialiser le zoom</string>
+    <string name="media_editor_video_set_start">Début ici</string>
+    <string name="media_editor_video_set_start_tooltip">Définir le début ici (I)</string>
+    <string name="media_editor_video_set_end">Fin ici</string>
+    <string name="media_editor_video_set_end_tooltip">Définir la fin ici (O)</string>
     <string name="media_editor_video_kept_summary">%1$s conservé sur %2$s</string>
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">La découpe vidéo n'est pas disponible sur ce système (installez ffmpeg pour l'activer). Vous pouvez tout de même importer la vidéo d'origine.</string>

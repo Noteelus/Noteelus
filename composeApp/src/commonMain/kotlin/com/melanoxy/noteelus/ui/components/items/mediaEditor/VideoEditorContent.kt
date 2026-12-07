@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -70,6 +71,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -79,7 +81,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,6 +118,10 @@ import noteelus.composeapp.generated.resources.media_editor_video_keep_segment
 import noteelus.composeapp.generated.resources.media_editor_video_merge
 import noteelus.composeapp.generated.resources.media_editor_video_pause
 import noteelus.composeapp.generated.resources.media_editor_video_play
+import noteelus.composeapp.generated.resources.media_editor_video_set_end
+import noteelus.composeapp.generated.resources.media_editor_video_set_end_tooltip
+import noteelus.composeapp.generated.resources.media_editor_video_set_start
+import noteelus.composeapp.generated.resources.media_editor_video_set_start_tooltip
 import noteelus.composeapp.generated.resources.media_editor_video_split
 import noteelus.composeapp.generated.resources.media_editor_video_step_back
 import noteelus.composeapp.generated.resources.media_editor_video_step_back_10s
@@ -141,6 +149,19 @@ private sealed interface TimelineDragMode {
     data class Boundary(val leftIndex: Int) : TimelineDragMode
 }
 
+internal fun formatVideoTimeMs(ms: Long): String {
+    val clamped = ms.coerceAtLeast(0L)
+    val totalTenths = clamped / 100L
+    val tenths = (totalTenths % 10L).toInt()
+    val totalSec = totalTenths / 10L
+    val hours = totalSec / 3600L
+    val mins = ((totalSec % 3600L) / 60L).toInt()
+    val secs = (totalSec % 60L).toInt()
+    val mm = mins.toString().padStart(2, '0')
+    val ss = secs.toString().padStart(2, '0')
+    return if (hours > 0L) "$hours:$mm:$ss.$tenths" else "$mm:$ss.$tenths"
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VideoEditorContent(
@@ -166,6 +187,7 @@ internal fun VideoEditorContent(
 ) {
     val currentPositionMs by rememberUpdatedState(positionMs)
     val currentTimeline by rememberUpdatedState(timeline)
+    val currentSupportsExport by rememberUpdatedState(supportsExport)
     val selectedSegment = remember(timeline, selectedSegmentId) {
         timeline.segments.firstOrNull { it.id == selectedSegmentId } ?: timeline.segments.firstOrNull()
     }
@@ -193,7 +215,7 @@ internal fun VideoEditorContent(
         (w.toFloat() / h.toFloat()).coerceIn(0.4f, 2.8f)
     }
     var zoomLevel by remember(durationMs) { mutableStateOf(1f) }
-    val maxZoom = remember(durationMs) { (durationMs.toFloat() / 10_000f).coerceIn(4f, 64f) }
+    val maxZoom = remember(durationMs) { (durationMs.toFloat() / 10_000f).coerceIn(4f, 512f) }
 
     Column(
         modifier = modifier
@@ -206,11 +228,31 @@ internal fun VideoEditorContent(
                         true
                     }
                     Key.DirectionLeft -> {
-                        onStepSeek(-STEP_SMALL_MS)
+                        onStepSeek(if (event.isShiftPressed) -STEP_LARGE_MS else -STEP_SMALL_MS)
                         true
                     }
                     Key.DirectionRight -> {
-                        onStepSeek(STEP_SMALL_MS)
+                        onStepSeek(if (event.isShiftPressed) STEP_LARGE_MS else STEP_SMALL_MS)
+                        true
+                    }
+                    Key.I -> {
+                        if (currentSupportsExport) {
+                            val next = currentTimeline.trimStart(currentPositionMs)
+                            if (next != currentTimeline) {
+                                onTimelineChange(next)
+                                next.segmentAt(currentPositionMs)?.let { onSelectSegment(it.id) }
+                            }
+                        }
+                        true
+                    }
+                    Key.O -> {
+                        if (currentSupportsExport) {
+                            val next = currentTimeline.trimEnd(currentPositionMs)
+                            if (next != currentTimeline) {
+                                onTimelineChange(next)
+                                next.segmentAt(currentPositionMs)?.let { onSelectSegment(it.id) }
+                            }
+                        }
                         true
                     }
                     Key.S -> {
@@ -297,7 +339,7 @@ internal fun VideoEditorContent(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "${noteeTimeOf(positionMs)} / ${noteeTimeOf(durationMs)}",
+                    text = "${formatVideoTimeMs(positionMs)} / ${formatVideoTimeMs(durationMs)}",
                     style = words(12.sp, FontWeight.Medium, Color.White),
                 )
             }
@@ -389,7 +431,7 @@ internal fun VideoEditorContent(
                     else Res.string.media_editor_video_keep_segment
                 )
                 val cutTooltip = selectedSegment?.let { seg ->
-                    "$cutLabel (${noteeTimeOf(seg.startMs)} – ${noteeTimeOf(seg.endMs)})"
+                    "$cutLabel (${formatVideoTimeMs(seg.startMs)} – ${formatVideoTimeMs(seg.endMs)})"
                 } ?: cutLabel
                 NoteeTooltip(labelResourceId = null, label = cutTooltip) {
                     TimelineActionChip(
@@ -469,6 +511,7 @@ internal fun VideoEditorContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VideoCutFilmstripTimeline(
     durationMs: Long,
@@ -488,6 +531,7 @@ private fun VideoCutFilmstripTimeline(
     val density = LocalDensity.current
     val timelineA11y = stringResource(Res.string.a11y_media_editor_timeline)
     val accent = Notee.colors.accent
+    val colors = Notee.colors
     val handleHitPx = with(density) { 12.dp.toPx() }
     val handleTopPx = with(density) { 9.dp.toPx() }
     val currentTimeline by rememberUpdatedState(timeline)
@@ -500,37 +544,44 @@ private fun VideoCutFilmstripTimeline(
     val currentMaxZoom by rememberUpdatedState(maxZoom)
     val currentOnZoomChange by rememberUpdatedState(onZoomChange)
     var trackWidthPx by remember { mutableStateOf(0f) }
+    var isDraggingTimeline by remember { mutableStateOf(false) }
+    var activeDragMs by remember { mutableStateOf<Long?>(null) }
+    var activeDragXInTrack by remember { mutableStateOf(0f) }
+    var dragBadgeWidthPx by remember { mutableStateOf(0) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val textMeasurer = rememberTextMeasurer()
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val viewportWidthDp = maxWidth
         val viewportWidthPx = with(density) { viewportWidthDp.toPx() }
+        val padPx = with(density) { 8.dp.toPx() }
         val baseTrackWidthDp = (viewportWidthDp - 16.dp).coerceAtLeast(100.dp)
         val zoomedTrackWidthDp = baseTrackWidthDp * zoomLevel
 
         // Keep playhead centered when zooming in/out
-        LaunchedEffect(zoomLevel, trackWidthPx) {
+        LaunchedEffect(zoomLevel, trackWidthPx, scrollState.maxValue) {
             if (zoomLevel <= 1.01f) {
                 scrollState.scrollTo(0)
             } else if (trackWidthPx > 0f && durationMs > 0L) {
                 val frac = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-                val target = (frac * trackWidthPx + with(density) { 8.dp.toPx() } - viewportWidthPx / 2f)
+                val target = (frac * trackWidthPx + padPx - viewportWidthPx / 2f)
                     .roundToInt()
                     .coerceIn(0, scrollState.maxValue)
                 scrollState.scrollTo(target)
             }
         }
 
-        // Auto-follow playhead while playing zoomed-in timeline
-        LaunchedEffect(positionMs, isPlaying) {
-            if (isPlaying && zoomLevel > 1.01f && durationMs > 0L && trackWidthPx > 0f) {
-                val padPx = with(density) { 8.dp.toPx() }
+        // Auto-follow playhead on zoomed-in timeline (playing or paused/stepping) unless actively dragging
+        LaunchedEffect(positionMs, isPlaying, zoomLevel, isDraggingTimeline) {
+            if (!isDraggingTimeline && zoomLevel > 1.01f && durationMs > 0L && trackWidthPx > 0f) {
                 val playX = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * trackWidthPx + padPx
+                val marginPx = with(density) { if (isPlaying) 24.dp.toPx() else 16.dp.toPx() }
                 val viewStart = scrollState.value.toFloat()
                 val viewEnd = viewStart + viewportWidthPx
-                if (playX < viewStart || playX > viewEnd - with(density) { 24.dp.toPx() }) {
-                    val target = (playX - viewportWidthPx * 0.25f).roundToInt().coerceIn(0, scrollState.maxValue)
+                if (playX < viewStart + (if (isPlaying) 0f else marginPx) || playX > viewEnd - marginPx) {
+                    val targetRatio = if (isPlaying) 0.25f else 0.5f
+                    val target = (playX - viewportWidthPx * targetRatio).roundToInt().coerceIn(0, scrollState.maxValue)
                     scrollState.scrollTo(target)
                 }
             }
@@ -564,21 +615,52 @@ private fun VideoCutFilmstripTimeline(
                 },
         ) {
             if (durationMs > 0L) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (zoomLevel > 1.01f && trackWidthPx > 0f) {
-                        val totalSpanPx = trackWidthPx + with(density) { 16.dp.toPx() }
-                        val visStartMs = ((scrollState.value.toFloat() / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
-                        val visEndMs = (((scrollState.value.toFloat() + viewportWidthPx) / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
-                        Text(
-                            text = "${noteeTimeOf(visStartMs)} – ${noteeTimeOf(visEndMs)}",
-                            style = quiet(11.5.sp),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val canSetStart = supportsExport && timeline.trimStart(positionMs) != timeline
+                        val canSetEnd = supportsExport && timeline.trimEnd(positionMs) != timeline
+                        TimelineSmallChip(
+                            icon = TrimStartIcon,
+                            label = stringResource(Res.string.media_editor_video_set_start),
+                            tooltip = stringResource(Res.string.media_editor_video_set_start_tooltip),
+                            enabled = canSetStart,
+                            onClick = {
+                                val next = timeline.trimStart(positionMs)
+                                if (next != timeline) {
+                                    onTimelineChange(next)
+                                    next.segmentAt(positionMs)?.let { onSelectSegment(it.id) }
+                                }
+                            },
                         )
-                    } else {
-                        Spacer(Modifier.width(1.dp))
+                        TimelineSmallChip(
+                            icon = TrimEndIcon,
+                            label = stringResource(Res.string.media_editor_video_set_end),
+                            tooltip = stringResource(Res.string.media_editor_video_set_end_tooltip),
+                            enabled = canSetEnd,
+                            onClick = {
+                                val next = timeline.trimEnd(positionMs)
+                                if (next != timeline) {
+                                    onTimelineChange(next)
+                                    next.segmentAt(positionMs)?.let { onSelectSegment(it.id) }
+                                }
+                            },
+                        )
+                        if (zoomLevel > 1.01f && trackWidthPx > 0f) {
+                            val totalSpanPx = trackWidthPx + with(density) { 16.dp.toPx() }
+                            val visStartMs = ((scrollState.value.toFloat() / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
+                            val visEndMs = (((scrollState.value.toFloat() + viewportWidthPx) / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
+                            Text(
+                                text = "${noteeTimeOf(visStartMs)} – ${noteeTimeOf(visEndMs)}",
+                                style = quiet(11.5.sp),
+                            )
+                        }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -610,92 +692,170 @@ private fun VideoCutFilmstripTimeline(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(scrollState),
-            ) {
-                Box(
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
                     modifier = Modifier
-                        .width(zoomedTrackWidthDp + 16.dp)
-                        .height(66.dp)
-                        .padding(horizontal = 8.dp)
-                        .semantics { contentDescription = timelineA11y }
-                        .onSizeChanged { trackWidthPx = it.width.toFloat() }
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val dur = currentDuration
-                    val widthPx = size.width.toFloat()
-                    if (dur <= 0L || widthPx <= 0f) return@awaitEachGesture
-
-                    val tl = currentTimeline
-                    fun xToMs(x: Float): Long = ((x / widthPx).coerceIn(0f, 1f) * dur).roundToLong()
-                    fun msToX(ms: Long): Float = (ms.toFloat() / dur.toFloat()) * widthPx
-
-                    val startTrimMs = if (tl.segments.firstOrNull()?.kept == false) tl.segments.first().endMs else 0L
-                    val endTrimMs = if (tl.segments.lastOrNull()?.kept == false) tl.segments.last().startMs else dur
-
-                    var mode: TimelineDragMode = TimelineDragMode.Scrub
-                    if (currentSupportsExport && down.position.y >= handleTopPx) {
-                        var bestDist = handleHitPx
-                        for (i in 0 until tl.segments.lastIndex) {
-                            val bx = msToX(tl.segments[i].endMs)
-                            val d = abs(down.position.x - bx)
-                            if (d <= bestDist) {
-                                bestDist = d
-                                mode = TimelineDragMode.Boundary(i)
+                        .fillMaxWidth()
+                        .horizontalScroll(scrollState),
+                ) {
+                    if (durationMs > 0L) {
+                        val rulerTextStyle = words(10.sp, FontWeight.Medium, colors.textFaded)
+                        val tickColor = colors.dividerSoft
+                        val majorTickColor = colors.textHint
+                        Canvas(
+                            modifier = Modifier
+                                .width(zoomedTrackWidthDp + 16.dp)
+                                .height(16.dp)
+                                .padding(horizontal = 8.dp),
+                        ) {
+                            if (size.width <= 0f || durationMs <= 0L) return@Canvas
+                            val candidatesMs = longArrayOf(
+                                500L, 1_000L, 2_000L, 5_000L, 10_000L, 15_000L, 30_000L,
+                                60_000L, 120_000L, 300_000L, 600_000L, 900_000L, 1_800_000L,
+                            )
+                            val minSpacingPx = 86.dp.toPx()
+                            val stepMs = candidatesMs.firstOrNull { candidate ->
+                                (candidate.toFloat() / durationMs.toFloat()) * size.width >= minSpacingPx
+                            } ?: candidatesMs.last()
+                            val minorDiv = when (stepMs) {
+                                2_000L -> 4
+                                15_000L -> 3
+                                else -> 5
                             }
-                        }
-                        if (mode == TimelineDragMode.Scrub && abs(down.position.x - msToX(startTrimMs)) <= handleHitPx) {
-                            mode = TimelineDragMode.TrimStart
-                        } else if (mode == TimelineDragMode.Scrub && abs(down.position.x - msToX(endTrimMs)) <= handleHitPx) {
-                            mode = TimelineDragMode.TrimEnd
-                        }
-                    }
+                            val minorStepMs = (stepMs / minorDiv).coerceAtLeast(100L)
 
-                    val initialMs = xToMs(down.position.x)
-                    if (mode == TimelineDragMode.Scrub) {
-                        tl.segmentAt(initialMs)?.let { currentOnSelectSegment(it.id) }
-                        currentOnSeek(initialMs)
-                    }
+                            val visStartX = (scrollState.value.toFloat() - padPx - 80.dp.toPx()).coerceIn(0f, size.width)
+                            val visEndX = (scrollState.value.toFloat() + viewportWidthPx - padPx + 80.dp.toPx()).coerceIn(0f, size.width)
+                            val visStartMs = ((visStartX / size.width) * durationMs).toLong().coerceAtLeast(0L)
+                            val visEndMs = ((visEndX / size.width) * durationMs).toLong().coerceAtMost(durationMs)
 
-                    down.consume()
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            change.consume()
-                            break
-                        }
-                        if (change.positionChange() != Offset.Zero) {
-                            change.consume()
-                            val ms = xToMs(change.position.x)
-                            when (val activeMode = mode) {
-                                TimelineDragMode.Scrub -> {
-                                    currentTimeline.segmentAt(ms)?.let { currentOnSelectSegment(it.id) }
-                                    currentOnSeek(ms)
+                            val firstMinor = (visStartMs / minorStepMs) * minorStepMs
+                            var tMinor = firstMinor
+                            while (tMinor <= visEndMs) {
+                                val x = (tMinor.toFloat() / durationMs.toFloat()) * size.width
+                                val isMajor = tMinor % stepMs == 0L
+                                val tickTop = if (isMajor) size.height - 6.dp.toPx() else size.height - 3.dp.toPx()
+                                drawLine(
+                                    color = if (isMajor) majorTickColor else tickColor,
+                                    start = Offset(x, tickTop),
+                                    end = Offset(x, size.height),
+                                    strokeWidth = 1.dp.toPx(),
+                                )
+                                tMinor += minorStepMs
+                            }
+
+                            val firstMajor = (visStartMs / stepMs) * stepMs
+                            var tMajor = firstMajor
+                            var lastLabelRight = -1000f
+                            while (tMajor <= visEndMs) {
+                                val x = (tMajor.toFloat() / durationMs.toFloat()) * size.width
+                                val label = if (stepMs < 1_000L) formatVideoTimeMs(tMajor) else noteeTimeOf(tMajor)
+                                val measured = textMeasurer.measure(label, style = rulerTextStyle)
+                                val labelLeft = (x + 3.dp.toPx()).coerceIn(0f, (size.width - measured.size.width).coerceAtLeast(0f))
+                                if (labelLeft >= lastLabelRight + 6.dp.toPx()) {
+                                    drawText(measured, topLeft = Offset(labelLeft, 0f))
+                                    lastLabelRight = labelLeft + measured.size.width
                                 }
-                                TimelineDragMode.TrimStart -> {
-                                    currentOnTimelineChange(currentTimeline.trimStart(ms))
-                                    currentOnSeek(ms)
-                                }
-                                TimelineDragMode.TrimEnd -> {
-                                    currentOnTimelineChange(currentTimeline.trimEnd(ms))
-                                    currentOnSeek(ms)
-                                }
-                                is TimelineDragMode.Boundary -> {
-                                    currentOnTimelineChange(currentTimeline.moveBoundary(activeMode.leftIndex, ms))
-                                    currentOnSeek(ms)
-                                }
+                                tMajor += stepMs
                             }
                         }
                     }
-                }
-            },
-        contentAlignment = Alignment.TopStart,
-    ) {
+
+                    Box(
+                        modifier = Modifier
+                            .width(zoomedTrackWidthDp + 16.dp)
+                            .height(66.dp)
+                            .padding(horizontal = 8.dp)
+                            .semantics { contentDescription = timelineA11y }
+                            .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val dur = currentDuration
+                        val widthPx = size.width.toFloat()
+                        if (dur <= 0L || widthPx <= 0f) return@awaitEachGesture
+
+                        val tl = currentTimeline
+                        fun xToMs(x: Float): Long = ((x / widthPx).coerceIn(0f, 1f) * dur).roundToLong()
+                        fun msToX(ms: Long): Float = (ms.toFloat() / dur.toFloat()) * widthPx
+
+                        val startTrimMs = if (tl.segments.firstOrNull()?.kept == false) tl.segments.first().endMs else 0L
+                        val endTrimMs = if (tl.segments.lastOrNull()?.kept == false) tl.segments.last().startMs else dur
+
+                        var mode: TimelineDragMode = TimelineDragMode.Scrub
+                        if (currentSupportsExport && down.position.y >= handleTopPx) {
+                            var bestDist = handleHitPx
+                            for (i in 0 until tl.segments.lastIndex) {
+                                val bx = msToX(tl.segments[i].endMs)
+                                val d = abs(down.position.x - bx)
+                                if (d <= bestDist) {
+                                    bestDist = d
+                                    mode = TimelineDragMode.Boundary(i)
+                                }
+                            }
+                            if (mode == TimelineDragMode.Scrub && abs(down.position.x - msToX(startTrimMs)) <= handleHitPx) {
+                                mode = TimelineDragMode.TrimStart
+                            } else if (mode == TimelineDragMode.Scrub && abs(down.position.x - msToX(endTrimMs)) <= handleHitPx) {
+                                mode = TimelineDragMode.TrimEnd
+                            }
+                        }
+
+                        var dragX = down.position.x.coerceIn(0f, widthPx)
+                        val initialMs = xToMs(dragX)
+                        isDraggingTimeline = true
+                        activeDragMs = initialMs
+                        activeDragXInTrack = dragX
+                        if (mode == TimelineDragMode.Scrub) {
+                            tl.segmentAt(initialMs)?.let { currentOnSelectSegment(it.id) }
+                            currentOnSeek(initialMs)
+                        }
+
+                        down.consume()
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                val delta = change.positionChange()
+                                if (delta != Offset.Zero) {
+                                    change.consume()
+                                    val sensitivity = if (event.keyboardModifiers.isShiftPressed) 0.15f else 1f
+                                    dragX = (dragX + delta.x * sensitivity).coerceIn(0f, widthPx)
+                                    val ms = xToMs(dragX)
+                                    activeDragMs = ms
+                                    activeDragXInTrack = dragX
+                                    when (val activeMode = mode) {
+                                        TimelineDragMode.Scrub -> {
+                                            currentTimeline.segmentAt(ms)?.let { currentOnSelectSegment(it.id) }
+                                            currentOnSeek(ms)
+                                        }
+                                        TimelineDragMode.TrimStart -> {
+                                            currentOnTimelineChange(currentTimeline.trimStart(ms))
+                                            currentOnSeek(ms)
+                                        }
+                                        TimelineDragMode.TrimEnd -> {
+                                            currentOnTimelineChange(currentTimeline.trimEnd(ms))
+                                            currentOnSeek(ms)
+                                        }
+                                        is TimelineDragMode.Boundary -> {
+                                            currentOnTimelineChange(currentTimeline.moveBoundary(activeMode.leftIndex, ms))
+                                            currentOnSeek(ms)
+                                        }
+                                    }
+                                }
+                            }
+                        } finally {
+                            activeDragMs = null
+                            isDraggingTimeline = false
+                        }
+                    }
+                },
+            contentAlignment = Alignment.TopStart,
+        ) {
         // Filmstrip base bar
         Box(
             modifier = Modifier
@@ -862,6 +1022,29 @@ private fun VideoCutFilmstripTimeline(
             }
             }
 
+                // Live floating timecode badge while dragging timeline/handles
+                val dragMs = activeDragMs
+                if (dragMs != null) {
+                    val rawX = activeDragXInTrack + padPx - scrollState.value - dragBadgeWidthPx / 2f
+                    val clampedX = rawX.roundToInt().coerceIn(0, (viewportWidthPx - dragBadgeWidthPx).roundToInt().coerceAtLeast(0))
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(clampedX, -with(density) { 4.dp.toPx() }.roundToInt()) }
+                            .onSizeChanged { dragBadgeWidthPx = it.width }
+                            .shadow(3.dp, RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(colors.dialogBg)
+                            .border(1.dp, colors.accent, RoundedCornerShape(5.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = formatVideoTimeMs(dragMs),
+                            style = words(11.sp, FontWeight.SemiBold, colors.textDefault),
+                        )
+                    }
+                }
+            }
+
             if (zoomLevel > 1.01f && durationMs > 0L && scrollState.maxValue > 0 && trackWidthPx > 0f) {
                 Spacer(Modifier.height(6.dp))
                 val totalSpanPx = (scrollState.maxValue.toFloat() + viewportWidthPx).coerceAtLeast(1f)
@@ -889,7 +1072,12 @@ private fun VideoCutFilmstripTimeline(
                                 scope.launch { scrollState.scrollTo(target) }
                             }
                             detectDragGestures(
-                                onDragStart = { start -> panToBarX(start.x) },
+                                onDragStart = { start ->
+                                    isDraggingTimeline = true
+                                    panToBarX(start.x)
+                                },
+                                onDragEnd = { isDraggingTimeline = false },
+                                onDragCancel = { isDraggingTimeline = false },
                                 onDrag = { change, _ ->
                                     change.consume()
                                     panToBarX(change.position.x)
@@ -932,6 +1120,56 @@ private fun VideoCutFilmstripTimeline(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TimelineSmallChip(
+    icon: ImageVector,
+    label: String,
+    tooltip: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val rest = colors.insetBg.compositeOver(colors.dialogBg)
+    val bg by animateColorAsState(
+        when {
+            !enabled -> rest.copy(alpha = 0.5f)
+            isHovered -> colors.menuLit.compositeOver(rest)
+            else -> rest
+        },
+        tween(120),
+    )
+    NoteeTooltip(labelResourceId = null, label = tooltip) {
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, colors.dividerSoft, shape)
+                .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .semantics { contentDescription = tooltip }
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) colors.textFaded else colors.textHint,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = label,
+                maxLines = 1,
+                style = words(11.5.sp, FontWeight.Medium, if (enabled) colors.textDefault else colors.textHint),
+            )
         }
     }
 }

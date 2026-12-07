@@ -144,3 +144,27 @@ internal val ResetIcon: ImageVector by lazy {
         lineTo(16f, 15f)
     }
 }
+
+internal val TrimStartIcon: ImageVector by lazy {
+    editorLineIcon("TrimStart") {
+        moveTo(6f, 4f)
+        lineTo(6f, 20f)
+        moveTo(10f, 12f)
+        lineTo(19f, 12f)
+        moveTo(14f, 8f)
+        lineTo(10f, 12f)
+        lineTo(14f, 16f)
+    }
+}
+
+internal val TrimEndIcon: ImageVector by lazy {
+    editorLineIcon("TrimEnd") {
+        moveTo(18f, 4f)
+        lineTo(18f, 20f)
+        moveTo(5f, 12f)
+        lineTo(14f, 12f)
+        moveTo(10f, 8f)
+        lineTo(14f, 12f)
+        lineTo(10f, 16f)
+    }
+}
