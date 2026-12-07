@@ -79,8 +79,9 @@ import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
 import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
-import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
-import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
+import com.melanoxy.noteelus.data.services.zipEntriesOfContainerWithMedia
+import com.melanoxy.noteelus.data.services.zipEntriesOfFolderWithMedia
+import com.melanoxy.noteelus.data.services.zipEntriesOfNoteWithMedia
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
@@ -355,7 +356,7 @@ import com.melanoxy.noteelus.data.local.domain.model.PastedRow
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import noteelus.composeapp.generated.resources.space_name_hint
 import com.melanoxy.noteelus.data.local.domain.model.allNotes
-import com.melanoxy.noteelus.data.services.zipEntriesOfTree
+import com.melanoxy.noteelus.data.services.zipEntriesOfTreeWithMedia
 import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.space.SpaceNameAndColorFields
@@ -1072,22 +1073,33 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
+    private suspend fun readAttachmentBytesForDownload(storedName: String, noteId: Long?): ByteArray? =
+        withContext(Dispatchers.IO) {
+            if (noteId != null) {
+                vault?.let { v ->
+                    v.containerOfNote(noteId)?.uuid?.let { cUuid ->
+                        v.shownPathOf(cUuid, storedName)?.let { v.openPicture(it) }?.let { return@withContext it }
+                    }
+                }
+            }
+            fileStorageManager?.let { storage ->
+                val permPath = "${storage.getStoragePath()}/$storedName"
+                if (storage.fileExists(permPath)) storage.readFile(permPath)?.let { return@withContext it }
+                if (storage.tempFileExists(storedName)) storage.readFile("${storage.getTempStoragePath()}/$storedName")?.let { return@withContext it }
+            }
+            vault?.let { v ->
+                for (cUuid in v.state.value.open) {
+                    v.shownPathOf(cUuid, storedName)?.let { v.openPicture(it) }?.let { return@withContext it }
+                }
+            }
+            driveSync?.readAttachmentBytesForExport(storedName, noteId)
+        }
+
     fun saveAttachmentCopy(noteId: Long, item: NoteDetailsAttachmentItem) {
         viewModelScope.launch {
             noteDetailsBusyMutableStateFlow.value = true
             try {
-                val bytes = driveSync?.readAttachmentBytesForExport(item.storedName, noteId)
-                    ?: fileStorageManager?.let { storage ->
-                        val permPath = "${storage.getStoragePath()}/${item.storedName}"
-                        if (storage.fileExists(permPath)) storage.readFile(permPath)
-                        else if (storage.tempFileExists(item.storedName)) storage.readFile("${storage.getTempStoragePath()}/${item.storedName}")
-                        else null
-                    }
-                    ?: vault?.let { v ->
-                        v.containerOfNote(noteId)?.uuid?.let { cUuid ->
-                            v.shownPathOf(cUuid, item.storedName)?.let { v.openPicture(it) }
-                        }
-                    }
+                val bytes = readAttachmentBytesForDownload(item.storedName, noteId)
                 if (bytes == null) {
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
                     return@launch
@@ -1720,14 +1732,37 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         launchWithFileDialog {
             noteEditorSession.flush()
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
-            val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
-            saveFile(
-                bytes = { open.textFieldValue.text.encodeToByteArray() },
-                baseName = fileNameFor(title, getString(Res.string.file_name_untitled), "md"),
-                extension = "md",
-                savedMessage = Res.string.snackbar_note_downloaded,
-                notEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true,
+            val noteEntity = open.noteId?.let { noteRepository.getNoteById(it).first() }
+            val title = noteEntity?.title ?: ""
+            val modifiedAt = noteEntity?.updatedInstant ?: Clock.System.now()
+            val untitled = getString(Res.string.file_name_untitled)
+            val content = open.textFieldValue.text
+            val notEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true
+            val zipEntries = zipEntriesOfNoteWithMedia(
+                folderName = fileNameFor(title, untitled, "zip"),
+                mdFileName = fileNameFor(title, untitled, "md"),
+                noteId = open.noteId,
+                content = content,
+                modifiedAt = modifiedAt,
+                readAttachment = ::readAttachmentBytesForDownload,
             )
+            if (zipEntries != null) {
+                saveFile(
+                    bytes = { zipOf(zipEntries) },
+                    baseName = fileNameFor(title, untitled, "zip"),
+                    extension = "zip",
+                    savedMessage = Res.string.snackbar_note_downloaded,
+                    notEncrypted = notEncrypted,
+                )
+            } else {
+                saveFile(
+                    bytes = { content.encodeToByteArray() },
+                    baseName = fileNameFor(title, untitled, "md"),
+                    extension = "md",
+                    savedMessage = Res.string.snackbar_note_downloaded,
+                    notEncrypted = notEncrypted,
+                )
+            }
         }
     }
 
@@ -2032,8 +2067,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             } else {
                 val untitled = getString(Res.string.file_name_untitled)
                 val folderName = fileNameFor(folder.name, untitled, "zip")
+                val entries = zipEntriesOfFolderWithMedia(folderName, notes, untitled, ::readAttachmentBytesForDownload)
                 saveFile(
-                    bytes = { zipOf(zipEntriesOfFolder(folderName, notes, untitled)) },
+                    bytes = { zipOf(entries) },
                     baseName = folderName,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
@@ -2055,8 +2091,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             } else {
                 val untitled = getString(Res.string.file_name_untitled)
                 val name = fileNameFor(branch.container.name, untitled, "zip")
+                val entries = zipEntriesOfContainerWithMedia(name, branch, untitled, ::readAttachmentBytesForDownload)
                 saveFile(
-                    bytes = { zipOf(zipEntriesOfContainer(name, branch, untitled)) },
+                    bytes = { zipOf(entries) },
                     baseName = name,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
@@ -2162,17 +2199,18 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     folders = t.folders.map { f -> f.copy(notes = noteRepository.withTheirTexts(f.notes)) },
                 )
             }
-            val entries = openedTree?.let { zipEntriesOfTree(it, getString(Res.string.file_name_untitled)) }.orEmpty()
+            val untitled = getString(Res.string.file_name_untitled)
+            val entries = openedTree?.let { zipEntriesOfTreeWithMedia(it, untitled, ::readAttachmentBytesForDownload) }.orEmpty()
             if (branch == null || entries.isEmpty()) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
             } else {
-                val untitled = getString(Res.string.file_name_untitled)
                 val name = fileNameFor(branch.space.name, untitled, "zip")
                 saveFile(
                     bytes = { zipOf(entries) },
                     baseName = name,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
+                    notEncrypted = openedTree?.containers?.any { it.container.isEncrypted } == true,
                 )
             }
         }
