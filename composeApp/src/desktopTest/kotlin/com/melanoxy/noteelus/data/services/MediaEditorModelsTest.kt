@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.notee.NoteePictureCrop
+import com.melanoxy.noteelus.notee.noteeEmbedReplacedEdit
+import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -157,5 +160,34 @@ class MediaEditorModelsTest {
         val merged = t3.mergeBoundary(0)
         assertEquals(2, merged.segments.size)
         assertEquals(listOf(0L..10_000L), merged.keptRanges())
+    }
+
+    @Test
+    fun noteeEmbedReplacedEditPreservesLayoutAndStripsStalePoster() {
+        val line1 = "![Vacances](clip.mkv){w=70% align=center poster=12s}"
+        val edit1 = noteeEmbedReplacedEdit(line1, 0, "cut-uuid.mp4", "Nouvelles vacances", stripPoster = true)
+        assertNotNull(edit1)
+        val result1 = line1.replaceRange(edit1.start, edit1.end, edit1.text)
+        assertEquals("![Nouvelles vacances](cut-uuid.mp4){w=70% align=center}", result1)
+
+        // When poster is the only attribute, removing it removes the entire {…} block
+        val line2 = "![Film](movie.mkv){poster=5s}"
+        val edit2 = noteeEmbedReplacedEdit(line2, 0, "movie-cut.mp4", null, stripPoster = true)
+        assertNotNull(edit2)
+        val result2 = line2.replaceRange(edit2.start, edit2.end, edit2.text)
+        assertEquals("![Film](movie-cut.mp4)", result2)
+
+        // Escapes brackets/backslashes in updated caption and leaves neighbor embeds untouched
+        val line3 = "![A](one.png) ![B](two.mp4){w=50%}"
+        val edit3 = noteeEmbedReplacedEdit(line3, 1, "two-cut.mp4", "Cut [v2]", stripPoster = true)
+        assertNotNull(edit3)
+        val result3 = line3.replaceRange(edit3.start, edit3.end, edit3.text)
+        assertEquals("![A](one.png) ![Cut \\[v2\\]](two-cut.mp4){w=50%}", result3)
+        val reparsed = readNoteeEmbeds(result3)
+        assertEquals(2, reparsed?.size)
+        assertEquals("Cut [v2]", reparsed?.get(1)?.alt)
+
+        // Unchanged embed returns null
+        assertNull(noteeEmbedReplacedEdit("![A](a.mp4){w=50%}", 0, "a.mp4", "A", stripPoster = true))
     }
 }

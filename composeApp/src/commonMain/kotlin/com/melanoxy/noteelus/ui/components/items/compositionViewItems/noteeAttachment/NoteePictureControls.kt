@@ -99,6 +99,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.PaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeMosaicArrangement
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.ScissorsIcon
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemMenuEntries
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
@@ -117,6 +118,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_choose_preview
 import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
+import noteelus.composeapp.generated.resources.composition_menu_edit_video
 import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_menu_rotate
 import noteelus.composeapp.generated.resources.composition_picture_large
@@ -970,6 +972,16 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
             },
         )
     } else null
+    val editVideo = if (isVideo && uiState.onEditVideo != null && index >= 0) {
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_menu_edit_video),
+            icon = ScissorsIcon,
+            onClick = {
+                uiState.onStopPlayback()
+                uiState.onEditVideo.invoke(file)
+            },
+        )
+    } else null
     val addBeside = uiState.onAddBeside?.takeIf { controls.blocks != null }?.let { onAddBeside ->
         NoteeMenuEntry.Action(
             label = stringResource(Res.string.composition_picture_add_beside),
@@ -1008,7 +1020,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         )
         else -> null
     }
-    val looks = if (isVideo) listOfNotNull(align, choosePoster, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
+    val looks = if (isVideo) listOfNotNull(align, choosePoster, editVideo, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))

@@ -73,6 +73,37 @@ fun noteeEmbedRemovedEdit(line: String, index: Int): NoteeEdit? {
     else NoteeEdit(spans[index - 1].end, span.end, "")
 }
 
+// Replaces an embed's destination (and optionally alt text) in place while keeping layout attributes
+// such as size and align intact, optionally stripping stale poster timestamps when the video changed
+fun noteeEmbedReplacedEdit(
+    line: String,
+    index: Int,
+    newDest: String,
+    newAlt: String? = null,
+    stripPoster: Boolean = true,
+): NoteeEdit? {
+    val spans = noteeEmbedSpansOf(line) ?: return null
+    val span = spans.getOrNull(index) ?: return null
+    val targetAlt = newAlt ?: span.embed.alt
+    val rawEmbed = line.substring(span.start, span.end)
+    val keptAttrs = if (stripPoster && span.embed.attributes != null) {
+        val posterEdit = noteePictureKeyRemoval(rawEmbed, 0, NOTEE_VIDEO_POSTER)
+        if (posterEdit != null) {
+            val withoutPoster = rawEmbed.replaceRange(posterEdit.start, posterEdit.end, posterEdit.text)
+            readNoteeEmbeds(withoutPoster)?.singleOrNull()?.attributes
+        } else {
+            span.embed.attributes
+        }
+    } else {
+        span.embed.attributes
+    }
+    val replacement = "![${noteeEscapedAlt(targetAlt)}]($newDest)${keptAttrs.orEmpty()}"
+    if (replacement == rawEmbed) return null
+    val after = readNoteeEmbeds(line.replaceRange(span.start, span.end, replacement)) ?: return null
+    if (after.size != spans.size || after[index].dest != newDest || after[index].alt != targetAlt) return null
+    return NoteeEdit(span.start, span.end, replacement)
+}
+
 // The embed that starts at start and where it ends, or null when none starts there
 private fun readNoteeEmbed(line: String, start: Int): Pair<NoteeEmbed, Int>? {
     if (!line.startsWith("![", start)) return null

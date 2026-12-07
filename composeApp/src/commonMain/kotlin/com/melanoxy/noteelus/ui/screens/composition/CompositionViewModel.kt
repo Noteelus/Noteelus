@@ -16,6 +16,7 @@ import noteelus.composeapp.generated.resources.note_value_locked
 import com.melanoxy.noteelus.data.vault.PaneFile
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
@@ -118,6 +119,7 @@ import com.melanoxy.noteelus.notee.isNoteeItemEmpty
 import com.melanoxy.noteelus.notee.noteeCalloutTypeEdit
 import com.melanoxy.noteelus.notee.noteeEmbedAltEdit
 import com.melanoxy.noteelus.notee.noteeEmbedRemovedEdit
+import com.melanoxy.noteelus.notee.noteeEmbedReplacedEdit
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteePictureKeyEdit
 import com.melanoxy.noteelus.notee.noteePictureKeyRemoval
@@ -139,12 +141,15 @@ import com.melanoxy.noteelus.notee.noteeParagraphInPlaceOf
 import com.melanoxy.noteelus.notee.noteeTitleLevelEdit
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorSource
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import noteelus.composeapp.generated.resources.composition_attachment_caption_hint
 import noteelus.composeapp.generated.resources.composition_attachment_caption_title
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.media_editor_save
 import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.notee.noteeCaptionRange
@@ -548,8 +553,9 @@ class CompositionViewModel(
         calls: PaneCalls,
         openNoteId: Long?,
         isLanNote: Boolean,
-    ): CompositionItem =
-        item.copy(
+    ): CompositionItem {
+        val editorEngine = getKoin().getOrNull<MediaEditorEngine>()
+        return item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
                 audio = attachments.audio,
@@ -657,6 +663,15 @@ class CompositionViewModel(
                     else -> false
                 },
                 onClosePosterSession = attachments::closePosterSession,
+                onEditVideo = if (paragraph != null &&
+                    item.uiState.kind == NoteeAttachmentKind.Video &&
+                    editorEngine != null &&
+                    item.uiState.files.all { editorEngine.supportsVideoExportFor(it.name) }
+                ) {
+                    calls.of1(item.key, "edit video") { file -> openVideoEditorDialog(bufferId, paragraph, file) }
+                } else {
+                    null
+                },
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->
                     calls.of1(item.key, "add beside") { file ->
@@ -677,6 +692,7 @@ class CompositionViewModel(
                 },
             )
         )
+    }
 
     // Colours the code blocks, off the main thread: the editor keeps its own parser for itself
     private val codeParser by lazy { PrettifyParser() }
@@ -3782,6 +3798,90 @@ class CompositionViewModel(
         )
     }
 
+    private fun openVideoEditorDialog(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile) {
+        val engine = getKoin().getOrNull<MediaEditorEngine>() ?: return
+        attachments.stop()
+        val ext = file.name.substringAfterLast('.', "mp4").lowercase().ifBlank { "mp4" }
+        val cleanAlt = file.alt.replace('/', '_').replace('\\', '_').trim()
+        val displayName = if (cleanAlt.isNotEmpty()) "$cleanAlt.$ext" else file.name
+        val legend = MutableStateFlow(file.alt)
+        val source = MediaEditorSource.ExistingVideo(
+            path = file.path,
+            displayName = displayName,
+            resolveLocalPath = {
+                val activeVault = vault
+                if (activeVault != null && activeVault.isSealedPath(file.path)) {
+                    activeVault.openedCopyOf(file.path)
+                } else {
+                    file.path
+                }
+            },
+        )
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                wholeContent = { steps ->
+                    MediaEditorDialog(
+                        source = source,
+                        engine = engine,
+                        videoPlayer = videoPlayer,
+                        storage = fileStorageManager,
+                        legend = legend,
+                        vaultState = vault?.state,
+                        onBack = null,
+                        onClose = { steps.show(null) },
+                        onConfirmVideo = { exportedTempPath, editedName ->
+                            val isLocked = getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true
+                            val open = noteEditorSession.editorStateFlow.value
+                            if (isLocked || open.bufferId != bufferId) {
+                                exportedTempPath?.let { path -> runCatching { fileStorageManager.deleteFile(path) } }
+                                steps.show(null)
+                                return@MediaEditorDialog
+                            }
+                            if (exportedTempPath == null) {
+                                writeEmbedCaption(bufferId, paragraph, file, legend.value)
+                                steps.show(null)
+                            } else {
+                                try {
+                                    val editedExt = editedName.substringAfterLast('.', "mp4").lowercase().ifBlank { "mp4" }
+                                    val noteFiles = getKoin().getOrNull<NoteFiles>()
+                                    val newStoredName = if (noteFiles != null) {
+                                        noteFiles.batch(open.noteId, open.place, open.textFieldValue.text, legend.value)
+                                            .storeLocalFile(editedName, editedExt, exportedTempPath)
+                                            .storedName
+                                    } else {
+                                        val bytes = fileStorageManager.readFile(exportedTempPath) ?: ByteArray(0)
+                                        val sealedName = vault?.sealNewFile(open.noteId, editedName, bytes, draftPlace = open.place)
+                                        if (sealedName != null) {
+                                            sealedName
+                                        } else {
+                                            val filePath = fileStorageManager.saveFile(fileName = editedName, data = bytes)
+                                            getKoin().getOrNull<DocumentFileRepository>()?.createDocumentFileEntry(
+                                                DocumentFileEntity(
+                                                    filePath = filePath,
+                                                    fileName = editedName,
+                                                    fileExtension = editedExt,
+                                                    fileSize = bytes.size.toLong(),
+                                                    fileDescription = legend.value,
+                                                ),
+                                            )
+                                            filePath.substringAfterLast('/').substringAfterLast('\\')
+                                        }
+                                    }
+                                    writeEmbedReplaced(bufferId, paragraph, file, newStoredName, legend.value)
+                                    steps.show(null)
+                                } finally {
+                                    runCatching { fileStorageManager.deleteFile(exportedTempPath) }
+                                }
+                            }
+                        },
+                        confirmLabelRes = Res.string.media_editor_save,
+                        requireChangesToConfirm = true,
+                    )
+                },
+            )
+        )
+    }
+
     internal fun writeEmbedCaption(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile, caption: String) {
         val place = file.place ?: return
         noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
@@ -3789,6 +3889,23 @@ class CompositionViewModel(
             val line = current.substring(place.lineStart, place.lineEnd)
             if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeIntoBlock null
             noteeEmbedAltEdit(line, place.index, caption)?.let { listOf(NoteeEdit(place.lineStart + it.start, place.lineStart + it.end, it.text)) }
+        }
+    }
+
+    internal fun writeEmbedReplaced(
+        bufferId: Long,
+        paragraph: NoteePaneBlock,
+        file: NoteeAttachedFile,
+        newDest: String,
+        newAlt: String,
+    ) {
+        val place = file.place ?: return
+        noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
+            if (place.lineEnd > current.length) return@writeIntoBlock null
+            val line = current.substring(place.lineStart, place.lineEnd)
+            if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeIntoBlock null
+            noteeEmbedReplacedEdit(line, place.index, newDest, newAlt, stripPoster = true)
+                ?.let { listOf(NoteeEdit(place.lineStart + it.start, place.lineStart + it.end, it.text)) }
         }
     }
 

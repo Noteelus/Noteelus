@@ -126,6 +126,7 @@
     <string name="media_editor_close">Fermer</string>
     <string name="media_editor_reset">Réinitialiser</string>
     <string name="media_editor_add">Ajouter</string>
+    <string name="media_editor_save">Enregistrer</string>
     <string name="media_editor_exporting">Préparation…</string>
     <string name="media_editor_ratio_free">Libre</string>
     <string name="media_editor_ratio_original">Original</string>
@@ -264,6 +265,7 @@
     <string name="composition_video_mute">Couper le son</string>
     <string name="composition_video_unmute">Réactiver le son</string>
     <string name="composition_menu_choose_preview">Choisir l'aperçu</string>
+    <string name="composition_menu_edit_video">Éditer la vidéo</string>
     <string name="composition_video_poster_picker">Choisir l'image d'aperçu de la vidéo</string>
     <string name="composition_video_poster_step_back">Image précédente</string>
     <string name="composition_video_poster_step_forward">Image suivante</string>
