@@ -39,6 +39,8 @@ import noteelus.composeapp.generated.resources.composition_picture_resize
 import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_column_align
+import noteelus.composeapp.generated.resources.note_details_action_save_copy
+import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
@@ -80,7 +82,7 @@ class PictureControlsTest {
         override fun openUri(uri: String) {}
     }
 
-    private val scene = TestScene {
+    private val scene = TestScene(height = 720) {
         CompositionLocalProvider(LocalUriHandler provides platformUriHandler) {
             NoteeTheme {
                 CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
@@ -419,6 +421,22 @@ class PictureControlsTest {
         clickText(DELETE)
         look("Avant\n\nAprès")
         undo("Avant\n\n![a](q.png){w=50%}\n\nAprès")
+    }
+
+    @Test
+    fun pictureMenuSavesACopyViaFileSaver() = runBlocking {
+        openNote("![Vacances: été](q.png){w=50%}")
+        openMenu()
+        clickText(SAVE_COPY)
+        app.waitUntil("picture copy saved") { app.fileSaver.files.size == 1 }
+        val saved = app.fileSaver.files.single()
+        assertEquals("Vacances_ été", saved.baseName)
+        assertEquals("png", saved.extension)
+        assertTrue(saved.bytes.contentEquals(app.fileStorageManager.files.getValue("${folder.path}/q.png")))
+        val expectedSnack = getString(Res.string.snackbar_media_export_saved)
+        app.waitUntil("saved snackbar shown") {
+            app.noteeManager.snackbars.any { it.toTextString() == expectedSnack }
+        }
     }
 
     // In a gallery, Supprimer is that of the picture under the pointer
@@ -780,6 +798,7 @@ class PictureControlsTest {
     private val RESET = words(Res.string.composition_menu_reset)
     private val MOVE_DOWN = words(Res.string.composition_menu_move_down)
     private val EDIT_CAPTION = words(Res.string.composition_menu_edit_caption)
+    private val SAVE_COPY = words(Res.string.note_details_action_save_copy)
     private val DELETE = words(Res.string.composition_menu_delete)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
