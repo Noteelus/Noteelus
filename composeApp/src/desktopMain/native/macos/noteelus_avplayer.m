@@ -860,6 +860,7 @@ int32_t nav_export_segments(
     const int64_t *startsMs,
     const int64_t *endsMs,
     int32_t segmentCount,
+    int32_t audioTrackIndex,
     char *errBuf,
     int32_t errBufLen
 ) {
@@ -890,7 +891,12 @@ int32_t nav_export_segments(
         NSArray<AVAssetTrack *> *videoTracks = [asset tracksWithMediaType:AVMediaTypeVideo];
         NSArray<AVAssetTrack *> *audioTracks = [asset tracksWithMediaType:AVMediaTypeAudio];
         AVAssetTrack *srcVideo = videoTracks.firstObject;
-        AVAssetTrack *srcAudio = audioTracks.firstObject;
+        AVAssetTrack *srcAudio = nil;
+        if (audioTracks.count > 0 && audioTrackIndex != -1) {
+            int32_t idx = audioTrackIndex < 0 ? 0 : audioTrackIndex;
+            if (idx >= (int32_t)audioTracks.count) idx = (int32_t)audioTracks.count - 1;
+            srcAudio = audioTracks[(NSUInteger)idx];
+        }
         if (!srcVideo && !srcAudio) {
             nav_write_err(nil, "No video or audio tracks found", errBuf, errBufLen);
             return -1;
@@ -960,34 +966,43 @@ int32_t nav_export_segments(
       withIntermediateDirectories:YES
                        attributes:nil
                             error:nil];
-        if ([fm fileExistsAtPath:outStr]) {
+
+        NSError *lastErr = nil;
+        NSArray<NSString *> *presets = @[AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality];
+        for (NSString *preset in presets) {
+            if ([fm fileExistsAtPath:outStr]) {
+                [fm removeItemAtPath:outStr error:nil];
+            }
+            AVAssetExportSession *exporter = [AVAssetExportSession exportSessionWithAsset:composition
+                                                                               presetName:preset];
+            if (!exporter || ![exporter.supportedFileTypes containsObject:AVFileTypeMPEG4]) {
+                continue;
+            }
+            exporter.outputURL = [NSURL fileURLWithPath:outStr];
+            exporter.outputFileType = AVFileTypeMPEG4;
+            exporter.shouldOptimizeForNetworkUse = YES;
+
+            dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+            [exporter exportAsynchronouslyWithCompletionHandler:^{
+                dispatch_semaphore_signal(sem);
+            }];
+            dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300.0 * NSEC_PER_SEC));
+            if (dispatch_semaphore_wait(sem, timeout) != 0) {
+                [exporter cancelExport];
+                [fm removeItemAtPath:outStr error:nil];
+                nav_write_err(nil, "Video export timed out", errBuf, errBufLen);
+                return -1;
+            }
+            if (exporter.status == AVAssetExportSessionStatusCompleted) {
+                NSDictionary *attrs = [fm attributesOfItemAtPath:outStr error:nil];
+                if ([attrs fileSize] > 0) {
+                    return 0;
+                }
+            }
+            lastErr = exporter.error;
             [fm removeItemAtPath:outStr error:nil];
         }
-
-        AVAssetExportSession *exporter = [AVAssetExportSession exportSessionWithAsset:composition
-                                                                           presetName:AVAssetExportPresetHighestQuality];
-        if (!exporter) {
-            nav_write_err(nil, "Could not create AVAssetExportSession", errBuf, errBufLen);
-            return -1;
-        }
-        exporter.outputURL = [NSURL fileURLWithPath:outStr];
-        exporter.outputFileType = AVFileTypeMPEG4;
-        exporter.shouldOptimizeForNetworkUse = YES;
-
-        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-        [exporter exportAsynchronouslyWithCompletionHandler:^{
-            dispatch_semaphore_signal(sem);
-        }];
-        dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300.0 * NSEC_PER_SEC));
-        if (dispatch_semaphore_wait(sem, timeout) != 0) {
-            [exporter cancelExport];
-            nav_write_err(nil, "Video export timed out", errBuf, errBufLen);
-            return -1;
-        }
-        if (exporter.status == AVAssetExportSessionStatusCompleted) {
-            return 0;
-        }
-        nav_write_err(exporter.error, "Video export failed", errBuf, errBufLen);
+        nav_write_err(lastErr, "Video export failed", errBuf, errBufLen);
         return -1;
     }
 }

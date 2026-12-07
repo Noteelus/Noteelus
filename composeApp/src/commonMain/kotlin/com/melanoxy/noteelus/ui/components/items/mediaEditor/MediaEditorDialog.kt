@@ -76,6 +76,7 @@ import com.melanoxy.noteelus.data.services.ImageEditSpec
 import com.melanoxy.noteelus.data.services.ImagePreviewData
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
 import com.melanoxy.noteelus.data.services.Video
+import com.melanoxy.noteelus.data.services.VideoAudioTrack
 import com.melanoxy.noteelus.data.services.VideoCutTimeline
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
@@ -257,6 +258,9 @@ fun MediaEditorDialog(
     }
     var videoPositionMs by remember(source) { mutableStateOf(initialVideoPositionMs) }
     var isVideoPlaying by remember(source) { mutableStateOf(false) }
+    var audioTracks by remember(source) { mutableStateOf<List<VideoAudioTrack>>(emptyList()) }
+    var defaultAudioTrackIndex by remember(source) { mutableStateOf<Int?>(null) }
+    var selectedAudioTrackIndex by remember(source) { mutableStateOf<Int?>(null) }
 
     var lastDecodedFrameMs by remember(source) { mutableStateOf<Long?>(null) }
     val initialLegend = remember(source) { legend.value }
@@ -363,6 +367,12 @@ fun MediaEditorDialog(
                 }
             }
             videoDurationMs = dur
+            val tracks = runCatching { engine.probeVideoAudioTracks(resolvedPath) }.getOrDefault(emptyList())
+            val defIdx = tracks.indexOfFirst { it.isDefault }.takeIf { it >= 0 }
+                ?: if (tracks.isNotEmpty()) 0 else null
+            audioTracks = tracks
+            defaultAudioTrackIndex = defIdx
+            selectedAudioTrackIndex = defIdx
             if (initialVideoTimeline == null) {
                 videoTimeline = VideoCutTimeline.full(dur)
                 selectedSegmentId = videoTimeline.segments.firstOrNull()?.id ?: 1L
@@ -434,13 +444,14 @@ fun MediaEditorDialog(
         }
     }
 
-    val isModified = if (!isVideo) !imageSpec.isIdentity else !videoTimeline.isUnmodified()
+    val audioChanged = selectedAudioTrackIndex != null && selectedAudioTrackIndex != defaultAudioTrackIndex
+    val isModified = if (!isVideo) !imageSpec.isIdentity else (!videoTimeline.isUnmodified() || audioChanged)
     val hasAnyEdit = isModified || currentLegend != initialLegend
 
     val canConfirm = !isLoading && !isExporting && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
     } else {
-        localVideoPath != null && (videoTimeline.isUnmodified() || supportsExportForFile)
+        localVideoPath != null && ((videoTimeline.isUnmodified() && !audioChanged) || supportsExportForFile)
     })
 
     Dialog(
@@ -499,6 +510,7 @@ fun MediaEditorDialog(
                                 selectedSegmentId = videoTimeline.segments.firstOrNull()?.id ?: 1L
                                 loadedVideo?.seekTo(0L)
                                 videoPositionMs = 0L
+                                selectedAudioTrackIndex = defaultAudioTrackIndex
                             }
                         },
                     )
@@ -535,6 +547,9 @@ fun MediaEditorDialog(
                                 isPlaying = isVideoPlaying,
                                 supportsExport = supportsExportForFile,
                                 isNarrow = isNarrow,
+                                audioTracks = audioTracks,
+                                selectedAudioTrackIndex = selectedAudioTrackIndex,
+                                onSelectAudioTrack = { selectedAudioTrackIndex = it },
                                 onTimelineChange = { updated ->
                                     videoTimeline = updated
                                     if (updated.segments.none { it.id == selectedSegmentId }) {
@@ -623,7 +638,7 @@ fun MediaEditorDialog(
                                         val bytes = rawImageBytes ?: return@launch
                                         val edited = engine.applyImageEdit(bytes, source.displayName, imageSpec)
                                         onConfirmImage(edited)
-                                    } else if (videoTimeline.isUnmodified()) {
+                                    } else if (videoTimeline.isUnmodified() && !audioChanged) {
                                         loadedVideo?.pause()
                                         isVideoPlaying = false
                                         loadedVideo?.release()
@@ -646,6 +661,7 @@ fun MediaEditorDialog(
                                             sourcePath = srcPath,
                                             keptRanges = videoTimeline.keptRanges(),
                                             outputPath = outPath,
+                                            selectedAudioTrackIndex = selectedAudioTrackIndex,
                                             onProgress = { exportProgress = it },
                                         )
                                         if (res.isSuccess) {

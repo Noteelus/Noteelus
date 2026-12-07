@@ -10,8 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,13 +35,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +63,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -71,20 +81,28 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.services.Video
+import com.melanoxy.noteelus.data.services.VideoAudioTrack
 import com.melanoxy.noteelus.data.services.VideoCutTimeline
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTimeOf
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.quiet
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.words
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.VolumeOff
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.VolumeUp
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_media_editor_timeline
+import noteelus.composeapp.generated.resources.media_editor_video_audio_none
+import noteelus.composeapp.generated.resources.media_editor_video_audio_track
+import noteelus.composeapp.generated.resources.media_editor_video_audio_track_number
 import noteelus.composeapp.generated.resources.media_editor_video_cut_segment
 import noteelus.composeapp.generated.resources.media_editor_video_export_unavailable
 import noteelus.composeapp.generated.resources.media_editor_video_frame_preview_hint
@@ -100,6 +118,10 @@ import noteelus.composeapp.generated.resources.media_editor_video_step_back_1s
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward_10s
 import noteelus.composeapp.generated.resources.media_editor_video_step_forward_1s
+import noteelus.composeapp.generated.resources.media_editor_video_zoom_in
+import noteelus.composeapp.generated.resources.media_editor_video_zoom_out
+import noteelus.composeapp.generated.resources.media_editor_video_zoom_reset
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -129,6 +151,9 @@ internal fun VideoEditorContent(
     isPlaying: Boolean,
     supportsExport: Boolean,
     isNarrow: Boolean,
+    audioTracks: List<VideoAudioTrack> = emptyList(),
+    selectedAudioTrackIndex: Int? = null,
+    onSelectAudioTrack: (Int) -> Unit = {},
     onTimelineChange: (VideoCutTimeline) -> Unit,
     onSelectSegment: (Long) -> Unit,
     onSeek: (Long) -> Unit,
@@ -164,6 +189,8 @@ internal fun VideoEditorContent(
         val h = video?.height?.takeIf { it > 0 } ?: fallbackPoster?.height?.takeIf { it > 0 } ?: 9
         (w.toFloat() / h.toFloat()).coerceIn(0.4f, 2.8f)
     }
+    var zoomLevel by remember(durationMs) { mutableStateOf(1f) }
+    val maxZoom = remember(durationMs) { (durationMs.toFloat() / 10_000f).coerceIn(4f, 64f) }
 
     Column(
         modifier = modifier
@@ -385,20 +412,33 @@ internal fun VideoEditorContent(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // Multi-segment Filmstrip Timeline
+        // Multi-segment Filmstrip Timeline with zoom & horizontal scroll
         VideoCutFilmstripTimeline(
             durationMs = durationMs,
             thumbnails = thumbnails,
             timeline = timeline,
             selectedSegmentId = selectedSegment?.id ?: -1L,
             positionMs = positionMs,
+            isPlaying = isPlaying,
             supportsExport = supportsExport,
+            zoomLevel = zoomLevel,
+            maxZoom = maxZoom,
+            onZoomChange = { zoomLevel = it.coerceIn(1f, maxZoom) },
             onTimelineChange = onTimelineChange,
             onSelectSegment = onSelectSegment,
             onSeek = onSeek,
         )
+
+        if (audioTracks.size > 1 && supportsExport) {
+            Spacer(Modifier.height(8.dp))
+            AudioTrackSelectorRow(
+                audioTracks = audioTracks,
+                selectedAudioTrackIndex = selectedAudioTrackIndex,
+                onSelectAudioTrack = onSelectAudioTrack,
+            )
+        }
 
         val hintText = when {
             !supportsExport -> stringResource(Res.string.media_editor_video_export_unavailable)
@@ -427,7 +467,11 @@ private fun VideoCutFilmstripTimeline(
     timeline: VideoCutTimeline,
     selectedSegmentId: Long,
     positionMs: Long,
+    isPlaying: Boolean,
     supportsExport: Boolean,
+    zoomLevel: Float,
+    maxZoom: Float,
+    onZoomChange: (Float) -> Unit,
     onTimelineChange: (VideoCutTimeline) -> Unit,
     onSelectSegment: (Long) -> Unit,
     onSeek: (Long) -> Unit,
@@ -442,17 +486,134 @@ private fun VideoCutFilmstripTimeline(
     val currentOnTimelineChange by rememberUpdatedState(onTimelineChange)
     val currentOnSelectSegment by rememberUpdatedState(onSelectSegment)
     val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentZoom by rememberUpdatedState(zoomLevel)
+    val currentMaxZoom by rememberUpdatedState(maxZoom)
+    val currentOnZoomChange by rememberUpdatedState(onZoomChange)
     var trackWidthPx by remember { mutableStateOf(0f) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .padding(horizontal = 8.dp)
-            .semantics { contentDescription = timelineA11y }
-            .onSizeChanged { trackWidthPx = it.width.toFloat() }
-            .pointerHoverIcon(PointerIcon.Hand)
-            .pointerInput(Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val viewportWidthDp = maxWidth
+        val viewportWidthPx = with(density) { viewportWidthDp.toPx() }
+        val baseTrackWidthDp = (viewportWidthDp - 16.dp).coerceAtLeast(100.dp)
+        val zoomedTrackWidthDp = baseTrackWidthDp * zoomLevel
+
+        // Keep playhead centered when zooming in/out
+        LaunchedEffect(zoomLevel, trackWidthPx) {
+            if (zoomLevel <= 1.01f) {
+                scrollState.scrollTo(0)
+            } else if (trackWidthPx > 0f && durationMs > 0L) {
+                val frac = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                val target = (frac * trackWidthPx + with(density) { 8.dp.toPx() } - viewportWidthPx / 2f)
+                    .roundToInt()
+                    .coerceIn(0, scrollState.maxValue)
+                scrollState.scrollTo(target)
+            }
+        }
+
+        // Auto-follow playhead while playing zoomed-in timeline
+        LaunchedEffect(positionMs, isPlaying) {
+            if (isPlaying && zoomLevel > 1.01f && durationMs > 0L && trackWidthPx > 0f) {
+                val padPx = with(density) { 8.dp.toPx() }
+                val playX = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * trackWidthPx + padPx
+                val viewStart = scrollState.value.toFloat()
+                val viewEnd = viewStart + viewportWidthPx
+                if (playX < viewStart || playX > viewEnd - with(density) { 24.dp.toPx() }) {
+                    val target = (playX - viewportWidthPx * 0.25f).roundToInt().coerceIn(0, scrollState.maxValue)
+                    scrollState.scrollTo(target)
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Scroll) {
+                                val delta = event.changes.firstOrNull()?.scrollDelta ?: Offset.Zero
+                                if (event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed) {
+                                    val factor = if (delta.y < 0f) 1.25f else 0.8f
+                                    val next = (currentZoom * factor).coerceIn(1f, currentMaxZoom)
+                                    currentOnZoomChange(if (next < 1.03f) 1f else next)
+                                    event.changes.forEach { it.consume() }
+                                } else if (currentZoom > 1.01f && abs(delta.y) > abs(delta.x) && delta.y != 0f) {
+                                    scope.launch {
+                                        val next = (scrollState.value + (delta.y * 48f).roundToInt())
+                                            .coerceIn(0, scrollState.maxValue)
+                                        scrollState.scrollTo(next)
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    }
+                },
+        ) {
+            if (durationMs > 0L) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (zoomLevel > 1.01f && trackWidthPx > 0f) {
+                        val totalSpanPx = trackWidthPx + with(density) { 16.dp.toPx() }
+                        val visStartMs = ((scrollState.value.toFloat() / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
+                        val visEndMs = (((scrollState.value.toFloat() + viewportWidthPx) / totalSpanPx).coerceIn(0f, 1f) * durationMs).roundToLong()
+                        Text(
+                            text = "${noteeTimeOf(visStartMs)} – ${noteeTimeOf(visEndMs)}",
+                            style = quiet(11.5.sp),
+                        )
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val zoomLabel = "${zoomLevel.roundToInt().coerceAtLeast(1)}×"
+                        StepSmallButton(
+                            label = "−",
+                            tooltip = stringResource(Res.string.media_editor_video_zoom_out),
+                            enabled = zoomLevel > 1.01f,
+                            onClick = {
+                                val next = (zoomLevel / 2f).coerceAtLeast(1f)
+                                onZoomChange(if (next < 1.05f) 1f else next)
+                            },
+                        )
+                        StepSmallButton(
+                            label = zoomLabel,
+                            tooltip = stringResource(Res.string.media_editor_video_zoom_reset),
+                            enabled = zoomLevel > 1.01f,
+                            onClick = { onZoomChange(1f) },
+                        )
+                        StepSmallButton(
+                            label = "+",
+                            tooltip = stringResource(Res.string.media_editor_video_zoom_in),
+                            enabled = zoomLevel < maxZoom - 0.01f,
+                            onClick = { onZoomChange((zoomLevel * 2f).coerceAtMost(maxZoom)) },
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(zoomedTrackWidthDp + 16.dp)
+                        .height(64.dp)
+                        .padding(horizontal = 8.dp)
+                        .semantics { contentDescription = timelineA11y }
+                        .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val dur = currentDuration
@@ -647,6 +808,80 @@ private fun VideoCutFilmstripTimeline(
                 )
             }
         }
+            }
+            }
+
+            if (zoomLevel > 1.01f && durationMs > 0L && scrollState.maxValue > 0 && trackWidthPx > 0f) {
+                Spacer(Modifier.height(6.dp))
+                val totalSpanPx = (scrollState.maxValue.toFloat() + viewportWidthPx).coerceAtLeast(1f)
+                val thumbFraction = (viewportWidthPx / totalSpanPx).coerceIn(0.04f, 1f)
+                val thumbOffsetFraction = (scrollState.value.toFloat() / totalSpanPx).coerceIn(0f, 1f - thumbFraction)
+                val colors = Notee.colors
+                var barWidthPx by remember { mutableStateOf(1f) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(colors.insetBg)
+                        .border(1.dp, colors.dividerSoft, RoundedCornerShape(5.dp))
+                        .onSizeChanged { barWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerInput(scrollState.maxValue, thumbFraction) {
+                            fun panToBarX(x: Float) {
+                                val clickFrac = (x / barWidthPx).coerceIn(0f, 1f)
+                                val centeredFrac = (clickFrac - thumbFraction / 2f).coerceIn(0f, (1f - thumbFraction).coerceAtLeast(0f))
+                                val maxFrac = (1f - thumbFraction).coerceAtLeast(0.0001f)
+                                val target = ((centeredFrac / maxFrac) * scrollState.maxValue).roundToInt()
+                                    .coerceIn(0, scrollState.maxValue)
+                                scope.launch { scrollState.scrollTo(target) }
+                            }
+                            detectDragGestures(
+                                onDragStart = { start -> panToBarX(start.x) },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    panToBarX(change.position.x)
+                                },
+                            )
+                        },
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        timeline.segments.forEach { seg ->
+                            if (!seg.kept) {
+                                val lx = (seg.startMs.toFloat() / durationMs.toFloat()) * size.width
+                                val rx = (seg.endMs.toFloat() / durationMs.toFloat()) * size.width
+                                drawRect(
+                                    color = Color.Black.copy(alpha = 0.45f),
+                                    topLeft = Offset(lx, 0f),
+                                    size = androidx.compose.ui.geometry.Size((rx - lx).coerceAtLeast(1f), size.height),
+                                )
+                            }
+                        }
+                        val thumbL = thumbOffsetFraction * size.width
+                        val thumbW = (thumbFraction * size.width).coerceAtLeast(14.dp.toPx())
+                        drawRect(
+                            color = colors.accent.copy(alpha = 0.24f),
+                            topLeft = Offset(thumbL, 1f),
+                            size = androidx.compose.ui.geometry.Size(thumbW, (size.height - 2f).coerceAtLeast(1f)),
+                        )
+                        drawRect(
+                            color = colors.accent,
+                            topLeft = Offset(thumbL, 1f),
+                            size = androidx.compose.ui.geometry.Size(thumbW, (size.height - 2f).coerceAtLeast(1f)),
+                            style = Stroke(width = 1.5.dp.toPx()),
+                        )
+                        val px = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * size.width
+                        drawLine(
+                            color = colors.textDefault,
+                            start = Offset(px, 0f),
+                            end = Offset(px, size.height),
+                            strokeWidth = 1.5.dp.toPx(),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -820,5 +1055,103 @@ private fun TimelineActionChip(
                 },
             ),
         )
+    }
+}
+
+@Composable
+private fun AudioTrackSelectorRow(
+    audioTracks: List<VideoAudioTrack>,
+    selectedAudioTrackIndex: Int?,
+    onSelectAudioTrack: (Int) -> Unit,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val trackPrefix = stringResource(Res.string.media_editor_video_audio_track_number)
+    val noAudioLabel = stringResource(Res.string.media_editor_video_audio_none)
+    val audioTitle = stringResource(Res.string.media_editor_video_audio_track)
+    val selectedTrack = audioTracks.firstOrNull { it.index == selectedAudioTrackIndex }
+        ?: if (selectedAudioTrackIndex == -1) null else audioTracks.firstOrNull()
+    val currentLabel = if (selectedAudioTrackIndex == -1) noAudioLabel else selectedTrack?.displayLabel(trackPrefix) ?: noAudioLabel
+    var isMenuOpen by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val rest = colors.insetBg.compositeOver(colors.dialogBg)
+    val bg by animateColorAsState(if (isHovered || isMenuOpen) colors.menuLit.compositeOver(rest) else rest, tween(120))
+
+    val entries = buildList {
+        audioTracks.forEach { track ->
+            val selected = selectedAudioTrackIndex == track.index ||
+                (selectedAudioTrackIndex == null && track == selectedTrack)
+            add(
+                NoteeMenuEntry.Action(
+                    label = track.displayLabel(trackPrefix),
+                    icon = if (selected) Icons.Filled.Check else NoteeIconPack.VolumeUp,
+                    iconTint = if (selected) colors.accent else null,
+                    onClick = { onSelectAudioTrack(track.index) },
+                )
+            )
+        }
+        add(NoteeMenuEntry.Divider)
+        val mutedSelected = selectedAudioTrackIndex == -1
+        add(
+            NoteeMenuEntry.Action(
+                label = noAudioLabel,
+                icon = if (mutedSelected) Icons.Filled.Check else NoteeIconPack.VolumeOff,
+                iconTint = if (mutedSelected) colors.accent else null,
+                onClick = { onSelectAudioTrack(-1) },
+            )
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = if (selectedAudioTrackIndex == -1) NoteeIconPack.VolumeOff else NoteeIconPack.VolumeUp,
+            contentDescription = null,
+            tint = colors.textFaded,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = audioTitle,
+            style = words(12.5.sp, FontWeight.Medium, colors.textFaded),
+        )
+        Box {
+            Row(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(shape)
+                    .background(bg)
+                    .border(1.dp, colors.dividerSoft, shape)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                        isMenuOpen = true
+                    }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = currentLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = words(12.5.sp, FontWeight.Medium, colors.textDefault),
+                )
+                Icon(
+                    imageVector = NoteeIconPack.CaretRight,
+                    contentDescription = null,
+                    tint = colors.textFaded,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+            NoteeMenu(
+                expanded = isMenuOpen,
+                onDismissRequest = { isMenuOpen = false },
+                entries = entries,
+                at = null,
+            )
+        }
     }
 }

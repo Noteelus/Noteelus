@@ -1,6 +1,31 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSwitch
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import noteelus.composeapp.generated.resources.dialog_box_edit_before_import
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -174,7 +199,6 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.shared_with_me_copied_to_space
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
-import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
 import noteelus.composeapp.generated.resources.dialog_box_text_file_drop
@@ -1789,36 +1813,75 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun triggerJoinFileDialogBox() {
-
+        val editBeforeImport = MutableStateFlow(false)
         lateinit var firstStep: NoteeDialogBoxStateItem
         firstStep = NoteeDialogBoxStateItem(
                 topCenterImageVector = NoteeIconPack.HardDrive,
                 dialogTitleResourceId = Res.string.dialog_box_title_add_files,
                 // A desktop's window also takes the files dragged from the Finder or the Explorer
                 dialogTextResourceId = if (platformIsDesktop()) Res.string.dialog_box_text_file_supported_or_dropped else Res.string.dialog_box_text_file_supported,
-                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                dismissTextResourceId = null,
+                showCloseButton = true,
+                maxWidth = 500.dp,
+                sideBySideAdditionalButton = true,
                 confirmTextResourceId = Res.string.dialog_box_confirm_add_new_files,
                 additionalButtonTextResourceId = Res.string.dialog_box_confirm_add_old_files,
-                secondaryAdditionalButtonTextResourceId = Res.string.dialog_box_confirm_edit_file,
-                keepsDialogOpenOnSecondaryAdditional = true,
+                keepsDialogOpenOnConfirm = { editBeforeImport.value },
                 onConfirmation = {
-                        emitEditorEvent(EditorEvent.OpenPickerFiles)
-                },
-                onSecondaryAdditionalButtonClicked = {
+                    if (editBeforeImport.value) {
                         requestMediaToEdit(firstStep)
+                    } else {
+                        emitEditorEvent(EditorEvent.OpenPickerFiles)
+                    }
                 },
                 // What « Ajouter de nouveaux fichiers » gives back, given by the drop instead: the
-                // description typed, the place the dialog was opened for, the same refusals. A
-                // phone has no such drag, and its dialog stays as it is
-                onFilesDropped = if (platformIsDesktop()) ::addNewFilesToJoinInCurrentNote else null,
+                // description typed, the place the dialog was opened for, the same refusals. When
+                // « Éditer avant l'import » is enabled, a single dropped image/video opens in the editor.
+                onFilesDropped = if (platformIsDesktop()) { files ->
+                    if (editBeforeImport.value && files.size == 1) {
+                        val kind = FileType.fromExtension(files.single().extension)
+                        if (kind == FileType.PICTURE || kind == FileType.VIDEO) {
+                            openMediaEditorForFile(files.single(), returnStep = firstStep)
+                            return@NoteeDialogBoxStateItem
+                        }
+                    }
+                    addNewFilesToJoinInCurrentNote(files)
+                } else null,
                 dropTextResourceId = Res.string.dialog_box_text_file_drop,
                 // « Utiliser d'anciens fichiers »: the gallery, in this dialog's place
                 additionalStep = { filesGallery(firstStep) },
                 additionalContent = {
-                    NoteeOutlinedTextField(
-                        textFieldValueMutableStateFlow = filesLegendMutableStateFlow,
-                        labelResourceId = Res.string.dialog_box_hint_legend
-                    )
+                    val isEditEnabled by editBeforeImport.collectAsState()
+                    Column(Modifier.fillMaxWidth()) {
+                        NoteeOutlinedTextField(
+                            textFieldValueMutableStateFlow = filesLegendMutableStateFlow,
+                            labelResourceId = Res.string.dialog_box_hint_legend
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(CornerShapeInSize))
+                                .toggleable(
+                                    value = isEditEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = { editBeforeImport.value = it },
+                                )
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = org.jetbrains.compose.resources.stringResource(Res.string.dialog_box_edit_before_import),
+                                style = NoteeStyle().copy(
+                                    fontSize = 13.sp,
+                                    color = Notee.colors.textDefault,
+                                ),
+                            )
+                            SettingsSwitch(checked = isEditEnabled)
+                        }
+                    }
                 }
             )
         noteeManager.triggerNoteeDialogBox(firstStep)

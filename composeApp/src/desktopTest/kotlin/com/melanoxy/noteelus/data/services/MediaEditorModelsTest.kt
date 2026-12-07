@@ -190,4 +190,24 @@ class MediaEditorModelsTest {
         // Unchanged embed returns null
         assertNull(noteeEmbedReplacedEdit("![A](a.mp4){w=50%}", 0, "a.mp4", "A", stripPoster = true))
     }
+
+    @Test
+    fun videoAudioTrackDisplayLabelFormatsCleanly() {
+        assertEquals(
+            "ENG · Stereo AAC 2.0",
+            VideoAudioTrack(0, language = "eng", title = "Stereo AAC 2.0", codec = "aac", channels = 2, isDefault = true).displayLabel("Piste")
+        )
+        assertEquals(
+            "FRA · Commentaire · AAC 2.0",
+            VideoAudioTrack(1, language = "fra", title = "Commentaire", codec = "aac", channels = 2).displayLabel("Piste")
+        )
+        assertEquals(
+            "Piste 3 · AC3 5.1",
+            VideoAudioTrack(2, language = "und", title = null, codec = "ac3", channels = 6).displayLabel("Piste")
+        )
+        assertEquals(
+            "Track 1 · AAC 1.0",
+            VideoAudioTrack(0, language = null, title = "", codec = "aac", channels = 1).displayLabel("Track")
+        )
+    }
 }

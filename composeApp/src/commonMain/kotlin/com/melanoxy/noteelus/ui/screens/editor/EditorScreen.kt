@@ -42,7 +42,7 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerType
 import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
+import noteelus.composeapp.generated.resources.dialog_box_edit_before_import
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
@@ -77,7 +77,7 @@ fun EditorFilePicker(editorUiState: EditorUiState) {
     val mediaToEditPicker = rememberFilePickerLauncher(
         type = PickerType.ImageAndVideo,
         mode = PickerMode.Single,
-        title = stringResource(Res.string.dialog_box_confirm_edit_file),
+        title = stringResource(Res.string.dialog_box_edit_before_import),
         initialDirectory = null,
         onResult = editorUiState.onSelectedMediaToEdit,
         platformSettings = LocalAppConfiguration.current.platformSettings,

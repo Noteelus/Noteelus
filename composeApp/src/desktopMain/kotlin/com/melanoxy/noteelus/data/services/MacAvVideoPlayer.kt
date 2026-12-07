@@ -123,6 +123,7 @@ private interface NoteelusAvPlayerLib : Library {
         startsMs: LongArray,
         endsMs: LongArray,
         segmentCount: Int,
+        audioTrackIndex: Int,
         errBuf: ByteArray,
         errBufLen: Int,
     ): Int
@@ -177,6 +178,7 @@ class MacAvVideoPlayer : VideoPlayer {
             sourcePath: String,
             keptRanges: List<LongRange>,
             outputPath: String,
+            selectedAudioTrackIndex: Int? = null,
         ): Result<Unit> = withContext(Dispatchers.IO) {
             val lib = MacAvNativeLoader.lib ?: return@withContext Result.failure(
                 IllegalStateException("AVFoundation native library unavailable")
@@ -193,6 +195,7 @@ class MacAvVideoPlayer : VideoPlayer {
                 startsMs = starts,
                 endsMs = ends,
                 segmentCount = keptRanges.size,
+                audioTrackIndex = selectedAudioTrackIndex ?: 0,
                 errBuf = errBuf,
                 errBufLen = errBuf.size,
             )

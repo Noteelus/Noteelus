@@ -167,11 +167,23 @@ class DesktopMediaEditorEngineTest {
                 "-i", srtFile.absolutePath,
                 "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-c:s", "srt",
+                "-c:a", "aac", "-ac", "2", "-c:s", "srt",
+                "-metadata:s:a:0", "language=eng", "-metadata:s:a:0", "title=Stereo AAC 2.0", "-disposition:a:0", "default",
+                "-metadata:s:a:1", "language=fra", "-metadata:s:a:1", "title=Commentaire", "-disposition:a:1", "0",
                 mkvFile.absolutePath,
             ).redirectErrorStream(true).start()
             val genOut = gen.inputStream.bufferedReader().readText()
             assertEquals(0, gen.waitFor(), "Failed to generate test MKV: $genOut")
+
+            val tracks = engine.probeVideoAudioTracks(mkvFile.absolutePath)
+            assertEquals(2, tracks.size, "Should detect both MKV audio tracks: $tracks")
+            assertEquals("eng", tracks[0].language)
+            assertEquals("Stereo AAC 2.0", tracks[0].title)
+            assertEquals("aac", tracks[0].codec)
+            assertEquals(2, tracks[0].channels)
+            assertTrue(tracks[0].isDefault)
+            assertEquals("fra", tracks[1].language)
+            assertEquals("Commentaire", tracks[1].title)
 
             val poster = engine.probeVideoPoster(mkvFile.absolutePath, maxWidth = 320, atMillis = 0L)
             assertNotNull(poster, "MKV poster should probe via ffprobe/ffmpeg")
@@ -193,15 +205,33 @@ class DesktopMediaEditorEngineTest {
                 sourcePath = mkvFile.absolutePath,
                 keptRanges = listOf(0L..1_000L, 2_500L..3_800L),
                 outputPath = outMp4.absolutePath,
+                selectedAudioTrackIndex = 1,
                 onProgress = { progressEvents += it },
             )
             assertTrue(exportRes.isSuccess, "MKV export failed: ${exportRes.exceptionOrNull()}")
             assertTrue(outMp4.exists() && outMp4.length() > 1000L)
             assertTrue(progressEvents.lastOrNull() == 1f, "Expected final progress 1.0f, got $progressEvents")
 
+            val outTracks = engine.probeVideoAudioTracks(outMp4.absolutePath)
+            assertEquals(1, outTracks.size, "Exported MP4 must keep only selected audio track: $outTracks")
+
             val outPoster = engine.probeVideoPoster(outMp4.absolutePath, maxWidth = 320, atMillis = 0L)
             assertNotNull(outPoster)
             assertTrue(outPoster.durationMillis in 1900L..2700L, "Expected ~2300ms exported, got ${outPoster.durationMillis}")
+
+            // Repeated cut on already-exported MP4 preserves passthrough cleanly + mute (-1) strips audio
+            val secondCut = File(tempDir, "cut-second-pass.mp4")
+            val secondRes = engine.exportVideoSegments(
+                sourcePath = outMp4.absolutePath,
+                keptRanges = listOf(200L..1_500L),
+                outputPath = secondCut.absolutePath,
+                selectedAudioTrackIndex = -1,
+            )
+            assertTrue(secondRes.isSuccess, "Second-pass cut failed: ${secondRes.exceptionOrNull()}")
+            assertEquals(0, engine.probeVideoAudioTracks(secondCut.absolutePath).size, "Mute export should have 0 audio tracks")
+            val secondPoster = engine.probeVideoPoster(secondCut.absolutePath, maxWidth = 320, atMillis = 0L)
+            assertNotNull(secondPoster)
+            assertTrue(secondPoster.durationMillis in 900L..1800L, "Expected ~1300ms on second cut, got ${secondPoster.durationMillis}")
 
             if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
                 val avPoster = MacAvVideoPlayer().posterOf(outMp4.absolutePath, 320, 0L)

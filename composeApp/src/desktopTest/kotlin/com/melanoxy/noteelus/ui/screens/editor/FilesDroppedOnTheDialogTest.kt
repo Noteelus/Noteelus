@@ -20,8 +20,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_dialog_close
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
-import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_title_add_files
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
 import noteelus.composeapp.generated.resources.dialog_box_text_file_drop
@@ -339,7 +339,10 @@ class FilesDroppedOnTheDialogTest {
             screen.openTheDialog("Texte")
             assertTrue(screen.dragFilesTo(listOf(fileNamed("a.png")), corners[0].x, corners[0].y))
             screen.dragLeaves()
-            screen.clickOn(hasText(getString(Res.string.dialog_box_dismiss_button)))
+            val closeLabel = getString(Res.string.a11y_dialog_close)
+            screen.clickOn {
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { desc -> desc == closeLabel } == true
+            }
             app.waitUntil("the dialog closes") { !screen.isDialogShown() }
             assertFalse(screen.dragFilesTo(listOf(fileNamed("a.png")), corners[0].x, corners[0].y))
             screen.dragLeaves()

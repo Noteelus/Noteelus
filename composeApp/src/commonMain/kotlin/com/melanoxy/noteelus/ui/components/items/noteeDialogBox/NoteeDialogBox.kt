@@ -108,8 +108,7 @@ fun NoteeDialogBox(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
-    secondaryAdditionalButtonTextResourceId: StringResource? = null,
-    onSecondaryAdditionalButtonClicked: () -> Unit = {},
+    sideBySideAdditionalButton: Boolean = false,
     // Off while what the dialog asks for is not filled in yet, as two passwords that differ
     isConfirmEnabled: Boolean = true,
     additionalContent: (@Composable () -> Unit)?,
@@ -174,7 +173,6 @@ fun NoteeDialogBox(
     val hasFooter = confirmTextResourceId != null ||
         dismissTextResourceId != null ||
         additionalButtonTextResourceId != null ||
-        secondaryAdditionalButtonTextResourceId != null ||
         footerLeadingContent != null
 
     Dialog(
@@ -339,8 +337,7 @@ fun NoteeDialogBox(
                                     onConfirmation = onConfirmation,
                                     additionalButtonTextResourceId = additionalButtonTextResourceId,
                                     onAdditionalButtonClicked = onAdditionalButtonClicked,
-                                    secondaryAdditionalButtonTextResourceId = secondaryAdditionalButtonTextResourceId,
-                                    onSecondaryAdditionalButtonClicked = onSecondaryAdditionalButtonClicked,
+                                    sideBySideAdditionalButton = sideBySideAdditionalButton,
                                     footerLeadingContent = footerLeadingContent,
                                     stackFooterLeading = stackFooterLeading,
                                 )
@@ -393,8 +390,7 @@ private fun DialogFooterActions(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
-    secondaryAdditionalButtonTextResourceId: StringResource? = null,
-    onSecondaryAdditionalButtonClicked: () -> Unit = {},
+    sideBySideAdditionalButton: Boolean = false,
     footerLeadingContent: (@Composable () -> Unit)?,
     stackFooterLeading: Boolean,
 ) {
@@ -422,7 +418,21 @@ private fun DialogFooterActions(
     }
 
     when {
-        additionalButtonTextResourceId != null || secondaryAdditionalButtonTextResourceId != null -> {
+        additionalButtonTextResourceId != null && sideBySideAdditionalButton && dialogWidth >= 430.dp -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SecondaryDialogOutlineButton(
+                    label = stringResource(additionalButtonTextResourceId),
+                    onClick = onAdditionalButtonClicked,
+                    fillWidth = false,
+                )
+                actionButtons()
+            }
+        }
+        additionalButtonTextResourceId != null -> {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -430,18 +440,10 @@ private fun DialogFooterActions(
                 if (footerLeadingContent != null) {
                     Box(Modifier.fillMaxWidth()) { footerLeadingContent() }
                 }
-                if (additionalButtonTextResourceId != null) {
-                    SecondaryDialogOutlineButton(
-                        label = stringResource(additionalButtonTextResourceId),
-                        onClick = onAdditionalButtonClicked,
-                    )
-                }
-                if (secondaryAdditionalButtonTextResourceId != null) {
-                    SecondaryDialogOutlineButton(
-                        label = stringResource(secondaryAdditionalButtonTextResourceId),
-                        onClick = onSecondaryAdditionalButtonClicked,
-                    )
-                }
+                SecondaryDialogOutlineButton(
+                    label = stringResource(additionalButtonTextResourceId),
+                    onClick = onAdditionalButtonClicked,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -494,11 +496,12 @@ private fun DialogFooterActions(
 private fun SecondaryDialogOutlineButton(
     label: String,
     onClick: () -> Unit,
+    fillWidth: Boolean = true,
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier
-            .fillMaxWidth()
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .heightIn(min = ButtonDefaults.MinHeight)
             .pointerHoverIcon(PointerIcon.Hand),
         shape = RoundedCornerShape(ButtonCornerRadius),
