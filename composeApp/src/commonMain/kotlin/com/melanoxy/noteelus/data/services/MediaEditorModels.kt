@@ -431,6 +431,39 @@ data class EditedImageResult(
     val height: Int,
 )
 
+data class VideoAudioTrack(
+    val index: Int,
+    val language: String? = null,
+    val title: String? = null,
+    val codec: String? = null,
+    val channels: Int = 0,
+    val isDefault: Boolean = false,
+) {
+    fun displayLabel(trackNumberPrefix: String): String {
+        val langPart = language?.trim()?.takeIf { it.isNotEmpty() && !it.equals("und", ignoreCase = true) }?.uppercase()
+        val rawTitle = title?.trim()?.takeIf { it.isNotEmpty() }
+        val mainPart = rawTitle ?: "$trackNumberPrefix ${index + 1}"
+        val channelPart = when (channels) {
+            1 -> "1.0"
+            2 -> "2.0"
+            6 -> "5.1"
+            8 -> "7.1"
+            in 3..Int.MAX_VALUE -> "${channels}ch"
+            else -> null
+        }
+        val codecPart = codec?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()
+        val techPart = listOfNotNull(codecPart, channelPart).joinToString(" ").takeIf { it.isNotEmpty() }
+        val includeTech = techPart != null && (
+            rawTitle == null || (
+                (codecPart == null || !rawTitle.contains(codecPart, ignoreCase = true)) &&
+                    (channelPart == null || !rawTitle.contains(channelPart, ignoreCase = true)) &&
+                    !rawTitle.contains(techPart, ignoreCase = true)
+                )
+            )
+        return listOfNotNull(langPart, mainPart, techPart.takeIf { includeTech }).joinToString(" · ")
+    }
+}
+
 interface MediaEditorEngine {
     val supportsVideoExport: Boolean
     fun supportsVideoExportFor(fileName: String): Boolean = supportsVideoExport
@@ -444,10 +477,12 @@ interface MediaEditorEngine {
         timestampsMillis: List<Long>,
         maxWidth: Int = 160,
     ): List<ImageBitmap?> = emptyList()
+    suspend fun probeVideoAudioTracks(sourcePath: String): List<VideoAudioTrack> = emptyList()
     suspend fun exportVideoSegments(
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
+        selectedAudioTrackIndex: Int? = null,
         onProgress: (Float) -> Unit = {},
     ): Result<Unit>
 }

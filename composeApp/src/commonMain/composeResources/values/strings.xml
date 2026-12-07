@@ -76,7 +76,7 @@
     <string name="dialog_box_text_file_drop">Drop the files here</string>
     <string name="dialog_box_confirm_add_new_files">Add new files</string>
     <string name="dialog_box_confirm_add_old_files">Use earlier files</string>
-    <string name="dialog_box_confirm_edit_file">Edit a file</string>
+    <string name="dialog_box_edit_before_import">Edit before import</string>
     <string name="dialog_box_hint_legend">Legend for files</string>
     <plurals name="gallery_subtitle"><item quantity="one">%1$d file your notes use</item><item quantity="other">%1$d files your notes use</item></plurals>
     <string name="gallery_subtitle_sealed">Only the files of “%1$s”, an encrypted container</string>
@@ -153,6 +153,12 @@
     <string name="media_editor_video_step_forward_10s">Forward 10 seconds</string>
     <string name="media_editor_video_hint">Move the playhead and split to cut out unwanted passages.</string>
     <string name="media_editor_video_frame_preview_hint">Frame-by-frame preview for this format. Move the playhead and split to cut passages (exported as MP4).</string>
+    <string name="media_editor_video_audio_track">Audio</string>
+    <string name="media_editor_video_audio_track_number">Track</string>
+    <string name="media_editor_video_audio_none">No audio</string>
+    <string name="media_editor_video_zoom_in">Zoom in timeline</string>
+    <string name="media_editor_video_zoom_out">Zoom out timeline</string>
+    <string name="media_editor_video_zoom_reset">Reset timeline zoom</string>
     <string name="media_editor_video_kept_summary">%1$s kept of %2$s</string>
     <plurals name="media_editor_video_segments"><item quantity="one">%1$d passage</item><item quantity="other">%1$d passages</item></plurals>
     <string name="media_editor_video_export_unavailable">Video cutting is unavailable on this system (install ffmpeg to enable it). You can still import the original video.</string>

@@ -131,8 +131,9 @@ class MediaEditorPicturesTest {
                             onConfirmation = {},
                             additionalButtonTextResourceId = item.additionalButtonTextResourceId,
                             onAdditionalButtonClicked = {},
-                            secondaryAdditionalButtonTextResourceId = item.secondaryAdditionalButtonTextResourceId,
-                            onSecondaryAdditionalButtonClicked = {},
+                            sideBySideAdditionalButton = item.sideBySideAdditionalButton,
+                            showCloseButton = item.showCloseButton ?: (item.dismissTextResourceId != null),
+                            maxWidth = item.maxWidth,
                             additionalContent = item.additionalContent,
                         )
                     }

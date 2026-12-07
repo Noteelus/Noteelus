@@ -219,7 +219,87 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         val width: Int,
         val height: Int,
         val durationMs: Long,
+        val videoCodec: String? = null,
     )
+
+    override suspend fun probeVideoAudioTracks(sourcePath: String): List<VideoAudioTrack> = withContext(Dispatchers.IO) {
+        val ffprobe = ffprobePath ?: return@withContext emptyList()
+        var process: Process? = null
+        try {
+            process = ProcessBuilder(
+                ffprobe,
+                "-v", "error",
+                "-select_streams", "a",
+                "-show_entries", "stream=codec_name,channels:stream_tags=language,title:stream_disposition=default",
+                "-of", "default=noprint_wrappers=0",
+                sourcePath,
+            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+
+            val stdout = process.inputStream.bufferedReader().readText()
+            val finished = process.waitFor(15, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return@withContext emptyList()
+            }
+            if (process.exitValue() != 0) return@withContext emptyList()
+
+            val tracks = mutableListOf<VideoAudioTrack>()
+            var inStream = false
+            var codec: String? = null
+            var channels = 0
+            var language: String? = null
+            var title: String? = null
+            var isDefault = false
+
+            stdout.lineSequence().forEach { rawLine ->
+                val line = rawLine.trim()
+                when (line) {
+                    "[STREAM]" -> {
+                        inStream = true
+                        codec = null
+                        channels = 0
+                        language = null
+                        title = null
+                        isDefault = false
+                    }
+                    "[/STREAM]" -> {
+                        if (inStream) {
+                            tracks += VideoAudioTrack(
+                                index = tracks.size,
+                                language = language,
+                                title = title,
+                                codec = codec,
+                                channels = channels,
+                                isDefault = isDefault,
+                            )
+                            inStream = false
+                        }
+                    }
+                    else -> if (inStream) {
+                        val eq = line.indexOf('=')
+                        if (eq > 0) {
+                            val k = line.substring(0, eq).trim()
+                            val v = line.substring(eq + 1).trim()
+                            when {
+                                k == "codec_name" && v.isNotEmpty() -> codec = v
+                                k == "channels" -> v.toIntOrNull()?.let { channels = it }
+                                k.equals("TAG:language", ignoreCase = true) && v.isNotEmpty() -> language = v
+                                k.equals("TAG:title", ignoreCase = true) && v.isNotEmpty() -> title = v
+                                k.equals("DISPOSITION:default", ignoreCase = true) -> isDefault = (v == "1")
+                            }
+                        }
+                    }
+                }
+            }
+            tracks
+        } catch (e: CancellationException) {
+            process?.destroyForcibly()
+            throw e
+        } catch (_: Throwable) {
+            process?.destroyForcibly()
+            emptyList()
+        }
+    }
 
     override suspend fun probeVideoPoster(sourcePath: String, maxWidth: Int, atMillis: Long): VideoPoster? =
         withContext(Dispatchers.IO) {
@@ -272,7 +352,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                 ffprobe,
                 "-v", "error",
                 "-select_streams", "v:0",
-                "-show_entries", "stream=width,height:stream_side_data=rotation:stream_tags=rotate:format=duration",
+                "-show_entries", "stream=width,height,codec_name:stream_side_data=rotation:stream_tags=rotate:format=duration",
                 "-of", "default=noprint_wrappers=1",
                 sourcePath,
             ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
@@ -289,6 +369,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
             var height = 0
             var durationMs = 0L
             var rotationDeg = 0
+            var videoCodec: String? = null
             stdout.lineSequence().forEach { line ->
                 val idx = line.indexOf('=')
                 if (idx <= 0) return@forEach
@@ -297,6 +378,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                 when (key) {
                     "width" -> value.toIntOrNull()?.let { if (it > 0) width = it }
                     "height" -> value.toIntOrNull()?.let { if (it > 0) height = it }
+                    "codec_name" -> if (value.isNotEmpty() && value != "N/A") videoCodec = value
                     "duration" -> value.toDoubleOrNull()?.let { sec ->
                         if (sec.isFinite() && sec > 0.0) {
                             durationMs = (sec * 1000.0).roundToLong()
@@ -310,9 +392,9 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
             if (width <= 0 || height <= 0 || durationMs <= 0L) return null
             val normRot = ((rotationDeg % 360) + 360) % 360
             return if (normRot == 90 || normRot == 270) {
-                ProbedVideoMeta(width = height, height = width, durationMs = durationMs)
+                ProbedVideoMeta(width = height, height = width, durationMs = durationMs, videoCodec = videoCodec)
             } else {
-                ProbedVideoMeta(width = width, height = height, durationMs = durationMs)
+                ProbedVideoMeta(width = width, height = height, durationMs = durationMs, videoCodec = videoCodec)
             }
         } catch (e: CancellationException) {
             process?.destroyForcibly()
@@ -368,6 +450,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
+        selectedAudioTrackIndex: Int?,
         onProgress: (Float) -> Unit,
     ): Result<Unit> {
         if (PlatformUtil.current == Platform.MacOS &&
@@ -375,7 +458,12 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
             isMacNativeContainer(sourcePath)
         ) {
             onProgress(0.1f)
-            val res = MacAvVideoPlayer.exportVideoSegments(sourcePath, keptRanges, outputPath)
+            val res = MacAvVideoPlayer.exportVideoSegments(
+                sourcePath = sourcePath,
+                keptRanges = keptRanges,
+                outputPath = outputPath,
+                selectedAudioTrackIndex = selectedAudioTrackIndex,
+            )
             if (res.isSuccess) {
                 onProgress(1f)
                 return res
@@ -384,7 +472,198 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         }
         val ffmpeg = ffmpegPath
             ?: return Result.failure(IllegalStateException("ffmpeg is not available on this system"))
-        return exportWithFfmpeg(ffmpeg, sourcePath, keptRanges, outputPath, onProgress)
+        return exportWithFfmpeg(ffmpeg, sourcePath, keptRanges, outputPath, selectedAudioTrackIndex, onProgress)
+    }
+
+    private fun isMp4CopyableVideoCodec(codec: String?): Boolean =
+        codec?.lowercase(Locale.US) in setOf("h264", "hevc")
+
+    private fun isMp4CopyableAudioCodec(codec: String?): Boolean =
+        codec?.lowercase(Locale.US) in setOf("aac", "mp3", "alac")
+
+    private fun videoTagArgs(codec: String?): List<String> =
+        if (codec.equals("hevc", ignoreCase = true)) listOf("-tag:v", "hvc1") else emptyList()
+
+    private fun findPrecedingKeyframeMs(sourcePath: String, targetMs: Long): Long? {
+        if (targetMs <= 15L) return 0L
+        val ffprobe = ffprobePath ?: return null
+        val fromSec = String.format(Locale.US, "%.3f", (targetMs - 15_000L).coerceAtLeast(0L) / 1000.0)
+        val toSec = String.format(Locale.US, "%.3f", (targetMs + 500L) / 1000.0)
+        var process: Process? = null
+        return try {
+            process = ProcessBuilder(
+                ffprobe,
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-read_intervals", "$fromSec%$toSec",
+                "-show_entries", "packet=pts_time,flags",
+                "-of", "csv=p=0",
+                sourcePath,
+            ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+
+            val stdout = process.inputStream.bufferedReader().readText()
+            val finished = process.waitFor(15, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return null
+            }
+            if (process.exitValue() != 0) return null
+
+            var bestMs: Long? = null
+            stdout.lineSequence().forEach { line ->
+                val parts = line.trim().split(',')
+                if (parts.size < 2 || !parts[1].startsWith("K")) return@forEach
+                val sec = parts[0].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: return@forEach
+                val ptsMs = (sec * 1000.0).roundToLong()
+                if (ptsMs <= targetMs + 50L && (bestMs == null || ptsMs > bestMs!!)) {
+                    bestMs = ptsMs
+                }
+            }
+            if (bestMs != null) bestMs else if (targetMs <= 15_000L) 0L else null
+        } catch (e: CancellationException) {
+            process?.destroyForcibly()
+            throw e
+        } catch (_: Throwable) {
+            process?.destroyForcibly()
+            null
+        }
+    }
+
+    private suspend fun tryExportLosslessWithFfmpeg(
+        ffmpeg: String,
+        sourcePath: String,
+        keptRanges: List<LongRange>,
+        outputPath: String,
+        meta: ProbedVideoMeta?,
+        selectedAudioTrack: VideoAudioTrack?,
+        includeAudio: Boolean,
+        onProgress: (Float) -> Unit,
+    ): Boolean {
+        val videoCodec = meta?.videoCodec
+        if (!isMp4CopyableVideoCodec(videoCodec)) return false
+
+        val audioMapArgs = if (includeAudio && selectedAudioTrack != null) {
+            val codecArgs = if (isMp4CopyableAudioCodec(selectedAudioTrack.codec)) {
+                listOf("-c:a", "copy")
+            } else {
+                listOf("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
+            }
+            listOf("-map", "0:a:${selectedAudioTrack.index}") + codecArgs
+        } else {
+            listOf("-an")
+        }
+
+        // Fast Path 1: Whole-video lossless container remux (e.g. MKV -> MP4 audio track switch with no cuts)
+        val durationMs = meta?.durationMs ?: 0L
+        val isWholeVideo = keptRanges.size == 1 &&
+            keptRanges[0].first <= 50L &&
+            durationMs > 0L &&
+            keptRanges[0].last >= durationMs - 250L
+        if (isWholeVideo) {
+            val remuxCmd = buildList {
+                addAll(listOf(ffmpeg, "-y", "-v", "error", "-i", sourcePath, "-map", "0:v:0"))
+                addAll(audioMapArgs)
+                addAll(listOf("-sn", "-dn", "-c:v", "copy"))
+                addAll(videoTagArgs(videoCodec))
+                addAll(listOf("-movflags", "+faststart", outputPath))
+            }
+            val res = runFfmpegCommand(remuxCmd, File(outputPath))
+            if (res.isSuccess) {
+                onProgress(1f)
+                return true
+            }
+            return false
+        }
+
+        // Fast Path 2: Lossless keyframe-aligned slice + AVAssetExportPresetPassthrough trim on macOS
+        if (PlatformUtil.current != Platform.MacOS || !MacAvVideoPlayer.isAvailable) return false
+
+        val workDir = Files.createTempDirectory("noteelus-lossless-").toFile()
+        try {
+            val trimmedFiles = mutableListOf<File>()
+            keptRanges.forEachIndexed { idx, range ->
+                val startMs = range.first.coerceAtLeast(0L)
+                val endMs = range.last.coerceAtLeast(startMs + 1L)
+                val kfMs = findPrecedingKeyframeMs(sourcePath, startMs) ?: return false
+
+                val seekMs = minOf(startMs, kfMs + 2L)
+                val sliceDurMs = (endMs - kfMs) + 1_500L
+                val sliceFile = File(workDir, "slice_$idx.mp4")
+                val sliceCmd = buildList {
+                    addAll(
+                        listOf(
+                            ffmpeg, "-y", "-v", "error",
+                            "-ss", String.format(Locale.US, "%.3f", seekMs / 1000.0),
+                            "-i", sourcePath,
+                            "-t", String.format(Locale.US, "%.3f", sliceDurMs / 1000.0),
+                            "-map", "0:v:0",
+                        )
+                    )
+                    addAll(audioMapArgs)
+                    addAll(listOf("-sn", "-dn", "-c:v", "copy"))
+                    addAll(videoTagArgs(videoCodec))
+                    addAll(listOf("-avoid_negative_ts", "make_zero", sliceFile.absolutePath))
+                }
+                if (runFfmpegCommand(sliceCmd, sliceFile).isFailure) return false
+
+                val relStart = (startMs - kfMs).coerceAtLeast(0L)
+                val relEnd = (endMs - kfMs).coerceAtLeast(relStart + 1L)
+                val targetTrimFile = if (keptRanges.size == 1) File(outputPath) else File(workDir, "trim_$idx.mp4")
+                val trimRes = MacAvVideoPlayer.exportVideoSegments(
+                    sourcePath = sliceFile.absolutePath,
+                    keptRanges = listOf(relStart..relEnd),
+                    outputPath = targetTrimFile.absolutePath,
+                    selectedAudioTrackIndex = if (includeAudio && selectedAudioTrack != null) 0 else -1,
+                )
+                runCatching { sliceFile.delete() }
+                if (trimRes.isFailure || !targetTrimFile.exists() || targetTrimFile.length() <= 0L) {
+                    runCatching { targetTrimFile.delete() }
+                    return false
+                }
+
+                val trimmedMeta = probeVideoMetadata(targetTrimFile.absolutePath) ?: run {
+                    runCatching { targetTrimFile.delete() }
+                    return false
+                }
+                val expectedDur = endMs - startMs
+                if (abs(trimmedMeta.durationMs - expectedDur) > 1_000L) {
+                    runCatching { targetTrimFile.delete() }
+                    return false
+                }
+
+                trimmedFiles += targetTrimFile
+                onProgress(0.1f + 0.75f * ((idx + 1).toFloat() / keptRanges.size.toFloat()))
+            }
+
+            if (keptRanges.size == 1) {
+                onProgress(1f)
+                return true
+            }
+
+            val concatFile = File(workDir, "concat.txt")
+            concatFile.writeText(
+                trimmedFiles.joinToString("\n") { seg ->
+                    val escaped = seg.absolutePath.replace("'", "'\\''")
+                    "file '$escaped'"
+                }
+            )
+            val concatCmd = listOf(
+                ffmpeg,
+                "-y",
+                "-v", "error",
+                "-f", "concat",
+                "-safe", "0",
+                "-i", concatFile.absolutePath,
+                "-c", "copy",
+                "-movflags", "+faststart",
+                outputPath,
+            )
+            if (runFfmpegCommand(concatCmd, File(outputPath)).isFailure) return false
+            onProgress(1f)
+            return true
+        } finally {
+            runCatching { workDir.deleteRecursively() }
+        }
     }
 
     private suspend fun exportWithFfmpeg(
@@ -392,6 +671,7 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
+        selectedAudioTrackIndex: Int?,
         onProgress: (Float) -> Unit,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         if (keptRanges.isEmpty()) {
@@ -400,8 +680,41 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
         onProgress(0.05f)
         File(outputPath).parentFile?.mkdirs()
 
+        val meta = probeVideoMetadata(sourcePath)
+        val audioTracks = probeVideoAudioTracks(sourcePath)
+        val includeAudio = selectedAudioTrackIndex != -1 && (audioTracks.isNotEmpty() || selectedAudioTrackIndex == null)
+        val selectedAudioTrack = if (includeAudio && audioTracks.isNotEmpty()) {
+            val defaultIdx = audioTracks.indexOfFirst { it.isDefault }.takeIf { it >= 0 } ?: 0
+            val targetIdx = (selectedAudioTrackIndex ?: defaultIdx).coerceIn(0, audioTracks.lastIndex)
+            audioTracks[targetIdx]
+        } else {
+            null
+        }
+
+        if (tryExportLosslessWithFfmpeg(
+                ffmpeg = ffmpeg,
+                sourcePath = sourcePath,
+                keptRanges = keptRanges,
+                outputPath = outputPath,
+                meta = meta,
+                selectedAudioTrack = selectedAudioTrack,
+                includeAudio = includeAudio,
+                onProgress = onProgress,
+            )
+        ) {
+            return@withContext Result.success(Unit)
+        }
+
         var workDir: File? = null
         try {
+            val reencodeAudioArgs = if (!includeAudio) {
+                listOf("-an")
+            } else if (selectedAudioTrack != null) {
+                listOf("-map", "0:a:${selectedAudioTrack.index}", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
+            } else {
+                listOf("-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
+            }
+
             val encodeSegment: (LongRange, File, Boolean) -> Result<Unit> = { range, targetFile, faststart ->
                 val startMs = range.first.coerceAtLeast(0L)
                 val durMs = (range.last - range.first).coerceAtLeast(1L)
@@ -410,11 +723,11 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
 
                 val encoderCandidates = if (PlatformUtil.current == Platform.MacOS) {
                     listOf(
-                        listOf("-c:v", "h264_videotoolbox", "-q:v", "65"),
-                        listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "21"),
+                        listOf("-c:v", "h264_videotoolbox", "-q:v", "75"),
+                        listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "18"),
                     )
                 } else {
-                    listOf(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "21"))
+                    listOf(listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "18"))
                 }
 
                 var lastError: Result<Unit>? = null
@@ -427,14 +740,10 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                         "-i", sourcePath,
                         "-t", durSec,
                         "-map", "0:v:0",
-                        "-map", "0:a:0?",
-                        "-sn",
-                        "-dn",
-                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                        "-pix_fmt", "yuv420p",
                     )
+                    cmd += listOf("-sn", "-dn", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p")
                     cmd += videoCodecArgs
-                    cmd += listOf("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
+                    cmd += reencodeAudioArgs
                     if (faststart) {
                         cmd += listOf("-movflags", "+faststart")
                     }

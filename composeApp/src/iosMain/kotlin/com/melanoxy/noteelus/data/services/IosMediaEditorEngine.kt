@@ -21,6 +21,7 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 import platform.AVFoundation.AVAssetExportPresetHighestQuality
+import platform.AVFoundation.AVAssetExportPresetPassthrough
 import platform.AVFoundation.AVAssetExportSession
 import platform.AVFoundation.AVAssetExportSessionStatusCompleted
 import platform.AVFoundation.AVAssetTrack
@@ -174,6 +175,7 @@ class IosMediaEditorEngine : MediaEditorEngine {
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
+        selectedAudioTrackIndex: Int?,
         onProgress: (Float) -> Unit,
     ): Result<Unit> {
         if (keptRanges.isEmpty()) {
@@ -185,7 +187,12 @@ class IosMediaEditorEngine : MediaEditorEngine {
         @Suppress("UNCHECKED_CAST")
         val audioTracks = asset.tracksWithMediaType(AVMediaTypeAudio) as List<AVAssetTrack>
         val srcVideo = videoTracks.firstOrNull()
-        val srcAudio = audioTracks.firstOrNull()
+        val srcAudio = if (audioTracks.isNotEmpty() && selectedAudioTrackIndex != -1) {
+            val idx = (selectedAudioTrackIndex ?: 0).coerceIn(0, audioTracks.lastIndex)
+            audioTracks[idx]
+        } else {
+            null
+        }
         if (srcVideo == null && srcAudio == null) {
             return Result.failure(IllegalStateException("No video or audio tracks found"))
         }
@@ -244,29 +251,38 @@ class IosMediaEditorEngine : MediaEditorEngine {
         }
 
         val fm = NSFileManager.defaultManager
-        if (fm.fileExistsAtPath(outputPath)) {
-            fm.removeItemAtPath(outputPath, error = null)
-        }
-
-        val exporter = AVAssetExportSession.exportSessionWithAsset(composition, presetName = AVAssetExportPresetHighestQuality)
-            ?: return Result.failure(IllegalStateException("Could not create AVAssetExportSession"))
-        exporter.outputURL = NSURL.fileURLWithPath(outputPath)
-        exporter.outputFileType = AVFileTypeMPEG4
-        exporter.shouldOptimizeForNetworkUse = true
-
+        val presets = listOf(AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality)
+        var lastError: String? = null
         onProgress(0.2f)
-        return suspendCancellableCoroutine { cont ->
-            cont.invokeOnCancellation { exporter.cancelExport() }
-            exporter.exportAsynchronouslyWithCompletionHandler {
-                if (!cont.isActive) return@exportAsynchronouslyWithCompletionHandler
-                if (exporter.status == AVAssetExportSessionStatusCompleted) {
-                    onProgress(1f)
-                    cont.resume(Result.success(Unit))
-                } else {
-                    cont.resume(Result.failure(IllegalStateException(exporter.error?.localizedDescription ?: "Video export failed")))
+        for (preset in presets) {
+            if (fm.fileExistsAtPath(outputPath)) {
+                fm.removeItemAtPath(outputPath, error = null)
+            }
+            val exporter = AVAssetExportSession.exportSessionWithAsset(composition, presetName = preset)
+                ?: continue
+            if (exporter.supportedFileTypes?.contains(AVFileTypeMPEG4) != true) continue
+            exporter.outputURL = NSURL.fileURLWithPath(outputPath)
+            exporter.outputFileType = AVFileTypeMPEG4
+            exporter.shouldOptimizeForNetworkUse = true
+
+            val res = suspendCancellableCoroutine { cont ->
+                cont.invokeOnCancellation { exporter.cancelExport() }
+                exporter.exportAsynchronouslyWithCompletionHandler {
+                    if (!cont.isActive) return@exportAsynchronouslyWithCompletionHandler
+                    if (exporter.status == AVAssetExportSessionStatusCompleted) {
+                        cont.resume(Result.success(Unit))
+                    } else {
+                        cont.resume(Result.failure(IllegalStateException(exporter.error?.localizedDescription ?: "Video export failed")))
+                    }
                 }
             }
+            if (res.isSuccess && fm.fileExistsAtPath(outputPath)) {
+                onProgress(1f)
+                return res
+            }
+            lastError = res.exceptionOrNull()?.message
         }
+        return Result.failure(IllegalStateException(lastError ?: "Video export failed"))
     }
 }
 

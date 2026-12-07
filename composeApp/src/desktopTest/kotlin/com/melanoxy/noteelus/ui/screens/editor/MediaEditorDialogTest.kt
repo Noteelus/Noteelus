@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.VideoAudioTrack
 import com.melanoxy.noteelus.data.vault.uuidsIn
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +25,8 @@ import noteelus.composeapp.generated.resources.composition_menu_edit_video
 import noteelus.composeapp.generated.resources.composition_picture_options
 import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
-import noteelus.composeapp.generated.resources.dialog_box_confirm_edit_file
+import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
+import noteelus.composeapp.generated.resources.dialog_box_edit_before_import
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
 import noteelus.composeapp.generated.resources.media_editor_add
 import noteelus.composeapp.generated.resources.media_editor_back
@@ -64,13 +66,18 @@ class MediaEditorDialogTest {
         override val supportsVideoExport: Boolean = true
         override fun supportsVideoExportFor(fileName: String): Boolean = true
         var lastExportRanges: List<LongRange>? = null
+        var lastSelectedAudioTrackIndex: Int? = null
+        var probeAudioTracks: List<VideoAudioTrack> = emptyList()
+        override suspend fun probeVideoAudioTracks(sourcePath: String): List<VideoAudioTrack> = probeAudioTracks
         override suspend fun exportVideoSegments(
             sourcePath: String,
             keptRanges: List<LongRange>,
             outputPath: String,
+            selectedAudioTrackIndex: Int?,
             onProgress: (Float) -> Unit,
         ): Result<Unit> {
             lastExportRanges = keptRanges
+            lastSelectedAudioTrackIndex = selectedAudioTrackIndex
             File(outputPath).apply {
                 parentFile?.mkdirs()
                 writeBytes("FAKE-EDITED-MP4".encodeToByteArray())
@@ -142,7 +149,7 @@ class MediaEditorDialogTest {
     private suspend fun TestScene.openJoinDialog() {
         app.waitUntil("App listens", 10_000) { app.noteeManager.isListenedTo }
         app.ui { app.editorViewModel.editorUiState.toolbarItemList.value.single { it.labelResourceId == Res.string.toolbar_media }.action!!() }
-        app.waitUntil("Join dialog shown") { boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))) != null }
+        app.waitUntil("Join dialog shown") { boundsOf(hasText(getString(Res.string.dialog_box_edit_before_import))) != null }
         app.settle()
     }
 
@@ -153,18 +160,21 @@ class MediaEditorDialogTest {
             app.noteRepository.noteEditorSession.openNote(notes.single().id)
             app.waitForEditorText("Texte")
             screen.openJoinDialog()
-            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_add_new_files))))
-            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))))
+            val oldFilesBounds = assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_add_old_files))))
+            val newFilesBounds = assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_add_new_files))))
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_edit_before_import))))
+            assertTrue(oldFilesBounds.right <= newFilesBounds.left, "Left/right footer buttons expected")
 
-            // Clicking Edit a file keeps Join dialog open and waits for picker
-            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            // Enabling "Edit before import" then clicking "Add new files" keeps Join dialog open and waits for picker
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
             app.settle()
-            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))))
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_edit_before_import))))
 
             // Cancelling the OS file picker leaves Join dialog open
             app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(null) }
             app.settle()
-            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))))
+            assertNotNull(screen.boundsOf(hasText(getString(Res.string.dialog_box_edit_before_import))))
         }
     }
 
@@ -177,7 +187,8 @@ class MediaEditorDialogTest {
             app.noteRepository.noteEditorSession.openNote(notes.single().id)
             app.waitForEditorText("Bonjour")
             screen.openJoinDialog()
-            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
             app.settle()
             app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
             app.waitUntil("Image editor shown") {
@@ -226,7 +237,8 @@ class MediaEditorDialogTest {
             app.noteRepository.noteEditorSession.openNote(noteId)
             app.waitForEditorText("Texte")
             screen.openJoinDialog()
-            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
             app.settle()
             app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
             app.waitUntil("Image editor shown") {
@@ -260,7 +272,8 @@ class MediaEditorDialogTest {
             app.waitForEditorText("Texte")
             screen.openJoinDialog()
             screen.typeIntoOutlineField(getString(Res.string.dialog_box_hint_legend), "Ma légende")
-            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
             app.settle()
             app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
             app.waitUntil("Image editor shown") {
@@ -271,12 +284,12 @@ class MediaEditorDialogTest {
             // Back returns to Join dialog with legend preserved
             screen.clickOn(described(getString(Res.string.media_editor_back)))
             app.waitUntil("Back to Join dialog") {
-                screen.boundsOf(hasText(getString(Res.string.dialog_box_confirm_edit_file))) != null
+                screen.boundsOf(hasText(getString(Res.string.dialog_box_edit_before_import))) != null
             }
             assertTrue("Ma légende" in screen.editableTexts(), "legend preserved: ${screen.editableTexts()}")
 
-            // Re-open editor and trigger AppLock -> editor closes cleanly without writing
-            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            // Re-open editor (edit toggle stays ON) and trigger AppLock -> editor closes cleanly without writing
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
             app.settle()
             app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(pngFile)) }
             app.waitUntil("Image editor shown again") {
@@ -299,7 +312,8 @@ class MediaEditorDialogTest {
             app.noteRepository.noteEditorSession.openNote(notes.single().id)
             app.waitForEditorText("Début")
             screen.openJoinDialog()
-            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_edit_file)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
             app.settle()
             app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(videoFile)) }
             app.waitUntil("Video editor shown") {
@@ -394,6 +408,54 @@ class MediaEditorDialogTest {
             // Undo restores original embed intact
             screen.clickOn(described(getString(Res.string.toolbar_undo)))
             app.waitForEditorText("![Vacances](v.mp4){w=70% poster=10s}")
+        }
+    }
+
+    @Test
+    fun multiAudioTrackSelectionAndTimelineZoomWorkInVideoEditor() = runBlocking<Unit> {
+        fakeEngine.probeAudioTracks = listOf(
+            VideoAudioTrack(0, language = "eng", title = "Stereo AAC 2.0", codec = "aac", channels = 2, isDefault = true),
+            VideoAudioTrack(1, language = "fra", title = "Commentaire", codec = "aac", channels = 2, isDefault = false),
+        )
+        val (_, notes) = app.folder("Notes", "MkvAudio" to "Texte")
+        val mkvFile = File(tempDir, "film.mp4").apply { writeBytes("RAW-MP4".encodeToByteArray()) }
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(mkvFile)) }
+            app.waitUntil("Video editor shown with audio selector") {
+                screen.boundsOf(hasText("ENG · Stereo AAC 2.0")) != null &&
+                    screen.boundsOf(hasText("1×")) != null
+            }
+
+            // Timeline zoom + and -
+            screen.clickOn(hasText("+"))
+            app.waitUntil("Timeline zoomed to 2x") {
+                screen.boundsOf(hasText("2×")) != null
+            }
+            screen.clickOn(hasText("−"))
+            app.waitUntil("Timeline zoomed back to 1x") {
+                screen.boundsOf(hasText("1×")) != null
+            }
+
+            // Switch to Track 2 and confirm without cutting timeline -> exports with selectedAudioTrackIndex = 1
+            screen.clickOn(hasText("ENG · Stereo AAC 2.0"))
+            app.waitUntil("Audio menu shows Track 2") {
+                screen.boundsOf(hasText("FRA · Commentaire · AAC 2.0")) != null
+            }
+            screen.clickOn(hasText("FRA · Commentaire · AAC 2.0"))
+            app.settle()
+
+            screen.clickOn(hasText(getString(Res.string.media_editor_add)))
+            app.waitUntil("Exported video inserted") {
+                app.editorText.contains(".mp4)")
+            }
+            assertEquals(1, fakeEngine.lastSelectedAudioTrackIndex)
         }
     }
 }

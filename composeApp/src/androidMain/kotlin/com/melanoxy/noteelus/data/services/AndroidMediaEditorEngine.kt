@@ -154,10 +154,41 @@ class AndroidMediaEditorEngine : MediaEditorEngine {
         }
     }
 
+    override suspend fun probeVideoAudioTracks(sourcePath: String): List<VideoAudioTrack> = withContext(Dispatchers.IO) {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(sourcePath)
+            val result = mutableListOf<VideoAudioTrack>()
+            var audioIdx = 0
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                if (!mime.startsWith("audio/")) continue
+                val lang = if (format.containsKey(MediaFormat.KEY_LANGUAGE)) format.getString(MediaFormat.KEY_LANGUAGE) else null
+                val channels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 0
+                val codec = mime.substringAfter('/')
+                result += VideoAudioTrack(
+                    index = audioIdx,
+                    language = lang,
+                    codec = codec,
+                    channels = channels,
+                    isDefault = audioIdx == 0,
+                )
+                audioIdx++
+            }
+            result
+        } catch (_: Throwable) {
+            emptyList()
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }
+
     override suspend fun exportVideoSegments(
         sourcePath: String,
         keptRanges: List<LongRange>,
         outputPath: String,
+        selectedAudioTrackIndex: Int?,
         onProgress: (Float) -> Unit,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         if (keptRanges.isEmpty()) {
@@ -181,7 +212,11 @@ class AndroidMediaEditorEngine : MediaEditorEngine {
             val videoFormat = if (srcVideoTrack >= 0) videoExtractor.getTrackFormat(srcVideoTrack) else null
 
             audioExtractor.setDataSource(sourcePath)
-            val srcAudioTrack = findTrackIndex(audioExtractor, "audio/")
+            val srcAudioTrack = if (selectedAudioTrackIndex == -1) {
+                -1
+            } else {
+                findNthTrackIndex(audioExtractor, "audio/", (selectedAudioTrackIndex ?: 0).coerceAtLeast(0))
+            }
             val audioFormat = if (srcAudioTrack >= 0) audioExtractor.getTrackFormat(srcAudioTrack) else null
 
             if (srcVideoTrack < 0 && srcAudioTrack < 0) {
@@ -325,13 +360,18 @@ private fun applyExifToMatrix(matrix: Matrix, orientation: Int) {
     }
 }
 
-private fun findTrackIndex(extractor: MediaExtractor, mimePrefix: String): Int {
+private fun findTrackIndex(extractor: MediaExtractor, mimePrefix: String): Int =
+    findNthTrackIndex(extractor, mimePrefix, 0)
+
+private fun findNthTrackIndex(extractor: MediaExtractor, mimePrefix: String, ordinal: Int): Int {
+    val matches = mutableListOf<Int>()
     for (i in 0 until extractor.trackCount) {
         val format = extractor.getTrackFormat(i)
         val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
-        if (mime.startsWith(mimePrefix)) return i
+        if (mime.startsWith(mimePrefix)) matches += i
     }
-    return -1
+    if (matches.isEmpty()) return -1
+    return matches[ordinal.coerceIn(0, matches.lastIndex)]
 }
 
 private fun readRotationDegrees(path: String): Int {

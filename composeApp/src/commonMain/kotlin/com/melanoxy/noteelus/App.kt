@@ -364,7 +364,9 @@ fun App(
                             coroutineScope.launch {
                                 it.onConfirmation()
                             }
-                            noteeDialogBoxState.value = null
+                            if (it.keepsDialogOpenOnConfirm?.invoke() != true) {
+                                noteeDialogBoxState.value = null
+                            }
 
                         },
                         additionalButtonTextResourceId = it.additionalButtonTextResourceId,
@@ -378,23 +380,14 @@ fun App(
                                 noteeDialogBoxState.value = null
                             }
                         },
-                        secondaryAdditionalButtonTextResourceId = it.secondaryAdditionalButtonTextResourceId,
-                        onSecondaryAdditionalButtonClicked = {
-                            val step = it.secondaryAdditionalStep
-                            if (step != null) noteeDialogBoxState.value = step() else {
-                                coroutineScope.launch {
-                                    it.onSecondaryAdditionalButtonClicked()
-                                }
-                                if (!it.keepsDialogOpenOnSecondaryAdditional) {
-                                    noteeDialogBoxState.value = null
-                                }
-                            }
-                        },
+                        sideBySideAdditionalButton = it.sideBySideAdditionalButton,
+                        showCloseButton = it.showCloseButton ?: (it.dismissTextResourceId != null),
+                        maxWidth = it.maxWidth,
                         additionalContent = it.additionalContent,
-                        // Files dropped on the window: the dialog closes as after a button
+                        // Files dropped on the window: the dialog closes as after a button (unless a follow-up step already replaced it)
                         onFilesDropped = it.onFilesDropped,
                         dropTextResourceId = it.dropTextResourceId,
-                        onFilesTaken = { noteeDialogBoxState.value = null },
+                        onFilesTaken = { if (noteeDialogBoxState.value === it) noteeDialogBoxState.value = null },
                     )
                 }
 
