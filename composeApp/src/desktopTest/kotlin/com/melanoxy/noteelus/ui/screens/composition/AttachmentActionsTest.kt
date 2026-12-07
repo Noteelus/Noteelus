@@ -379,4 +379,210 @@ class AttachmentActionsTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun posterAtInvalidatesBrokenCachedStreamAndRetriesOnce() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val openCount = AtomicInteger(0)
+            val closedIds = CopyOnWriteArrayList<Int>()
+            val onlineFile = NoteeAttachedFile(
+                alt = "clip",
+                name = "a7e29a01-9c12-432b-b4f2-9234567890ab.mp4",
+                path = "",
+                hasIgnoredAttributes = false,
+            )
+
+            val actions = AttachmentActions(
+                scope = scope,
+                storage = { storage },
+                opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                player = { FakeSoundPlayer() },
+                videos = {
+                    object : VideoPlayer {
+                        override fun playsItself(name: String): Boolean = true
+                        override val supportsStreaming: Boolean = true
+                        override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
+                        override suspend fun posterOfStream(
+                            name: String,
+                            source: RandomAccessByteSource,
+                            maxWidth: Int,
+                            atMillis: Long,
+                        ): VideoPoster {
+                            val buf = ByteArray(1)
+                            source.readAt(atMillis, buf, 0, 1)
+                            return VideoPoster(ImageBitmap(8, 8), 8, 8, 10_000L)
+                        }
+                        override suspend fun load(path: String): Video = error("unused")
+                    }
+                },
+                say = {},
+                openStream = { _, _ ->
+                    val id = openCount.incrementAndGet()
+                    object : RandomAccessByteSource {
+                        override val size: Long = 10_000L
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                            if (id == 1 && position >= 500L) throw IOException("stream #1 broke")
+                            buffer[offset] = id.toByte()
+                            return 1
+                        }
+                        override fun close() {
+                            closedIds += id
+                        }
+                    }
+                },
+            )
+
+            val first = actions.posterAt(onlineFile, 640, 100L)
+            assertTrue(first?.picture != null)
+            assertEquals(1, openCount.get())
+
+            // Reused stream #1 fails at position 500 -> invalidated and retried once with fresh stream #2
+            val second = actions.posterAt(onlineFile, 640, 500L)
+            assertTrue(second?.picture != null)
+            assertEquals(2, openCount.get())
+            assertTrue(1 in closedIds, "broken cached stream #1 must be closed")
+
+            actions.closePosterSession()
+            withTimeout(2_000) {
+                while (2 !in closedIds) delay(10)
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun posterAtInvalidatesBrokenFreshStreamSoNextCallReopens() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val openCount = AtomicInteger(0)
+            val closedIds = CopyOnWriteArrayList<Int>()
+            val onlineFile = NoteeAttachedFile(
+                alt = "clip",
+                name = "a7e29a01-9c12-432b-b4f2-9234567890ab.mp4",
+                path = "",
+                hasIgnoredAttributes = false,
+            )
+
+            val actions = AttachmentActions(
+                scope = scope,
+                storage = { storage },
+                opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                player = { FakeSoundPlayer() },
+                videos = {
+                    object : VideoPlayer {
+                        override fun playsItself(name: String): Boolean = true
+                        override val supportsStreaming: Boolean = true
+                        override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
+                        override suspend fun posterOfStream(
+                            name: String,
+                            source: RandomAccessByteSource,
+                            maxWidth: Int,
+                            atMillis: Long,
+                        ): VideoPoster {
+                            val buf = ByteArray(1)
+                            source.readAt(0L, buf, 0, 1)
+                            return VideoPoster(ImageBitmap(8, 8), 8, 8, 10_000L)
+                        }
+                        override suspend fun load(path: String): Video = error("unused")
+                    }
+                },
+                say = {},
+                openStream = { _, _ ->
+                    val id = openCount.incrementAndGet()
+                    object : RandomAccessByteSource {
+                        override val size: Long = 10_000L
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                            if (id == 1) throw IOException("fresh stream #1 failed")
+                            buffer[offset] = 7
+                            return 1
+                        }
+                        override fun close() {
+                            closedIds += id
+                        }
+                    }
+                },
+            )
+
+            assertNull(actions.posterAt(onlineFile, 640, 0L))
+            assertEquals(1, openCount.get())
+            assertTrue(1 in closedIds, "broken fresh stream #1 must be invalidated and closed")
+
+            val second = actions.posterAt(onlineFile, 640, 0L)
+            assertTrue(second?.picture != null)
+            assertEquals(2, openCount.get(), "next call must reopen instead of reusing broken stream #1")
+
+            actions.closePosterSession()
+            withTimeout(2_000) {
+                while (2 !in closedIds) delay(10)
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun posterAtLogsSealedTrueForOnlineOnlyEncryptedVideoFailure() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        AppDiagnostics.install(storage) { true }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            VaultFixture().use { fixture ->
+                val containerId = fixture.container("Vault")
+                fixture.encrypt(containerId)
+                val containerUuid = checkNotNull(fixture.database.sealedDao().container(containerId)).uuid
+                val onlineEncryptedFile = NoteeAttachedFile(
+                    alt = "clip",
+                    name = "a7e29a01-9c12-432b-b4f2-9234567890ab.mp4",
+                    path = "",
+                    hasIgnoredAttributes = false,
+                )
+
+                val actions = AttachmentActions(
+                    scope = scope,
+                    storage = { storage },
+                    opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                    player = { FakeSoundPlayer() },
+                    videos = {
+                        object : VideoPlayer {
+                            override fun playsItself(name: String): Boolean = true
+                            override val supportsStreaming: Boolean = true
+                            override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
+                            override suspend fun posterOfStream(
+                                name: String,
+                                source: RandomAccessByteSource,
+                                maxWidth: Int,
+                                atMillis: Long,
+                            ): VideoPoster = throw IOException("decode failed")
+                            override suspend fun load(path: String): Video = error("unused")
+                        }
+                    },
+                    say = {},
+                    vault = { fixture.vault },
+                    currentSealedContainerUuid = { containerUuid },
+                    openStream = { _, _ ->
+                        object : RandomAccessByteSource {
+                            override val size: Long = 10_000L
+                            override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int = 0
+                            override fun close() = Unit
+                        }
+                    },
+                )
+
+                assertNull(actions.posterAt(onlineEncryptedFile, 640, 25_000L))
+                assertTrue(
+                    storage.crashLog.any {
+                        "poster_scrub_failed" in it && "sealed=true" in it && "online=true" in it
+                    },
+                    "Expected poster_scrub_failed with sealed=true online=true, got: ${storage.crashLog}",
+                )
+            }
+        } finally {
+            scope.cancel()
+            AppDiagnostics.reset()
+        }
+    }
 }

@@ -162,14 +162,14 @@ internal fun NoteeVideoPosterPicker(
     }
 
     val debounceMillis = if (file.path.isEmpty()) 140L else POSTER_SCRUB_DEBOUNCE_MILLIS
-    LaunchedEffect(file.playbackKey, cardWidthPx) {
+    LaunchedEffect(file.playbackKey) {
         snapshotFlow { controls.posterDraftMillis to isScrubbing }.collectLatest { (target, dragging) ->
             if (dragging) delay(debounceMillis)
             isDecoding = true
             val decodeWidth = maxOf(cardWidthPx, 640)
             val decoded = uiState.posterAt(file, decodeWidth, target)
             isDecoding = false
-            if (decoded != null) {
+            if (decoded != null && decoded.picture != null) {
                 previewPoster = decoded
                 loadFailed = false
             } else if (previewPoster == null) {
@@ -234,7 +234,7 @@ internal fun NoteeVideoPosterPicker(
                 val step = if (event.isShiftPressed) POSTER_STEP_LARGE_MILLIS else POSTER_STEP_SMALL_MILLIS
                 when (event.key) {
                     Key.Escape -> controls.endPosterPicker()
-                    Key.Enter, Key.NumPadEnter -> if (previewPoster != null) applyChoice()
+                    Key.Enter, Key.NumPadEnter -> if (previewPoster?.picture != null) applyChoice()
                     Key.DirectionLeft -> stepBy(-step)
                     Key.DirectionRight -> stepBy(step)
                     Key.MoveHome -> controls.posterDraftMillis = 0L
@@ -406,7 +406,7 @@ internal fun NoteeVideoPosterPicker(
             NoteeBarButton(
                 stringResource(Res.string.composition_crop_apply),
                 isMain = true,
-                isEnabled = previewPoster != null,
+                isEnabled = previewPoster?.picture != null,
             ) {
                 applyChoice()
             }

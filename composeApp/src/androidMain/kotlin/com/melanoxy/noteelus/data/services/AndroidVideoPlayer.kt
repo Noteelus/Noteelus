@@ -80,23 +80,39 @@ class MediaVideoPlayer(
 
     override val supportsStreaming: Boolean = true
 
-    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = withContext(Dispatchers.IO) {
-        val dataSource = openSealedMediaDataSource(vault(), path)
-        val retriever = MediaMetadataRetriever()
-        try {
-            if (dataSource != null) {
-                retriever.setDataSource(dataSource)
-            } else {
-                java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
-            }
-            posterFromRetriever(retriever, maxWidth, atMillis)
-        } finally {
+    override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+        var retrieverError: Throwable? = null
+        val retrieverPoster = withContext(Dispatchers.IO) {
+            val dataSource = openSealedMediaDataSource(vault(), path)
+            val retriever = MediaMetadataRetriever()
             try {
-                retriever.release()
+                if (dataSource != null) {
+                    retriever.setDataSource(dataSource)
+                } else {
+                    java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
+                }
+                posterFromRetriever(retriever, maxWidth, atMillis)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                retrieverError = t
+                null
             } finally {
-                runCatching { dataSource?.close() }
+                try {
+                    retriever.release()
+                } finally {
+                    runCatching { dataSource?.close() }
+                }
             }
         }
+        if (retrieverPoster != null && retrieverPoster.picture != null && retrieverPoster.durationMillis > 0L) {
+            return retrieverPoster
+        }
+        val fallbackPoster = extractPosterWithExo(path, maxWidth, atMillis)
+        if (fallbackPoster != null) return fallbackPoster
+        if (retrieverPoster != null) return retrieverPoster
+        retrieverError?.let { throw it }
+        return null
     }
 
     override suspend fun posterOfStream(
@@ -104,17 +120,46 @@ class MediaVideoPlayer(
         source: RandomAccessByteSource,
         maxWidth: Int,
         atMillis: Long,
-    ): VideoPoster? = withContext(Dispatchers.IO) {
-        val dataSource = RandomAccessMediaDataSource(source)
-        val retriever = MediaMetadataRetriever()
+    ): VideoPoster? {
         try {
-            retriever.setDataSource(dataSource)
-            posterFromRetriever(retriever, maxWidth, atMillis)
+            var retrieverError: Throwable? = null
+            val retrieverPoster = withContext(Dispatchers.IO) {
+                val dataSource = RandomAccessMediaDataSource(NonClosingByteSource(source), closeUnderlying = false)
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(dataSource)
+                    posterFromRetriever(retriever, maxWidth, atMillis)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    retrieverError = t
+                    null
+                } finally {
+                    try {
+                        retriever.release()
+                    } finally {
+                        runCatching { dataSource.close() }
+                    }
+                }
+            }
+            if (retrieverPoster != null && retrieverPoster.picture != null && retrieverPoster.durationMillis > 0L) {
+                return retrieverPoster
+            }
+            val fallbackPoster = AndroidExoFrameExtractor.extractPoster(
+                appContext = appContext,
+                uri = Uri.parse("noteelus-stream://${Uri.encode(name)}"),
+                dataSourceFactory = DataSource.Factory { RandomAccessExoDataSource(source, isNetwork = true) },
+                maxWidth = maxWidth,
+                atMillis = atMillis,
+                isRemoteStream = true,
+            )
+            if (fallbackPoster != null) return fallbackPoster
+            if (retrieverPoster != null) return retrieverPoster
+            retrieverError?.let { throw it }
+            return null
         } finally {
-            try {
-                retriever.release()
-            } finally {
-                runCatching { dataSource.close() }
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { source.close() }
             }
         }
     }
@@ -123,24 +168,38 @@ class MediaVideoPlayer(
         path: String,
         timestampsMillis: List<Long>,
         maxWidth: Int,
-    ): List<ImageBitmap?> = withContext(Dispatchers.IO) {
-        if (timestampsMillis.isEmpty()) return@withContext emptyList()
-        val dataSource = openSealedMediaDataSource(vault(), path)
-        val retriever = MediaMetadataRetriever()
-        try {
-            if (dataSource != null) {
-                retriever.setDataSource(dataSource)
-            } else {
-                java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
-            }
-            thumbnailsFromRetriever(retriever, timestampsMillis, maxWidth)
-        } finally {
+    ): List<ImageBitmap?> {
+        if (timestampsMillis.isEmpty()) return emptyList()
+        var retrieverError: Throwable? = null
+        val retrieverThumbs = withContext(Dispatchers.IO) {
+            val dataSource = openSealedMediaDataSource(vault(), path)
+            val retriever = MediaMetadataRetriever()
             try {
-                retriever.release()
+                if (dataSource != null) {
+                    retriever.setDataSource(dataSource)
+                } else {
+                    java.io.FileInputStream(path).use { retriever.setDataSource(it.fd) }
+                }
+                thumbnailsFromRetriever(retriever, timestampsMillis, maxWidth)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                retrieverError = t
+                emptyList()
             } finally {
-                runCatching { dataSource?.close() }
+                try {
+                    retriever.release()
+                } finally {
+                    runCatching { dataSource?.close() }
+                }
             }
         }
+        if (retrieverThumbs.any { it != null }) return retrieverThumbs
+        val fallbackThumbs = extractThumbnailsWithExo(path, timestampsMillis, maxWidth)
+        if (fallbackThumbs.any { it != null }) return fallbackThumbs
+        if (retrieverThumbs.isNotEmpty()) return retrieverThumbs
+        retrieverError?.let { throw it }
+        return emptyList()
     }
 
     override suspend fun thumbnailsOfStream(
@@ -148,21 +207,127 @@ class MediaVideoPlayer(
         source: RandomAccessByteSource,
         timestampsMillis: List<Long>,
         maxWidth: Int,
-    ): List<ImageBitmap?> = withContext(Dispatchers.IO) {
+    ): List<ImageBitmap?> {
         if (timestampsMillis.isEmpty()) {
-            runCatching { source.close() }
-            return@withContext emptyList()
+            withContext(NonCancellable + Dispatchers.IO) { runCatching { source.close() } }
+            return emptyList()
         }
-        val dataSource = RandomAccessMediaDataSource(source)
-        val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(dataSource)
-            thumbnailsFromRetriever(retriever, timestampsMillis, maxWidth)
+            var retrieverError: Throwable? = null
+            val retrieverThumbs = withContext(Dispatchers.IO) {
+                val dataSource = RandomAccessMediaDataSource(NonClosingByteSource(source), closeUnderlying = false)
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(dataSource)
+                    thumbnailsFromRetriever(retriever, timestampsMillis, maxWidth)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    retrieverError = t
+                    emptyList()
+                } finally {
+                    try {
+                        retriever.release()
+                    } finally {
+                        runCatching { dataSource.close() }
+                    }
+                }
+            }
+            if (retrieverThumbs.any { it != null }) return retrieverThumbs
+            val fallbackThumbs = AndroidExoFrameExtractor.extractThumbnails(
+                appContext = appContext,
+                uri = Uri.parse("noteelus-stream://${Uri.encode(name)}"),
+                dataSourceFactory = DataSource.Factory { RandomAccessExoDataSource(source, isNetwork = true) },
+                timestampsMillis = timestampsMillis,
+                maxWidth = maxWidth,
+                isRemoteStream = true,
+            )
+            if (fallbackThumbs.any { it != null }) return fallbackThumbs
+            if (retrieverThumbs.isNotEmpty()) return retrieverThumbs
+            retrieverError?.let { throw it }
+            return emptyList()
         } finally {
-            try {
-                retriever.release()
-            } finally {
-                runCatching { dataSource.close() }
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { source.close() }
+            }
+        }
+    }
+
+    private suspend fun openSealedSource(path: String): RandomAccessByteSource? = withContext(Dispatchers.IO) {
+        val currentVault = vault()
+        if (currentVault != null && currentVault.isSealedPath(path)) {
+            val reader = currentVault.openSealedFileReader(path)
+                ?: throw IOException("sealed media cannot be opened")
+            reader.asThreadSafeSource()
+        } else {
+            null
+        }
+    }
+
+    private suspend fun extractPosterWithExo(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+        val sealedSource = runCatching { openSealedSource(path) }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            return null
+        }
+        return try {
+            if (sealedSource != null) {
+                AndroidExoFrameExtractor.extractPoster(
+                    appContext = appContext,
+                    uri = Uri.parse("noteelus-sealed://${Uri.encode(path.substringAfterLast('/'))}"),
+                    dataSourceFactory = DataSource.Factory { RandomAccessExoDataSource(sealedSource, isNetwork = false) },
+                    maxWidth = maxWidth,
+                    atMillis = atMillis,
+                    isRemoteStream = false,
+                )
+            } else {
+                AndroidExoFrameExtractor.extractPoster(
+                    appContext = appContext,
+                    uri = Uri.fromFile(File(path)),
+                    dataSourceFactory = FileDataSource.Factory(),
+                    maxWidth = maxWidth,
+                    atMillis = atMillis,
+                    isRemoteStream = false,
+                )
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { sealedSource?.close() }
+            }
+        }
+    }
+
+    private suspend fun extractThumbnailsWithExo(
+        path: String,
+        timestampsMillis: List<Long>,
+        maxWidth: Int,
+    ): List<ImageBitmap?> {
+        val sealedSource = runCatching { openSealedSource(path) }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            return emptyList()
+        }
+        return try {
+            if (sealedSource != null) {
+                AndroidExoFrameExtractor.extractThumbnails(
+                    appContext = appContext,
+                    uri = Uri.parse("noteelus-sealed://${Uri.encode(path.substringAfterLast('/'))}"),
+                    dataSourceFactory = DataSource.Factory { RandomAccessExoDataSource(sealedSource, isNetwork = false) },
+                    timestampsMillis = timestampsMillis,
+                    maxWidth = maxWidth,
+                    isRemoteStream = false,
+                )
+            } else {
+                AndroidExoFrameExtractor.extractThumbnails(
+                    appContext = appContext,
+                    uri = Uri.fromFile(File(path)),
+                    dataSourceFactory = FileDataSource.Factory(),
+                    timestampsMillis = timestampsMillis,
+                    maxWidth = maxWidth,
+                    isRemoteStream = false,
+                )
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { sealedSource?.close() }
             }
         }
     }
@@ -378,7 +543,7 @@ class MediaVideoPlayer(
  * instances across `moov` probes and seeks; [ExoVideo.release] closes [source] once on teardown.
  */
 @OptIn(UnstableApi::class)
-private class RandomAccessExoDataSource(
+internal class RandomAccessExoDataSource(
     private val source: RandomAccessByteSource,
     isNetwork: Boolean,
 ) : BaseDataSource(isNetwork) {
@@ -641,4 +806,11 @@ private class ExoVideo(
             return if (turned) size.width else size.height
         }
     }
+}
+
+private class NonClosingByteSource(private val delegate: RandomAccessByteSource) : RandomAccessByteSource {
+    override val size: Long get() = delegate.size
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int =
+        delegate.readAt(position, buffer, offset, length)
+    override fun close() = Unit
 }

@@ -14,6 +14,7 @@ internal class RandomAccessMediaDataSource(
 ) : MediaDataSource() {
 
     private var closed = false
+    private var reportedError = false
 
     @Synchronized
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
@@ -21,9 +22,18 @@ internal class RandomAccessMediaDataSource(
         if (size == 0) return 0
         return try {
             source.readAt(position, buffer, offset, size)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (!closed && !reportedError) {
+                reportedError = true
+                AppDiagnostics.recordError(
+                    tag = "android-media",
+                    event = "datasource_read_failed",
+                    details = "pos=$position size=$size",
+                    throwable = e,
+                )
+            }
             close()
-            throw IOException("stream media read failed")
+            throw IOException("stream media read failed", e)
         }
     }
 
@@ -44,6 +54,7 @@ internal class SealedMediaDataSource(reader: SealedFileReader) : MediaDataSource
 
     private val buffered: RandomAccessByteSource = reader.asThreadSafeSource()
     private var closed = false
+    private var reportedError = false
 
     @Synchronized
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
@@ -51,9 +62,18 @@ internal class SealedMediaDataSource(reader: SealedFileReader) : MediaDataSource
         if (size == 0) return 0
         return try {
             buffered.readAt(position, buffer, offset, size)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (!closed && !reportedError) {
+                reportedError = true
+                AppDiagnostics.recordError(
+                    tag = "android-media",
+                    event = "datasource_read_failed",
+                    details = "pos=$position size=$size",
+                    throwable = e,
+                )
+            }
             close()
-            throw IOException("sealed media read failed")
+            throw IOException("sealed media read failed", e)
         }
     }
 
