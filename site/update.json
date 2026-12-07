@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.132",
+  "version": "1.0.134",
   "publishedAt": "2026-12-07",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.132",
-  "summary": "- Fixed a Google Drive delta-sync bug where newly uploaded or moved notes (including plain notes moved into an encrypted container) could be moved to the Trash if Drive's `changes.list` lagged behind the write: all Drive creates, updates, and deletes now write through immediately to the local delta cache, stale versions in `changes.list` are ignored, and sync verifies live Drive metadata before trashing or deleting local items. - Restored crisp `9.dp` hairline card framing (without drop shadows) on the desktop left rail action groups.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.134",
+  "summary": "- Fixed encrypted video preview frame selection (**Choose preview**) by eliminating stream close/open races, reusing a single sealed stream during local scrubbing and filmstrip generation, and always replacing existing remote `.nposter` previews on Google Drive. - Added **Save a copy\u2026** directly inside the `\u00b7\u00b7\u00b7` and context menus for images, videos, audio, and file attachments. - Bundled referenced media into a relative `media/` folder (with rewritten Markdown and ` ```map ` links and automatic decryption for unlocked encrypted containers) when downloading a note (`.zip` when media are attached), folder, container, or space. - Removed the redundant top-right desktop update chip while keeping the bottom update notification banner and Settings indicator. - Fixed Explorer tree scrollbar height calculation and hardened sealed video streaming & Drive delta caching.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.132-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.132/Noteelus-1.0.132-mac-apple-silicon.pkg",
-      "size": 126296780,
-      "sha256": "f235cc60023900bcb372a8b6b259ab7ec85dd8fcef2df0d54b4857de111a2dd0"
+      "name": "Noteelus-1.0.134-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-mac-apple-silicon.pkg",
+      "size": 126367504,
+      "sha256": "57260c38fbe90fad03e59636621ad59a97a02add9f319a0658a22a90d66dc30a"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.132-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.132/Noteelus-1.0.132-mac-intel.pkg",
-      "size": 138119136,
-      "sha256": "72c7c9a8da74a96458241b4edbc9bc6ef9d9ca3e62b7b4bf610d582b08bcef6e"
+      "name": "Noteelus-1.0.134-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-mac-intel.pkg",
+      "size": 138178015,
+      "sha256": "a7356e05756c6e4364a87443fb427a7b34be0f78a65eccce8b36dafcdcbdd446"
     },
     "windows": {
-      "name": "Noteelus-1.0.132-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.132/Noteelus-1.0.132-windows.exe",
-      "size": 93480122,
-      "sha256": "f893410f008a07b60592252e51d8cf83557b1555eec93938a8bdff7acbfa16ac"
+      "name": "Noteelus-1.0.134-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-windows.exe",
+      "size": 93542524,
+      "sha256": "b2f27844f5bbb6609fd40c92a42ddbdbabb6a9d1f51d0695486c2545499b5611"
     },
     "android": {
-      "name": "Noteelus-1.0.132-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.132/Noteelus-1.0.132-android.apk",
-      "size": 15254308,
-      "sha256": "a493b1d5a3c601af7e3dacf7fe81e065a9697d05232cf4b8de298731d6c95501"
+      "name": "Noteelus-1.0.134-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-android.apk",
+      "size": 15270692,
+      "sha256": "44c52eea7e916aa931f155af67cb18555164f6d90b0f93d1728364bf8b7615ef"
     }
   }
 }

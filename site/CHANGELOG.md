@@ -2,6 +2,13 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.134] - 2026-12-07
+- Fixed encrypted video preview frame selection (**Choose preview**) by eliminating stream close/open races, reusing a single sealed stream during local scrubbing and filmstrip generation, and always replacing existing remote `.nposter` previews on Google Drive.
+- Added **Save a copy…** directly inside the `···` and context menus for images, videos, audio, and file attachments.
+- Bundled referenced media into a relative `media/` folder (with rewritten Markdown and ` ```map ` links and automatic decryption for unlocked encrypted containers) when downloading a note (`.zip` when media are attached), folder, container, or space.
+- Removed the redundant top-right desktop update chip while keeping the bottom update notification banner and Settings indicator.
+- Fixed Explorer tree scrollbar height calculation and hardened sealed video streaming & Drive delta caching.
+
 ## [1.0.132] - 2026-12-07
 - Fixed a Google Drive delta-sync bug where newly uploaded or moved notes (including plain notes moved into an encrypted container) could be moved to the Trash if Drive's `changes.list` lagged behind the write: all Drive creates, updates, and deletes now write through immediately to the local delta cache, stale versions in `changes.list` are ignored, and sync verifies live Drive metadata before trashing or deleting local items.
 - Restored crisp `9.dp` hairline card framing (without drop shadows) on the desktop left rail action groups.
