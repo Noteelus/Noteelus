@@ -29,14 +29,16 @@ fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
 
 @Composable
 fun DefaultSpaceExploreScrollbarStyle(): ScrollbarStyle {
+    val isDark = Notee.colors.isDark
     return ScrollbarStyle(
-        minimalHeight = 52.dp,
+        minimalHeight = 32.dp,
         thickness = 4.dp,
-        hoverDurationMillis = 300,
+        hitThickness = 12.dp,
+        hoverDurationMillis = 150,
         thumbStyle = ThumbStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = Notee.colors.scrollThumb,
-            hoverColor = Notee.colors.scrollThumb,
+            unhoverColor = Notee.colors.text.copy(alpha = if (isDark) 0.22f else 0.16f),
+            hoverColor = Notee.colors.text.copy(alpha = if (isDark) 0.45f else 0.36f),
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),
