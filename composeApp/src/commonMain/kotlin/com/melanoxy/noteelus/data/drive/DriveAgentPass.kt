@@ -38,6 +38,13 @@ internal class DriveAgentPass(
     private val clock: Clock,
     private val versionHistory: NoteVersionHistoryStore? = null,
 ) {
+    private suspend fun cacheRemote(file: DriveFile): DriveFile {
+        if (file.appProperties[DRIVE_KIND] in DRIVE_TRACKED_KINDS) {
+            dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey)))
+        }
+        return file
+    }
+
     suspend fun sync(
         rootId: String,
         files: List<DriveFile>,
@@ -65,14 +72,16 @@ internal class DriveAgentPass(
         val existing = pickOldestRootFile(files, rootId, DRIVE_KIND_AGENT_GUIDE)
         if (existing == null) {
             val content = buildAgentGuideMarkdown()
-            drive.createFile(
-                name = DRIVE_AGENT_GUIDE_NAME,
-                parentId = rootId,
-                appProperties = mapOf(
-                    DRIVE_KIND to DRIVE_KIND_AGENT_GUIDE,
-                    DRIVE_AGENT_DOC_VERSION to DRIVE_AGENT_DOC_VERSION_CURRENT,
-                ),
-                content = content,
+            cacheRemote(
+                drive.createFile(
+                    name = DRIVE_AGENT_GUIDE_NAME,
+                    parentId = rootId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_AGENT_GUIDE,
+                        DRIVE_AGENT_DOC_VERSION to DRIVE_AGENT_DOC_VERSION_CURRENT,
+                    ),
+                    content = content,
+                )
             )
             return
         }
@@ -83,11 +92,13 @@ internal class DriveAgentPass(
         val oldText = drive.download(existing.id)
         val preservedUserSection = extractAgentUserInstructions(oldText)
         val updatedContent = buildAgentGuideMarkdown(preservedUserSection)
-        drive.update(
-            fileId = existing.id,
-            name = DRIVE_AGENT_GUIDE_NAME.takeIf { needsRename },
-            content = updatedContent,
-            appProperties = mapOf(DRIVE_AGENT_DOC_VERSION to DRIVE_AGENT_DOC_VERSION_CURRENT),
+        cacheRemote(
+            drive.update(
+                fileId = existing.id,
+                name = DRIVE_AGENT_GUIDE_NAME.takeIf { needsRename },
+                content = updatedContent,
+                appProperties = mapOf(DRIVE_AGENT_DOC_VERSION to DRIVE_AGENT_DOC_VERSION_CURRENT),
+            )
         )
     }
 
@@ -104,14 +115,16 @@ internal class DriveAgentPass(
         val existing = pickOldestRootFile(files, rootId, DRIVE_KIND_AGENT_INBOX)
         if (existing == null) {
             val template = buildInboxTemplate(emptyList())
-            drive.createFile(
-                name = DRIVE_AGENT_INBOX_NAME,
-                parentId = rootId,
-                appProperties = mapOf(
-                    DRIVE_KIND to DRIVE_KIND_AGENT_INBOX,
-                    DRIVE_AGENT_CONTENT_MD5 to md5Hex(template),
-                ),
-                content = template,
+            cacheRemote(
+                drive.createFile(
+                    name = DRIVE_AGENT_INBOX_NAME,
+                    parentId = rootId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_AGENT_INBOX,
+                        DRIVE_AGENT_CONTENT_MD5 to md5Hex(template),
+                    ),
+                    content = template,
+                )
             )
             return
         }
@@ -154,11 +167,13 @@ internal class DriveAgentPass(
 
         val mergedReceipts = (newReceipts.map { it.toLine() } + priorReceipts).take(INBOX_MAX_RECEIPTS)
         val resetContent = buildInboxTemplate(mergedReceipts)
-        drive.update(
-            fileId = existing.id,
-            name = DRIVE_AGENT_INBOX_NAME.takeIf { needsRename },
-            content = resetContent,
-            appProperties = mapOf(DRIVE_AGENT_CONTENT_MD5 to md5Hex(resetContent)),
+        cacheRemote(
+            drive.update(
+                fileId = existing.id,
+                name = DRIVE_AGENT_INBOX_NAME.takeIf { needsRename },
+                content = resetContent,
+                appProperties = mapOf(DRIVE_AGENT_CONTENT_MD5 to md5Hex(resetContent)),
+            )
         )
     }
 
@@ -202,16 +217,18 @@ internal class DriveAgentPass(
 
         suspend fun pushRemoteForConflict(): Pair<String?, String> {
             if (syncRow == null || syncRow.fileId.isEmpty()) return null to ""
-            val updatedRemote = drive.update(
-                fileId = syncRow.fileId,
-                name = noteFileName(targetTitle).takeIf { targetTitle != syncRow.title },
-                trashed = false.takeIf { syncRow.deleted },
-                content = targetContent,
-                appProperties = mapOf(
-                    NOTE_EDITED_AT to nowMs.toString(),
-                    NOTE_CONTENT_MD5 to md5Hex(targetContent),
-                    NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
-                ),
+            val updatedRemote = cacheRemote(
+                drive.update(
+                    fileId = syncRow.fileId,
+                    name = noteFileName(targetTitle).takeIf { targetTitle != syncRow.title },
+                    trashed = false.takeIf { syncRow.deleted },
+                    content = targetContent,
+                    appProperties = mapOf(
+                        NOTE_EDITED_AT to nowMs.toString(),
+                        NOTE_CONTENT_MD5 to md5Hex(targetContent),
+                        NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
+                    ),
+                )
             )
             return updatedRemote.id to updatedRemote.revision
         }
@@ -306,31 +323,35 @@ internal class DriveAgentPass(
         dao.restoreFoldersOfLiveNotes(nowMs)
 
         val pushedFile = if (syncRow != null && syncRow.fileId.isNotEmpty()) {
-            drive.update(
-                fileId = syncRow.fileId,
-                name = noteFileName(targetTitle).takeIf { targetTitle != syncRow.title },
-                trashed = false.takeIf { syncRow.deleted },
-                content = targetContent,
-                appProperties = mapOf(
-                    NOTE_EDITED_AT to nowMs.toString(),
-                    NOTE_CONTENT_MD5 to md5Hex(targetContent),
-                    NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
-                ),
+            cacheRemote(
+                drive.update(
+                    fileId = syncRow.fileId,
+                    name = noteFileName(targetTitle).takeIf { targetTitle != syncRow.title },
+                    trashed = false.takeIf { syncRow.deleted },
+                    content = targetContent,
+                    appProperties = mapOf(
+                        NOTE_EDITED_AT to nowMs.toString(),
+                        NOTE_CONTENT_MD5 to md5Hex(targetContent),
+                        NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
+                    ),
+                )
             )
         } else {
             val parentDriveId = resolveParentDriveId(local.folderUuid)
             if (parentDriveId != null) {
-                drive.createFile(
-                    name = noteFileName(targetTitle),
-                    parentId = parentDriveId,
-                    appProperties = mapOf(
-                        DRIVE_KIND to DRIVE_KIND_NOTE,
-                        DRIVE_UUID to local.uuid,
-                        NOTE_EDITED_AT to nowMs.toString(),
-                        NOTE_CONTENT_MD5 to md5Hex(targetContent),
-                        NOTE_SYNC_ID to "1",
-                    ),
-                    content = targetContent,
+                cacheRemote(
+                    drive.createFile(
+                        name = noteFileName(targetTitle),
+                        parentId = parentDriveId,
+                        appProperties = mapOf(
+                            DRIVE_KIND to DRIVE_KIND_NOTE,
+                            DRIVE_UUID to local.uuid,
+                            NOTE_EDITED_AT to nowMs.toString(),
+                            NOTE_CONTENT_MD5 to md5Hex(targetContent),
+                            NOTE_SYNC_ID to "1",
+                        ),
+                        content = targetContent,
+                    )
                 )
             } else null
         }
@@ -546,17 +567,19 @@ internal class DriveAgentPass(
                 position = dao.nextNotePosition(place),
             )
         )
-        val createdFile = drive.createFile(
-            name = noteFileName(finalTitle),
-            parentId = parentDriveId,
-            appProperties = mapOf(
-                DRIVE_KIND to DRIVE_KIND_NOTE,
-                DRIVE_UUID to noteUuid,
-                NOTE_EDITED_AT to nowMs.toString(),
-                NOTE_CONTENT_MD5 to md5Hex(req.content),
-                NOTE_SYNC_ID to "1",
-            ),
-            content = req.content,
+        val createdFile = cacheRemote(
+            drive.createFile(
+                name = noteFileName(finalTitle),
+                parentId = parentDriveId,
+                appProperties = mapOf(
+                    DRIVE_KIND to DRIVE_KIND_NOTE,
+                    DRIVE_UUID to noteUuid,
+                    NOTE_EDITED_AT to nowMs.toString(),
+                    NOTE_CONTENT_MD5 to md5Hex(req.content),
+                    NOTE_SYNC_ID to "1",
+                ),
+                content = req.content,
+            )
         )
         dao.upsertNoteSyncRow(
             NoteSyncEntity(
@@ -583,14 +606,16 @@ internal class DriveAgentPass(
     }
 
     private suspend fun createRemoteContainer(container: ContainerEntity, parentDriveId: String, spaceUuid: String?): String {
-        val file = drive.createFolder(
-            name = container.name,
-            parentId = parentDriveId,
-            appProperties = mapOf(
-                DRIVE_KIND to DRIVE_KIND_CONTAINER,
-                DRIVE_UUID to container.uuid,
-                CONTAINER_COLOR to container.color.name,
-            ),
+        val file = cacheRemote(
+            drive.createFolder(
+                name = container.name,
+                parentId = parentDriveId,
+                appProperties = mapOf(
+                    DRIVE_KIND to DRIVE_KIND_CONTAINER,
+                    DRIVE_UUID to container.uuid,
+                    CONTAINER_COLOR to container.color.name,
+                ),
+            )
         )
         dao.upsertContainerSyncRow(
             ContainerSyncEntity(
@@ -611,13 +636,15 @@ internal class DriveAgentPass(
         containerUuid: String?,
         spaceUuid: String?,
     ): String {
-        val file = drive.createFolder(
-            name = folder.name,
-            parentId = parentDriveId,
-            appProperties = mapOf(
-                DRIVE_KIND to DRIVE_KIND_FOLDER,
-                DRIVE_UUID to folder.uuid,
-            ),
+        val file = cacheRemote(
+            drive.createFolder(
+                name = folder.name,
+                parentId = parentDriveId,
+                appProperties = mapOf(
+                    DRIVE_KIND to DRIVE_KIND_FOLDER,
+                    DRIVE_UUID to folder.uuid,
+                ),
+            )
         )
         dao.upsertFolderSyncRow(
             FolderSyncEntity(
@@ -687,14 +714,16 @@ internal class DriveAgentPass(
         val indexMd5 = md5Hex(indexContent)
         val existing = pickOldestRootFile(files, rootId, DRIVE_KIND_AGENT_INDEX)
         if (existing == null) {
-            drive.createFile(
-                name = DRIVE_AGENT_INDEX_NAME,
-                parentId = rootId,
-                appProperties = mapOf(
-                    DRIVE_KIND to DRIVE_KIND_AGENT_INDEX,
-                    DRIVE_AGENT_CONTENT_MD5 to indexMd5,
-                ),
-                content = indexContent,
+            cacheRemote(
+                drive.createFile(
+                    name = DRIVE_AGENT_INDEX_NAME,
+                    parentId = rootId,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_AGENT_INDEX,
+                        DRIVE_AGENT_CONTENT_MD5 to indexMd5,
+                    ),
+                    content = indexContent,
+                )
             )
             return
         }
@@ -702,11 +731,13 @@ internal class DriveAgentPass(
         if (!needsRename && existing.appProperties[DRIVE_AGENT_CONTENT_MD5].equals(indexMd5, ignoreCase = true)) {
             return
         }
-        drive.update(
-            fileId = existing.id,
-            name = DRIVE_AGENT_INDEX_NAME.takeIf { needsRename },
-            content = indexContent,
-            appProperties = mapOf(DRIVE_AGENT_CONTENT_MD5 to indexMd5),
+        cacheRemote(
+            drive.update(
+                fileId = existing.id,
+                name = DRIVE_AGENT_INDEX_NAME.takeIf { needsRename },
+                content = indexContent,
+                appProperties = mapOf(DRIVE_AGENT_CONTENT_MD5 to indexMd5),
+            )
         )
     }
 }

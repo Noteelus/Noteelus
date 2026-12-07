@@ -127,8 +127,13 @@ internal suspend fun applyDriveChanges(
         if (kind == DRIVE_KIND_ROOT && change.fileId != accountRoot.rootFolderId && !file.trashed) {
             return DeltaApplyResult(requiresFullSync = true, remoteItemsChanged = true, remoteMediaChanged = true)
         }
+        val existing = dao.remoteFile(change.fileId)
+        val existingVersion = existing?.version?.toLongOrNull()
+        val incomingVersion = file.version.toLongOrNull()
+        if (existingVersion != null && incomingVersion != null && incomingVersion < existingVersion) {
+            continue
+        }
         if (kind in DRIVE_FOLDER_KINDS) {
-            val existing = dao.remoteFile(change.fileId)
             if (existing != null && existing.trashed != file.trashed) {
                 return DeltaApplyResult(requiresFullSync = true, remoteItemsChanged = true, remoteMediaChanged = true)
             }

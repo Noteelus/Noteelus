@@ -6,12 +6,16 @@ import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.SealedFiles
+import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +33,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -308,5 +313,127 @@ class DriveApiOptimizationTest {
         drive.requests.clear()
         assertNotNull(b.sync.fetchVideoPoster(video2))
         assertEquals(2, drive.requests.size, "expected targeted findAttachment + thumbnail download: ${drive.requests}")
+    }
+
+    @Test
+    fun movingPlainNoteIntoEncryptedContainerDoesNotTrashWhenChangesLag() = runBlocking<Unit> {
+        val dev = newDevice(filesAfterNotes = false, readsQuota = false)
+        val plainContainer = dev.repository.createContainer("Plain")
+        val cipherContainer = dev.repository.createContainer("Cypher")
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+
+        assertIs<Encryption.Encrypted>(dev.vault.encrypt(cipherContainer, CONTAINER_PASSWORD.toCharArray()))
+        dev.vault.filesDone(dev.database.sealedDao().container(cipherContainer)!!.uuid)
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+
+        assertEquals(
+            VaultAnswer.Done,
+            dev.vault.unlock(cipherContainer, CONTAINER_PASSWORD.toCharArray()),
+        )
+        val noteId = dev.database.noteDao().insertLast(
+            NoteEntity(folderId = null, containerId = plainContainer, title = "Moved", content = "secret body")
+        )
+        val noteUuid = checkNotNull(dev.database.sealedDao().note(noteId)).uuid
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+
+        val outcome = dev.repository.pasteNote(
+            noteId = noteId,
+            target = NotePlace.Container(cipherContainer),
+            isCut = true,
+            copySuffix = "(copie)",
+        )
+        assertEquals(PasteOutcome.Pasted, outcome)
+
+        // Pass #1 uploads the newly sealed note: write-through cache must record it immediately.
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+        val sealedRowAfterPass1 = assertNotNull(dev.database.sealedDao().sealedSyncRow(SEALED_NOTE, noteUuid))
+        val sealedFileId = assertNotNull(sealedRowAfterPass1.fileId)
+        assertNotNull(
+            dev.database.driveDao().remoteFile(sealedFileId),
+            "write-through cache must contain newly uploaded sealed note right after Pass #1",
+        )
+
+        // Pass #2 settles the FakeDrive changes token past the creation, then simulate lagging
+        // changes.list by dropping the cache row while keeping the file live on Drive.
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+        dev.database.driveDao().deleteRemoteFiles(listOf(sealedFileId))
+
+        // Pass #3 sees remote == null from the cache, verifies via fileMetadata, and must NOT trash the note.
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+        val localNote = assertNotNull(dev.database.sealedDao().noteByUuid(noteUuid))
+        assertNull(localNote.deletedAt, "sealed note must stay live when Drive still holds it")
+        assertEquals(sealedFileId, dev.database.sealedDao().sealedSyncRow(SEALED_NOTE, noteUuid)?.fileId)
+        assertNotNull(dev.database.driveDao().remoteFile(sealedFileId))
+    }
+
+    @Test
+    fun plainNoteCreatedOnDeltaSyncIsCachedAndSurvivesMissingDelta() = runBlocking<Unit> {
+        val dev = newDevice(filesAfterNotes = false, readsQuota = false)
+        val folder = dev.repository.createFolder(FolderEntity(name = "Notes"))
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+
+        val noteId = dev.database.noteDao().insertLast(
+            NoteEntity(folderId = folder, title = "Fresh", content = "hello delta")
+        )
+        val noteUuid = checkNotNull(dev.database.sealedDao().note(noteId)).uuid
+
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+        val fileId = dev.database.driveDao().noteSyncRow(noteUuid)?.fileId?.takeIf { it.isNotEmpty() }
+        assertNotNull(fileId)
+        assertNotNull(
+            dev.database.driveDao().remoteFile(fileId),
+            "write-through cache must contain newly created plain note",
+        )
+
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+        dev.database.driveDao().deleteRemoteFiles(listOf(fileId))
+
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+        val localNote = assertNotNull(dev.database.driveDao().allNotes().firstOrNull { it.uuid == noteUuid })
+        assertNull(localNote.deletedAt, "plain note must stay live when Drive still holds it")
+        assertNotNull(dev.database.driveDao().remoteFile(fileId))
+    }
+
+    @Test
+    fun staleVersionInChangesDoesNotRegressWriteThroughCache() = runBlocking<Unit> {
+        val dev = newDevice(filesAfterNotes = false, readsQuota = false)
+        val folder = dev.repository.createFolder(FolderEntity(name = "Notes"))
+        val noteId = dev.database.noteDao().insertLast(
+            NoteEntity(folderId = folder, title = "Alpha", content = "initial")
+        )
+        val noteUuid = checkNotNull(dev.database.sealedDao().note(noteId)).uuid
+        dev.sync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.sync.state.value)
+
+        val fileId = assertNotNull(dev.database.driveDao().noteSyncRow(noteUuid)?.fileId)
+        val cached = assertNotNull(dev.database.driveDao().remoteFile(fileId))
+        dev.database.driveDao().upsertRemoteFiles(listOf(cached.copy(version = "999", name = "Newer.md")))
+
+        // Drive delivers a stale older version in changes.list after a higher write-through version.
+        val remoteFile = checkNotNull(drive.files[fileId])
+        remoteFile.name = "Stale.md"
+        remoteFile.version = 5
+
+        val accountRoot = assertNotNull(dev.database.driveDao().accountRoot())
+        val delta = applyDriveChanges(
+            drive = DriveClient(driveHttpClient(drive.engine()), dev.auth),
+            dao = dev.database.driveDao(),
+            accountRoot = accountRoot,
+            accountKey = "",
+        )
+        assertTrue(!delta.requiresFullSync)
+        val after = assertNotNull(dev.database.driveDao().remoteFile(fileId))
+        assertEquals("999", after.version)
+        assertEquals("Newer.md", after.name)
     }
 }

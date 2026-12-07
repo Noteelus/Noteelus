@@ -262,6 +262,8 @@ private class DriveTree(
     // Its folder's uuid, or its container's for a note directly in one
     fun folderUuidOf(note: DriveFile): String = note.parents.firstNotNullOf { parentUuidOfFile[it] }
 
+    fun hasParent(note: DriveFile): Boolean = note.parents.any { it in parentUuidOfFile }
+
     fun folderState(folder: DriveFile): FolderState {
         val containerUuid = folder.parents.firstNotNullOfOrNull { containerUuidOfFile[it] }
         val spaceUuid = if (containerUuid == null) spaceContext.remoteSpaceUuidOf(folder) else null
@@ -485,6 +487,13 @@ internal class DriveSyncEngine(
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
 
+    private suspend fun cacheRemote(file: DriveFile): DriveFile {
+        if (file.appProperties[DRIVE_KIND] in DRIVE_TRACKED_KINDS) {
+            dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey)))
+        }
+        return file
+    }
+
     private suspend fun loadRemoteItems(signedInEmail: String?): LoadedRemoteItems {
         val accountRoot = dao.accountRoot()
         val nowMs = now()
@@ -617,7 +626,7 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun createSpace(rootId: String, local: SpaceEntity): String {
-        val file = drive.createFolder(local.name, rootId, spaceProperties(local))
+        val file = cacheRemote(drive.createFolder(local.name, rootId, spaceProperties(local)))
         made += file.id
         rawDao.upsertSpaceSyncRow(
             SpaceSyncEntity(
@@ -688,14 +697,16 @@ internal class DriveSyncEngine(
         }
         if (merged != driveState) {
             touched += remote.id
-            drive.update(
-                remote.id,
-                name = merged.name,
-                trashed = if (remote.trashed && !merged.deleted) false else null,
-                appProperties = mapOf(
-                    FOLDER_DELETED to if (merged.deleted) "1" else null,
-                    SPACE_COLOR to merged.color,
-                ),
+            cacheRemote(
+                drive.update(
+                    remote.id,
+                    name = merged.name,
+                    trashed = if (remote.trashed && !merged.deleted) false else null,
+                    appProperties = mapOf(
+                        FOLDER_DELETED to if (merged.deleted) "1" else null,
+                        SPACE_COLOR to merged.color,
+                    ),
+                )
             )
         }
         val row = SpaceSyncEntity(
@@ -780,7 +791,7 @@ internal class DriveSyncEngine(
         val state = local.state(spaceUuid)
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_CONTAINER, DRIVE_UUID to local.uuid, CONTAINER_COLOR to state.color) +
             (if (state.deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
-        val file = drive.createFolder(local.name, parent, properties)
+        val file = cacheRemote(drive.createFolder(local.name, parent, properties))
         made += file.id
         dao.upsertContainerSyncRow(ContainerSyncEntity(local.uuid, file.id, state.name, state.color, state.deleted, spaceUuid = state.spaceUuid))
         return file.id
@@ -841,13 +852,15 @@ internal class DriveSyncEngine(
             if (moved && moveTo == null) return
             val moveFrom = if (moved) remote.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == rootId } else null
             touched += remote.id
-            drive.update(
-                remote.id,
-                name = merged.name,
-                trashed = if (remote.trashed && !merged.deleted) false else null,
-                moveFrom = moveFrom.takeIf { moveTo != null },
-                moveTo = moveTo.takeIf { moveFrom != null },
-                appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null, CONTAINER_COLOR to merged.color),
+            cacheRemote(
+                drive.update(
+                    remote.id,
+                    name = merged.name,
+                    trashed = if (remote.trashed && !merged.deleted) false else null,
+                    moveFrom = moveFrom.takeIf { moveTo != null },
+                    moveTo = moveTo.takeIf { moveFrom != null },
+                    appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null, CONTAINER_COLOR to merged.color),
+                )
             )
         }
         val row = ContainerSyncEntity(local.uuid, remote.id, merged.name, merged.color, merged.deleted, spaceUuid = merged.spaceUuid)
@@ -940,7 +953,7 @@ internal class DriveSyncEngine(
         val spaceUuid = if (containerUuid == null) spaceContext.localSpaceUuidOf(local.spaceId) else null
         val parent = levels.fileIdOf(containerUuid, spaceUuid) ?: return null
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_FOLDER, DRIVE_UUID to local.uuid) + (if (deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
-        val file = drive.createFolder(local.name, parent, properties)
+        val file = cacheRemote(drive.createFolder(local.name, parent, properties))
         made += file.id
         dao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, local.name, deleted, containerUuid, spaceUuid))
         return file.id
@@ -1018,13 +1031,15 @@ internal class DriveSyncEngine(
                     ?: remote.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == tree.containers[driveState.containerUuid]?.id }
             } else null
             touched += remote.id
-            drive.update(
-                remote.id,
-                name = merged.name,
-                trashed = if (remote.trashed && !merged.deleted) false else null,
-                moveFrom = moveFrom?.takeIf { moveTo != null },
-                moveTo = moveTo.takeIf { moveFrom != null },
-                appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null),
+            cacheRemote(
+                drive.update(
+                    remote.id,
+                    name = merged.name,
+                    trashed = if (remote.trashed && !merged.deleted) false else null,
+                    moveFrom = moveFrom?.takeIf { moveTo != null },
+                    moveTo = moveTo.takeIf { moveFrom != null },
+                    appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null),
+                )
             )
         }
         val row = FolderSyncEntity(local.uuid, remote.id, merged.name, merged.deleted, merged.containerUuid, merged.spaceUuid)
@@ -1151,8 +1166,19 @@ internal class DriveSyncEngine(
                     dao.deleteNoteSyncRow(uuid)
                     createNote(local)
                 }
-                local.state() == base.state() -> dropLocal(local)
-                else -> setAsideGone(uuid, local, base)
+                else -> {
+                    val liveRemote = drive.fileMetadata(base.fileId)?.takeIf {
+                        it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE && it.uuid == uuid
+                    }
+                    if (liveRemote != null) {
+                        cacheRemote(liveRemote)
+                        if (tree.hasParent(liveRemote)) {
+                            syncNote(uuid, local, base, liveRemote)
+                        }
+                        return
+                    }
+                    if (local.state() == base.state()) dropLocal(local) else setAsideGone(uuid, local, base)
+                }
             }
             else -> {
                 val baseState = base.state()
@@ -1239,7 +1265,7 @@ internal class DriveSyncEngine(
             put(NOTE_SYNC_ID, "1")
             if (state.mediaStorage != MEDIA_STORAGE_LOCAL) put(NOTE_MEDIA_STORAGE, state.mediaStorage)
         }
-        val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
+        val file = cacheRemote(drive.createFile(noteFileName(state.title), parent, properties, state.content))
         made += file.id
         val created = state.copy(deleted = false)
         saveRow(local.uuid, file, created)
@@ -1278,26 +1304,28 @@ internal class DriveSyncEngine(
         val needsBackfill = updatedContent == null && remote.appProperties[NOTE_CONTENT_MD5] == null
         val storageChanged = target.mediaStorage != driveState.mediaStorage
         touched += remote.id
-        val file = drive.update(
-            remote.id,
-            name = noteFileName(target.title).takeIf { target.title != driveState.title },
-            trashed = target.deleted.takeIf { it != driveState.deleted },
-            moveFrom = folderFileIds[driveState.folderUuid].takeIf { moved },
-            moveTo = parent.takeIf { moved },
-            content = updatedContent,
-            appProperties = buildMap {
-                put(NOTE_EDITED_AT, editedAt.toString())
-                if (updatedContent != null) {
-                    put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
-                    put(NOTE_SYNC_ID, nextNoteSyncId(remote))
-                } else if (needsBackfill) {
-                    put(NOTE_CONTENT_MD5, md5Hex(target.content))
-                    put(NOTE_SYNC_ID, nextNoteSyncId(remote))
-                }
-                if (storageChanged) {
-                    put(NOTE_MEDIA_STORAGE, if (target.mediaStorage != MEDIA_STORAGE_LOCAL) target.mediaStorage else null)
-                }
-            },
+        val file = cacheRemote(
+            drive.update(
+                remote.id,
+                name = noteFileName(target.title).takeIf { target.title != driveState.title },
+                trashed = target.deleted.takeIf { it != driveState.deleted },
+                moveFrom = folderFileIds[driveState.folderUuid].takeIf { moved },
+                moveTo = parent.takeIf { moved },
+                content = updatedContent,
+                appProperties = buildMap {
+                    put(NOTE_EDITED_AT, editedAt.toString())
+                    if (updatedContent != null) {
+                        put(NOTE_CONTENT_MD5, md5Hex(updatedContent))
+                        put(NOTE_SYNC_ID, nextNoteSyncId(remote))
+                    } else if (needsBackfill) {
+                        put(NOTE_CONTENT_MD5, md5Hex(target.content))
+                        put(NOTE_SYNC_ID, nextNoteSyncId(remote))
+                    }
+                    if (storageChanged) {
+                        put(NOTE_MEDIA_STORAGE, if (target.mediaStorage != MEDIA_STORAGE_LOCAL) target.mediaStorage else null)
+                    }
+                },
+            )
         )
         saveRow(uuid, file, target)
     }
