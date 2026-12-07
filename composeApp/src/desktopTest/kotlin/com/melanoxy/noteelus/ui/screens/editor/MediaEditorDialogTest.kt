@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -68,9 +69,13 @@ class MediaEditorDialogTest {
         override val supportsVideoExport: Boolean = true
         override fun supportsVideoExportFor(fileName: String): Boolean = true
         var lastExportRanges: List<LongRange>? = null
+        var lastPreviewRanges: List<LongRange>? = null
+        var previewRenderCount: Int = 0
         var lastSelectedAudioTrackIndex: Int? = null
         var probeAudioTracks: List<VideoAudioTrack> = emptyList()
         override suspend fun probeVideoAudioTracks(sourcePath: String): List<VideoAudioTrack> = probeAudioTracks
+        override suspend fun probeVideoPoster(sourcePath: String, maxWidth: Int, atMillis: Long) =
+            com.melanoxy.noteelus.data.services.VideoPoster(picture = null, width = 1280, height = 720, durationMillis = 75_000L)
         override suspend fun exportVideoSegments(
             sourcePath: String,
             keptRanges: List<LongRange>,
@@ -83,6 +88,21 @@ class MediaEditorDialogTest {
             File(outputPath).apply {
                 parentFile?.mkdirs()
                 writeBytes("FAKE-EDITED-MP4".encodeToByteArray())
+            }
+            return Result.success(Unit)
+        }
+        override suspend fun exportVideoPreview(
+            sourcePath: String,
+            keptRanges: List<LongRange>,
+            outputPath: String,
+            selectedAudioTrackIndex: Int?,
+            maxWidth: Int,
+        ): Result<Unit> {
+            previewRenderCount++
+            lastPreviewRanges = keptRanges
+            File(outputPath).apply {
+                parentFile?.mkdirs()
+                writeBytes("FAKE-PREVIEW-MP4".encodeToByteArray())
             }
             return Result.success(Unit)
         }
@@ -401,6 +421,9 @@ class MediaEditorDialogTest {
             app.waitUntil("Edited video replaced original embed") {
                 app.editorText != "![Vacances](v.mp4){w=70% poster=10s}" && app.editorText.contains(".mp4)")
             }
+            app.waitUntil("Video editor dialog closed before undo") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) == null
+            }
 
             assertEquals(listOf(0L..2_000L), fakeEngine.lastExportRanges)
             assertTrue(app.editorText.contains("{w=70%}"), "Expected w=70% preserved in: ${app.editorText}")
@@ -544,6 +567,97 @@ class MediaEditorDialogTest {
                 app.editorText.contains(".mp4)")
             }
             assertEquals(listOf(2_000L..5_000L), fakeEngine.lastExportRanges)
+        }
+    }
+
+    @Test
+    fun spacebarPlaysFutureResultSkippingCutsAndRespectsCaptionFocus() = runBlocking<Unit> {
+        val (_, notes) = app.folder("Notes", "SpaceNative" to "Texte")
+        val videoFile = File(tempDir, "clip.mp4").apply { writeBytes("RAW-MP4".encodeToByteArray()) }
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(videoFile)) }
+            app.waitUntil("Video editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) != null
+            }
+            app.settle()
+
+            val fakeVideo = app.videoPlayer.loaded.single()
+            assertFalse(fakeVideo.isPlaying)
+
+            // Cut [0..2s], then step back to 0s so child buttons are clicked right before Space
+            screen.clickOn(hasText("+1s"))
+            screen.clickOn(hasText("+1s"))
+            app.settle()
+            screen.clickOn(hasText(getString(Res.string.media_editor_video_set_start)))
+            app.settle()
+            screen.clickOn(hasText("-1s"))
+            screen.clickOn(hasText("-1s"))
+            app.waitUntil("Playhead back at start") {
+                screen.boundsOf(hasText("00:00.0 / 01:15.0")) != null
+            }
+            app.settle()
+
+            // Space jumps past the cut [0..2s] and plays from 2_000ms
+            screen.pressKey(Key.Spacebar)
+            app.waitUntil("Video plays from kept start after Spacebar") {
+                fakeVideo.isPlaying && fakeVideo.positionMillis >= 2_000L
+            }
+
+            // Space again pauses
+            screen.pressKey(Key.Spacebar)
+            app.waitUntil("Video pauses on second Spacebar") {
+                !fakeVideo.isPlaying
+            }
+
+            // Focusing the caption field lets Space type normally instead of playing video
+            val hintLegend = getString(Res.string.dialog_box_hint_legend)
+            screen.clickOn {
+                it.config.getOrNull(SemanticsProperties.EditableText) != null &&
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(hintLegend) == true
+            }
+            app.settle()
+            screen.pressKey(Key.Spacebar)
+            app.settle()
+            assertFalse(fakeVideo.isPlaying)
+        }
+    }
+
+    @Test
+    fun spacebarOnMkvRendersAndPlaysPreviewClip() = runBlocking<Unit> {
+        app.videoPlayer.opensOutside += "mkv"
+        val (_, notes) = app.folder("Notes", "SpaceMkv" to "Texte")
+        val mkvFile = File(tempDir, "movie.mkv").apply { writeBytes("RAW-MKV".encodeToByteArray()) }
+
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.waitForEditorText("Texte")
+            screen.openJoinDialog()
+            screen.clickOn(hasText(getString(Res.string.dialog_box_edit_before_import)))
+            screen.clickOn(hasText(getString(Res.string.dialog_box_confirm_add_new_files)))
+            app.settle()
+            app.ui { app.editorViewModel.editorUiState.onSelectedMediaToEdit(PlatformFile(mkvFile)) }
+            app.waitUntil("MKV video editor shown") {
+                screen.boundsOf(hasText(getString(Res.string.media_editor_video_title))) != null
+            }
+            app.settle()
+
+            assertEquals(0, app.videoPlayer.loaded.size)
+            screen.pressKey(Key.Spacebar)
+            app.waitUntil("MKV preview clip rendered and playing") {
+                fakeEngine.previewRenderCount == 1 && app.videoPlayer.loaded.singleOrNull()?.isPlaying == true
+            }
+
+            screen.pressKey(Key.Spacebar)
+            app.waitUntil("MKV preview clip paused") {
+                app.videoPlayer.loaded.single().isPlaying.not()
+            }
         }
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -37,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,12 +61,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -173,6 +167,8 @@ internal fun VideoEditorContent(
     selectedSegmentId: Long,
     positionMs: Long,
     isPlaying: Boolean,
+    canPlay: Boolean = video != null,
+    isPreparingPreview: Boolean = false,
     supportsExport: Boolean,
     isNarrow: Boolean,
     audioTracks: List<VideoAudioTrack> = emptyList(),
@@ -187,7 +183,6 @@ internal fun VideoEditorContent(
 ) {
     val currentPositionMs by rememberUpdatedState(positionMs)
     val currentTimeline by rememberUpdatedState(timeline)
-    val currentSupportsExport by rememberUpdatedState(supportsExport)
     val selectedSegment = remember(timeline, selectedSegmentId) {
         timeline.segments.firstOrNull { it.id == selectedSegmentId } ?: timeline.segments.firstOrNull()
     }
@@ -218,54 +213,7 @@ internal fun VideoEditorContent(
     val maxZoom = remember(durationMs) { (durationMs.toFloat() / 10_000f).coerceIn(4f, 512f) }
 
     Column(
-        modifier = modifier
-            .focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.Spacebar -> {
-                        if (video != null) onTogglePlay()
-                        true
-                    }
-                    Key.DirectionLeft -> {
-                        onStepSeek(if (event.isShiftPressed) -STEP_LARGE_MS else -STEP_SMALL_MS)
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        onStepSeek(if (event.isShiftPressed) STEP_LARGE_MS else STEP_SMALL_MS)
-                        true
-                    }
-                    Key.I -> {
-                        if (currentSupportsExport) {
-                            val next = currentTimeline.trimStart(currentPositionMs)
-                            if (next != currentTimeline) {
-                                onTimelineChange(next)
-                                next.segmentAt(currentPositionMs)?.let { onSelectSegment(it.id) }
-                            }
-                        }
-                        true
-                    }
-                    Key.O -> {
-                        if (currentSupportsExport) {
-                            val next = currentTimeline.trimEnd(currentPositionMs)
-                            if (next != currentTimeline) {
-                                onTimelineChange(next)
-                                next.segmentAt(currentPositionMs)?.let { onSelectSegment(it.id) }
-                            }
-                        }
-                        true
-                    }
-                    Key.S -> {
-                        val (next, selectedId) = currentTimeline.splitAndSelect(currentPositionMs)
-                        if (selectedId != null) {
-                            onTimelineChange(next)
-                            onSelectSegment(selectedId)
-                        }
-                        true
-                    }
-                    else -> false
-                }
-            },
+        modifier = modifier,
     ) {
         // Video Preview Stage
         BoxWithConstraints(
@@ -290,7 +238,7 @@ internal fun VideoEditorContent(
                         .aspectRatio(videoRatio, matchHeightConstraintsFirst = (stageW / stageH) > videoRatio)
                         .clip(RoundedCornerShape(6.dp))
                         .then(
-                            if (video != null) {
+                            if (canPlay) {
                                 Modifier
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(onClick = onTogglePlay)
@@ -308,7 +256,7 @@ internal fun VideoEditorContent(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    if (!isPlaying && video != null) {
+                    if (isPreparingPreview || (!isPlaying && canPlay)) {
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -318,12 +266,20 @@ internal fun VideoEditorContent(
                                 .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(Res.string.media_editor_video_play),
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp),
-                            )
+                            if (isPreparingPreview) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(Res.string.media_editor_video_play),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -383,8 +339,8 @@ internal fun VideoEditorContent(
                     tooltip = stringResource(
                         if (isPlaying) Res.string.media_editor_video_pause else Res.string.media_editor_video_play
                     ),
-                    enabled = video != null,
-                    highlighted = isPlaying,
+                    enabled = canPlay,
+                    highlighted = isPlaying || isPreparingPreview,
                     onClick = onTogglePlay,
                 )
                 TransportIconButton(

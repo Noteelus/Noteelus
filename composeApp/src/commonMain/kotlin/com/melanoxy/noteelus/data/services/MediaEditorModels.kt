@@ -421,6 +421,33 @@ data class VideoCutTimeline(
         return -1L
     }
 
+    fun previewRangesFrom(positionMs: Long, maxDurationMs: Long = 30_000L): List<LongRange> {
+        val kept = keptRanges()
+        if (kept.isEmpty()) return emptyList()
+        val target = playbackTargetFor(positionMs)
+        val effectiveStart = when {
+            target == -1L -> kept.first().first
+            target != null -> target
+            else -> positionMs.coerceIn(0L, durationMs)
+        }
+        var remaining = maxDurationMs.coerceAtLeast(1L)
+        val result = mutableListOf<LongRange>()
+        for (range in kept) {
+            if (range.last <= effectiveStart) continue
+            val segStart = maxOf(range.first, effectiveStart)
+            val avail = range.last - segStart
+            if (avail <= 0L) continue
+            val take = minOf(avail, remaining)
+            val segEnd = segStart + take
+            if (segEnd > segStart) {
+                result += segStart..segEnd
+                remaining -= take
+            }
+            if (remaining <= 0L) break
+        }
+        return result
+    }
+
     companion object {
         fun full(durationMs: Long): VideoCutTimeline {
             val safeDuration = durationMs.coerceAtLeast(0L)
@@ -498,6 +525,44 @@ interface MediaEditorEngine {
         selectedAudioTrackIndex: Int? = null,
         onProgress: (Float) -> Unit = {},
     ): Result<Unit>
+    suspend fun exportVideoPreview(
+        sourcePath: String,
+        keptRanges: List<LongRange>,
+        outputPath: String,
+        selectedAudioTrackIndex: Int? = null,
+        maxWidth: Int = 854,
+    ): Result<Unit> = exportVideoSegments(
+        sourcePath = sourcePath,
+        keptRanges = keptRanges,
+        outputPath = outputPath,
+        selectedAudioTrackIndex = selectedAudioTrackIndex,
+    )
+}
+
+fun mapPreviewPositionToSourceMs(previewRanges: List<LongRange>, previewPosMs: Long): Long {
+    if (previewRanges.isEmpty()) return 0L
+    var acc = 0L
+    val target = previewPosMs.coerceAtLeast(0L)
+    for (range in previewRanges) {
+        val len = (range.last - range.first).coerceAtLeast(0L)
+        if (target <= acc + len) {
+            return (range.first + (target - acc)).coerceIn(range.first, range.last)
+        }
+        acc += len
+    }
+    return previewRanges.last().last
+}
+
+fun mapSourcePositionToPreviewMs(previewRanges: List<LongRange>, sourceMs: Long): Long? {
+    var acc = 0L
+    for (range in previewRanges) {
+        val len = (range.last - range.first).coerceAtLeast(0L)
+        if (sourceMs in range.first..range.last) {
+            return acc + (sourceMs - range.first)
+        }
+        acc += len
+    }
+    return null
 }
 
 fun editedFileNameFor(originalName: String, targetExt: String): Pair<String, String> {
