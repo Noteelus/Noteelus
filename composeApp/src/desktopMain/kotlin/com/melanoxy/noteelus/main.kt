@@ -93,7 +93,6 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.SystemTrust
 import com.melanoxy.noteelus.data.update.AppUpdater
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateTitleBarPill
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
@@ -385,10 +384,6 @@ fun main(args: Array<String>) {
                                             }
                                         },
                                         beforePin = {
-                                            AppUpdateTitleBarPill(
-                                                appUpdater = koin.getOrNull<AppUpdater>(),
-                                                modifier = Modifier.padding(end = 6.dp),
-                                            )
                                             DriveWarning(modifier = Modifier.padding(end = 2.dp))
                                         },
                                         onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
