@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -96,7 +97,7 @@ internal class AttachmentActions(
     private fun roundedPosterWidth(maxWidth: Int): Int =
         ((maxWidth + POSTER_WIDTH_STEP - 1) / POSTER_WIDTH_STEP * POSTER_WIDTH_STEP).coerceIn(POSTER_WIDTH_STEP, MAX_POSTER_WIDTH)
 
-    private class ActivePosterStream(val key: String, val source: RandomAccessByteSource)
+    private class ActivePosterStream(val key: String, val source: RandomAccessByteSource, val generation: Int)
 
     private class NonClosingByteSource(private val delegate: RandomAccessByteSource) : RandomAccessByteSource {
         override val size: Long get() = delegate.size
@@ -106,37 +107,46 @@ internal class AttachmentActions(
     }
 
     private val posterStreamMutex = Mutex()
+    private val posterAtMutex = Mutex()
     private val cardPosterStreamPermits = Semaphore(2)
     private var activePosterStream: ActivePosterStream? = null
+    @kotlin.concurrent.Volatile
     private var posterStreamGeneration = 0
 
     private suspend fun acquirePosterStream(file: NoteeAttachedFile): RandomAccessByteSource? {
-        val sealedUuid = currentSealedContainerUuid()
+        val sealedUuid = sealedContainerUuidOf(file)
         val key = "${file.playbackKey}@${sealedUuid ?: ""}"
         return posterStreamMutex.withLock {
-            val existing = activePosterStream
-            if (existing != null && existing.key == key) return@withLock existing.source
             val gen = posterStreamGeneration
+            val existing = activePosterStream
+            if (existing != null && existing.key == key && existing.generation == gen) return@withLock existing.source
             runCatching { existing?.source?.close() }
             activePosterStream = null
             val opened = withContext(Dispatchers.IO) {
-                runCatching { openStream?.invoke(file.name, sealedUuid) }.getOrNull()
+                if (file.path.isEmpty()) {
+                    runCatching { openStream?.invoke(file.name, sealedUuid) }.getOrNull()
+                } else {
+                    runCatching { vault()?.openSealedFileReader(file.path)?.asThreadSafeSource() }.getOrNull()
+                }
             } ?: return@withLock null
             if (posterStreamGeneration != gen) {
                 withContext(Dispatchers.IO) { runCatching { opened.close() } }
                 return@withLock null
             }
-            activePosterStream = ActivePosterStream(key, opened)
+            activePosterStream = ActivePosterStream(key, opened, gen)
             opened
         }
     }
 
     fun closePosterSession() {
-        posterStreamGeneration++
+        val closingGen = ++posterStreamGeneration
         scope.launch(Dispatchers.IO) {
             posterStreamMutex.withLock {
-                runCatching { activePosterStream?.source?.close() }
-                activePosterStream = null
+                val existing = activePosterStream
+                if (existing != null && existing.generation < closingGen) {
+                    runCatching { existing.source.close() }
+                    activePosterStream = null
+                }
             }
         }
     }
@@ -250,24 +260,33 @@ internal class AttachmentActions(
     suspend fun posterAt(file: NoteeAttachedFile, maxWidth: Int, atMillis: Long): VideoPoster? {
         val width = roundedPosterWidth(maxWidth)
         val target = atMillis.coerceAtLeast(0L)
-        return try {
-            if (file.path.isEmpty()) {
-                if (!canStream(file.name)) return null
-                val stream = acquirePosterStream(file) ?: return null
-                videos().posterOfStream(file.name, NonClosingByteSource(stream), width, target)
-            } else {
-                videos().posterOf(file.path, width, target)
+        return posterAtMutex.withLock {
+            try {
+                val usesLocalSealedStream = file.path.isNotEmpty() &&
+                    isSealedAttachment(file) &&
+                    videos().supportsStreaming &&
+                    videos().playsItself(file.name)
+                if (file.path.isEmpty()) {
+                    if (!canStream(file.name)) return@withLock null
+                    val stream = acquirePosterStream(file) ?: return@withLock null
+                    videos().posterOfStream(file.name, NonClosingByteSource(stream), width, target)
+                } else if (usesLocalSealedStream) {
+                    val stream = acquirePosterStream(file) ?: return@withLock null
+                    videos().posterOfStream(file.name, NonClosingByteSource(stream), width, target)
+                } else {
+                    videos().posterOf(file.path, width, target)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "video",
+                    event = "poster_scrub_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${isSealedAttachment(file)} online=${file.path.isEmpty()} maxWidth=$width atMillis=$target",
+                    throwable = e,
+                )
+                null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            AppDiagnostics.recordError(
-                tag = "video",
-                event = "poster_scrub_failed",
-                details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${isSealedAttachment(file)} online=${file.path.isEmpty()} maxWidth=$width atMillis=$target",
-                throwable = e,
-            )
-            null
         }
     }
 
@@ -275,8 +294,15 @@ internal class AttachmentActions(
     suspend fun thumbnailsOf(file: NoteeAttachedFile, timestampsMillis: List<Long>, maxWidth: Int): List<ImageBitmap?> {
         if (timestampsMillis.isEmpty()) return emptyList()
         return try {
+            val usesLocalSealedStream = file.path.isNotEmpty() &&
+                isSealedAttachment(file) &&
+                videos().supportsStreaming &&
+                videos().playsItself(file.name)
             if (file.path.isEmpty()) {
                 if (!canStream(file.name)) return emptyList()
+                val stream = acquirePosterStream(file) ?: return emptyList()
+                videos().thumbnailsOfStream(file.name, NonClosingByteSource(stream), timestampsMillis, maxWidth)
+            } else if (usesLocalSealedStream) {
                 val stream = acquirePosterStream(file) ?: return emptyList()
                 videos().thumbnailsOfStream(file.name, NonClosingByteSource(stream), timestampsMillis, maxWidth)
             } else {
@@ -322,9 +348,8 @@ internal class AttachmentActions(
                     val jpeg = picture.encodePosterJpeg() ?: return@runCatching null
                     val currentVault = vault()
                     if (sealedUuid != null && currentVault != null) {
-                        val existed = currentVault.hasSealedPoster(sealedUuid, file.name)
                         if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = true, posterMillis = target) != null) {
-                            onSealedPosterSaved?.invoke(sealedUuid, file.name, existed)
+                            onSealedPosterSaved?.invoke(sealedUuid, file.name, true)
                         }
                     } else {
                         storage().savePosterFile(file.name, jpeg, posterMillis = target)
@@ -368,9 +393,10 @@ internal class AttachmentActions(
                     val diskMs = if (existed) currentVault.sealedPosterMillisOf(sealedUuid, file.name) else null
                     val alreadyUpToDate = existed && (diskMs == atMillis || (atMillis == 0L && diskMs == null && lastKnown == null))
                     if (!alreadyUpToDate) {
+                        val replaceRemote = existed || atMillis > 0L
                         picture.encodePosterJpeg()?.let { jpeg ->
-                            if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = existed, posterMillis = atMillis) != null) {
-                                onSealedPosterSaved?.invoke(sealedUuid, file.name, existed)
+                            if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = replaceRemote, posterMillis = atMillis) != null) {
+                                onSealedPosterSaved?.invoke(sealedUuid, file.name, replaceRemote)
                                 if (existed) posterVersionFlow.value += 1
                             }
                         }

@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.ui.graphics.ImageBitmap
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.FileOpener
@@ -19,6 +21,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
@@ -169,6 +173,210 @@ class AttachmentActionsTest {
         } finally {
             scope.cancel()
             AppDiagnostics.reset()
+        }
+    }
+
+    @Test
+    fun closePosterSessionDoesNotCloseNewlyOpenedPosterStream() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val openCount = AtomicInteger(0)
+            val closedSources = CopyOnWriteArrayList<Int>()
+            val onlineFile = NoteeAttachedFile(
+                alt = "clip",
+                name = "a7e29a01-9c12-432b-b4f2-9234567890ab.mp4",
+                path = "",
+                hasIgnoredAttributes = false,
+            )
+
+            val actions = AttachmentActions(
+                scope = scope,
+                storage = { storage },
+                opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                player = { FakeSoundPlayer() },
+                videos = {
+                    object : VideoPlayer {
+                        override fun playsItself(name: String): Boolean = true
+                        override val supportsStreaming: Boolean = true
+                        override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
+                        override suspend fun posterOfStream(
+                            name: String,
+                            source: RandomAccessByteSource,
+                            maxWidth: Int,
+                            atMillis: Long,
+                        ): VideoPoster {
+                            val buf = ByteArray(1)
+                            assertTrue(source.readAt(0L, buf, 0, 1) == 1)
+                            source.close() // NonClosingByteSource must keep underlying stream alive
+                            return VideoPoster(ImageBitmap(8, 8), 8, 8, 10_000L)
+                        }
+                        override suspend fun load(path: String): Video = error("unused")
+                    }
+                },
+                say = {},
+                openStream = { _, _ ->
+                    val id = openCount.incrementAndGet()
+                    val closed = AtomicBoolean(false)
+                    object : RandomAccessByteSource {
+                        override val size: Long = 16L
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                            check(!closed.get()) { "stream #$id was closed prematurely" }
+                            buffer[offset] = 7
+                            return 1
+                        }
+                        override fun close() {
+                            if (closed.compareAndSet(false, true)) closedSources += id
+                        }
+                    }
+                },
+            )
+
+            // Simulate stop() calling closePosterSession() immediately before picker mounts posterAt()
+            actions.closePosterSession()
+            val first = actions.posterAt(onlineFile, 640, 100L)
+            assertTrue(first != null)
+            delay(50) // let queued closePosterSession coroutine execute
+            val second = actions.posterAt(onlineFile, 640, 200L)
+            assertTrue(second != null)
+            assertEquals(1, openCount.get(), "poster stream should be reused across scrub steps")
+            assertTrue(closedSources.isEmpty(), "old closePosterSession must not close newly opened stream")
+
+            actions.closePosterSession()
+            withTimeout(2_000) {
+                while (closedSources.isEmpty()) delay(10)
+            }
+            assertEquals(listOf(1), closedSources.toList())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun localSealedVideoScrubbingAndThumbnailsReuseSingleSealedStream() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            VaultFixture().use { fixture ->
+                val containerId = fixture.container("Vault")
+                val noteId = fixture.note(NotePlace.Container(containerId), "N", "T")
+                fixture.encrypt(containerId)
+                val containerUuid = checkNotNull(fixture.database.sealedDao().container(containerId)).uuid
+                val storedName = checkNotNull(fixture.vault.sealNewFile(noteId, "video.mp4", ByteArray(2048) { (it % 127).toByte() }))
+                val shownPath = checkNotNull(fixture.vault.shownPathOf(containerUuid, storedName))
+                val file = NoteeAttachedFile(alt = "vid", name = storedName, path = shownPath, hasIgnoredAttributes = false)
+
+                val streamPosterCalls = AtomicInteger(0)
+                val streamThumbCalls = AtomicInteger(0)
+                val nonStreamPosterCalls = AtomicInteger(0)
+                val seenStreamSizes = CopyOnWriteArrayList<Long>()
+
+                val actions = AttachmentActions(
+                    scope = scope,
+                    storage = { storage },
+                    opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                    player = { FakeSoundPlayer() },
+                    videos = {
+                        object : VideoPlayer {
+                            override fun playsItself(name: String): Boolean = true
+                            override val supportsStreaming: Boolean = true
+                            override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? {
+                                nonStreamPosterCalls.incrementAndGet()
+                                return null
+                            }
+                            override suspend fun posterOfStream(
+                                name: String,
+                                source: RandomAccessByteSource,
+                                maxWidth: Int,
+                                atMillis: Long,
+                            ): VideoPoster {
+                                streamPosterCalls.incrementAndGet()
+                                seenStreamSizes += source.size
+                                val buf = ByteArray(4)
+                                assertTrue(source.readAt(0L, buf, 0, 4) == 4)
+                                source.close()
+                                return VideoPoster(ImageBitmap(8, 8), 8, 8, 5_000L)
+                            }
+                            override suspend fun thumbnailsOfStream(
+                                name: String,
+                                source: RandomAccessByteSource,
+                                timestampsMillis: List<Long>,
+                                maxWidth: Int,
+                            ): List<ImageBitmap?> {
+                                streamThumbCalls.incrementAndGet()
+                                val buf = ByteArray(4)
+                                assertTrue(source.readAt(128L, buf, 0, 4) == 4)
+                                source.close()
+                                return timestampsMillis.map { ImageBitmap(4, 4) }
+                            }
+                            override suspend fun load(path: String): Video = error("unused")
+                        }
+                    },
+                    say = {},
+                    vault = { fixture.vault },
+                )
+
+                assertTrue(actions.posterAt(file, 640, 0L) != null)
+                assertTrue(actions.posterAt(file, 640, 1_000L) != null)
+                val thumbs = actions.thumbnailsOf(file, listOf(0L, 1_000L, 2_000L), 160)
+                assertEquals(3, thumbs.size)
+                assertEquals(2, streamPosterCalls.get())
+                assertEquals(1, streamThumbCalls.get())
+                assertEquals(0, nonStreamPosterCalls.get())
+                assertEquals(listOf(2048L, 2048L), seenStreamSizes.toList())
+                assertTrue(fixture.files.openContainers().isEmpty(), "local sealed scrubbing must never write plaintext to open/")
+                actions.closePosterSession()
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun commitPosterOnSealedVideoWithoutLocalPosterStillSetsReplaceTrue() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            VaultFixture().use { fixture ->
+                val containerId = fixture.container("Vault")
+                val noteId = fixture.note(NotePlace.Container(containerId), "N", "T")
+                fixture.encrypt(containerId)
+                val containerUuid = checkNotNull(fixture.database.sealedDao().container(containerId)).uuid
+                val storedName = checkNotNull(fixture.vault.sealNewFile(noteId, "video.mp4", ByteArray(256) { 1 }))
+                val shownPath = checkNotNull(fixture.vault.shownPathOf(containerUuid, storedName))
+                assertFalse(fixture.vault.hasSealedPoster(containerUuid, storedName))
+
+                val savedCalls = CopyOnWriteArrayList<Triple<String, String, Boolean>>()
+                val actions = AttachmentActions(
+                    scope = scope,
+                    storage = { storage },
+                    opener = { object : FileOpener { override suspend fun open(path: String) {} } },
+                    player = { FakeSoundPlayer() },
+                    videos = {
+                        object : VideoPlayer {
+                            override fun playsItself(name: String): Boolean = true
+                            override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster? = null
+                            override suspend fun load(path: String): Video = error("unused")
+                        }
+                    },
+                    say = {},
+                    vault = { fixture.vault },
+                    onSealedPosterSaved = { cUuid, name, replace ->
+                        savedCalls += Triple(cUuid, name, replace)
+                    },
+                )
+
+                val file = NoteeAttachedFile(alt = "vid", name = storedName, path = shownPath, hasIgnoredAttributes = false)
+                actions.commitPoster(file, 15_000L, VideoPoster(ImageBitmap(8, 8), 8, 8, 30_000L))
+
+                withTimeout(2_000) {
+                    while (savedCalls.isEmpty()) delay(10)
+                }
+                assertEquals(listOf(Triple(containerUuid, storedName, true)), savedCalls.toList())
+                assertTrue(fixture.vault.hasSealedPoster(containerUuid, storedName))
+            }
+        } finally {
+            scope.cancel()
         }
     }
 }
