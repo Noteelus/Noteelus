@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.126",
+  "version": "1.0.127",
   "publishedAt": "2026-12-07",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.126",
-  "summary": "Improved pre-import **Edit a file** (\u00ab \u00c9diter un fichier \u00bb) Media Editor support for `.mkv`, `.webm`, and `.avi` videos, including long HEVC / multi-audio / subtitle files.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.127",
+  "summary": "- Added **Edit** directly in the `\u2022\u2022\u2022` / context menu of embedded videos inside notes so you can trim, crop, filter, or adjust tracks after import without losing association. - Added lossless passthrough cutting (`AVAssetExportPresetPassthrough` on macOS/iOS and keyframe-aligned remuxing/trimming for MKV/MP4 on desktop) to avoid generation-loss re-encoding on repeated edits. - Added audio track selection (including \"No audio\") for multi-track MKV and MP4 videos before exporting. - Added video timeline zoom (`1\u00d7` to `64\u00d7` via `+`/`\u2212` or `\u2318`/`Ctrl`+scroll) with horizontal scrolling and an interactive minimap scrollbar for frame-accurate trimming. - Redesigned the **Join File(s)** dialog footer with side-by-side **Use existing files** (left) and **Add new files** (right) buttons, a top-right close button, and an **Edit before import** toggle.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.126-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.126/Noteelus-1.0.126-mac-apple-silicon.pkg",
-      "size": 126112827,
-      "sha256": "2b6d1ee210a14881762a417d40b2058a058aeb490f71a98290f23924359d557d"
+      "name": "Noteelus-1.0.127-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-mac-apple-silicon.pkg",
+      "size": 126214912,
+      "sha256": "6c87fa21f77de9157bbc67ea1059ed14e357c6ae269f46192421de499b0de529"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.126-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.126/Noteelus-1.0.126-mac-intel.pkg",
-      "size": 137930408,
-      "sha256": "55bf81f4ac4bd2e5c677d04ff9b4f38b0b2a423cbfcc3c9b187710912a08629d"
+      "name": "Noteelus-1.0.127-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-mac-intel.pkg",
+      "size": 138034999,
+      "sha256": "8abeff8f3f08e694e84bda2010ad7a7baffe7e273f38176c46152dc5c74ec286"
     },
     "windows": {
-      "name": "Noteelus-1.0.126-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.126/Noteelus-1.0.126-windows.exe",
-      "size": 93296978,
-      "sha256": "4eee97116ae295b9205ac1fc7fc7cc7b7211ffe779b7552934297b8d045d08dc"
+      "name": "Noteelus-1.0.127-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-windows.exe",
+      "size": 93397418,
+      "sha256": "702ff8c918501262e3ddf1aed5cfa8a6dcabc84c35304edd3a82360292da70e9"
     },
     "android": {
-      "name": "Noteelus-1.0.126-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.126/Noteelus-1.0.126-android.apk",
-      "size": 15221168,
-      "sha256": "f43e67e6f54966a6c2e745acecc659e6afd8a42f0e427382bb1c47fc2bbd3436"
+      "name": "Noteelus-1.0.127-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.127/Noteelus-1.0.127-android.apk",
+      "size": 15237772,
+      "sha256": "bf1af7241a17956686ec56e7abc3ed1be76e63ef48db8402a7af39e82afdeff7"
     }
   }
 }
