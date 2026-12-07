@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.128",
+  "version": "1.0.129",
   "publishedAt": "2026-12-07",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.128",
-  "summary": "- Fixed video timeline playhead alignment and visual overlap with trim handles by placing the playhead pointer in a dedicated top lane above handles, rendering the needle behind trim grips, and giving top-lane drags scrub priority. - Fixed second-split selection in the video editor so framing an interior passage between two splits automatically selects that passage instead of the tail to the end of the crop, with stronger selection highlighting, an exact time-range tooltip on Cut/Keep passage, and synchronized selection during scrub and step-seek.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.129",
+  "summary": "- Fixed video cutting frame accuracy on long-GOP MKV and MP4 trims by using hybrid ffmpeg seeking and AVFoundation `HighestQuality` for partial cuts, while keeping lossless passthrough/remuxing when exporting the whole video (e.g. MKV audio-track selection). - Added live throttled MKV preview updates while dragging on the video timeline so the preview frame tracks the cursor continuously. - Improved timeline positioning precision with tenths-of-a-second timecodes, **Start here (`I`)** and **End here (`O`)** buttons, deep zoom up to `512\u00d7`, an adaptive timecode ruler, automatic playhead follow while paused/stepping, `Shift` fine-drag (`0.15\u00d7`) and `Shift+Arrow` (`\u00b11s`), plus a live floating drag timecode badge.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.128-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-mac-apple-silicon.pkg",
-      "size": 126227685,
-      "sha256": "2cad9a3e68c12e97998be549abc02f7eeb68b9fc82fbf9c70fc432d4f7afc7f9"
+      "name": "Noteelus-1.0.129-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.129/Noteelus-1.0.129-mac-apple-silicon.pkg",
+      "size": 126242972,
+      "sha256": "c5278b3cfef20b82a60dd613e182d6fa39cc57b1bfbfdea22ea8228e090df11e"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.128-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-mac-intel.pkg",
-      "size": 138036677,
-      "sha256": "3616629d8646ce3ebe7da7ff9f990beba0c75ac6ace5c7cfd411fa5c4953b766"
+      "name": "Noteelus-1.0.129-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.129/Noteelus-1.0.129-mac-intel.pkg",
+      "size": 138052488,
+      "sha256": "dd2bd74d5f5c1310d5062add8fe6244b7f2b77a4bbaa3a0c87c0ba2858e67ac6"
     },
     "windows": {
-      "name": "Noteelus-1.0.128-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-windows.exe",
-      "size": 93398115,
-      "sha256": "c627955b2c94f114f5a3c7cbb90a859773a3eb1021221a62173dc6f98f6ac4c2"
+      "name": "Noteelus-1.0.129-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.129/Noteelus-1.0.129-windows.exe",
+      "size": 93411962,
+      "sha256": "311d7d48a87e9104fda49b8003072748295163f488df53eda803cc9200a17773"
     },
     "android": {
-      "name": "Noteelus-1.0.128-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.128/Noteelus-1.0.128-android.apk",
-      "size": 15237768,
-      "sha256": "bc21e3187f2bc928006fc2313cc9cc1f23ba78b9d5c8befb4393543aeaf8276a"
+      "name": "Noteelus-1.0.129-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.129/Noteelus-1.0.129-android.apk",
+      "size": 15254284,
+      "sha256": "0eedeae6040e76f563754c297ac73d2a993b12e4ba13486e12602fa835de446d"
     }
   }
 }
