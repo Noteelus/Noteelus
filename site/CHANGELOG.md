@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.130] - 2026-12-07
+- Added Spacebar (and Play button) preview of the future cut result across all video formats — keeping Space, arrow keys, `I`/`O`, and `S` active anywhere in the video editor dialog (except when typing in the caption field), applying mute selection during native preview, and generating fast on-demand MP4 preview clips for MKV/WebM/AVI containers with synchronized playhead tracking across cuts.
+
 ## [1.0.129] - 2026-12-07
 - Fixed video cutting frame accuracy on long-GOP MKV and MP4 trims by using hybrid ffmpeg seeking and AVFoundation `HighestQuality` for partial cuts, while keeping lossless passthrough/remuxing when exporting the whole video (e.g. MKV audio-track selection).
 - Added live throttled MKV preview updates while dragging on the video timeline so the preview frame tracks the cursor continuously.
