@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.129] - 2026-12-07
+- Fixed video cutting frame accuracy on long-GOP MKV and MP4 trims by using hybrid ffmpeg seeking and AVFoundation `HighestQuality` for partial cuts, while keeping lossless passthrough/remuxing when exporting the whole video (e.g. MKV audio-track selection).
+- Added live throttled MKV preview updates while dragging on the video timeline so the preview frame tracks the cursor continuously.
+- Improved timeline positioning precision with tenths-of-a-second timecodes, **Start here (`I`)** and **End here (`O`)** buttons, deep zoom up to `512×`, an adaptive timecode ruler, automatic playhead follow while paused/stepping, `Shift` fine-drag (`0.15×`) and `Shift+Arrow` (`±1s`), plus a live floating drag timecode badge.
+
 ## [1.0.128] - 2026-12-07
 - Fixed video timeline playhead alignment and visual overlap with trim handles by placing the playhead pointer in a dedicated top lane above handles, rendering the needle behind trim grips, and giving top-lane drags scrub priority.
 - Fixed second-split selection in the video editor so framing an interior passage between two splits automatically selects that passage instead of the tail to the end of the crop, with stronger selection highlighting, an exact time-range tooltip on Cut/Keep passage, and synchronized selection during scrub and step-seek.
