@@ -675,4 +675,148 @@ class DriveVideoStreamingTest {
             safe.close()
         }
     }
+
+    @Test
+    fun sealedUploadPopulatesRemoteCacheStreamsWithoutListingAndDoesNotDuplicate() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "Clip", "Base")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val videoBytes = ByteArray(160_000) { i -> ((i * 53 + 11) and 0xFF).toByte() }
+            val sealedVideo = checkNotNull(a.vaultHere().sealNewFile(noteId, "clip.mp4", videoBytes))
+            val fileUuid = sealedVideo.substringBefore('.')
+            a.type(noteId, "![Clip]($sealedVideo)\n")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+
+            a.syncedWithFiles()
+            // Wait until local sealed file is evicted for ONLINE_ONLY_LARGE
+            assertFalse(a.sealedFiles!!.exists(a.sealedFiles.sealedFileOf(containerUuid, fileUuid)))
+
+            // Write-through cache must already hold DRIVE_KIND_SEALED_FILE after uploadSealed
+            val cachedRows = a.database.driveDao().remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                .filter { !it.trashed && it.toDriveFile().appProperties[DRIVE_STORED_NAME] == fileUuid }
+            assertEquals(1, cachedRows.size, "uploadSealed must populate driveRemoteFile cache immediately")
+
+            // Streaming must use the cached fileId without issuing a GET /drive/v3/files listing request
+            drive.requests.clear()
+            val stream = assertNotNull(a.sync.openVideoStream(sealedVideo, containerUuid))
+            try {
+                assertEquals(videoBytes.size.toLong(), stream.size)
+                val readBack = ByteArray(videoBytes.size)
+                var offset = 0
+                while (offset < readBack.size) {
+                    val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                assertContentEquals(videoBytes, readBack)
+            } finally {
+                stream.close()
+            }
+            assertTrue(
+                drive.requests.none { it == "GET /drive/v3/files" },
+                "openVideoStream should use cached remote entry without listing Drive: ${drive.requests}",
+            )
+
+            // A subsequent sync pass must not upload a duplicate copy
+            val uploadedCountBefore = drive.ofKind(DRIVE_KIND_SEALED_FILE).count { !drive.isTrashed(it) }
+            a.syncedWithFiles()
+            val uploadedCountAfter = drive.ofKind(DRIVE_KIND_SEALED_FILE).count { !drive.isTrashed(it) }
+            assertEquals(uploadedCountBefore, uploadedCountAfter)
+        } finally {
+            a.close()
+        }
+    }
+
+    @Test
+    fun openVideoStreamRefreshesStaleCachedSealedCopyWhenReplacedRemotely() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        val b = SyncDevice(drive)
+        try {
+            val box = a.container("Coffre")
+            val noteId = a.noteIn(box, "ReplacedClip", "Base")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val originalBytes = ByteArray(96_000) { i -> ((i * 19 + 5) and 0xFF).toByte() }
+            val sealedVideo = checkNotNull(a.vaultHere().sealNewFile(noteId, "clip.mp4", originalBytes))
+            val fileUuid = sealedVideo.substringBefore('.')
+            a.type(noteId, "![Clip]($sealedVideo)\n")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+
+            b.syncedWithFiles()
+            val onB = b.containerNamed("Coffre")
+            b.unlock(onB.id)
+            b.syncedWithFiles()
+
+            val oldRemote = drive.files.values.single {
+                !drive.isTrashed(it) &&
+                    it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_FILE &&
+                    it.appProperties[DRIVE_STORED_NAME] == fileUuid
+            }
+            assertNotNull(b.database.driveDao().remoteFile(oldRemote.id))
+
+            // Simulate another device replacing the sealed video on Drive with a new copy and trashing
+            // the old one, while B still holds only the stale oldRemote.id in its cache (before delta sync).
+            val replacementBytes = ByteArray(112_000) { i -> ((i * 61 + 13) and 0xFF).toByte() }
+            val replacementStored = checkNotNull(a.vaultHere().sealNewFile(noteId, "new.mp4", replacementBytes))
+            val replacementUuid = replacementStored.substringBefore('.')
+            // Re-seal replacementBytes under the exact same fileUuid so its AAD matches
+            val tmpSealed = a.sealedFiles!!.sealedFileOf(containerUuid, replacementUuid)
+            val key = checkNotNull(a.vaultHere().keyOf(containerUuid))
+            val sealedReplacementOut = ByteArrayOutputStream()
+            com.melanoxy.noteelus.data.cipher.cipher.sealFile(
+                key,
+                fileUuid,
+                ByteArrayInputStream(replacementBytes)::read,
+                sealedReplacementOut::write,
+            )
+            a.sealedFiles.delete(tmpSealed)
+
+            drive.deleteForGoodByHand(oldRemote)
+            val containerFolderId = oldRemote.parents.first()
+            val newTime = oldRemote.createdTime + kotlin.time.Duration.parse("5s")
+            val newRemoteId = "replaced-sealed-file"
+            drive.files[newRemoteId] = FakeDrive.File(
+                id = newRemoteId,
+                name = "$fileUuid.nfile",
+                isFolder = false,
+                parents = mutableListOf(containerFolderId),
+                bytes = sealedReplacementOut.toByteArray(),
+                modifiedTime = newTime,
+                createdTime = newTime,
+                appProperties = mutableMapOf(
+                    DRIVE_KIND to DRIVE_KIND_SEALED_FILE,
+                    DRIVE_STORED_NAME to fileUuid,
+                ),
+            )
+
+            // B's cache still only knows oldRemote.id; openVideoStream must refresh via listSealedFileCopies,
+            // open the live replacement stream, and evict stale oldRemote.id from B's driveRemoteFile cache.
+            val stream = assertNotNull(b.sync.openVideoStream(sealedVideo, containerUuid))
+            try {
+                assertEquals(replacementBytes.size.toLong(), stream.size)
+                val readBack = ByteArray(replacementBytes.size)
+                var offset = 0
+                while (offset < readBack.size) {
+                    val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                assertContentEquals(replacementBytes, readBack)
+            } finally {
+                stream.close()
+            }
+
+            assertNull(b.database.driveDao().remoteFile(oldRemote.id), "Stale cached remote ID must be removed")
+            assertNotNull(b.database.driveDao().remoteFile(newRemoteId), "Live replacement ID must be cached")
+        } finally {
+            a.close()
+            b.close()
+        }
+    }
 }

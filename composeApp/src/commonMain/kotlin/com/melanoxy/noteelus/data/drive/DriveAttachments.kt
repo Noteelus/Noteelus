@@ -507,6 +507,7 @@ internal class DriveAttachments(
                 files.setOnlineOnlyUuids(row.uuid, nextOnlineOnly)
                 val toEvict = (here intersect confirmedOnDrive) - keepSealed
                 val capture = captureVideoPoster
+                var evictedAny = false
                 for (uuid in toEvict) {
                     val storedName = storedNameByUuid[uuid]
                     // Never delete a sealed video while the user is actively watching it.
@@ -521,7 +522,12 @@ internal class DriveAttachments(
                         }
                     }
                     files.delete(files.sealedFileOf(row.uuid, uuid))
+                    evictedAny = true
                     sealedChanged = true
+                }
+                if (evictedAny || sealedChanged) {
+                    localMediaVersionFlow.update { it + 1 }
+                    sealedChanged = false
                 }
             }
             // Re-scan local posters AFTER eviction so posters just captured during eviction upload
@@ -691,11 +697,13 @@ internal class DriveAttachments(
         return try {
             val path = files.sealedFileOf(containerUuid, uuid)
             size = files.size(path) ?: return null
-            drive.uploadFile(
+            val uploaded = drive.uploadFile(
                 "$uuid$SEALED_FILE_EXTENSION", folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_FILE, DRIVE_STORED_NAME to uuid),
                 size, SEALED_MIME_TYPE,
             ) { offset, length -> files.readPiece(path, offset, length) }
+            dao.upsertRemoteFiles(listOf(uploaded.toRemoteEntity(accountKey)))
+            uploaded
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
@@ -714,11 +722,13 @@ internal class DriveAttachments(
         return try {
             val path = files.sealedPosterOf(containerUuid, uuid)
             val size = files.size(path) ?: return null
-            drive.uploadFile(
+            val uploaded = drive.uploadFile(
                 "$uuid$SEALED_POSTER_EXTENSION", folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_POSTER, DRIVE_STORED_NAME to uuid),
                 size, SEALED_MIME_TYPE,
             ) { offset, length -> files.readPiece(path, offset, length) }
+            dao.upsertRemoteFiles(listOf(uploaded.toRemoteEntity(accountKey)))
+            uploaded
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
@@ -1006,6 +1016,7 @@ internal class DriveAttachments(
         if (cached != null) return cached.id
         val folder = drive.findAttachmentsFolder(rootId)
             ?: drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS))
+        dao.upsertRemoteFiles(listOf(folder.toRemoteEntity(accountKey)))
         return folder.id
     }
 
@@ -1035,11 +1046,13 @@ internal class DriveAttachments(
         return try {
             val path = pathOf(name)
             val size = storage.fileSize(path) ?: return null
-            drive.uploadFile(
+            val uploaded = drive.uploadFile(
                 name, folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
                 size, mimeTypeOf(name),
             ) { offset, length -> storage.readPiece(path, offset, length) ?: error("the file went while it went up") }
+            dao.upsertRemoteFiles(listOf(uploaded.toRemoteEntity(accountKey)))
+            uploaded
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
@@ -1476,23 +1489,43 @@ internal class DriveAttachments(
         storedName: String,
         sealedContainerUuid: String? = null,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+        val ext = AppDiagnostics.safeExtensionOf(storedName)
         if (sealedContainerUuid != null) {
-            val vault = vault ?: return null
-            val fileUuid = uuidPartOf(storedName) ?: return null
-            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId ?: return null
+            val vault = vault ?: run {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_unavailable",
+                    details = "ext=$ext sealed=true reason=no_vault",
+                )
+                return null
+            }
+            val fileUuid = uuidPartOf(storedName) ?: run {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_unavailable",
+                    details = "ext=$ext sealed=true reason=bad_uuid",
+                )
+                return null
+            }
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId ?: run {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_unavailable",
+                    details = "ext=$ext sealed=true reason=no_folder",
+                )
+                return null
+            }
+            val copyOrder = compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id }
             val cachedCopies = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
                 .map { it.toDriveFile() }
                 .filter { !it.trashed && folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
-            val copies = cachedCopies.ifEmpty {
-                runCatching { drive.listSealedFileCopies(folderId, fileUuid) }
-                    .getOrDefault(emptyList())
-                    .also { found -> if (found.isNotEmpty()) dao.upsertRemoteFiles(found.map { it.toRemoteEntity(accountKey) }) }
-            }
-            if (copies.isEmpty()) return null
-            // Prefer newest copy first so re-sealed replacements take precedence if an older copy also exists
-            val orderedCopies = copies.sortedWith(compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id })
-            for (remote in orderedCopies) {
-                val sealedSize = remote.size ?: continue
+                .sortedWith(copyOrder)
+            val triedSizedIds = mutableSetOf<String>()
+            var sawSizedCopy = false
+            suspend fun tryCopy(remote: DriveFile): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+                val sealedSize = remote.size ?: return null
+                triedSizedIds += remote.id
+                sawSizedCopy = true
                 updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
                 val raw = DriveRangeSource(drive, remote.id, sealedSize)
                 val reader = vault.openSealedFileReader(sealedContainerUuid, storedName, raw)
@@ -1503,14 +1536,68 @@ internal class DriveAttachments(
                 AppDiagnostics.recordError(
                     tag = "drive",
                     event = "open_video_stream_reader_null",
-                    details = "ext=${AppDiagnostics.safeExtensionOf(storedName)} sealedSize=$sealedSize",
+                    details = "ext=$ext sealedSize=$sealedSize",
                 )
                 runCatching { raw.close() }
+                return null
             }
+            for (remote in cachedCopies) {
+                tryCopy(remote)?.let { return it }
+            }
+            val liveCopies = try {
+                drive.listSealedFileCopies(folderId, fileUuid)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "open_video_stream_list_failed",
+                    details = "ext=$ext sealed=true",
+                    throwable = t,
+                )
+                return null
+            }
+            if (liveCopies.isNotEmpty()) {
+                dao.upsertRemoteFiles(liveCopies.map { it.toRemoteEntity(accountKey) })
+            }
+            val staleCachedIds = cachedCopies.map { it.id }.filter { id -> liveCopies.none { it.id == id } }
+            if (staleCachedIds.isNotEmpty()) {
+                dao.deleteRemoteFiles(staleCachedIds)
+            }
+            val freshCopies = liveCopies.filter { it.id !in triedSizedIds }.sortedWith(copyOrder)
+            for (remote in freshCopies) {
+                tryCopy(remote)?.let { return it }
+            }
+            val reason = when {
+                liveCopies.isEmpty() -> "not_on_drive"
+                !sawSizedCopy -> "no_size"
+                else -> "all_failed"
+            }
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "open_video_stream_unavailable",
+                details = "ext=$ext sealed=true reason=$reason",
+            )
             return null
         }
-        val remote = findPlainAttachmentCachedOrTargeted(storedName) ?: return null
-        val size = remote.size ?: return null
+        var remote = findPlainAttachmentCachedOrTargeted(storedName)
+        if (remote != null && remote.size == null) {
+            val refreshed = runCatching { drive.findAttachment(storedName) }.getOrNull()
+            if (refreshed != null) {
+                dao.upsertRemoteFiles(listOf(refreshed.toRemoteEntity(accountKey)))
+                remote = refreshed
+            }
+        }
+        val size = remote?.size
+        if (remote == null || size == null) {
+            val reason = if (remote == null) "not_on_drive" else "no_size"
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "open_video_stream_unavailable",
+                details = "ext=$ext sealed=false reason=$reason",
+            )
+            return null
+        }
         updatePlainRemoteAttachments {
             it + (storedName to DriveAttachmentInfo(storedName, size, remote.thumbnailLink ?: it[storedName]?.thumbnailLink))
         }

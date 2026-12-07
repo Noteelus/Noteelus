@@ -509,8 +509,16 @@ internal class AttachmentActions(
         onActiveMediaChanged(file.name)
         playbackFlow.value = NoteePlayback(key, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true, storedName = file.name)
         scope.launch {
+            var openError: Throwable? = null
             val source = withContext(Dispatchers.IO) {
-                runCatching { openStream?.invoke(file.name, sealedContainerUuid) }.getOrNull()
+                try {
+                    openStream?.invoke(file.name, sealedContainerUuid)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    openError = t
+                    null
+                }
             }
             if (mine != request) {
                 runCatching { source?.close() }
@@ -521,6 +529,7 @@ internal class AttachmentActions(
                     tag = "video",
                     event = "stream_open_null",
                     details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${sealedContainerUuid != null}",
+                    throwable = openError,
                 )
                 onActiveMediaChanged(null)
                 playbackFlow.value = null

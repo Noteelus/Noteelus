@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MacAvVideoPlayerTest {
@@ -156,6 +157,24 @@ class MacAvVideoPlayerTest {
             val sealedLoaded = sealedPlayer.load(shownPath)
             sealedLoaded.release()
             assertTrue(app.files.openContainers().isEmpty(), "SealedVideoPlayer(MacAvVideoPlayer) must never write to open/")
+        }
+    }
+
+    @Test
+    fun missingLocalFileReturnsNullPosterWithoutDiagnosticError() = runBlocking<Unit> {
+        if (PlatformUtil.current != Platform.MacOS) return@runBlocking
+        val storage = InMemoryFileStorageManager()
+        AppDiagnostics.install(storage)
+        try {
+            val missingPath = File(folder, "nonexistent.mp4").absolutePath
+            assertNull(player.posterOf(missingPath, 64))
+            assertTrue(player.thumbnailsOf(missingPath, listOf(0L, 500L), 64).isEmpty())
+            assertTrue(
+                storage.crashLog.none { "poster_failed" in it },
+                "Missing local file must not record poster_failed: ${storage.crashLog}",
+            )
+        } finally {
+            AppDiagnostics.reset()
         }
     }
 }

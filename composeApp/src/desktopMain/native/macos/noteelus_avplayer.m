@@ -20,8 +20,14 @@ typedef struct {
 static void nav_write_err(NSError *error, const char *fallback, char *errBuf, int32_t errBufLen) {
     if (!errBuf || errBufLen <= 0) return;
     const char *msg = fallback ? fallback : "AVFoundation error";
-    if (error && error.localizedDescription.length > 0) {
-        const char *utf8 = error.localizedDescription.UTF8String;
+    if (error) {
+        NSString *desc = error.localizedDescription.length > 0
+            ? error.localizedDescription
+            : [NSString stringWithUTF8String:msg];
+        NSString *formatted = error.domain.length > 0
+            ? [NSString stringWithFormat:@"[%@:%ld] %@", error.domain, (long)error.code, desc]
+            : desc;
+        const char *utf8 = formatted.UTF8String;
         if (utf8) msg = utf8;
     }
     strlcpy(errBuf, msg, (size_t)errBufLen);
