@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
-import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
-import com.melanoxy.noteelus.ui.screens.settings.AppUpdateTitleBarPill
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.size
@@ -43,7 +41,6 @@ fun NoteeTabContent(
     noteeTabUiState: NoteeTabUiState,
     // Windows has no title band of its own to hold Drive's warning; the Mac's holds it beside the pin
     withDriveWarning: Boolean = platformIsDesktop() && getPlatform().platformOs != PlatformOs.MAC,
-    withUpdatePill: Boolean = platformIsDesktop() && !LocalWindowTitleBarHostsMaximizedNoteHeader.current,
     // What a tab's menu does to the note of that tab; no menu without it
     onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
 ) {
@@ -108,11 +105,6 @@ fun NoteeTabContent(
         }
 
         // Before the buttons at the top right
-        if (withUpdatePill) {
-            AppUpdateTitleBarPill(
-                modifier = Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding),
-            )
-        }
         if (withDriveWarning) {
             DriveWarning(modifier = Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding), buttonSize = DefaultBarSize)
         }

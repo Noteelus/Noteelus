@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,14 +24,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.update.AppUpdateState
+import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.data.update.AvailableUpdate
+import com.melanoxy.noteelus.data.update.DisabledAppUpdatePlatform
 import com.melanoxy.noteelus.data.update.UpdateAsset
+import com.melanoxy.noteelus.data.update.UpdateFetchResult
+import com.melanoxy.noteelus.data.update.UpdateManifest
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.update_banner_action
@@ -56,6 +68,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AppUpdateAdvertisingTest {
@@ -284,6 +297,52 @@ class AppUpdateAdvertisingTest {
             assertTrue(scene.texts.any { it.first == settingsReadyTitle })
             scene.clickText(settingsAction)
             assertEquals(1, settingsPrimary.get())
+        }
+    }
+
+    @Test
+    fun desktopTabBarOmitsUpdatePillEvenWhenUpdateIsAvailable() = runBlocking {
+        val update = sampleUpdate("1.0.97")
+        val pillAvailable = getString(Res.string.update_pill_available, update.version)
+        val updater = AppUpdater(
+            currentVersion = "1.0.96",
+            fetcher = {
+                UpdateFetchResult.Success(
+                    UpdateManifest(
+                        version = update.version,
+                        publishedAt = update.publishedAt,
+                        releaseNotesUrl = update.releaseNotesUrl,
+                        summary = update.summary,
+                        assets = emptyMap(),
+                    )
+                )
+            },
+            platform = DisabledAppUpdatePlatform,
+            settings = InMemoryDeviceSettings(),
+            scope = this,
+            enabled = true,
+        )
+        updater.checkNow()
+        withTimeout(2_000) {
+            updater.state.first { it is AppUpdateState.Available }
+        }
+
+        TestScene(800, 60) {
+            NoteeTheme {
+                CompositionLocalProvider(LocalAppUpdater provides updater) {
+                    NoteeTabContent(
+                        noteeTabUiState = NoteeTabUiState(
+                            tabListStateFlow = MutableStateFlow(listOf(NoteTabStateItem(0, 1L, "Note", true))),
+                            onTabClick = {},
+                            onAdditionalTabAction = {},
+                        ),
+                        withDriveWarning = false,
+                    )
+                }
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertFalse(scene.texts.any { it.first == pillAvailable })
         }
     }
 
