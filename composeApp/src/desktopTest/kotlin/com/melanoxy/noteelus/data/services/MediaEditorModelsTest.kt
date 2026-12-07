@@ -163,6 +163,42 @@ class MediaEditorModelsTest {
     }
 
     @Test
+    fun videoCutTimelineSplitAndSelectFramesInteriorPassage() {
+        val trimmed = VideoCutTimeline.full(10_000L).trimStart(1_000L).trimEnd(9_000L)
+
+        // Left-to-right: 1st split at 3s selects [3s..9s]; 2nd split at 5s frames and selects [3s..5s]
+        val (t1, sel1) = trimmed.splitAndSelect(3_000L)
+        assertNotNull(sel1)
+        val seg1 = t1.segments.first { it.id == sel1 }
+        assertEquals(3_000L..9_000L, seg1.startMs..seg1.endMs)
+
+        val (t2, sel2) = t1.splitAndSelect(5_000L)
+        assertNotNull(sel2)
+        val seg2 = t2.segments.first { it.id == sel2 }
+        assertEquals(3_000L..5_000L, seg2.startMs..seg2.endMs)
+        assertEquals(listOf(1_000L..3_000L, 5_000L..9_000L), t2.toggleKept(sel2!!).keptRanges())
+
+        // Right-to-left: 1st split at 5s selects [5s..9s]; 2nd split at 3s inside [1s..5s] selects [3s..5s]
+        val (r1, rSel1) = trimmed.splitAndSelect(5_000L)
+        assertNotNull(rSel1)
+        val (r2, rSel2) = r1.splitAndSelect(3_000L)
+        assertNotNull(rSel2)
+        val rSeg2 = r2.segments.first { it.id == rSel2 }
+        assertEquals(3_000L..5_000L, rSeg2.startMs..rSeg2.endMs)
+        assertEquals(listOf(1_000L..3_000L, 5_000L..9_000L), r2.toggleKept(rSel2!!).keptRanges())
+
+        // Second interior cut after an already-cut passage [3s..4s]
+        val (afterCut, firstCutSel) = t2.splitAndSelect(4_000L) // splits [3s..5s] -> [3s..4s] & [4s..5s]
+        val withCut = afterCut.toggleKept(firstCutSel!!)
+        val (t3, s3) = withCut.splitAndSelect(6_000L) // [4s..6s]?, wait: cut [3s..4s], kept [4s..9s], cut [9s..10s] -> splits [4s..9s] into [4s..6s] + [6s..9s] -> selects [6s..9s]
+        assertNotNull(s3)
+        val (t4, s4) = t3.splitAndSelect(7_000L) // splits [6s..9s] (left=[4s..6s] kept, right=[9s..10s] cut) -> selects framed [6s..7s]
+        assertNotNull(s4)
+        val seg4 = t4.segments.first { it.id == s4 }
+        assertEquals(6_000L..7_000L, seg4.startMs..seg4.endMs)
+    }
+
+    @Test
     fun noteeEmbedReplacedEditPreservesLayoutAndStripsStalePoster() {
         val line1 = "![Vacances](clip.mkv){w=70% align=center poster=12s}"
         val edit1 = noteeEmbedReplacedEdit(line1, 0, "cut-uuid.mp4", "Nouvelles vacances", stripPoster = true)

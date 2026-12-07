@@ -272,6 +272,19 @@ data class VideoCutTimeline(
         return VideoCutTimeline(durationMs = durationMs, segments = updated, nextId = nextId + 1L) to rightId
     }
 
+    fun splitAndSelect(timeMs: Long): Pair<VideoCutTimeline, Long?> {
+        if (durationMs <= 0L) return this to null
+        val index = segments.indexOfFirst { timeMs >= it.startMs && timeMs <= it.endMs }
+        if (index < 0) return this to null
+        val target = segments[index]
+        val (updated, rightId) = splitAt(timeMs)
+        if (rightId == null) return this to null
+        val hasKeptLeft = index > 0 && segments[index - 1].kept
+        val hasKeptRight = index < segments.lastIndex && segments[index + 1].kept
+        val selectedId = if (target.kept && hasKeptLeft && !hasKeptRight) target.id else rightId
+        return updated to selectedId
+    }
+
     fun toggleKept(segmentId: Long): VideoCutTimeline {
         val index = segments.indexOfFirst { it.id == segmentId }
         if (index < 0) return this

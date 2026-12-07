@@ -214,10 +214,10 @@ internal fun VideoEditorContent(
                         true
                     }
                     Key.S -> {
-                        val (next, rightId) = currentTimeline.splitAt(currentPositionMs)
-                        if (rightId != null) {
+                        val (next, selectedId) = currentTimeline.splitAndSelect(currentPositionMs)
+                        if (selectedId != null) {
                             onTimelineChange(next)
-                            onSelectSegment(rightId)
+                            onSelectSegment(selectedId)
                         }
                         true
                     }
@@ -376,28 +376,34 @@ internal fun VideoEditorContent(
                     label = stringResource(Res.string.media_editor_video_split),
                     enabled = canSplit && supportsExport,
                     onClick = {
-                        val (next, rightId) = currentTimeline.splitAt(currentPositionMs)
-                        if (rightId != null) {
+                        val (next, selectedId) = currentTimeline.splitAndSelect(currentPositionMs)
+                        if (selectedId != null) {
                             onTimelineChange(next)
-                            onSelectSegment(rightId)
+                            onSelectSegment(selectedId)
                         }
                     },
                 )
                 val isSelectedKept = selectedSegment?.kept != false
-                TimelineActionChip(
-                    icon = if (isSelectedKept) ScissorsIcon else KeepCheckIcon,
-                    label = stringResource(
-                        if (isSelectedKept) Res.string.media_editor_video_cut_segment
-                        else Res.string.media_editor_video_keep_segment
-                    ),
-                    enabled = canToggleCut && supportsExport,
-                    isEmphasized = !isSelectedKept,
-                    onClick = {
-                        selectedSegment?.let { seg ->
-                            onTimelineChange(timeline.toggleKept(seg.id))
-                        }
-                    },
+                val cutLabel = stringResource(
+                    if (isSelectedKept) Res.string.media_editor_video_cut_segment
+                    else Res.string.media_editor_video_keep_segment
                 )
+                val cutTooltip = selectedSegment?.let { seg ->
+                    "$cutLabel (${noteeTimeOf(seg.startMs)} – ${noteeTimeOf(seg.endMs)})"
+                } ?: cutLabel
+                NoteeTooltip(labelResourceId = null, label = cutTooltip) {
+                    TimelineActionChip(
+                        icon = if (isSelectedKept) ScissorsIcon else KeepCheckIcon,
+                        label = cutLabel,
+                        enabled = canToggleCut && supportsExport,
+                        isEmphasized = !isSelectedKept,
+                        onClick = {
+                            selectedSegment?.let { seg ->
+                                onTimelineChange(timeline.toggleKept(seg.id))
+                            }
+                        },
+                    )
+                }
                 if (canMerge && supportsExport) {
                     TimelineActionChip(
                         icon = MergeIcon,
@@ -667,7 +673,10 @@ private fun VideoCutFilmstripTimeline(
                             change.consume()
                             val ms = xToMs(change.position.x)
                             when (val activeMode = mode) {
-                                TimelineDragMode.Scrub -> currentOnSeek(ms)
+                                TimelineDragMode.Scrub -> {
+                                    currentTimeline.segmentAt(ms)?.let { currentOnSelectSegment(it.id) }
+                                    currentOnSeek(ms)
+                                }
                                 TimelineDragMode.TrimStart -> {
                                     currentOnTimelineChange(currentTimeline.trimStart(ms))
                                     currentOnSeek(ms)
@@ -747,14 +756,21 @@ private fun VideoCutFilmstripTimeline(
                         }
                     }
                     if (seg.id == selectedSegmentId && timeline.segments.size > 1) {
+                        if (seg.kept) {
+                            drawRect(
+                                color = accent.copy(alpha = 0.14f),
+                                topLeft = Offset(leftX, 0f),
+                                size = androidx.compose.ui.geometry.Size(segW, size.height),
+                            )
+                        }
                         drawRect(
                             color = accent,
-                            topLeft = Offset(leftX + 1.dp.toPx(), 1.dp.toPx()),
+                            topLeft = Offset(leftX + 1.25.dp.toPx(), 1.25.dp.toPx()),
                             size = androidx.compose.ui.geometry.Size(
-                                (segW - 2.dp.toPx()).coerceAtLeast(1f),
-                                size.height - 2.dp.toPx(),
+                                (segW - 2.5.dp.toPx()).coerceAtLeast(1f),
+                                size.height - 2.5.dp.toPx(),
                             ),
-                            style = Stroke(width = 2.dp.toPx()),
+                            style = Stroke(width = 2.5.dp.toPx()),
                         )
                     }
                 }

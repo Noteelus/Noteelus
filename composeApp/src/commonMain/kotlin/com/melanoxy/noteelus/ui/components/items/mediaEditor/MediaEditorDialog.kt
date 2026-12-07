@@ -565,6 +565,7 @@ fun MediaEditorDialog(
                                 onStepSeek = { deltaMs ->
                                     val clamped = (videoPositionMs + deltaMs).coerceIn(0L, videoDurationMs)
                                     videoPositionMs = clamped
+                                    videoTimeline.segmentAt(clamped)?.let { selectedSegmentId = it.id }
                                     loadedVideo?.seekTo(clamped)
                                 },
                                 onTogglePlay = {

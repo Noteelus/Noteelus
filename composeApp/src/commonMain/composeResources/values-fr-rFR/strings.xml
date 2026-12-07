@@ -147,8 +147,8 @@
     <string name="media_editor_video_step_forward">Avancer de 0,1 seconde</string>
     <string name="media_editor_video_step_forward_1s">Avancer de 1 seconde</string>
     <string name="media_editor_video_step_forward_10s">Avancer de 10 secondes</string>
-    <string name="media_editor_video_hint">Déplacez la tête de lecture puis scindez pour couper les passages indésirables.</string>
-    <string name="media_editor_video_frame_preview_hint">Aperçu image par image pour ce format. Déplacez la tête de lecture puis scindez pour couper (exporté en MP4).</string>
+    <string name="media_editor_video_hint">Scindez au début puis à la fin d\'un passage, puis cliquez sur Couper ce passage.</string>
+    <string name="media_editor_video_frame_preview_hint">Aperçu image par image pour ce format. Scindez au début puis à la fin d\'un passage pour le couper (exporté en MP4).</string>
     <string name="media_editor_video_audio_track">Audio</string>
     <string name="media_editor_video_audio_track_number">Piste</string>
     <string name="media_editor_video_audio_none">Sans audio</string>
