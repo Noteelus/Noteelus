@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.135",
+  "version": "1.0.136",
   "publishedAt": "2026-12-08",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.135",
-  "summary": "- Fixed Google Drive video streaming and preview frame selection (`openVideoStream`) inside encrypted containers when an online-only video still lives in another open encrypted container or as an unsealed Drive attachment (e.g. after moving notes or encrypting a container). - Added an offscreen Media3 `ExoPlayer` preview frame and thumbnail extractor fallback on Android whenever `MediaMetadataRetriever` cannot decode an encrypted, streamed, or container-specific video. - Prevented initial layout width updates in the preview frame picker from cancelling the initial encrypted stream open/decode, and required a valid decoded frame before enabling **Apply**. - Hardened encrypted preview picker stream handling across Android and desktop by cleanly closing cancelled stream opens, invalidating and retrying broken cached streams once, and recording underlying read-failure diagnostics (with accurate `sealed=true` logging for online-only encrypted videos).",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.136",
+  "summary": "- Fixed Windows startup crash (`java.awt.AWTError: Assistive Technology not found: com.sun.java.accessibility.AccessBridge`) when Java Access Bridge is enabled by bundling `jdk.accessibility` (including the Windows Access Bridge DLLs) in the desktop runtime and defensively filtering unavailable assistive technologies at startup. - Added a native OS startup crash dialog (Win32 `MessageBoxW` on Windows, `osascript` on macOS, `zenity`/`kdialog` on Linux \u2014 independent of AWT/Swing/Skiko/Compose) that logs early crashes and displays the error summary and `crash.log` path whenever Noteelus fails before opening a window. - Updated the Windows app icon (`Noteelus.exe`, shortcuts, installer, and window/taskbar icon) to use rounded squircle corners matching macOS. - Restored the Settings gear button in the open panel header and the close (`\u00d7`) button in Settings.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.135-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-mac-apple-silicon.pkg",
-      "size": 126409532,
-      "sha256": "765cc312ac4ca50b7cb0be8d0ab555077bb8192dcabbf48742f4afc575d3cea7"
+      "name": "Noteelus-1.0.136-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-mac-apple-silicon.pkg",
+      "size": 126473339,
+      "sha256": "991caf1a1159255aa5c500befe78de8e1358642993d17fddfb8321fc09f4434c"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.135-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-mac-intel.pkg",
-      "size": 138219304,
-      "sha256": "0a9509d8fd2f0b9a2486a06b5de433116230c7fa99c5d3663a8d735e0063fbf8"
+      "name": "Noteelus-1.0.136-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-mac-intel.pkg",
+      "size": 138287404,
+      "sha256": "f0982b8595fa582b7dd1fff0b13f519c8e358665e20ecadd42b20608dc6b9a1b"
     },
     "windows": {
-      "name": "Noteelus-1.0.135-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-windows.exe",
-      "size": 93580948,
-      "sha256": "3536b78006577ceaf5a85bbbdc38db896082dbe68fa8742c9d6e23f5a13e1412"
+      "name": "Noteelus-1.0.136-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-windows.exe",
+      "size": 93867523,
+      "sha256": "ce001c2d99da1d8fad88844760d5a99acbb88726da9a345a29dee4afa04426bf"
     },
     "android": {
-      "name": "Noteelus-1.0.135-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-android.apk",
+      "name": "Noteelus-1.0.136-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-android.apk",
       "size": 15287076,
-      "sha256": "a69e8d523533db2c89a740744e149f89d957183d7ce23d0dfd33e1bcc086c289"
+      "sha256": "9d4a06520265d21782ff9334e5c05a1cf4de84f2390411432d791d8fa60a05f1"
     }
   }
 }
