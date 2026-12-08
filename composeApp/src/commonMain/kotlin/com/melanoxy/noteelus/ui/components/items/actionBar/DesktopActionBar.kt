@@ -193,18 +193,26 @@ fun DesktopActionBar(
                 ) {
                     // The icon follows the panel, not its own clicks: the three bars while it is closed,
                     // the cross while it is open.
-                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
-                        iconColor = Notee.colors.icon,
-                        animationType = AnimationType.CLICK,
-                        active = isToggled,
-                        modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
-                        onClick = {
-                            val opens = !isToggled
-                            actionBarUiState.onExplorerOpenChange(opens)
-                            // Closing the panel closes Réglages with it
-                            if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
-                            actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
-                        })
+                    Box {
+                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
+                            iconColor = Notee.colors.icon,
+                            animationType = AnimationType.CLICK,
+                            active = isToggled,
+                            modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
+                            onClick = {
+                                val opens = !isToggled
+                                actionBarUiState.onExplorerOpenChange(opens)
+                                // Closing the panel closes Réglages with it
+                                if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
+                                actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                            })
+                        if (!isToggled && hasUpdate) {
+                            AppUpdateBadgeDot(
+                                ringColor = barBg,
+                                modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                            )
+                        }
+                    }
 
                     if (isToggled) {
                         HorizontalDivider(
@@ -223,8 +231,64 @@ fun DesktopActionBar(
                 )
 
                 if (isToggled) {
+                    val gear = @Composable {
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isHovered by interactionSource.collectIsHoveredAsState()
+                        val rotation by animateFloatAsState(
+                            targetValue = when {
+                                isSettingsOpen -> 45f
+                                isHovered -> 30f
+                                else -> 0f
+                            },
+                            animationSpec = tween(220),
+                            label = "settings_gear_rotation",
+                        )
+                        val tint by animateColorAsState(
+                            targetValue = when {
+                                isSettingsOpen -> Notee.colors.accent
+                                isHovered -> Notee.colors.icon
+                                else -> Notee.colors.icon.copy(alpha = 0.72f)
+                            },
+                            animationSpec = tween(120),
+                            label = "settings_gear_tint",
+                        )
+                        NoteeIconButtonBox(
+                            onClick = {
+                                if (isSettingsOpen) actionBarUiState.onCloseSettings()
+                                else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                            },
+                            modifier = if (isSettingsOpen) {
+                                Modifier.background(Notee.colors.accent.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                            } else {
+                                Modifier
+                            },
+                            size = IconSize,
+                            label = stringResource(Res.string.a11y_icon_settings),
+                            tooltip = Res.string.a11y_icon_settings,
+                            shortcut = if (isMac) "⌘," else null,
+                            isSelected = isSettingsOpen,
+                            interactionSource = interactionSource,
+                        ) {
+                            Box {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Settings,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(ExplorerHeaderIconSize)
+                                        .graphicsLayer { rotationZ = rotation },
+                                    tint = tint,
+                                )
+                                if (hasUpdate) {
+                                    AppUpdateBadgeDot(
+                                        ringColor = barBg,
+                                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                     // Windows and Linux have no title band of the app's own: the padlock and the
-                    // pin sit at the right of the open header there. The Mac keeps its title centered.
+                    // pin sit beside the gear there. The Mac has them in its band
                     val appLock = currentKoinScope().getOrNull<AppLock>()
                     val userPreferencesRepository = currentKoinScope().getOrNull<UserPreferencesRepository>()
                     val hasLockHere = !isMac && appLock != null && appLock.canLock
@@ -248,9 +312,10 @@ fun DesktopActionBar(
                                     onToggle = { scope.launch { userPreferencesRepository.toggleAlwaysOnTop() } },
                                 )
                             }
+                            gear()
                         }
                     } else {
-                        Spacer(Modifier.size(IconSize))
+                        gear()
                     }
                 }
             }
@@ -456,63 +521,6 @@ fun DesktopActionBar(
                             onSelectSpace = { actionBarUiState.onActionClick(ActionBarAction.SelectSpace(it)) },
                             onCreateSpace = { actionBarUiState.onActionClick(ActionBarAction.CreateNewSpace) },
                         )
-                    }
-                    run {
-                        val settingsInteractionSource = remember { MutableInteractionSource() }
-                        val isSettingsHovered by settingsInteractionSource.collectIsHoveredAsState()
-                        val settingsRotation by animateFloatAsState(
-                            targetValue = when {
-                                isSettingsOpen -> 45f
-                                isSettingsHovered -> 30f
-                                else -> 0f
-                            },
-                            animationSpec = tween(220),
-                            label = "rail_settings_gear_rotation",
-                        )
-                        val settingsTint by animateColorAsState(
-                            targetValue = when {
-                                isSettingsOpen -> Notee.colors.accent
-                                else -> railIconTint
-                            },
-                            animationSpec = tween(120),
-                            label = "rail_settings_gear_tint",
-                        )
-                        Box(modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)) {
-                            NoteeIconButtonBox(
-                                onClick = {
-                                    if (isSettingsOpen) actionBarUiState.onCloseSettings()
-                                    else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                                },
-                                modifier = if (isSettingsOpen) {
-                                    Modifier.background(Notee.colors.accent.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                                } else {
-                                    Modifier
-                                },
-                                size = ActionBarButtonSize,
-                                label = stringResource(Res.string.a11y_icon_settings),
-                                tooltip = Res.string.a11y_icon_settings,
-                                shortcut = if (isMac) "⌘," else null,
-                                isSelected = isSettingsOpen,
-                                interactionSource = settingsInteractionSource,
-                            ) {
-                                Box {
-                                    Icon(
-                                        imageVector = ActionbarIconPack.Settings,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(ActionBarIconSize)
-                                            .graphicsLayer { rotationZ = settingsRotation },
-                                        tint = settingsTint,
-                                    )
-                                    if (hasUpdate) {
-                                        AppUpdateBadgeDot(
-                                            ringColor = Notee.colors.windowBg,
-                                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
