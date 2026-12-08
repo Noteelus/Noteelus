@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.evictLocalFiles
+import com.melanoxy.noteelus.data.vault.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -115,5 +119,64 @@ class NoteFilesDriveTest {
         assertEquals(emptySet(), checkNotNull(a.sealedFiles).sealedFileUuids(uuid))
         // Listed still, as told to Drive: it never comes down again while no note names it (the review)
         assertEquals(emptySet(), checkNotNull(a.sealedFiles).goneNotToldOf(uuid))
+    }
+
+    @Test
+    fun evictedSealedOnlineOnlyFileAndPosterGoFromDriveAfterNoteDeletedAndUnlock() = runBlocking<Unit> {
+        val box = a.container("Coffre")
+        val noteId = a.noteIn(box, "Secret", "texte")
+        a.encrypt(box)
+        val uuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.vaultHere().filesDone(uuid)
+        val stored = checkNotNull(a.vaultHere().sealNewFile(noteId, "clip.mp4", ByteArray(90_000) { 9 }))
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        a.type(noteId, "![clip]($stored)\n")
+        a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.vaultHere().saveSealedPoster(uuid, stored, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3))
+        a.syncedWithFiles()
+
+        assertEquals(1, sealedFilesOnDrive())
+        assertEquals(1, drive.ofKind(DRIVE_KIND_SEALED_POSTER).count { !drive.isTrashed(it) })
+        assertTrue(fileUuid in checkNotNull(a.sealedFiles).onlineOnlyUuidsOf(uuid))
+        assertEquals(emptySet(), checkNotNull(a.sealedFiles).sealedFileUuids(uuid))
+
+        a.type(noteId, "sans video")
+        a.lock(box)
+        a.unlock(box)
+        a.syncedWithFiles()
+
+        assertEquals(0, sealedFilesOnDrive())
+        assertEquals(0, drive.ofKind(DRIVE_KIND_SEALED_POSTER).count { !drive.isTrashed(it) })
+        assertEquals(emptySet(), checkNotNull(a.sealedFiles).onlineOnlyUuidsOf(uuid))
+    }
+
+    @Test
+    fun evictedPlainDocumentedFileNoNoteNamesGoesFromDriveAtLaunch() = runBlocking<Unit> {
+        val folder = a.folder("Videos")
+        val videoName = "d0900a7b-6f5f-47fb-9b28-a14d4a3b925c.mp4"
+        a.file(videoName, ByteArray(10_000) { 3 })
+        val note = a.note(folder, "Film", "![Film]($videoName)")
+        a.database.documentFileDao().upsert(
+            DocumentFileEntity(
+                filePath = "${a.storage.getStoragePath()}/$videoName",
+                fileName = "Film.mp4",
+                fileExtension = "mp4",
+                fileSize = 10_000L,
+                fileDescription = "",
+            )
+        )
+        a.syncedWithFiles()
+        assertEquals(1, copiesOnDrive(videoName))
+
+        // Simulate evicted local file (e.g. ONLINE_ONLY_LARGE) when note is edited/removed
+        a.storage.evictLocalFiles(listOf(videoName))
+        a.storage.deleteFile("${a.storage.getStoragePath()}/$videoName")
+        a.edit(note, "plus rien")
+        a.syncedWithFiles()
+
+        assertTrue(videoName in a.launch())
+        a.syncedWithFiles()
+        assertEquals(0, copiesOnDrive(videoName))
+        assertTrue(a.database.sealedDao().allDocumentFilePaths().none { it.endsWith(videoName) })
     }
 }

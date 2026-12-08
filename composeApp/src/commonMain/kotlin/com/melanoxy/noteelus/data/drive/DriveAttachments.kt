@@ -99,6 +99,9 @@ internal class DriveAttachments(
 ) {
     private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
     private val posterTurns = Semaphore(4)
+    private val posterKeyGuard = Mutex()
+    private val posterKeyLocks = mutableMapOf<Pair<String, String>, Mutex>()
+    private val recentUploadedPosters = mutableMapOf<Pair<String, String>, DriveFile>()
     private val tempSealedLock = Mutex()
     private val remoteLock = Mutex()
     private var plainRemoteAttachments: Map<String, DriveAttachmentInfo> = emptyMap()
@@ -125,6 +128,11 @@ internal class DriveAttachments(
 
     fun hasLockedDeferredDownloads(containerUuid: String): Boolean =
         lockedDeferredLargeByContainer[containerUuid]?.isNotEmpty() == true
+
+    private suspend fun <T> withPosterKeyLock(containerUuid: String, uuid: String, block: suspend () -> T): T {
+        val lock = posterKeyGuard.withLock { posterKeyLocks.getOrPut(containerUuid to uuid) { Mutex() } }
+        return lock.withLock { block() }
+    }
 
     // Fast, zero-network local check of whether any local attachment/poster/reseal/deletion still
     // needs to be pushed to Drive. Returns true whenever remote listings are not known yet so an
@@ -161,6 +169,7 @@ internal class DriveAttachments(
                     if (sf.resealedUuidsOf(row.uuid).isNotEmpty()) return true
                     if (sf.dirtyPosterUuidsOf(row.uuid).isNotEmpty()) return true
                     if (sf.filesAreLeft(row.uuid)) return true
+                    if (sf.pendingMigrationUuidsOf(row.uuid).isNotEmpty() && vault?.isOpen(row.uuid) == true) return true
                     if (sf.goneNotToldOf(row.uuid).isNotEmpty() && vault?.isOpen(row.uuid) == true) return true
                     val hereFiles = sf.sealedFileUuids(row.uuid)
                     if (hereFiles.isNotEmpty()) {
@@ -315,6 +324,8 @@ internal class DriveAttachments(
         val snapshot = getSnapshot()
         val onDrive = snapshot.sealedFiles
         val postersOnDrive = snapshot.sealedPosters
+        val plainByName = oldestCopies(snapshot.plain)
+        val plainByUuid = plainByName.entries.mapNotNull { (stored, f) -> uuidPartOf(stored)?.let { it to f } }.toMap()
         // Only once its folder turned sealed: until then a device may still read the plain copy
         val sealedOnDrive = mutableSetOf<String>()
         val newlySealedOnDrive = mutableSetOf<String>()
@@ -328,9 +339,29 @@ internal class DriveAttachments(
             val there = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
                 .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
                 .mapValues { (_, same) -> same.maxWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
-            val postersThere = postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
+            val posterGroups = postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
                 .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+            val postersThere = posterGroups
                 .mapValues { (_, same) -> same.maxWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
+            if (!uploadsOnly) {
+                val trashedDupIds = mutableSetOf<String>()
+                for ((uuid, same) in posterGroups) {
+                    if (same.size <= 1) continue
+                    val winner = postersThere.getValue(uuid)
+                    for (dup in same) {
+                        if (dup.id == winner.id) continue
+                        runCatching {
+                            val trashed = drive.trash(dup.id)
+                            dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                            trashedDupIds += dup.id
+                            mutatedDrive = true
+                        }
+                    }
+                }
+                if (trashedDupIds.isNotEmpty()) {
+                    postersOnDrive.removeAll { it.id in trashedDupIds }
+                }
+            }
             val here = files.sealedFileUuids(row.uuid)
             // Those the container's clean-up deleted here at its unlock, no note of it naming them
             // (docs/design/note-files.md). They leave Drive only while the container is open here
@@ -411,10 +442,22 @@ internal class DriveAttachments(
             val repairCandidates = if (uploadsOnly) emptySet() else (damagedLocal intersect here intersect there.keys)
             val resealedFileTargets = (resealed intersect here)
             val newFileUploads = (here - there.keys - resealedFileTargets)
+            val toMigrateFromPlain = linkedMapOf<String, DriveFile>()
+            if (!uploadsOnly && mediaEntries != null && !row.isOldPlainFile && currentVault != null) {
+                for (entry in mediaEntries) {
+                    for (name in entry.names) {
+                        val uuid = uuidPartOf(name) ?: continue
+                        if (uuid !in here && uuid !in there && uuid !in notToTake && uuid !in toMigrateFromPlain) {
+                            val plainRemote = plainByName[name] ?: plainByUuid[uuid]
+                            if (plainRemote != null) toMigrateFromPlain[uuid] = plainRemote
+                        }
+                    }
+                }
+            }
             val postersBeforeEvict = files.sealedPosterUuids(row.uuid)
             val preResealedPosterTargets = (resealed intersect postersBeforeEvict)
             val preNewPosterUploads = (postersBeforeEvict - postersThere.keys - preResealedPosterTargets)
-            var uploadTotal = resealedFileTargets.size + newFileUploads.size + preResealedPosterTargets.size + preNewPosterUploads.size
+            var uploadTotal = resealedFileTargets.size + newFileUploads.size + toMigrateFromPlain.size + preResealedPosterTargets.size + preNewPosterUploads.size
             var uploadCompleted = 0
             fun stepUploadProgress() {
                 if (uploadTotal > 0) {
@@ -485,7 +528,34 @@ internal class DriveAttachments(
                     stepUploadProgress()
                 }
             }
+            val migratedHere = mutableSetOf<String>()
+            for ((uuid, plainRemote) in toMigrateFromPlain) {
+                try {
+                    val sealedOk = currentVault!!.sealPlainStreamToSealedFile(row.uuid, uuid, plainRemote.size) { onChannel ->
+                        drive.downloadTo(plainRemote.id, onChannel)
+                    }
+                    if (sealedOk) {
+                        migratedHere += uuid
+                        uploadSealed(files, row.uuid, uuid, folderId)?.let {
+                            uploaded[uuid] = it
+                            mutatedDrive = true
+                            sealedChanged = true
+                        }
+                    }
+                } finally {
+                    uploadCompleted++
+                    stepUploadProgress()
+                }
+            }
             if (!uploadsOnly && mediaEntries != null) {
+                val pendingMig = files.pendingMigrationUuidsOf(row.uuid)
+                if (pendingMig.isNotEmpty()) {
+                    val referencedUuids = mediaEntries.flatMap { it.names }.mapNotNull(::uuidPartOf).toSet()
+                    val resolved = pendingMig.filter { u ->
+                        u in there.keys || u in uploaded.keys || u !in referencedUuids || u !in plainByUuid
+                    }
+                    if (resolved.isNotEmpty()) files.forgetPendingMigration(row.uuid, resolved)
+                }
                 val allLocalUuids = mutableSetOf<String>()
                 val allReferencedUuids = mutableSetOf<String>()
                 for (entry in mediaEntries) {
@@ -505,7 +575,7 @@ internal class DriveAttachments(
                 val confirmedOnDrive = there.keys + uploaded.keys
                 val nextOnlineOnly = (allReferencedUuids - wantLocally) intersect confirmedOnDrive
                 files.setOnlineOnlyUuids(row.uuid, nextOnlineOnly)
-                val toEvict = (here intersect confirmedOnDrive) - keepSealed
+                val toEvict = ((here + migratedHere) intersect confirmedOnDrive) - keepSealed
                 val capture = captureVideoPoster
                 var evictedAny = false
                 for (uuid in toEvict) {
@@ -543,24 +613,27 @@ internal class DriveAttachments(
                 if (missingLocally || remoteReplaced) uuid else null
             }.toSet()
             val newPosterUploads = (postersHere - postersThere.keys - replacePosterTargets)
-            val updatedUploadTotal = resealedFileTargets.size + newFileUploads.size + replacePosterTargets.size + newPosterUploads.size
+            val updatedUploadTotal = resealedFileTargets.size + newFileUploads.size + toMigrateFromPlain.size + replacePosterTargets.size + newPosterUploads.size
             if (updatedUploadTotal > uploadTotal) {
                 uploadTotal = updatedUploadTotal
                 stepUploadProgress()
             }
             for (uuid in replacePosterTargets) {
                 try {
-                    val freshPoster = uploadSealedPosterFile(files, row.uuid, uuid, folderId) ?: continue
-                    mutatedDrive = true
-                    postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != freshPoster.id }
-                        .forEach { oldCopy ->
-                            runCatching {
-                                val trashed = drive.trash(oldCopy.id)
-                                dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                    withPosterKeyLock(row.uuid, uuid) {
+                        val freshPoster = uploadSealedPosterFile(files, row.uuid, uuid, folderId) ?: return@withPosterKeyLock
+                        mutatedDrive = true
+                        recentUploadedPosters[row.uuid to uuid] = freshPoster
+                        postersOnDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == uuid && it.id != freshPoster.id }
+                            .forEach { oldCopy ->
+                                runCatching {
+                                    val trashed = drive.trash(oldCopy.id)
+                                    dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                                }
                             }
-                        }
-                    uploadedPosters[uuid] = freshPoster
-                    files.rememberSyncedPosterDriveId(row.uuid, uuid, freshPoster.id)
+                        uploadedPosters[uuid] = freshPoster
+                        files.rememberSyncedPosterDriveId(row.uuid, uuid, freshPoster.id)
+                    }
                 } finally {
                     uploadCompleted++
                     stepUploadProgress()
@@ -602,10 +675,18 @@ internal class DriveAttachments(
             }
             for (uuid in newPosterUploads) {
                 try {
-                    uploadSealedPosterFile(files, row.uuid, uuid, folderId)?.let { fresh ->
-                        uploadedPosters[uuid] = fresh
-                        mutatedDrive = true
-                        files.rememberSyncedPosterDriveId(row.uuid, uuid, fresh.id)
+                    withPosterKeyLock(row.uuid, uuid) {
+                        val already = recentUploadedPosters.remove(row.uuid to uuid)
+                        if (already != null) {
+                            uploadedPosters[uuid] = already
+                            files.rememberSyncedPosterDriveId(row.uuid, uuid, already.id)
+                            return@withPosterKeyLock
+                        }
+                        uploadSealedPosterFile(files, row.uuid, uuid, folderId)?.let { fresh ->
+                            uploadedPosters[uuid] = fresh
+                            mutatedDrive = true
+                            files.rememberSyncedPosterDriveId(row.uuid, uuid, fresh.id)
+                        }
                     }
                 } finally {
                     uploadCompleted++
@@ -634,16 +715,22 @@ internal class DriveAttachments(
         val twinsToCheck = if (uploadsOnly) newlySealedOnDrive else sealedOnDrive
         if (twinsToCheck.isEmpty()) return mutatedDrive
         val deletedIds = mutableListOf<String>()
+        val deletedNames = mutableSetOf<String>()
         for (plain in snapshot.plain) {
-            val stored = plain.appProperties[DRIVE_STORED_NAME] ?: continue
+            val stored = plain.appProperties[DRIVE_STORED_NAME] ?: plain.name
             if (stored.substringBefore('.').lowercase() !in twinsToCheck) continue
             if (sealedDao.aPlainNoteNames(stored)) continue
             drive.delete(plain.id)
             deletedIds += plain.id
+            deletedNames += stored
+            runCatching { sealedDao.deleteDocumentFileRows(stored) }
             mutatedDrive = true
         }
         if (deletedIds.isNotEmpty()) {
             dao.deleteRemoteFiles(deletedIds)
+            snapshot.plain.removeAll { it.id in deletedIds }
+            knownRemotePlainNames = knownRemotePlainNames?.let { it - deletedNames }
+            updatePlainRemoteAttachments { it - deletedNames }
         }
         return mutatedDrive
     }
@@ -1450,37 +1537,44 @@ internal class DriveAttachments(
         if (!files.exists(posterPath)) return
         val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: return
         posterTurns.withPermit {
-            try {
-                if (!files.exists(posterPath)) return@withPermit
-                val existing = runCatching { drive.findSealedPoster(folderId, fileUuid) }.getOrNull()
-                if (!replace && existing != null) {
-                    files.rememberSyncedPosterDriveId(containerUuid, fileUuid, existing.id)
+            withPosterKeyLock(containerUuid, fileUuid) {
+                try {
+                    if (!files.exists(posterPath)) return@withPosterKeyLock
+                    val existingCopies = runCatching { drive.listSealedPosterCopies(folderId, fileUuid) }.getOrDefault(emptyList())
+                    val newestExisting = existingCopies.maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+                    if (!replace && newestExisting != null) {
+                        recentUploadedPosters[containerUuid to fileUuid] = newestExisting
+                        files.rememberSyncedPosterDriveId(containerUuid, fileUuid, newestExisting.id)
+                        files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
+                        knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
+                            cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
+                        }
+                        return@withPosterKeyLock
+                    }
+                    val fresh = uploadSealedPosterFile(files, containerUuid, fileUuid, folderId) ?: return@withPosterKeyLock
+                    recentUploadedPosters[containerUuid to fileUuid] = fresh
+                    files.rememberSyncedPosterDriveId(containerUuid, fileUuid, fresh.id)
                     files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
                     knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
                         cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
                     }
-                    return@withPermit
-                }
-                val fresh = uploadSealedPosterFile(files, containerUuid, fileUuid, folderId) ?: return@withPermit
-                files.rememberSyncedPosterDriveId(containerUuid, fileUuid, fresh.id)
-                files.forgetDirtyPosters(containerUuid, listOf(fileUuid))
-                knownRemoteSealedPosters = knownRemoteSealedPosters?.let { cur ->
-                    cur + (containerUuid to (cur[containerUuid].orEmpty() + fileUuid))
-                }
-                if (replace && existing != null && existing.id != fresh.id) {
-                    runCatching {
-                        val trashed = drive.trash(existing.id)
-                        dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                    if (replace) {
+                        existingCopies.filter { it.id != fresh.id }.forEach { oldCopy ->
+                            runCatching {
+                                val trashed = drive.trash(oldCopy.id)
+                                dao.upsertRemoteFiles(listOf(trashed.toRemoteEntity(accountKey)))
+                            }
+                        }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failed: Exception) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "upload_sealed_poster_failed",
+                        details = failed::class.simpleName ?: "error",
+                    )
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failed: Exception) {
-                AppDiagnostics.recordError(
-                    tag = "drive",
-                    event = "upload_sealed_poster_failed",
-                    details = failed::class.simpleName ?: "error",
-                )
             }
         }
     }

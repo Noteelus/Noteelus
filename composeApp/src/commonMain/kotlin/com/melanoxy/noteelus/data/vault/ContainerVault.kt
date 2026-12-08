@@ -11,8 +11,11 @@ import com.melanoxy.noteelus.data.cipher.KeyFileChange
 import com.melanoxy.noteelus.data.cipher.KeyFileFacts
 import com.melanoxy.noteelus.data.cipher.KeyFileOpening
 import com.melanoxy.noteelus.data.cipher.SealedFileReader
+import com.melanoxy.noteelus.data.drive.DriveException
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sha256Hex
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
@@ -543,9 +546,10 @@ class ContainerVault(
         if (containers.isEmpty() || storedNames.isEmpty()) return emptySet()
         val sealed = containers.associate { it.uuid to files.sealedFileUuids(it.uuid) }
         val waiting = containers.filter { files.filesAreLeft(it.uuid) }.map { it.uuid }
+        val pendingMigration = containers.flatMapTo(mutableSetOf()) { files.pendingMigrationUuidsOf(it.uuid) }
         return storedNames.filterTo(mutableSetOf()) { name ->
             val uuid = uuidPartOf(name) ?: return@filterTo true
-            sealed.values.any { uuid in it } || waiting.any { uuid !in sealed.getValue(it) }
+            uuid in pendingMigration || sealed.values.any { uuid in it } || waiting.any { uuid !in sealed.getValue(it) }
         }
     }
 
@@ -553,8 +557,10 @@ class ContainerVault(
     // the file (the launch's clean-up of the files no note names, docs/design/note-files.md)
     internal suspend fun aContainerWaitsFor(storedName: String): Boolean {
         val files = files ?: return true
+        val uuid = uuidPartOf(storedName)
         return dao.encryptedContainers().any { container ->
-            files.filesAreLeft(container.uuid) && files.sealedFile(container.uuid, storedName)?.let(files::exists) != true
+            (uuid != null && uuid in files.pendingMigrationUuidsOf(container.uuid)) ||
+                (files.filesAreLeft(container.uuid) && files.sealedFile(container.uuid, storedName)?.let(files::exists) != true)
         }
     }
 
@@ -2111,10 +2117,13 @@ class ContainerVault(
         return answer
     }
 
-    // The api answers of its notes were kept beside them in clear: they go
+    // The api answers and device-local plaintext snapshots of its notes were kept in clear: they go
     private suspend fun deletePlainLeftovers(container: ContainerEntity) {
         val files = files ?: return
-        dao.notesOfContainer(container.id).forEach { note -> runCatching { files.delete(files.plainFile(apiAnswersFileName(note.id))) } }
+        dao.notesOfContainer(container.id).forEach { note ->
+            runCatching { files.delete(files.plainFile(apiAnswersFileName(note.id))) }
+            runCatching { files.delete(files.noteSnapshotsFile(note.uuid)) }
+        }
     }
 
     // ---- REMOVE THE ENCRYPTION ----
@@ -2361,10 +2370,16 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return
         // What a save names from here on is the next job's (waitsForTheFilesOf)
         mutex.withLock { namedSince -= container.uuid }
+        val onlineOnly = files.onlineOnlyUuidsOf(container.uuid)
         val names = attachmentNamesOfContainer(container, key)?.toList() ?: return
         val left = names.filter { name ->
             val sealedFile = files.sealedFile(container.uuid, name) ?: return@filter false
-            files.exists(files.plainFile(name)) && (!files.exists(sealedFile) || plainCopyMayGo(name))
+            val uuid = uuidPartOf(name)
+            val plainExists = files.exists(files.plainFile(name))
+            if (!plainExists && !files.exists(sealedFile) && uuid != null && uuid !in onlineOnly) {
+                files.markPendingMigration(container.uuid, listOf(uuid))
+            }
+            plainExists && (!files.exists(sealedFile) || plainCopyMayGo(name))
         }
         var count = left.size
         var sealedAny = false
@@ -2378,6 +2393,7 @@ class ContainerVault(
                 sealedAny = true
             }
             if (plainCopyMayGo(name)) files.delete(plain)
+            migratePlainPosterAndCleanTemp(container.uuid, name)
             count--
             // Stopped meanwhile: « Arrêter » has taken the count, which is not written again
             currentCoroutineContext().ensureActive()
@@ -2574,6 +2590,88 @@ class ContainerVault(
         val files = files ?: return null
         val (containerUuid, storedName) = files.sealedFileShownAt(shownPath) ?: return null
         return files.openFolder(containerUuid) / storedName
+    }
+
+    internal suspend fun sealPlainStreamToSealedFile(
+        containerUuid: String,
+        fileUuid: String,
+        expectedSize: Long?,
+        download: suspend (suspend (ByteReadChannel) -> Unit) -> Unit,
+    ): Boolean {
+        val files = files ?: return false
+        val cipher = cipher ?: return false
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing && containerUuid !in removing } } ?: return false
+        val target = files.sealedFileOf(containerUuid, fileUuid)
+        if (files.exists(target)) return true
+        val sink = files.openedSink(target)
+        var totalPlainBytes = 0L
+        return try {
+            download { channel ->
+                withContext(Dispatchers.Default) {
+                    cipher.sealFileSuspend(
+                        key = key,
+                        fileUuid = fileUuid,
+                        from = { buf, off, len ->
+                            val n = channel.readAvailable(buf, off, len)
+                            when {
+                                n > 0 -> {
+                                    totalPlainBytes += n
+                                    n
+                                }
+                                n < 0 -> {
+                                    channel.closedCause?.let { throw it }
+                                    -1
+                                }
+                                else -> 0
+                            }
+                        },
+                        to = sink,
+                    )
+                }
+            }
+            if (expectedSize != null && totalPlainBytes != expectedSize) {
+                AppDiagnostics.recordError(
+                    tag = "drive",
+                    event = "migrate_plain_to_sealed_size_mismatch",
+                    details = "expected=$expectedSize actual=$totalPlainBytes",
+                )
+                sink.discard()
+                false
+            } else {
+                sink.putInPlace()
+                true
+            }
+        } catch (cancelled: CancellationException) {
+            sink.discard()
+            throw cancelled
+        } catch (failed: Exception) {
+            sink.discard()
+            if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "migrate_plain_to_sealed_failed",
+                details = "expected=$expectedSize",
+                throwable = failed,
+            )
+            false
+        }
+    }
+
+    internal suspend fun migratePlainPosterAndCleanTemp(containerUuid: String, storedName: String) {
+        val files = files ?: return
+        val uuid = uuidPartOf(storedName) ?: return
+        val plainPoster = files.plainPosterFile(storedName)
+        if (files.exists(plainPoster)) {
+            if (!files.exists(files.sealedPosterOf(containerUuid, uuid))) {
+                val rawBytes = runCatching { files.readBytes(plainPoster) }.getOrNull()
+                if (rawBytes != null && rawBytes.isNotEmpty()) {
+                    val marker = com.melanoxy.noteelus.data.services.readPosterMillisMarker(rawBytes)
+                    saveSealedPoster(containerUuid, storedName, rawBytes, markDirty = false, posterMillis = marker)
+                }
+            }
+            if (plainCopyMayGo(storedName)) runCatching { files.delete(plainPoster) }
+        }
+        if (plainCopyMayGo(storedName)) runCatching { files.delete(files.tempMediaFile(storedName)) }
     }
 
     suspend fun saveSealedPoster(
@@ -2968,19 +3066,21 @@ class ContainerVault(
         val files = files ?: return
         val here = files.sealedFileUuids(container.uuid)
         val postersHere = files.sealedPosterUuids(container.uuid)
-        if (here.isEmpty() && postersHere.isEmpty()) return
+        val onlineOnly = files.onlineOnlyUuidsOf(container.uuid)
+        if (here.isEmpty() && postersHere.isEmpty() && onlineOnly.isEmpty()) return
         val named = fileUuidsNamedIn(container, key) ?: return
-        val gone = here - named
+        val gone = (here + onlineOnly + postersHere) - named
         if (gone.isNotEmpty()) {
             files.markGone(container.uuid, gone)
-            for (uuid in gone) runCatching { files.delete(files.sealedFileOf(container.uuid, uuid)) }
-        }
-        val gonePosters = postersHere - named
-        if (gonePosters.isNotEmpty()) {
-            for (uuid in gonePosters) runCatching { files.delete(files.sealedPosterOf(container.uuid, uuid)) }
-            files.forgetSyncedPosterDriveIds(container.uuid, gonePosters)
-            files.forgetDirtyPosters(container.uuid, gonePosters)
-            files.forgetPosterMillis(container.uuid, gonePosters)
+            for (uuid in gone) {
+                runCatching { files.delete(files.sealedFileOf(container.uuid, uuid)) }
+                runCatching { files.delete(files.sealedPosterOf(container.uuid, uuid)) }
+            }
+            files.forgetOnlineOnly(container.uuid, gone)
+            files.forgetPendingMigration(container.uuid, gone)
+            files.forgetSyncedPosterDriveIds(container.uuid, gone)
+            files.forgetDirtyPosters(container.uuid, gone)
+            files.forgetPosterMillis(container.uuid, gone)
         }
     }
 

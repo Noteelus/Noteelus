@@ -39,6 +39,9 @@ class ContainerCipher internal constructor(
     fun sealFile(key: ContainerKey, fileUuid: String, from: ByteSource, to: ByteSink) =
         sealFileStream(suite, key, fileBinding(key, fileUuid), from, to)
 
+    suspend fun sealFileSuspend(key: ContainerKey, fileUuid: String, from: SuspendByteSource, to: ByteSink) =
+        sealFileStreamSuspend(suite, key, fileBinding(key, fileUuid), from, to)
+
     // Chunks reach the sink before the file's end is checked. Whatever goes wrong, a refusal or an
     // exception, the sink is discarded here, before the caller sees the answer
     fun openFile(key: ContainerKey, fileUuid: String, from: ByteSource, to: OpenedFileSink): FileOpening {

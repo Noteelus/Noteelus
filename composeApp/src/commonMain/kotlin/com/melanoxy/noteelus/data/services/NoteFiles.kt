@@ -284,7 +284,10 @@ class NoteFiles(
     private suspend fun <T> inSessionOrder(block: suspend () -> T): T = session()?.holdForSealing(block) ?: block()
 
     private suspend fun sweep(): Set<String> {
-        val names = storage.storedFileSizes().keys.filter(::isAStoredName)
+        val onDisk = storage.storedFileSizes().keys.filter(::isAStoredName).toSet()
+        val evicted = storage.evictedLocalFiles().filter(::isAStoredName)
+        val documented = dao.allDocumentFilePaths().map(::storedNameOf).filter(::isAStoredName)
+        val names = (onDisk + evicted + documented).distinct()
         // A database that holds no note at all judges nothing: one just emptied (an older version's,
         // wiped at this launch) knows none of the notes Drive is about to bring back, whose files
         // are here and may not all be on Drive yet. When in doubt, a file stays
@@ -309,19 +312,24 @@ class NoteFiles(
         storage.markFilesGone(unnamed)
         val gone = mutableSetOf<String>()
         for (name in unnamed) {
-            val deleted = lock.withLock {
+            val handled = lock.withLock {
                 if (name in keptThisRun) false
-                else try {
-                    storage.deleteFile(pathOf(name))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    false
+                else if (name in onDisk) {
+                    try {
+                        storage.deleteFile(pathOf(name))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                } else {
+                    true
                 }
             }
-            if (deleted) {
+            if (handled) {
                 gone += name
                 runCatching { dao.deleteDocumentFileRows(name) }
+                runCatching { storage.unevictLocalFiles(listOf(name)) }
             }
         }
         return gone

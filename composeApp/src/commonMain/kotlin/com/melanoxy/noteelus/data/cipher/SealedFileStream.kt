@@ -18,6 +18,11 @@ fun interface ByteSource {
     fun read(buffer: ByteArray, offset: Int, length: Int): Int
 }
 
+// Suspending source for streaming directly from a network channel into a sealed file
+fun interface SuspendByteSource {
+    suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int
+}
+
 // Where it is written to: as java.io.OutputStream.write
 fun interface ByteSink {
     fun write(buffer: ByteArray, offset: Int, length: Int)
@@ -116,6 +121,48 @@ internal fun sealFileStream(suite: CipherSuite, containerKey: ContainerKey, bind
     }
 }
 
+internal suspend fun sealFileStreamSuspend(
+    suite: CipherSuite,
+    containerKey: ContainerKey,
+    binding: ByteArray,
+    from: SuspendByteSource,
+    to: ByteSink,
+) {
+    val salt = suite.random.nextBytes(FILE_SALT_BYTES)
+    val prefix = suite.random.nextBytes(PREFIX_BYTES)
+    check(salt.size == FILE_SALT_BYTES && prefix.size == PREFIX_BYTES) { "the random source gave a salt or a prefix of another size" }
+    val header = MAGIC + byteArrayOf(FILE_FORMAT.toByte()) + salt + prefix
+    val fileKey = containerKey.withBytes { derivedKey(suite, it, salt, binding) }
+    val associatedData = header + binding
+    val plain = ByteArray(CHUNK_BYTES + 1)
+    val sealed = ByteArray(SEALED_CHUNK_BYTES)
+    val nonce = ByteArray(NONCE_BYTES)
+    try {
+        to.write(header, 0, header.size)
+        var held = 0
+        var index = 0L
+        while (true) {
+            held = fillSuspend(from, plain, held, CHUNK_BYTES + 1)
+            val last = held <= CHUNK_BYTES
+            val length = if (last) held else CHUNK_BYTES
+            check(index < MAX_CHUNKS) { "the file is too large to seal" }
+            containerKey.checkWhole()
+            chunkNonce(prefix, index, last, nonce)
+            suite.aesGcm.seal(fileKey, nonce, associatedData, plain, 0, length, sealed, 0)
+            to.write(sealed, 0, length + TAG_BYTES)
+            if (last) return
+            plain[0] = plain[CHUNK_BYTES]
+            held = 1
+            index++
+        }
+    } finally {
+        fileKey.fill(0)
+        plain.fill(0)
+        sealed.fill(0)
+        nonce.fill(0)
+    }
+}
+
 // Does not discard: ContainerCipher.openFile, the only caller, does
 internal fun openFileStream(suite: CipherSuite, containerKey: ContainerKey, binding: ByteArray, from: ByteSource, to: ByteSink): FileOpening {
     val header = ByteArray(FILE_HEADER_BYTES)
@@ -178,6 +225,16 @@ private fun fill(from: ByteSource, buffer: ByteArray, held: Int, want: Int): Int
         val read = from.read(buffer, count, want - count)
         if (read < 0) break
         count += read
+    }
+    return count
+}
+
+private suspend fun fillSuspend(from: SuspendByteSource, buffer: ByteArray, held: Int, want: Int): Int {
+    var count = held
+    while (count < want) {
+        val read = from.read(buffer, count, want - count)
+        if (read < 0) break
+        if (read > 0) count += read
     }
     return count
 }

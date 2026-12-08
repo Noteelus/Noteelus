@@ -2,8 +2,13 @@ package com.melanoxy.noteelus.data.vault
 
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
+import com.melanoxy.noteelus.data.local.domain.model.PastedRow
 import com.melanoxy.noteelus.data.services.FolderFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.NoteSnapshotReason
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.storageFileName
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import kotlinx.coroutines.flow.first
@@ -13,6 +18,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -230,5 +236,41 @@ class NoteFilesBorderTest {
         app.database.driveDao().deleteConflict(checkNotNull(app.row(a)).uuid)
         assertEquals(setOf(x), aNewRun().cleanUpAtLaunch())
         assertEquals(emptySet(), plainFiles())
+    }
+
+    @Test
+    fun movingClearNoteToEncryptedContainerMigratesPosterAndDeletesLocalLeftovers() = runBlocking {
+        val plain = app.container("Travail")
+        val a = app.note(NotePlace.Container(plain), "Video", "texte")
+        val (container, _) = openContainer("Coffre")
+        val containerUuid = uuidOf(container)
+        val noteUuid = checkNotNull(app.row(a)).uuid
+
+        val videoName = add(a, "clip.mp4", marked("VIDEO-BYTES", size = 10_000))
+        val videoUuid = checkNotNull(uuidPartOf(videoName))
+        val posterBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4)
+        storage.savePosterFile(videoName, posterBytes, posterMillis = 1234L)
+        storage.saveTempFile(videoName, byteArrayOf(9, 8, 7))
+        val history = NoteVersionHistoryStore(storage)
+        history.recordSnapshot(noteUuid, "Video", "ancien", 100L, 200L, NoteSnapshotReason.DRIVE_PULL)
+        app.session.openNote(app.note(NotePlace.Container(plain), "Autre", "rien"))
+
+        assertTrue(File(storage.posterPathOf(videoName)).exists())
+        assertTrue(storage.tempFileExists(videoName))
+        assertTrue(app.files.exists(app.files.noteSnapshotsFile(noteUuid)))
+
+        val outcome = ContainerBorder(app.vault).paste(
+            RowsPaste(listOf(PastedRow.Note(a)), isCut = true, notePlace = NotePlace.Container(container), folderLevel = null),
+            copySuffix = "(copie)",
+            now = kotlin.time.Instant.fromEpochMilliseconds(300L),
+        )
+        assertEquals(PasteOutcome.Pasted, outcome)
+
+        assertFalse(File(app.folder, videoName).exists())
+        assertTrue(app.files.exists(app.files.sealedFileOf(containerUuid, videoUuid)))
+        assertTrue(app.files.exists(app.files.sealedPosterOf(containerUuid, videoUuid)))
+        assertFalse(File(storage.posterPathOf(videoName)).exists())
+        assertFalse(storage.tempFileExists(videoName))
+        assertFalse(app.files.exists(app.files.noteSnapshotsFile(noteUuid)))
     }
 }
