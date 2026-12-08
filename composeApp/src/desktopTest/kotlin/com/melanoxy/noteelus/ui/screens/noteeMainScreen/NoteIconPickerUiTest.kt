@@ -216,6 +216,76 @@ class NoteIconPickerUiTest {
     }
 
     @Test
+    fun noteIconPickerFiltersByLocalizedLabelAndCategory() = runBlocking<Unit> {
+        val app = EditorTestApp()
+        try {
+            val folderId = app.folderDao.upsert(FolderEntity(name = "Travail"))
+            val noteId = app.noteDao.insertLast(NoteEntity(folderId = folderId, title = "Architecture", content = ""))
+            app.waitUntil("note appears in spaces tree") {
+                app.sharedComponentViewModel.actionBarUiState.spacesTreeStateFlow.value.spaces
+                    .flatMap { it.tree.allNotes() }.any { it.id == noteId }
+            }
+
+            app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteIconPicker(listOf(noteId))) }
+            app.waitUntil("icon picker opens") { app.sharedComponentViewModel.noteIconPickerStateFlow.value != null }
+
+            val applyLabel = getString(Res.string.note_icon_picker_apply)
+            val scene = TestScene(800, 720) {
+                val pickerState by app.sharedComponentViewModel.noteIconPickerStateFlow.collectAsStateWithLifecycle()
+                CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 720.dp)) {
+                    NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                        Box(Modifier.fillMaxSize()) {
+                            pickerState?.let { state ->
+                                NoteIconPickerDialog(
+                                    state = state,
+                                    onApply = { icon -> app.sharedComponentViewModel.applyNoteIcon(state.noteIds, icon) },
+                                    onDismiss = { app.sharedComponentViewModel.dismissNoteIconPicker() },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                scene.renderFrame()
+                assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_option_star" })
+
+                scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_picker_search" }
+                scene.typeText("anchor")
+                scene.renderFrame()
+
+                assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_option_anchor" })
+                assertNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_option_star" })
+
+                // Clear restores all sections
+                scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_picker_clear_search" }
+                scene.renderFrame()
+                assertNotNull(scene.boundsOf { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_option_star" })
+
+                // Filter again and apply
+                scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_picker_search" }
+                scene.typeText("anchor")
+                scene.renderFrame()
+                scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_option_anchor" }
+                scene.renderFrame()
+                scene.clickOn { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == applyLabel } == true
+                }
+                scene.renderFrame()
+
+                app.waitUntil("anchor icon saved") {
+                    val saved = app.noteDao.getNoteById(noteId).first()
+                    saved?.icon == NoteIcon.Anchor.wireValue && saved.iconColor == null
+                }
+            } finally {
+                scene.close()
+            }
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
     fun renderLightAndDarkPreview() = runBlocking<Unit> {
         if (System.getenv("NOTEELUS_RENDER_PREVIEW") != "1") return@runBlocking
         val outFile = File("/Users/maguillaud/.gemini/antigravity/brain/afc488b9-4705-48fd-8513-7c27c4151c31/note_icon_preview_light_dark.png")
@@ -224,16 +294,16 @@ class NoteIconPickerUiTest {
         val folder = FolderEntity(id = 1L, name = "Projets")
         val sampleNotes = listOf(
             NoteEntity(id = 1L, folderId = 1L, title = "Lancement v2", content = "", icon = NoteIcon.Rocket.wireValue),
-            NoteEntity(id = 2L, folderId = 1L, title = "Idées produit", content = "", icon = NoteIcon.Bulb.wireValue),
+            NoteEntity(id = 2L, folderId = 1L, title = "Idées produit", content = "", icon = NoteIcon.Sparkles.wireValue),
             NoteEntity(id = 3L, folderId = 1L, title = "Checklist sprint", content = "", icon = NoteIcon.Checklist.wireValue),
-            NoteEntity(id = 4L, folderId = 1L, title = "Terminal & CLI", content = "", icon = NoteIcon.Terminal.wireValue),
+            NoteEntity(id = 4L, folderId = 1L, title = "Assistant IA", content = "", icon = NoteIcon.Robot.wireValue),
             NoteEntity(id = 5L, folderId = 1L, title = "Voyage Japon", content = "", icon = NoteIcon.Plane.wireValue),
             NoteEntity(id = 6L, folderId = 1L, title = "Note classique", content = ""),
         )
         val elements = sampleNotes.map { NoteElement(it.id, it.title, folder, it) }
 
-        val scene = TestScene(width = 1800, height = 1480, density = 2f) {
-            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(900.dp, 740.dp)) {
+        val scene = TestScene(width = 1960, height = 2880, density = 2f) {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(980.dp, 1440.dp)) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
                         PreviewColumn(
@@ -305,6 +375,7 @@ private fun PreviewColumn(
                 selectedIcon = NoteIcon.Rocket,
                 isTouch = false,
                 onSelectIcon = {},
+                gridMaxHeight = null,
             )
         }
         Box(
