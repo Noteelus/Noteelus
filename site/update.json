@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.138",
+  "version": "1.0.139",
   "publishedAt": "2026-12-08",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.138",
-  "summary": "- Removed dead pre-Spaces UI explorer tree subscriptions (`explorerTreeStateFlow`), eliminating duplicate tree recomputation in the UI. - Removed dead legacy `ContainerVault.systemOnly` encrypted-container biometric code, legacy single-line pipe ` ```map ` parser/highlighter paths, and the unused edge-to-edge PDF export overload.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.139",
+  "summary": "- Fixed disconnecting the primary Google Drive account from Settings: `NoteeDialogBox` now computes safe-area height directly from `WindowInsets.safeDrawing` rather than an empty `fillMaxSize()` box, preventing dialogs composed inside scrolling containers from collapsing to zero height. - Guarded Google Drive primary sign-out and secondary account disconnect coroutines in Settings with `NonCancellable` so closing Settings immediately after confirming cannot abort sign-out mid-revocation.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.138-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-mac-apple-silicon.pkg",
-      "size": 126553347,
-      "sha256": "f18b6eee00ef261c06a3a1f519fa9fce5762565a3e8d80db6f77b1ba8c1747e1"
+      "name": "Noteelus-1.0.139-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.139/Noteelus-1.0.139-mac-apple-silicon.pkg",
+      "size": 126567215,
+      "sha256": "93fcc3ee8eb4d539e65fcc0181e34d16ada4e30bbca6462af80bbdf993e9f679"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.138-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-mac-intel.pkg",
-      "size": 138359365,
-      "sha256": "fa61c83c08b9b55f96bced408e03d159569296395111a253f51d5990a5712e00"
+      "name": "Noteelus-1.0.139-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.139/Noteelus-1.0.139-mac-intel.pkg",
+      "size": 138369916,
+      "sha256": "01b4f3ad7cd58718f751f79ae1dd307b3ccba039c3cb484f3140188bd5cbea92"
     },
     "windows": {
-      "name": "Noteelus-1.0.138-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-windows.exe",
-      "size": 93941673,
-      "sha256": "9621e2a6598ef4cfb9fb3c339a4dd645017f84a448f5eb7669be768b4f6b5832"
+      "name": "Noteelus-1.0.139-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.139/Noteelus-1.0.139-windows.exe",
+      "size": 93944533,
+      "sha256": "8327b6259511e5bce73be62247bfd38475ec6dd6723b3183de3e9fd652c32889"
     },
     "android": {
-      "name": "Noteelus-1.0.138-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-android.apk",
+      "name": "Noteelus-1.0.139-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.139/Noteelus-1.0.139-android.apk",
       "size": 15303364,
-      "sha256": "9f527c946a3dc8e04babec1b58869873945c9d72a590809e7c390580d892bd46"
+      "sha256": "69a4c5509d0dc7ff55a6bdd743a2bef41017cef0b9fa953144b08b0d9ca2514a"
     }
   }
 }
