@@ -223,7 +223,6 @@ import noteelus.composeapp.generated.resources.explorer_favourites_only
 import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerDialog
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
-import com.melanoxy.noteelus.ui.icons.noteIconTint
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
@@ -570,7 +569,7 @@ fun NoteeMainScreen(
         noteIconPickerState?.let { pickerState ->
             NoteIconPickerDialog(
                 state = pickerState,
-                onApply = { icon, color -> sharedComponentViewModel.applyNoteIcon(pickerState.noteIds, icon, color) },
+                onApply = { icon -> sharedComponentViewModel.applyNoteIcon(pickerState.noteIds, icon) },
                 onDismiss = { sharedComponentViewModel.dismissNoteIconPicker() },
             )
         }
@@ -1230,7 +1229,7 @@ private fun UnifiedCrossSpaceMatchesList(
                         imageVector = noteIconVector(note.icon),
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = noteIconTint(note.iconColor, Notee.colors.textMuted),
+                        tint = Notee.colors.textMuted,
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(

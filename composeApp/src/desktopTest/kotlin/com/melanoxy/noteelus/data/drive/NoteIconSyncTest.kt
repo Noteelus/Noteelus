@@ -5,7 +5,6 @@ import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.database.MIGRATION_16_17
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
 import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
 import com.melanoxy.noteelus.data.vault.Encryption
@@ -28,7 +27,7 @@ class NoteIconSyncTest {
 
     @Test
     fun allCuratedIconsAndConvertersBuildCleanly() {
-        assertEquals(24, NoteIcon.entries.size)
+        assertEquals(47, NoteIcon.entries.size)
         assertNotNull(ActionbarIconPack.Icons)
         assertNotNull(noteIconVector(null as NoteIcon?))
         NoteIcon.entries.forEach { icon ->
@@ -88,11 +87,11 @@ class NoteIconSyncTest {
                 assertTrue(st.isNull(1))
                 assertTrue(st.isNull(2))
             }
-            connection.execSQL("UPDATE `note` SET `icon` = 'star', `iconColor` = 'Gold' WHERE `id` = 1")
+            connection.execSQL("UPDATE `note` SET `icon` = 'star', `iconColor` = NULL WHERE `id` = 1")
             connection.prepare("SELECT icon, iconColor FROM `note` WHERE id = 1").use { st ->
                 assertTrue(st.step())
                 assertEquals("star", st.getText(0))
-                assertEquals("Gold", st.getText(1))
+                assertTrue(st.isNull(1))
             }
         } finally {
             connection.close()
@@ -100,7 +99,7 @@ class NoteIconSyncTest {
     }
 
     @Test
-    fun noteIconAndColorSyncAcrossDevicesAndMergeWithoutTextConflict() = runBlocking<Unit> {
+    fun noteIconSyncsAcrossDevicesAndMergesWithoutTextConflict() = runBlocking<Unit> {
         val drive = FakeDrive()
         val a = SyncDevice(drive)
         val b = SyncDevice(drive)
@@ -108,7 +107,7 @@ class NoteIconSyncTest {
             val folderA = a.folder("Projets")
             val noteIdA = a.note(folderA, "Feuille de route", "Ligne 1")
             val beforeChanges = a.dao.changes().first()
-            a.repository.setNoteIcon(noteIdA, NoteIcon.Rocket.wireValue, AccentColor.Coral.name)
+            a.repository.setNoteIcon(noteIdA, NoteIcon.Rocket.wireValue, null)
             val afterIconChanges = a.dao.changes().first()
             assertNotEquals(beforeChanges, afterIconChanges, "DriveDao.changes() must detect icon updates")
 
@@ -117,10 +116,10 @@ class NoteIconSyncTest {
 
             val noteB = b.note("Feuille de route")
             assertEquals(NoteIcon.Rocket.wireValue, noteB.icon)
-            assertEquals(AccentColor.Coral.name, noteB.iconColor)
+            assertNull(noteB.iconColor)
 
-            // Concurrent edit: A changes icon & color while B edits content -> merges cleanly without conflict
-            a.repository.setNoteIcon(noteIdA, NoteIcon.Bulb.wireValue, AccentColor.Gold.name)
+            // Concurrent edit: A changes icon while B edits content -> merges cleanly without conflict
+            a.repository.setNoteIcon(noteIdA, NoteIcon.Compass.wireValue, null)
             b.edit(noteB.id, "Ligne 1\nLigne 2")
             a.synced()
             b.synced()
@@ -129,19 +128,15 @@ class NoteIconSyncTest {
             assertEquals(emptyList(), a.conflicts())
             assertEquals(emptyList(), b.conflicts())
             assertEquals("Ligne 1\nLigne 2", a.note("Feuille de route").content)
-            assertEquals(NoteIcon.Bulb.wireValue, a.note("Feuille de route").icon)
-            assertEquals(AccentColor.Gold.name, a.note("Feuille de route").iconColor)
-            assertEquals(NoteIcon.Bulb.wireValue, b.note("Feuille de route").icon)
-            assertEquals(AccentColor.Gold.name, b.note("Feuille de route").iconColor)
+            assertEquals(NoteIcon.Compass.wireValue, a.note("Feuille de route").icon)
+            assertEquals(NoteIcon.Compass.wireValue, b.note("Feuille de route").icon)
 
             // Reset back to default syncs to null on both devices
             a.repository.setNoteIcon(noteIdA, null, null)
             a.synced()
             b.synced()
             assertNull(a.note("Feuille de route").icon)
-            assertNull(a.note("Feuille de route").iconColor)
             assertNull(b.note("Feuille de route").icon)
-            assertNull(b.note("Feuille de route").iconColor)
         } finally {
             a.close()
             b.close()
@@ -156,46 +151,42 @@ class NoteIconSyncTest {
             val box = a.container("Coffre")
             val folder = a.folder("Dossier", box)
             val noteId = a.note(folder, "Budget", "100 €")
-            a.repository.setNoteIcon(noteId, NoteIcon.Wallet.wireValue, AccentColor.Green.name)
+            a.repository.setNoteIcon(noteId, NoteIcon.Wallet.wireValue, null)
 
             val dupId = assertNotNull(a.repository.duplicateNote(noteId, "(copie)"))
             val dup = assertNotNull(a.repository.getNoteById(dupId).first())
             assertEquals(NoteIcon.Wallet.wireValue, dup.icon)
-            assertEquals(AccentColor.Green.name, dup.iconColor)
+            assertNull(dup.iconColor)
 
             val vault = checkNotNull(a.vault)
             assertIs<Encryption.Encrypted>(vault.encrypt(box, "secret".toCharArray()))
 
-            // In SQLite, sealed notes have NULL icon/iconColor columns; NoteHead holds them encrypted.
+            // In SQLite, sealed notes have NULL icon/iconColor columns; NoteHead holds icon encrypted.
             val rawRow = assertNotNull(a.database.sealedDao().note(noteId))
             assertNull(rawRow.icon)
             assertNull(rawRow.iconColor)
             assertEquals(emptyList(), rowsBreakingTheRuleIn(a.database))
 
-            // While unlocked, repository & tree surface the sealed icon/color
+            // While unlocked, repository & tree surface the sealed icon
             val openedRow = assertNotNull(a.repository.getNoteById(noteId).first())
             assertEquals(NoteIcon.Wallet.wireValue, openedRow.icon)
-            assertEquals(AccentColor.Green.name, openedRow.iconColor)
 
             // Updating icon while encrypted re-seals NoteHead and persists across lock/unlock
-            a.repository.setNoteIcon(noteId, NoteIcon.Flag.wireValue, AccentColor.Violet.name)
+            a.repository.setNoteIcon(noteId, NoteIcon.Terminal.wireValue, null)
             vault.lock(box)
             assertEquals(VaultAnswer.Done, vault.unlock(box, "secret".toCharArray()))
             val treeNote = a.repository.getNotesTreeFlow().first()
                 .containers.single { it.container.id == box }
                 .folders.single { it.folder.id == folder }
                 .notes.single { it.id == noteId }
-            assertEquals(NoteIcon.Flag.wireValue, treeNote.icon)
-            assertEquals(AccentColor.Violet.name, treeNote.iconColor)
+            assertEquals(NoteIcon.Terminal.wireValue, treeNote.icon)
 
-            // Removing encryption restores icon & iconColor back into SQLite columns
+            // Removing encryption restores icon back into SQLite column
             assertEquals(VaultAnswer.Done, vault.removeEncryption(box, "secret".toCharArray()))
             val plainNote = assertNotNull(a.database.noteDao().getNoteById(noteId).first())
-            assertEquals(NoteIcon.Flag.wireValue, plainNote.icon)
-            assertEquals(AccentColor.Violet.name, plainNote.iconColor)
+            assertEquals(NoteIcon.Terminal.wireValue, plainNote.icon)
             val plainDup = assertNotNull(a.database.noteDao().getNoteById(dupId).first())
             assertEquals(NoteIcon.Wallet.wireValue, plainDup.icon)
-            assertEquals(AccentColor.Green.name, plainDup.iconColor)
         } finally {
             a.close()
         }

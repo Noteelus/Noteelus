@@ -27,12 +27,35 @@ enum class NoteIcon(val wireValue: String) {
     School("school"),
     Leaf("leaf"),
     Rocket("rocket"),
+    Clock("clock"),
+    Bell("bell"),
+    Mail("mail"),
+    Message("message"),
+    Phone("phone"),
+    Plane("plane"),
+    Car("car"),
+    Coffee("coffee"),
+    Gift("gift"),
+    Trophy("trophy"),
+    Fitness("fitness"),
+    Health("health"),
+    Brush("design"),
+    Sun("sun"),
+    Moon("moon"),
+    Bolt("bolt"),
+    ChartBar("chart"),
+    Database("database"),
+    Terminal("terminal"),
+    Bug("bug"),
+    Compass("compass"),
+    Gaming("gaming"),
+    Archive("archive"),
 }
 
 // A wire value read from SQLite, Drive, or a sealed head. Unknown values fall back to default (null).
 fun noteIconOf(raw: String?): NoteIcon? =
     if (raw.isNullOrEmpty()) null else NoteIcon.entries.firstOrNull { it.wireValue == raw }
 
-// An accent colour name read from SQLite, Drive, or a sealed head. Unknown values fall back to default (null).
+// Legacy accent colour helper kept for reading older synced/database values safely.
 fun noteIconColorOf(raw: String?): AccentColor? =
     if (raw.isNullOrEmpty()) null else AccentColor.entries.firstOrNull { it.name == raw }

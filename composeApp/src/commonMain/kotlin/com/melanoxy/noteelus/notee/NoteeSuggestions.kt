@@ -65,7 +65,6 @@ data class NoteeLinkedNote(
     val uuid: String,
     val where: String,
     val icon: String? = null,
-    val iconColor: String? = null,
 )
 
 // One choice: what the list shows, what it writes in place of what was typed, and where the caret

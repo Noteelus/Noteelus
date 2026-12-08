@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.noteIconTint
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -64,7 +63,6 @@ data class NoteLinkChoice(
     val title: String,
     val folder: String,
     val icon: String? = null,
-    val iconColor: String? = null,
 )
 
 // Every live note but the one the link goes into, in the explorer's order, each with where it is:
@@ -72,7 +70,7 @@ data class NoteLinkChoice(
 // locked encrypted container, whose rows the tree should not hold anyway
 fun noteLinkChoicesOf(tree: NotesTree, openNoteId: Long?): List<NoteLinkChoice> {
     fun choices(notes: List<NoteEntity>, where: String) = notes.filter { it.id != openNoteId }
-        .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = where, icon = it.icon, iconColor = it.iconColor) }
+        .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = where, icon = it.icon) }
     return tree.containers.filter { !it.isLocked }.flatMap { branch ->
         branch.folders.flatMap { choices(it.notes, "${branch.container.name} / ${it.folder.name}") } +
             choices(branch.notes, branch.container.name)
@@ -220,7 +218,7 @@ private fun NoteLinkRow(choice: NoteLinkChoice, isChosen: Boolean, onPick: () ->
             modifier = Modifier.size(SmallIconSize * 0.8f),
             imageVector = noteIconVector(choice.icon),
             contentDescription = null,
-            tint = noteIconTint(choice.iconColor, content),
+            tint = content,
         )
         Text(
             modifier = Modifier.padding(start = MediumPadding),

@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.openNoteSiblingsFlow
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -74,7 +73,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -107,7 +105,6 @@ data class PaneNoteHeaderItem(
     val id: Long,
     val title: String,
     val icon: String? = null,
-    val iconColor: String? = null,
 )
 
 /**
@@ -138,7 +135,7 @@ class PaneNoteHeaderController(
         noteRepository.openNoteSiblingsFlow(
             userPreferencesRepository?.userPreferencesFlow?.map { it.sortMode } ?: flowOf(SortMode.Manual),
         )
-            .map { notes -> notes.map { PaneNoteHeaderItem(it.id, it.title, it.icon, it.iconColor) } }
+            .map { notes -> notes.map { PaneNoteHeaderItem(it.id, it.title, it.icon) } }
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.WhileSubscribed(), emptyList())
 
@@ -369,15 +366,12 @@ fun RowScope.PaneNoteHeader(
                             notes.map { note ->
                                 val isCurrent = note.id == currentNoteId
                                 val displayTitle = note.title.ifBlank { untitledLabel }
-                                val hasCustomLook = note.icon != null || note.iconColor != null
+                                val hasCustomIcon = note.icon != null
                                 NoteeMenuEntry.Action(
                                     label = displayTitle,
-                                    icon = if (hasCustomLook) noteIconVector(note.icon) else null,
-                                    iconTint = if (hasCustomLook) {
-                                        noteIconColorOf(note.iconColor)?.let(::accentColorOf)
-                                            ?: if (isCurrent) accentColor else null
-                                    } else null,
-                                    dotColor = if (!hasCustomLook && isCurrent) accentColor else null,
+                                    icon = if (hasCustomIcon) noteIconVector(note.icon) else null,
+                                    iconTint = if (hasCustomIcon && isCurrent) accentColor else null,
+                                    dotColor = if (!hasCustomIcon && isCurrent) accentColor else null,
                                     trailingAction = if (controller.canDeleteNote(note.id)) {
                                         NoteeMenuEntry.Action.TrailingAction(
                                             icon = ActionbarIconPack.Trash,

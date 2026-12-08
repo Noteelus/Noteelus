@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,9 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
-import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
 import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
@@ -51,21 +48,14 @@ import com.melanoxy.noteelus.ui.icons.noteIconLabelResource
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.accentColorOf
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.note_icon_picker_apply
-import noteelus.composeapp.generated.resources.note_icon_picker_color_default
 import noteelus.composeapp.generated.resources.note_icon_picker_notes_count
 import noteelus.composeapp.generated.resources.note_icon_picker_reset
 import noteelus.composeapp.generated.resources.note_icon_picker_title
 import noteelus.composeapp.generated.resources.note_icon_picker_title_multiple
-import noteelus.composeapp.generated.resources.settings_accent_blue
-import noteelus.composeapp.generated.resources.settings_accent_coral
-import noteelus.composeapp.generated.resources.settings_accent_gold
-import noteelus.composeapp.generated.resources.settings_accent_green
-import noteelus.composeapp.generated.resources.settings_accent_violet
 import org.jetbrains.compose.resources.stringResource
 
 data class NoteIconPickerUiState(
@@ -73,25 +63,22 @@ data class NoteIconPickerUiState(
     val previewTitle: String?,
     val noteCount: Int,
     val initialIcon: String?,
-    val initialColor: String?,
 )
 
 @Composable
 fun NoteIconPickerDialog(
     state: NoteIconPickerUiState,
-    onApply: (icon: String?, color: String?) -> Unit,
+    onApply: (icon: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var selectedIcon by remember(state) { mutableStateOf(noteIconOf(state.initialIcon)) }
-    var selectedColor by remember(state) { mutableStateOf(noteIconColorOf(state.initialColor)) }
 
     val colors = Notee.colors
-    val previewTint = selectedColor?.let(::accentColorOf) ?: colors.textMuted
     val isTouch = getPlatform().platformCategory == PlatformCategory.MOBILE
 
     NoteeDialogBox(
         topCenterImageVector = noteIconVector(selectedIcon),
-        headerIconTint = previewTint,
+        headerIconTint = if (selectedIcon != null) colors.accent else colors.textMuted,
         dialogTitleResourceId = if (state.noteCount > 1) {
             Res.string.note_icon_picker_title_multiple
         } else {
@@ -103,27 +90,24 @@ fun NoteIconPickerDialog(
         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.note_icon_picker_apply,
-        onConfirmation = { onApply(selectedIcon?.wireValue, selectedColor?.name) },
-        additionalButtonTextResourceId = if (selectedIcon != null || selectedColor != null) {
+        onConfirmation = { onApply(selectedIcon?.wireValue) },
+        additionalButtonTextResourceId = if (selectedIcon != null) {
             Res.string.note_icon_picker_reset
         } else {
             null
         },
         onAdditionalButtonClicked = {
             selectedIcon = null
-            selectedColor = null
         },
         sideBySideAdditionalButton = true,
-        maxWidth = 360.dp,
+        maxWidth = 420.dp,
         additionalContent = {
             NoteIconPickerContent(
                 previewTitle = state.previewTitle,
                 noteCount = state.noteCount,
                 selectedIcon = selectedIcon,
-                selectedColor = selectedColor,
                 isTouch = isTouch,
                 onSelectIcon = { selectedIcon = it },
-                onSelectColor = { selectedColor = it },
             )
         },
     )
@@ -134,13 +118,10 @@ internal fun NoteIconPickerContent(
     previewTitle: String?,
     noteCount: Int,
     selectedIcon: NoteIcon?,
-    selectedColor: AccentColor?,
     isTouch: Boolean,
     onSelectIcon: (NoteIcon?) -> Unit,
-    onSelectColor: (AccentColor?) -> Unit,
 ) {
     val colors = Notee.colors
-    val previewTint = selectedColor?.let(::accentColorOf) ?: colors.textMuted
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -165,7 +146,7 @@ internal fun NoteIconPickerContent(
             Icon(
                 imageVector = noteIconVector(selectedIcon),
                 contentDescription = null,
-                tint = previewTint,
+                tint = colors.textMuted,
                 modifier = Modifier.size(14.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -181,64 +162,17 @@ internal fun NoteIconPickerContent(
             )
         }
 
-        // Color tint swatches: Default + 5 app accent colors
-        val colorChoices: List<Pair<AccentColor?, String>> = listOf(
-            null to stringResource(Res.string.note_icon_picker_color_default),
-            AccentColor.Coral to stringResource(Res.string.settings_accent_coral),
-            AccentColor.Blue to stringResource(Res.string.settings_accent_blue),
-            AccentColor.Green to stringResource(Res.string.settings_accent_green),
-            AccentColor.Violet to stringResource(Res.string.settings_accent_violet),
-            AccentColor.Gold to stringResource(Res.string.settings_accent_gold),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(if (isTouch) 10.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            colorChoices.forEach { (accent, label) ->
-                val isLit = accent == selectedColor
-                val swatchColor = accent?.let(::accentColorOf) ?: colors.textMuted
-                val ringColor = when {
-                    isLit && accent != null -> swatchColor
-                    isLit -> colors.text
-                    else -> Color.Transparent
-                }
-                val interaction = remember { MutableInteractionSource() }
-                val hovered by interaction.collectIsHoveredAsState()
-                val displayRing = if (isLit) ringColor else if (hovered) swatchColor.copy(alpha = 0.45f) else Color.Transparent
-                Box(
-                    modifier = Modifier
-                        .size(if (isTouch) 30.dp else 24.dp)
-                        .border(1.5.dp, displayRing, CircleShape)
-                        .padding(3.5.dp)
-                        .clip(CircleShape)
-                        .background(if (accent != null) swatchColor else colors.insetBg)
-                        .then(
-                            if (accent == null) Modifier.border(1.dp, colors.textMuted.copy(alpha = 0.65f), CircleShape)
-                            else Modifier
-                        )
-                        .hoverable(interaction)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .semantics {
-                            selected = isLit
-                            contentDescription = label
-                            testTag = "note_icon_color_${accent?.name ?: "default"}"
-                        }
-                        .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                            onSelectColor(accent)
-                        },
-                )
-            }
-        }
-
-        // 5x5 Icon grid: Default page icon + 24 curated Tabler outline icons
+        // Icon grid: Default page icon + 47 curated Tabler outline icons = 48 tiles
+        // 8x6 on desktop, 6x8 on touch/mobile
         val allIcons: List<NoteIcon?> = listOf(null) + NoteIcon.entries
-        val tileSize = if (isTouch) 48.dp else 44.dp
-        val iconSize = if (isTouch) 21.dp else 19.dp
+        val columns = if (isTouch) 6 else 8
+        val tileSize = if (isTouch) 44.dp else 40.dp
+        val iconSize = if (isTouch) 20.dp else 18.dp
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            allIcons.chunked(5).forEach { rowIcons ->
+            allIcons.chunked(columns).forEach { rowIcons ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -249,14 +183,14 @@ internal fun NoteIconPickerContent(
                         val label = stringResource(labelResource)
                         val interaction = remember { MutableInteractionSource() }
                         val hovered by interaction.collectIsHoveredAsState()
-                        val tileTint = selectedColor?.let(::accentColorOf) ?: if (isLit) colors.accent else colors.textMuted
+                        val tileTint = if (isLit) colors.accent else colors.textMuted
                         val tileBg = when {
-                            isLit -> (selectedColor?.let(::accentColorOf) ?: colors.accent).copy(alpha = if (colors.isDark) 0.20f else 0.12f)
+                            isLit -> colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
                             hovered -> colors.menuLit
                             else -> colors.insetBg
                         }
                         val tileBorder = when {
-                            isLit -> (selectedColor?.let(::accentColorOf) ?: colors.accent).copy(alpha = 0.75f)
+                            isLit -> colors.accent.copy(alpha = 0.75f)
                             hovered -> colors.border
                             else -> Color.Transparent
                         }
