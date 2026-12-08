@@ -13,8 +13,11 @@ jdk.security.auth
 jdk.unsupported
 # The second group is what no tool can see, because it is only loaded by name when used:
 # logging, the elliptic-curve keys of HTTPS, the names of months and days in French, the less
-# common text encodings of an imported file, and the small web server of the Google sign-in.
+# common text encodings of an imported file, the small web server of the Google sign-in, and
+# com.sun.java.accessibility.AccessBridge (plus its Windows DLLs) when Java Access Bridge is
+# enabled on the user's PC.
 java.logging
+jdk.accessibility
 jdk.crypto.ec
 jdk.localedata
 jdk.charsets

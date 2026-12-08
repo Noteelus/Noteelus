@@ -5,6 +5,7 @@ actual fun chainUncaughtExceptionHandler(crashNet: CrashNet) {
     val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
         crashNet.record(throwable)
+        StartupCrashGuard.onUncaughtException(throwable, redactMessages = crashNet.shouldRedactMessages())
         if (previousHandler != null) {
             previousHandler.uncaughtException(thread, throwable)
         } else {

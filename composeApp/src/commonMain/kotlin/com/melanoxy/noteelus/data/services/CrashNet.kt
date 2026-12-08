@@ -56,13 +56,15 @@ class CrashNet(
         throw throwable
     }
 
+    internal fun shouldRedactMessages(): Boolean = runCatching { keepsNoMessage() }.getOrDefault(true)
+
     // On a dying thread: nothing in here may throw, and the save does not wait for long
     fun record(throwable: Throwable) {
         if (throwable === lastCrash) return
         lastCrash = throwable
 
         val entry = runCatching {
-            val trace = if (runCatching { keepsNoMessage() }.getOrDefault(true)) {
+            val trace = if (shouldRedactMessages()) {
                 withoutMessages(throwable.stackTraceToString())
             } else {
                 throwable.stackTraceToString()
