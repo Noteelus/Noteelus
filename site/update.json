@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.141",
+  "version": "1.0.142",
   "publishedAt": "2026-12-08",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.141",
-  "summary": "- Added custom note icons and optional accent colour tints: pick from 24 curated Tabler outline icons (plus the default page icon) and 5 accent colours via **Icon\u2026** in the Explorer note menu, multi-note selection menu, or note tab menu. - Synced note icons and tints across devices via Google Drive without creating text conflicts, sealed them inside encrypted containers, and displayed them across the Explorer tree, note tabs, Quick Search, cross-space search, the pane header switcher, the Note Link Picker, and `::note[` suggestions.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.142",
+  "summary": "- Expanded custom note icons to 127 curated monochrome Tabler outline icons (plus the default page icon = 128 choices) organized into 8 categories (*General*, *Work & Projects*, *Tech & Code*, *People & Communication*, *Everyday & Finance*, *Travel & Nature*, *Learning & Creative*, *Objects & Markers*). - Added an accent-insensitive search filter bar and scrollable categorized grid to the note icon picker, and removed custom colour tint assignment so note icons remain monochrome and match every UI surface cleanly.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.141-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-mac-apple-silicon.pkg",
-      "size": 126679479,
-      "sha256": "1762530d8c8fe60c3fea8145aa940f62581f2f3459fdfa2f06b856b236d40bc5"
+      "name": "Noteelus-1.0.142-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.142/Noteelus-1.0.142-mac-apple-silicon.pkg",
+      "size": 126767204,
+      "sha256": "9fc9a3400173db45c8b427f41bb847fd34d1fb70873cc55c9238e0f29887a840"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.141-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-mac-intel.pkg",
-      "size": 138491349,
-      "sha256": "e1dc9bbbae006613ababfff5a99cf0607acd62f05c200038f04f010861514ec0"
+      "name": "Noteelus-1.0.142-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.142/Noteelus-1.0.142-mac-intel.pkg",
+      "size": 138576054,
+      "sha256": "724255a3d111b52b2772d19a5d35fa1ba2f3f1443e8478a4a78dbb2ffa0483a5"
     },
     "windows": {
-      "name": "Noteelus-1.0.141-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-windows.exe",
-      "size": 94075107,
-      "sha256": "24e7540ae0c8663de5e77b75f67c1baf85566d4f3c29c400dca1d8ccb794bcaa"
+      "name": "Noteelus-1.0.142-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.142/Noteelus-1.0.142-windows.exe",
+      "size": 94154801,
+      "sha256": "eadf5523c5f003a2cee0395f526c9ea05742f8923eed8f6073fae1136ab2c9d5"
     },
     "android": {
-      "name": "Noteelus-1.0.141-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-android.apk",
-      "size": 15320712,
-      "sha256": "78907561a1752d8491d16d69e37d780fd147e65ef48c4be41112f7fed2dd5f72"
+      "name": "Noteelus-1.0.142-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.142/Noteelus-1.0.142-android.apk",
+      "size": 15356140,
+      "sha256": "23bf35d4eedd192dbd879c08ff93f869155f24654b9d86628bc7426f5937a8b4"
     }
   }
 }
