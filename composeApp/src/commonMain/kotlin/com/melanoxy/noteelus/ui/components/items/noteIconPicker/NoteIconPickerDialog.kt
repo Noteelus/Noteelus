@@ -11,11 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
@@ -36,24 +43,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.data.local.domain.model.NoteIconCategory
 import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
 import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
+import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.noteIconCategoryLabelResource
 import com.melanoxy.noteelus.ui.icons.noteIconLabelResource
 import com.melanoxy.noteelus.ui.icons.noteIconVector
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.note_icon_picker_apply
+import noteelus.composeapp.generated.resources.note_icon_picker_clear_search
+import noteelus.composeapp.generated.resources.note_icon_picker_empty
 import noteelus.composeapp.generated.resources.note_icon_picker_notes_count
 import noteelus.composeapp.generated.resources.note_icon_picker_reset
+import noteelus.composeapp.generated.resources.note_icon_picker_search
 import noteelus.composeapp.generated.resources.note_icon_picker_title
 import noteelus.composeapp.generated.resources.note_icon_picker_title_multiple
 import org.jetbrains.compose.resources.stringResource
@@ -72,6 +92,7 @@ fun NoteIconPickerDialog(
     onDismiss: () -> Unit,
 ) {
     var selectedIcon by remember(state) { mutableStateOf(noteIconOf(state.initialIcon)) }
+    var searchQuery by remember(state) { mutableStateOf("") }
 
     val colors = Notee.colors
     val isTouch = getPlatform().platformCategory == PlatformCategory.MOBILE
@@ -100,7 +121,7 @@ fun NoteIconPickerDialog(
             selectedIcon = null
         },
         sideBySideAdditionalButton = true,
-        maxWidth = 420.dp,
+        maxWidth = 456.dp,
         additionalContent = {
             NoteIconPickerContent(
                 previewTitle = state.previewTitle,
@@ -108,6 +129,8 @@ fun NoteIconPickerDialog(
                 selectedIcon = selectedIcon,
                 isTouch = isTouch,
                 onSelectIcon = { selectedIcon = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
             )
         },
     )
@@ -120,13 +143,29 @@ internal fun NoteIconPickerContent(
     selectedIcon: NoteIcon?,
     isTouch: Boolean,
     onSelectIcon: (NoteIcon?) -> Unit,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    gridMaxHeight: Dp? = if (isTouch) 340.dp else 308.dp,
 ) {
     val colors = Notee.colors
+    val columns = if (isTouch) 6 else 8
+    val tileSize = if (isTouch) 44.dp else 40.dp
+    val tileGap = 6.dp
+    val gridWidth = tileSize * columns + tileGap * (columns - 1)
+    val iconSize = if (isTouch) 20.dp else 18.dp
+
+    // Resolve all localized category & icon labels once per composition for accent-insensitive search.
+    val categoryLabels = NoteIconCategory.entries.associateWith { category ->
+        stringResource(noteIconCategoryLabelResource(category))
+    }
+    val allEntries: List<Pair<NoteIcon?, String>> = (listOf(null) + NoteIcon.entries).map { icon ->
+        icon to stringResource(noteIconLabelResource(icon))
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Live explorer-row preview pill
         val previewLabel = if (noteCount > 1) {
@@ -162,65 +201,254 @@ internal fun NoteIconPickerContent(
             )
         }
 
-        // Icon grid: Default page icon + 47 curated Tabler outline icons = 48 tiles
-        // 8x6 on desktop, 6x8 on touch/mobile
-        val allIcons: List<NoteIcon?> = listOf(null) + NoteIcon.entries
-        val columns = if (isTouch) 6 else 8
-        val tileSize = if (isTouch) 44.dp else 40.dp
-        val iconSize = if (isTouch) 20.dp else 18.dp
-        Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // Compact filter bar (no autofocus so mobile keyboards do not obscure the grid on open)
+        val clearSearchLabel = stringResource(Res.string.note_icon_picker_clear_search)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.insetBg)
+                .border(0.5.dp, colors.border, RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            allIcons.chunked(columns).forEach { rowIcons ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            Icon(
+                imageVector = NoteeIconPack.Search,
+                contentDescription = null,
+                tint = colors.textMuted,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.note_icon_picker_search),
+                        style = NoteeStyle().copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = colors.textFaded,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = NoteeStyle().copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = colors.text,
+                    ),
+                    cursorBrush = SolidColor(colors.accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { testTag = "note_icon_picker_search" },
+                )
+            }
+            if (searchQuery.isNotEmpty()) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics {
+                            contentDescription = clearSearchLabel
+                            testTag = "note_icon_picker_clear_search"
+                        }
+                        .clickable(role = Role.Button) { onSearchQueryChange("") },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    rowIcons.forEach { icon ->
-                        val isLit = icon == selectedIcon
-                        val labelResource = noteIconLabelResource(icon)
-                        val label = stringResource(labelResource)
-                        val interaction = remember { MutableInteractionSource() }
-                        val hovered by interaction.collectIsHoveredAsState()
-                        val tileTint = if (isLit) colors.accent else colors.textMuted
-                        val tileBg = when {
-                            isLit -> colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
-                            hovered -> colors.menuLit
-                            else -> colors.insetBg
-                        }
-                        val tileBorder = when {
-                            isLit -> colors.accent.copy(alpha = 0.75f)
-                            hovered -> colors.border
-                            else -> Color.Transparent
-                        }
-                        NoteeTooltip(labelResourceId = labelResource) {
-                            Box(
-                                modifier = Modifier
-                                    .size(tileSize)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(tileBg)
-                                    .border(1.dp, tileBorder, RoundedCornerShape(8.dp))
-                                    .hoverable(interaction)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .semantics {
-                                        selected = isLit
-                                        contentDescription = label
-                                        testTag = "note_icon_option_${icon?.wireValue ?: "default"}"
-                                    }
-                                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                                        onSelectIcon(icon)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = noteIconVector(icon),
-                                    contentDescription = null,
-                                    tint = tileTint,
-                                    modifier = Modifier.size(iconSize),
-                                )
+                    Icon(
+                        imageVector = NoteeIconPack.X,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+        }
+
+        val gridSections: @Composable () -> Unit = {
+            val trimmedQuery = searchQuery.trim()
+            if (trimmedQuery.isEmpty()) {
+                NoteIconCategory.entries.forEach { category ->
+                    val sectionIcons: List<NoteIcon?> = if (category == NoteIconCategory.General) {
+                        listOf(null) + NoteIcon.entries.filter { it.category == category }
+                    } else {
+                        NoteIcon.entries.filter { it.category == category }
+                    }
+                    Column(
+                        modifier = Modifier.width(gridWidth),
+                        verticalArrangement = Arrangement.spacedBy(tileGap),
+                    ) {
+                        Text(
+                            text = categoryLabels.getValue(category),
+                            style = NoteeStyle().copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textMuted,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        NoteIconRows(
+                            icons = sectionIcons,
+                            columns = columns,
+                            tileSize = tileSize,
+                            tileGap = tileGap,
+                            iconSize = iconSize,
+                            selectedIcon = selectedIcon,
+                            onSelectIcon = onSelectIcon,
+                        )
+                    }
+                }
+            } else {
+                val filtered = allEntries
+                    .filter { (icon, label) ->
+                        val cat = icon?.category ?: NoteIconCategory.General
+                        val catLabel = categoryLabels.getValue(cat)
+                        matchesExplorerQuery(label, trimmedQuery) ||
+                            matchesExplorerQuery(catLabel, trimmedQuery) ||
+                            (icon != null && matchesExplorerQuery(icon.wireValue.replace('_', ' '), trimmedQuery))
+                    }
+                    .map { it.first }
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.note_icon_picker_empty),
+                            style = NoteeStyle().copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = colors.textFaded,
+                            ),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.width(gridWidth),
+                        verticalArrangement = Arrangement.spacedBy(tileGap),
+                    ) {
+                        NoteIconRows(
+                            icons = filtered,
+                            columns = columns,
+                            tileSize = tileSize,
+                            tileGap = tileGap,
+                            iconSize = iconSize,
+                            selectedIcon = selectedIcon,
+                            onSelectIcon = onSelectIcon,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (gridMaxHeight != null) {
+            val scrollState = rememberScrollState()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(gridMaxHeight),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .padding(end = if (isTouch) 0.dp else 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    gridSections()
+                }
+                if (!isTouch) {
+                    VerticalScrollbar(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight(),
+                        adapter = rememberScrollbarAdapter(scrollState),
+                        style = DefaultMaterialScrollbarStyle(),
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                gridSections()
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteIconRows(
+    icons: List<NoteIcon?>,
+    columns: Int,
+    tileSize: Dp,
+    tileGap: Dp,
+    iconSize: Dp,
+    selectedIcon: NoteIcon?,
+    onSelectIcon: (NoteIcon?) -> Unit,
+) {
+    val colors = Notee.colors
+    icons.chunked(columns).forEach { rowIcons ->
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(tileGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            rowIcons.forEach { icon ->
+                val isLit = icon == selectedIcon
+                val labelResource = noteIconLabelResource(icon)
+                val label = stringResource(labelResource)
+                val interaction = remember { MutableInteractionSource() }
+                val hovered by interaction.collectIsHoveredAsState()
+                val tileTint = if (isLit) colors.accent else colors.textMuted
+                val tileBg = when {
+                    isLit -> colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
+                    hovered -> colors.menuLit
+                    else -> colors.insetBg
+                }
+                val tileBorder = when {
+                    isLit -> colors.accent.copy(alpha = 0.75f)
+                    hovered -> colors.border
+                    else -> Color.Transparent
+                }
+                NoteeTooltip(labelResourceId = labelResource) {
+                    Box(
+                        modifier = Modifier
+                            .size(tileSize)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tileBg)
+                            .border(1.dp, tileBorder, RoundedCornerShape(8.dp))
+                            .hoverable(interaction)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics {
+                                selected = isLit
+                                contentDescription = label
+                                testTag = "note_icon_option_${icon?.wireValue ?: "default"}"
                             }
-                        }
+                            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                                onSelectIcon(icon)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = noteIconVector(icon),
+                            contentDescription = null,
+                            tint = tileTint,
+                            modifier = Modifier.size(iconSize),
+                        )
                     }
                 }
             }

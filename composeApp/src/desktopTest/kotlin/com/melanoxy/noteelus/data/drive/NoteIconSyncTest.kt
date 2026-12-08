@@ -5,6 +5,7 @@ import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.database.MIGRATION_16_17
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
+import com.melanoxy.noteelus.data.local.domain.model.NoteIconCategory
 import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
 import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
 import com.melanoxy.noteelus.data.vault.Encryption
@@ -12,6 +13,8 @@ import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Icons
+import com.melanoxy.noteelus.ui.icons.noteIconCategoryLabelResource
+import com.melanoxy.noteelus.ui.icons.noteIconLabelResource
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,11 +30,20 @@ class NoteIconSyncTest {
 
     @Test
     fun allCuratedIconsAndConvertersBuildCleanly() {
-        assertEquals(47, NoteIcon.entries.size)
+        assertEquals(127, NoteIcon.entries.size)
+        assertEquals(127, NoteIcon.entries.map { it.wireValue }.toSet().size)
+        assertEquals(8, NoteIconCategory.entries.size)
+        NoteIconCategory.entries.forEach { category ->
+            val expectedCount = if (category == NoteIconCategory.General) 15 else 16
+            assertEquals(expectedCount, NoteIcon.entries.count { it.category == category })
+            assertNotNull(noteIconCategoryLabelResource(category))
+        }
         assertNotNull(ActionbarIconPack.Icons)
         assertNotNull(noteIconVector(null as NoteIcon?))
+        assertNotNull(noteIconLabelResource(null))
         NoteIcon.entries.forEach { icon ->
             assertNotNull(noteIconVector(icon))
+            assertNotNull(noteIconLabelResource(icon))
             assertEquals(icon, noteIconOf(icon.wireValue))
         }
         assertNull(noteIconOf(null))
