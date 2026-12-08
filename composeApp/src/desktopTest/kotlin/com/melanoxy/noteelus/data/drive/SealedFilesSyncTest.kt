@@ -207,4 +207,65 @@ class SealedFilesSyncTest {
         assertEquals(firstPoster.id, livePosters.single().id)
         assertTrue(drive.isTrashed(checkNotNull(drive.files[olderDup.id])))
     }
+
+    @Test
+    fun downloadLocallyForEncryptedNoteSealsInsteadOfDownloadingPlainCopyToClearStorage() = runBlocking<Unit> {
+        val plain = a.container("Travail")
+        val box = a.container("Coffre")
+        val stored = "24a1b2c3-d4e5-4f6a-8b9c-0d1e2f3a4b5c.mp4"
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        val videoBytes = ByteArray(90_000) { ((it * 19 + 5) and 0xFF).toByte() }
+        val plainNote = a.noteIn(plain, "Video", "![Clip]($stored)\n")
+        a.file(stored, videoBytes)
+        a.sync.applyNoteMediaStorage(plainNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.syncedWithFiles()
+        assertNull(a.fileOrNull(stored))
+
+        a.encrypt(box)
+        val boxUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.vaultHere().filesDone(boxUuid)
+        assertEquals(
+            PasteOutcome.Pasted,
+            a.repository.pasteNote(plainNote, NotePlace.Container(box), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)),
+        )
+
+        assertTrue(a.sync.downloadAttachmentLocally(stored, plainNote))
+        assertTrue(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(boxUuid, fileUuid)))
+        assertNull(a.fileOrNull(stored))
+        assertFalse(a.storage.tempFileExists(stored))
+    }
+
+    @Test
+    fun downloadLocallyAndFetchTempForEncryptedNotePreferSealedOverPlain() = runBlocking<Unit> {
+        val plain = a.container("Travail")
+        val box = a.container("Coffre")
+        val stored = "35b2c3d4-e5f6-4a7b-9c0d-1e2f3a4b5c6d.mp4"
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        val videoBytes = ByteArray(80_000) { ((it * 23 + 11) and 0xFF).toByte() }
+        val plainNote = a.noteIn(plain, "Claire", "![Clip]($stored)\n")
+        val stayedPlain = a.noteIn(plain, "Autre", "![Clip]($stored)\n")
+        a.file(stored, videoBytes)
+        a.sync.applyNoteMediaStorage(plainNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.sync.applyNoteMediaStorage(stayedPlain, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.syncedWithFiles()
+
+        a.encrypt(box)
+        val boxUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.vaultHere().filesDone(boxUuid)
+        assertEquals(
+            PasteOutcome.Pasted,
+            a.repository.pasteNote(plainNote, NotePlace.Container(box), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)),
+        )
+        // Migrate into encrypted container while stayedPlain keeps the plain copy alive on Drive
+        a.syncedWithFiles()
+        assertEquals(1, drive.ofKind(DRIVE_KIND_SEALED_FILE).size)
+        assertEquals(1, drive.attachmentFiles().size)
+        assertFalse(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(boxUuid, fileUuid)))
+
+        // downloadAttachmentLocally must fetch the sealed .nfile and never write a clear copy
+        assertTrue(a.sync.downloadAttachmentLocally(stored, plainNote))
+        assertTrue(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(boxUuid, fileUuid)))
+        assertNull(a.fileOrNull(stored))
+        assertFalse(a.storage.tempFileExists(stored))
+    }
 }
