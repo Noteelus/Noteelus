@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.data.vault.passesOut
+import com.melanoxy.noteelus.data.vault.uuidPartOf
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest
@@ -77,5 +82,129 @@ class SealedFilesSyncTest {
         val before = drive.requests.size
         a.syncedWithFiles()
         assertTrue(drive.requests.drop(before).none { it.startsWith("POST") || it.startsWith("PUT") || it.startsWith("DELETE") })
+    }
+
+    @Test
+    fun movingOnlineOnlyClearNoteToEncryptedContainerMigratesRemotePlainFileAndDeletesPlainCopy() = runBlocking<Unit> {
+        val plain = a.container("Travail")
+        val box = a.container("Coffre")
+        val stored = "13f4593d-ad7e-4c87-bd00-144d710caecf.mp4"
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        val videoBytes = ByteArray(150_000) { ((it * 29 + 7) and 0xFF).toByte() }
+        val noteId = a.noteIn(plain, "Video en ligne", "![Clip]($stored)\n")
+        a.file(stored, videoBytes)
+        a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.syncedWithFiles()
+
+        // Plain video is on Drive and evicted locally
+        assertEquals(1, drive.attachmentFiles().size)
+        val plainCopyId = drive.attachmentFiles().single().id
+        assertNull(a.fileOrNull(stored))
+
+        // Encrypt target container and move the online-only clear note into it
+        a.encrypt(box)
+        val boxUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.vaultHere().filesDone(boxUuid)
+        val outcome = a.repository.pasteNote(
+            noteId,
+            NotePlace.Container(box),
+            isCut = true,
+            copySuffix = "(copie)",
+            exits = a.vaultHere().passesOut(CONTAINER_PASSWORD),
+        )
+        assertEquals(PasteOutcome.Pasted, outcome)
+        assertTrue(fileUuid in checkNotNull(a.sealedFiles).pendingMigrationUuidsOf(boxUuid))
+
+        // Sync migrates the remote plain video to a sealed .nfile and permanently deletes the plain copy
+        a.syncedWithFiles()
+        val sealed = drive.ofKind(DRIVE_KIND_SEALED_FILE).single()
+        assertEquals("$fileUuid$SEALED_FILE_EXTENSION", sealed.name)
+        assertNull(drive.files[plainCopyId])
+        assertTrue(plainCopyId in drive.deletedIds())
+        assertTrue(fileUuid in checkNotNull(a.sealedFiles).onlineOnlyUuidsOf(boxUuid))
+        assertFalse(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(boxUuid, fileUuid)))
+        assertFalse(fileUuid in checkNotNull(a.sealedFiles).pendingMigrationUuidsOf(boxUuid))
+
+        // Streaming from the encrypted container decrypts the migrated .nfile to exact bytes
+        val stream = assertNotNull(a.sync.openVideoStream(stored, boxUuid))
+        try {
+            assertEquals(videoBytes.size.toLong(), stream.size)
+            val readBack = ByteArray(videoBytes.size)
+            var offset = 0
+            while (offset < readBack.size) {
+                val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                assertTrue(n > 0)
+                offset += n
+            }
+            assertContentEquals(videoBytes, readBack)
+        } finally {
+            stream.close()
+        }
+    }
+
+    @Test
+    fun movingOnlineOnlyClearNoteKeepsPlainCopyWhenAnotherPlainNoteStillNamesIt() = runBlocking<Unit> {
+        val plain = a.container("Travail")
+        val box = a.container("Coffre")
+        val stored = "19243c78-e9c8-47e0-b3c0-c13c3674991e.mp4"
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        val videoBytes = ByteArray(100_000) { ((it * 13 + 3) and 0xFF).toByte() }
+        val movedNote = a.noteIn(plain, "Deplacee", "![Clip]($stored)\n")
+        val stayedNote = a.noteIn(plain, "Restee", "![Clip]($stored)\n")
+        a.file(stored, videoBytes)
+        a.sync.applyNoteMediaStorage(movedNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.sync.applyNoteMediaStorage(stayedNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+        a.syncedWithFiles()
+
+        val plainCopyId = drive.attachmentFiles().single().id
+        a.encrypt(box)
+        val boxUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.vaultHere().filesDone(boxUuid)
+        assertEquals(
+            PasteOutcome.Pasted,
+            a.repository.pasteNote(movedNote, NotePlace.Container(box), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD)),
+        )
+
+        a.syncedWithFiles()
+        assertEquals(1, drive.ofKind(DRIVE_KIND_SEALED_FILE).size)
+        assertEquals(fileUuid, drive.ofKind(DRIVE_KIND_SEALED_FILE).single().appProperties[DRIVE_STORED_NAME])
+        assertNotNull(drive.files[plainCopyId])
+        assertFalse(plainCopyId in drive.deletedIds())
+    }
+
+    @Test
+    fun duplicateSealedPostersOnDriveAreDeduplicatedDuringSync() = runBlocking<Unit> {
+        val box = a.container("Coffre")
+        val noteId = a.noteIn(box, "Secret", "texte")
+        a.encrypt(box)
+        val boxUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+        a.vaultHere().filesDone(boxUuid)
+        val stored = checkNotNull(a.vaultHere().sealNewFile(noteId, "clip.mp4", picture))
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        a.type(noteId, "![Clip]($stored)\n")
+        a.vaultHere().saveSealedPoster(boxUuid, stored, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3))
+        a.syncedWithFiles()
+
+        val folderId = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single().id
+        val firstPoster = drive.ofKind(DRIVE_KIND_SEALED_POSTER).single()
+        val olderDupId = "dup-poster-$fileUuid"
+        val olderDup = FakeDrive.File(
+            id = olderDupId,
+            name = "$fileUuid$SEALED_POSTER_EXTENSION",
+            isFolder = false,
+            parents = mutableListOf(folderId),
+            bytes = firstPoster.bytes,
+            modifiedTime = firstPoster.modifiedTime - kotlin.time.Duration.parse("10s"),
+            createdTime = firstPoster.createdTime - kotlin.time.Duration.parse("10s"),
+            appProperties = mutableMapOf(DRIVE_KIND to DRIVE_KIND_SEALED_POSTER, DRIVE_STORED_NAME to fileUuid),
+        )
+        drive.files[olderDupId] = olderDup
+        assertEquals(2, drive.ofKind(DRIVE_KIND_SEALED_POSTER).count { !drive.isTrashed(it) })
+
+        a.syncedWithFiles()
+        val livePosters = drive.ofKind(DRIVE_KIND_SEALED_POSTER).filter { !drive.isTrashed(it) }
+        assertEquals(1, livePosters.size)
+        assertEquals(firstPoster.id, livePosters.single().id)
+        assertTrue(drive.isTrashed(checkNotNull(drive.files[olderDup.id])))
     }
 }

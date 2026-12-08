@@ -193,6 +193,9 @@ interface SealedDao {
     @Query("DELETE FROM driveConflict WHERE noteUuid IN (:uuids)")
     suspend fun deleteConflicts(uuids: List<String>)
 
+    @Query("SELECT filePath FROM documentFile")
+    suspend fun allDocumentFilePaths(): List<String>
+
     @Query("DELETE FROM documentFile WHERE filePath LIKE '%' || :storedName")
     suspend fun deleteDocumentFileRows(storedName: String)
 

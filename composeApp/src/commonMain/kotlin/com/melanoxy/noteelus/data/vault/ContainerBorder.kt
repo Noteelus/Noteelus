@@ -634,11 +634,19 @@ class ContainerBorder(private val vault: ContainerVault) {
         val files = vault.files
         if (files != null) {
             // A plain copy, once sealed where it went, named by no plain note any more, and waited
-            // for by no other encrypted container (plainCopyMayGo)
+            // for by no other encrypted container (plainCopyMayGo); if no local plain copy exists,
+            // mark the UUID as pending migration so Drive sync seals and deletes any plain twin.
             for (file in carried.filter { it.isMove && it.to != null }.distinctBy { it.name to it.to }) {
-                val sealed = files.sealedFile(checkNotNull(file.to), file.name) ?: continue
+                val toUuid = checkNotNull(file.to)
+                val sealed = files.sealedFile(toUuid, file.name) ?: continue
                 val plain = files.plainFile(file.name)
-                if (files.exists(sealed) && files.exists(plain) && vault.plainCopyMayGo(file.name)) runCatching { files.delete(plain) }
+                val uuid = uuidPartOf(file.name)
+                if (files.exists(sealed)) {
+                    if (files.exists(plain) && vault.plainCopyMayGo(file.name)) runCatching { files.delete(plain) }
+                    vault.migratePlainPosterAndCleanTemp(toUuid, file.name)
+                } else if (file.from == null && uuid != null) {
+                    files.markPendingMigration(toUuid, listOf(uuid))
+                }
             }
             step("plain copies")
             // The sealed copy of the container left, once none of its notes names it and the new copy
@@ -655,9 +663,10 @@ class ContainerBorder(private val vault: ContainerVault) {
                 }
             }
             step("sealed copies")
-            // The api answers of a note gone into the encryption were kept beside it in clear
+            // The api answers and device-local plaintext snapshots of a note gone into encryption were kept in clear
             crossing.filter { it.isMove && it.from == null && it.to != null }.forEach { c ->
                 runCatching { files.delete(files.plainFile(apiAnswersFileName(c.row.id))) }
+                runCatching { files.delete(files.noteSnapshotsFile(c.row.uuid)) }
             }
         }
         // The old pages of a text gone into the encryption: the journal and the free pages

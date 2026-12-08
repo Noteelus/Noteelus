@@ -304,11 +304,16 @@ class DriveClient(
     }
 
     suspend fun findSealedPoster(folderId: String, fileUuid: String): DriveFile? {
+        return listSealedPosterCopies(folderId, fileUuid)
+            .maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+    }
+
+    suspend fun listSealedPosterCopies(folderId: String, fileUuid: String): List<DriveFile> {
         return list(
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' } " +
                 "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
                 "and '$folderId' in parents and trashed = false"
-        ).maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
+        )
     }
 
     suspend fun findSealedFile(folderId: String, fileUuid: String): DriveFile? {

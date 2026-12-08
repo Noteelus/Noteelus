@@ -56,6 +56,16 @@ class SealedFiles(
 
     fun plainFile(storedName: String): Path = root / storedName
 
+    fun plainPosterFile(storedName: String): Path = root / "video-posters" / "$storedName.jpg"
+
+    fun tempMediaFile(storedName: String): Path = root / "temp-media" / storedName
+
+    fun noteSnapshotsFile(noteUuid: String): Path {
+        val sanitized = noteUuid.trim().lowercase().replace(Regex("[^a-z0-9._-]"), "_")
+        val key = sanitized.ifEmpty { "note" }.takeIf { it != "." && ".." !in it } ?: "note"
+        return root / "note-snapshots" / "$key.json"
+    }
+
     fun sealedFolder(containerUuid: String): Path = sealedRoot / containerUuid
 
     // null for a name that is not one the app gives a file: such a file is not one of a note's
@@ -385,6 +395,38 @@ class SealedFiles(
         }
     }
 
+    // ---- THE FILES PENDING REMOTE PLAIN -> SEALED MIGRATION (UUIDs ONLY) ----
+    // Set when an online-only clear note moves into an encrypted container without a local plain copy;
+    // keeps any plain twin protected until Drive sync downloads, seals, and uploads it into the container.
+    private fun filesMigrateMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_MIGRATE_MARK
+
+    fun pendingMigrationUuidsOf(containerUuid: String): Set<String> = markLock.withLock {
+        val mark = filesMigrateMark(containerUuid)
+        if (!fileSystem.exists(mark)) return emptySet()
+        return fileSystem.read(mark) { readUtf8() }.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    private fun writePendingMigration(containerUuid: String, uuids: Set<String>) = markLock.withLock {
+        if (uuids.isEmpty()) fileSystem.delete(filesMigrateMark(containerUuid), mustExist = false)
+        else writeWhole(filesMigrateMark(containerUuid)) { sink ->
+            uuids.joinToString("\n").encodeToByteArray().let { sink.write(it, 0, it.size) }
+        }
+    }
+
+    fun markPendingMigration(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        markLock.withLock {
+            writePendingMigration(containerUuid, pendingMigrationUuidsOf(containerUuid) + uuids)
+        }
+    }
+
+    fun forgetPendingMigration(containerUuid: String, uuids: Collection<String>) {
+        if (uuids.isEmpty()) return
+        markLock.withLock {
+            writePendingMigration(containerUuid, pendingMigrationUuidsOf(containerUuid) - uuids.toSet())
+        }
+    }
+
     // ---- SYNCED REMOTE POSTER DRIVE IDs & LOCALLY UPDATED (DIRTY) POSTERS ----
     // Tracks which Drive fileId was last synced for each sealed video poster so another device
     // choosing a new preview frame ("Choisir l'aperçu") replaces the old cached poster on sync.
@@ -642,6 +684,7 @@ private const val MERGE_FOLDER = "merge"
 private const val ARCHIVED_KEYS_FOLDER = "archived-keys"
 private const val FILES_RESEALED_MARK = "files.resealed"
 private const val FILES_ONLINE_ONLY_MARK = "files.online"
+private const val FILES_MIGRATE_MARK = "files.migrate"
 private const val FILES_POSTERS_SYNC_MARK = "posters.sync"
 private const val FILES_POSTERS_DIRTY_MARK = "posters.dirty"
 private const val FILES_POSTERS_MILLIS_MARK = "posters.ms"
