@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.139] - 2026-12-08
+- Fixed disconnecting the primary Google Drive account from Settings: `NoteeDialogBox` now computes safe-area height directly from `WindowInsets.safeDrawing` rather than an empty `fillMaxSize()` box, preventing dialogs composed inside scrolling containers from collapsing to zero height.
+- Guarded Google Drive primary sign-out and secondary account disconnect coroutines in Settings with `NonCancellable` so closing Settings immediately after confirming cannot abort sign-out mid-revocation.
+
 ## [1.0.138] - 2026-12-08
 - Removed dead pre-Spaces UI explorer tree subscriptions (`explorerTreeStateFlow`), eliminating duplicate tree recomputation in the UI.
 - Removed dead legacy `ContainerVault.systemOnly` encrypted-container biometric code, legacy single-line pipe ` ```map ` parser/highlighter paths, and the unused edge-to-edge PDF export overload.
