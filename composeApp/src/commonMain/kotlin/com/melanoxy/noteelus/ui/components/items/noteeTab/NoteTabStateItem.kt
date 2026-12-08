@@ -6,5 +6,7 @@ data class NoteTabStateItem (
     val title: String,
     val selected: Boolean,
     val isFavorite: Boolean = false,
+    val icon: String? = null,
+    val iconColor: String? = null,
     //todo currentPosition in the note
 )

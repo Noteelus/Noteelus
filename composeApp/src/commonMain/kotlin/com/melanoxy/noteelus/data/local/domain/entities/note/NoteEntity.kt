@@ -11,8 +11,12 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_ID_A
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_ID_ALIAS_FK
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
+import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
+import com.melanoxy.noteelus.data.local.domain.model.noteIconOf
 import com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -74,6 +78,9 @@ data class NoteEntity(
     // Per-note attachment storage policy synced across devices via Drive: LOCAL or ONLINE_ONLY.
     @ColumnInfo(defaultValue = "LOCAL")
     val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    // Per-note custom icon & optional accent colour tint, synced via Drive & sealed in NoteHead.
+    val icon: String? = null,
+    val iconColor: String? = null,
 )
 
 // The body of an opened copy whose text was not opened: the explorer's rows, the tabs. One shared
@@ -84,3 +91,7 @@ val HEAD_ONLY = ByteArray(0)
 val NoteEntity.holdsItsText: Boolean get() = sealedHead == null && sealedBody == null
 
 val NoteEntity.mediaStorageMode: NoteMediaStorage get() = noteMediaStorageOf(mediaStorage)
+
+val NoteEntity.noteIcon: NoteIcon? get() = noteIconOf(icon)
+
+val NoteEntity.noteIconColor: AccentColor? get() = noteIconColorOf(iconColor)

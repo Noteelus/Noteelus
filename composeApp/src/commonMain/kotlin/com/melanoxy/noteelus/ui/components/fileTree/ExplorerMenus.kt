@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudOff
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.History
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Icons as ActionbarIcons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.InfoCircle
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -104,6 +105,7 @@ import noteelus.composeapp.generated.resources.container_color_grey
 import noteelus.composeapp.generated.resources.explorer_menu_color
 import noteelus.composeapp.generated.resources.explorer_menu_details
 import noteelus.composeapp.generated.resources.explorer_menu_drive_storage
+import noteelus.composeapp.generated.resources.explorer_menu_icon
 import noteelus.composeapp.generated.resources.explorer_menu_new_note
 import noteelus.composeapp.generated.resources.explorer_menu_restore_previous_version
 import noteelus.composeapp.generated.resources.note_storage_download_all_local
@@ -409,6 +411,7 @@ fun explorerMenuEntries(
         // Dupliquer: a copy of the note beside it, in one go
         is NoteElement -> buildList {
             add(rename)
+            add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_icon), ActionbarIconPack.ActionbarIcons, onClick = on(ActionBarAction.OpenNoteIconPicker(listOf(element.id)))))
             add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus, onClick = on(ActionBarAction.DuplicateNote(element.id))))
             add(NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_details), ActionbarIconPack.InfoCircle, onClick = on(ActionBarAction.OpenNoteDetails(element.id))))
             if (hasPreviousVersion) {
@@ -619,9 +622,14 @@ fun explorerSelectionMenuEntries(
     onAction: (ActionBarAction) -> Unit,
 ): List<NoteeMenuEntry> {
     val notes = rows.filterIsInstance<NoteElement>()
-    val favourites = if (notes.size != rows.size) emptyList() else {
+    val favourites = if (notes.size != rows.size || notes.isEmpty()) emptyList() else {
         val addsThem = notes.any { !it.isFavorite }
         listOf(
+            NoteeMenuEntry.Action(
+                stringResource(Res.string.explorer_menu_icon),
+                ActionbarIconPack.ActionbarIcons,
+                onClick = { onAction(ActionBarAction.OpenNoteIconPicker(notes.map { it.id })) },
+            ),
             NoteeMenuEntry.Action(
                 stringResource(if (addsThem) Res.string.tab_menu_add_favourite else Res.string.tab_menu_remove_favourite),
                 if (addsThem) ActionbarIconPack.Bookmark else ActionbarIconPack.BookmarkFilled,

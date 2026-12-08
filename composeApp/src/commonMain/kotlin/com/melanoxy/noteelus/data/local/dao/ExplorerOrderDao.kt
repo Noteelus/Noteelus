@@ -355,4 +355,6 @@ private fun copyOf(note: NoteEntity, place: NotePlace, title: String, position: 
     uuid = Uuid.random().toString(),
     position = position,
     mediaStorage = note.mediaStorage,
+    icon = note.icon,
+    iconColor = note.iconColor,
 )

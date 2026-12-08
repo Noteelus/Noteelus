@@ -66,7 +66,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 14: Dedicated Keychain containers (`container.isKeychain`), migrated via MIGRATION_13_14.
     // 15: Per-note Drive attachment storage mode (`note.mediaStorage` / `noteSync.mediaStorage`), migrated via MIGRATION_14_15.
     // 16: Persistent Drive Changes API token & remote file metadata cache (`driveAccountRoot` + `driveRemoteFile`), migrated via MIGRATION_15_16.
-    version = 16,
+    // 17: Per-note custom icon & tint (note.icon, note.iconColor, noteSync.icon, noteSync.iconColor), migrated via MIGRATION_16_17.
+    version = 17,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

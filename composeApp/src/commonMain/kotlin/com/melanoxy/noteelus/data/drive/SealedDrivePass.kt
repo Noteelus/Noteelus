@@ -1421,9 +1421,11 @@ internal class SealedDrivePass(
         val folderUuid = plain.parents.firstNotNullOfOrNull { parent -> tree.byId[parent]?.takeIf { it.kind == DRIVE_KIND_FOLDER }?.itemUuid }
         val edited = plain.editedMillis
         val local = dao.noteByUuid(uuid)
+        val plainIcon = plain.appProperties[NOTE_ICON]?.takeIf { it.isNotBlank() }
+        val plainIconColor = plain.appProperties[NOTE_ICON_COLOR]?.takeIf { it.isNotBlank() }
         if (local == null) {
             val place = placeIn(container, folderUuid) ?: NotePlace.Container(container.id)
-            val sealed = open.sealNote(uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited))
+            val sealed = open.sealNote(uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited, icon = plainIcon, iconColor = plainIconColor))
             val id = dao.insertNote(
                 NoteEntity(
                     folderId = place.folderId, containerId = place.containerId, title = "", content = "", uuid = uuid,
@@ -1458,7 +1460,7 @@ internal class SealedDrivePass(
             return true
         }
         if (dao.sealedConflict(uuid) != null) return false
-        val theirs = open.sealNote(uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited))
+        val theirs = open.sealNote(uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited, icon = plainIcon, iconColor = plainIconColor))
         val row = dao.sealedSyncRow(SEALED_NOTE, uuid)
         dao.upsertSealedConflict(
             SealedConflictEntity(
@@ -1476,7 +1478,9 @@ internal class SealedDrivePass(
         val base = driveDao.noteSyncRow(local.uuid) ?: return false
         val hereUuid = local.folderId?.let { dao.folder(it)?.uuid } ?: local.containerId?.let { dao.container(it)?.uuid }
         if (base.title != local.title || base.content != local.content || base.folderUuid != hereUuid || base.deleted != (local.deletedAt != null)) return false
-        val sealed = open.sealNote(local.uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited))
+        val plainIcon = plain.appProperties[NOTE_ICON]?.takeIf { it.isNotBlank() }
+        val plainIconColor = plain.appProperties[NOTE_ICON_COLOR]?.takeIf { it.isNotBlank() }
+        val sealed = open.sealNote(local.uuid, OpenedNote(title, text, plain.createdTime.toEpochMilliseconds(), edited, icon = plainIcon, iconColor = plainIconColor))
         val moved = session.leaveForDrive({ noteId, _ -> noteId == local.id }, { it == local.id }) {
             database.withWriteTransaction {
                 val now = dao.note(local.id)

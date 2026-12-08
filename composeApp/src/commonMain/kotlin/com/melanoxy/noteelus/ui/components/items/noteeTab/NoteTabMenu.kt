@@ -21,10 +21,12 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FilesPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Icons
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.explorer_menu_duplicate
+import noteelus.composeapp.generated.resources.explorer_menu_icon
 import noteelus.composeapp.generated.resources.explorer_tool_delete
 import noteelus.composeapp.generated.resources.explorer_tool_rename
 import noteelus.composeapp.generated.resources.tab_menu_add_favourite
@@ -35,11 +37,12 @@ import org.jetbrains.compose.resources.stringResource
 // What a tab's menu does to its note: the explorer's rename, duplicate and delete, its favourite,
 // and showing it in the explorer. Closing a tab is not there: a tab is a note of the open folder, and the app
 // has no tab to close yet
-enum class NoteTabMenuAction { Rename, ToggleFavourite, Reveal, Duplicate, Delete }
+enum class NoteTabMenuAction { Rename, ChangeIcon, ToggleFavourite, Reveal, Duplicate, Delete }
 
 // The explorer's action that does it to that note
 fun NoteTabMenuAction.forNote(noteId: Long): ActionBarAction = when (this) {
     NoteTabMenuAction.Rename -> ActionBarAction.RenameNote(noteId)
+    NoteTabMenuAction.ChangeIcon -> ActionBarAction.OpenNoteIconPicker(listOf(noteId))
     NoteTabMenuAction.ToggleFavourite -> ActionBarAction.ToggleFavouriteNote(noteId)
     NoteTabMenuAction.Reveal -> ActionBarAction.RevealNote(noteId)
     NoteTabMenuAction.Duplicate -> ActionBarAction.DuplicateNote(noteId)
@@ -50,6 +53,7 @@ fun NoteTabMenuAction.forNote(noteId: Long): ActionBarAction = when (this) {
 @Composable
 internal fun noteTabMenuEntries(tab: NoteTabStateItem, onAction: (NoteTabMenuAction) -> Unit): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil) { onAction(NoteTabMenuAction.Rename) },
+    NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_icon), ActionbarIconPack.Icons) { onAction(NoteTabMenuAction.ChangeIcon) },
     NoteeMenuEntry.Action(
         stringResource(if (tab.isFavorite) Res.string.tab_menu_remove_favourite else Res.string.tab_menu_add_favourite),
         if (tab.isFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,

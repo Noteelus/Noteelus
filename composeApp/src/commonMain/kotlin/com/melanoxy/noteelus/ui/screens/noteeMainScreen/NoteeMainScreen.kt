@@ -220,9 +220,11 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.explorer_search_no_result
 import noteelus.composeapp.generated.resources.explorer_no_favourite
 import noteelus.composeapp.generated.resources.explorer_favourites_only
+import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerDialog
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.noteIconTint
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
 import noteelus.composeapp.generated.resources.file_name_untitled
@@ -239,6 +241,7 @@ fun NoteeMainScreen(
 
     val isOpenNoteFavorite by sharedComponentViewModel.isOpenNoteFavoriteStateFlow.collectAsStateWithLifecycle()
     val noteDetailsState by sharedComponentViewModel.noteDetailsStateFlow.collectAsStateWithLifecycle()
+    val noteIconPickerState by sharedComponentViewModel.noteIconPickerStateFlow.collectAsStateWithLifecycle()
     val exportPreviewState by sharedComponentViewModel.exportPreviewStateFlow.collectAsStateWithLifecycle()
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
     val paneUiState = compositionViewModel.compositionUiState
@@ -561,6 +564,14 @@ fun NoteeMainScreen(
                 onRemoveAttachmentLocally = { storedName -> sharedComponentViewModel.removeAttachmentLocally(details.noteId, storedName) },
                 onSaveAttachmentCopy = { item -> sharedComponentViewModel.saveAttachmentCopy(details.noteId, item) },
                 onRestoreVersion = { snapshotId -> sharedComponentViewModel.restoreNoteVersion(details.noteId, snapshotId) },
+            )
+        }
+
+        noteIconPickerState?.let { pickerState ->
+            NoteIconPickerDialog(
+                state = pickerState,
+                onApply = { icon, color -> sharedComponentViewModel.applyNoteIcon(pickerState.noteIds, icon, color) },
+                onDismiss = { sharedComponentViewModel.dismissNoteIconPicker() },
             )
         }
 
@@ -1216,10 +1227,10 @@ private fun UnifiedCrossSpaceMatchesList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = ActionbarIconPack.FileDescription,
+                        imageVector = noteIconVector(note.icon),
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = Notee.colors.textMuted,
+                        tint = noteIconTint(note.iconColor, Notee.colors.textMuted),
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(

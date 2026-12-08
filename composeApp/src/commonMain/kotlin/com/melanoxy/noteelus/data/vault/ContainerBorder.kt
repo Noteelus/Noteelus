@@ -418,6 +418,9 @@ class ContainerBorder(private val vault: ContainerVault) {
                 creationInstant = now,
                 updatedInstant = now,
                 position = order.nextNotePosition(target),
+                mediaStorage = c.opened.mediaStorage,
+                icon = c.opened.icon,
+                iconColor = c.opened.iconColor,
             )
             order.insertNote(toKey?.let { vault.sealedRow(it, copy) } ?: copy)
         }
@@ -432,6 +435,7 @@ class ContainerBorder(private val vault: ContainerVault) {
         val copy = NoteEntity(
             folderId = target.folderId, containerId = target.containerId, title = copyTitleOf(opened.title, copySuffix), content = opened.content,
             creationInstant = now, updatedInstant = now, position = order.nextNotePosition(target),
+            mediaStorage = opened.mediaStorage, icon = opened.icon, iconColor = opened.iconColor,
         )
         order.insertNote(vault.sealedRow(key, copy))
         return PasteOutcome.Pasted
@@ -450,6 +454,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             border.placeOpenedNote(
                 c.row.id, target.folderId, target.containerId, position, opened.title, opened.content,
                 opened.creationInstant.toEpochMilliseconds(), now.toEpochMilliseconds(), opened.mediaStorage,
+                opened.icon, opened.iconColor,
             )
             noteCrossed(c, null, sourceAccountKey, border.accountKeyOfNoteUuid(c.row.uuid).orEmpty())
         }
@@ -464,7 +469,10 @@ class ContainerBorder(private val vault: ContainerVault) {
             dao.sealNote(c.row.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
             noteCrossed(c, sealed, sourceAccountKey, targetAccountKey)
         } else {
-            dao.openNote(c.row.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds(), opened.mediaStorage)
+            dao.openNote(
+                c.row.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(),
+                opened.updatedInstant.toEpochMilliseconds(), opened.mediaStorage, opened.icon, opened.iconColor,
+            )
             noteCrossed(c, null, sourceAccountKey, targetAccountKey)
         }
     }
@@ -620,6 +628,7 @@ class ContainerBorder(private val vault: ContainerVault) {
                 val noteCopy = NoteEntity(
                     folderId = copyId, title = c.opened.title, content = c.opened.content,
                     creationInstant = now, updatedInstant = now, position = notePosition,
+                    mediaStorage = c.opened.mediaStorage, icon = c.opened.icon, iconColor = c.opened.iconColor,
                 )
                 order.insertNote(toKey?.let { vault.sealedRow(it, noteCopy) } ?: noteCopy)
             }

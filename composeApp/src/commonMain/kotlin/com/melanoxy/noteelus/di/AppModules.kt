@@ -19,6 +19,7 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_12_13
 import com.melanoxy.noteelus.data.local.database.MIGRATION_13_14
 import com.melanoxy.noteelus.data.local.database.MIGRATION_14_15
 import com.melanoxy.noteelus.data.local.database.MIGRATION_15_16
+import com.melanoxy.noteelus.data.local.database.MIGRATION_16_17
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -97,7 +98,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
         .addCallback(SealedRowsGuard)
         .build()
 }

@@ -15,8 +15,11 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_new_note
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import com.melanoxy.noteelus.ui.icons.noteIconTint
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
@@ -93,6 +98,15 @@ fun NoteeTabContent(
                                     .padding(horizontal = if (isDesktop) MediumPadding else DefaultPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                if (noteTabStateItem.icon != null || noteTabStateItem.iconColor != null) {
+                                    Icon(
+                                        imageVector = noteIconVector(noteTabStateItem.icon),
+                                        contentDescription = null,
+                                        tint = noteIconTint(noteTabStateItem.iconColor, LocalContentColor.current),
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                }
                                 Text(
                                     text = noteTabStateItem.title,
                                     modifier = Modifier.wrapContentSize()

@@ -93,6 +93,12 @@ class FakeNoteDao : NoteDao {
         }
     }
 
+    override suspend fun setIcon(noteId: Long, icon: String?, iconColor: String?) {
+        replace(noteId) {
+            if (it.deletedAt == null && it.sealedHead == null) it.copy(icon = icon, iconColor = iconColor) else it
+        }
+    }
+
     override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
         replace(noteId) { if (it.deletedAt == null) it.copy(isFavorite = isFavorite) else it }
     }

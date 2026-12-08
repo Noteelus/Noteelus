@@ -804,6 +804,15 @@ class NoteRepositoryImp(
         }
     }
 
+    override suspend fun setNoteIcon(noteId: Long, icon: String?, iconColor: String?) {
+        val vault = vault
+        if (vault != null && vault.containerOfNote(noteId) != null) {
+            noteEditorSession.afterSavingTheOpenNote { vault.setNoteIcon(noteId, icon, iconColor) }
+        } else {
+            noteDao.setIcon(noteId, icon, iconColor)
+        }
+    }
+
     override suspend fun restoreNoteSnapshot(
         noteId: Long,
         title: String,
