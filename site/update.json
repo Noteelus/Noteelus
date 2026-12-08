@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.137",
+  "version": "1.0.138",
   "publishedAt": "2026-12-08",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.137",
-  "summary": "- Stream-encrypted and migrated remote/online-only Google Drive attachments into encrypted containers when moving clear notes in (or encrypting a container), permanently deleting clear twins from `Noteelus/Attachments/` once no plain note references them. - Enforced sealed-first resolution for encrypted note attachments (`fetchTemp`, `downloadLocally`, `readBytesForExport`, and `remoteAttachmentsFlow`), triggered urgent migration on unlock, and removed local clear leftovers (`video-posters/`, `temp-media/`, `note-snapshots/`) on clear-to-encrypted moves. - Cleaned up orphaned evicted/online-only attachments (plain and sealed) and deduplicated duplicate `.nposter` previews on Google Drive. - Allowed right-click widget insertion on and below empty lines, labeled the Picture insert menu entry as **Media** to match the toolbar, and shortened the media context-menu download label with a Download icon.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.138",
+  "summary": "- Removed dead pre-Spaces UI explorer tree subscriptions (`explorerTreeStateFlow`), eliminating duplicate tree recomputation in the UI. - Removed dead legacy `ContainerVault.systemOnly` encrypted-container biometric code, legacy single-line pipe ` ```map ` parser/highlighter paths, and the unused edge-to-edge PDF export overload.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.137-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-mac-apple-silicon.pkg",
-      "size": 126556814,
-      "sha256": "74756cfc405c89aa561a745d83ccad4c84af2fbc19b64935f44a908ad87d0044"
+      "name": "Noteelus-1.0.138-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-mac-apple-silicon.pkg",
+      "size": 126553347,
+      "sha256": "f18b6eee00ef261c06a3a1f519fa9fce5762565a3e8d80db6f77b1ba8c1747e1"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.137-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-mac-intel.pkg",
-      "size": 138368646,
-      "sha256": "02017efeee6466b415bcb15de433292ef6bbc79b619dc95a2cb3ba5c7a11f075"
+      "name": "Noteelus-1.0.138-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-mac-intel.pkg",
+      "size": 138359365,
+      "sha256": "fa61c83c08b9b55f96bced408e03d159569296395111a253f51d5990a5712e00"
     },
     "windows": {
-      "name": "Noteelus-1.0.137-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-windows.exe",
-      "size": 93949122,
-      "sha256": "7f0edc9ce375ff696abe8606192d70218ae9d097703095d21471b4b54a3020c3"
+      "name": "Noteelus-1.0.138-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-windows.exe",
+      "size": 93941673,
+      "sha256": "9621e2a6598ef4cfb9fb3c339a4dd645017f84a448f5eb7669be768b4f6b5832"
     },
     "android": {
-      "name": "Noteelus-1.0.137-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-android.apk",
-      "size": 15303460,
-      "sha256": "18366517ea4bef241366ea3b5c3be2bfb2b0f4412b24159b82410cf80078fe73"
+      "name": "Noteelus-1.0.138-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.138/Noteelus-1.0.138-android.apk",
+      "size": 15303364,
+      "sha256": "9f527c946a3dc8e04babec1b58869873945c9d72a590809e7c390580d892bd46"
     }
   }
 }
