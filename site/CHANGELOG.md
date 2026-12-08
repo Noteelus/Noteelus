@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.140] - 2026-12-08
+- Made Google Drive sign-out strictly device-local on macOS, Windows, Linux, and Android (both primary and secondary accounts) by removing global OAuth revocation calls (`/revoke` and `AuthorizationClient.revokeAccess`) so disconnecting one device never signs out other devices.
+- Added an optional **Also delete local workspace** toggle (off by default) to the primary Google Drive sign-out confirmation dialog to cleanly remove local Spaces, containers, folders, notes, encrypted container keys/sealed files, unreferenced attachments, version snapshots, and primary Drive sync state on this device without affecting Google Drive, other devices, secondary accounts, LAN Spaces, or Shared-with-me items.
+
 ## [1.0.139] - 2026-12-08
 - Fixed disconnecting the primary Google Drive account from Settings: `NoteeDialogBox` now computes safe-area height directly from `WindowInsets.safeDrawing` rather than an empty `fillMaxSize()` box, preventing dialogs composed inside scrolling containers from collapsing to zero height.
 - Guarded Google Drive primary sign-out and secondary account disconnect coroutines in Settings with `NonCancellable` so closing Settings immediately after confirming cannot abort sign-out mid-revocation.
