@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.134",
-  "publishedAt": "2026-12-07",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.134",
-  "summary": "- Fixed encrypted video preview frame selection (**Choose preview**) by eliminating stream close/open races, reusing a single sealed stream during local scrubbing and filmstrip generation, and always replacing existing remote `.nposter` previews on Google Drive. - Added **Save a copy\u2026** directly inside the `\u00b7\u00b7\u00b7` and context menus for images, videos, audio, and file attachments. - Bundled referenced media into a relative `media/` folder (with rewritten Markdown and ` ```map ` links and automatic decryption for unlocked encrypted containers) when downloading a note (`.zip` when media are attached), folder, container, or space. - Removed the redundant top-right desktop update chip while keeping the bottom update notification banner and Settings indicator. - Fixed Explorer tree scrollbar height calculation and hardened sealed video streaming & Drive delta caching.",
+  "version": "1.0.135",
+  "publishedAt": "2026-12-08",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.135",
+  "summary": "- Fixed Google Drive video streaming and preview frame selection (`openVideoStream`) inside encrypted containers when an online-only video still lives in another open encrypted container or as an unsealed Drive attachment (e.g. after moving notes or encrypting a container). - Added an offscreen Media3 `ExoPlayer` preview frame and thumbnail extractor fallback on Android whenever `MediaMetadataRetriever` cannot decode an encrypted, streamed, or container-specific video. - Prevented initial layout width updates in the preview frame picker from cancelling the initial encrypted stream open/decode, and required a valid decoded frame before enabling **Apply**. - Hardened encrypted preview picker stream handling across Android and desktop by cleanly closing cancelled stream opens, invalidating and retrying broken cached streams once, and recording underlying read-failure diagnostics (with accurate `sealed=true` logging for online-only encrypted videos).",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.134-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-mac-apple-silicon.pkg",
-      "size": 126367504,
-      "sha256": "57260c38fbe90fad03e59636621ad59a97a02add9f319a0658a22a90d66dc30a"
+      "name": "Noteelus-1.0.135-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-mac-apple-silicon.pkg",
+      "size": 126409532,
+      "sha256": "765cc312ac4ca50b7cb0be8d0ab555077bb8192dcabbf48742f4afc575d3cea7"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.134-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-mac-intel.pkg",
-      "size": 138178015,
-      "sha256": "a7356e05756c6e4364a87443fb427a7b34be0f78a65eccce8b36dafcdcbdd446"
+      "name": "Noteelus-1.0.135-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-mac-intel.pkg",
+      "size": 138219304,
+      "sha256": "0a9509d8fd2f0b9a2486a06b5de433116230c7fa99c5d3663a8d735e0063fbf8"
     },
     "windows": {
-      "name": "Noteelus-1.0.134-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-windows.exe",
-      "size": 93542524,
-      "sha256": "b2f27844f5bbb6609fd40c92a42ddbdbabb6a9d1f51d0695486c2545499b5611"
+      "name": "Noteelus-1.0.135-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-windows.exe",
+      "size": 93580948,
+      "sha256": "3536b78006577ceaf5a85bbbdc38db896082dbe68fa8742c9d6e23f5a13e1412"
     },
     "android": {
-      "name": "Noteelus-1.0.134-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.134/Noteelus-1.0.134-android.apk",
-      "size": 15270692,
-      "sha256": "44c52eea7e916aa931f155af67cb18555164f6d90b0f93d1728364bf8b7615ef"
+      "name": "Noteelus-1.0.135-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.135/Noteelus-1.0.135-android.apk",
+      "size": 15287076,
+      "sha256": "a69e8d523533db2c89a740744e149f89d957183d7ce23d0dfd33e1bcc086c289"
     }
   }
 }

@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.135] - 2026-12-08
+- Fixed Google Drive video streaming and preview frame selection (`openVideoStream`) inside encrypted containers when an online-only video still lives in another open encrypted container or as an unsealed Drive attachment (e.g. after moving notes or encrypting a container).
+- Added an offscreen Media3 `ExoPlayer` preview frame and thumbnail extractor fallback on Android whenever `MediaMetadataRetriever` cannot decode an encrypted, streamed, or container-specific video.
+- Prevented initial layout width updates in the preview frame picker from cancelling the initial encrypted stream open/decode, and required a valid decoded frame before enabling **Apply**.
+- Hardened encrypted preview picker stream handling across Android and desktop by cleanly closing cancelled stream opens, invalidating and retrying broken cached streams once, and recording underlying read-failure diagnostics (with accurate `sealed=true` logging for online-only encrypted videos).
+
 ## [1.0.134] - 2026-12-07
 - Fixed encrypted video preview frame selection (**Choose preview**) by eliminating stream close/open races, reusing a single sealed stream during local scrubbing and filmstrip generation, and always replacing existing remote `.nposter` previews on Google Drive.
 - Added **Save a copy…** directly inside the `···` and context menus for images, videos, audio, and file attachments.
