@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.136] - 2026-12-08
+- Fixed Windows startup crash (`java.awt.AWTError: Assistive Technology not found: com.sun.java.accessibility.AccessBridge`) when Java Access Bridge is enabled by bundling `jdk.accessibility` (including the Windows Access Bridge DLLs) in the desktop runtime and defensively filtering unavailable assistive technologies at startup.
+- Added a native OS startup crash dialog (Win32 `MessageBoxW` on Windows, `osascript` on macOS, `zenity`/`kdialog` on Linux — independent of AWT/Swing/Skiko/Compose) that logs early crashes and displays the error summary and `crash.log` path whenever Noteelus fails before opening a window.
+- Updated the Windows app icon (`Noteelus.exe`, shortcuts, installer, and window/taskbar icon) to use rounded squircle corners matching macOS.
+- Restored the Settings gear button in the open panel header and the close (`×`) button in Settings.
+
 ## [1.0.135] - 2026-12-08
 - Fixed Google Drive video streaming and preview frame selection (`openVideoStream`) inside encrypted containers when an online-only video still lives in another open encrypted container or as an unsealed Drive attachment (e.g. after moving notes or encrypting a container).
 - Added an offscreen Media3 `ExoPlayer` preview frame and thumbnail extractor fallback on Android whenever `MediaMetadataRetriever` cannot decode an encrypted, streamed, or container-specific video.
