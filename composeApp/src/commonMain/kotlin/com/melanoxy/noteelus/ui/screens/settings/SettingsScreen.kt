@@ -248,6 +248,7 @@ import noteelus.composeapp.generated.resources.settings_align_tables_detail
 import noteelus.composeapp.generated.resources.settings_show_identifiers
 import noteelus.composeapp.generated.resources.settings_show_identifiers_detail
 import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
+import noteelus.composeapp.generated.resources.space_default_name
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.lock.AppLock
@@ -425,6 +426,7 @@ fun SettingsScreen(
                 )
 
                 // GOOGLE DRIVE
+                val defaultSpaceName = stringResource(Res.string.space_default_name)
                 val primarySpaceCount = if (spaces.size >= 2 || secondaryDriveStatuses.isNotEmpty()) {
                     spaces.count { it.driveAccountEmail.isNullOrBlank() }
                 } else null
@@ -437,7 +439,20 @@ fun SettingsScreen(
                     conflicts = driveConflicts,
                     onSignIn = { coroutineScope.launch { driveAuth?.signIn() } },
                     onSyncNow = { coroutineScope.launch { driveSync?.syncNow() } },
-                    onSignOut = { coroutineScope.launch { withContext(NonCancellable) { driveAuth?.signOut() } } },
+                    onSignOut = { deleteLocalWorkspace ->
+                        coroutineScope.launch {
+                            withContext(NonCancellable) {
+                                if (multiDriveSync != null) {
+                                    multiDriveSync.disconnectPrimaryAccount(
+                                        deleteLocalWorkspace = deleteLocalWorkspace,
+                                        defaultSpaceName = defaultSpaceName,
+                                    )
+                                } else {
+                                    driveAuth?.signOut()
+                                }
+                            }
+                        }
+                    },
                     onOpenConflict = { conflict -> driveConflictQueue.reopen(conflict.noteUuid) },
                     onOpenAllConflicts = { list -> driveConflictQueue.reopenAll(list.map { it.noteUuid }, applyToAll = true) },
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },

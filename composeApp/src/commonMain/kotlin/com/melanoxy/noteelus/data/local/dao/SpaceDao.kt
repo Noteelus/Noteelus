@@ -197,7 +197,16 @@ interface SpaceDao {
         hardDeleteSpaceRow(spaceId)
     }
 
-    // ---- DISCONNECT SECONDARY DRIVE ACCOUNT ----
+    // ---- DISCONNECT DRIVE ACCOUNTS ----
+
+    @Query("DELETE FROM $SPACE_TABLE_NAME WHERE (driveAccountEmail IS NULL OR driveAccountEmail = '') AND uuid != '$SHARED_WITH_ME_SPACE_UUID'")
+    suspend fun deletePrimarySpaces()
+
+    @Query("DELETE FROM $CONTAINER_TABLE_NAME WHERE spaceId IS NULL")
+    suspend fun deleteOrphanContainers()
+
+    @Query("DELETE FROM $FOLDER_TABLE_NAME WHERE containerId IS NULL AND spaceId IS NULL")
+    suspend fun deleteOrphanRootFolders()
 
     @Query("DELETE FROM $SPACE_TABLE_NAME WHERE driveAccountEmail = :email")
     suspend fun deleteSpacesForAccount(email: String)
@@ -232,6 +241,9 @@ interface SpaceDao {
     @Query("DELETE FROM driveRemoteFile WHERE accountKey = :accountKey")
     suspend fun deleteRemoteFilesForAccount(accountKey: String)
 
+    @Query("DELETE FROM sharedOut WHERE accountKey = :accountKey")
+    suspend fun deleteSharedOutForAccount(accountKey: String)
+
     // Cleanly removes all Spaces, containers, folders, notes (via CASCADE) and sync state belonging
     // to a secondary Google account on this device without touching Drive itself.
     @Transaction
@@ -248,5 +260,27 @@ interface SpaceDao {
         deleteDeleteForGoodForAccount(accountKey)
         deleteAccountRoot(accountKey)
         deleteRemoteFilesForAccount(accountKey)
+        deleteSharedOutForAccount(accountKey)
+    }
+
+    // Cleanly removes all primary-account Spaces (and unattached containers/root folders), their
+    // contents (via CASCADE), and primary Drive sync rows on this device without touching Drive,
+    // secondary accounts, LAN Spaces, or Shared-with-me items.
+    @Transaction
+    suspend fun hardDeletePrimaryAccountData() {
+        deleteOrphanContainers()
+        deleteOrphanRootFolders()
+        deletePrimarySpaces()
+        deleteSpaceSyncForAccount("")
+        deleteContainerSyncForAccount("")
+        deleteFolderSyncForAccount("")
+        deleteNoteSyncForAccount("")
+        deleteConflictsForAccount("")
+        deleteSealedSyncForAccount("")
+        deleteSealedConflictsForAccount("")
+        deleteDeleteForGoodForAccount("")
+        deleteAccountRoot("")
+        deleteRemoteFilesForAccount("")
+        deleteSharedOutForAccount("")
     }
 }

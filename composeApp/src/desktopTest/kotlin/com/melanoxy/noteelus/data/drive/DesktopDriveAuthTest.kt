@@ -342,15 +342,33 @@ class DesktopDriveAuthTest {
     }
 
     @Test
-    fun aSignOutRevokesTheTokenAndForgetsIt() = runBlocking<Unit> {
+    fun aSignOutForgetsTheTokenLocallyWithoutRevokingOtherDevices() = runBlocking<Unit> {
         store.keys["google"] = NoteeKey(EMAIL, REFRESH)
         val auth = auth()
         auth.signOut()
 
-        assertEquals(REFRESH, revokeCalls.single()["token"])
+        assertTrue(revokeCalls.isEmpty(), "signOut must not revoke Google's OAuth grant across all devices")
         assertTrue(store.keys.isEmpty())
         assertEquals(DriveAccount.SignedOut, auth.account.value)
         assertNull(auth.accessToken())
+    }
+
+    @Test
+    fun aSecondarySignOutForgetsOnlyThatSecondaryLocallyWithoutRevoking() = runBlocking<Unit> {
+        val secondaryEmail = "sec@example.com"
+        store.keys["google"] = NoteeKey(EMAIL, REFRESH)
+        store.keys["secondary:${secondaryEmail.lowercase()}"] = NoteeKey(secondaryEmail, "1//sec-refresh")
+        val auth = auth()
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
+        assertEquals(listOf(secondaryEmail), auth.secondaryAccounts.value.map { it.email })
+
+        auth.signOutSecondary(secondaryEmail)
+
+        assertTrue(revokeCalls.isEmpty(), "signOutSecondary must not revoke Google's OAuth grant across all devices")
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
+        assertEquals(REFRESH, store.keys["google"]?.secret)
+        assertNull(store.keys["secondary:${secondaryEmail.lowercase()}"])
+        assertTrue(auth.secondaryAccounts.value.isEmpty())
     }
 
     @Test

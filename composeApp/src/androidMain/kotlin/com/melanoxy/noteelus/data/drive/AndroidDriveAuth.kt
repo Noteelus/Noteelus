@@ -9,7 +9,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
@@ -194,22 +193,9 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         }
     }
 
-    // Google is told to take the access back, when it can be reached, and the phone forgets the
-    // account anyway
+    // Clears this device's cached token and remembered account without calling revokeAccess,
+    // which would invalidate Google's grant across all devices signed into Noteelus.
     override suspend fun signOut() {
-        val email = when (val account = accountState.value) {
-            is DriveAccount.SignedIn -> account.email
-            is DriveAccount.MustReconnect -> account.email
-            else -> null
-        }
-        if (email != null) {
-            try {
-                client.revokeAccess(RevokeAccessRequest.builder().setAccount(Account(email, "com.google")).setScopes(scopes).build()).await()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
-        }
         tokens.withLock {
             token?.let { clearToken(it) }
             token = null
@@ -351,12 +337,6 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         }
 
         override suspend fun signOut() {
-            try {
-                client.revokeAccess(RevokeAccessRequest.builder().setAccount(Account(email, "com.google")).setScopes(scopes).build()).await()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
             slotTokens.withLock {
                 slotToken?.let { clearToken(it) }
                 slotToken = null

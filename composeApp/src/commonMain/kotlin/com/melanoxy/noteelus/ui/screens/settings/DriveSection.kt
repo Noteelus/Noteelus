@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -122,6 +123,8 @@ import noteelus.composeapp.generated.resources.drive_sign_in
 import noteelus.composeapp.generated.resources.drive_sign_out
 import noteelus.composeapp.generated.resources.drive_sign_out_confirm_message
 import noteelus.composeapp.generated.resources.drive_sign_out_confirm_title
+import noteelus.composeapp.generated.resources.drive_sign_out_delete_local_detail
+import noteelus.composeapp.generated.resources.drive_sign_out_delete_local_title
 import noteelus.composeapp.generated.resources.drive_signed_out_description
 import noteelus.composeapp.generated.resources.drive_state_off
 import noteelus.composeapp.generated.resources.drive_state_offline
@@ -306,11 +309,14 @@ internal fun driveStateText(state: DriveSyncState): String = when (state) {
 }
 
 // Primary account sign-out confirmation dialog.
+// Only signs out this device; defaults to keeping the local workspace intact (`deleteLocalWorkspace = false`),
+// with an explicit toggle to wipe local Spaces, notes, encrypted containers, and attachments for this account.
 @Composable
 private fun PrimarySignOutConfirmDialog(
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (deleteLocalWorkspace: Boolean) -> Unit,
 ) {
+    var deleteLocalWorkspace by remember { mutableStateOf(false) }
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Logout,
         dialogTitleResourceId = Res.string.drive_sign_out_confirm_title,
@@ -320,10 +326,49 @@ private fun PrimarySignOutConfirmDialog(
         onDismissRequest = onDismiss,
         confirmTextResourceId = Res.string.drive_sign_out,
         isConfirmDestructive = true,
-        onConfirmation = onConfirm,
+        onConfirmation = { onConfirm(deleteLocalWorkspace) },
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
-        additionalContent = null,
+        maxWidth = 440.dp,
+        additionalContent = {
+            val borderColor = if (deleteLocalWorkspace) Notee.colors.error else Notee.colors.border
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Notee.colors.insetBg)
+                    .border(
+                        width = if (deleteLocalWorkspace) 1.5.dp else 1.dp,
+                        color = borderColor,
+                        shape = RoundedCornerShape(8.dp),
+                    )
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .toggleable(
+                        value = deleteLocalWorkspace,
+                        role = Role.Switch,
+                        onValueChange = { deleteLocalWorkspace = it },
+                    )
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(Res.string.drive_sign_out_delete_local_title),
+                        style = NoteeStyle().copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (deleteLocalWorkspace) Notee.colors.error else Notee.colors.text,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(Res.string.drive_sign_out_delete_local_detail),
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textMuted),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                SettingsSwitch(checked = deleteLocalWorkspace)
+            }
+        },
     )
 }
 
@@ -518,7 +563,7 @@ fun driveSettingsRows(
     conflicts: List<DriveConflict>,
     onSignIn: () -> Unit,
     onSyncNow: () -> Unit,
-    onSignOut: () -> Unit,
+    onSignOut: (deleteLocalWorkspace: Boolean) -> Unit,
     onOpenConflict: (DriveConflict) -> Unit,
     // The « Noteelus » folder's id once Drive has it; the row opens it in the browser or the Drive app
     folderId: String? = null,
@@ -603,9 +648,9 @@ fun driveSettingsRows(
                 if (showConfirmDialog) {
                     PrimarySignOutConfirmDialog(
                         onDismiss = { showConfirmDialog = false },
-                        onConfirm = {
+                        onConfirm = { deleteLocalWorkspace ->
                             showConfirmDialog = false
-                            onSignOut()
+                            onSignOut(deleteLocalWorkspace)
                         },
                     )
                 }
@@ -661,9 +706,9 @@ fun driveSettingsRows(
                 if (showConfirmDialog) {
                     PrimarySignOutConfirmDialog(
                         onDismiss = { showConfirmDialog = false },
-                        onConfirm = {
+                        onConfirm = { deleteLocalWorkspace ->
                             showConfirmDialog = false
-                            onSignOut()
+                            onSignOut(deleteLocalWorkspace)
                         },
                     )
                 }

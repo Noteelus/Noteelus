@@ -147,7 +147,7 @@
     <string name="media_editor_video_step_forward">Avancer de 0,1 seconde</string>
     <string name="media_editor_video_step_forward_1s">Avancer de 1 seconde</string>
     <string name="media_editor_video_step_forward_10s">Avancer de 10 secondes</string>
-    <string name="media_editor_video_hint">Scindez au début puis à la fin d\'un passage, puis cliquez sur Couper ce passage. Appuyez sur Espace pour lire le résultat.</string>
+    <string name="media_editor_video_hint">Scindez au début puis à la fin d'un passage, puis cliquez sur Couper ce passage. Appuyez sur Espace pour lire le résultat.</string>
     <string name="media_editor_video_frame_preview_hint">Aperçu image par image au curseur. Appuyez sur Espace pour lire un aperçu du résultat (exporté en MP4).</string>
     <string name="media_editor_video_audio_track">Audio</string>
     <string name="media_editor_video_audio_track_number">Piste</string>
@@ -705,7 +705,9 @@
     <string name="drive_encrypted_twice_description">Google Drive garde celui de l'autre appareil. Celui de cet appareil reste ici, sous son mot de passe, et n'est plus envoyé : ce que vous y écrivez ici ne va sur aucun autre appareil.</string>
     <string name="drive_sign_out">Se déconnecter</string>
     <string name="drive_sign_out_confirm_title">Se déconnecter de Google Drive ?</string>
-    <string name="drive_sign_out_confirm_message">Vos notes restent sur cet appareil. Elles restent aussi sur Drive et ne sont plus synchronisées.</string>
+    <string name="drive_sign_out_confirm_message">Seul cet appareil sera déconnecté. Vos notes restent sur Google Drive et sur vos autres appareils.</string>
+    <string name="drive_sign_out_delete_local_title">Supprimer aussi l'espace de travail local</string>
+    <string name="drive_sign_out_delete_local_detail">Supprime de cet appareil les espaces, notes, conteneurs chiffrés et fichiers locaux liés à ce compte. Rien n'est supprimé sur Google Drive.</string>
     <string name="drive_reconnect">Reconnecter</string>
     <string name="drive_conflict_changed_both">Modifiée ici et sur Drive</string>
     <string name="drive_conflict_merging_by_hand">En cours de fusion à la main</string>

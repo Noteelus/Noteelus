@@ -25,6 +25,7 @@ import noteelus.composeapp.generated.resources.drive_secondary_add
 import noteelus.composeapp.generated.resources.drive_sign_in
 import noteelus.composeapp.generated.resources.drive_sign_out
 import noteelus.composeapp.generated.resources.drive_sign_out_confirm_title
+import noteelus.composeapp.generated.resources.drive_sign_out_delete_local_title
 import noteelus.composeapp.generated.resources.drive_spaces_count
 import noteelus.composeapp.generated.resources.drive_state_syncing
 import noteelus.composeapp.generated.resources.drive_sync_now
@@ -594,6 +595,70 @@ class DriveSectionTest {
             scene.renderFrame()
             scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == addAccount } == true }
             waitUntil("add account called") { addCalls.get() == 1 }
+        }
+    }
+
+    @Test
+    fun primarySignOutDialogPassesDeleteLocalToggleState() = runBlocking {
+        val signOutAnswers = mutableListOf<Boolean>()
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Off,
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = { deleteLocal -> signOutAnswers += deleteLocal },
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val menuLabel = getString(Res.string.a11y_drive_account_menu)
+            val signOutText = getString(Res.string.drive_sign_out)
+            val dialogTitle = getString(Res.string.drive_sign_out_confirm_title)
+            val toggleTitle = getString(Res.string.drive_sign_out_delete_local_title)
+
+            // 1. Default (toggle off) passes false
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(menuLabel) == true
+            }
+            waitUntil("Sign out menu entry shown") { scene.texts.any { it.first == signOutText } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }
+            waitUntil("Dialog shown") { scene.texts.any { it.first == dialogTitle } }
+            val confirm1 = scene.allBoundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }.last()
+            scene.clickAt(confirm1.center.x, confirm1.center.y)
+            waitUntil("First signOut recorded") { signOutAnswers.size == 1 }
+            assertEquals(listOf(false), signOutAnswers)
+
+            // 2. Toggle on then confirm passes true
+            Thread.sleep(100)
+            scene.renderFrame()
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(menuLabel) == true
+            }
+            waitUntil("Sign out menu entry shown again") { scene.texts.any { it.first == signOutText } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }
+            waitUntil("Dialog shown again") { scene.texts.any { it.first == dialogTitle } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == toggleTitle } == true
+            }
+            Thread.sleep(80)
+            scene.renderFrame()
+            val confirm2 = scene.allBoundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }.last()
+            scene.clickAt(confirm2.center.x, confirm2.center.y)
+            waitUntil("Second signOut recorded") { signOutAnswers.size == 2 }
+            assertEquals(listOf(false, true), signOutAnswers)
         }
     }
 }
