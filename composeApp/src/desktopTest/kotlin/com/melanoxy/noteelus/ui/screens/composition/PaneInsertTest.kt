@@ -490,8 +490,8 @@ class PaneInsertTest {
         val offered = actions.flatMap(::kindsOf).toSet()
         // What the list has that the toolbar has no button for: the two lists with no box, the divider
         assertEquals(setOf(PaneInsertKind.BulletList, PaneInsertKind.NumberedList, PaneInsertKind.Divider), PaneInsertKind.entries.toSet() - offered)
-        // In the toolbar's own words, but the paragraph and the picture, which the + always named so
-        (offered - PaneInsertKind.Text - PaneInsertKind.Picture).forEach { kind ->
+        // In the toolbar's own words, except the paragraph, which the + always named so
+        (offered - PaneInsertKind.Text).forEach { kind ->
             assertTrue(kind.label in buttons, "$kind is not named as a button of the toolbar is")
         }
         // Each of them is written by the toolbar's own function: PaneBlockWritesTest reads what it writes

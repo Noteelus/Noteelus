@@ -387,7 +387,6 @@
     <string name="composition_insert_list">List</string>
     <string name="composition_insert_bullet_list">Bullet list</string>
     <string name="composition_insert_numbered_list">Numbered list</string>
-    <string name="composition_insert_picture">Picture</string>
     <string name="composition_insert_divider">Divider</string>
     <string name="composition_text_formula">Formula</string>
     <string name="composition_text_value">Value of a field</string>
