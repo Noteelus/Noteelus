@@ -7,6 +7,8 @@ import com.melanoxy.noteelus.data.demo.DEMO_NOTES
 import com.melanoxy.noteelus.data.demo.DEMO_WELCOME
 import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_ONLINE_ONLY
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -935,14 +937,91 @@ class DriveSyncTest {
         c.synced()
         c.sync.flush()
 
+        val expectedDriveBytes = drive.files.values
+            .filter { !it.isFolder }
+            .sumOf { it.reportedSize ?: it.bytes?.size?.toLong() ?: it.content.encodeToByteArray().size.toLong() }
         val quota = assertNotNull(c.sync.quota.value)
         assertEquals(5_000_000_000L, quota.usageBytes)
         assertEquals(15_000_000_000L, quota.limitBytes)
-        assertEquals(content.encodeToByteArray().size.toLong() + 1_000L, quota.noteelusBytes)
+        assertEquals(expectedDriveBytes, quota.noteelusBytes)
+        assertTrue(quota.noteelusBytes >= content.encodeToByteArray().size.toLong() + 1_000L)
 
         c.auth.signOut()
         c.syncNow()
         assertNull(c.sync.quota.value)
+    }
+
+    @Test
+    fun quotaNoteelusBytesIsIdenticalAcrossDevicesRegardlessOfLocalStorageAndLockState() = runBlocking<Unit> {
+        val devA = SyncDevice(drive, filesAfterNotes = true).also { devices += it }
+        val devB = SyncDevice(drive, filesAfterNotes = true).also { devices += it }
+
+        fun totalDriveFileBytes(): Long = drive.files.values
+            .filter { !it.isFolder }
+            .sumOf { it.reportedSize ?: it.bytes?.size?.toLong() ?: it.content.encodeToByteArray().size.toLong() }
+
+        drive.quotaUsageBytes = 31L * 1024L * 1024L * 1024L
+        drive.quotaLimitBytes = 20L * 1024L * 1024L * 1024L * 1024L
+
+        val work = devA.folder("Work")
+        val onlinePic = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+        devA.file(onlinePic, ByteArray(50_000) { 1 })
+        devA.database.noteDao().insertLast(
+            NoteEntity(
+                folderId = work,
+                title = "Online media",
+                content = "cloud\n![p]($onlinePic)",
+                mediaStorage = MEDIA_STORAGE_ONLINE_ONLY,
+            )
+        )
+
+        val box = devA.container("Coffre")
+        val sealedPic = "0f8c3a52-7b1e-4c55-9d3e-2a6b7c8d9e01.jpg"
+        devA.file(sealedPic, ByteArray(40_000) { 2 })
+        File(checkNotNull(devA.dataFolder), sealedPic).writeBytes(ByteArray(40_000) { 2 })
+        devA.noteIn(box, "Secret", "![s]($sealedPic)")
+        devA.encrypt(box)
+        val boxUuid = checkNotNull(devA.database.sealedDao().container(box)).uuid
+        devA.vaultHere().filesDone(boxUuid)
+
+        devA.syncedWithFiles()
+        // Device B pulls with online-only media not stored locally and with the encrypted container locked.
+        devB.syncedWithFiles()
+        assertNull(devB.fileOrNull(onlinePic))
+        assertTrue(devB.database.sealedDao().encryptedContainers().single().isEncrypted)
+        assertTrue(boxUuid !in devB.vaultHere().state.value.open)
+
+        val expectedInitial = totalDriveFileBytes()
+        val quotaA1 = assertNotNull(devA.sync.quota.value)
+        val quotaB1 = assertNotNull(devB.sync.quota.value)
+        assertEquals(expectedInitial, quotaA1.noteelusBytes)
+        assertEquals(quotaA1.noteelusBytes, quotaB1.noteelusBytes)
+
+        // Device A uploads another large attachment; Device B syncs within the 30-minute throttle
+        // and must immediately update its Drive-backed noteelusBytes to match Device A.
+        val secondPic = "71111111-1111-4111-8111-111111111111.png"
+        devA.file(secondPic, ByteArray(25_000) { 3 })
+        devA.note(work, "Second", "![p2]($secondPic)")
+        devA.syncedWithFiles()
+        devB.syncedWithFiles()
+
+        val expectedAfterAdd = totalDriveFileBytes()
+        assertEquals(expectedAfterAdd, assertNotNull(devA.sync.quota.value).noteelusBytes)
+        assertEquals(expectedAfterAdd, assertNotNull(devB.sync.quota.value).noteelusBytes)
+
+        // Deleting the plain note and emptying local trash moves its attachment into Drive's Trash,
+        // which still consumes Drive quota. A freshly signed-in Device C must agree with Device A.
+        val secondNoteId = devA.note("Second").id
+        devA.repository.deleteNote(secondNoteId)
+        devA.repository.emptyTrash()
+        devA.syncedWithFiles()
+
+        val devC = SyncDevice(drive, filesAfterNotes = true).also { devices += it }
+        devC.syncedWithFiles()
+
+        val expectedAfterTrash = totalDriveFileBytes()
+        assertEquals(expectedAfterTrash, assertNotNull(devA.sync.quota.value).noteelusBytes)
+        assertEquals(expectedAfterTrash, assertNotNull(devC.sync.quota.value).noteelusBytes)
     }
 
     @Test

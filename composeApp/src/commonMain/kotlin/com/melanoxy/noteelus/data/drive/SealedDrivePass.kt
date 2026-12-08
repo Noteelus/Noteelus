@@ -539,7 +539,12 @@ internal class SealedDrivePass(
             }
             if (!changedThere) {
                 drive.delete(folder.id)
-                driveDao.deleteRemoteFiles((listOf(folder.id) + tree.childrenOf(folder.id).map { it.id }).distinct())
+                val cachedMediaChildren = driveDao.remoteFilesByKinds(DRIVE_MEDIA_KINDS)
+                    .filter { folder.id in it.toDriveFile().parents }
+                    .map { it.fileId }
+                driveDao.deleteRemoteFiles(
+                    (listOf(folder.id) + tree.childrenOf(folder.id).map { it.id } + cachedMediaChildren).distinct()
+                )
                 deletedFolders += folder.id
             }
         }

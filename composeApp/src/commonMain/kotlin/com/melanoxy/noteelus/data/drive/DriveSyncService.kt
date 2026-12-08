@@ -675,13 +675,15 @@ class DriveSyncService(
             askedSinceSync.value = emptySet()
             files?.notesSynced()
             if (!forExit) {
-                readQuotaIfDue(force = false)
                 // The notes are synced already: their files go after, out of this lock, so
                 // that a large one never holds back the next sync of the notes
+                val mediaSig: Int
+                val cacheSeeded: Boolean
+                val willRunFiles: Boolean
                 if (filesAfterNotes && files != null) {
-                    val mediaSig = computeMediaSignature()
-                    val cacheSeeded = accountDao.accountRoot()?.attachmentsCacheSeeded == true
-                    val shouldRunFiles = syncResult.fullSync ||
+                    mediaSig = computeMediaSignature()
+                    cacheSeeded = accountDao.accountRoot()?.attachmentsCacheSeeded == true
+                    willRunFiles = syncResult.fullSync ||
                         syncResult.remoteMediaChanged ||
                         !cacheSeeded ||
                         !filesPassClean ||
@@ -689,8 +691,17 @@ class DriveSyncService(
                         transfers.value.isNotEmpty() ||
                         mediaSig != lastMediaSignature ||
                         files.hasPendingLocalUploads()
+                } else {
+                    mediaSig = lastMediaSignature ?: 0
+                    cacheSeeded = true
+                    willRunFiles = false
+                }
+                if (!willRunFiles || cacheSeeded) {
+                    readQuotaIfDue(force = syncResult.remoteMediaChanged)
+                }
+                if (filesAfterNotes && files != null) {
                     lastMediaSignature = mediaSig
-                    if (shouldRunFiles) {
+                    if (willRunFiles) {
                         filesPassClean = false
                         freshDeltaAvailableForFiles = true
                         val urgentFiles = hadLocalChangesToPush && files.hasPendingLocalUploads()
@@ -758,7 +769,12 @@ class DriveSyncService(
     private suspend fun readQuotaIfDue(force: Boolean) {
         if (!readsQuota) return
         val lastRead = lastQuotaReadAt
-        if (!force && quotaFlow.value != null && lastRead != null && clock.now() - lastRead < QUOTA_REFRESH_INTERVAL) {
+        val current = quotaFlow.value
+        if (!force && current != null && lastRead != null && clock.now() - lastRead < QUOTA_REFRESH_INTERVAL) {
+            val updated = noteelusBytes()
+            if (updated != current.noteelusBytes) {
+                quotaFlow.value = current.copy(noteelusBytes = updated)
+            }
             return
         }
         readQuota()
@@ -780,31 +796,15 @@ class DriveSyncService(
         }
     }
 
+    // Total bytes held on Google Drive for this account (all non-folder Noteelus items & media,
+    // including sealed files, posters, and Drive-trashed items that still count toward quota).
+    // Reading from the synced Drive metadata cache makes the number identical across devices
+    // regardless of local storage mode (Local / Large online / Online only) or lock state.
     private suspend fun noteelusBytes(): Long {
-        val notes = accountDao.allNotes()
-        val plainNotesBytes = notes.sumOf { it.content.encodeToByteArray().size.toLong() }
-        val localSizes = storage?.storedFileSizes().orEmpty()
-        val usedPlainFiles = notes.flatMapTo(mutableSetOf()) { attachmentNamesOf(it.content) }
-        val plainFilesBytes = usedPlainFiles.sumOf { localSizes[it] ?: 0L }
-        val sealedDao = sealedDao
-        val sealedBytes = if (sealedDao == null) 0L else {
-            sealedDao.encryptedContainers().sumOf { container ->
-                val keyBytes = sealedDao.keyFile(container.uuid)?.encodeToByteArray()?.size?.toLong() ?: 0L
-                val foldersBytes = sealedDao.foldersOfContainer(container.id).sumOf { folder ->
-                    folder.sealedHead?.let { sealedFolderFile(it).encodeToByteArray().size.toLong() } ?: 0L
-                }
-                val notesBytes = sealedDao.notesOfContainer(container.id).sumOf { note ->
-                    val head = note.sealedHead
-                    val body = note.sealedBody
-                    if (head != null && body != null) sealedNoteFile(head, body).encodeToByteArray().size.toLong() else 0L
-                }
-                val filesBytes = vault?.sealedFiles?.let { sf ->
-                    sf.sealedFileUuids(container.uuid).sumOf { uuid -> sf.size(sf.sealedFileOf(container.uuid, uuid)) ?: 0L }
-                } ?: 0L
-                keyBytes + foldersBytes + notesBytes + filesBytes
-            }
-        }
-        return plainNotesBytes + plainFilesBytes + sealedBytes
+        return accountDao.remoteFiles()
+            .asSequence()
+            .filter { it.kind !in DRIVE_FOLDER_KINDS }
+            .sumOf { (it.size ?: 0L).coerceAtLeast(0L) }
     }
 
     // A pass of the files, unless one runs: that one then makes another once it is over
@@ -870,7 +870,7 @@ class DriveSyncService(
                 filesPassFailed = false
                 return
             }
-            if (mutatedDrive) readQuotaIfDue(force = true)
+            readQuotaIfDue(force = mutatedDrive)
             val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming }
             filesPassFailed = unfinished
             if (!unfinished && !filesAgain) {

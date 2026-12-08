@@ -109,7 +109,7 @@ data class DriveFile(
     val modifiedTime: Instant,
     val createdTime: Instant,
     val appProperties: Map<String, String>,
-    val size: Long? = null, // in bytes, for a file sent as bytes; null for a folder or a note
+    val size: Long? = null, // in bytes for files (Drive reports size for any file, null for folders)
     // Drive's `version`: changes with any change, its name, place, trash and properties too. A plain
     // note's title is its name, which leaves the revision as it was (the review of K5)
     val version: String = "",
@@ -235,12 +235,13 @@ class DriveClient(
         return list(kinds)
     }
 
-    // Plain attachments, sealed files (.nfile), and sealed video posters (.nposter) in one Drive listing request.
+    // Plain attachments, sealed files (.nfile), and sealed video posters (.nposter), trashed or not,
+    // in one Drive listing request (trashed media still consumes Drive quota).
     suspend fun listAllMediaFiles(): List<DriveFile> {
         return list(
-            "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } or " +
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } or " +
                 "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } or " +
-                "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' }) and trashed = false"
+                "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_POSTER' }"
         )
     }
 
