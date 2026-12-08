@@ -451,13 +451,6 @@ fun CompositionScreen(
         // note has the paragraph it wrote, on the same key: the item, its focus and its caret stay
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
         var isAutoEndParagraph by remember { mutableStateOf(false) }
-        paneBlocks.onInsert = { itemKey, kind ->
-            if (itemKey != null && itemKey == endParagraph?.key && kind != PaneInsertKind.Text) {
-                endParagraph = null
-                isAutoEndParagraph = false
-            }
-            compositionUiState.onInsertBlock(itemKey, kind)
-        }
         paneBlocks.onDelete = { key ->
             if (graphPanels.openKey == key) graphPanels.openKey = null
             if (mapPanels.openKey == key) mapPanels.openKey = null
@@ -624,6 +617,16 @@ fun CompositionScreen(
         }
 
         val carets = remember { PaneCarets() }
+        paneBlocks.onInsert = { itemKey, kind ->
+            if (itemKey != null && itemKey == endParagraph?.key && kind != PaneInsertKind.Text) {
+                endParagraph = null
+                isAutoEndParagraph = false
+            }
+            if (kind == PaneInsertKind.Text && itemKey != null && shownItems.any { it.key == itemKey && it.isAnEmptyLine }) {
+                carets.take(itemKey, caret = 0)
+            }
+            compositionUiState.onInsertBlock(itemKey, kind)
+        }
         // A click or a tap in a gap between two blocks: where empty lines of the note are there, the
         // caret goes on the one under the gap (4.2); where there are none, a line is opened there,
         // as next to a picture. Typed text then never lands in the paragraph that had the caret

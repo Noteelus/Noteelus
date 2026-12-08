@@ -121,6 +121,20 @@ class PaneGapInsertTest {
         app.waitForEditorText(note)
     }
 
+    @Test
+    fun aRightClickInTheGapBelowAnEmptyLineOpensTheListAndWritesThere() = runBlocking {
+        val text = "### Bugs\n\n- un\n- deux\n\n\n### Inspiration"
+        open(text, shows = "Inspiration")
+        val inspiration = boundsOfText("Inspiration")
+        openTheListAt(Offset(inspiration.left + 40f, inspiration.top - 3f))
+        assertFalse(editInEditor in menuLabels(), "the menu shows ${menuLabels()}")
+        assertEquals(1, scene.popupCount)
+        choose(PaneInsertKind.Divider)
+        app.waitForEditorText("### Bugs\n\n- un\n- deux\n\n---\n\n### Inspiration")
+        app.ui { session.undo(app.bufferId) }
+        app.waitForEditorText(text)
+    }
+
     // A gap between two blocks of a section is the section's: the block goes inside it, and the
     // section's own menu stays closed
     @Test

@@ -97,7 +97,7 @@ class PaneInsertTest {
         val (folder, notes) = app.folder("Folder", "Note" to text)
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText(text)
-        val last = text.lines().last { it.isNotBlank() && !it.startsWith(":") && !it.startsWith("|") }.removePrefix("# ")
+        val last = text.lines().last { it.isNotBlank() && !it.startsWith(":") && !it.startsWith("|") }.trimStart('#', ' ')
         app.waitUntil("the pane shows '$last', it shows ${scene.texts.map { it.first }}") { scene.renderFrame(); scene.texts.any { it.first == last } }
     }
 
@@ -278,9 +278,9 @@ class PaneInsertTest {
         assertEquals(PaneInsertKind.entries.size, chosen.size)
     }
 
-    // An empty line of the note is no block to write after: its menu has no Insérer, as it has no +
+    // An empty line of the note offers Insérer too, writing directly on that line
     @Test
-    fun anEmptyLineOffersNoInserer() = runBlocking {
+    fun anEmptyLineOffersInserer() = runBlocking {
         open("Un paragraphe\n\n\n\nFin")
         val emptyLine = app.renderedItems.first { it.isAnEmptyLine }
         val paragraph = app.renderedItems.first { !it.isAnEmptyLine }
@@ -297,8 +297,41 @@ class PaneInsertTest {
         }.use { it.renderFrame() }
         fun offers(entries: List<NoteeMenuEntry>) = entries.any { it is NoteeMenuEntry.SubMenu && it.label == insert }
         assertTrue(offers(ofTheParagraph))
-        assertFalse(offers(ofTheEmptyLine))
+        assertTrue(offers(ofTheEmptyLine))
         assertFalse(offers(ofAPaneThatOnlyReads))
+    }
+
+    @Test
+    fun rightClickOnFocusedEmptyLineBetweenListAndHeadingInsertsWidget() = runBlocking {
+        val text = "### Bugs\n\n- un\n- deux\n\n\n### Inspiration"
+        open(text)
+        val deux = boundsOfText("deux")
+        val inspiration = boundsOfText("Inspiration")
+        val emptyCenter = Offset(deux.left + 40f, (deux.bottom + inspiration.top) / 2f)
+
+        suspend fun insertAtEmptyLine(kind: PaneInsertKind) {
+            scene.clickAt(emptyCenter.x, emptyCenter.y)
+            app.waitUntil("the empty line takes the caret") { scene.renderFrame(); scene.focusedFieldText == "" }
+            scene.rightClickAt(emptyCenter.x, emptyCenter.y)
+            waitForMenu("the empty line's menu offers $insert, it shows ${menuLabels()}") { insert in menuLabels() }
+            scene.clickOn(isText(insert))
+            waitForMenu("the list shows ${label(kind)}, it shows ${menuLabels()}") { label(kind) in menuLabels() }
+            val entry = scene.popupTexts.last { it.first == label(kind) }.second
+            scene.clickAt(entry.center.x, entry.center.y)
+            app.waitUntil("the menus are closed") { scene.renderFrame(); scene.clockMillis += 1_000; scene.popupCount == 0 }
+        }
+
+        insertAtEmptyLine(PaneInsertKind.Divider)
+        app.waitForEditorText("### Bugs\n\n- un\n- deux\n\n---\n\n### Inspiration")
+        undo()
+        app.waitForEditorText(text)
+        app.waitUntil("the empty line is back") { scene.renderFrame(); app.renderedItems.any { it.isAnEmptyLine } }
+
+        insertAtEmptyLine(PaneInsertKind.Graph)
+        val graph = blocksOf(app.editorText).filterIsInstance<NoteeBlock.Code>().singleOrNull { it.language.startsWith("graph") }
+        assertTrue(graph != null && app.editorText.endsWith("\n\n### Inspiration"), "unexpected note: '${app.editorText}'")
+        undo()
+        app.waitForEditorText(text)
     }
 
     // A note of a newer Notee is only read by the pane: nothing is written into it
