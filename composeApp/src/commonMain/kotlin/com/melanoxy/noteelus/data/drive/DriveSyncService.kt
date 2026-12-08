@@ -285,6 +285,7 @@ class DriveSyncService(
                 sf.resealedUuidsOf(containerUuid).isNotEmpty() ||
                     sf.dirtyPosterUuidsOf(containerUuid).isNotEmpty() ||
                     sf.filesAreLeft(containerUuid) ||
+                    sf.pendingMigrationUuidsOf(containerUuid).isNotEmpty() ||
                     sf.mergeMarkOf(containerUuid) != null
                 )
         ) {
@@ -915,8 +916,9 @@ class DriveSyncService(
         val previous = tempJob
         tempJob = scope.launch(context) {
             previous?.join()
+            val sealedUuid = session.editorStateFlow.value.noteId?.let { vault?.containerOfNote(it)?.uuid }
             tempMutex.withLock {
-                target.fetchTemp(names)
+                target.fetchTemp(names, sealedUuid)
             }
         }
     }
@@ -935,7 +937,8 @@ class DriveSyncService(
     override suspend fun downloadAttachmentLocally(name: String, noteId: Long?): Boolean {
         val target = files ?: return false
         return withContext(context) {
-            tempMutex.withLock { target.downloadLocally(name) }
+            val sealedUuid = (noteId ?: session.editorStateFlow.value.noteId)?.let { vault?.containerOfNote(it)?.uuid }
+            tempMutex.withLock { target.downloadLocally(name, sealedUuid) }
         }
     }
 
@@ -987,7 +990,10 @@ class DriveSyncService(
 
     override suspend fun readAttachmentBytesForExport(name: String, noteId: Long?): ByteArray? {
         val target = files ?: return null
-        return withContext(context) { target.readBytesForExport(name) }
+        return withContext(context) {
+            val sealedUuid = (noteId ?: session.editorStateFlow.value.noteId)?.let { vault?.containerOfNote(it)?.uuid }
+            target.readBytesForExport(name, sealedUuid)
+        }
     }
 
     override suspend fun fetchVideoPoster(storedName: String): String? {

@@ -192,7 +192,7 @@ internal class DriveAttachments(
     ) {
         remoteLock.withLock {
             plainRemoteAttachments = transform(plainRemoteAttachments)
-            remoteAttachmentsFlow.value = sealedRemoteAttachments + plainRemoteAttachments
+            remoteAttachmentsFlow.value = plainRemoteAttachments + sealedRemoteAttachments
         }
     }
 
@@ -201,7 +201,7 @@ internal class DriveAttachments(
     ) {
         remoteLock.withLock {
             sealedRemoteAttachments = transform(sealedRemoteAttachments)
-            remoteAttachmentsFlow.value = sealedRemoteAttachments + plainRemoteAttachments
+            remoteAttachmentsFlow.value = plainRemoteAttachments + sealedRemoteAttachments
         }
     }
 
@@ -1150,8 +1150,76 @@ internal class DriveAttachments(
 
     // ---- ON-DEMAND / INDIVIDUAL MEDIA ----
 
-    suspend fun fetchTemp(names: Set<String>) {
+    suspend fun fetchTemp(names: Set<String>, sealedContainerUuid: String? = null) {
         if (names.isEmpty()) return
+        if (sealedContainerUuid != null) {
+            val currentVault = vault ?: return
+            val files = currentVault.sealedFiles ?: return
+            val pending = names.filterNot { name -> currentVault.shownPathOf(sealedContainerUuid, name) != null }.toSet()
+            if (pending.isEmpty()) return
+            tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Coming } }
+            val resolvedSealed = mutableMapOf<String, Pair<String, DriveFile>>()
+            val resolvedPlainFallback = mutableMapOf<String, DriveFile>()
+            try {
+                val cachedSealed = findCachedSealedOnDrive(pending, preferredContainerUuid = sealedContainerUuid)
+                resolvedSealed += cachedSealed
+                val stillMissing = pending.filter { it !in cachedSealed }
+                if (stillMissing.isNotEmpty()) {
+                    resolvedSealed += findSealedOnDriveTargeted(stillMissing.toSet(), preferredContainerUuid = sealedContainerUuid)
+                }
+                for (name in pending) {
+                    if (name !in resolvedSealed) {
+                        findPlainAttachmentCachedOrTargeted(name)?.let { resolvedPlainFallback[name] = it }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                tempTransfersFlow.update { current -> current + pending.associateWith { AttachmentTransfer.Failed } }
+                return
+            }
+            for (name in pending) {
+                val fileUuid = uuidPartOf(name)
+                val sealedTarget = resolvedSealed[name]
+                if (sealedTarget != null && fileUuid != null) {
+                    val (containerUuid, driveFile) = sealedTarget
+                    if (downloadSealed(files, containerUuid, fileUuid, driveFile)) {
+                        tempSealedLock.withLock { tempSealedFiles += (containerUuid to fileUuid) }
+                        tempTransfersFlow.update { it - name }
+                        localMediaVersionFlow.update { it + 1 }
+                    } else {
+                        AppDiagnostics.recordError(
+                            tag = "drive",
+                            event = "fetch_temp_sealed_failed",
+                            details = "ext=${AppDiagnostics.safeExtensionOf(name)} size=${driveFile.size}",
+                        )
+                        tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
+                    }
+                } else {
+                    val plainFallback = resolvedPlainFallback[name]
+                    if (plainFallback != null && fileUuid != null) {
+                        val ok = try {
+                            currentVault.sealPlainStreamToSealedFile(sealedContainerUuid, fileUuid, plainFallback.size) { onChannel ->
+                                drive.downloadTo(plainFallback.id, onChannel)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (ok) {
+                            tempTransfersFlow.update { it - name }
+                            localMediaVersionFlow.update { it + 1 }
+                        } else {
+                            tempTransfersFlow.update { it + (name to AttachmentTransfer.Failed) }
+                        }
+                    } else {
+                        tempTransfersFlow.update { it + (name to AttachmentTransfer.NotOnDrive) }
+                    }
+                }
+            }
+            return
+        }
         val pending = names.filterNot { name ->
             isHere(name) || runCatching { storage.tempFileExists(name) }.getOrDefault(false) || isSealedLocally(name)
         }.toSet()
@@ -1175,11 +1243,19 @@ internal class DriveAttachments(
                 resolvedSealed += cachedSealed
                 val stillMissing = missingAfterPlainCache.filter { it !in cachedSealed }
                 for (name in stillMissing) {
+                    val checkSealedFirst = !sealedDao.aPlainNoteNames(name)
+                    if (checkSealedFirst) {
+                        val sealedFound = findSealedOnDriveTargeted(setOf(name))[name]
+                        if (sealedFound != null) {
+                            resolvedSealed[name] = sealedFound
+                            continue
+                        }
+                    }
                     val plainHit = drive.findAttachment(name)
                     if (plainHit != null) {
                         dao.upsertRemoteFiles(listOf(plainHit.toRemoteEntity(accountKey)))
                         resolvedPlain[name] = plainHit
-                    } else {
+                    } else if (!checkSealedFirst) {
                         findSealedOnDriveTargeted(setOf(name))[name]?.let { found ->
                             resolvedSealed[name] = found
                         }
@@ -1270,10 +1346,50 @@ internal class DriveAttachments(
         localMediaVersionFlow.update { it + 1 }
     }
 
-    suspend fun downloadLocally(name: String): Boolean {
+    suspend fun downloadLocally(name: String, sealedContainerUuid: String? = null): Boolean {
         storage.pinLocalFiles(listOf(name))
         val files = vault?.sealedFiles
         val fileUuid = uuidPartOf(name)
+        if (sealedContainerUuid != null) {
+            val currentVault = vault ?: return false
+            if (currentVault.shownPathOf(sealedContainerUuid, name) != null) {
+                if (files != null && fileUuid != null) {
+                    files.forgetOnlineOnly(sealedContainerUuid, listOf(fileUuid))
+                }
+                tempSealedLock.withLock {
+                    fileUuid?.let { u -> tempSealedFiles.removeAll { it.second == u } }
+                }
+                localMediaVersionFlow.update { it + 1 }
+                return true
+            }
+            if (files == null || fileUuid == null) return false
+            return try {
+                val sealedMatch = findCachedOrTargetedSealedOnDrive(name, preferredContainerUuid = sealedContainerUuid)
+                if (sealedMatch != null) {
+                    updateSealedRemoteAttachments { it + (name to DriveAttachmentInfo(name, sealedMatch.second.size)) }
+                    val ok = downloadSealed(files, sealedMatch.first, fileUuid, sealedMatch.second)
+                    if (ok) {
+                        files.forgetOnlineOnly(sealedMatch.first, listOf(fileUuid))
+                        localMediaVersionFlow.update { it + 1 }
+                    }
+                    ok
+                } else {
+                    val plainFile = findPlainAttachmentCachedOrTargeted(name) ?: return false
+                    val ok = currentVault.sealPlainStreamToSealedFile(sealedContainerUuid, fileUuid, plainFile.size) { onChannel ->
+                        drive.downloadTo(plainFile.id, onChannel)
+                    }
+                    if (ok) {
+                        files.forgetOnlineOnly(sealedContainerUuid, listOf(fileUuid))
+                        localMediaVersionFlow.update { it + 1 }
+                    }
+                    ok
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        }
         if (isHere(name) || isSealedLocally(name)) {
             if (files != null && fileUuid != null && vault != null) {
                 for (containerUuid in vault.state.value.open) {
@@ -1412,12 +1528,42 @@ internal class DriveAttachments(
         return false
     }
 
-    suspend fun readBytesForExport(name: String): ByteArray? {
+    suspend fun readBytesForExport(name: String, sealedContainerUuid: String? = null): ByteArray? {
+        val vault = vault
+        if (sealedContainerUuid != null && vault != null) {
+            vault.shownPathOf(sealedContainerUuid, name)?.let { shown ->
+                vault.openPicture(shown)?.let { return it }
+            }
+            for (containerUuid in vault.state.value.open) {
+                val shown = vault.shownPathOf(containerUuid, name) ?: continue
+                vault.openPicture(shown)?.let { return it }
+            }
+            return try {
+                val sealedMatch = findCachedOrTargetedSealedOnDrive(name, preferredContainerUuid = sealedContainerUuid)
+                if (sealedMatch != null) {
+                    val (containerUuid, driveFile) = sealedMatch
+                    val files = vault.sealedFiles ?: return null
+                    val fileUuid = uuidPartOf(name) ?: return null
+                    if (!downloadSealed(files, containerUuid, fileUuid, driveFile)) return null
+                    val opened = vault.shownPathOf(containerUuid, name)?.let { vault.openPicture(it) }
+                    files.delete(files.sealedFileOf(containerUuid, fileUuid))
+                    opened
+                } else {
+                    val plainFile = findPlainAttachmentCachedOrTargeted(name) ?: return null
+                    var bytes: ByteArray? = null
+                    drive.downloadTo(plainFile.id) { channel -> bytes = channel.toByteArray() }
+                    bytes
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
         if (isHere(name)) return storage.readFile(pathOf(name))
         if (runCatching { storage.tempFileExists(name) }.getOrDefault(false)) {
             return storage.readFile("${storage.getTempStoragePath()}/$name")
         }
-        val vault = vault
         if (vault != null) {
             for (containerUuid in vault.state.value.open) {
                 val shown = vault.shownPathOf(containerUuid, name) ?: continue
@@ -1838,18 +1984,26 @@ internal class DriveAttachments(
         }
     }
 
-    private suspend fun findCachedOrTargetedSealedOnDrive(name: String): Pair<String, DriveFile>? {
-        val cached = findCachedSealedOnDrive(setOf(name))[name]
+    private suspend fun findCachedOrTargetedSealedOnDrive(
+        name: String,
+        preferredContainerUuid: String? = null,
+    ): Pair<String, DriveFile>? {
+        val cached = findCachedSealedOnDrive(setOf(name), preferredContainerUuid = preferredContainerUuid)[name]
         if (cached != null) return cached
-        return findSealedOnDriveTargeted(setOf(name))[name]
+        return findSealedOnDriveTargeted(setOf(name), preferredContainerUuid = preferredContainerUuid)[name]
     }
 
-    private suspend fun findCachedSealedOnDrive(names: Set<String>): Map<String, Pair<String, DriveFile>> {
+    private suspend fun findCachedSealedOnDrive(
+        names: Set<String>,
+        preferredContainerUuid: String? = null,
+    ): Map<String, Pair<String, DriveFile>> {
         val vault = vault ?: return emptyMap()
         val sealedDao = sealedDao ?: return emptyMap()
         val openUuids = vault.state.value.open
         if (openUuids.isEmpty()) return emptyMap()
-        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in openUuids && it.fileId != null }
+        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER)
+            .filter { it.uuid in openUuids && it.fileId != null }
+            .sortedByDescending { it.uuid == preferredContainerUuid }
         if (rows.isEmpty()) return emptyMap()
         val byUuid = names.mapNotNull { name -> uuidPartOf(name)?.let { it to name } }.toMap()
         if (byUuid.isEmpty()) return emptyMap()
@@ -1870,12 +2024,17 @@ internal class DriveAttachments(
         return result
     }
 
-    private suspend fun findSealedOnDriveTargeted(names: Set<String>): Map<String, Pair<String, DriveFile>> {
+    private suspend fun findSealedOnDriveTargeted(
+        names: Set<String>,
+        preferredContainerUuid: String? = null,
+    ): Map<String, Pair<String, DriveFile>> {
         val vault = vault ?: return emptyMap()
         val sealedDao = sealedDao ?: return emptyMap()
         val openUuids = vault.state.value.open
         if (openUuids.isEmpty()) return emptyMap()
-        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in openUuids && it.fileId != null }
+        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER)
+            .filter { it.uuid in openUuids && it.fileId != null }
+            .sortedByDescending { it.uuid == preferredContainerUuid }
         if (rows.isEmpty()) return emptyMap()
         val byUuid = names.mapNotNull { name -> uuidPartOf(name)?.let { it to name } }.toMap()
         if (byUuid.isEmpty()) return emptyMap()
