@@ -1507,30 +1507,22 @@ internal class DriveAttachments(
                 )
                 return null
             }
-            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId ?: run {
-                AppDiagnostics.recordError(
-                    tag = "drive",
-                    event = "open_video_stream_unavailable",
-                    details = "ext=$ext sealed=true reason=no_folder",
-                )
-                return null
-            }
+            val folderId = sealedDao?.sealedSyncRow(SEALED_CONTAINER, sealedContainerUuid)?.fileId
             val copyOrder = compareByDescending<DriveFile> { it.createdTime }.thenByDescending { it.id }
-            val cachedCopies = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
-                .map { it.toDriveFile() }
-                .filter { !it.trashed && folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
-                .sortedWith(copyOrder)
             val triedSizedIds = mutableSetOf<String>()
             var sawSizedCopy = false
-            suspend fun tryCopy(remote: DriveFile): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
+            suspend fun tryCopy(
+                ownerContainerUuid: String,
+                remote: DriveFile,
+            ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
                 val sealedSize = remote.size ?: return null
                 triedSizedIds += remote.id
                 sawSizedCopy = true
                 updateSealedRemoteAttachments { it + (storedName to DriveAttachmentInfo(storedName, sealedSize)) }
                 val raw = DriveRangeSource(drive, remote.id, sealedSize)
-                val reader = vault.openSealedFileReader(sealedContainerUuid, storedName, raw)
+                val reader = vault.openSealedFileReader(ownerContainerUuid, storedName, raw)
                 if (reader != null) {
-                    vault.clearDamagedFile(sealedContainerUuid, storedName)
+                    vault.clearDamagedFile(ownerContainerUuid, storedName)
                     return reader.asThreadSafeSource()
                 }
                 AppDiagnostics.recordError(
@@ -1541,11 +1533,60 @@ internal class DriveAttachments(
                 runCatching { raw.close() }
                 return null
             }
-            for (remote in cachedCopies) {
-                tryCopy(remote)?.let { return it }
+            var liveCopies: List<DriveFile>? = null
+            if (folderId != null) {
+                val cachedCopies = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                    .map { it.toDriveFile() }
+                    .filter { !it.trashed && folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] == fileUuid }
+                    .sortedWith(copyOrder)
+                for (remote in cachedCopies) {
+                    tryCopy(sealedContainerUuid, remote)?.let { return it }
+                }
+                liveCopies = try {
+                    drive.listSealedFileCopies(folderId, fileUuid)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (t: Throwable) {
+                    AppDiagnostics.recordError(
+                        tag = "drive",
+                        event = "open_video_stream_list_failed",
+                        details = "ext=$ext sealed=true",
+                        throwable = t,
+                    )
+                    null
+                }
+                if (liveCopies != null) {
+                    if (liveCopies.isNotEmpty()) {
+                        dao.upsertRemoteFiles(liveCopies.map { it.toRemoteEntity(accountKey) })
+                    }
+                    val staleCachedIds = cachedCopies.map { it.id }.filter { id -> liveCopies.none { it.id == id } }
+                    if (staleCachedIds.isNotEmpty()) {
+                        dao.deleteRemoteFiles(staleCachedIds)
+                    }
+                    val freshCopies = liveCopies.filter { it.id !in triedSizedIds }.sortedWith(copyOrder)
+                    for (remote in freshCopies) {
+                        tryCopy(sealedContainerUuid, remote)?.let { return it }
+                    }
+                }
             }
-            val liveCopies = try {
-                drive.listSealedFileCopies(folderId, fileUuid)
+            val openUuids = vault.state.value.open
+            val folderToOpenContainer = sealedDao?.sealedSyncRowsOfKind(SEALED_CONTAINER)
+                ?.mapNotNull { row -> row.fileId?.takeIf { row.uuid in openUuids }?.let { it to row.uuid } }
+                ?.toMap()
+                .orEmpty()
+            fun ownerContainerOf(remote: DriveFile): String? =
+                remote.parents.firstNotNullOfOrNull { folderToOpenContainer[it] }
+                    ?: sealedContainerUuid.takeIf { it in openUuids }
+            val otherCachedCopies = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                .map { it.toDriveFile() }
+                .filter { !it.trashed && it.appProperties[DRIVE_STORED_NAME] == fileUuid && it.id !in triedSizedIds }
+                .sortedWith(copyOrder)
+            for (remote in otherCachedCopies) {
+                val owner = ownerContainerOf(remote) ?: continue
+                tryCopy(owner, remote)?.let { return it }
+            }
+            val allCopies = try {
+                drive.listSealedFileCopiesByUuid(fileUuid)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (t: Throwable) {
@@ -1555,23 +1596,39 @@ internal class DriveAttachments(
                     details = "ext=$ext sealed=true",
                     throwable = t,
                 )
-                return null
+                emptyList()
             }
-            if (liveCopies.isNotEmpty()) {
-                dao.upsertRemoteFiles(liveCopies.map { it.toRemoteEntity(accountKey) })
+            if (allCopies.isNotEmpty()) {
+                dao.upsertRemoteFiles(allCopies.map { it.toRemoteEntity(accountKey) })
             }
-            val staleCachedIds = cachedCopies.map { it.id }.filter { id -> liveCopies.none { it.id == id } }
-            if (staleCachedIds.isNotEmpty()) {
-                dao.deleteRemoteFiles(staleCachedIds)
+            val unseenAllCopies = allCopies.filter { it.id !in triedSizedIds }.sortedWith(copyOrder)
+            for (remote in unseenAllCopies) {
+                val owner = ownerContainerOf(remote) ?: continue
+                tryCopy(owner, remote)?.let { return it }
             }
-            val freshCopies = liveCopies.filter { it.id !in triedSizedIds }.sortedWith(copyOrder)
-            for (remote in freshCopies) {
-                tryCopy(remote)?.let { return it }
+            if (!sawSizedCopy) {
+                var plainRemote = findPlainAttachmentCachedOrTargeted(storedName)
+                if (plainRemote != null && plainRemote.size == null) {
+                    val refreshed = runCatching { drive.findAttachment(storedName) }.getOrNull()
+                    if (refreshed != null) {
+                        dao.upsertRemoteFiles(listOf(refreshed.toRemoteEntity(accountKey)))
+                        plainRemote = refreshed
+                    }
+                }
+                val plainSize = plainRemote?.size
+                if (plainRemote != null && plainSize != null) {
+                    updatePlainRemoteAttachments {
+                        it + (storedName to DriveAttachmentInfo(storedName, plainSize, plainRemote.thumbnailLink ?: it[storedName]?.thumbnailLink))
+                    }
+                    return DriveRangeSource(drive, plainRemote.id, plainSize)
+                }
             }
+            val sawAnyCopy = (liveCopies?.isNotEmpty() == true) || allCopies.isNotEmpty()
             val reason = when {
-                liveCopies.isEmpty() -> "not_on_drive"
-                !sawSizedCopy -> "no_size"
-                else -> "all_failed"
+                sawSizedCopy -> "all_failed"
+                sawAnyCopy -> "no_size"
+                folderId == null -> "no_folder"
+                else -> "not_on_drive"
             }
             AppDiagnostics.recordError(
                 tag = "drive",

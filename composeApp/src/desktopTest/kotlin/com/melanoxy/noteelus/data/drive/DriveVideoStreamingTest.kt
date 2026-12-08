@@ -819,4 +819,82 @@ class DriveVideoStreamingTest {
             b.close()
         }
     }
+
+    @Test
+    fun openVideoStreamInEncryptedContainerFallsBackToPlainDriveAttachmentWhenNotYetSealed() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val plainVideo = "b2c3d4e5-6f7a-4b8c-9d0e-1234567890ab.mp4"
+            val plainBytes = ByteArray(96_000) { i -> ((i * 37 + 9) and 0xFF).toByte() }
+            val folderId = a.folder("Videos")
+            a.file(plainVideo, plainBytes)
+            val plainNote = a.note(folderId, "PlainOnline", "![Clip]($plainVideo)")
+            a.sync.applyNoteMediaStorage(plainNote, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+
+            // Create and sync an encrypted container without sealing the plain video into its folder
+            val box = a.container("Coffre")
+            a.noteIn(box, "VaultNote", "![Clip]($plainVideo)")
+            a.encrypt(box)
+            a.syncedWithFiles()
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+
+            val stream = assertNotNull(a.sync.openVideoStream(plainVideo, containerUuid))
+            try {
+                assertEquals(plainBytes.size.toLong(), stream.size)
+                val readBack = ByteArray(plainBytes.size)
+                var offset = 0
+                while (offset < readBack.size) {
+                    val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                assertContentEquals(plainBytes, readBack)
+            } finally {
+                stream.close()
+            }
+        } finally {
+            a.close()
+        }
+    }
+
+    @Test
+    fun openVideoStreamInEncryptedContainerFindsSealedVideoInAnotherOpenContainer() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val boxA = a.container("CoffreA")
+            val noteA = a.noteIn(boxA, "SourceNote", "Base")
+            a.encrypt(boxA)
+            val videoBytes = ByteArray(96_000) { i -> ((i * 53 + 11) and 0xFF).toByte() }
+            val sealedVideo = checkNotNull(a.vaultHere().sealNewFile(noteA, "clip.mp4", videoBytes))
+            a.type(noteA, "![Clip]($sealedVideo)\n")
+            a.sync.applyNoteMediaStorage(noteA, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+
+            val boxB = a.container("CoffreB")
+            a.noteIn(boxB, "MovedNote", "![Clip]($sealedVideo)")
+            a.encrypt(boxB)
+            a.syncedWithFiles()
+            val containerBUuid = checkNotNull(a.database.sealedDao().container(boxB)).uuid
+
+            val stream = assertNotNull(a.sync.openVideoStream(sealedVideo, containerBUuid))
+            try {
+                assertEquals(videoBytes.size.toLong(), stream.size)
+                val readBack = ByteArray(videoBytes.size)
+                var offset = 0
+                while (offset < readBack.size) {
+                    val n = stream.readAt(offset.toLong(), readBack, offset, readBack.size - offset)
+                    assertTrue(n > 0)
+                    offset += n
+                }
+                assertContentEquals(videoBytes, readBack)
+            } finally {
+                stream.close()
+            }
+        } finally {
+            a.close()
+        }
+    }
 }
