@@ -380,7 +380,6 @@
     <string name="composition_insert_list">Liste</string>
     <string name="composition_insert_bullet_list">Liste à puces</string>
     <string name="composition_insert_numbered_list">Liste numérotée</string>
-    <string name="composition_insert_picture">Image</string>
     <string name="composition_insert_divider">Séparateur</string>
     <string name="composition_text_formula">Formule</string>
     <string name="composition_text_value">Valeur d'un champ</string>
