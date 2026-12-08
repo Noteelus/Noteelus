@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.141] - 2026-12-08
+- Added custom note icons and optional accent colour tints: pick from 24 curated Tabler outline icons (plus the default page icon) and 5 accent colours via **Icon…** in the Explorer note menu, multi-note selection menu, or note tab menu.
+- Synced note icons and tints across devices via Google Drive without creating text conflicts, sealed them inside encrypted containers, and displayed them across the Explorer tree, note tabs, Quick Search, cross-space search, the pane header switcher, the Note Link Picker, and `::note[` suggestions.
+
 ## [1.0.140] - 2026-12-08
 - Made Google Drive sign-out strictly device-local on macOS, Windows, Linux, and Android (both primary and secondary accounts) by removing global OAuth revocation calls (`/revoke` and `AuthorizationClient.revokeAccess`) so disconnecting one device never signs out other devices.
 - Added an optional **Also delete local workspace** toggle (off by default) to the primary Google Drive sign-out confirmation dialog to cleanly remove local Spaces, containers, folders, notes, encrypted container keys/sealed files, unreferenced attachments, version snapshots, and primary Drive sync state on this device without affecting Google Drive, other devices, secondary accounts, LAN Spaces, or Shared-with-me items.
