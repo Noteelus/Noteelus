@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -132,20 +133,20 @@ fun NoteeDialogBox(
     stackFooterLeading: Boolean = false,
 ) {
     // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
-    // the dialog keeps to the room left between the bars and the keyboard, which an empty box
-    // padded like the screen behind measures. Window dimensions come from LocalWindowInfo so
-    // dialogs work even outside the root App composition (e.g. standalone tests).
+    // the dialog keeps to the room left between the bars and the keyboard, computed directly from
+    // WindowInsets.safeDrawing rather than an empty layout Box so dialogs composed inside
+    // scrolling or bounded containers still get the full window height minus bars/keyboard.
+    // Window dimensions come from LocalWindowInfo so dialogs work even outside the root App
+    // composition (e.g. standalone tests).
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
     val windowWidth = with(density) { containerSize.width.toDp() }
     val windowHeight = with(density) { containerSize.height.toDp() }
-    var roomLeft by remember { mutableStateOf(Dp.Infinity) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .onSizeChanged { roomLeft = with(density) { it.height.toDp() } }
-    )
+    val safeDrawing = WindowInsets.safeDrawing
+    val safeVerticalInsets = with(density) {
+        (safeDrawing.getTop(density) + safeDrawing.getBottom(density)).toDp()
+    }
+    val roomLeft = (windowHeight - safeVerticalInsets).coerceAtLeast(0.dp)
 
     val maxHeight = min(windowHeight * 0.9f, roomLeft)
     val dialogWidth = min(windowWidth * 0.92f, maxWidth)
