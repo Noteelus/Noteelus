@@ -58,6 +58,7 @@ import noteelus.composeapp.generated.resources.composition_crop_cancel
 import noteelus.composeapp.generated.resources.composition_crop_reset
 import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_menu_choose_preview
+import noteelus.composeapp.generated.resources.composition_menu_download
 import noteelus.composeapp.generated.resources.composition_picture_options
 import noteelus.composeapp.generated.resources.composition_table_column_align
 import noteelus.composeapp.generated.resources.composition_audio_play
@@ -67,7 +68,6 @@ import noteelus.composeapp.generated.resources.composition_video_poster_picker
 import noteelus.composeapp.generated.resources.composition_video_seek
 import noteelus.composeapp.generated.resources.composition_video_unmute
 import noteelus.composeapp.generated.resources.composition_video_volume
-import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
@@ -1241,7 +1241,7 @@ class VideoPaneTest {
         openNote("![Vacances](v.mp4)")
         attachmentOf("v.mp4")
         val optionsLabel = getString(Res.string.composition_picture_options)
-        val saveCopyLabel = getString(Res.string.note_details_action_save_copy)
+        val downloadLabel = getString(Res.string.composition_menu_download)
 
         TestScene {
             NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
@@ -1256,8 +1256,8 @@ class VideoPaneTest {
             waitUntil("options button shows") { screen.boundsOf(withVisibleDescription(optionsLabel)) != null }
             screen.clickOn(withVisibleDescription(optionsLabel))
             screen.renderFrame()
-            waitUntil("save copy entry shows") { screen.boundsOf(withText(saveCopyLabel)) != null }
-            screen.clickOn(withText(saveCopyLabel))
+            waitUntil("download entry shows") { screen.boundsOf(withText(downloadLabel)) != null }
+            screen.clickOn(withText(downloadLabel))
 
             waitUntil("video copy saved") { app.fileSaver.files.size == 1 }
             val saved = app.fileSaver.files.single()

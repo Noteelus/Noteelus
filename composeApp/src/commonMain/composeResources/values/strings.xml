@@ -349,6 +349,7 @@
     <string name="composition_menu_indent">Increase indent</string>
     <string name="composition_menu_outdent">Decrease indent</string>
     <string name="composition_menu_edit_caption">Edit caption</string>
+    <string name="composition_menu_download">Download</string>
     <string name="composition_menu_edit_link">Edit link</string>
     <string name="composition_menu_remove_link">Remove link</string>
     <string name="link_field_text_hint">Text</string>

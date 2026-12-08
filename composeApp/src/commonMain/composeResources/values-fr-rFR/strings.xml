@@ -342,6 +342,7 @@
     <string name="composition_menu_indent">Augmenter le retrait</string>
     <string name="composition_menu_outdent">Diminuer le retrait</string>
     <string name="composition_menu_edit_caption">Modifier la légende</string>
+    <string name="composition_menu_download">Télécharger</string>
     <string name="composition_menu_edit_link">Modifier le lien</string>
     <string name="composition_menu_remove_link">Retirer le lien</string>
     <string name="link_field_text_hint">Texte</string>

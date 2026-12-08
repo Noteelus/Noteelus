@@ -27,6 +27,7 @@ import noteelus.composeapp.generated.resources.composition_attachment_caption_ti
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_move_down
+import noteelus.composeapp.generated.resources.composition_menu_download
 import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_menu_rotate
@@ -39,7 +40,6 @@ import noteelus.composeapp.generated.resources.composition_picture_resize
 import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_column_align
-import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import noteelus.composeapp.generated.resources.snackbar_media_export_saved
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -427,7 +427,7 @@ class PictureControlsTest {
     fun pictureMenuSavesACopyViaFileSaver() = runBlocking {
         openNote("![Vacances: été](q.png){w=50%}")
         openMenu()
-        clickText(SAVE_COPY)
+        clickText(DOWNLOAD)
         app.waitUntil("picture copy saved") { app.fileSaver.files.size == 1 }
         val saved = app.fileSaver.files.single()
         assertEquals("Vacances_ été", saved.baseName)
@@ -798,7 +798,7 @@ class PictureControlsTest {
     private val RESET = words(Res.string.composition_menu_reset)
     private val MOVE_DOWN = words(Res.string.composition_menu_move_down)
     private val EDIT_CAPTION = words(Res.string.composition_menu_edit_caption)
-    private val SAVE_COPY = words(Res.string.note_details_action_save_copy)
+    private val DOWNLOAD = words(Res.string.composition_menu_download)
     private val DELETE = words(Res.string.composition_menu_delete)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
