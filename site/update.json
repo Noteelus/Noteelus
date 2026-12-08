@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.136",
+  "version": "1.0.137",
   "publishedAt": "2026-12-08",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.136",
-  "summary": "- Fixed Windows startup crash (`java.awt.AWTError: Assistive Technology not found: com.sun.java.accessibility.AccessBridge`) when Java Access Bridge is enabled by bundling `jdk.accessibility` (including the Windows Access Bridge DLLs) in the desktop runtime and defensively filtering unavailable assistive technologies at startup. - Added a native OS startup crash dialog (Win32 `MessageBoxW` on Windows, `osascript` on macOS, `zenity`/`kdialog` on Linux \u2014 independent of AWT/Swing/Skiko/Compose) that logs early crashes and displays the error summary and `crash.log` path whenever Noteelus fails before opening a window. - Updated the Windows app icon (`Noteelus.exe`, shortcuts, installer, and window/taskbar icon) to use rounded squircle corners matching macOS. - Restored the Settings gear button in the open panel header and the close (`\u00d7`) button in Settings.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.137",
+  "summary": "- Stream-encrypted and migrated remote/online-only Google Drive attachments into encrypted containers when moving clear notes in (or encrypting a container), permanently deleting clear twins from `Noteelus/Attachments/` once no plain note references them. - Enforced sealed-first resolution for encrypted note attachments (`fetchTemp`, `downloadLocally`, `readBytesForExport`, and `remoteAttachmentsFlow`), triggered urgent migration on unlock, and removed local clear leftovers (`video-posters/`, `temp-media/`, `note-snapshots/`) on clear-to-encrypted moves. - Cleaned up orphaned evicted/online-only attachments (plain and sealed) and deduplicated duplicate `.nposter` previews on Google Drive. - Allowed right-click widget insertion on and below empty lines, labeled the Picture insert menu entry as **Media** to match the toolbar, and shortened the media context-menu download label with a Download icon.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.136-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-mac-apple-silicon.pkg",
-      "size": 126473339,
-      "sha256": "991caf1a1159255aa5c500befe78de8e1358642993d17fddfb8321fc09f4434c"
+      "name": "Noteelus-1.0.137-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-mac-apple-silicon.pkg",
+      "size": 126556814,
+      "sha256": "74756cfc405c89aa561a745d83ccad4c84af2fbc19b64935f44a908ad87d0044"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.136-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-mac-intel.pkg",
-      "size": 138287404,
-      "sha256": "f0982b8595fa582b7dd1fff0b13f519c8e358665e20ecadd42b20608dc6b9a1b"
+      "name": "Noteelus-1.0.137-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-mac-intel.pkg",
+      "size": 138368646,
+      "sha256": "02017efeee6466b415bcb15de433292ef6bbc79b619dc95a2cb3ba5c7a11f075"
     },
     "windows": {
-      "name": "Noteelus-1.0.136-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-windows.exe",
-      "size": 93867523,
-      "sha256": "ce001c2d99da1d8fad88844760d5a99acbb88726da9a345a29dee4afa04426bf"
+      "name": "Noteelus-1.0.137-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-windows.exe",
+      "size": 93949122,
+      "sha256": "7f0edc9ce375ff696abe8606192d70218ae9d097703095d21471b4b54a3020c3"
     },
     "android": {
-      "name": "Noteelus-1.0.136-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.136/Noteelus-1.0.136-android.apk",
-      "size": 15287076,
-      "sha256": "9d4a06520265d21782ff9334e5c05a1cf4de84f2390411432d791d8fa60a05f1"
+      "name": "Noteelus-1.0.137-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.137/Noteelus-1.0.137-android.apk",
+      "size": 15303460,
+      "sha256": "18366517ea4bef241366ea3b5c3be2bfb2b0f4412b24159b82410cf80078fe73"
     }
   }
 }

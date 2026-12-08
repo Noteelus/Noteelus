@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.137] - 2026-12-08
+- Stream-encrypted and migrated remote/online-only Google Drive attachments into encrypted containers when moving clear notes in (or encrypting a container), permanently deleting clear twins from `Noteelus/Attachments/` once no plain note references them.
+- Enforced sealed-first resolution for encrypted note attachments (`fetchTemp`, `downloadLocally`, `readBytesForExport`, and `remoteAttachmentsFlow`), triggered urgent migration on unlock, and removed local clear leftovers (`video-posters/`, `temp-media/`, `note-snapshots/`) on clear-to-encrypted moves.
+- Cleaned up orphaned evicted/online-only attachments (plain and sealed) and deduplicated duplicate `.nposter` previews on Google Drive.
+- Allowed right-click widget insertion on and below empty lines, labeled the Picture insert menu entry as **Media** to match the toolbar, and shortened the media context-menu download label with a Download icon.
+
 ## [1.0.136] - 2026-12-08
 - Fixed Windows startup crash (`java.awt.AWTError: Assistive Technology not found: com.sun.java.accessibility.AccessBridge`) when Java Access Bridge is enabled by bundling `jdk.accessibility` (including the Windows Access Bridge DLLs) in the desktop runtime and defensively filtering unavailable assistive technologies at startup.
 - Added a native OS startup crash dialog (Win32 `MessageBoxW` on Windows, `osascript` on macOS, `zenity`/`kdialog` on Linux — independent of AWT/Swing/Skiko/Compose) that logs early crashes and displays the error summary and `crash.log` path whenever Noteelus fails before opening a window.
