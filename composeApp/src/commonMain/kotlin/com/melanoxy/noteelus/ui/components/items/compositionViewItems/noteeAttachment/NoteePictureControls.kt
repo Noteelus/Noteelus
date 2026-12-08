@@ -87,7 +87,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.VideoFrame
@@ -118,6 +118,7 @@ import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_choose_preview
 import noteelus.composeapp.generated.resources.composition_menu_crop
+import noteelus.composeapp.generated.resources.composition_menu_download
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_edit_video
 import noteelus.composeapp.generated.resources.composition_menu_reset
@@ -135,7 +136,6 @@ import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_align_left
 import noteelus.composeapp.generated.resources.composition_table_align_right
 import noteelus.composeapp.generated.resources.composition_table_column_align
-import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1030,8 +1030,8 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     val saveCopy = uiState.onSaveCopy?.let { onSaveCopy ->
         listOf(
             NoteeMenuEntry.Action(
-                label = stringResource(Res.string.note_details_action_save_copy),
-                icon = ActionbarIconPack.FileDownload,
+                label = stringResource(Res.string.composition_menu_download),
+                icon = ActionbarIconPack.Download,
                 onClick = { onSaveCopy(file) },
             )
         )

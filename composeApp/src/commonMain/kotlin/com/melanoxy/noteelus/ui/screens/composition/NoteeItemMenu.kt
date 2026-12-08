@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.nameResource
 import noteelus.composeapp.generated.resources.composition_menu_callout_type
 import noteelus.composeapp.generated.resources.composition_menu_delete
+import noteelus.composeapp.generated.resources.composition_menu_download
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
@@ -49,7 +50,6 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_move_up
-import noteelus.composeapp.generated.resources.note_details_action_save_copy
 import org.jetbrains.compose.resources.stringResource
 
 // The area of the rendered pane whose menu is open, where the pointer was, and the entries the text
@@ -356,11 +356,11 @@ private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMe
     val onDelete = uiState.onDelete
     if (onEditCaption == null && onSaveCopy == null && onDelete == null) return emptyList()
     val editCaption = stringResource(Res.string.composition_menu_edit_caption)
-    val saveCopyLabel = stringResource(Res.string.note_details_action_save_copy)
+    val downloadLabel = stringResource(Res.string.composition_menu_download)
     val entriesOf: @Composable (NoteeAttachedFile) -> List<NoteeMenuEntry> = { file ->
         listOfNotNull(
             onEditCaption?.let { edit -> NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { edit(file) }) },
-            onSaveCopy?.let { save -> NoteeMenuEntry.Action(label = saveCopyLabel, icon = ActionbarIconPack.FileDownload, onClick = { save(file) }) },
+            onSaveCopy?.let { save -> NoteeMenuEntry.Action(label = downloadLabel, icon = ActionbarIconPack.Download, onClick = { save(file) }) },
             onDelete?.let { del -> paneDeleteEntry { del(file) } },
         )
     }
