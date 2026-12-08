@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.140",
+  "version": "1.0.141",
   "publishedAt": "2026-12-08",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.140",
-  "summary": "- Made Google Drive sign-out strictly device-local on macOS, Windows, Linux, and Android (both primary and secondary accounts) by removing global OAuth revocation calls (`/revoke` and `AuthorizationClient.revokeAccess`) so disconnecting one device never signs out other devices. - Added an optional **Also delete local workspace** toggle (off by default) to the primary Google Drive sign-out confirmation dialog to cleanly remove local Spaces, containers, folders, notes, encrypted container keys/sealed files, unreferenced attachments, version snapshots, and primary Drive sync state on this device without affecting Google Drive, other devices, secondary accounts, LAN Spaces, or Shared-with-me items.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.141",
+  "summary": "- Added custom note icons and optional accent colour tints: pick from 24 curated Tabler outline icons (plus the default page icon) and 5 accent colours via **Icon\u2026** in the Explorer note menu, multi-note selection menu, or note tab menu. - Synced note icons and tints across devices via Google Drive without creating text conflicts, sealed them inside encrypted containers, and displayed them across the Explorer tree, note tabs, Quick Search, cross-space search, the pane header switcher, the Note Link Picker, and `::note[` suggestions.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.140-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.140/Noteelus-1.0.140-mac-apple-silicon.pkg",
-      "size": 126590438,
-      "sha256": "25be52a1aca7d3cf39d82eda4bb6f76255beed9ba80f0b77ae273b779e42ea95"
+      "name": "Noteelus-1.0.141-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-mac-apple-silicon.pkg",
+      "size": 126679479,
+      "sha256": "1762530d8c8fe60c3fea8145aa940f62581f2f3459fdfa2f06b856b236d40bc5"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.140-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.140/Noteelus-1.0.140-mac-intel.pkg",
-      "size": 138407566,
-      "sha256": "21511ddad79b1ea878154fc1910765432e9f77f7f66b93e692fde59477fdd595"
+      "name": "Noteelus-1.0.141-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-mac-intel.pkg",
+      "size": 138491349,
+      "sha256": "e1dc9bbbae006613ababfff5a99cf0607acd62f05c200038f04f010861514ec0"
     },
     "windows": {
-      "name": "Noteelus-1.0.140-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.140/Noteelus-1.0.140-windows.exe",
-      "size": 93981114,
-      "sha256": "4503035158e481380aa9bf66f2b2a7a5b3abbdc7110c4d909b054ce2150dce1c"
+      "name": "Noteelus-1.0.141-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-windows.exe",
+      "size": 94075107,
+      "sha256": "24e7540ae0c8663de5e77b75f67c1baf85566d4f3c29c400dca1d8ccb794bcaa"
     },
     "android": {
-      "name": "Noteelus-1.0.140-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.140/Noteelus-1.0.140-android.apk",
-      "size": 15303532,
-      "sha256": "cc233ae058e424a3566a400c1e6338829e6d58cffbb4dc6432e8f93f19ff0222"
+      "name": "Noteelus-1.0.141-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.141/Noteelus-1.0.141-android.apk",
+      "size": 15320712,
+      "sha256": "78907561a1752d8491d16d69e37d780fd147e65ef48c4be41112f7fed2dd5f72"
     }
   }
 }
