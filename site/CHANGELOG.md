@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.138] - 2026-12-08
+- Removed dead pre-Spaces UI explorer tree subscriptions (`explorerTreeStateFlow`), eliminating duplicate tree recomputation in the UI.
+- Removed dead legacy `ContainerVault.systemOnly` encrypted-container biometric code, legacy single-line pipe ` ```map ` parser/highlighter paths, and the unused edge-to-edge PDF export overload.
+
 ## [1.0.137] - 2026-12-08
 - Stream-encrypted and migrated remote/online-only Google Drive attachments into encrypted containers when moving clear notes in (or encrypting a container), permanently deleting clear twins from `Noteelus/Attachments/` once no plain note references them.
 - Enforced sealed-first resolution for encrypted note attachments (`fetchTemp`, `downloadLocally`, `readBytesForExport`, and `remoteAttachmentsFlow`), triggered urgent migration on unlock, and removed local clear leftovers (`video-posters/`, `temp-media/`, `note-snapshots/`) on clear-to-encrypted moves.
