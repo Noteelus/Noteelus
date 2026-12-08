@@ -437,7 +437,7 @@ fun SettingsScreen(
                     conflicts = driveConflicts,
                     onSignIn = { coroutineScope.launch { driveAuth?.signIn() } },
                     onSyncNow = { coroutineScope.launch { driveSync?.syncNow() } },
-                    onSignOut = { coroutineScope.launch { driveAuth?.signOut() } },
+                    onSignOut = { coroutineScope.launch { withContext(NonCancellable) { driveAuth?.signOut() } } },
                     onOpenConflict = { conflict -> driveConflictQueue.reopen(conflict.noteUuid) },
                     onOpenAllConflicts = { list -> driveConflictQueue.reopenAll(list.map { it.noteUuid }, applyToAll = true) },
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },
@@ -948,10 +948,12 @@ fun SettingsScreen(
                     val email = status.email
                     secondaryToDisconnect = null
                     coroutineScope.launch {
-                        if (multiDriveSync != null) {
-                            multiDriveSync.disconnectSecondaryAccount(email, deleteOnDrive = deleteOnDrive)
-                        } else {
-                            driveAuth?.signOutSecondary(email)
+                        withContext(NonCancellable) {
+                            if (multiDriveSync != null) {
+                                multiDriveSync.disconnectSecondaryAccount(email, deleteOnDrive = deleteOnDrive)
+                            } else {
+                                driveAuth?.signOutSecondary(email)
+                            }
                         }
                     }
                 },

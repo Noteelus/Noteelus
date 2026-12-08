@@ -158,7 +158,11 @@ class DriveWiringTest {
             scene.clickText(signOut)
             app.waitUntil("the confirmation") { scene.shows(confirmTitle) }
             assertEquals(0, auth.signOuts.get(), "nothing before the owner confirms")
-            scene.clickText(signOut, last = true)
+            val confirmBounds = scene.allBoundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOut } == true
+            }.last()
+            assertTrue(confirmBounds.height > 0f, "Confirm button must be visibly sized inside SettingsScreen")
+            scene.clickAt(confirmBounds.center.x, confirmBounds.center.y)
             app.waitUntil("signOut called") { auth.signOuts.get() == 1 }
         }
     }
