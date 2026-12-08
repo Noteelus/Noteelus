@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.142] - 2026-12-08
+- Expanded custom note icons to 127 curated monochrome Tabler outline icons (plus the default page icon = 128 choices) organized into 8 categories (*General*, *Work & Projects*, *Tech & Code*, *People & Communication*, *Everyday & Finance*, *Travel & Nature*, *Learning & Creative*, *Objects & Markers*).
+- Added an accent-insensitive search filter bar and scrollable categorized grid to the note icon picker, and removed custom colour tint assignment so note icons remain monochrome and match every UI surface cleanly.
+
 ## [1.0.141] - 2026-12-08
 - Added custom note icons and optional accent colour tints: pick from 24 curated Tabler outline icons (plus the default page icon) and 5 accent colours via **Icon…** in the Explorer note menu, multi-note selection menu, or note tab menu.
 - Synced note icons and tints across devices via Google Drive without creating text conflicts, sealed them inside encrypted containers, and displayed them across the Explorer tree, note tabs, Quick Search, cross-space search, the pane header switcher, the Note Link Picker, and `::note[` suggestions.
