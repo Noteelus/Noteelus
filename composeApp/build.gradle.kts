@@ -307,7 +307,7 @@ compose.desktop {
                 iconFile.set(project.file("icons/noteelus.icns"))
             }
             windows {
-                // Made from branding/icon-square.svg
+                // Made from branding/Noteelus.icon (rounded squircle, tools/installer/make_ico.py)
                 iconFile.set(project.file("icons/noteelus.ico"))
             }
         }
