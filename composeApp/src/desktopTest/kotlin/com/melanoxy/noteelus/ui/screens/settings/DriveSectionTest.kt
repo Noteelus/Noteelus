@@ -507,6 +507,35 @@ class DriveSectionTest {
         }.use { scene ->
             assertFalse(scene.texts.any { it.first.contains("Noteelus") })
         }
+
+        // Fractional values between 10 and 100 keep one decimal so total vs Other stays consistent,
+        // while exact integers (12, 20) stay decimal-free.
+        val fractionalQuota = DriveQuota(
+            usageBytes = (30.66 * 1024.0 * 1024.0 * 1024.0).toLong(),
+            limitBytes = twentyTib,
+            noteelusBytes = 362L * 1024L * 1024L,
+        )
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Synced(instant),
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                        quota = fractionalQuota,
+                    )
+                )
+            }
+        }.use { scene ->
+            val allTexts = scene.texts.map { it.first }
+            assertTrue(allTexts.any { it.contains("30.7") || it.contains("30,7") }, "Shows 30.7 total: $allTexts")
+            assertTrue(allTexts.any { it.contains("30.3") || it.contains("30,3") }, "Shows 30.3 Other: $allTexts")
+            assertTrue(allTexts.any { it.contains("362 ") }, "Shows 362 MB/Mo Noteelus: $allTexts")
+        }
     }
 
     @Test

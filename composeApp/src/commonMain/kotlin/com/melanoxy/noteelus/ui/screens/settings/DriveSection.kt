@@ -157,7 +157,7 @@ private const val TIB = GIB * 1024.0
 internal fun driveSizeText(bytes: Long): String {
     val separator = stringResource(Res.string.gallery_decimal_separator)
     fun number(value: Double): String {
-        if (value >= 10.0) return value.roundToLong().toString()
+        if (value >= 100.0) return value.roundToLong().toString()
         val tenths = (value * 10.0).roundToLong()
         return if (tenths % 10 == 0L) (tenths / 10).toString() else "${tenths / 10}$separator${tenths % 10}"
     }

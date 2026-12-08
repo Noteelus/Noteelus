@@ -110,7 +110,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         md5 = md5Hex(file.bytes ?: file.content.encodeToByteArray()),
         modifiedTime = file.modifiedTime,
         appProperties = file.appProperties.toMap(),
-        size = file.bytes?.let { file.reportedSize ?: it.size.toLong() },
+        size = if (file.isFolder) null else (file.reportedSize ?: file.bytes?.size?.toLong() ?: file.content.encodeToByteArray().size.toLong()),
         hasThumb = file.thumbnailBytes != null,
     )
 
@@ -574,7 +574,9 @@ class FakeDrive(private val idPrefix: String = "file") {
             put("md5Checksum", md5Hex(file.bytes ?: file.content.encodeToByteArray()))
         }
         put("version", file.version.toString())
-        file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
+        if (!file.isFolder) {
+            put("size", (file.reportedSize ?: file.bytes?.size?.toLong() ?: file.content.encodeToByteArray().size.toLong()).toString())
+        }
         if (file.thumbnailBytes != null) put("thumbnailLink", "https://lh3.googleusercontent.com/drive/thumb/${file.id}=s220")
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())
