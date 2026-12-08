@@ -250,6 +250,12 @@ private fun javaRuntime(): String {
     val expected = if (isWindows) listed + "jdk.crypto.mscapi" else listed
     val missing = expected.filter { it !in present }
     check(missing.isEmpty()) { "not in this Java runtime: ${missing.joinToString(", ")}" }
+    if (isWindows) {
+        val providers = java.util.ServiceLoader.load(javax.accessibility.AccessibilityProvider::class.java).map { it.name }
+        check("com.sun.java.accessibility.AccessBridge" in providers) {
+            "AccessBridge provider missing from runtime: ${providers.joinToString()}"
+        }
+    }
     return "${present.size} modules: ${present.joinToString(" ")}"
 }
 

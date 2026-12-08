@@ -91,6 +91,8 @@ import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.SaveOnExit
+import com.melanoxy.noteelus.data.services.StartupCrashGuard
+import com.melanoxy.noteelus.data.services.SystemAccessibility
 import com.melanoxy.noteelus.data.services.SystemTrust
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
@@ -107,6 +109,9 @@ import java.io.File
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
+    // Before any AWT/Swing/Skiko call, including --self-test: strip unavailable assistive technologies
+    // so Toolkit.getDefaultToolkit() cannot abort with AWTError on a missing provider
+    SystemAccessibility.sanitizeAtStart()
     // Before any connection, for the self-test and the demo too: on Windows, HTTPS also trusts the
     // roots of Windows's store, where an antivirus that scans HTTPS puts its own
     SystemTrust.installAtStart()
@@ -122,6 +127,16 @@ fun main(args: Array<String>) {
     // Noteelus --perf-run [report]: the real window on demo notes of a folder of its own, played
     // through a scripted session and measured (perf/PerfRun.kt). Before anything opens the notes
     val perfRun = PerfRun.startIfAsked(args)
+    if (perfRun != null) StartupCrashGuard.suppressDialog()
+    try {
+        launchDesktopApp(perfRun)
+    } catch (throwable: Throwable) {
+        StartupCrashGuard.handleFatalStartupFailure(throwable)
+        exitProcess(1)
+    }
+}
+
+private fun launchDesktopApp(perfRun: PerfRun?) {
     // Held while the window runs, so that a --demo run can tell the app is open
     if (perfRun == null) holdTheDataFolder()
 
@@ -255,6 +270,9 @@ fun main(args: Array<String>) {
                     com.melanoxy.noteelus.ui.window.takeFilesKeyUnlessLocked(event, koin.getOrNull<AppLock>(), koin.getOrNull<com.melanoxy.noteelus.data.services.NoteeManager>())
             },
         ) {
+            LaunchedEffect(Unit) {
+                StartupCrashGuard.markWindowOpened()
+            }
             // The window cannot be dragged smaller than what the compact layout needs: under it the
             // bars and the explorer were crushed into a strip (the owner, 12 November)
             remember { setMinimumSizeKeepingTheSize(window, windowState) }
