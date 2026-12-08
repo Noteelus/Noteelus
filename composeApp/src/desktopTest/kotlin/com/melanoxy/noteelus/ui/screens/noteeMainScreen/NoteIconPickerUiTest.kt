@@ -32,7 +32,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
@@ -48,7 +47,6 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerContent
 import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerDialog
-import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerUiState
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
@@ -59,7 +57,6 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import com.melanoxy.noteelus.ui.theme.accentColorOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
@@ -131,7 +128,7 @@ class NoteIconPickerUiTest {
     }
 
     @Test
-    fun noteIconPickerDialogSelectsIconColorAndResetUpdatesViewModel() = runBlocking<Unit> {
+    fun noteIconPickerDialogSelectsIconWithoutColorsAndResetUpdatesViewModel() = runBlocking<Unit> {
         val app = EditorTestApp()
         try {
             val folderId = app.folderDao.upsert(FolderEntity(name = "Travail"))
@@ -156,7 +153,7 @@ class NoteIconPickerUiTest {
                             pickerState?.let { state ->
                                 NoteIconPickerDialog(
                                     state = state,
-                                    onApply = { icon, color -> app.sharedComponentViewModel.applyNoteIcon(state.noteIds, icon, color) },
+                                    onApply = { icon -> app.sharedComponentViewModel.applyNoteIcon(state.noteIds, icon) },
                                     onDismiss = { app.sharedComponentViewModel.dismissNoteIconPicker() },
                                 )
                             }
@@ -166,9 +163,13 @@ class NoteIconPickerUiTest {
             }
             try {
                 scene.renderFrame()
+                assertNull(
+                    scene.boundsOf {
+                        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("note_icon_color_") == true
+                    },
+                    "Colour swatches must not be shown",
+                )
                 scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_option_rocket" }
-                scene.renderFrame()
-                scene.clickOn { it.config.getOrNull(SemanticsProperties.TestTag) == "note_icon_color_Coral" }
                 scene.renderFrame()
                 scene.clickOn { node ->
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == applyLabel } == true
@@ -177,11 +178,11 @@ class NoteIconPickerUiTest {
 
                 app.waitUntil("note A icon updated") {
                     val saved = app.noteDao.getNoteById(noteA).first()
-                    saved?.icon == NoteIcon.Rocket.wireValue && saved.iconColor == AccentColor.Coral.name
+                    saved?.icon == NoteIcon.Rocket.wireValue && saved.iconColor == null
                 }
                 assertNull(app.sharedComponentViewModel.noteIconPickerStateFlow.value)
 
-                // Re-open on note A -> Reset clears both icon and color back to null
+                // Re-open on note A -> Reset clears icon back to null
                 app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteIconPicker(listOf(noteA))) }
                 app.waitUntil("icon picker re-opens") { app.sharedComponentViewModel.noteIconPickerStateFlow.value != null }
                 scene.renderFrame()
@@ -199,12 +200,12 @@ class NoteIconPickerUiTest {
                 }
 
                 // Multi-note apply updates both notes together
-                app.ui { app.sharedComponentViewModel.applyNoteIcon(listOf(noteA, noteB), NoteIcon.Star.wireValue, AccentColor.Gold.name) }
+                app.ui { app.sharedComponentViewModel.applyNoteIcon(listOf(noteA, noteB), NoteIcon.Terminal.wireValue) }
                 app.waitUntil("both notes updated") {
                     val a = app.noteDao.getNoteById(noteA).first()
                     val b = app.noteDao.getNoteById(noteB).first()
-                    a?.icon == NoteIcon.Star.wireValue && a.iconColor == AccentColor.Gold.name &&
-                        b?.icon == NoteIcon.Star.wireValue && b.iconColor == AccentColor.Gold.name
+                    a?.icon == NoteIcon.Terminal.wireValue && a.iconColor == null &&
+                        b?.icon == NoteIcon.Terminal.wireValue && b.iconColor == null
                 }
             } finally {
                 scene.close()
@@ -222,17 +223,17 @@ class NoteIconPickerUiTest {
 
         val folder = FolderEntity(id = 1L, name = "Projets")
         val sampleNotes = listOf(
-            NoteEntity(id = 1L, folderId = 1L, title = "Lancement v2", content = "", icon = NoteIcon.Rocket.wireValue, iconColor = AccentColor.Coral.name),
-            NoteEntity(id = 2L, folderId = 1L, title = "Idées produit", content = "", icon = NoteIcon.Bulb.wireValue, iconColor = AccentColor.Gold.name),
-            NoteEntity(id = 3L, folderId = 1L, title = "Checklist sprint", content = "", icon = NoteIcon.Checklist.wireValue, iconColor = AccentColor.Green.name),
-            NoteEntity(id = 4L, folderId = 1L, title = "Architecture API", content = "", icon = NoteIcon.Code.wireValue, iconColor = AccentColor.Blue.name),
-            NoteEntity(id = 5L, folderId = 1L, title = "Favoris lecture", content = "", icon = NoteIcon.Book.wireValue, iconColor = AccentColor.Violet.name),
+            NoteEntity(id = 1L, folderId = 1L, title = "Lancement v2", content = "", icon = NoteIcon.Rocket.wireValue),
+            NoteEntity(id = 2L, folderId = 1L, title = "Idées produit", content = "", icon = NoteIcon.Bulb.wireValue),
+            NoteEntity(id = 3L, folderId = 1L, title = "Checklist sprint", content = "", icon = NoteIcon.Checklist.wireValue),
+            NoteEntity(id = 4L, folderId = 1L, title = "Terminal & CLI", content = "", icon = NoteIcon.Terminal.wireValue),
+            NoteEntity(id = 5L, folderId = 1L, title = "Voyage Japon", content = "", icon = NoteIcon.Plane.wireValue),
             NoteEntity(id = 6L, folderId = 1L, title = "Note classique", content = ""),
         )
         val elements = sampleNotes.map { NoteElement(it.id, it.title, folder, it) }
 
-        val scene = TestScene(width = 1600, height = 1480, density = 2f) {
-            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 740.dp)) {
+        val scene = TestScene(width = 1800, height = 1480, density = 2f) {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(900.dp, 740.dp)) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
                         PreviewColumn(
@@ -275,7 +276,6 @@ private fun PreviewColumn(
             text = label,
             style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textMuted),
         )
-        // Picker card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -289,7 +289,7 @@ private fun PreviewColumn(
                 Icon(
                     imageVector = noteIconVector(NoteIcon.Rocket),
                     contentDescription = null,
-                    tint = accentColorOf(AccentColor.Coral),
+                    tint = colors.accent,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -303,13 +303,10 @@ private fun PreviewColumn(
                 previewTitle = "Lancement v2",
                 noteCount = 1,
                 selectedIcon = NoteIcon.Rocket,
-                selectedColor = AccentColor.Coral,
                 isTouch = false,
                 onSelectIcon = {},
-                onSelectColor = {},
             )
         }
-        // Explorer rows sample
         Box(
             modifier = Modifier
                 .fillMaxWidth()

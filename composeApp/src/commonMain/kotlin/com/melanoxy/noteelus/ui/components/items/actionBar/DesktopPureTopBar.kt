@@ -82,7 +82,6 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
-import com.melanoxy.noteelus.ui.icons.noteIconTint
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.ManageSearch
@@ -117,7 +116,6 @@ private data class QuickSearchNoteItem(
     val spaceName: String?,
     val spaceDotColor: Color?,
     val icon: String? = null,
-    val iconColor: String? = null,
 )
 
 @Composable
@@ -154,7 +152,6 @@ fun DesktopPureTopBar(
                     spaceName = branch.space.name,
                     spaceDotColor = dot,
                     icon = note.icon,
-                    iconColor = note.iconColor,
                 )
             }
         }
@@ -465,7 +462,7 @@ private fun QuickCommandPaletteMenu(
                                 imageVector = noteIconVector(item.icon),
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
-                                tint = noteIconTint(item.iconColor, Notee.colors.icon),
+                                tint = Notee.colors.icon,
                             )
                             Text(
                                 text = item.title,

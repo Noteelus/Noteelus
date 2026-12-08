@@ -990,24 +990,22 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val notes = editableIds.mapNotNull { allNotes[it] }
         if (notes.isEmpty()) return
         val commonIcon = notes.map { it.icon }.distinct().singleOrNull()
-        val commonColor = notes.map { it.iconColor }.distinct().singleOrNull()
         noteIconPickerMutableStateFlow.value = NoteIconPickerUiState(
             noteIds = notes.map { it.id },
             previewTitle = if (notes.size == 1) notes.first().title else null,
             noteCount = notes.size,
             initialIcon = commonIcon,
-            initialColor = commonColor,
         )
     }
 
-    fun applyNoteIcon(noteIds: List<Long>, icon: String?, color: String?) {
+    fun applyNoteIcon(noteIds: List<Long>, icon: String?) {
         val readOnlyIds = readOnlyNoteIdsStateFlow.value
         val editableIds = noteIds.distinct().filter { it !in readOnlyIds }
         noteIconPickerMutableStateFlow.value = null
         if (editableIds.isEmpty()) return
         viewModelScope.launch {
             editableIds.forEach { noteId ->
-                noteRepository.setNoteIcon(noteId, icon, color)
+                noteRepository.setNoteIcon(noteId, icon, null)
             }
         }
     }

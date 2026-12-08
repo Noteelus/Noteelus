@@ -66,10 +66,8 @@ import com.melanoxy.noteelus.notee.NoteeLinkedNote
 import com.melanoxy.noteelus.notee.noteeNoteLinkSuggestionsOf
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkMatches
-import com.melanoxy.noteelus.data.local.domain.model.noteIconColorOf
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.accentColorOf
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.note_link_picker_none
 import com.melanoxy.noteelus.notee.NoteeSuggestions
@@ -291,7 +289,7 @@ fun rememberEditorSuggestions(
         else noteeNoteLinkSuggestionsOf(
             trigger,
             links.asSequence().filter { noteLinkMatches(it.title, trigger.typed) }.take(SHOWN_CHOICES)
-                .map { NoteeLinkedNote(it.title, it.uuid, it.folder, it.icon, it.iconColor) }.toList(),
+                .map { NoteeLinkedNote(it.title, it.uuid, it.folder, it.icon) }.toList(),
             untitled,
         )
     }
@@ -428,11 +426,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.ApiKey -> ChoiceLook(ToolbarIconPack.Link, Res.string.editor_suggestion_api_key)
     NoteeSuggestionKind.Link, NoteeSuggestionKind.NoteLink -> ChoiceLook(ToolbarIconPack.NoteLink, Res.string.editor_suggestion_link)
     // The note's place is its hint
-    NoteeSuggestionKind.LinkedNote -> ChoiceLook(
-        noteIconVector(choice.note?.icon),
-        null,
-        tint = choice.note?.iconColor?.let(::noteIconColorOf)?.let(::accentColorOf),
-    )
+    NoteeSuggestionKind.LinkedNote -> ChoiceLook(noteIconVector(choice.note?.icon), null)
     NoteeSuggestionKind.LinkedName -> ChoiceLook(ToolbarIconPack.NoteLink, Res.string.editor_suggestion_linked_name)
     NoteeSuggestionKind.Section -> ChoiceLook(ToolbarIconPack.CollapsedSection, Res.string.editor_suggestion_section)
     NoteeSuggestionKind.Graph -> ChoiceLook(ToolbarIconPack.ChartDots, Res.string.editor_suggestion_graph)

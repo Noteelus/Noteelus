@@ -34,7 +34,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
-import com.melanoxy.noteelus.ui.icons.noteIconTint
 import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -98,11 +97,11 @@ fun NoteeTabContent(
                                     .padding(horizontal = if (isDesktop) MediumPadding else DefaultPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (noteTabStateItem.icon != null || noteTabStateItem.iconColor != null) {
+                                if (noteTabStateItem.icon != null) {
                                     Icon(
                                         imageVector = noteIconVector(noteTabStateItem.icon),
                                         contentDescription = null,
-                                        tint = noteIconTint(noteTabStateItem.iconColor, LocalContentColor.current),
+                                        tint = LocalContentColor.current,
                                         modifier = Modifier.size(13.dp),
                                     )
                                     Spacer(Modifier.width(5.dp))

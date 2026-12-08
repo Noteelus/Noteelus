@@ -482,7 +482,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     },
                     isFavorite = note.isFavorite,
                     icon = note.icon,
-                    iconColor = note.iconColor,
                 )
             }
         }.stateIn(

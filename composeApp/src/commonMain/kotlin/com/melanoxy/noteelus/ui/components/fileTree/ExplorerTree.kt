@@ -46,7 +46,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.entities.note.noteIcon
-import com.melanoxy.noteelus.data.local.domain.entities.note.noteIconColor
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
@@ -69,7 +68,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
-import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_node_actions
@@ -234,10 +232,6 @@ fun ExplorerBonsaiStyle(
             nodeIconTint = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> containerSwatchOf(content.containerEntity.color)
-                    is NoteElement -> content.noteEntity.noteIconColor?.let(::accentColorOf)
-                        ?: if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) {
-                            selectionColorOf(node)
-                        } else null
                     else -> if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) {
                         selectionColorOf(node)
                     } else null
