@@ -26,6 +26,8 @@ data class NoteSyncEntity(
     val accountKey: String = "",
     @ColumnInfo(defaultValue = "LOCAL")
     val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    val icon: String? = null,
+    val iconColor: String? = null,
 )
 
 // The revision of a note's row that keeps only its file on Drive, not what it held: a note moved

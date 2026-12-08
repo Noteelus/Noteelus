@@ -184,6 +184,7 @@ interface NoteRepository {
     ): Long
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun setNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) = Unit
+    suspend fun setNoteIcon(noteId: Long, icon: String?, iconColor: String?) = Unit
     suspend fun restoreNoteSnapshot(
         noteId: Long,
         title: String,

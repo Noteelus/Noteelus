@@ -543,15 +543,23 @@ internal class DriveCrossings(
         if (opened == null) {
             val drives = checkNotNull(file)
             val title = noteTitleOf(drives.name)
+            val icon = drives.appProperties[NOTE_ICON]?.takeIf { it.isNotBlank() }
+            val iconColor = drives.appProperties[NOTE_ICON_COLOR]?.takeIf { it.isNotBlank() }
             border.placeOpenedNoteAt(
                 now.id, place.folderId, place.containerId, position, title, checkNotNull(text),
                 drives.createdTime.toEpochMilliseconds(), drives.editedMillis, trashedAt(now, drives.trashed),
+                icon = icon, iconColor = iconColor,
             )
-            driveDao.upsertNoteSyncRow(NoteSyncEntity(now.uuid, drives.id, drives.revision, title, text, placeUuid, drives.trashed, drives.version))
+            driveDao.upsertNoteSyncRow(
+                NoteSyncEntity(
+                    now.uuid, drives.id, drives.revision, title, text, placeUuid, drives.trashed, drives.version,
+                    icon = icon, iconColor = iconColor,
+                )
+            )
         } else {
             border.placeOpenedNoteAt(
                 now.id, place.folderId, place.containerId, position, opened.title, opened.text, opened.created, opened.edited,
-                now.deletedAt?.toEpochMilliseconds(),
+                now.deletedAt?.toEpochMilliseconds(), icon = opened.icon, iconColor = opened.iconColor,
             )
             dao.deleteNoteSyncRows(listOf(now.uuid))
         }
@@ -870,7 +878,13 @@ internal class DriveCrossings(
                 }
                 for (note in waitingNotes) {
                     val now = dao.note(note.id)?.takeIf { it.waitsForSeal } ?: continue
-                    val sealed = open.sealNote(now.uuid, OpenedNote(now.title, now.content, now.creationInstant.toEpochMilliseconds(), now.updatedInstant.toEpochMilliseconds()))
+                    val sealed = open.sealNote(
+                        now.uuid,
+                        OpenedNote(
+                            now.title, now.content, now.creationInstant.toEpochMilliseconds(),
+                            now.updatedInstant.toEpochMilliseconds(), now.mediaStorage, now.icon, now.iconColor,
+                        ),
+                    )
                     dao.sealWaitingNote(now.id, sealed.head, sealed.body)
                 }
             }

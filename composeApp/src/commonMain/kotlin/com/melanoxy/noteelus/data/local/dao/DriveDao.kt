@@ -37,13 +37,15 @@ data class SyncedNoteRow(
     val deletedAt: Long?,
     val updatedInstant: Long,
     val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    val icon: String? = null,
+    val iconColor: String? = null,
 ) {
     val place: NotePlace get() = folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(containerId))
 }
 
 private const val SYNCED_NOTE_ROWS =
     "SELECT note.id, note.uuid, note.title, note.content, note.folderId, note.containerId, " +
-        "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage FROM note " +
+        "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage, note.icon, note.iconColor FROM note " +
         "LEFT JOIN folder ON folder.id = note.folderId LEFT JOIN container ON container.id = note.containerId"
 
 @Dao
@@ -57,7 +59,7 @@ interface DriveDao {
 
     @Query(
         "SELECT note.id, note.uuid, note.title, note.content, note.folderId, note.containerId, " +
-            "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage FROM note " +
+            "COALESCE(folder.uuid, container.uuid) AS folderUuid, note.deletedAt, note.updatedInstant, note.mediaStorage, note.icon, note.iconColor FROM note " +
             "LEFT JOIN folder ON folder.id = note.folderId " +
             "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
             "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
@@ -133,6 +135,10 @@ interface DriveDao {
     @Query(
         "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
             "COALESCE(SUM(CASE WHEN mediaStorage = 'ONLINE_ONLY' THEN 1 ELSE 0 END), 0) + " +
+            "COALESCE(SUM(COALESCE(LENGTH(icon), 0) * 131 + COALESCE(UNICODE(SUBSTR(icon, 1, 1)), 0) * 3 + " +
+            "COALESCE(UNICODE(SUBSTR(icon, 2, 1)), 0) * 5 + COALESCE(UNICODE(SUBSTR(icon, 3, 1)), 0) * 7 + " +
+            "COALESCE(UNICODE(SUBSTR(icon, 4, 1)), 0) * 11 + COALESCE(LENGTH(iconColor), 0) * 173 + " +
+            "COALESCE(UNICODE(SUBSTR(iconColor, 1, 1)), 0) * 13 + COALESCE(UNICODE(SUBSTR(iconColor, 2, 1)), 0) * 19), 0) + " +
             "COALESCE(SUM(COALESCE(folderId, 0) * 31 + COALESCE(containerId, 0) * 17 + id * (COALESCE(folderId, 0) + COALESCE(containerId, 0) * 3)), 0) FROM note) + " +
             "(SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
             "COALESCE(SUM(COALESCE(containerId, 0) * 31 + COALESCE(spaceId, 0) * 17 + id * (COALESCE(containerId, 0) + COALESCE(spaceId, 0) * 3)), 0) FROM folder) + " +
@@ -203,10 +209,10 @@ interface DriveDao {
 
     @Query(
         "UPDATE note SET title = :title, content = :content, folderId = :folderId, containerId = :containerId, " +
-            "deletedAt = :deletedAt, updatedInstant = :updatedAt, mediaStorage = :mediaStorage " +
+            "deletedAt = :deletedAt, updatedInstant = :updatedAt, mediaStorage = :mediaStorage, icon = :icon, iconColor = :iconColor " +
             "WHERE id = :id AND title = :readTitle AND content = :readContent " +
             "AND folderId IS :readFolderId AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt " +
-            "AND mediaStorage = :readMediaStorage AND sealedHead IS NULL"
+            "AND mediaStorage = :readMediaStorage AND icon IS :readIcon AND iconColor IS :readIconColor AND sealedHead IS NULL"
     )
     suspend fun updateNoteWithStorageIfUnchanged(
         id: Long,
@@ -223,6 +229,10 @@ interface DriveDao {
         readContainerId: Long?,
         readDeletedAt: Long?,
         readMediaStorage: String,
+        icon: String? = null,
+        iconColor: String? = null,
+        readIcon: String? = null,
+        readIconColor: String? = null,
     ): Int
 
     @Query("DELETE FROM note WHERE id = :id AND deletedAt IS NOT NULL AND content = :readContent AND title = :readTitle AND sealedHead IS NULL")

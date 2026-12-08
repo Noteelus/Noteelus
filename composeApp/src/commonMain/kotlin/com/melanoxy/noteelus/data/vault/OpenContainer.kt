@@ -14,6 +14,8 @@ data class OpenedNote(
     val created: Long,
     val edited: Long,
     val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    val icon: String? = null,
+    val iconColor: String? = null,
 )
 
 data class OpenedFolder(val name: String, val created: Long, val edited: Long)
@@ -30,14 +32,14 @@ class OpenContainer internal constructor(private val cipher: ContainerCipher, pr
     fun openNote(uuid: String, head: ByteArray, body: ByteArray): OpenedNote? {
         val opened = open(PieceKind.NoteHead, uuid, head)?.let(::noteHeadOf) ?: return null
         val text = open(PieceKind.NoteBody, uuid, body)?.let(::textOf) ?: return null
-        return OpenedNote(opened.title, text, opened.created, opened.edited, opened.mediaStorage)
+        return OpenedNote(opened.title, text, opened.created, opened.edited, opened.mediaStorage, opened.icon, opened.iconColor)
     }
 
     fun openFolder(uuid: String, head: ByteArray): OpenedFolder? =
         open(PieceKind.FolderHead, uuid, head)?.let(::folderHeadOf)?.let { OpenedFolder(it.name, it.created, it.edited) }
 
     fun sealNote(uuid: String, note: OpenedNote): SealedNoteBytes = SealedNoteBytes(
-        cipher.seal(key, PieceKind.NoteHead, uuid, NoteHead(note.title, note.created, note.edited, note.mediaStorage).bytes()),
+        cipher.seal(key, PieceKind.NoteHead, uuid, NoteHead(note.title, note.created, note.edited, note.mediaStorage, note.icon, note.iconColor).bytes()),
         cipher.seal(key, PieceKind.NoteBody, uuid, note.text.encodeToByteArray()),
     )
 

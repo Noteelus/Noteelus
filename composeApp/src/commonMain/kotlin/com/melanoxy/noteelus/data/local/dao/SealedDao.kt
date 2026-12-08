@@ -95,7 +95,7 @@ interface SealedDao {
     suspend fun folder(folderId: Long): FolderEntity?
 
     @Query(
-        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body " +
+        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, icon = NULL, iconColor = NULL, sealedHead = :head, sealedBody = :body " +
             "WHERE id = :noteId"
     )
     suspend fun sealNote(noteId: Long, head: ByteArray, body: ByteArray): Int
@@ -114,7 +114,7 @@ interface SealedDao {
 
     @Query(
         "UPDATE note SET title = :title, content = :content, creationInstant = :created, updatedInstant = :edited, " +
-            "mediaStorage = :mediaStorage, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
+            "mediaStorage = :mediaStorage, icon = :icon, iconColor = :iconColor, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
     )
     suspend fun openNote(
         noteId: Long,
@@ -123,6 +123,8 @@ interface SealedDao {
         created: Long,
         edited: Long,
         mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+        icon: String? = null,
+        iconColor: String? = null,
     ): Int
 
     @Query("UPDATE folder SET name = :name, creationInstant = :created, updatedInstant = :edited, sealedHead = NULL WHERE id = :folderId")
@@ -326,7 +328,7 @@ interface SealedDao {
     suspend fun setFolderWaiting(folderId: Long)
 
     @Query(
-        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body, " +
+        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, icon = NULL, iconColor = NULL, sealedHead = :head, sealedBody = :body, " +
             "waitsForSeal = 0 WHERE id = :noteId AND waitsForSeal = 1"
     )
     suspend fun sealWaitingNote(noteId: Long, head: ByteArray, body: ByteArray): Int
@@ -337,7 +339,7 @@ interface SealedDao {
     suspend fun sealWaitingFolder(folderId: Long, head: ByteArray): Int
 
     @Query(
-        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body, " +
+        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, icon = NULL, iconColor = NULL, sealedHead = :head, sealedBody = :body, " +
             "deletedAt = :deletedAt WHERE id = :noteId"
     )
     suspend fun putSealedTwin(noteId: Long, head: ByteArray, body: ByteArray, deletedAt: Long?): Int

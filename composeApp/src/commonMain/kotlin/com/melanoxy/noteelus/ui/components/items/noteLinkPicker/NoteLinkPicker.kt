@@ -41,7 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.noteIconTint
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -57,14 +58,21 @@ import noteelus.composeapp.generated.resources.note_link_picker_search
 import org.jetbrains.compose.resources.stringResource
 
 // A note « Lier une note » can link to: its folder, as the explorer names it, and its title
-data class NoteLinkChoice(val noteId: Long, val uuid: String, val title: String, val folder: String)
+data class NoteLinkChoice(
+    val noteId: Long,
+    val uuid: String,
+    val title: String,
+    val folder: String,
+    val icon: String? = null,
+    val iconColor: String? = null,
+)
 
 // Every live note but the one the link goes into, in the explorer's order, each with where it is:
 // « <conteneur> / <dossier> », or the container's name alone for a note directly in it. Nothing of a
 // locked encrypted container, whose rows the tree should not hold anyway
 fun noteLinkChoicesOf(tree: NotesTree, openNoteId: Long?): List<NoteLinkChoice> {
     fun choices(notes: List<NoteEntity>, where: String) = notes.filter { it.id != openNoteId }
-        .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = where) }
+        .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = where, icon = it.icon, iconColor = it.iconColor) }
     return tree.containers.filter { !it.isLocked }.flatMap { branch ->
         branch.folders.flatMap { choices(it.notes, "${branch.container.name} / ${it.folder.name}") } +
             choices(branch.notes, branch.container.name)
@@ -210,9 +218,9 @@ private fun NoteLinkRow(choice: NoteLinkChoice, isChosen: Boolean, onPick: () ->
     ) {
         Icon(
             modifier = Modifier.size(SmallIconSize * 0.8f),
-            imageVector = ActionbarIconPack.FileDescription,
+            imageVector = noteIconVector(choice.icon),
             contentDescription = null,
-            tint = content
+            tint = noteIconTint(choice.iconColor, content),
         )
         Text(
             modifier = Modifier.padding(start = MediumPadding),

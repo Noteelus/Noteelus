@@ -215,3 +215,12 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         )
     }
 }
+
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `note` ADD COLUMN `icon` TEXT DEFAULT NULL")
+        connection.execSQL("ALTER TABLE `note` ADD COLUMN `iconColor` TEXT DEFAULT NULL")
+        connection.execSQL("ALTER TABLE `noteSync` ADD COLUMN `icon` TEXT DEFAULT NULL")
+        connection.execSQL("ALTER TABLE `noteSync` ADD COLUMN `iconColor` TEXT DEFAULT NULL")
+    }
+}

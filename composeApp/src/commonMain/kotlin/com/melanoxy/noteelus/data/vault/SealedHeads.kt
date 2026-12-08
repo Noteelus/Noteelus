@@ -15,6 +15,8 @@ internal data class NoteHead(
     val created: Long,
     val edited: Long,
     val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    val icon: String? = null,
+    val iconColor: String? = null,
 )
 
 @Serializable

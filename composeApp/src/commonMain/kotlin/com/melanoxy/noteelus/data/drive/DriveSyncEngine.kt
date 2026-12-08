@@ -100,6 +100,8 @@ internal data class NoteState(
     val folderUuid: String,
     val deleted: Boolean,
     val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+    val icon: String? = null,
+    val iconColor: String? = null,
 )
 
 // containerUuid: the container it is in, null at the Space/Drive root
@@ -184,14 +186,20 @@ private fun ContainerEntity.state(spaceUuid: String? = null) = ContainerState(na
 private fun ContainerSyncEntity.state(defaultSpaceUuid: String? = null) =
     ContainerState(name, color, deleted, if (defaultSpaceUuid != null) spaceUuid ?: defaultSpaceUuid else spaceUuid)
 
-private fun SyncedNoteRow.state() = NoteState(title, content, folderUuid, deletedAt != null, mediaStorage)
+private fun SyncedNoteRow.state() = NoteState(title, content, folderUuid, deletedAt != null, mediaStorage, icon, iconColor)
 
-private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, deleted, mediaStorage)
+private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, deleted, mediaStorage, icon, iconColor)
 
 private val DriveFile.uuid: String? get() = appProperties[DRIVE_UUID]
 
 private val DriveFile.mediaStorage: String
     get() = noteMediaStorageOf(appProperties[NOTE_MEDIA_STORAGE]).wireValue
+
+private val DriveFile.noteIcon: String?
+    get() = appProperties[NOTE_ICON]?.takeIf { it.isNotBlank() }
+
+private val DriveFile.noteIconColor: String?
+    get() = appProperties[NOTE_ICON_COLOR]?.takeIf { it.isNotBlank() }
 
 private val DriveFile.editedAt: Long
     get() {
@@ -1187,9 +1195,14 @@ internal class DriveSyncEngine(
                 val localChanged = localState != baseState
                 if (!localChanged && !contentChangedOnDrive && driveState(remote, base.content) == baseState) return
                 val driveState = driveState(remote, if (contentChangedOnDrive) drive.download(remote.id) else base.content)
-                val localContentChanged = localState.copy(mediaStorage = baseState.mediaStorage) != baseState
-                val driveContentChanged = driveState.copy(mediaStorage = baseState.mediaStorage) != baseState
-                val sameContent = localState.copy(mediaStorage = baseState.mediaStorage) == driveState.copy(mediaStorage = baseState.mediaStorage)
+                fun NoteState.withBaseMetadata() = copy(
+                    mediaStorage = baseState.mediaStorage,
+                    icon = baseState.icon,
+                    iconColor = baseState.iconColor,
+                )
+                val localContentChanged = localState.withBaseMetadata() != baseState
+                val driveContentChanged = driveState.withBaseMetadata() != baseState
+                val sameContent = localState.withBaseMetadata() == driveState.withBaseMetadata()
                 val contentChangedExternally = contentChangedOnDrive &&
                     driveState.content != localState.content &&
                     isExternalContentEdit(remote, driveState.content)
@@ -1218,6 +1231,8 @@ internal class DriveSyncEngine(
                 }
                 val merged = contentMerged.copy(
                     mediaStorage = keptPart(baseState.mediaStorage, localState.mediaStorage, driveState.mediaStorage),
+                    icon = keptPart(baseState.icon, localState.icon, driveState.icon),
+                    iconColor = keptPart(baseState.iconColor, localState.iconColor, driveState.iconColor),
                 )
                 val editedAt = when {
                     !driveContentChanged -> local.updatedInstant
@@ -1236,7 +1251,7 @@ internal class DriveSyncEngine(
     }
 
     private fun Pass.driveState(remote: DriveFile, content: String) =
-        NoteState(noteTitleOf(remote.name), content, tree.folderUuidOf(remote), remote.trashed, remote.mediaStorage)
+        NoteState(noteTitleOf(remote.name), content, tree.folderUuidOf(remote), remote.trashed, remote.mediaStorage, remote.noteIcon, remote.noteIconColor)
 
     private suspend fun saveRow(uuid: String, file: DriveFile, state: NoteState) {
         dao.upsertNoteSyncRow(
@@ -1250,6 +1265,8 @@ internal class DriveSyncEngine(
                 deleted = state.deleted,
                 version = file.version,
                 mediaStorage = state.mediaStorage,
+                icon = state.icon,
+                iconColor = state.iconColor,
             )
         )
     }
@@ -1264,6 +1281,8 @@ internal class DriveSyncEngine(
             put(NOTE_CONTENT_MD5, md5Hex(state.content))
             put(NOTE_SYNC_ID, "1")
             if (state.mediaStorage != MEDIA_STORAGE_LOCAL) put(NOTE_MEDIA_STORAGE, state.mediaStorage)
+            state.icon?.let { put(NOTE_ICON, it) }
+            state.iconColor?.let { put(NOTE_ICON_COLOR, it) }
         }
         val file = cacheRemote(drive.createFile(noteFileName(state.title), parent, properties, state.content))
         made += file.id
@@ -1288,6 +1307,8 @@ internal class DriveSyncEngine(
                 deletedAt = if (state.deleted) remote.modifiedTime else null,
                 position = dao.nextNotePosition(place),
                 mediaStorage = state.mediaStorage,
+                icon = state.icon,
+                iconColor = state.iconColor,
             )
         )
         saveRow(uuid, remote, state)
@@ -1303,6 +1324,8 @@ internal class DriveSyncEngine(
         val updatedContent = target.content.takeIf { it != driveState.content }
         val needsBackfill = updatedContent == null && remote.appProperties[NOTE_CONTENT_MD5] == null
         val storageChanged = target.mediaStorage != driveState.mediaStorage
+        val iconChanged = target.icon != driveState.icon
+        val iconColorChanged = target.iconColor != driveState.iconColor
         touched += remote.id
         val file = cacheRemote(
             drive.update(
@@ -1323,6 +1346,12 @@ internal class DriveSyncEngine(
                     }
                     if (storageChanged) {
                         put(NOTE_MEDIA_STORAGE, if (target.mediaStorage != MEDIA_STORAGE_LOCAL) target.mediaStorage else null)
+                    }
+                    if (iconChanged) {
+                        put(NOTE_ICON, target.icon)
+                    }
+                    if (iconColorChanged) {
+                        put(NOTE_ICON_COLOR, target.iconColor)
                     }
                 },
             )
@@ -1363,6 +1392,7 @@ internal class DriveSyncEngine(
         val written = dao.updateNoteWithStorageIfUnchanged(
             read.id, target.title, target.content, place.folderId, place.containerId, deletedAt, editedAt, target.mediaStorage,
             read.title, content, read.folderId, read.containerId, read.deletedAt, read.mediaStorage,
+            target.icon, target.iconColor, read.icon, read.iconColor,
         ) == 1
         if (written && place != read.place) session.noteMoved(read.id, place)
         return written
@@ -1383,10 +1413,16 @@ internal class DriveSyncEngine(
             dao.updateNoteWithStorageIfUnchanged(
                 local.id, local.title, local.content, local.folderId, local.containerId, now, now, local.mediaStorage,
                 local.title, local.content, local.folderId, local.containerId, null, local.mediaStorage,
+                local.icon, local.iconColor, local.icon, local.iconColor,
             ) == 1
         }
         if (trashed) {
-            dao.upsertNoteSyncRow(NoteSyncEntity(local.uuid, "", "", local.title, local.content, local.folderUuid, deleted = true, mediaStorage = local.mediaStorage))
+            dao.upsertNoteSyncRow(
+                NoteSyncEntity(
+                    local.uuid, "", "", local.title, local.content, local.folderUuid,
+                    deleted = true, mediaStorage = local.mediaStorage, icon = local.icon, iconColor = local.iconColor,
+                )
+            )
         }
     }
 

@@ -605,9 +605,12 @@ class ContainerVault(
             note.creationInstant.toEpochMilliseconds(),
             note.updatedInstant.toEpochMilliseconds(),
             note.mediaStorage,
+            note.icon,
+            note.iconColor,
         )
         return note.copy(
             title = "", content = "", creationInstant = EPOCH, updatedInstant = EPOCH,
+            icon = null, iconColor = null,
             sealedHead = seal(key, PieceKind.NoteHead, note.uuid, head.bytes()),
             sealedBody = seal(key, PieceKind.NoteBody, note.uuid, note.content.encodeToByteArray()),
         )
@@ -641,6 +644,16 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return true
         val head = openNoteHead(key, row) ?: return true
         dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(mediaStorage = mode.wireValue).bytes()))
+        changed()
+        return true
+    }
+
+    suspend fun setNoteIcon(noteId: Long, icon: String?, iconColor: String?): Boolean {
+        val container = dao.encryptedContainerOfNote(noteId) ?: return false
+        val row = dao.note(noteId) ?: return true
+        val key = keyOf(container.uuid) ?: return true
+        val head = openNoteHead(key, row) ?: return true
+        dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(icon = icon, iconColor = iconColor).bytes()))
         changed()
         return true
     }
@@ -684,6 +697,8 @@ class ContainerVault(
                     updatedInstant = nowInstant,
                     position = position,
                     mediaStorage = opened.mediaStorage,
+                    icon = opened.icon,
+                    iconColor = opened.iconColor,
                 ),
             )
         }
@@ -2270,7 +2285,10 @@ class ContainerVault(
             dao.setEncrypted(now.id, false)
             for ((folder, head) in folders) dao.openFolder(folder.id, head.name, head.created, head.edited)
             for ((note, opened) in notes) {
-                dao.openNote(note.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds(), opened.mediaStorage)
+                dao.openNote(
+                    note.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(),
+                    opened.updatedInstant.toEpochMilliseconds(), opened.mediaStorage, opened.icon, opened.iconColor,
+                )
             }
             // Drive, the mirror of the encryption (§6, lot K5): the sealed items Drive holds are
             // deleted for good once the plain ones are up into the same folder and it turned plain
@@ -3119,6 +3137,8 @@ class ContainerVault(
         val created: Long,
         val edited: Long,
         val mediaStorage: String = MEDIA_STORAGE_LOCAL,
+        val icon: String? = null,
+        val iconColor: String? = null,
     )
 
     internal fun seal(key: ContainerKey, kind: PieceKind, uuid: String, plain: ByteArray): ByteArray =
@@ -3139,16 +3159,18 @@ class ContainerVault(
         key: ContainerKey,
         cacheKey: String,
         bytes: ByteArray,
-        opener: () -> Pair<Triple<String, Long, Long>, String>?,
+        opener: () -> NoteHead?,
     ): CachedHead {
         heads[cacheKey]?.takeIf { it.bytes.contentEquals(bytes) }?.let { return it }
         val opened = opener()
         val cached = CachedHead(
             bytes = bytes,
-            title = opened?.first?.first,
-            created = opened?.first?.second ?: 0,
-            edited = opened?.first?.third ?: 0,
-            mediaStorage = opened?.second ?: MEDIA_STORAGE_LOCAL,
+            title = opened?.title,
+            created = opened?.created ?: 0,
+            edited = opened?.edited ?: 0,
+            mediaStorage = opened?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+            icon = opened?.icon,
+            iconColor = opened?.iconColor,
         )
         heads[cacheKey] = cached
         return cached
@@ -3163,7 +3185,7 @@ class ContainerVault(
     private fun headCopy(key: ContainerKey, note: NoteEntity): NoteEntity {
         val bytes = note.sealedHead ?: return note
         val head = cachedHead(key, "${key.containerUuid}/n/${note.uuid}", bytes) {
-            openNoteHead(key, note)?.let { Triple(it.title, it.created, it.edited) to it.mediaStorage }
+            openNoteHead(key, note)
         }
         markDamaged(note.uuid, head.title == null)
         return note.copy(
@@ -3171,6 +3193,8 @@ class ContainerVault(
             creationInstant = Instant.fromEpochMilliseconds(head.created),
             updatedInstant = Instant.fromEpochMilliseconds(head.edited),
             mediaStorage = head.mediaStorage,
+            icon = head.icon,
+            iconColor = head.iconColor,
             sealedHead = null,
             sealedBody = HEAD_ONLY,
         )
@@ -3186,6 +3210,8 @@ class ContainerVault(
             creationInstant = Instant.fromEpochMilliseconds(head.created),
             updatedInstant = Instant.fromEpochMilliseconds(head.edited),
             mediaStorage = head.mediaStorage,
+            icon = head.icon,
+            iconColor = head.iconColor,
             sealedHead = null,
             sealedBody = null,
         )
@@ -3236,7 +3262,7 @@ class ContainerVault(
     private fun folderCopy(key: ContainerKey, folder: FolderEntity): FolderEntity {
         val bytes = folder.sealedHead ?: return folder
         val head = cachedHead(key, "${key.containerUuid}/f/${folder.uuid}", bytes) {
-            openFolderHead(key, folder)?.let { Triple(it.name, it.created, it.edited) to MEDIA_STORAGE_LOCAL }
+            openFolderHead(key, folder)?.let { NoteHead(it.name, it.created, it.edited) }
         }
         markDamaged(folder.uuid, head.title == null)
         return folder.copy(
@@ -3392,6 +3418,9 @@ class ContainerVault(
             title = title,
             created = existingHead?.created ?: nowMillis,
             edited = nowMillis,
+            mediaStorage = existingHead?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+            icon = existingHead?.icon,
+            iconColor = existingHead?.iconColor,
         )
         dao.writeSealedText(
             existingNoteId,

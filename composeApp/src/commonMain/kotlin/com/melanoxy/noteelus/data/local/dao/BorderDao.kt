@@ -13,13 +13,13 @@ interface BorderDao {
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = '', content = '', " +
-            "creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body WHERE id = :noteId"
+            "creationInstant = 0, updatedInstant = 0, icon = NULL, iconColor = NULL, sealedHead = :head, sealedBody = :body WHERE id = :noteId"
     )
     suspend fun placeSealedNote(noteId: Long, folderId: Long?, containerId: Long?, position: Int, head: ByteArray, body: ByteArray): Int
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = :title, content = :content, " +
-            "creationInstant = :created, updatedInstant = :edited, mediaStorage = :mediaStorage, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
+            "creationInstant = :created, updatedInstant = :edited, mediaStorage = :mediaStorage, icon = :icon, iconColor = :iconColor, sealedHead = NULL, sealedBody = NULL WHERE id = :noteId"
     )
     suspend fun placeOpenedNote(
         noteId: Long,
@@ -31,6 +31,8 @@ interface BorderDao {
         created: Long,
         edited: Long,
         mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
+        icon: String? = null,
+        iconColor: String? = null,
     ): Int
 
     @Query(
@@ -47,7 +49,7 @@ interface BorderDao {
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = '', content = '', " +
-            "creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body, deletedAt = :deletedAt, waitsForSeal = 0 WHERE id = :noteId"
+            "creationInstant = 0, updatedInstant = 0, icon = NULL, iconColor = NULL, sealedHead = :head, sealedBody = :body, deletedAt = :deletedAt, waitsForSeal = 0 WHERE id = :noteId"
     )
     suspend fun placeSealedNoteAt(noteId: Long, folderId: Long?, containerId: Long?, position: Int, head: ByteArray, body: ByteArray, deletedAt: Long?): Int
 
@@ -56,11 +58,12 @@ interface BorderDao {
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = :title, content = :content, " +
-            "creationInstant = :created, updatedInstant = :edited, sealedHead = NULL, sealedBody = NULL, deletedAt = :deletedAt, waitsForSeal = 0 " +
+            "creationInstant = :created, updatedInstant = :edited, icon = :icon, iconColor = :iconColor, sealedHead = NULL, sealedBody = NULL, deletedAt = :deletedAt, waitsForSeal = 0 " +
             "WHERE id = :noteId"
     )
     suspend fun placeOpenedNoteAt(
         noteId: Long, folderId: Long?, containerId: Long?, position: Int, title: String, content: String, created: Long, edited: Long, deletedAt: Long?,
+        icon: String? = null, iconColor: String? = null,
     ): Int
 
     @Query(

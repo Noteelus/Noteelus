@@ -66,6 +66,7 @@ import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteAttachmentLocal
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsAttachmentItem
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsUiState
 import com.melanoxy.noteelus.ui.components.items.noteDetails.NoteDetailsVersionItem
+import com.melanoxy.noteelus.ui.components.items.noteIconPicker.NoteIconPickerUiState
 import noteelus.composeapp.generated.resources.note_version_restored
 import noteelus.composeapp.generated.resources.snackbar_media_download_failed
 import noteelus.composeapp.generated.resources.snackbar_media_downloaded_local
@@ -736,6 +737,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     private val noteDetailsNoteIdMutableStateFlow = MutableStateFlow<Long?>(null)
     private val noteDetailsBusyMutableStateFlow = MutableStateFlow(false)
+    private val noteIconPickerMutableStateFlow = MutableStateFlow<NoteIconPickerUiState?>(null)
+    val noteIconPickerStateFlow: StateFlow<NoteIconPickerUiState?> = noteIconPickerMutableStateFlow.asStateFlow()
 
     private data class NoteDetailsBaseSnapshot(
         val note: NoteEntity?,
@@ -976,6 +979,41 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
     fun dismissNoteDetails() {
         noteDetailsNoteIdMutableStateFlow.value = null
+    }
+
+    fun openNoteIconPicker(noteIds: List<Long>) {
+        val readOnlyIds = readOnlyNoteIdsStateFlow.value
+        val editableIds = noteIds.distinct().filter { it !in readOnlyIds }
+        if (editableIds.isEmpty()) return
+        val allNotes = spacesTreeStateFlow.value.spaces.flatMap { it.tree.allNotes() }
+            .associateBy { it.id }
+        val notes = editableIds.mapNotNull { allNotes[it] }
+        if (notes.isEmpty()) return
+        val commonIcon = notes.map { it.icon }.distinct().singleOrNull()
+        val commonColor = notes.map { it.iconColor }.distinct().singleOrNull()
+        noteIconPickerMutableStateFlow.value = NoteIconPickerUiState(
+            noteIds = notes.map { it.id },
+            previewTitle = if (notes.size == 1) notes.first().title else null,
+            noteCount = notes.size,
+            initialIcon = commonIcon,
+            initialColor = commonColor,
+        )
+    }
+
+    fun applyNoteIcon(noteIds: List<Long>, icon: String?, color: String?) {
+        val readOnlyIds = readOnlyNoteIdsStateFlow.value
+        val editableIds = noteIds.distinct().filter { it !in readOnlyIds }
+        noteIconPickerMutableStateFlow.value = null
+        if (editableIds.isEmpty()) return
+        viewModelScope.launch {
+            editableIds.forEach { noteId ->
+                noteRepository.setNoteIcon(noteId, icon, color)
+            }
+        }
+    }
+
+    fun dismissNoteIconPicker() {
+        noteIconPickerMutableStateFlow.value = null
     }
 
     fun restoreNoteVersion(noteId: Long, snapshotId: String? = null) {
@@ -1640,6 +1678,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
             is ActionBarAction.OpenNoteDetails -> {
                 noteDetailsNoteIdMutableStateFlow.value = actionBarAction.noteId
+            }
+            is ActionBarAction.OpenNoteIconPicker -> {
+                openNoteIconPicker(actionBarAction.noteIds)
             }
             is ActionBarAction.RestorePreviousNoteVersion -> {
                 restoreNoteVersion(actionBarAction.noteId)

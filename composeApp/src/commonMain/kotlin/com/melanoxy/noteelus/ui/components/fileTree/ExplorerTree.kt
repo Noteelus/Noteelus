@@ -45,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.local.domain.entities.note.noteIcon
+import com.melanoxy.noteelus.data.local.domain.entities.note.noteIconColor
+import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Leaf
@@ -54,6 +57,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.KeychainIcons
+import com.melanoxy.noteelus.ui.icons.noteIconVector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
@@ -65,6 +69,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeFontFamily
+import com.melanoxy.noteelus.ui.theme.accentColorOf
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.a11y_node_actions
@@ -127,6 +132,7 @@ fun ExplorerBonsaiStyle(
     val folderPainter = rememberVectorPainter(ActionbarIconPack.Folder)
     val folderOpenPainter = rememberVectorPainter(ActionbarIconPack.FolderOpen)
     val filePainter = rememberVectorPainter(ActionbarIconPack.FileDescription)
+    val noteIconPainters = NoteIcon.entries.associateWith { rememberVectorPainter(noteIconVector(it)) }
     val bookmarkFilledPainter = rememberVectorPainter(ActionbarIconPack.BookmarkFilled)
 
     val accent = colors.accent
@@ -208,7 +214,7 @@ fun ExplorerBonsaiStyle(
                         else -> boxPainter
                     }
                     is FolderElement -> folderPainter
-                    is NoteElement -> filePainter
+                    is NoteElement -> noteIconPainters[content.noteEntity.noteIcon] ?: filePainter
                 }
             },
             nodeExpandedIcon = { node ->
@@ -220,7 +226,7 @@ fun ExplorerBonsaiStyle(
                         else -> boxPainter
                     }
                     is FolderElement -> if (node is BranchNode) folderOpenPainter else folderPainter
-                    is NoteElement -> filePainter
+                    is NoteElement -> noteIconPainters[content.noteEntity.noteIcon] ?: filePainter
                 }
             },
             nodeIconDescription = { node -> node.name },
@@ -228,6 +234,10 @@ fun ExplorerBonsaiStyle(
             nodeIconTint = { node ->
                 when (val content = node.content) {
                     is ContainerElement -> containerSwatchOf(content.containerEntity.color)
+                    is NoteElement -> content.noteEntity.noteIconColor?.let(::accentColorOf)
+                        ?: if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) {
+                            selectionColorOf(node)
+                        } else null
                     else -> if ((isVisuallyHighlighted(node) && selection.isEmpty()) || content.key in selection) {
                         selectionColorOf(node)
                     } else null

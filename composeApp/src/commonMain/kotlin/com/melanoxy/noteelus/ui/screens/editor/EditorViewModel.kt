@@ -480,7 +480,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     } else {
                         index == (notesInCurrentFolder.size - 1)
                     },
-                    isFavorite = note.isFavorite
+                    isFavorite = note.isFavorite,
+                    icon = note.icon,
+                    iconColor = note.iconColor,
                 )
             }
         }.stateIn(

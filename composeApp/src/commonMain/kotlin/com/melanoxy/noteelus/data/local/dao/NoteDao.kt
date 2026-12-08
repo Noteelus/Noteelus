@@ -84,4 +84,8 @@ interface NoteDao {
     @Query("UPDATE $NOTE_TABLE_NAME SET mediaStorage = :mediaStorage WHERE id = :noteId AND deletedAt IS NULL AND sealedHead IS NULL")
     suspend fun setMediaStorage(noteId: Long, mediaStorage: String)
 
+    // Updates per-note custom icon & tint without altering updatedInstant (the edit timestamp).
+    @Query("UPDATE $NOTE_TABLE_NAME SET icon = :icon, iconColor = :iconColor WHERE id = :noteId AND deletedAt IS NULL AND sealedHead IS NULL")
+    suspend fun setIcon(noteId: Long, icon: String?, iconColor: String?)
+
 }

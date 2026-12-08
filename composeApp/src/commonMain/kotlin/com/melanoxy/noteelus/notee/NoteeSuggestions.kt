@@ -60,7 +60,13 @@ enum class NoteeSuggestionKind {
 
 // A note a ::note line typed by hand can link to: its title, its uuid, and where it is, « Conteneur
 // / Dossier », to tell two notes of one title apart
-data class NoteeLinkedNote(val title: String, val uuid: String, val where: String)
+data class NoteeLinkedNote(
+    val title: String,
+    val uuid: String,
+    val where: String,
+    val icon: String? = null,
+    val iconColor: String? = null,
+)
 
 // One choice: what the list shows, what it writes in place of what was typed, and where the caret
 // goes in what it writes. A note to link writes its whole line instead

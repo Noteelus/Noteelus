@@ -69,6 +69,8 @@ const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, whi
 const val NOTE_CONTENT_MD5 = "contentMd5" // MD5 of the last content Noteelus wrote, to detect external Drive edits
 const val NOTE_SYNC_ID = "syncId" // Monotonic Noteelus write generation, private to appProperties
 const val NOTE_MEDIA_STORAGE = "mediaStorage" // Per-note attachment storage policy (LOCAL / ONLINE_ONLY)
+const val NOTE_ICON = "noteIcon" // Per-note custom icon wire value
+const val NOTE_ICON_COLOR = "noteIconColor" // Per-note custom icon accent color name
 
 // AI agent entry-point files maintained at the root of each synced « Noteelus » folder
 const val DRIVE_KIND_AGENT_GUIDE = "agent-guide" // AGENTS.md
