@@ -696,20 +696,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val explorerPickingMutableStateFlow = MutableStateFlow(false)
     val explorerPickingStateFlow = explorerPickingMutableStateFlow.asStateFlow()
 
-    // Every container, folder and note, each level in the order of the sort
-    private val explorerTreeStateFlow = noteRepository.getNotesTreeFlow().stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = NotesTree(),
-    )
-
     val activeKeychainStateFlow: StateFlow<ActiveKeychainState?> = combine(
         noteEditorSession.editorStateFlow,
         spacesTreeStateFlow,
-        explorerTreeStateFlow,
         containerDialogs?.vault?.state ?: MutableStateFlow(VaultState()),
-    ) { editorState, spacesTree, legacyTree, vaultState ->
-        val tree = if (spacesTree.spaces.isNotEmpty()) spacesTree.activeBranch()?.tree ?: legacyTree else legacyTree
+    ) { editorState, spacesTree, vaultState ->
+        val tree = spacesTree.activeBranch()?.tree ?: NotesTree()
         val noteId = editorState.noteId
         val place = editorState.place
         val branch = when {
@@ -733,12 +725,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private val currentNoteSharedOutStateFlow: StateFlow<SharedOutEntity?> = combine(
         noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
         sharedOutMapStateFlow,
-        explorerTreeStateFlow,
         spacesTreeStateFlow,
-    ) { noteId, outMap, notesTree, spacesTree ->
+    ) { noteId, outMap, spacesTree ->
         if (noteId == null) return@combine null
         val note = spacesTree.activeBranch()?.tree?.let { explorerElementsOf(it).noteElement(noteId)?.noteEntity }
-            ?: explorerElementsOf(notesTree).noteElement(noteId)?.noteEntity
+            ?: spacesTree.spaces.firstNotNullOfOrNull { explorerElementsOf(it.tree).noteElement(noteId)?.noteEntity }
             ?: return@combine null
         outMap[SHARED_KIND_NOTE to note.uuid]
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
@@ -750,7 +741,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         val note: NoteEntity?,
         val editor: NoteEditorState,
         val spacesTree: SpacesTree,
-        val legacyTree: NotesTree,
         val docFiles: List<DocumentFileEntity>,
     )
 
@@ -784,10 +774,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     noteRepository.getNoteById(noteId),
                     noteEditorSession.editorStateFlow,
                     spacesTreeStateFlow,
-                    explorerTreeStateFlow,
                     docFilesFlow,
-                ) { note, editor, spacesTree, legacyTree, docFiles ->
-                    NoteDetailsBaseSnapshot(note, editor, spacesTree, legacyTree, docFiles)
+                ) { note, editor, spacesTree, docFiles ->
+                    NoteDetailsBaseSnapshot(note, editor, spacesTree, docFiles)
                 }
                 val driveInfoFlow = combine(
                     driveStateFlow,
@@ -828,7 +817,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     ): NoteDetailsUiState? = withContext(Dispatchers.Default) {
         val note = base.note ?: return@withContext null
         val liveText = if (base.editor.noteId == noteId) base.editor.textFieldValue.text else note.content
-        val (locationLabel, inLanSpace) = resolveNoteLocation(noteId, base.spacesTree, base.legacyTree)
+        val (locationLabel, inLanSpace) = resolveNoteLocation(noteId, base.spacesTree)
         val wordCount = if (liveText.isBlank()) 0 else liveText.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
         val charCount = liveText.length
         val lineCount = if (liveText.isEmpty()) 0 else liveText.count { it == '\n' } + 1
@@ -959,17 +948,15 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         )
     }
 
-    private fun resolveNoteLocation(noteId: Long, spacesTree: SpacesTree, legacyTree: NotesTree): Pair<String, Boolean> {
-        if (spacesTree.spaces.isNotEmpty()) {
-            for (branch in spacesTree.spaces) {
-                val loc = findNoteInTree(noteId, branch.tree)
-                if (loc != null) {
-                    val parts = listOfNotNull(branch.space.name.takeIf { spacesTree.spaces.size > 1 }, loc)
-                    return parts.joinToString(" / ") to branch.space.isLanSpace
-                }
+    private fun resolveNoteLocation(noteId: Long, spacesTree: SpacesTree): Pair<String, Boolean> {
+        for (branch in spacesTree.spaces) {
+            val loc = findNoteInTree(noteId, branch.tree)
+            if (loc != null) {
+                val parts = listOfNotNull(branch.space.name.takeIf { spacesTree.spaces.size > 1 }, loc)
+                return parts.joinToString(" / ") to branch.space.isLanSpace
             }
         }
-        return (findNoteInTree(noteId, legacyTree) ?: "") to false
+        return "" to false
     }
 
     private fun findNoteInTree(noteId: Long, tree: NotesTree): String? {
@@ -994,7 +981,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     fun restoreNoteVersion(noteId: Long, snapshotId: String? = null) {
         val store = versionHistory ?: return
         if (noteId in readOnlyNoteIdsStateFlow.value) return
-        val (_, inLanSpace) = resolveNoteLocation(noteId, spacesTreeStateFlow.value, explorerTreeStateFlow.value)
+        val (_, inLanSpace) = resolveNoteLocation(noteId, spacesTreeStateFlow.value)
         if (inLanSpace) return
         viewModelScope.launch {
             if (vault?.containerOfNote(noteId) != null) return@launch
@@ -1241,7 +1228,6 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             explorerToolItem = explorerToolItems,
             onActionClick = ::onActionClick,
             explorerEventSharedFlow = explorerEventSharedFlow,
-            explorerTreeStateFlow = explorerTreeStateFlow,
             spacesTreeStateFlow = spacesTreeStateFlow,
             defaultAccentStateFlow = defaultAccentStateFlow,
             primaryDriveEmailStateFlow = primaryDriveEmailStateFlow,
@@ -2772,7 +2758,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 { tree -> explorerElementsOf(tree).noteElement(first.id)?.notePlace == place }
             }
         }
-        val tree = withTimeoutOrNull(2_000) { explorerTreeStateFlow.first(isThere) } ?: return
+        val tree = withTimeoutOrNull(2_000) {
+            spacesTreeStateFlow.map { it.activeBranch()?.tree ?: NotesTree() }.first(isThere)
+        } ?: return
         explorerKeysOfRow(tree, first)?.let { emitExplorerEvent(ExplorerEvent.FocusElement(it, waitsForThePlace = true)) }
     }
 
@@ -3215,8 +3203,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         return when (val place = open.place) {
             is NotePlace.Container -> listOfNotNull(containerKey(place.containerId), noteKey)
             is NotePlace.Folder -> {
-                val containerId = explorerTreeStateFlow.value.containers
+                val activeContainers = (spacesTreeStateFlow.value.activeBranch()?.tree ?: NotesTree()).containers
+                val containerId = activeContainers
                     .firstOrNull { branch -> branch.folders.any { it.folder.id == place.folderId } }?.container?.id
+                    ?: spacesTreeStateFlow.value.spaces.asSequence()
+                        .flatMap { it.tree.containers.asSequence() }
+                        .firstOrNull { branch -> branch.folders.any { it.folder.id == place.folderId } }?.container?.id
                 listOfNotNull(containerId?.let(::containerKey), folderKey(place.folderId), noteKey)
             }
             null -> emptyList()
@@ -3279,7 +3271,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 ?: return@launch showSnackbar(Res.string.snackbar_paste_source_gone)
             noteEditorSession.openNote(copyId)
             val copy = withTimeoutOrNull(2_000) {
-                explorerTreeStateFlow.map { explorerElementsOf(it).noteElement(copyId) }.filterNotNull().first()
+                spacesTreeStateFlow.map { explorerElementsOf(it.activeBranch()?.tree ?: NotesTree()).noteElement(copyId) }.filterNotNull().first()
             } ?: return@launch
             explorerElementSelectedMutableStateFlow.value = copy
         }

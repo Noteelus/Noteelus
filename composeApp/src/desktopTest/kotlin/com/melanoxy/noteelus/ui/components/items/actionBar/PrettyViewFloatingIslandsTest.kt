@@ -34,7 +34,6 @@ import com.melanoxy.noteelus.ui.screens.composition.KeepsPaneCaretOverKeyboard
 import com.melanoxy.noteelus.ui.screens.composition.PaneTouchCaretTracker
 import com.melanoxy.noteelus.ui.screens.composition.paneTouchBringIntoViewMargin
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
@@ -69,7 +68,6 @@ class PrettyViewFloatingIslandsTest {
         explorerToolItem = emptyList(),
         onActionClick = { clicks += it },
         explorerEventSharedFlow = MutableSharedFlow(),
-        explorerTreeStateFlow = MutableStateFlow(NotesTree()),
     )
 
     private fun searchState(visible: MutableStateFlow<Boolean> = MutableStateFlow(false)): SearchBarEditorUiState {

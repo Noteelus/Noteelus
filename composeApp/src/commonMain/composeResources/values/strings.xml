@@ -989,7 +989,6 @@
     <string name="container_system_other_method">Other method</string>
     <string name="container_system_other_devices_note">The password is still required to unlock on your other devices.</string>
     <string name="container_system_stale">The key stored on this device no longer matches this container. Use the password or recovery key.</string>
-    <string name="container_system_no_password_hint">No password was set on this device: use the recovery key if needed.</string>
     <string name="merge_understood">I understand</string>
     <string name="merge_button">Merge</string>
     <string name="merging">Merging “%1$s”…</string>

@@ -594,7 +594,6 @@ fun ExplorerContent(
     val sortMode = userPreferences?.sortMode ?: SortMode.Manual
     val coroutineScope = rememberCoroutineScope()
 
-    val legacyNotesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
     val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
     val primaryDriveEmail by actionBarUiState.primaryDriveEmailStateFlow.collectAsState()
@@ -606,11 +605,10 @@ fun ExplorerContent(
         spaces.indexOfFirst { it.id == spacesTree.activeSpaceId }.coerceAtLeast(0)
     }
     val activeSpace = spaces.getOrNull(activeSpaceIndex)
-    // Derive the active Space's tree atomically from spacesTree when Spaces are present so header
+    // Derive the active Space's tree atomically from spacesTree so header
     // and tree can never diverge across separate StateFlow subscriptions.
-    val notesTree = remember(spacesTree, legacyNotesTree) {
-        if (spacesTree.spaces.isNotEmpty()) spacesTree.activeBranch()?.tree ?: NotesTree()
-        else legacyNotesTree
+    val notesTree = remember(spacesTree) {
+        spacesTree.activeBranch()?.tree ?: NotesTree()
     }
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()

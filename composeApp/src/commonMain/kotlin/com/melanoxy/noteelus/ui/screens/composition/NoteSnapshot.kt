@@ -43,7 +43,6 @@ import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.data.services.PdfPage
-import com.melanoxy.noteelus.data.services.a4PageHeightFor
 import com.melanoxy.noteelus.data.services.pdfOf
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -422,18 +421,6 @@ private suspend fun rasterOf(
 // The note as one JPEG
 fun jpegOfNote(raster: NoteRaster, quality: Int = JPEG_QUALITY): ByteArray =
     jpegOf(raster.pixels, raster.width, raster.height, quality.coerceIn(EXPORT_JPG_QUALITY_RANGE))
-
-// The note as a PDF of A4 pages, each page a JPEG of its part of the picture (legacy edge-to-edge)
-fun pdfOfNote(raster: NoteRaster): ByteArray {
-    var top = 0
-    val pages = pageEndsOf(raster, a4PageHeightFor(raster.width)).map { end ->
-        val part = raster.pixels.copyOfRange(top * raster.width, end * raster.width)
-        val page = PdfPage(jpegOf(part, raster.width, end - top, JPEG_QUALITY), raster.width, end - top)
-        top = end
-        page
-    }
-    return pdfOf(pages)
-}
 
 // The note as a PDF of pages according to the chosen PdfPageSpec
 fun pdfOfNote(raster: NoteRaster, spec: PdfPageSpec): ByteArray {

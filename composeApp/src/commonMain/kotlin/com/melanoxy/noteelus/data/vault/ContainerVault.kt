@@ -816,9 +816,6 @@ class ContainerVault(
     fun hasSystemUnlock(containerUuid: String): Boolean =
         systemKind() != null && biometricStore?.keyOf(biometricName(containerUuid)) != null
 
-    fun isSystemOnly(containerUuid: String): Boolean =
-        biometricStore?.keyOf(biometricName(containerUuid))?.secret?.let(::readBiometricRecord)?.get("systemOnly") == "1"
-
     // Enables system/biometric unlock on an already-open encrypted container after verifying the user
     suspend fun enableSystemUnlock(containerId: Long, reason: String): SystemAnswer {
         if (systemKind() == null) return SystemAnswer.Unavailable
@@ -827,7 +824,7 @@ class ContainerVault(
         if (answer != SystemAnswer.Verified) return answer
         val saved = mutex.withLock {
             val openKey = keys[container.uuid]?.takeIf { container.uuid !in closing && container.uuid !in removing } ?: return@withLock false
-            saveBiometricKey(container.uuid, openKey, systemOnly = false)
+            saveBiometricKey(container.uuid, openKey)
         }
         return if (saved) SystemAnswer.Verified else SystemAnswer.Unavailable
     }
@@ -951,7 +948,7 @@ class ContainerVault(
             } ?: return@withLock SystemVaultAnswer.Refused(VaultAnswer.KeyFileDamaged)
             when (change) {
                 is KeyFileChange.Changed -> {
-                    val saved = saveBiometricKey(container.uuid, change.key, systemOnly = false)
+                    val saved = saveBiometricKey(container.uuid, change.key)
                     if (!saved) {
                         change.key.wipe()
                         return@withLock SystemVaultAnswer.Refused(VaultAnswer.Unavailable)
@@ -1029,10 +1026,10 @@ class ContainerVault(
         .map { it.host }
         .toSet()
 
-    private fun saveBiometricKey(containerUuid: String, key: ContainerKey, systemOnly: Boolean): Boolean {
+    private fun saveBiometricKey(containerUuid: String, key: ContainerKey): Boolean {
         val store = biometricStore ?: return false
         val encoded = key.withBytes { Base64.encode(it) }
-        val secret = "key=$encoded\nsystemOnly=${if (systemOnly) "1" else "0"}"
+        val secret = "key=$encoded"
         val saved = store.save(biometricName(containerUuid), NoteeKey(host = containerUuid, secret = secret))
         if (saved) {
             stateFlow.update { state ->
@@ -1674,7 +1671,7 @@ class ContainerVault(
             // A new key file: the one Drive brought is settled with it, the later wins on Drive
             dao.upsertKey(ContainerKeyEntity(container.uuid, change.keyFile))
             if (biometricStore?.keyOf(biometricName(container.uuid)) != null) {
-                saveBiometricKey(container.uuid, change.key, systemOnly = false)
+                saveBiometricKey(container.uuid, change.key)
             }
             succeeded(container.uuid)
             if (open && !isOpen(container.uuid)) opened(container, change.key) else change.key.wipe()
@@ -2034,7 +2031,7 @@ class ContainerVault(
                     return@withLock Encryption.Refused(outcome)
                 }
                 if (prepared.saveBiometric) {
-                    saveBiometricKey(container.uuid, made.key, systemOnly = false)
+                    saveBiometricKey(container.uuid, made.key)
                 }
                 // The rows are sealed and the key file is written: nothing that fails from here (a
                 // disk too full for VACUUM) may lose the recovery key. What was not cleaned is
@@ -3339,7 +3336,7 @@ class ContainerVault(
                 }
                 stateFlow.update { it.copy(open = it.open + prepared.uuid) }
                 if (prepared.saveBiometric) {
-                    saveBiometricKey(prepared.uuid, made.key, systemOnly = false)
+                    saveBiometricKey(prepared.uuid, made.key)
                 }
                 changed()
                 KeychainCreation.Created(containerId, made.recoveryKey)

@@ -24,9 +24,20 @@ class NoteeMapFenceAndSettingsTest {
     @Test
     fun parsesFullPartialAndHandTypedStops() {
         val body = """
-            - Paris | 48.8566, 2.3522 | FR | 2026-04-02 | flight | Départ CDG \| matin | ![Départ](11111111-1111-1111-1111-111111111111.jpg)
+            - Paris
+              coords: 48.8566, 2.3522
+              pays: FR
+              date: 2026-04-02
+              mode: flight
+              Départ CDG | matin
+              ![Départ](11111111-1111-1111-1111-111111111111.jpg)
             - Tokyo
-            - Kyoto | 35.0116, 135.7681 | 2026-04-07 | train | Fushimi Inari | ![Torii](22222222-2222-2222-2222-222222222222.jpg) ![Gion](33333333-3333-3333-3333-333333333333.png)
+            - Kyoto
+              coords: 35.0116, 135.7681
+              date: 2026-04-07
+              mode: train
+              Fushimi Inari
+              ![Torii](22222222-2222-2222-2222-222222222222.jpg) ![Gion](33333333-3333-3333-3333-333333333333.png)
             - Atlantis
         """.trimIndent()
 
@@ -83,8 +94,15 @@ class NoteeMapFenceAndSettingsTest {
         val note = """
             Intro text
             ```map-3d Japon 2026 {style=dots}
-            - Paris | 48.8566, 2.3522 | FR | ![Vue](aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jpg)
-            - Kyoto | 35.0116, 135.7681 | JP | ![Torii](bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png) ![Bambou](cccccccc-cccc-cccc-cccc-cccccccccccc.webp)
+            - Paris
+              coords: 48.8566, 2.3522
+              pays: FR
+              ![Vue](aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jpg)
+            - Kyoto
+              coords: 35.0116, 135.7681
+              pays: JP
+              ![Torii](bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png)
+              ![Bambou](cccccccc-cccc-cccc-cccc-cccccccccccc.webp)
             ```
             ![Hors carte](dddddddd-dddd-dddd-dddd-dddddddddddd.jpg)
         """.trimIndent()
@@ -113,7 +131,7 @@ class NoteeMapFenceAndSettingsTest {
 
     @Test
     fun fenceSettingsReadAndWriteCleanly() {
-        var block = "```map-3d Japon 2026\n- Paris | 48.8566, 2.3522 | FR\n```"
+        var block = "```map-3d Japon 2026\n- Paris\n  coords: 48.8566, 2.3522\n  pays: FR\n```"
 
         block = block.applying(noteeMapKindWrite(block, "2d"))
         assertTrue(block.startsWith("```map-2d Japon 2026\n"))

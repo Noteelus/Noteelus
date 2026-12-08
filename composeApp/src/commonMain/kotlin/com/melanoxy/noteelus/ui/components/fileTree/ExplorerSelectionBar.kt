@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -47,7 +48,8 @@ import org.jetbrains.compose.resources.stringResource
 // container the user closes. A row that moves keeps its key, and stays selected
 @Composable
 fun ExplorerSelectionPruning(tree: Tree<ExplorerElement>, actionBarUiState: ActionBarUiState) {
-    val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+    val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
+    val notesTree = remember(spacesTree) { spacesTree.activeBranch()?.tree ?: NotesTree() }
     val setSelection = { keys: Set<String> -> actionBarUiState.onActionClick(ActionBarAction.SetExplorerSelection(keys)) }
     LaunchedEffect(notesTree) {
         val keys = actionBarUiState.explorerSelectionStateFlow.value
@@ -76,7 +78,8 @@ fun ExplorerSelectionPruning(tree: Tree<ExplorerElement>, actionBarUiState: Acti
 fun ExplorerSelectionBar(actionBarUiState: ActionBarUiState, modifier: Modifier = Modifier) {
     val onAction = actionBarUiState.onActionClick
     val keys by actionBarUiState.explorerSelectionStateFlow.collectAsState()
-    val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+    val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
+    val notesTree = remember(spacesTree) { spacesTree.activeBranch()?.tree ?: NotesTree() }
     val elements = remember(notesTree) { explorerElementsOf(notesTree) }
     val rows = remember(elements, keys) { selectedRowsOf(elements, keys) }
     val leave = { onAction(ActionBarAction.SetExplorerPicking(false)) }

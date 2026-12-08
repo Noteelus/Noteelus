@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.ui.screens.composition.PDF_TOP_MARGIN
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.ui.screens.composition.PdfPageSpec
 import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
 import com.melanoxy.noteelus.ui.screens.composition.pageEndsOf
 import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
@@ -189,7 +190,7 @@ class NoteExportTest {
         openNote("Images", manyLines)
         val raster = app.noteSnapshotter.snapshot(app.noteRepository.noteEditorSession.editorStateFlow.value)
 
-        val pdf = pdfOfNote(raster)
+        val pdf = pdfOfNote(raster, PdfPageSpec(sideMarginPt = 0f, topMarginPt = 0f, bottomMarginPt = 0f))
 
         val text = String(pdf, Charsets.ISO_8859_1)
         assertTrue(text.startsWith("%PDF-1.4\n") && text.endsWith("%%EOF\n"))

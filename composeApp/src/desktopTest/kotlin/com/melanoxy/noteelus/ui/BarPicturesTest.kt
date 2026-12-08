@@ -200,7 +200,6 @@ class BarPicturesTest {
                 explorerToolItem = emptyList(),
                 onActionClick = {},
                 explorerEventSharedFlow = kotlinx.coroutines.flow.MutableSharedFlow(),
-                explorerTreeStateFlow = MutableStateFlow(com.melanoxy.noteelus.data.local.domain.model.NotesTree()),
             ),
         )
     }

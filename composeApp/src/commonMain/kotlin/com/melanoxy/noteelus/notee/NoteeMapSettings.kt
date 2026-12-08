@@ -255,7 +255,7 @@ internal fun mapBodyRangeOf(fenceBlock: String): IntRange? {
 }
 
 // Returns the exact char span (excluding trailing newline) of the step whose header sits at
-// bodyLineIndex: single line for legacy pipe rows, or header + all indented child lines for YAML.
+// bodyLineIndex: header + all indented child lines.
 internal fun mapBodyStepSpan(fenceBlock: String, bodyLineIndex: Int): IntRange? {
     if (bodyLineIndex < 0) return null
     val body = mapBodyRangeOf(fenceBlock) ?: return null
@@ -271,9 +271,6 @@ internal fun mapBodyStepSpan(fenceBlock: String, bodyLineIndex: Int): IntRange? 
     val headerSpan = lineSpans[bodyLineIndex]
     val headerText = fenceBlock.substring(headerSpan.first, headerSpan.last)
     if (headerText.isBlank() || isMapIndentedLine(headerText)) return null
-    // Legacy pipe step is always a single line
-    val stripped = headerText.trimNoteeSpaces().removePrefix("- ").removePrefix("* ").removePrefix("• ")
-    if (hasUnescapedPipeIn(stripped)) return headerSpan
 
     var stepEnd = headerSpan.last
     var i = bodyLineIndex + 1
@@ -285,17 +282,6 @@ internal fun mapBodyStepSpan(fenceBlock: String, bodyLineIndex: Int): IntRange? 
         i++
     }
     return headerSpan.first..stepEnd
-}
-
-private fun hasUnescapedPipeIn(text: String): Boolean {
-    var i = 0
-    while (i < text.length) {
-        val ch = text[i]
-        if (ch == '\\' && i + 1 < text.length) { i += 2; continue }
-        if (ch == '|') return true
-        i++
-    }
-    return false
 }
 
 private fun skipOneNewline(text: String, pos: Int, limit: Int): Int = when {

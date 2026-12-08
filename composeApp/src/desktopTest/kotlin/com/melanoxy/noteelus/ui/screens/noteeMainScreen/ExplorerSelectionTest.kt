@@ -4,6 +4,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
@@ -39,7 +40,8 @@ class ExplorerSelectionTest {
     private lateinit var tree: Tree<ExplorerElement>
     private val actionBarUiState = app.sharedComponentViewModel.actionBarUiState
     private val screen = TestScene {
-        val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+        val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
+        val notesTree = spacesTree.activeBranch()?.tree ?: NotesTree()
         tree = ExplorerTree(explorerElementsOf(notesTree))
         BonsaiContent(Modifier, tree, actionBarUiState)
     }

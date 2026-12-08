@@ -131,7 +131,6 @@ fun DesktopPureTopBar(
     val barHeight = if (inTitleBar) 24.dp else 28.dp
 
     val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
-    val explorerTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
     val isMacDesktop = getPlatform().platformOs == PlatformOs.MAC
 
@@ -141,28 +140,16 @@ fun DesktopPureTopBar(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
-    val allNotes = remember(spacesTree, explorerTree, defaultAccent) {
-        if (spacesTree.spaces.isNotEmpty()) {
-            spacesTree.spaces.flatMap { branch ->
-                val dot = accentColorOf(branch.space.accentColor ?: defaultAccent)
-                branch.tree.allNotes().map { note ->
-                    QuickSearchNoteItem(
-                        noteId = note.id,
-                        title = note.title.ifBlank { "Untitled" },
-                        spaceId = branch.space.id,
-                        spaceName = branch.space.name,
-                        spaceDotColor = dot,
-                    )
-                }
-            }
-        } else {
-            explorerTree.allNotes().map { note ->
+    val allNotes = remember(spacesTree, defaultAccent) {
+        spacesTree.spaces.flatMap { branch ->
+            val dot = accentColorOf(branch.space.accentColor ?: defaultAccent)
+            branch.tree.allNotes().map { note ->
                 QuickSearchNoteItem(
                     noteId = note.id,
                     title = note.title.ifBlank { "Untitled" },
-                    spaceId = null,
-                    spaceName = null,
-                    spaceDotColor = null,
+                    spaceId = branch.space.id,
+                    spaceName = branch.space.name,
+                    spaceDotColor = dot,
                 )
             }
         }

@@ -106,7 +106,6 @@ import noteelus.composeapp.generated.resources.change_password_current
 import noteelus.composeapp.generated.resources.change_password_forgot
 import noteelus.composeapp.generated.resources.change_password_new
 import noteelus.composeapp.generated.resources.change_password_title
-import noteelus.composeapp.generated.resources.container_system_no_password_hint
 import noteelus.composeapp.generated.resources.container_system_other_devices_note
 import noteelus.composeapp.generated.resources.container_system_other_method
 import noteelus.composeapp.generated.resources.container_system_remember
@@ -811,7 +810,6 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
     val enrollKind = remember(dialog.container.uuid, systemKind) {
         if (systemKind == null) dialogs.vault.systemKind() else null
     }
-    var isSystemOnly by remember(dialog.container.uuid) { mutableStateOf(dialogs.vault.isSystemOnly(dialog.container.uuid)) }
     var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null) }
     var isAskingSystem by remember { mutableStateOf(false) }
     var systemError by remember { mutableStateOf<String?>(null) }
@@ -838,7 +836,6 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
                 SystemVaultAnswer.Done -> dialogs.finish(dialog, dialog.then)
                 SystemVaultAnswer.StaleKey -> {
                     staleMessage = staleText
-                    isSystemOnly = false
                     showPasswordField = true
                 }
                 is SystemVaultAnswer.Refused -> when (answer.answer) {
@@ -933,8 +930,6 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
                                 onValueChange = { rememberForSystem = it },
                             )
                         }
-                    } else if (isSystemOnly) {
-                        NoteLine(stringResource(Res.string.container_system_no_password_hint))
                     }
                 }
             }
@@ -981,7 +976,6 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
     val systemKind = remember(dialog.container.uuid) {
         if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
     }
-    val isSystemOnly = remember(dialog.container.uuid) { dialogs.vault.isSystemOnly(dialog.container.uuid) }
     var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null) }
     var isAskingSystem by remember { mutableStateOf(false) }
     var systemError by remember { mutableStateOf<String?>(null) }
@@ -1077,9 +1071,6 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
                 if (showPasswordField) {
                     PasswordFields(listOf(Res.string.exit_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, labelArgument = dialog.container.name)
                     ErrorLine(staleMessage ?: waitText(isWrong, seconds) ?: systemError, room = listOf(wrongPasswordRoom()))
-                    if (isSystemOnly) {
-                        NoteLine(stringResource(Res.string.container_system_no_password_hint))
-                    }
                 }
                 words.note?.let { NoteLine(it) }
             }
@@ -1562,7 +1553,6 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
     val systemKind = remember(dialog.container.uuid) {
         if (dialogs.vault.hasSystemUnlock(dialog.container.uuid)) dialogs.vault.systemKind() else null
     }
-    val isSystemOnly = remember(dialog.container.uuid) { dialogs.vault.isSystemOnly(dialog.container.uuid) }
     var showPasswordField by remember(dialog.container.uuid) { mutableStateOf(systemKind == null) }
     var isAskingSystem by remember { mutableStateOf(false) }
     var systemError by remember { mutableStateOf<String?>(null) }
@@ -1731,9 +1721,6 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
                     if (showPasswordField) {
                         PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
                         ErrorLine(staleMessage ?: waitText(isWrong, seconds) ?: systemError, room = listOf(wrongPasswordRoom()))
-                        if (isSystemOnly) {
-                            NoteLine(stringResource(Res.string.container_system_no_password_hint))
-                        }
                     }
                 }
             }

@@ -7,7 +7,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.notee.NOTEE_MAP_YAML_KEYS
-import com.melanoxy.noteelus.notee.NoteeMapTransport
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 
@@ -161,10 +160,6 @@ private fun graphLine(run: Run, from: Int, to: Int) {
     formula(run, q + 1, to)
 }
 
-private val MAP_DATE_RE = Regex("""^\d{4}-\d{2}-\d{2}$""")
-private val MAP_COORD_RE = Regex("""^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$""")
-private val MAP_ISO_RE = Regex("""^[A-Z]{2}$""")
-
 private fun mapLine(run: Run, from: Int, to: Int) {
     val t = run.text
     val s = run.s
@@ -200,43 +195,14 @@ private fun mapLine(run: Run, from: Int, to: Int) {
         return
     }
 
-    // Top-level step header: "- Tokyo" or legacy "- Tokyo | 35.68, 139.65 | JP | 2026-04-02 | flight | Note | ![alt](f)"
+    // Top-level step header: "- Tokyo"
     if ((t[p] == '-' || t[p] == '*' || t[p] == '•') && p + 1 < to && t[p + 1] == ' ') {
         run.span(s.mark, p, p + 1)
         p += 2
     }
-    var firstPipe = p
-    while (firstPipe < to && !(t[firstPipe] == '|' && (firstPipe == from || t[firstPipe - 1] != '\\'))) firstPipe++
-    var nameEnd = firstPipe
+    var nameEnd = to
     while (nameEnd > p && (t[nameEnd - 1] == ' ' || t[nameEnd - 1] == '\r')) nameEnd--
     if (nameEnd > p) run.span(s.title, p, nameEnd)
-    if (firstPipe >= to) return
-
-    // Legacy single-line pipe fields colored semantically
-    var segStart = firstPipe
-    while (segStart < to) {
-        if (t[segStart] == '|') {
-            run.span(s.muted, segStart, segStart + 1)
-            segStart++
-        }
-        var segEnd = segStart
-        while (segEnd < to && !(t[segEnd] == '|' && (segEnd == from || t[segEnd - 1] != '\\'))) segEnd++
-        var a = segStart
-        while (a < segEnd && (t[a] == ' ' || t[a] == '\t')) a++
-        var b = segEnd
-        while (b > a && (t[b - 1] == ' ' || t[b - 1] == '\t' || t[b - 1] == '\r')) b--
-        if (b > a) {
-            val token = t.substring(a, b)
-            when {
-                MAP_COORD_RE.matches(token) -> run.span(s.muted, a, b)
-                MAP_DATE_RE.matches(token) -> run.span(s.number, a, b)
-                MAP_ISO_RE.matches(token) -> run.span(s.string, a, b)
-                NoteeMapTransport.fromToken(token) != null -> run.span(s.keyword, a, b)
-                else -> inline(run, a, b)
-            }
-        }
-        segStart = segEnd
-    }
 }
 
 // A formula: a literal list, a column, an API path. Only a whole number token is a number

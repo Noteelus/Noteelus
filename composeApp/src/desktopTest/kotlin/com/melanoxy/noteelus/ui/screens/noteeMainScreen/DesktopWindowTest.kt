@@ -50,7 +50,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.window.WindowState
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopActionBar
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
@@ -137,7 +136,6 @@ class DesktopWindowTest {
             explorerToolItem = emptyList(),
             onActionClick = {},
             explorerEventSharedFlow = MutableSharedFlow(),
-            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
         )
 
         suspend fun words(n: Int) = getPluralString(Res.plurals.footer_words, n, n)
@@ -220,7 +218,6 @@ class DesktopWindowTest {
             explorerToolItem = emptyList(),
             onActionClick = {},
             explorerEventSharedFlow = MutableSharedFlow(),
-            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
             isExplorerOpenStateFlow = MutableStateFlow(true),
         )
 

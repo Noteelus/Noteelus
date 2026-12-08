@@ -207,13 +207,6 @@ fun noteeEditorMapEnter(text: String, caret: Int): NoteeEditorMapChange? {
     val trimmedFull = fullLine.trimStart()
     if (trimmedFull.startsWith("```")) return null
 
-    // Legacy pipe line: pressing Enter starts a new "- " step directly
-    if (!isMapIndentedLine(fullLine) && '|' in fullLine) {
-        val insert = "$nl- "
-        val updated = text.replaceRange(caret, caret, insert)
-        return NoteeEditorMapChange(updated, caret + insert.length)
-    }
-
     // Empty bullet "- " or "-" at indent 0 -> remove bullet so user gets a clean blank line
     if (!isMapIndentedLine(fullLine) && afterCaret.isBlank() && (beforeCaret == "- " || beforeCaret == "-")) {
         val updated = text.replaceRange(lineStart, lineEnd, "")
