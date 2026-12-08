@@ -365,7 +365,7 @@ fun SettingsScreen(
                     start = if (inSidePanel) 4.dp else 16.dp,
                     end = 4.dp,
                     top = 6.dp,
-                    bottom = if (inSidePanel) 6.dp else 2.dp,
+                    bottom = 2.dp,
                 ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -374,11 +374,9 @@ fun SettingsScreen(
                     text = stringResource(Res.string.settings_title),
                     style = NoteeStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text)
                 )
-                if (!inSidePanel) {
-                    val closeText = stringResource(Res.string.settings_close)
-                    IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = closeText }) {
-                        Icon(imageVector = NoteeIconPack.X, contentDescription = closeText, tint = Notee.colors.icon, modifier = Modifier.size(18.dp))
-                    }
+                val closeText = stringResource(Res.string.settings_close)
+                IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = closeText }) {
+                    Icon(imageVector = NoteeIconPack.X, contentDescription = closeText, tint = Notee.colors.icon, modifier = Modifier.size(18.dp))
                 }
             }
 

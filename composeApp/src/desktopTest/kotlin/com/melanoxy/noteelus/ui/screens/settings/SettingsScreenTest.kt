@@ -21,7 +21,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.a11y_icon_settings
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.settings_always_on_top
 import noteelus.composeapp.generated.resources.settings_close
@@ -83,7 +82,6 @@ class SettingsScreenTest {
         }.use { scene ->
             val settingsTitle = getString(Res.string.settings_title)
             val closeText = getString(Res.string.settings_close)
-            val settingsButton = getString(Res.string.a11y_icon_settings)
 
             assertFalse(scene.texts.any { it.first == settingsTitle }, "Settings should not be open initially")
 
@@ -91,21 +89,14 @@ class SettingsScreenTest {
             app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteeSettings) }
             showTheAnimationsToTheEnd(scene) // the Mac's left panel opens on Réglages
             assertTrue(scene.texts.any { it.first == settingsTitle }, "Settings should be open after gear action")
-            assertEquals(
-                null,
-                scene.boundsOf { node ->
-                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(closeText) == true ||
-                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == closeText } == true
-                },
-                "Desktop side panel should not render a duplicate settings close button",
-            )
 
-            // Close by toggling the Settings gear button
+            // Close via close button
             scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(settingsButton) == true
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(closeText) == true ||
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == closeText } == true
             }
             app.settle()
-            assertFalse(scene.texts.any { it.first == settingsTitle }, "Settings should be closed after clicking settings gear")
+            assertFalse(scene.texts.any { it.first == settingsTitle }, "Settings should be closed after clicking close")
 
             // Open again and test Esc key closes it
             app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteeSettings) }
