@@ -140,11 +140,10 @@ class DesktopDriveAuth(
             onChanged()
         }
 
-        // Google is told to forget the token, when it can be reached, and the device forgets it anyway
+        // Forgets the token on this device without calling Google's /revoke endpoint, because
+        // Google OAuth revocation invalidates the entire grant across all devices using this app.
         override suspend fun signOut() {
             if (clientSecret.isEmpty()) return
-            val refresh = tokens.withLock { refreshToken ?: withContext(Dispatchers.IO) { store.keyOf(storeKey) }?.secret }
-            if (!refresh.isNullOrEmpty()) revoke(refresh)
             tokens.withLock {
                 forgetTokens()
                 withContext(Dispatchers.IO) { store.delete(storeKey) }
@@ -241,8 +240,6 @@ class DesktopDriveAuth(
         if (slot != null) {
             slot.signOut()
         } else {
-            val refresh = withContext(Dispatchers.IO) { store.keyOf(key) }?.secret
-            if (!refresh.isNullOrEmpty()) revoke(refresh)
             withContext(Dispatchers.IO) { store.delete(key) }
         }
         refreshSecondaryAccounts()

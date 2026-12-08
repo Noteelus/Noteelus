@@ -378,6 +378,38 @@ class DriveSyncService(
 
     override val folderId: Flow<String?> = accountDao.rootFolderIdFlow()
 
+    internal suspend fun runAfterDraining(block: suspend () -> Unit) {
+        lookAgainJob?.cancel()
+        lookAgainJob = null
+        activeBackgroundFilesJob?.cancel()
+        activeBackgroundFilesJob = null
+        withContext(context) {
+            oneAtATime.withLock {
+                filesOneAtATime.withLock {
+                    syncedStamp = null
+                    lastSyncedAt = null
+                    lastQuotaReadAt = null
+                    lastMediaSignature = null
+                    freshDeltaAvailableForFiles = false
+                    filesAgain = false
+                    filesPassClean = false
+                    filesPassFailed = false
+                    filesUrgentForExit = false
+                    quotaFlow.value = null
+                    remoteAttachmentsFlow.value = emptyMap()
+                    tempTransfersFlow.value = emptyMap()
+                    askedSinceSync.value = emptySet()
+                    keptOut.value = emptyList()
+                    takenOutAll = emptyList()
+                    takenOutOpen.value = emptyList()
+                    stateFlow.value = DriveSyncState.Off
+                    syncProgressFlow.value = null
+                    block()
+                }
+            }
+        }
+    }
+
     @OptIn(FlowPreview::class)
     override fun start() {
         if (started) return // the app's screen can be made again, Android's on a rotation

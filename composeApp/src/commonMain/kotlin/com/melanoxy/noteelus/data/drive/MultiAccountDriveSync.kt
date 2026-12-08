@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -742,6 +743,73 @@ class MultiAccountDriveSync(
                 usedAttachments.forEach { name ->
                     if (!sealedDao.aPlainNoteNames(name)) {
                         runCatching { mgr.deleteFile("$dir/$name") }
+                    }
+                }
+            }
+        }
+    }
+
+    // Signs out the primary Google account on this device only (leaving Drive and other devices
+    // untouched), and optionally wipes the primary account's local workspace (Spaces, containers,
+    // folders, notes, sealed files, unreferenced attachments, version snapshots, and primary sync rows).
+    suspend fun disconnectPrimaryAccount(
+        deleteLocalWorkspace: Boolean,
+        defaultSpaceName: String = "Personal",
+    ) {
+        withContext(context) {
+            session.flush()
+            auth.signOut()
+            if (!deleteLocalWorkspace) return@withContext
+
+            primary.runAfterDraining {
+                val primarySpaces = driveDao.allSpaces().filter {
+                    it.driveAccountEmail.isNullOrBlank() && it.uuid != SHARED_WITH_ME_SPACE_UUID
+                }
+                val removingSpaceIds = primarySpaces.mapTo(HashSet()) { it.id }
+                val containersToLock = driveDao.allContainersForAccount("").filter { it.isEncrypted }
+                val primaryNotes = driveDao.allNotesForAccount("")
+                val removingNoteIds = primaryNotes.mapTo(HashSet()) { it.id }
+                val removingNoteUuids = primaryNotes.map { it.uuid }
+                val usedAttachments = primaryNotes.flatMapTo(HashSet()) { attachmentNamesOf(it.content) }
+
+                containersToLock.forEach { container ->
+                    vault?.lock(container.id)
+                    vault?.forgetSealedFiles(container.uuid)
+                }
+
+                spaceDao.hardDeletePrimaryAccountData()
+
+                val remainingSpace = spaceDao.liveSpaces().firstOrNull()
+                val targetSpace = remainingSpace
+                    ?: noteRepository.ensureDefaultSpace(defaultSpaceName, reopenLastNote = false)
+                val removedIds = removingSpaceIds.ifEmpty { setOfNotNull(noteRepository.activeSpaceIdFlow.value) }
+                removedIds.forEach { removedId ->
+                    session.spaceDeleted(
+                        deletedSpaceId = removedId,
+                        fallbackSpaceId = targetSpace.id,
+                        fallbackNoteId = remainingSpace?.lastOpenNoteId,
+                        reopenFallback = remainingSpace != null,
+                    ) { noteId -> noteId in removingNoteIds }
+                }
+
+                if (noteRepository.activeSpaceIdFlow.value in removingSpaceIds || noteRepository.activeSpaceIdFlow.value == null) {
+                    noteRepository.selectSpace(targetSpace.id, reopenLastNote = remainingSpace != null)
+                }
+
+                storage?.let { mgr ->
+                    val sealedDao = database.sealedDao()
+                    val dir = mgr.getStoragePath()
+                    usedAttachments.forEach { name ->
+                        if (!sealedDao.aPlainNoteNames(name)) {
+                            runCatching { mgr.deleteFile("$dir/$name") }
+                        }
+                    }
+                }
+
+                versionHistory?.let { history ->
+                    removingNoteUuids.forEach { uuid ->
+                        history.deleteForNote(uuid)
+                        history.clearExternalConflict("", uuid)
                     }
                 }
             }

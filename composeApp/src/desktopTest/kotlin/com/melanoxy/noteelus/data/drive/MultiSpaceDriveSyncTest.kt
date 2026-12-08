@@ -270,4 +270,80 @@ class MultiSpaceDriveSyncTest {
         assertNull(dev.database.driveDao().note("u-devis"))
         assertNull(secondaryDrive.root(), "Remote Noteelus root must be trashed when deleteOnDrive = true")
     }
+
+    @Test
+    fun disconnectPrimaryAccountKeepLocalVsDeleteLocalWorkspace() = runBlocking<Unit> {
+        val dev = createDevice()
+        val s1 = dev.repository.ensureDefaultSpace("Personnel").id
+        val f1 = dev.repository.createFolder(FolderEntity(name = "Inbox", spaceId = s1))
+        val attName = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.png"
+        dev.storage.saveFileNamed(attName, byteArrayOf(1, 2, 3, 4))
+        val primaryNoteId = dev.repository.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            "Perso", "home\n\n![att]($attName)", "u-perso",
+        )
+
+        val s2 = dev.repository.createSpace("Travail", AccentColor.Gold, "pro@atelier.fr")
+        dev.repository.selectSpace(s2, reopenLastNote = false)
+        val c2InS2 = dev.repository.createContainer("ClientsPro", ContainerColor.Blue)
+        dev.repository.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Container(c2InS2),
+            "Devis", "secret pro", "u-devis",
+        )
+        dev.repository.selectSpace(s1, reopenLastNote = false)
+
+        dev.multiSync.syncNow()
+        dev.multiSync.syncFilesNow()
+        assertIs<DriveSyncState.Synced>(dev.multiSync.state.value)
+        assertNotNull(primaryDrive.root())
+        assertTrue(dev.storage.fileExists("${dev.storage.getStoragePath()}/$attName"))
+
+        // Option 1 (default): sign out primary on this device only while keeping local workspace & Drive intact.
+        dev.multiSync.disconnectPrimaryAccount(deleteLocalWorkspace = false, defaultSpaceName = "Personnel")
+
+        assertEquals(DriveAccount.SignedOut, dev.auth.account.value)
+        assertNotNull(dev.database.driveDao().note("u-perso"))
+        assertEquals(listOf("Personnel", "Travail"), dev.database.spaceDao().liveSpaces().map { it.name })
+        assertNotNull(primaryDrive.root())
+        assertFalse(primaryDrive.isTrashed(primaryDrive.noteFiles().single()))
+        assertEquals(DriveAccount.SignedIn("pro@atelier.fr"), dev.auth.authForSecondary("pro@atelier.fr")?.account?.value)
+
+        // Reconnect primary, open the primary note in editor, then disconnect WITH deleteLocalWorkspace = true.
+        dev.auth.signIn()
+        dev.multiSync.syncNow()
+        dev.repository.noteEditorSession.openNote(primaryNoteId)
+        assertEquals(primaryNoteId, dev.repository.noteEditorSession.editorStateFlow.value.noteId)
+
+        dev.multiSync.disconnectPrimaryAccount(deleteLocalWorkspace = true, defaultSpaceName = "Personnel")
+
+        assertEquals(DriveAccount.SignedOut, dev.auth.account.value)
+        assertNull(dev.database.driveDao().note("u-perso"))
+        assertNull(dev.database.driveDao().noteSyncRow("u-perso", ""))
+        assertFalse(dev.storage.fileExists("${dev.storage.getStoragePath()}/$attName"))
+        assertEquals(listOf("Travail"), dev.database.spaceDao().liveSpaces().map { it.name })
+        assertEquals(s2, dev.repository.activeSpaceIdFlow.value)
+        assertNull(dev.repository.noteEditorSession.editorStateFlow.value.noteId)
+        assertNotNull(dev.database.driveDao().note("u-devis"), "Secondary Space note must stay intact")
+        assertNotNull(primaryDrive.root(), "Primary Noteelus root must stay intact on Drive")
+        assertFalse(primaryDrive.isTrashed(primaryDrive.noteFiles().single()))
+
+        // When no other Space remains, wiping primary workspace still leaves one fresh empty default Space
+        // and signing back in recovers everything from Drive.
+        dev.multiSync.disconnectSecondaryAccount("pro@atelier.fr", deleteOnDrive = false)
+        dev.auth.signIn()
+        dev.multiSync.syncNow()
+        assertNotNull(dev.database.driveDao().note("u-perso"))
+
+        dev.multiSync.disconnectPrimaryAccount(deleteLocalWorkspace = true, defaultSpaceName = "Personnel")
+        assertEquals(DriveAccount.SignedOut, dev.auth.account.value)
+        assertNull(dev.database.driveDao().note("u-perso"))
+        val fallbackSpaces = dev.database.spaceDao().liveSpaces()
+        assertEquals(listOf("Personnel"), fallbackSpaces.map { it.name })
+        assertEquals(fallbackSpaces.single().id, dev.repository.activeSpaceIdFlow.value)
+
+        // Signing back in restores from Drive.
+        dev.auth.signIn()
+        dev.multiSync.syncNow()
+        assertNotNull(dev.database.driveDao().note("u-perso"))
+    }
 }
