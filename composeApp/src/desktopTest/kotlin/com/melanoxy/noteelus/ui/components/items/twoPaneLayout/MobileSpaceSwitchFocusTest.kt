@@ -46,7 +46,7 @@ private const val WAIT = 10_000L
 // auto-focus a blank note or grab fallback focus and pop up the soft keyboard over the drawer.
 class MobileSpaceSwitchFocusTest {
 
-    private val app = EditorTestApp()
+    private val app = EditorTestApp(defaultSpaceName = null)
     private val repository = app.noteRepository
     private val viewModel = app.sharedComponentViewModel
     private val deviceLocale = Locale.getDefault()

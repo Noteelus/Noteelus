@@ -21,9 +21,6 @@ class PdfPage(
     val footerText: String? = null,
 )
 
-// How many rows of pixels of a picture so wide fill an A4 page, when it is drawn across its width
-fun a4PageHeightFor(width: Int): Int = (width.toLong() * A4_HEIGHT / A4_WIDTH).toInt()
-
 // A PDF that every reader opens, with one page per picture. Each picture is its JPEG as it is:
 // a PDF reader decodes JPEG itself (DCTDecode), so that nothing is compressed here.
 fun pdfOf(pages: List<PdfPage>): ByteArray {

@@ -984,7 +984,6 @@
     <string name="container_system_other_method">Autre méthode</string>
     <string name="container_system_other_devices_note">Le mot de passe reste nécessaire pour déverrouiller sur vos autres appareils.</string>
     <string name="container_system_stale">La clé enregistrée sur cet appareil ne correspond plus à ce conteneur. Utilisez le mot de passe ou la clé de secours.</string>
-    <string name="container_system_no_password_hint">Aucun mot de passe n'a été défini sur cet appareil : utilisez la clé de secours si besoin.</string>
     <string name="merge_understood">J'ai compris</string>
     <string name="merge_button">Fusionner</string>
     <string name="merging">Fusion de « %1$s »…</string>

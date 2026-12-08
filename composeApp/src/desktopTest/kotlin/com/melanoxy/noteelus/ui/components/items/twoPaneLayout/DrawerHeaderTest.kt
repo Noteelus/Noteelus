@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
@@ -89,7 +88,6 @@ class DrawerHeaderTest {
                             explorerToolItem = emptyList(),
                             onActionClick = { actions += it },
                             explorerEventSharedFlow = MutableSharedFlow(),
-                            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
                         ),
                         drawerState = drawerState,
                         scope = scope,

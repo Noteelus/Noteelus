@@ -8,7 +8,6 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SharedOutEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.data.services.InstalledBrowser
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
@@ -21,8 +20,6 @@ data class ActionBarUiState(
     val explorerToolItem: List<ToolbarItem>,
     val onActionClick: (ActionBarAction) -> Unit,
     val explorerEventSharedFlow: SharedFlow<ExplorerEvent>,
-    // Every container, folder and note, each level in the order of the sort
-    val explorerTreeStateFlow: StateFlow<NotesTree>,
     // Multi-Space hierarchy (all Spaces + active Space ID)
     val spacesTreeStateFlow: StateFlow<SpacesTree> = MutableStateFlow(SpacesTree()),
     val defaultAccentStateFlow: StateFlow<AccentColor> = MutableStateFlow(AccentColor.Coral),

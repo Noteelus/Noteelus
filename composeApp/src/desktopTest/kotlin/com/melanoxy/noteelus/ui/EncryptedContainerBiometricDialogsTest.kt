@@ -129,7 +129,6 @@ class EncryptedContainerBiometricDialogsTest {
 
             val sealed = current(container)
             assertTrue(vault.hasSystemUnlock(sealed.uuid))
-            assertFalse(vault.isSystemOnly(sealed.uuid))
 
             // Lock container, then unlock via "Autre méthode" + short password "12"
             assertTrue(vault.lock(sealed.id))

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,7 +28,6 @@ class MobileActionBarTest {
                     explorerToolItem = emptyList(),
                     onActionClick = { clicks += it },
                     explorerEventSharedFlow = MutableSharedFlow(),
-                    explorerTreeStateFlow = MutableStateFlow(NotesTree()),
                 ),
             )
         }

@@ -274,6 +274,7 @@ class EditorTestApp(
     biometricStore: com.melanoxy.noteelus.data.services.NoteeKeyStore? = null,
     val fileStorageManager: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     val mediaEditorEngine: com.melanoxy.noteelus.data.services.MediaEditorEngine = com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine(),
+    defaultSpaceName: String? = "Personal",
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
@@ -340,6 +341,7 @@ class EditorTestApp(
         // The tests draw the whole window, with its explorer and pane: Avancé. A new installation
         // opens on the rendered pane alone, which a test of that asks for
         kotlinx.coroutines.runBlocking {
+            if (defaultSpaceName != null) noteRepository.ensureDefaultSpace(defaultSpaceName)
             database.userPreferencesDao().update { it.copy(layoutMode = LayoutMode.Advanced.stored) }
         }
         startKoin {

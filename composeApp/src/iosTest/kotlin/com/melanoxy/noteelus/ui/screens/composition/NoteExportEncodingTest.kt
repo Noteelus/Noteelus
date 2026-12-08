@@ -20,7 +20,16 @@ class NoteExportEncodingTest {
 
     @Test
     fun aLongNoteIsWrittenAsAPdfOfSeveralPages() {
-        val pdf = pdfOfNote(raster).decodeToString()
+        val pdf = pdfOfNote(
+            raster,
+            PdfPageSpec(
+                sideMarginPt = 0f,
+                topMarginPt = 0f,
+                bottomMarginPt = 0f,
+                contentWidthDp = 800,
+                scalePtPerDp = 595f / 800f,
+            ),
+        ).decodeToString()
 
         assertTrue(pdf.startsWith("%PDF-1.4"))
         assertTrue("/Count 3 " in pdf, "three pages")

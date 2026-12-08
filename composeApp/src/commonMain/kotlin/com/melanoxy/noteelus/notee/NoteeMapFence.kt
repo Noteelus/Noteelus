@@ -14,8 +14,6 @@ import kotlin.math.sqrt
 //     mode: land
 //     Fushimi Inari au lever du jour.
 //     ![Torii](uuid.jpg)
-// Also accepts the legacy single-line pipe syntax for full backward compatibility:
-//   - Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Fushimi Inari | ![Torii](uuid.jpg)
 // Hand-typed minimal lines such as "- Tokyo" resolve their coordinates offline via MapPlaceIndex.
 
 val NOTEE_MAP_FENCES = setOf("map", "map-3d", "map-2d")
@@ -194,99 +192,57 @@ fun readNoteeMap(
         val photos = mutableListOf<NoteeMapPhotoRef>()
         val name: String
 
-        if (hasUnescapedPipe(stripped)) {
-            // Legacy single-line pipe format: - Kyoto | 35.0116, 135.7681 | JP | 2026-04-07 | land | Note | ![alt](dest)
-            val parts = splitMapFields(stripped)
-            name = parts.firstOrNull()?.trimNoteeSpaces().orEmpty()
-            for (i in 1 until parts.size) {
-                val part = parts[i].trimNoteeSpaces()
-                if (part.isEmpty()) continue
-                val coordMatch = COORD_PAIR.matchEntire(part)
-                if (lat == null && coordMatch != null) {
-                    val parsedLat = coordMatch.groupValues[1].toDoubleOrNull()
-                    val parsedLon = coordMatch.groupValues[2].toDoubleOrNull()
-                    if (parsedLat != null && parsedLon != null && parsedLat in -90.0..90.0 && parsedLon in -180.0..180.0) {
-                        lat = parsedLat
-                        lon = parsedLon
-                        continue
+        // Canonical Light YAML multi-line format:
+        //   - Tokyo
+        //     date: 2026-04-02
+        //     mode: flight
+        //     Free note text
+        //     ![Alt](uuid.jpg)
+        name = stripped
+        lineIdx++
+        while (lineIdx < lines.size) {
+            val childRaw = lines[lineIdx]
+            if (!isMapIndentedLine(childRaw)) break
+            val content = childRaw.trimNoteeSpaces()
+            if (content.isEmpty()) {
+                lineIdx++
+                continue
+            }
+            endIdx = lineIdx
+            val kv = parseMapYamlKeyValue(content)
+            if (kv != null) {
+                val (key, value) = kv
+                when (key) {
+                    "date" -> if (date.isEmpty() && isValidIsoDate(value)) date = value
+                    "mode", "transport" -> NoteeMapTransport.fromToken(value)?.let { transport = it }
+                    "coords", "coord", "gps", "latlon" -> {
+                        val coordMatch = COORD_PAIR.matchEntire(value)
+                        if (coordMatch != null) {
+                            val parsedLat = coordMatch.groupValues[1].toDoubleOrNull()
+                            val parsedLon = coordMatch.groupValues[2].toDoubleOrNull()
+                            if (parsedLat != null && parsedLon != null && parsedLat in -90.0..90.0 && parsedLon in -180.0..180.0) {
+                                lat = parsedLat
+                                lon = parsedLon
+                            }
+                        }
                     }
+                    "pays", "country", "iso" -> {
+                        val upper = value.uppercase()
+                        if (ISO_A2.matches(upper)) iso = upper
+                    }
+                    "note", "desc", "description" -> if (value.isNotEmpty()) notes += value
                 }
-                if (iso.isEmpty() && ISO_A2.matches(part)) {
-                    iso = part
-                    continue
-                }
-                if (date.isEmpty() && isValidIsoDate(part)) {
-                    date = part
-                    continue
-                }
-                val parsedTransport = NoteeMapTransport.fromToken(part)
-                if (parsedTransport != null && transport == NoteeMapTransport.Auto) {
-                    transport = parsedTransport
-                    continue
-                }
-                val embeds = if ("![" in part) readNoteeEmbeds(part) else null
+            } else {
+                val embeds = if ("![" in content) readNoteeEmbeds(content) else null
                 if (embeds != null) {
                     embeds.forEach { embed ->
                         photos += NoteeMapPhotoRef(alt = embed.alt, dest = embed.dest)
                     }
-                    continue
-                }
-                notes += part
-            }
-            lineIdx++
-        } else {
-            // Canonical Light YAML multi-line format:
-            //   - Tokyo
-            //     date: 2026-04-02
-            //     mode: flight
-            //     Free note text
-            //     ![Alt](uuid.jpg)
-            name = stripped
-            lineIdx++
-            while (lineIdx < lines.size) {
-                val childRaw = lines[lineIdx]
-                if (!isMapIndentedLine(childRaw)) break
-                val content = childRaw.trimNoteeSpaces()
-                if (content.isEmpty()) {
-                    lineIdx++
-                    continue
-                }
-                endIdx = lineIdx
-                val kv = parseMapYamlKeyValue(content)
-                if (kv != null) {
-                    val (key, value) = kv
-                    when (key) {
-                        "date" -> if (date.isEmpty() && isValidIsoDate(value)) date = value
-                        "mode", "transport" -> NoteeMapTransport.fromToken(value)?.let { transport = it }
-                        "coords", "coord", "gps", "latlon" -> {
-                            val coordMatch = COORD_PAIR.matchEntire(value)
-                            if (coordMatch != null) {
-                                val parsedLat = coordMatch.groupValues[1].toDoubleOrNull()
-                                val parsedLon = coordMatch.groupValues[2].toDoubleOrNull()
-                                if (parsedLat != null && parsedLon != null && parsedLat in -90.0..90.0 && parsedLon in -180.0..180.0) {
-                                    lat = parsedLat
-                                    lon = parsedLon
-                                }
-                            }
-                        }
-                        "pays", "country", "iso" -> {
-                            val upper = value.uppercase()
-                            if (ISO_A2.matches(upper)) iso = upper
-                        }
-                        "note", "desc", "description" -> if (value.isNotEmpty()) notes += value
-                    }
                 } else {
-                    val embeds = if ("![" in content) readNoteeEmbeds(content) else null
-                    if (embeds != null) {
-                        embeds.forEach { embed ->
-                            photos += NoteeMapPhotoRef(alt = embed.alt, dest = embed.dest)
-                        }
-                    } else {
-                        notes += content
-                    }
+                    notes += content
                 }
-                lineIdx++
             }
+            lineIdx++
         }
 
         if (name.isEmpty()) continue
@@ -307,7 +263,7 @@ fun readNoteeMap(
         if (iso.isEmpty()) {
             iso = findCountryIso(lon, lat)
         }
-        val joinedNote = if (hasUnescapedPipe(stripped)) notes.joinToString(" · ") else notes.joinToString("\n")
+        val joinedNote = notes.joinToString("\n")
         stops += NoteeMapStop(
             name = name,
             lat = lat,
@@ -383,20 +339,6 @@ private fun stripMapBullet(trimmed: String): String = when {
     trimmed.startsWith("* ") -> trimmed.substring(2).trimNoteeSpaces()
     trimmed.startsWith("• ") -> trimmed.substring(2).trimNoteeSpaces()
     else -> trimmed
-}
-
-private fun hasUnescapedPipe(text: String): Boolean {
-    var i = 0
-    while (i < text.length) {
-        val ch = text[i]
-        if (ch == '\\' && i + 1 < text.length) {
-            i += 2
-            continue
-        }
-        if (ch == '|') return true
-        i++
-    }
-    return false
 }
 
 fun computeNoteeMapStats(stops: List<NoteeMapStop>): NoteeMapStats {
@@ -484,40 +426,10 @@ fun noteeMapEmbedsIn(content: String): List<NoteeEmbed> {
                 }
             }
             if ("![" !in line) continue
-            val stripped = trimmed.removePrefix("- ").removePrefix("* ").removePrefix("• ")
-            for (part in splitMapFields(stripped)) {
-                val p = part.trimNoteeSpaces()
-                if ("![" in p) {
-                    readNoteeEmbeds(p)?.let { result += it }
-                }
-            }
+            readNoteeEmbeds(trimmed)?.let { result += it }
         }
     }
     return result
-}
-
-private fun splitMapFields(line: String): List<String> {
-    val fields = mutableListOf<String>()
-    val cur = StringBuilder()
-    var i = 0
-    while (i < line.length) {
-        val ch = line[i]
-        if (ch == '\\' && i + 1 < line.length && line[i + 1] == '|') {
-            cur.append('|')
-            i += 2
-            continue
-        }
-        if (ch == '|') {
-            fields += cur.toString()
-            cur.setLength(0)
-            i++
-            continue
-        }
-        cur.append(ch)
-        i++
-    }
-    fields += cur.toString()
-    return fields
 }
 
 private fun formatCoord(value: Double): String {

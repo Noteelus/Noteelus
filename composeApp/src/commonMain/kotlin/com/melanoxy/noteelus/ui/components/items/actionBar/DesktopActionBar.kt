@@ -435,18 +435,12 @@ fun DesktopActionBar(
                         }
                     }
                     val spacesTree by actionBarUiState.spacesTreeStateFlow.collectAsState()
-                    val explorerTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
                     val defaultAccent by actionBarUiState.defaultAccentStateFlow.collectAsState()
-                    val keychainTargets = remember(spacesTree, explorerTree) {
-                        val trees = if (spacesTree.spaces.isNotEmpty()) {
-                            spacesTree.spaces.map { it.space.id as Long? to it.tree }
-                        } else {
-                            listOf(null to explorerTree)
-                        }
-                        trees.flatMap { (spaceId, tree) ->
-                            tree.containers
+                    val keychainTargets = remember(spacesTree) {
+                        spacesTree.spaces.flatMap { spaceBranch ->
+                            spaceBranch.tree.containers
                                 .filter { it.container.isKeychain }
-                                .map { branch -> Triple(spaceId, branch.container, branch.isLocked) }
+                                .map { branch -> Triple(spaceBranch.space.id as Long?, branch.container, branch.isLocked) }
                         }
                     }
                     val actionGroups = groups - places.toSet()

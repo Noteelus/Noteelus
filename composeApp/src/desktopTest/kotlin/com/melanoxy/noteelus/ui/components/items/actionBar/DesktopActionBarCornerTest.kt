@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
@@ -50,7 +49,6 @@ class DesktopActionBarCornerTest {
                             explorerToolItem = emptyList(),
                             onActionClick = {},
                             explorerEventSharedFlow = MutableSharedFlow(),
-                            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
                         ),
                     )
                 }
@@ -103,7 +101,6 @@ class DesktopActionBarCornerTest {
                             explorerToolItem = emptyList(),
                             onActionClick = {},
                             explorerEventSharedFlow = MutableSharedFlow(),
-                            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
                             isExplorerOpenStateFlow = MutableStateFlow(true),
                         ),
                     )
@@ -174,7 +171,6 @@ class DesktopActionBarCornerTest {
                                         explorerToolItem = emptyList(),
                                         onActionClick = {},
                                         explorerEventSharedFlow = MutableSharedFlow(),
-                                        explorerTreeStateFlow = MutableStateFlow(NotesTree()),
                                         isExplorerOpenStateFlow = MutableStateFlow(true),
                                         isSettingsOpenStateFlow = MutableStateFlow(isSettingsOpen),
                                     ),

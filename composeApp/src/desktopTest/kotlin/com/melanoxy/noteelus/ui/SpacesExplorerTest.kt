@@ -58,7 +58,7 @@ import kotlin.test.assertTrue
 
 class SpacesExplorerTest {
 
-    private val app = EditorTestApp()
+    private val app = EditorTestApp(defaultSpaceName = null)
     private val viewModel = app.sharedComponentViewModel
     private val repository = app.noteRepository
     private val realLocale = Locale.getDefault()

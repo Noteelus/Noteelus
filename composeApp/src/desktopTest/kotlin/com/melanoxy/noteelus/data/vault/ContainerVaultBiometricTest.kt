@@ -84,7 +84,6 @@ class ContainerVaultBiometricTest {
         val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
 
         assertTrue(vault.hasSystemUnlock(uuid))
-        assertFalse(vault.isSystemOnly(uuid))
         assertTrue(uuid in vault.state.value.biometricContainers)
         assertTrue(vault.lock(containerId))
         assertFalse(vault.isOpen(uuid))
@@ -127,7 +126,6 @@ class ContainerVaultBiometricTest {
         assertFalse(vault.hasSystemUnlock(uuid))
         assertEquals(SystemAnswer.Verified, vault.enableSystemUnlock(containerId, "confirm"))
         assertTrue(vault.hasSystemUnlock(uuid))
-        assertFalse(vault.isSystemOnly(uuid))
 
         assertTrue(vault.lock(containerId))
         assertEquals(SystemVaultAnswer.Done, vault.unlockWithSystem(containerId, "unlock"))
@@ -150,41 +148,6 @@ class ContainerVaultBiometricTest {
         )
         assertEquals(SystemVaultAnswer.StaleKey, vault.unlockWithSystem(containerId, "unlock"))
         assertFalse(vault.hasSystemUnlock(uuid))
-    }
-
-    @Test
-    fun recoveryKeyRebindsLegacySystemOnlyContainerWithPasswordAndSystemUnlock() = runBlocking<Unit> {
-        val containerId = repository.createContainer("Secours")
-        repository.createNote(NotePlace.Container(containerId), "Note", "Texte", kotlin.uuid.Uuid.random().toString(), false)
-        val encrypted = assertIs<Encryption.Encrypted>(vault.encrypt(containerId, "ancien-mot-de-passe".toCharArray()))
-        val recovery = encrypted.recoveryKey
-        val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
-
-        // Simulate a legacy systemOnly=1 local record from an older version
-        assertEquals(SystemAnswer.Verified, vault.enableSystemUnlock(containerId, "confirm"))
-        val existing = checkNotNull(biometricStore.keyOf("vault_${uuid.lowercase()}"))
-        biometricStore.save(
-            "vault_${uuid.lowercase()}",
-            com.melanoxy.noteelus.notee.NoteeKey(
-                host = existing.host,
-                secret = existing.secret.replace("systemOnly=0", "systemOnly=1"),
-            ),
-        )
-        assertTrue(vault.isSystemOnly(uuid))
-
-        assertTrue(vault.lock(containerId))
-        val (answer, _) = vault.unlockWithRecoveryKeyAndPasswordWithSystem(containerId, recovery, "nouveau-mdp".toCharArray(), "confirm")
-        recovery.wipe()
-        assertEquals(SystemVaultAnswer.Done, answer)
-        assertTrue(vault.isOpen(uuid))
-        assertTrue(vault.hasSystemUnlock(uuid))
-        assertFalse(vault.isSystemOnly(uuid))
-
-        assertTrue(vault.lock(containerId))
-        assertEquals(SystemVaultAnswer.Done, vault.unlockWithSystem(containerId, "unlock"))
-        assertTrue(vault.lock(containerId))
-        assertEquals(VaultAnswer.Done, vault.unlock(containerId, "nouveau-mdp".toCharArray()))
-        assertTrue(vault.isOpen(uuid))
     }
 
     @Test
@@ -267,7 +230,6 @@ class ContainerVaultBiometricTest {
         val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
 
         assertTrue(vault.hasSystemUnlock(uuid))
-        assertFalse(vault.isSystemOnly(uuid))
         assertTrue(vault.lock(containerId))
         assertFalse(vault.isOpen(uuid))
 
@@ -313,7 +275,6 @@ class ContainerVaultBiometricTest {
         assertEquals(SystemVaultAnswer.Done, answer)
         assertTrue(vault.isOpen(uuid))
         assertTrue(vault.hasSystemUnlock(uuid))
-        assertFalse(vault.isSystemOnly(uuid))
 
         assertTrue(vault.lock(containerId))
         assertEquals(SystemVaultAnswer.Done, vault.unlockWithSystem(containerId, "unlock"))

@@ -99,7 +99,7 @@ class ExplorerStudioRedesignTest {
 
     @Test
     fun explorerToolbarAndSpaceHeaderRenderExpectedControls(): Unit = runBlocking {
-        val app = EditorTestApp()
+        val app = EditorTestApp(defaultSpaceName = null)
         try {
             app.noteRepository.ensureDefaultSpace("Personnel")
             TestScene(width = 360, height = 600) {
@@ -178,7 +178,7 @@ class ExplorerStudioRedesignTest {
     fun renderRealLightAndDarkStudioExplorerPreviews(): Unit = runBlocking {
         val outDir = File("build").apply { mkdirs() }
         for ((name, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
-            val app = EditorTestApp(withVault = true)
+            val app = EditorTestApp(withVault = true, defaultSpaceName = null)
             try {
                 app.userPreferencesRepository.setThemeMode(mode)
                 app.userPreferencesRepository.setDarkBackground(DarkBackground.Graphite)
@@ -260,7 +260,7 @@ class ExplorerStudioRedesignTest {
 
     @Test
     fun openNoteIsHighlightedInExplorerWithoutClickingIt(): Unit = runBlocking {
-        val app = EditorTestApp()
+        val app = EditorTestApp(defaultSpaceName = null)
         try {
             app.userPreferencesRepository.setThemeMode(ThemeMode.Light)
             app.noteRepository.ensureDefaultSpace("Personnel")
