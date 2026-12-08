@@ -6,7 +6,7 @@
 From branding/Noteelus.icon (Icon Composer Liquid Glass source):
 - composeApp/icons/Assets.car: native macOS Liquid Glass asset catalog via `xcrun actool`.
 - composeApp/icons/noteelus.icns: fallback `.icns` built via `ictool` + `iconutil` (16..1024 px).
-- composeApp/src/desktopMain/resources/noteelus-icon.png: full-bleed 256 px PNG for Windows/Linux windows.
+- composeApp/src/desktopMain/resources/noteelus-icon.png: rounded 256 px PNG for Windows/Linux windows.
 - iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png: full-bleed 1024 px PNG for iOS.
 - branding/icon-preview.png: 256 px macOS Dock preview.
 - tools/installer/mac-installer-background.png: 143x222 clear PNG for the .pkg installer sidebar.
@@ -139,7 +139,7 @@ def main():
         shutil.copyfile(square_ios, ios)
 
         window = os.path.join(ROOT, "composeApp", "src", "desktopMain", "resources", "noteelus-icon.png")
-        subprocess.run(["sips", "-z", "256", "256", square_ios, "--out", window], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["sips", "-z", "256", "256", mac, "--out", window], check=True, stdout=subprocess.DEVNULL)
 
         for path in (assets_car, icns, window, ios, preview, background):
             print(path, os.path.getsize(path), "bytes")
