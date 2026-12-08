@@ -218,15 +218,15 @@ internal class PaneItemInsert(val entry: NoteeMenuEntry.SubMenu, val onInsert: (
 
 internal val LocalPaneItemInsert = staticCompositionLocalOf<PaneItemInsert?> { null }
 
-// « Insérer »: what the + under the block offers, written under it. Not in a note of a newer Notee,
-// which the pane only reads, nor on an empty line, which is no block to write after. Made once for
-// the block, of words the pane read once
+// « Insérer »: what the + under the block offers, written under it (or directly on an empty line).
+// Not in a note of a newer Notee, which the pane only reads. Made once for the block, of words
+// the pane read once
 @Suppress("NOTHING_TO_INLINE") // Inline, so that a block composed again calls no function more
 @Composable
 internal inline fun paneItemInsert(item: CompositionItem): PaneItemInsert? {
     val blocks = LocalPaneBlocks.current
     val insertLabels = blocks?.insertLabels
-    return if (blocks == null || insertLabels == null || item.isAnEmptyLine) null else remember(blocks, insertLabels, item.key) {
+    return if (blocks == null || insertLabels == null) null else remember(blocks, insertLabels, item.key) {
         val onInsert = { kind: PaneInsertKind -> blocks.onInsert(item.key, kind) }
         PaneItemInsert(
             entry = NoteeMenuEntry.SubMenu(

@@ -100,6 +100,20 @@ fun noteeBlockInsertInContainerEdit(text: String, container: IntRange, block: St
     return Triple(at, nl + block, at + nl.length)
 }
 
+// The edit that writes a new block on the blank line at lineStart, keeping a blank line on each
+// side where another block sits directly above or below it, and where the new block starts once
+// written. Null when lineStart is not the start of a blank line in text
+fun noteeBlockInsertAtEmptyLineEdit(text: String, lineStart: Int, block: String): Pair<NoteeEdit, Int>? {
+    if (lineStart < noteeFirstLineStart(text) || lineStart > text.length || !isNoteeLineStart(text, lineStart)) return null
+    val lineEnd = lineEndAt(text, lineStart)
+    for (i in lineStart until lineEnd) if (!text[i].isNoteeSpace()) return null
+    val nl = lineEndOf(text, lineStart)
+    val head = if (hasABlankLineOrNothingBefore(text, lineStart)) "" else nl
+    val tail = if (hasABlankLineOrNothingAfter(text, lineEnd)) "" else nl
+    val edit = NoteeEdit(lineStart, lineEnd, head + block + tail)
+    return edit to (lineStart + head.length)
+}
+
 // After the place: a blank line, then the lines. One more line end when the place had no blank line
 // under it, so that the lines never join what follows
 internal fun insertionAfter(text: String, place: NoteeBlock, lines: String): NoteeEdit {

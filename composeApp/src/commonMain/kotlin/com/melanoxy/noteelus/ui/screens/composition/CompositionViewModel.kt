@@ -79,6 +79,8 @@ import com.melanoxy.noteelus.notee.noteeEmptyLineRemoved
 import com.melanoxy.noteelus.notee.noteeLineStartsIn
 import com.melanoxy.noteelus.notee.noteeShownEmptyLines
 import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.isNoteeSpace
+import com.melanoxy.noteelus.notee.lineEndAt
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_LINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_VERSION
@@ -1314,10 +1316,25 @@ class CompositionViewModel(
         blocks.firstOrNull { it !is NoteeBlock.Blank && it.start == start && it.end == end }
             ?: blocks.filterIsInstance<NoteeBlock.Container>().firstNotNullOfOrNull { findBlockExact(it.blocks, start, end) }
 
+    private fun isSingleBlankLineSource(text: String, start: Int, end: Int): Boolean {
+        if (start < noteeFirstLineStart(text) || start > text.length || !isNoteeLineStart(text, start)) return false
+        val lineEnd = lineEndAt(text, start)
+        for (i in start until lineEnd) if (!text[i].isNoteeSpace()) return false
+        val expectedEnd = if (lineEnd < text.length) lineEnd + if (text.startsWith("\r\n", lineEnd)) 2 else 1 else lineEnd
+        return end == lineEnd || end == expectedEnd
+    }
+
     private fun resolvedPlaceForSource(built: ItemSourceStarts, source: PaneItemSource): PanePlace? {
         val blocks = parseNoteeBlocks(built.text)
         if (findBlockExact(blocks, source.start, source.end) != null) {
             return PanePlace(built.bufferId, built.text, source.range)
+        }
+        if (isSingleBlankLineSource(built.text, source.start, source.end)) {
+            return if (isANoteWithNoBlock(built.text)) {
+                PanePlace(built.bufferId, built.text, IntRange.EMPTY)
+            } else {
+                PanePlace(built.bufferId, built.text, source.range, emptyLineAt = source.start)
+            }
         }
         val containerRange = source.group.takeIf { it.isNotEmpty() }?.let { built.starts[it]?.range }
         val container = containerRange?.let { range ->
@@ -3051,6 +3068,7 @@ class CompositionViewModel(
         val source = built.starts[anchorKey]
             ?.takeIf { built.bufferId == end.bufferId && (!requireTopLevel || it.group == "") }
             ?: return false
+        if (findBlockExact(parseNoteeBlocks(built.text), source.start, source.end) == null) return false
         val range = source.range
         val anchor = built.text.substring(source.start, source.end)
         val place: (String, String) -> Triple<Int, String, Int>? = { note, text ->

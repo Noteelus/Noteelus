@@ -891,7 +891,32 @@ internal fun PaneBlockFrame(
                         .fadedBy(plusAlpha),
                 )
             }
-        }
+        } else if (!joinsNext) Box(
+            modifier = Modifier
+                .matchParentSize()
+                .inGapBelow(BlockSpacing, Gutter)
+                .pointerInput(blocks, key, gapMenuDepth) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                event.changes.firstOrNull()?.let { openGapMenu(blocks, key, rows.frame, gapMenuDepth, it) }
+                            }
+                        }
+                    }
+                }
+                .pointerInput(blocks, key, gapMenuDepth) {
+                    if (!blocks.isTouch) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
+                        if (lifted == null) {
+                            openGapMenu(blocks, key, rows.frame, gapMenuDepth, down)
+                            takeTheLift(down)
+                        }
+                    }
+                }
+        )
 
         Box(
             Modifier
