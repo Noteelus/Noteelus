@@ -324,6 +324,14 @@ class DriveClient(
         )
     }
 
+    suspend fun listSealedFileCopiesByUuid(fileUuid: String): List<DriveFile> {
+        return list(
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
+                "and appProperties has { key='$DRIVE_STORED_NAME' and value='$fileUuid' } " +
+                "and trashed = false"
+        )
+    }
+
     suspend fun listRevisions(fileId: String): List<String> {
         return try {
             json.decodeFromString<RevisionListJson>(
