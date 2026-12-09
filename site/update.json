@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.143",
+  "version": "1.0.144",
   "publishedAt": "2026-12-09",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.143",
-  "summary": "- Hardened deletion, Trash purge, space removal, and move/reorder operations across local Spaces (Room schema v18 with `SpaceEntity.remoteUuid`, strict `spaceId` scoping, live-folder checks, editor restoration guard, and full version-history / conflict cleanup). - Hardened encrypted containers, biometrics, and archive import/export: refused unsealing while attachments are online-only (`FilesNotLocal`), added streaming re-encryption and `.nposter` unsealing, preserved per-note media storage policies for open encrypted notes, pre-downloaded missing sealed media on account switches/moves, and cleaned up orphaned biometric keys and temporary plaintext files. - Hardened Google Drive multi-account sync, conflicts, and Agent Inbox: added case-insensitive account isolation, safe `DEFAULT_SPACE_UUID` collision handling via `remoteUuid`, safe primary/secondary account sign-out and Space account switching, serialized remote delta cache writes (`cacheMutex`), safer encrypted container remote-delete protection, deterministic content-hash deduplication in Agent Inbox, and protection against overwriting existing Drive conflicts. - Hardened Shared-with-me links, LAN Spaces, Android KeyStore & backup rules, and file storage: distinguished transient HTTP/HTML/captive-portal failures from deleted shares, rolled back failed initial shared-link connections atomically, prevented LAN room hijacking of non-LAN Spaces and unreferenced file disclosure, excluded KeyStore/Drive preferences and `open/` + `temp-media/` caches from Android backups, fixed Android KeyStore transient-error key deletion, flushed open notes before background sync on pause/exit, and enforced atomic temp writes + strict storage path boundaries across Desktop, Android, and iOS.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.144",
+  "summary": "- Added 5 new UI languages across Desktop, Android, and iOS: **Espa\u00f1ol**, **Portugu\u00eas (Brasil)**, **\u0420\u0443\u0441\u0441\u043a\u0438\u0439**, **T\u00fcrk\u00e7e**, and **\u7b80\u4f53\u4e2d\u6587** (bringing Noteelus to 7 full interface languages alongside English and Fran\u00e7ais). - Replaced the Settings language segmented bar with a wrapping chip selector (`SettingsFlowChips`) so all 8 language options (System + 7 languages) remain readable and tappable on every screen width. - Expanded `StringResourcesTest` and `AppLanguageTest` to verify key parity, plural parity, format-specifier parity, escape safety, and live language switching across all 7 locales.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.143-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.143/Noteelus-1.0.143-mac-apple-silicon.pkg",
-      "size": 127133215,
-      "sha256": "548db79ef80e806a478584af5b3e2857f0bfc861de92f49b6f089e0b17a2ce95"
+      "name": "Noteelus-1.0.144-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-mac-apple-silicon.pkg",
+      "size": 127638320,
+      "sha256": "038a3d6f68af87f47288f9f12cf2757bbb8e9ecfe6c52f3ed0c8f940e39771d0"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.143-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.143/Noteelus-1.0.143-mac-intel.pkg",
-      "size": 138941072,
-      "sha256": "9435511dd21416fc02ddafd70ac131b5d3f560b2499db1a56eed9f4cbbdf0a4e"
+      "name": "Noteelus-1.0.144-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-mac-intel.pkg",
+      "size": 139444984,
+      "sha256": "7a789e0e77b36ffd8809cc911fedd44896812fb4d03e10dd584f402f9457816f"
     },
     "windows": {
-      "name": "Noteelus-1.0.143-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.143/Noteelus-1.0.143-windows.exe",
-      "size": 94519410,
-      "sha256": "be9c2f3bba7ee0d6eacbf1d239f4c4538aa5adf2ea0e40499f78aa3ed190a94d"
+      "name": "Noteelus-1.0.144-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-windows.exe",
+      "size": 95012628,
+      "sha256": "11aa97c18ed33a7515a429e9207be43acbe364675a112278307393e1b4692ef6"
     },
     "android": {
-      "name": "Noteelus-1.0.143-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.143/Noteelus-1.0.143-android.apk",
-      "size": 15422504,
-      "sha256": "1784c4f8b1ecc6b4808cbeb1e878cc80eb193ed2b17452b8d3132540b55ee39a"
+      "name": "Noteelus-1.0.144-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-android.apk",
+      "size": 15641350,
+      "sha256": "822f9e453a59b94820762998999342434cb39882fc6731c3957509d358d15ce4"
     }
   }
 }
