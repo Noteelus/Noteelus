@@ -12,6 +12,11 @@ fun languageTagOf(language: AppLanguage): String? = when (language) {
     AppLanguage.System -> null
     AppLanguage.French -> "fr-FR"
     AppLanguage.English -> "en-US"
+    AppLanguage.Spanish -> "es-ES"
+    AppLanguage.Portuguese -> "pt-BR"
+    AppLanguage.Russian -> "ru-RU"
+    AppLanguage.Turkish -> "tr-TR"
+    AppLanguage.Chinese -> "zh-CN"
 }
 
 expect object LocalAppLocale {

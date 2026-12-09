@@ -12,7 +12,7 @@ enum class DarkBackground { Graphite, Ink, Moka }
 enum class AccentColor { Coral, Blue, Green, Violet, Gold }
 
 // System follows the device's language
-enum class AppLanguage { System, French, English }
+enum class AppLanguage { System, French, English, Spanish, Portuguese, Russian, Turkish, Chinese }
 
 // Mono is JetBrains Mono, the editor's font until now; Inter is the rendered pane's
 enum class EditorFont { Mono, Inter }

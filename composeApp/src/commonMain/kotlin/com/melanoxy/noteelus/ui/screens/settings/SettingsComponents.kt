@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -209,6 +211,47 @@ fun SettingsSegmented(
                     Box(Modifier.size(10.dp).background(color, CircleShape).border(0.5.dp, Notee.colors.border, CircleShape))
                     Spacer(Modifier.width(5.dp))
                 }
+                Text(
+                    text = option,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    style = NoteeStyle().copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (isLit) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isLit) Notee.colors.text else Notee.colors.textMuted,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsFlowChips(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            val isLit = index == selectedIndex
+            Row(
+                Modifier
+                    .then(if (isLit) Modifier.shadow(0.5.dp, RoundedCornerShape(6.dp)) else Modifier)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isLit) Notee.colors.selectedBg else Notee.colors.insetBg)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { selected = isLit }
+                    .clickable(role = Role.Button) { onSelect(index) }
+                    .padding(vertical = 6.dp, horizontal = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = option,
                     textAlign = TextAlign.Center,
