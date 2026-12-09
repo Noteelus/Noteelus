@@ -218,7 +218,11 @@ private fun AutofillSheet(
 
     LaunchedEffect(appLockState.isLocked, vaultState.open, searchQuery) {
         keychains = repo.keychainContainers()
-        if (!appLockState.isLocked) {
+        if (appLockState.isLocked) {
+            matches = emptyList()
+            passwordInput = ""
+            searchQuery = ""
+        } else {
             val all = repo.findMatches(webDomain = if (searchQuery.isBlank()) webDomain else null, androidPackage = if (searchQuery.isBlank()) activityPackage else null, query = searchQuery)
             matches = if (all.isEmpty() && searchQuery.isBlank()) repo.allUnlockedEntries() else all
         }

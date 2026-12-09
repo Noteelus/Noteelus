@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFil
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
@@ -445,5 +446,45 @@ class EncryptionTest {
         assertEquals(emptyList(), app.filesHolding(marker))
         assertTrue(checkNotNull(app.database.sealedDao().container(containerId)).isEncrypted)
         assertTrue(app.files.exists(checkNotNull(app.files.sealedFile(uuid, whole))))
+    }
+
+    @Test
+    fun removeEncryptionRefusesWhenOnlineOnlyAttachmentsMissingOrConflictsExist() = runBlocking<Unit> {
+        val containerId = app.container()
+        val stored = attachment("online.png", "remote-only-data $marker".encodeToByteArray())
+        val noteId = app.note(NotePlace.Container(containerId), "Remote", "![img]($stored)\n")
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+        app.vault.filesDone(uuid)
+
+        // Simulate online-only eviction: delete local sealed .nfile and mark fileUuid as online-only.
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        app.files.delete(checkNotNull(app.files.sealedFile(uuid, stored)))
+        app.files.markOnlineOnly(uuid, listOf(fileUuid))
+
+        assertEquals(VaultAnswer.FilesNotLocal, app.vault.removeEncryption(containerId, PASSWORD.toCharArray()))
+        assertTrue(checkNotNull(app.database.sealedDao().container(containerId)).isEncrypted, "container must remain encrypted")
+        assertNotNull(app.database.sealedDao().keyFile(uuid), "container key must NOT be deleted when files are online-only")
+
+        // Also test M2: pending sealed conflict blocks removeEncryption with ConflictsFirst.
+        app.files.forgetOnlineOnly(uuid, listOf(fileUuid))
+        val noteRow = checkNotNull(app.row(noteId))
+        app.database.sealedDao().upsertSealedConflict(
+            SealedConflictEntity(
+                noteUuid = noteRow.uuid,
+                containerUuid = uuid,
+                driveFileId = "f1",
+                driveRevision = "r1",
+                driveSha256 = "sha",
+                driveParentUuid = null,
+                driveDeleted = false,
+                theirHead = checkNotNull(noteRow.sealedHead),
+                theirBody = checkNotNull(noteRow.sealedBody),
+                theirParentUuid = null,
+                theirDeleted = false,
+            )
+        )
+        assertEquals(VaultAnswer.ConflictsFirst, app.vault.removeEncryption(containerId, PASSWORD.toCharArray()))
+        assertTrue(checkNotNull(app.database.sealedDao().container(containerId)).isEncrypted)
     }
 }

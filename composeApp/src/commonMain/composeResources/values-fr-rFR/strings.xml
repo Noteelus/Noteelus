@@ -1059,6 +1059,8 @@
     <string name="remove_encryption_text">Ses notes et ses fichiers seront de nouveau écrits en clair sur cet appareil et sur Google Drive.</string>
     <string name="remove_encryption_button">Retirer le chiffrement</string>
     <string name="remove_encryption_damaged">Une note de « %1$s » est abîmée : le chiffrement n'a pas été retiré.</string>
+    <string name="remove_encryption_files_not_local">Certaines pièces jointes de « %1$s » sont stockées uniquement en ligne. Téléchargez-les localement depuis Google Drive avant de retirer le chiffrement.</string>
+    <string name="remove_encryption_conflicts_first">Réglez d'abord les conflits Google Drive de « %1$s » avant de retirer le chiffrement.</string>
     <string name="move_out_title">Sortir de « %1$s » ?</string>
     <plurals name="move_out_text"><item quantity="one">%1$d note ne sera plus chiffrée.</item><item quantity="other">%1$d notes ne seront plus chiffrées.</item></plurals>
     <plurals name="move_out_some"><item quantity="one">%1$d des %2$d notes sort de « %3$s » et ne sera plus chiffrée.</item><item quantity="other">%1$d des %2$d notes sortent de « %3$s » et ne seront plus chiffrées.</item></plurals>
@@ -1151,6 +1153,7 @@
     <string name="snackbar_paste_conflicts_first">Réglez d'abord les conflits Google Drive de ces notes : rien n'a bougé</string>
     <string name="snackbar_paste_damaged">Une note ou un fichier abîmé ne s'ouvre pas : rien n'a bougé</string>
     <string name="snackbar_paste_no_room">Un fichier n'a pas pu être écrit, le disque est peut-être plein : rien n'a bougé</string>
+    <string name="snackbar_paste_files_not_local">Certaines pièces jointes sont stockées uniquement en ligne. Connectez-vous à Google Drive et téléchargez-les localement avant de sortir ces notes.</string>
     <string name="sealed_export_folder">%1$s (chiffré)</string>
     <string name="sealed_export_readme_name">LISEZ-MOI.txt</string>
     <string name="import_sealed_done">« %1$s » est de retour, verrouillé : son mot de passe l'ouvre</string>
@@ -1245,6 +1248,9 @@
     <string name="space_cross_drive_confirm_title">Déplacer vers un autre compte Google Drive ?</string>
     <string name="space_cross_drive_confirm_message">Cette note contient des liens vers des notes de « %1$s ». Ces liens restent actifs sur cet appareil tant que les deux comptes sont connectés.</string>
     <string name="space_cross_drive_confirm_button">Déplacer quand même</string>
+    <string name="space_change_drive_account_confirm_title">Changer de compte Google Drive ?</string>
+    <string name="space_change_drive_account_confirm_message">L’espace « %1$s » sera synchronisé avec le nouveau compte. Les copies déjà présentes sur l’ancien compte Google Drive resteront intactes.</string>
+    <string name="space_change_drive_account_confirm_button">Changer de compte</string>
     <string name="a11y_space_menu">Options de l’espace</string>
     <string name="a11y_space_switch">Aller vers l’espace %1$s</string>
     <string name="a11y_space_new">Créer un nouvel espace</string>

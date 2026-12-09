@@ -2,12 +2,15 @@ package com.melanoxy.noteelus.data.services
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import com.melanoxy.noteelus.notee.NoteeKey
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -37,14 +40,26 @@ class AndroidNoteeKeyStore(
         if (parts.size != 2) return null
         val secretKey = existingSecretKey() ?: return null
         return try {
+            val iv = Base64.decode(parts[0])
+            val payload = Base64.decode(parts[1])
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(TAG_BITS, Base64.decode(parts[0])))
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(small.encodeToByteArray())
-            noteeKeyOfText(cipher.doFinal(Base64.decode(parts[1])).decodeToString())
+            noteeKeyOfText(cipher.doFinal(payload).decodeToString())
+        } catch (_: AEADBadTagException) {
+            forget(name) // tampered ciphertext or entry from another keystore key
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            forget(name) // lock screen reset invalidated the keystore key permanently
+        } catch (_: InvalidKeyException) {
+            forget(name)
+        } catch (_: IllegalArgumentException) {
+            forget(name) // corrupted Base64 / GCM parameters: never decrypts again
         } catch (_: GeneralSecurityException) {
-            forget(name) // a bad tag, a key the lock screen invalidated: it never decrypts again
+            null // transient keystore/cipher error: keep the stored entry
+        } catch (_: ProviderException) {
+            null
         } catch (_: RuntimeException) {
-            forget(name) // the AndroidKeyStore refused, or the entry is no Base64
+            null
         }
     }
 

@@ -67,7 +67,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
     // 15: Per-note Drive attachment storage mode (`note.mediaStorage` / `noteSync.mediaStorage`), migrated via MIGRATION_14_15.
     // 16: Persistent Drive Changes API token & remote file metadata cache (`driveAccountRoot` + `driveRemoteFile`), migrated via MIGRATION_15_16.
     // 17: Per-note custom icon & tint (note.icon, note.iconColor, noteSync.icon, noteSync.iconColor), migrated via MIGRATION_16_17.
-    version = 17,
+    // 18: Space.remoteUuid for multi-account DEFAULT_SPACE_UUID disambiguation & folder.spaceId invariant cleanup, migrated via MIGRATION_17_18.
+    version = 18,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class NoteeDatabase : RoomDatabase() {

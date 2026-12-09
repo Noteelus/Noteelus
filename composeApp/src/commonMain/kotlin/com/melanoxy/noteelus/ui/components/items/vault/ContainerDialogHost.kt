@@ -143,7 +143,9 @@ import noteelus.composeapp.generated.resources.recovery_wrong
 import noteelus.composeapp.generated.resources.recovery_wrong_length
 import noteelus.composeapp.generated.resources.container_try_again_in
 import noteelus.composeapp.generated.resources.remove_encryption_button
+import noteelus.composeapp.generated.resources.remove_encryption_conflicts_first
 import noteelus.composeapp.generated.resources.remove_encryption_damaged
+import noteelus.composeapp.generated.resources.remove_encryption_files_not_local
 import noteelus.composeapp.generated.resources.remove_encryption_text
 import noteelus.composeapp.generated.resources.remove_encryption_title
 import noteelus.composeapp.generated.resources.unlock_button
@@ -1584,6 +1586,8 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         VaultAnswer.KeyFileDamaged to stringResource(Res.string.unlock_damaged, dialog.container.name),
         VaultAnswer.NewerFormat to stringResource(Res.string.unlock_newer, dialog.container.name),
         VaultAnswer.Unavailable to stringResource(Res.string.unlock_unavailable),
+        VaultAnswer.FilesNotLocal to stringResource(Res.string.remove_encryption_files_not_local, dialog.container.name),
+        VaultAnswer.ConflictsFirst to stringResource(Res.string.remove_encryption_conflicts_first, dialog.container.name),
     )
 
     val systemReason = systemKind?.let { stringResource(it.containerReason(isConfirm = true), dialog.container.name) }

@@ -1064,6 +1064,8 @@
     <string name="remove_encryption_text">Its notes and files will be written unencrypted again on this device and on Google Drive.</string>
     <string name="remove_encryption_button">Remove encryption</string>
     <string name="remove_encryption_damaged">A note of “%1$s” is damaged: the encryption was not removed.</string>
+    <string name="remove_encryption_files_not_local">Some attachments of “%1$s” are stored online only. Download them locally from Google Drive before removing encryption.</string>
+    <string name="remove_encryption_conflicts_first">Resolve the Google Drive conflicts in “%1$s” before removing encryption.</string>
     <string name="move_out_title">Move out of “%1$s”?</string>
     <plurals name="move_out_text"><item quantity="one">%1$d note will no longer be encrypted.</item><item quantity="other">%1$d notes will no longer be encrypted.</item></plurals>
     <plurals name="move_out_some"><item quantity="one">%1$d of the %2$d notes leaves “%3$s” and will no longer be encrypted.</item><item quantity="other">%1$d of the %2$d notes leave “%3$s” and will no longer be encrypted.</item></plurals>
@@ -1156,6 +1158,7 @@
     <string name="snackbar_paste_conflicts_first">Settle the Google Drive conflicts of these notes first: nothing moved</string>
     <string name="snackbar_paste_damaged">A damaged note or file does not open: nothing moved</string>
     <string name="snackbar_paste_no_room">A file could not be written, the disk may be full: nothing moved</string>
+    <string name="snackbar_paste_files_not_local">Some attachments are stored online only. Connect to Google Drive and download them locally before moving these notes out.</string>
     <string name="sealed_export_folder">%1$s (encrypted)</string>
     <string name="sealed_export_readme_name">README.txt</string>
     <string name="import_sealed_done">“%1$s” is back, locked: its password opens it</string>
@@ -1250,6 +1253,9 @@
     <string name="space_cross_drive_confirm_title">Move to another Google Drive account?</string>
     <string name="space_cross_drive_confirm_message">This note links to notes in “%1$s”. Cross-account links keep working on this device while both accounts stay signed in.</string>
     <string name="space_cross_drive_confirm_button">Move anyway</string>
+    <string name="space_change_drive_account_confirm_title">Change Google Drive account?</string>
+    <string name="space_change_drive_account_confirm_message">Space “%1$s” will sync to the new account. Existing copies on the previous Google Drive account will be left untouched.</string>
+    <string name="space_change_drive_account_confirm_button">Switch account</string>
     <string name="a11y_space_menu">Space options</string>
     <string name="a11y_space_switch">Switch to space %1$s</string>
     <string name="a11y_space_new">Create new space</string>

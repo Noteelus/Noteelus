@@ -46,16 +46,16 @@ class SecureClipboardController(
 
     private var clearJob: Job? = null
     private var activeSecretHash: String? = null
-    private var previousOpenCount: Int = vault?.state?.value?.open?.size ?: 0
+    private var previousOpen: Set<String> = vault?.state?.value?.open.orEmpty()
 
     init {
         if (vault != null) {
             scope.launch {
-                vault.state.map { it.open.size }.distinctUntilChanged().collect { openCount ->
-                    if (openCount < previousOpenCount) {
+                vault.state.map { it.open }.distinctUntilChanged().collect { open ->
+                    if ((previousOpen - open).isNotEmpty()) {
                         clearPendingIfMatches()
                     }
-                    previousOpenCount = openCount
+                    previousOpen = open
                 }
             }
         }
@@ -117,6 +117,10 @@ class SecureClipboardController(
 
     fun copyPublic(text: String, label: String) {
         if (text.isEmpty()) return
+        clearJob?.cancel()
+        clearJob = null
+        activeSecretHash = null
+        statusMutableFlow.value = null
         clipboard?.copy(text)
     }
 

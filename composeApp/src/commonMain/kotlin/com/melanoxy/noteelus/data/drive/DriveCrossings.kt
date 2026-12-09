@@ -545,15 +545,16 @@ internal class DriveCrossings(
             val title = noteTitleOf(drives.name)
             val icon = drives.appProperties[NOTE_ICON]?.takeIf { it.isNotBlank() }
             val iconColor = drives.appProperties[NOTE_ICON_COLOR]?.takeIf { it.isNotBlank() }
+            val mediaStorage = drives.appProperties[NOTE_MEDIA_STORAGE]?.takeIf { it.isNotBlank() } ?: now.mediaStorage
             border.placeOpenedNoteAt(
                 now.id, place.folderId, place.containerId, position, title, checkNotNull(text),
                 drives.createdTime.toEpochMilliseconds(), drives.editedMillis, trashedAt(now, drives.trashed),
-                icon = icon, iconColor = iconColor,
+                mediaStorage = mediaStorage, icon = icon, iconColor = iconColor,
             )
             driveDao.upsertNoteSyncRow(
                 NoteSyncEntity(
                     now.uuid, drives.id, drives.revision, title, text, placeUuid, drives.trashed, drives.version,
-                    icon = icon, iconColor = iconColor,
+                    mediaStorage = mediaStorage, icon = icon, iconColor = iconColor,
                 )
             )
         } else {
@@ -1015,7 +1016,11 @@ internal class DriveCrossings(
             if (drive.revision(row.fileId) != row.revision) return false
             val sent = drive.update(
                 row.fileId, name = noteFileName(theirs.title), content = theirs.text,
-                appProperties = mapOf(NOTE_EDITED_AT to theirs.edited.toString()),
+                appProperties = mapOf(
+                    NOTE_EDITED_AT to theirs.edited.toString(),
+                    NOTE_CONTENT_MD5 to md5Hex(theirs.text),
+                    NOTE_SYNC_ID to nextNoteSyncId(listed ?: drive.fileMetadata(row.fileId)),
+                ),
             )
             driveDao.upsertRemoteFiles(listOf(sent.toRemoteEntity(accountKey)))
             driveDao.upsertConflict(conflict(sent.revision))

@@ -95,16 +95,21 @@ open class ProtectedFileNoteeKeyStore(
         } ?: return@guarded false
         file.parentFile.mkdirs()
         val next = File(file.parentFile, file.name + ".new")
-        if (isForItsOwnerOnly) {
-            Files.deleteIfExists(next.toPath())
-            Files.createFile(next.toPath(), PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+        try {
+            if (isForItsOwnerOnly) {
+                Files.deleteIfExists(next.toPath())
+                Files.createFile(next.toPath(), PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+            }
+            FileOutputStream(next).use { out ->
+                out.write(data)
+                out.fd.sync()
+            }
+            Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            true
+        } catch (t: Throwable) {
+            runCatching { Files.deleteIfExists(next.toPath()) }
+            throw t
         }
-        FileOutputStream(next).use { out ->
-            out.write(data)
-            out.fd.sync()
-        }
-        Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        true
     }
 
     private inline fun <T> guarded(failed: T, block: () -> T): T = try {

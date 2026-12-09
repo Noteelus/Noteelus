@@ -1671,4 +1671,37 @@ class NoteEditorSessionTest {
         assertTrue(session.navigateBack())
         assertEquals(first, session.state.noteId)
     }
+
+    @Test
+    fun draftInDeletedFolderFallsBackToLiveFolderAndFailedSwapSaveRestoresText() = runTest {
+        val folderDaoFailures = mutableListOf<Throwable>()
+        val scope = CoroutineScope(
+            SupervisorJob(backgroundScope.coroutineContext.job) +
+                StandardTestDispatcher(testScheduler) +
+                CoroutineExceptionHandler { _, t -> folderDaoFailures += t }
+        )
+        val session = newSession(scope)
+        val liveFallback = createFolder("Live")
+        val doomedFolder = createFolder("Doomed")
+        session.selectFolder(doomedFolder)
+        folderDao.softDelete(doomedFolder, deletedInstant = 100L)
+
+        // Draft typed while doomedFolder was selected falls back cleanly to liveFallback instead of being lost in trash.
+        session.type("unsaved draft text")
+        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        runCurrent()
+        val adoptedId = session.state.noteId
+        assertNotNull(adoptedId)
+        assertEquals(liveFallback, session.state.folderId)
+        assertEquals("unsaved draft text", noteDao.note(adoptedId).content)
+
+        // Failed save during openNote swap restores the unsaved edits in editorStateFlow.
+        val other = createNote(liveFallback, "other")
+        session.type("edited before crash")
+        noteDao.writesToFail = 1
+        val failure = kotlin.runCatching { session.openNote(other) }.exceptionOrNull()
+        assertNotNull(failure)
+        assertEquals("edited before crash", session.text)
+        assertEquals(adoptedId, session.state.noteId)
+    }
 }

@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveAccountRootEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveRemoteFileEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
@@ -91,6 +93,7 @@ internal suspend fun applyDriveChanges(
     dao: DriveDao,
     accountRoot: DriveAccountRootEntity,
     accountKey: String,
+    cacheMutex: Mutex = Mutex(),
 ): DeltaApplyResult {
     val pageToken = accountRoot.changePageToken?.takeIf { it.isNotBlank() }
         ?: return DeltaApplyResult(requiresFullSync = true, remoteItemsChanged = true, remoteMediaChanged = true)
@@ -143,9 +146,11 @@ internal suspend fun applyDriveChanges(
         toUpsert += file.toRemoteEntity(accountKey)
     }
 
-    if (toUpsert.isNotEmpty()) dao.upsertRemoteFiles(toUpsert)
-    if (toDelete.isNotEmpty()) dao.deleteRemoteFiles(toDelete)
-    dao.updateChangePageToken(delta.newStartPageToken)
+    cacheMutex.withLock {
+        if (toUpsert.isNotEmpty()) dao.upsertRemoteFiles(toUpsert)
+        if (toDelete.isNotEmpty()) dao.deleteRemoteFiles(toDelete)
+        dao.updateChangePageToken(delta.newStartPageToken)
+    }
 
     return DeltaApplyResult(
         requiresFullSync = false,

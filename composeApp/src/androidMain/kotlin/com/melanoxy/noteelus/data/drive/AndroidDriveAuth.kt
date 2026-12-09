@@ -74,8 +74,9 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         return snapshotSecondaryAccounts()
     }
 
-    private fun snapshotSecondaryAccounts(): List<SecondaryDriveAccount> =
+    private fun snapshotSecondaryAccounts(): List<SecondaryDriveAccount> = synchronized(secondarySlots) {
         secondarySlots.values.map { slot -> SecondaryDriveAccount(slot.email, slot.account.value) }
+    }
 
     private fun refreshSecondaryState() {
         secondaryAccountsState.value = snapshotSecondaryAccounts()
@@ -190,6 +191,14 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
             token = accessToken
             tokenAt = SystemClock.elapsedRealtime()
             accountState.value = DriveAccount.SignedIn(email)
+        }
+        val key = email.lowercase()
+        val removedDuplicate = synchronized(secondarySlots) { secondarySlots.remove(key) }
+        if (removedDuplicate != null) {
+            removedDuplicate.signOut()
+            secondaryPreferences.edit().remove("$SECONDARY_RECONNECT_PREFIX$key").apply()
+            persistSecondaryEmails()
+            refreshSecondaryState()
         }
     }
 

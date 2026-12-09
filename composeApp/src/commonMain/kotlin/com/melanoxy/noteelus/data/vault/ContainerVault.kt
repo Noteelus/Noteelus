@@ -51,6 +51,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.Writing
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.AppDiagnostics
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.lock.SystemAnswer
 import com.melanoxy.noteelus.data.lock.SystemUnlock
 import com.melanoxy.noteelus.data.lock.SystemUnlockKind
@@ -135,6 +136,8 @@ sealed interface VaultAnswer {
     data object NewerFormat : VaultAnswer
     // Removing the encryption: a row of it does not open, so nothing was removed
     data object RowsDamaged : VaultAnswer
+    // Removing the encryption: some attachments are online-only or not yet local
+    data object FilesNotLocal : VaultAnswer
     // Encrypting: a Drive conflict of it is to settle first
     data object ConflictsFirst : VaultAnswer
     // No cipher on this system (iOS)
@@ -276,6 +279,7 @@ class ContainerVault(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val systemUnlock: SystemUnlock = UnavailableSystemUnlock,
     private val biometricStore: NoteeKeyStore? = null,
+    internal val versionHistory: NoteVersionHistoryStore? = null,
 ) : SealedNotes {
 
     internal val dao = database.sealedDao()
@@ -532,6 +536,12 @@ class ContainerVault(
     internal suspend fun plainCopyMayGo(storedName: String): Boolean {
         if (files == null) return false
         if (dao.aPlainNoteNames(storedName)) return false
+        val uuid = uuidPartOf(storedName)
+        if (uuid != null) {
+            if (dao.conflictTexts().any { it.contains(uuid, ignoreCase = true) }) return false
+            val openText = session?.editorStateFlow?.value?.textFieldValue?.text
+            if (openText != null && openText.contains(uuid, ignoreCase = true)) return false
+        }
         return !aContainerWaitsFor(storedName)
     }
 
@@ -1309,6 +1319,9 @@ class ContainerVault(
                 return VaultAnswer.RowsDamaged
             }
             // The commit is made: the rows are under the first's key, whatever fails from here
+            if (hasSystemUnlock(uuid)) {
+                if (!saveBiometricKey(uuid, firstKey)) disableSystemUnlock(uuid)
+            }
             if (swapsTheOpenKey) {
                 mutex.withLock {
                     heads.keys.removeAll { it.startsWith("$uuid/") }
@@ -1377,7 +1390,7 @@ class ContainerVault(
     // pushes each checked chunk into a channel of a few, the sealer pulls them, each on its own
     // thread. What is staged is the merge's copy only; a file whose end does not check (Damaged) is
     // thrown away by the caller with the merge's other copies. Each chunk is wiped once sealed
-    private suspend fun resealStreaming(
+    internal suspend fun resealStreaming(
         cipher: ContainerCipher, files: SealedFiles, source: okio.Path, staged: okio.Path, from: ContainerKey, to: ContainerKey, fileUuid: String,
     ): FileOpening = coroutineScope {
         val chunks = kotlinx.coroutines.channels.Channel<ByteArray>(capacity = 4)
@@ -1677,8 +1690,9 @@ class ContainerVault(
     private suspend fun adoptIfDrives(containerUuid: String, opened: String) {
         val row = dao.key(containerUuid) ?: return
         if (row.driveKeyFile != opened) return
+        val accountKey = dao.containerByUuid(containerUuid)?.let { dao.accountKeyOfContainer(it.id) }.orEmpty()
         dao.upsertKey(ContainerKeyEntity(containerUuid, opened))
-        dao.setKeyRowSha(containerUuid, sha256Hex(opened))
+        dao.setKeyRowSha(containerUuid, sha256Hex(opened), accountKey)
     }
 
     private suspend fun changeAnswerOf(container: ContainerEntity, change: KeyFileChange, open: Boolean): VaultAnswer = when (change) {
@@ -1751,24 +1765,32 @@ class ContainerVault(
     // The rows Drive kept aside in clear (waitsForSeal) sealed at the first unlock, inside its turn
     // and before anything shows it open: the folders first, then the notes.
     // Returns true when at least one waiting folder or note was sealed.
-    private suspend fun sealWaiting(container: ContainerEntity, key: ContainerKey): Boolean {
+    internal suspend fun sealWaitingRows(container: ContainerEntity, key: ContainerKey): Boolean {
         val folders = dao.foldersOfContainer(container.id).filter { it.waitsForSeal }
         val notes = dao.notesOfContainer(container.id).filter { it.waitsForSeal }
         if (folders.isEmpty() && notes.isEmpty()) return false
-        val write: suspend () -> Unit = {
-            database.withWriteTransaction {
-                this.requireSecureDelete()
-                for (folder in folders) dao.sealWaitingFolder(folder.id, checkNotNull(sealedFolderRow(key, folder).sealedHead))
-                for (note in notes) {
-                    val sealed = sealedRow(key, note)
-                    dao.sealWaitingNote(note.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
-                }
+        database.withWriteTransaction {
+            this.requireSecureDelete()
+            for (folder in folders) dao.sealWaitingFolder(folder.id, checkNotNull(sealedFolderRow(key, folder).sealedHead))
+            for (note in notes) {
+                val sealed = sealedRow(key, note)
+                dao.sealWaitingNote(note.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
             }
         }
-        val session = session
-        if (session == null) write() else session.holdForSealing { write() }
-        runCatching { cleanTheDatabase(vacuum = true) }
         return true
+    }
+
+    internal suspend fun sealWaiting(container: ContainerEntity, key: ContainerKey): Boolean {
+        val didSeal = if (session == null) {
+            sealWaitingRows(container, key)
+        } else {
+            val folders = dao.foldersOfContainer(container.id).filter { it.waitsForSeal }
+            val notes = dao.notesOfContainer(container.id).filter { it.waitsForSeal }
+            if (folders.isEmpty() && notes.isEmpty()) false
+            else session?.holdForSealing { sealWaitingRows(container, key) } ?: false
+        }
+        if (didSeal) runCatching { cleanTheDatabase(vacuum = true) }
+        return didSeal
     }
 
     private fun waiting(uuid: String): VaultAnswer? = retryAt[uuid]?.takeIf { now() < it }?.let { VaultAnswer.Waiting(it) }
@@ -2048,6 +2070,13 @@ class ContainerVault(
                 if (prepared.saveBiometric) {
                     saveBiometricKey(container.uuid, made.key)
                 }
+                if (versionHistory != null) {
+                    val notes = dao.notesOfContainer(container.id)
+                    for (note in notes) {
+                        runCatching { versionHistory.deleteForNote(note.uuid) }
+                        runCatching { versionHistory.clearExternalConflictsForNote(note.uuid) }
+                    }
+                }
                 // The rows are sealed and the key file is written: nothing that fails from here (a
                 // disk too full for VACUUM) may lose the recovery key. What was not cleaned is
                 // cleaned at the next launch (cleanUpFiles)
@@ -2082,7 +2111,7 @@ class ContainerVault(
                 val head = checkNotNull(sealed.sealedHead)
                 val body = checkNotNull(sealed.sealedBody)
                 dao.sealNote(note.id, head, body)
-                attachmentNamesOf(note.content).forEach { dao.deleteDocumentFileRows(it) }
+                attachmentNamesOf(note.content).forEach { if (!dao.aPlainNoteNames(it)) dao.deleteDocumentFileRows(it) }
                 // What Drive had of it in clear: only the id and the revision stay, so that lot K5
                 // deletes that file for good. When the sealed text is the very text of that file, the
                 // SHA-256 of the sealed bytes too: a plain edit made on Drive since is then an edit of
@@ -2214,9 +2243,31 @@ class ContainerVault(
             // between the reading of the names and the rows opened
             val session = session
             val removal: suspend () -> Pair<VaultAnswer, Set<String>> = {
+                val containerRows = dao.notesOfContainer(container.id)
+                if (containerRows.any { it.waitsForSeal } || dao.foldersOfContainer(container.id).any { it.waitsForSeal }) {
+                    sealWaitingRows(container, key)
+                }
+                val refreshedRows = dao.notesOfContainer(container.id)
                 val read = attachmentNamesOfContainer(container, key)
+                val filesLocal = files
+                val onlineOnlyUuids = filesLocal?.onlineOnlyUuidsOf(container.uuid).orEmpty()
+                val pendingMigrationUuids = filesLocal?.pendingMigrationUuidsOf(container.uuid).orEmpty()
+                val accountKey = dao.accountKeyOfContainer(container.id).orEmpty()
+                val syncedToDrive = dao.sealedSyncRow(SEALED_CONTAINER, container.uuid, accountKey)?.fileId != null
+                val hasMissingOrOnlineFile = !isPlainOnDrive && read != null && filesLocal != null && read.any { name ->
+                    val plain = filesLocal.plainFile(name)
+                    if (filesLocal.exists(plain)) return@any false
+                    val uuid = uuidPartOf(name) ?: return@any false
+                    val sealedFile = filesLocal.sealedFile(container.uuid, name)
+                    uuid in onlineOnlyUuids || uuid in pendingMigrationUuids ||
+                        (syncedToDrive && (sealedFile == null || !filesLocal.exists(sealedFile)))
+                }
                 when {
+                    refreshedRows.any { it.waitsForSeal } -> VaultAnswer.RowsDamaged to emptySet()
+                    refreshedRows.isNotEmpty() && dao.sealedConflictCount(refreshedRows.map { it.uuid }) > 0 ->
+                        VaultAnswer.ConflictsFirst to emptySet()
                     read == null -> VaultAnswer.RowsDamaged to emptySet()
+                    hasMissingOrOnlineFile -> VaultAnswer.FilesNotLocal to emptySet()
                     !openAllFiles(container, key, read, putInClear) -> VaultAnswer.RowsDamaged to emptySet()
                     else -> openAll(container, key, isPlainOnDrive) to read
                 }
@@ -2230,7 +2281,7 @@ class ContainerVault(
             if (ownsTheKey) key.wipe()
             mutex.withLock { removing -= container.uuid }
             // Its files' job, stopped for the removal, goes on when the container stays open
-            if (!isRemoved && !ownsTheKey) startFilesJob(container)
+            if (!isRemoved && isOpen(container.uuid)) startFilesJob(container)
         }
         // Only the sealed copies whose plain one is there now: no file goes for good
         files?.let { files ->
@@ -2239,7 +2290,7 @@ class ContainerVault(
                 if (files.exists(files.plainFile(name))) runCatching { files.delete(sealedFile) }
             }
             runCatching { files.noFilesLeft(container.uuid) }
-            runCatching { files.deleteFolderIfEmpty(files.sealedFolder(container.uuid)) }
+            runCatching { files.deleteFolder(files.sealedFolder(container.uuid)) }
         }
         cleanTheDatabase(vacuum = false)
         disableSystemUnlock(container.uuid)
@@ -2327,18 +2378,73 @@ class ContainerVault(
         val cipher = cipher ?: return false
         return withContext(Dispatchers.Default) {
             names.all { name ->
+                val uuid = uuidPartOf(name)
+                if (uuid != null) {
+                    val sealedPoster = files.sealedPosterOf(container.uuid, uuid)
+                    val plainPoster = files.plainPosterFile(name)
+                    if (files.exists(sealedPoster) && !files.exists(plainPoster)) {
+                        runCatching {
+                            val openedPoster = (cipher.open(key, PieceKind.FilePoster, uuid, files.readBytes(sealedPoster)) as? PieceOpening.Opened)?.bytes
+                            if (openedPoster != null && openedPoster.isNotEmpty()) {
+                                files.writeWhole(plainPoster) { sink -> sink.write(openedPoster, 0, openedPoster.size) }
+                                putInClear += plainPoster
+                            }
+                        }
+                    }
+                }
                 val sealedFile = files.sealedFile(container.uuid, name) ?: return@all true
                 val plain = files.plainFile(name)
                 if (!files.exists(sealedFile) || files.exists(plain)) return@all true
                 val sink = files.openedSink(plain)
-                val opening = files.read(sealedFile) { source -> cipher.openFile(key, checkNotNull(uuidPartOf(name)), source, sink) }
-                if (opening is FileOpening.Opened) {
-                    sink.putInPlace()
-                    putInClear += plain
+                val opening = try {
+                    files.read(sealedFile) { source -> cipher.openFile(key, checkNotNull(uuid), source, sink) }
+                } catch (e: CancellationException) {
+                    sink.discard()
+                    throw e
+                } catch (_: Throwable) {
+                    sink.discard()
+                    return@all false
                 }
-                opening is FileOpening.Opened
+                if (opening is FileOpening.Opened) {
+                    try {
+                        sink.putInPlace()
+                        putInClear += plain
+                        true
+                    } catch (e: CancellationException) {
+                        sink.discard()
+                        throw e
+                    } catch (_: Throwable) {
+                        sink.discard()
+                        false
+                    }
+                } else {
+                    sink.discard()
+                    false
+                }
             }
         }
+    }
+
+    suspend fun hasOnlineOnlyFiles(containerUuid: String): Boolean {
+        val files = files ?: return false
+        return files.onlineOnlyUuidsOf(containerUuid).isNotEmpty()
+    }
+
+    internal suspend fun missingSealedFileUuids(containerUuid: String): Set<String> {
+        val files = files ?: return emptySet()
+        val missing = files.onlineOnlyUuidsOf(containerUuid).filterTo(linkedSetOf()) { uuid ->
+            !files.exists(files.sealedFileOf(containerUuid, uuid))
+        }
+        val key = keyOf(containerUuid) ?: return missing
+        val container = dao.containerByUuid(containerUuid) ?: return missing
+        val names = attachmentNamesOfContainer(container, key).orEmpty()
+        for (name in names) {
+            val uuid = uuidPartOf(name) ?: continue
+            if (!files.exists(files.plainFile(name)) && !files.exists(files.sealedFileOf(containerUuid, uuid))) {
+                missing += uuid
+            }
+        }
+        return missing
     }
 
     // The stored names its notes' texts hold, those of the Corbeille too; null when one does not open
@@ -2803,7 +2909,7 @@ class ContainerVault(
                     val bytes = files.readBytes(posterFile)
                     (cipher.open(key, PieceKind.FilePoster, uuid, bytes) as? PieceOpening.Opened)?.bytes
                 }.getOrNull()
-            }
+            }?.takeIf { keyOf(containerUuid) != null }
         }
         val (containerUuid, storedName) = files.sealedFileShownAt(path) ?: return null
         val key = keyOf(containerUuid) ?: return null
@@ -2812,7 +2918,23 @@ class ContainerVault(
             runCatching {
                 files.read(sealedFile) { source -> cipher.openFileInMemory(key, checkNotNull(uuidPartOf(storedName)), source) }
             }.getOrNull()?.let { (it as? PieceOpening.Opened)?.bytes }
-        }
+        }?.takeIf { keyOf(containerUuid) != null }
+    }
+
+    internal suspend fun openSealedBytesFromPath(
+        containerUuid: String,
+        sealedPath: okio.Path,
+        storedName: String,
+    ): ByteArray? {
+        val files = files ?: return null
+        val cipher = cipher ?: return null
+        val fileUuid = uuidPartOf(storedName) ?: return null
+        val key = keyOf(containerUuid) ?: return null
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                files.read(sealedPath) { source -> cipher.openFileInMemory(key, fileUuid, source) }
+            }.getOrNull()?.let { (it as? PieceOpening.Opened)?.bytes }
+        }?.takeIf { keyOf(containerUuid) != null }
     }
 
     // Random-access reader for a sealed file, opening one 64 KiB chunk at a time without writing
@@ -2980,7 +3102,12 @@ class ContainerVault(
                         sink.putInPlace()
                     }
                     if (moveResult.isSuccess) {
-                        opened.toString()
+                        if (keyOf(containerUuid) == null) {
+                            runCatching { files.delete(opened) }
+                            null
+                        } else {
+                            opened.toString()
+                        }
                     } else {
                         AppDiagnostics.recordError(
                             tag = "vault",
@@ -3030,6 +3157,11 @@ class ContainerVault(
         runCatching { finishMerges() }
         val containers = dao.encryptedContainers()
         val encrypted = containers.map { it.uuid }.toSet()
+        for (bioUuid in storedBiometricContainers()) {
+            if (bioUuid !in encrypted) {
+                runCatching { disableSystemUnlock(bioUuid) }
+            }
+        }
         if (encrypted.isNotEmpty()) runCatching { cleanTheDatabase(vacuum = false) }
         val files = files ?: return
         runCatching { files.emptyOpenFolders() }
@@ -3108,7 +3240,8 @@ class ContainerVault(
             val text = if (note.sealedHead == null) note.content else fullCopy(key, note)?.content ?: return null
             uuidsIn(text, named)
         }
-        for (conflict in dao.sealedConflicts().filter { it.containerUuid == container.uuid }) {
+        val accountKey = dao.accountKeyOfContainer(container.id).orEmpty()
+        for (conflict in dao.sealedConflicts(accountKey).filter { it.containerUuid == container.uuid }) {
             if (conflict.theirBody.isEmpty()) continue
             val theirs = open(key, PieceKind.NoteBody, conflict.noteUuid, conflict.theirBody)?.let(::textOf) ?: return null
             uuidsIn(theirs, named)
@@ -3230,15 +3363,35 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return null
         val notes = dao.notesOfContainer(container.id).filter { !it.waitsForSeal }
         val entries = ArrayList<SealedNoteMediaEntry>(notes.size)
+        val modeByNoteId = mutableMapOf<Long, com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage>()
         for (row in notes) {
             val opened = fullCopy(key, row) ?: return null
+            val mode = com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf(opened.mediaStorage)
+            modeByNoteId[row.id] = mode
             val names = attachmentNamesOf(opened.content)
             if (names.isNotEmpty()) {
                 entries += SealedNoteMediaEntry(
-                    mode = com.melanoxy.noteelus.data.local.domain.model.noteMediaStorageOf(opened.mediaStorage),
+                    mode = mode,
                     names = names,
                     deleted = row.deletedAt != null,
                 )
+            }
+        }
+        session?.editorStateFlow?.value?.let { open ->
+            val inContainer = when {
+                open.containerId == container.id -> true
+                open.folderId != null -> dao.folder(open.folderId)?.containerId == container.id
+                else -> false
+            }
+            if (inContainer) {
+                val liveNames = attachmentNamesOf(open.textFieldValue.text)
+                if (liveNames.isNotEmpty()) {
+                    entries += SealedNoteMediaEntry(
+                        mode = open.noteId?.let { modeByNoteId[it] } ?: com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage.LOCAL,
+                        names = liveNames,
+                        deleted = false,
+                    )
+                }
             }
         }
         return entries
@@ -3394,9 +3547,9 @@ class ContainerVault(
         existingNoteId: Long?,
         title: String,
         content: String,
-    ): Long? {
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted && it.isKeychain && it.deletedAt == null } ?: return null
-        val key = keyOf(container.uuid) ?: return null
+    ): Long? = turns.withLock {
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted && it.isKeychain && it.deletedAt == null } ?: return@withLock null
+        val key = keyOf(container.uuid) ?: return@withLock null
         val nowMillis = now()
         val nowInstant = Instant.fromEpochMilliseconds(nowMillis)
         if (existingNoteId == null) {
@@ -3408,19 +3561,19 @@ class ContainerVault(
                 creationInstant = nowInstant,
                 updatedInstant = nowInstant,
             )
-            return noteDao.insertLast(sealedRow(key, row)).also { changed() }
+            return@withLock noteDao.insertLast(sealedRow(key, row)).also { changed() }
         }
-        val existingContainer = dao.encryptedContainerOfNote(existingNoteId) ?: return null
-        if (existingContainer.id != containerId) return null
-        val row = dao.note(existingNoteId)?.takeIf { it.deletedAt == null } ?: return null
-        val existingHead = openNoteHead(key, row)
+        val existingContainer = dao.encryptedContainerOfNote(existingNoteId) ?: return@withLock null
+        if (existingContainer.id != containerId) return@withLock null
+        val row = dao.note(existingNoteId)?.takeIf { it.deletedAt == null } ?: return@withLock null
+        val existingHead = openNoteHead(key, row) ?: return@withLock null
         val newHead = NoteHead(
             title = title,
-            created = existingHead?.created ?: nowMillis,
+            created = existingHead.created,
             edited = nowMillis,
-            mediaStorage = existingHead?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
-            icon = existingHead?.icon,
-            iconColor = existingHead?.iconColor,
+            mediaStorage = existingHead.mediaStorage,
+            icon = existingHead.icon,
+            iconColor = existingHead.iconColor,
         )
         dao.writeSealedText(
             existingNoteId,
@@ -3428,7 +3581,7 @@ class ContainerVault(
             seal(key, PieceKind.NoteBody, row.uuid, content.encodeToByteArray()),
         )
         changed()
-        return existingNoteId
+        existingNoteId
     }
 }
 

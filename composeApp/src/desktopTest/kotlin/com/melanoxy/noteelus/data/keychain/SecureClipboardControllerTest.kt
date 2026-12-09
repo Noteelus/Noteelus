@@ -60,4 +60,24 @@ class SecureClipboardControllerTest {
         controller.clearPendingIfMatches()
         assertNull(clipboard.text())
     }
+
+    @Test
+    fun copyPublicCancelsPendingSecretTimerAndKeepsPublicText(): Unit = runBlocking {
+        settings.setInt("keychain.clipboardClearSeconds", 15)
+        val controller = SecureClipboardController(
+            clipboard = clipboard,
+            settings = settings,
+            scope = scope,
+            tickMillis = 20L,
+        )
+
+        controller.copySecret("my-secret-pw", "Password")
+        assertEquals("my-secret-pw", clipboard.text())
+        controller.copyPublic("https://example.com", "URL")
+        assertNull(controller.statusFlow.value)
+        assertEquals("https://example.com", clipboard.text())
+
+        delay(500L)
+        assertEquals("https://example.com", clipboard.text())
+    }
 }

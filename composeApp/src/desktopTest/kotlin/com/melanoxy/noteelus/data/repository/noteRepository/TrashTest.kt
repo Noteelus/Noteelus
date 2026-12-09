@@ -6,6 +6,7 @@ import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -340,5 +341,33 @@ class TrashTest {
         assertTrue(readRow("folder", recentEmptyFolder) != null, "a folder deleted after the cutoff stays")
         assertTrue(readRow("folder", live) != null)
         assertEquals(listOf("Keeps it", "Recent"), trashTitles().sorted())
+    }
+
+    @Test
+    fun deleteForeverCleansEmptyDeletedFolderContainerAndSpace() = runTest {
+        val repoWithSpaces = NoteRepositoryImp(
+            folderDao = folderDao,
+            noteDao = noteDao,
+            explorerOrderDao = database.explorerOrderDao(),
+            trashDao = database.trashDao(),
+            containerDao = database.containerDao(),
+            applicationScope = applicationScope,
+            spaceDao = database.spaceDao(),
+        )
+        val s1 = repoWithSpaces.ensureDefaultSpace("Perso").id
+        val s2 = repoWithSpaces.createSpace("Temp")
+        repoWithSpaces.selectSpace(s2)
+        val c2 = repoWithSpaces.createContainer("C2")
+        val f2 = repoWithSpaces.createFolder(FolderEntity(name = "F2", containerId = c2))
+        val n2 = repoWithSpaces.createNote(NotePlace.Folder(f2), "N2", "body", "u-n2")
+
+        assertTrue(repoWithSpaces.deleteSpace(s2))
+        repoWithSpaces.deleteNoteForever(n2)
+
+        assertNull(readRow("note", n2))
+        assertNull(readRow("folder", f2), "empty deleted folder should be cleaned up on deleteNoteForever")
+        assertNull(readRow("container", c2), "empty deleted container should be cleaned up on deleteNoteForever")
+        assertNull(readRow("space", s2), "empty deleted space should be cleaned up on deleteNoteForever")
+        assertEquals(listOf(s1), repoWithSpaces.spacesFlow.first().map { it.id })
     }
 }

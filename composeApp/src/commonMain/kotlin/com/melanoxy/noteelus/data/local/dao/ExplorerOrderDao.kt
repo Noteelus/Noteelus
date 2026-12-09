@@ -187,6 +187,9 @@ interface ExplorerOrderDao {
         return insertNote(copyOf(source, source.place, copyTitleOf(source.title, copySuffix), nextNotePosition(source.place), now))
     }
 
+    @Query("UPDATE $FOLDER_TABLE_NAME SET spaceId = NULL WHERE containerId = :containerId AND spaceId IS NOT NULL")
+    suspend fun clearFolderSpaceIdsInContainer(containerId: Long)
+
     @Transaction
     suspend fun moveNoteTo(noteId: Long, target: NotePlace, now: Instant, beside: ExplorerNeighbour? = null): PasteOutcome {
         val note = liveNote(noteId) ?: return PasteOutcome.SourceGone
@@ -216,8 +219,9 @@ interface ExplorerOrderDao {
         spaceId: Long? = null,
     ): PasteOutcome {
         val folder = liveFolder(folderId) ?: return PasteOutcome.SourceGone
-        val targetContainer = containerId?.let { liveContainer(it) ?: return PasteOutcome.TargetGone }
-        val resolvedSpaceId = if (containerId != null) targetContainer?.spaceId else (spaceId ?: folder.spaceId)
+        if (containerId != null) liveContainer(containerId) ?: return PasteOutcome.TargetGone
+        val sourceSpaceId = folder.containerId?.let { liveContainer(it)?.spaceId } ?: folder.spaceId
+        val resolvedSpaceId = if (containerId != null) null else (spaceId ?: sourceSpaceId)
         val isNewPlace = folder.containerId != containerId || (containerId == null && folder.spaceId != resolvedSpaceId)
         if (beside == null) {
             if (!isNewPlace) return PasteOutcome.AlreadyThere
@@ -256,6 +260,7 @@ interface ExplorerOrderDao {
         val container = liveContainer(containerId) ?: return PasteOutcome.SourceGone
         if (container.spaceId == targetSpaceId) return PasteOutcome.AlreadyThere
         writeContainerSpace(containerId, targetSpaceId, nextContainerPosition(targetSpaceId), now.toEpochMilliseconds())
+        clearFolderSpaceIdsInContainer(containerId)
         return PasteOutcome.Pasted
     }
 
@@ -263,9 +268,10 @@ interface ExplorerOrderDao {
     suspend fun copyFolder(folderId: Long, containerId: Long?, copySuffix: String, now: Instant, spaceId: Long? = null): PasteOutcome {
         val source = liveFolder(folderId) ?: return PasteOutcome.SourceGone
         val targetContainer = containerId?.let { liveContainer(it) ?: return PasteOutcome.TargetGone }
-        val resolvedSpaceId = if (containerId != null) targetContainer?.spaceId else (spaceId ?: source.spaceId)
-        val sourceSpaceId = if (source.containerId != null) liveContainer(source.containerId)?.spaceId else source.spaceId
-        val targetName = if (resolvedSpaceId != null && resolvedSpaceId != sourceSpaceId) source.name else "${source.name} $copySuffix"
+        val sourceSpaceId = source.containerId?.let { liveContainer(it)?.spaceId } ?: source.spaceId
+        val resolvedSpaceId = if (containerId != null) null else (spaceId ?: sourceSpaceId)
+        val destinationSpaceId = if (containerId != null) targetContainer?.spaceId else resolvedSpaceId
+        val targetName = if (destinationSpaceId != null && destinationSpaceId != sourceSpaceId) source.name else "${source.name} $copySuffix"
         copyFolderInto(source, containerId, resolvedSpaceId, targetName, nextFolderPosition(containerId, resolvedSpaceId), now)
         return PasteOutcome.Pasted
     }
@@ -286,7 +292,7 @@ interface ExplorerOrderDao {
             )
         )
         foldersIn(containerId).inExplorerOrder(SortMode.Manual).forEachIndexed { position, folder ->
-            copyFolderInto(folder, copyId, resolvedSpaceId, folder.name, position, now)
+            copyFolderInto(folder, copyId, null, folder.name, position, now)
         }
         val target = NotePlace.Container(copyId)
         notesDirectlyIn(containerId).inExplorerOrder(SortMode.Manual).forEachIndexed { position, note ->

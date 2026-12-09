@@ -346,4 +346,111 @@ class MultiSpaceDriveSyncTest {
         dev.multiSync.syncNow()
         assertNotNull(dev.database.driveDao().note("u-perso"))
     }
+
+    @Test
+    fun secondaryDefaultSpaceUuidCollisionUsesRemoteUuidWithoutClobberingPrimary() = runBlocking<Unit> {
+        // Remote device uses secondaryDrive as its primary account, creating a Drive space with uuid == DEFAULT_SPACE_UUID.
+        val remoteDevDb = inMemoryNoteeDatabase().also { dbs += it }
+        val remoteScope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
+        val remoteAuth = FakeDriveAuth(token = "token-pro@atelier.fr", startAccount = DriveAccount.SignedIn("pro@atelier.fr")).apply {
+            signInEmail = "pro@atelier.fr"
+        }
+        val remoteRepo = NoteRepositoryImp(
+            remoteDevDb.folderDao(), remoteDevDb.noteDao(), remoteDevDb.explorerOrderDao(),
+            remoteDevDb.trashDao(), remoteDevDb.containerDao(),
+            applicationScope = remoteScope, autosaveDebounceMillis = 60_000, spaceDao = remoteDevDb.spaceDao(),
+        )
+        val remoteMultiSync = MultiAccountDriveSync(
+            auth = remoteAuth,
+            drive = DriveClient(driveHttpClient(secondaryDrive.engine()), remoteAuth),
+            database = remoteDevDb,
+            noteRepository = remoteRepo,
+            scope = remoteScope,
+            filesAfterNotes = false,
+            afterAnEdit = 5.seconds,
+            every = 5.minutes,
+            storage = InMemoryFileStorageManager(),
+            settlesAtUnlock = false,
+            readsQuota = false,
+        )
+        val remoteDefault = remoteRepo.ensureDefaultSpace("Perso Distant").id
+        val remoteFolder = remoteRepo.createFolder(FolderEntity(name = "InboxDistant", spaceId = remoteDefault))
+        remoteRepo.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(remoteFolder),
+            "Remote Default Note", "from secondary remote", "u-remote-def",
+        )
+        remoteMultiSync.syncNow()
+        assertIs<DriveSyncState.Synced>(remoteMultiSync.state.value)
+
+        // Local device already has its own primary DEFAULT_SPACE_UUID space + pro@atelier.fr as secondary account.
+        val dev = createDevice()
+        val localPrimary = dev.repository.ensureDefaultSpace("Personnel").id
+        val localFolder = dev.repository.createFolder(FolderEntity(name = "InboxLocal", spaceId = localPrimary))
+        dev.repository.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(localFolder),
+            "Local Primary Note", "from primary local", "u-local-pri",
+        )
+
+        dev.multiSync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.multiSync.state.value)
+
+        val spaces = dev.database.spaceDao().liveSpaces()
+        assertEquals(2, spaces.size, "Both primary DEFAULT_SPACE_UUID and secondary remote DEFAULT_SPACE_UUID must coexist")
+        val primarySpace = spaces.single { it.uuid == DEFAULT_SPACE_UUID }
+        assertNull(primarySpace.remoteUuid)
+        val secondarySpace = spaces.single { it.remoteUuid == DEFAULT_SPACE_UUID }
+        assertEquals("pro@atelier.fr", secondarySpace.driveAccountEmail)
+        assertNotNull(dev.database.driveDao().note("u-local-pri"))
+        assertNotNull(dev.database.driveDao().note("u-remote-def"))
+    }
+
+    @Test
+    fun setSpaceDriveAccountDetachesOldSyncRowsAndDisconnectMixedCaseCleansUp() = runBlocking<Unit> {
+        val dev = createDevice(secondaryEmail = "Pro@Atelier.FR")
+        val s1 = dev.repository.ensureDefaultSpace("Personnel").id
+        val f1 = dev.repository.createFolder(FolderEntity(name = "PersoFolder", spaceId = s1))
+        dev.repository.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f1),
+            "PersoNote", "stay primary", "u-stay-pri",
+        )
+
+        val s2 = dev.repository.createSpace("Travail", AccentColor.Gold, "Pro@Atelier.FR")
+        dev.repository.selectSpace(s2, reopenLastNote = false)
+        val f2 = dev.repository.createFolder(FolderEntity(name = "ProFolder", spaceId = s2))
+        dev.repository.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f2),
+            "ProNote", "move to primary", "u-move-pro",
+        )
+        dev.repository.selectSpace(s1, reopenLastNote = false)
+
+        dev.multiSync.syncNow()
+        assertIs<DriveSyncState.Synced>(dev.multiSync.state.value)
+        assertNotNull(dev.database.driveDao().noteSyncRow("u-move-pro", "pro@atelier.fr"))
+
+        // C5: Switching account detaches old Drive sync rows for "u-move-pro" before syncing to primary (null = primary account).
+        dev.repository.setSpaceDriveAccount(s2, null)
+        assertNull(dev.database.driveDao().noteSyncRow("u-move-pro", "pro@atelier.fr"))
+
+        dev.multiSync.syncNow()
+        assertNotNull(dev.database.driveDao().noteSyncRow("u-move-pro", ""))
+        assertTrue(primaryDrive.noteFiles().any { it.appProperties[DRIVE_UUID] == "u-move-pro" })
+
+        // H1: Disconnecting with mixed-case email cleans secondary auth & data cleanly without touching primary.
+        val s3 = dev.repository.createSpace("ClientX", AccentColor.Gold, "PRO@ATELIER.FR")
+        dev.repository.selectSpace(s3, reopenLastNote = false)
+        val f3 = dev.repository.createFolder(FolderEntity(name = "ClientFolder", spaceId = s3))
+        dev.repository.createNote(
+            com.melanoxy.noteelus.data.local.domain.model.NotePlace.Folder(f3),
+            "ClientNote", "secondary only", "u-client-only",
+        )
+        dev.multiSync.syncNow()
+        assertNotNull(dev.database.driveDao().note("u-client-only"))
+
+        dev.multiSync.disconnectSecondaryAccount("PRO@ATELIER.FR", deleteOnDrive = false)
+        assertTrue(dev.auth.secondaryAccounts.value.isEmpty())
+        assertNull(dev.database.driveDao().note("u-client-only"))
+        assertNull(dev.database.driveDao().noteSyncRow("u-client-only", "pro@atelier.fr"))
+        assertNotNull(dev.database.driveDao().note("u-stay-pri"))
+        assertNotNull(dev.database.driveDao().note("u-move-pro"))
+    }
 }

@@ -534,4 +534,35 @@ class SharedDriveSyncTest {
         bob.shared.flushForExit()
         assertTrue(drive.requests.isEmpty(), "expected no extra Drive requests when already published, got ${drive.requests}")
     }
+
+    @Test
+    fun failedInitialConnectRollsBackMaterializedFolderAndLeavesZeroOrphans(): Unit = runBlocking {
+        val drive = FakeDrive()
+        val author = authorDevice(drive)
+        val receiver = receiverDevice(drive)
+
+        val space = author.repo.ensureDefaultSpace("Personnel")
+        val fId = author.repo.createFolder(FolderEntity(name = "PubDir", spaceId = space.id))
+        author.db.noteDao().upsert(NoteEntity(folderId = fId, title = "ChildNote", content = "secret body"))
+        author.sync!!.syncNow()
+
+        val share = assertIs<SharePublicOutcome.Ok>(author.shared.shareItemPublicly(SHARED_KIND_FOLDER, fId))
+
+        // First GET /uc fetches the manifest JSON; fail the second GET /uc (child note download) via offline.
+        var ucCalls = 0
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/uc") {
+                ucCalls++
+                if (ucCalls >= 2) {
+                    throw java.io.IOException("network dropped mid-connect")
+                }
+            }
+        }
+
+        val outcome = receiver.shared.connectSharedLink(share.shareUrl)
+        assertEquals(ConnectSharedOutcome.Offline, outcome)
+        assertTrue(receiver.db.sharedDriveDao().allSharedLinks().isEmpty(), "Failed connect must roll back SharedLink row")
+        assertTrue(receiver.db.driveDao().allNotes().isEmpty(), "Failed connect must roll back materialized notes")
+        assertTrue(receiver.db.folderDao().getAllFoldersFlow().first().isEmpty(), "Failed connect must roll back materialized folder")
+    }
 }

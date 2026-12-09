@@ -148,7 +148,7 @@ suspend fun moveExplorerRows(repository: NoteRepository, rows: List<ExplorerElem
             PasteOutcome.Pasted -> moved = true
             PasteOutcome.AlreadyThere -> Unit
             PasteOutcome.SourceGone, PasteOutcome.TargetGone, PasteOutcome.Encrypted, PasteOutcome.Locked, PasteOutcome.ConflictsFirst,
-                PasteOutcome.Damaged, PasteOutcome.NoRoom, PasteOutcome.PasswordFirst, PasteOutcome.KeychainBoundary -> return outcome
+                PasteOutcome.Damaged, PasteOutcome.NoRoom, PasteOutcome.FilesNotLocal, PasteOutcome.PasswordFirst, PasteOutcome.KeychainBoundary -> return outcome
         }
         if (beside != null) beside = ExplorerNeighbour(row.id, isAfter = true)
     }
@@ -163,8 +163,8 @@ fun ExplorerElement.pastedRow(): PastedRow = when (this) {
 }
 
 // Coller of the rows remembered, onto the highlighted row: a note into its place, a folder at its level
-fun explorerRowsPaste(rows: List<ExplorerElement>, target: ExplorerElement?, isCut: Boolean): RowsPaste =
-    RowsPaste(rows.map { it.pastedRow() }, isCut, target?.notePlace, target?.folderLevel)
+fun explorerRowsPaste(rows: List<ExplorerElement>, target: ExplorerElement?, isCut: Boolean, targetSpaceId: Long? = null): RowsPaste =
+    RowsPaste(rows.map { it.pastedRow() }, isCut, target?.notePlace, target?.folderLevel, targetSpaceId = targetSpaceId)
 
 // A drag or Déplacer, as moveExplorerRows places them; null when the drop takes none of them
 fun explorerRowsPaste(rows: List<ExplorerElement>, drop: ExplorerDrop): RowsPaste? {

@@ -136,8 +136,9 @@ interface NoteRepository {
     suspend fun pasteFolder(
         folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null,
         exits: List<com.melanoxy.noteelus.data.vault.ExitPass> = emptyList(),
+        targetSpaceId: Long? = null,
     ): PasteOutcome
-    suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
+    suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null, targetSpaceId: Long? = null): PasteOutcome
     // The border of the encrypted containers (lot K4): what Coller or a drop of these rows would
     // cross, asked before anything moves, so that the explorer asks a password or a question first
     suspend fun crossingOf(paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste): com.melanoxy.noteelus.data.local.domain.model.BorderCrossing =
@@ -149,6 +150,7 @@ interface NoteRepository {
     ): PasteOutcome = PasteOutcome.Encrypted
     // Whether a place is in an encrypted container: what is exported from it is not encrypted
     suspend fun isEncryptedPlace(place: NotePlace): Boolean = false
+    suspend fun isKeychainPlace(place: NotePlace): Boolean = false
     // Dupliquer: a copy of the note beside it, last in its folder or its container, named as a copy
     // pasted there. The open note is saved first, so that its copy has its last keys. The copy's
     // id, null when the note is gone
@@ -161,6 +163,7 @@ interface NoteRepository {
     // Resolves a default writable place (first plain folder, else first plain container, else a
     // newly created "Notes" folder) inside the active Space when no note or folder is selected yet.
     suspend fun defaultNotePlaceInActiveSpace(createFolderIfEmpty: Boolean = true): NotePlace? = null
+    suspend fun defaultNotePlaceInSpace(spaceId: Long, createFolderIfEmpty: Boolean = true): NotePlace? = null
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
     suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean
     // The encrypted containers a zip holds, each back as a locked container (lot K6); one outcome each
@@ -208,6 +211,7 @@ interface NoteRepository {
     fun getTrashFlow(): Flow<List<TrashedNote>>
     // The encrypted containers that are locked, deleted or not: one line each in the Corbeille
     fun getLockedContainersFlow(): Flow<List<ContainerEntity>> = kotlinx.coroutines.flow.flowOf(emptyList())
+    fun hasDeletedEmptyParentsFlow(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
     // Back where it was, with its folder and its container if they were deleted too. false for a
     // note no longer there
     suspend fun restoreNote(noteId: Long): Boolean

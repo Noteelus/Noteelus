@@ -741,7 +741,7 @@ class NoteEditorSession(
             if (noteId != editorStateFlow.value.noteId) {
                 opened(noteDao.getNoteById(noteId).first())?.let { note ->
                     val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
-                    save(swapTo(note.place, note, caret, if (byLink) Arrival.ByLink else Arrival.Opened))
+                    saveReplacedOrRestore(swapTo(note.place, note, caret, if (byLink) Arrival.ByLink else Arrival.Opened))
                     syncHistoryState()
                 }
             }
@@ -775,7 +775,7 @@ class NoteEditorSession(
                     syncHistoryState()
                 }
             }
-            save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length), arrival))
+            saveReplacedOrRestore(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length), arrival))
             syncHistoryState()
             true
         }
@@ -794,13 +794,12 @@ class NoteEditorSession(
             if (outgoingSpaceId == targetSpaceId) {
                 if (incomingNoteId != null && editorStateFlow.value.noteId != incomingNoteId) {
                     opened(noteDao.getNoteById(incomingNoteId).first())?.let { note ->
-                        save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length)))
+                        saveReplacedOrRestore(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length)))
                         syncHistoryState()
                     }
                 }
                 return@inOrder
             }
-            val activeSpace = activeSpaceId
             val currentOpen = editorStateFlow.value
             save(currentOpen)
             val savedOpen = editorStateFlow.value
@@ -813,12 +812,7 @@ class NoteEditorSession(
             }
             activeSpaceId = targetSpaceId
             val caret = incoming?.let { caretOfNotes[it.id] ?: TextRange(it.content.length) } ?: TextRange.Zero
-            val replaced = swapTo(incoming?.place, incoming, caret)
-            if (replaced.noteId != null && replaced.textFieldValue.text != replaced.savedText && activeSpace != targetSpaceId) {
-                if (sealed.writeText(replaced.noteId, replaced.textFieldValue.text, now()) == Writing.Plain) {
-                    noteDao.updateContentNote(replaced.noteId, replaced.textFieldValue.text, now())
-                }
-            }
+            saveReplacedOrRestore(swapTo(incoming?.place, incoming, caret))
             syncHistoryState()
         }
     }
@@ -865,7 +859,7 @@ class NoteEditorSession(
             val open = editorStateFlow.value
             if (open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
                 // One of an encrypted container is locked at launch: the editor stays empty, nothing asks
-                opened(noteDao.getNoteById(noteId).first())?.let { note -> save(swapTo(note.place, note)) }
+                opened(noteDao.getNoteById(noteId).first())?.let { note -> saveReplacedOrRestore(swapTo(note.place, note)) }
             }
         }
     }
@@ -891,7 +885,7 @@ class NoteEditorSession(
     private suspend fun select(place: NotePlace) {
         inOrder {
             if (place != editorStateFlow.value.place && !sealed.isLocked(place)) {
-                save(swapTo(place, firstThatOpens(notesOf(place).inExplorerOrder(sortMode()))))
+                saveReplacedOrRestore(swapTo(place, firstThatOpens(notesOf(place).inExplorerOrder(sortMode()))))
             }
         }
     }
@@ -924,13 +918,13 @@ class NoteEditorSession(
                     )
                 )
                 val note = insertNote(place, content = initial, title = entryTitle)
-                save(swapTo(place, note))
+                saveReplacedOrRestore(swapTo(place, note))
                 note.id
             } else if (open.noteId == null) {
                 adoptDraft(open, place)
             } else {
                 val note = insertNote(place, content = "")
-                save(swapTo(place, note))
+                saveReplacedOrRestore(swapTo(place, note))
                 note.id
             }
         }
@@ -952,7 +946,7 @@ class NoteEditorSession(
             } && !sealed.isLocked(place)
             if (isThere) {
                 val imported = notes.map { (title, text) -> insertNote(place, text, title) }
-                imported.lastOrNull()?.let { save(swapTo(place, it)) }
+                imported.lastOrNull()?.let { saveReplacedOrRestore(swapTo(place, it)) }
             }
             isThere
         }
@@ -1255,7 +1249,7 @@ class NoteEditorSession(
             val open = editorStateFlow.value
             if (open.bufferId == left.bufferId && open.noteId == null && open.textFieldValue.text.isEmpty()) {
                 opened(noteDao.getNoteById(left.noteId).first())?.let { note ->
-                    save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange.Zero))
+                    saveReplacedOrRestore(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange.Zero))
                 }
             }
         }
@@ -1373,9 +1367,28 @@ class NoteEditorSession(
                 if (current.bufferId == state.bufferId) current.copy(savedText = text) else current
             }
         } else if (text.isNotBlank()) {
-            // A draft never lands in a locked or Keychain container: it goes to the first plain folder instead
-            val place = state.place?.takeUnless { sealed.isLocked(it) || sealed.isKeychain(it) } ?: NotePlace.Folder(firstFolderId())
+            // A draft never lands in a locked, Keychain, or deleted place: it goes to the first live plain folder instead
+            val candidate = state.place?.takeUnless { sealed.isLocked(it) || sealed.isKeychain(it) }
+            val place = candidate?.takeIf { isPlaceLive(it) } ?: NotePlace.Folder(firstFolderId())
             adoptDraft(state, place, text)
+        }
+    }
+
+    private suspend fun isPlaceLive(place: NotePlace): Boolean = when (place) {
+        is NotePlace.Folder -> folderDao.isFolderLive(place.folderId)
+        is NotePlace.Container -> folderDao.isContainerLive(place.containerId)
+    }
+
+    private suspend fun saveReplacedOrRestore(replaced: NoteEditorState) {
+        try {
+            save(replaced)
+        } catch (failure: Throwable) {
+            if (replaced.textFieldValue.text != replaced.savedText) {
+                editorStateMutableStateFlow.update { current ->
+                    replaced.copy(bufferId = current.bufferId + 1, textVersion = current.textVersion + 1L)
+                }
+            }
+            throw failure
         }
     }
 

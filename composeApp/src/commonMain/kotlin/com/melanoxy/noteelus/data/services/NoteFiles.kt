@@ -300,16 +300,19 @@ class NoteFiles(
             open.undoHistory.undoSteps.forEach { uuidsIn(it.text, named) }
             open.undoHistory.redoSteps.forEach { uuidsIn(it.text, named) }
         }
-        runCatching { storage.prunePosterFiles(named) }
+        val notNamed = names.filter { uuidPartOf(it) !in named }
+        val borderKept = vault?.plainFilesTheBorderKeeps(notNamed).orEmpty()
+        val keptSnapshot = lock.withLock { keptThisRun.toSet() }
+        val protectedForPosters = named +
+            (borderKept + keptSnapshot).mapNotNullTo(mutableSetOf()) { uuidPartOf(it) }
+        runCatching { storage.prunePosterFiles(protectedForPosters) }
         if (names.isEmpty()) return emptySet()
         // Not those the border keeps: the plain copy of a file sealed in an encrypted container is
         // the border's to delete and Drive's sealed pass's to delete there, under their own rules,
         // and one a container may still need (its files' job not done, or sealed notes come from
         // Drive since its last unlock) is its only copy
-        val notNamed = names.filter { uuidPartOf(it) !in named }
-        val unnamed = notNamed - vault?.plainFilesTheBorderKeeps(notNamed).orEmpty()
+        val unnamed = notNamed - borderKept
         if (unnamed.isEmpty()) return emptySet()
-        storage.markFilesGone(unnamed)
         val gone = mutableSetOf<String>()
         for (name in unnamed) {
             val handled = lock.withLock {
@@ -328,9 +331,15 @@ class NoteFiles(
             }
             if (handled) {
                 gone += name
-                runCatching { dao.deleteDocumentFileRows(name) }
-                runCatching { storage.unevictLocalFiles(listOf(name)) }
             }
+        }
+        if (gone.isNotEmpty()) {
+            storage.markFilesGone(gone)
+            gone.forEach { name ->
+                runCatching { dao.deleteDocumentFileRows(name) }
+            }
+            runCatching { storage.unevictLocalFiles(gone) }
+            runCatching { storage.unpinLocalFiles(gone) }
         }
         return gone
     }

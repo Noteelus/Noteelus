@@ -143,7 +143,7 @@ private fun readIndex(folder: SealedFolderSource): IndexRead {
 // A name for a line: no control character, not too long
 private fun cleanName(name: String): String = name.filterNot { it.isISOControl() }.trim().take(LONGEST_NAME)
 
-private class Checked(val index: SealedIndex, val keyFile: String, val folders: Folders)
+private class Checked(val index: SealedIndex, val keyFile: String, val folders: Folders, val posters: List<String> = emptyList())
 
 // Everything that can be told without writing anything: the key file, every name, the index against
 // the folder both ways, every sealed piece read as one. A uuid is a canonical lower-case one, so that
@@ -168,7 +168,12 @@ private fun ContainerVault.checkFolder(folder: SealedFolderSource, read: IndexRe
         is KeyFileFacts.Whole -> if (facts.containerUuid != uuid) throw Refuse(SealedImportRefusal.KeyFileDamaged)
     }
     // A name of a piece is its uuid: anything else a piece-like file is damage, not a thing to skip
-    val onDisk = mapOf(NOTE_EXTENSION to mutableSetOf<String>(), FOLDER_EXTENSION to mutableSetOf(), FILE_EXTENSION to mutableSetOf())
+    val onDisk = mapOf(
+        NOTE_EXTENSION to mutableSetOf<String>(),
+        FOLDER_EXTENSION to mutableSetOf(),
+        FILE_EXTENSION to mutableSetOf(),
+        POSTER_EXTENSION to mutableSetOf(),
+    )
     for (fileName in pieces.keys) {
         val extension = PIECE_EXTENSIONS.firstOrNull { fileName.endsWith(it) } ?: continue
         if (extension == KEY_EXTENSION) continue
@@ -191,14 +196,16 @@ private fun ContainerVault.checkFolder(folder: SealedFolderSource, read: IndexRe
     // Each folder and note reads as one, now: a piece that does not is found before a byte is written
     for (folderUuid in folderUuids) folderPieceOf(pieces.getValue("$folderUuid$FOLDER_EXTENSION"))
     for (noteUuid in noteUuids) notePieceOf(pieces.getValue("$noteUuid$NOTE_EXTENSION"))
-    return Checked(index, keyFile, Folders(folderUuids, index.notes.map { it.uuid to it.folder }, index.files))
+    val posters = onDisk.getValue(POSTER_EXTENSION).sorted()
+    return Checked(index, keyFile, Folders(folderUuids, index.notes.map { it.uuid to it.folder }, index.files), posters)
 }
 
 private const val KEY_EXTENSION = ".nkey"
 private const val NOTE_EXTENSION = ".nnote"
 private const val FOLDER_EXTENSION = ".nfolder"
 private const val FILE_EXTENSION = ".nfile"
-private val PIECE_EXTENSIONS = listOf(KEY_EXTENSION, NOTE_EXTENSION, FOLDER_EXTENSION, FILE_EXTENSION)
+private const val POSTER_EXTENSION = ".nposter"
+private val PIECE_EXTENSIONS = listOf(KEY_EXTENSION, NOTE_EXTENSION, FOLDER_EXTENSION, FILE_EXTENSION, POSTER_EXTENSION)
 
 // A piece's text, UTF-8 or the refusal given
 private fun textOf(piece: SealedPieceSource, otherwise: SealedImportRefusal): String =
@@ -272,6 +279,16 @@ private suspend fun ContainerVault.write(folder: SealedFolderSource, checked: Ch
             made += path
             copyFile(files, folder.pieces.getValue("$fileUuid$FILE_EXTENSION"), path)
         }
+        for (posterUuid in checked.posters) {
+            val posterPiece = folder.pieces["$posterUuid$POSTER_EXTENSION"] ?: continue
+            val posterPath = files.sealedPosterOf(uuid, posterUuid)
+            if (files.exists(posterPath)) asides += posterPath to files.putAside(posterPath)
+            made += posterPath
+            files.writeWhole(posterPath) { sink ->
+                val bytes = posterPiece.bytes()
+                sink.write(bytes, 0, bytes.size)
+            }
+        }
         if (!insertRows(folder, checked, name, spaceId)) {
             takeBack()
             return SealedImportOutcome.AlreadyHere(name)
@@ -327,9 +344,10 @@ private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checke
         // plain files of before an encryption (isOldPlainFile, the files to delete for good of kinds note
         // and folder) STAYS: they are what a local encryption leaves, and they are the only way those
         // files, readable on Drive, are deleted for good. The plain sync rows hold text and are not touched
-        dao.deleteSealedSyncRowsButOldPlainFiles(uuid)
-        dao.deleteSealedConflictsOf(uuid)
-        dao.deleteStaleDeletionsOf(uuid)
+        val accountKey = dao.accountKeyOfContainer(containerId).orEmpty()
+        dao.deleteSealedSyncRowsButOldPlainFiles(uuid, accountKey)
+        dao.deleteSealedConflictsOf(uuid, accountKey)
+        dao.deleteStaleDeletionsOf(uuid, accountKey)
         // In the order of the index, which is the order of creation: that is the position they get
         val folderIds = mutableMapOf<String, Long>()
         checked.folders.uuids.forEachIndexed { position, folderUuid ->

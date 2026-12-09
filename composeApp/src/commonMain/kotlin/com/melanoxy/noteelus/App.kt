@@ -190,10 +190,10 @@ fun App(
         // Started undispatched: on the way out a dispatched launch may never get to run
         fun flushOpenNote() {
             appScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                launch(start = CoroutineStart.UNDISPATCHED) {
-                    noteRepository.noteEditorSession.flush()
-                }
-                driveSync.flush()
+                noteRepository.noteEditorSession.flush()
+                launch { runCatching { driveSync.flush() } }
+                launch { runCatching { sharedDriveService?.flushForExit() } }
+                launch { runCatching { lanSpaceService?.flushForExit() } }
             }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { flushOpenNote() }

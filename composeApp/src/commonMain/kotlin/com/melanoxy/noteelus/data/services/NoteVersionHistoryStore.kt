@@ -141,6 +141,19 @@ class NoteVersionHistoryStore(
         }
     }
 
+    suspend fun clearExternalConflictsForNote(noteUuid: String) {
+        val suffix = ":${noteUuid.trim().lowercase()}"
+        mutex.withLock {
+            val map = loadExternalConflictsLocked()
+            val keys = map.keys.filter { it.endsWith(suffix) }
+            if (keys.isNotEmpty()) {
+                keys.forEach { map.remove(it) }
+                persistExternalConflictsLocked(map)
+                versionMutable.update { it + 1 }
+            }
+        }
+    }
+
     private suspend fun loadSnapshotsLocked(key: String): List<NoteVersionSnapshot> {
         snapshotCache[key]?.let { return it }
         val raw = storage?.readNoteSnapshotsJson(key)

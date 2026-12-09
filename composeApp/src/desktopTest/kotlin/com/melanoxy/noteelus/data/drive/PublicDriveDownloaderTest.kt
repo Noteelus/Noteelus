@@ -55,7 +55,7 @@ class PublicDriveDownloaderTest {
             respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example.com/steal"))
         }
         val evilDownloader = PublicDriveDownloader(HttpClient(evilEngine) { followRedirects = false })
-        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, evilDownloader.downloadText("abc123456789"))
+        assertTrue(evilDownloader.downloadText("abc123456789") is PublicDownloadOutcome.Failed)
     }
 
     @Test
@@ -81,5 +81,36 @@ class PublicDriveDownloaderTest {
 
         assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, downloader.downloadText(privateFile.id))
         assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, downloader.downloadText("missingFile123456"))
+    }
+
+    @Test
+    fun returnsFailedForRateLimitUnexpectedHtmlAndTooManyRedirectsWhile404AndLoginReturnNotFoundOrPrivate() = runTest {
+        val e401 = MockEngine { respond("unauth", HttpStatusCode.Unauthorized) }
+        assertTrue(PublicDriveDownloader(HttpClient(e401)).downloadText("f1") is PublicDownloadOutcome.Failed)
+
+        val e403 = MockEngine { respond("rate limit", HttpStatusCode.Forbidden) }
+        assertTrue(PublicDriveDownloader(HttpClient(e403)).downloadText("f1") is PublicDownloadOutcome.Failed)
+
+        val e404 = MockEngine { respond("missing", HttpStatusCode.NotFound) }
+        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, PublicDriveDownloader(HttpClient(e404)).downloadText("f1"))
+
+        val captiveHtml = MockEngine {
+            respond("<html><body>Captive portal</body></html>", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html"))
+        }
+        assertTrue(PublicDriveDownloader(HttpClient(captiveHtml)).downloadText("f1") is PublicDownloadOutcome.Failed)
+
+        val loginHtml = MockEngine {
+            respond(
+                "<html><body><form action=\"https://accounts.google.com/ServiceLogin\"></form></body></html>",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "text/html"),
+            )
+        }
+        assertEquals(PublicDownloadOutcome.NotFoundOrPrivate, PublicDriveDownloader(HttpClient(loginHtml)).downloadText("f1"))
+
+        val loopEngine = MockEngine {
+            respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://drive.google.com/uc?id=f1&loop=1"))
+        }
+        assertTrue(PublicDriveDownloader(HttpClient(loopEngine) { followRedirects = false }).downloadText("f1") is PublicDownloadOutcome.Failed)
     }
 }

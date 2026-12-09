@@ -32,6 +32,9 @@ val SpaceEntity.displayDriveAccountEmail: String?
         it == LAN_SPACE_ACCOUNT_SENTINEL || it == SHARED_WITH_ME_ACCOUNT_SENTINEL
     }
 
+val SpaceEntity.syncUuid: String
+    get() = remoteUuid ?: uuid
+
 // Top level of the hierarchy above containers and root folders (docs/design/spaces.md).
 // accentColor == null inherits Réglages > Apparence > Couleur d'accent.
 // driveAccountEmail == null inherits the main Google Drive account from Réglages > Google Drive.
@@ -50,6 +53,8 @@ data class SpaceEntity(
     @ColumnInfo(defaultValue = "0")
     val position: Int = 0,
     val uuid: String = Uuid.random().toString(),
+    @ColumnInfo(defaultValue = "NULL")
+    val remoteUuid: String? = null,
     val creationInstant: Instant = Clock.System.now(),
     val updatedInstant: Instant = Clock.System.now(),
     val deletedAt: Instant? = null,

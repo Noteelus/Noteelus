@@ -86,9 +86,10 @@ class DriveSyncService(
 
     private data class ChangeStamp(val plain: Long, val sealed: Long)
 
+    private val cacheMutex = Mutex()
     private val accountDao: AccountDriveDao = dao as? AccountDriveDao ?: AccountDriveDao(dao, accountKey)
     private val sealed = if (vault != null && database != null) {
-        SealedDrivePass(drive, database, session, vault, clock, accountDao, accountKey)
+        SealedDrivePass(drive, database, session, vault, clock, accountDao, accountKey, cacheMutex)
     } else null
     private val rawSealedDao = database?.sealedDao()
     private val accountSealedDao = rawSealedDao?.let { AccountSealedDao(it, accountDao, accountKey) }
@@ -121,6 +122,7 @@ class DriveSyncService(
             }
         },
         versionHistory = versionHistory,
+        cacheMutex = cacheMutex,
     )
     private val oneAtATime = Mutex()
     private var started = false
@@ -240,6 +242,7 @@ class DriveSyncService(
             captureVideoPoster = captureVideoPoster,
             syncProgressFlow = syncProgressFlow,
             isFileActivelyPlaying = isFileActivelyPlaying,
+            cacheMutex = cacheMutex,
         )
     }
     private val tempMutex = Mutex()
@@ -259,7 +262,8 @@ class DriveSyncService(
                 val crossingsPending = sealed?.crossings?.let {
                     it.waitingNotes.isNotEmpty() || it.waitingFolders.isNotEmpty()
                 } == true
-                val needsNotesSync = settled || hasUnsyncedChanges() || crossingsPending
+                val hasPendingSealedDeletions = vault.sealedFiles?.goneNotToldOf(container.uuid)?.isNotEmpty() == true
+                val needsNotesSync = settled || hasUnsyncedChanges() || crossingsPending || hasPendingSealedDeletions
                 if (needsNotesSync) {
                     syncNow()
                 } else if (filesAfterNotes) {
@@ -510,6 +514,7 @@ class DriveSyncService(
         if (st is DriveSyncState.Syncing || st is DriveSyncState.Offline) return true
         if (st is DriveSyncState.Error && st.error != DriveSyncError.MustReconnect) return true
         if (filesAfterNotes && files != null && filesUrgentForExit && (filesAgain || filesOneAtATime.isLocked || filesPassFailed)) return true
+        if (filesAfterNotes && files != null && files.hasPendingLocalUploads()) return true
         return hasUnsyncedChanges()
     }
 
@@ -668,7 +673,7 @@ class DriveSyncService(
             inFlightSyncStamp = before
             val syncResult = engine.syncOnce(signedInEmail = account.email)
             val after = currentStamp()
-            syncedStamp = if (after == before || (after.sealed == before.sealed && !engine.hasChangesToPush())) after else null
+            syncedStamp = if (after == before && !engine.hasChangesToPush() && !syncResult.hasDeferredCrossAccountCollision) after else null
             readKeptOut()
             readTakenOut()
             // The pass after this sync looks for every file: the pane may ask again
@@ -864,14 +869,19 @@ class DriveSyncService(
         val freshDelta = freshDeltaAvailableForFiles
         freshDeltaAvailableForFiles = false
         try {
-            val mutatedDrive = files.syncOnce(uploadsOnly = uploadsOnly, freshDeltaFromNotes = freshDelta)
+            val outcome = files.syncOnce(uploadsOnly = uploadsOnly, freshDeltaFromNotes = freshDelta)
             if (uploadsOnly) {
-                filesUrgentForExit = false
-                filesPassFailed = false
+                if (!outcome.anyUploadFailed) {
+                    filesUrgentForExit = false
+                    filesPassFailed = false
+                } else {
+                    filesPassFailed = true
+                }
                 return
             }
-            readQuotaIfDue(force = mutatedDrive)
-            val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming }
+            readQuotaIfDue(force = outcome.mutatedDrive)
+            val unfinished = transfers.value.values.any { it == AttachmentTransfer.Failed || it == AttachmentTransfer.Coming } ||
+                outcome.anyUploadFailed
             filesPassFailed = unfinished
             if (!unfinished && !filesAgain) {
                 filesPassClean = true
@@ -975,9 +985,14 @@ class DriveSyncService(
     }
 
     override suspend fun evictAttachmentLocally(name: String, noteId: Long?): Boolean {
+        val sealedUuid = noteId?.let { vault?.containerOfNote(it)?.uuid }
+        return evictAttachmentLocallyInContainer(name, sealedUuid)
+    }
+
+    internal suspend fun evictAttachmentLocallyInContainer(name: String, sealedContainerUuid: String?): Boolean {
         val target = files ?: return false
         return withContext(context) {
-            tempMutex.withLock { target.evictLocally(name) }
+            tempMutex.withLock { target.evictLocally(name, sealedContainerUuid) }
         }
     }
 
@@ -1056,6 +1071,15 @@ class DriveSyncService(
     override suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> {
         if (auth.account.value !is DriveAccount.SignedIn) return emptyList()
         return withContext(context) { drive.listCandidateKeyFiles(containerUuid) }
+    }
+
+    override suspend fun downloadSealedContainerFiles(
+        containerUuid: String,
+        storedNames: Set<String>,
+    ): Boolean {
+        val target = files ?: return false
+        if (auth.account.value !is DriveAccount.SignedIn) return false
+        return withContext(context) { target.downloadSealedContainerFiles(containerUuid, storedNames) }
     }
 
     override suspend fun downloadSealedFilesForRecovery(

@@ -213,6 +213,12 @@ interface DriveSync {
     // Fetches current and historical/trashed .nkey JSONs from Drive for recovering files sealed under an old key.
     suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> = emptyList()
 
+    // Downloads online-only or missing sealed files for a container so it can be unsealed or crossed safely.
+    suspend fun downloadSealedContainerFiles(
+        containerUuid: String,
+        storedNames: Set<String> = emptySet(),
+    ): Boolean = false
+
     // Downloads online-only damaged sealed files into local sealed/ storage so they can be inspected and re-sealed.
     suspend fun downloadSealedFilesForRecovery(
         containerUuid: String,

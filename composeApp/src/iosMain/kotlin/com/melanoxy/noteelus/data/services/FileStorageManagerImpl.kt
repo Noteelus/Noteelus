@@ -59,9 +59,8 @@ class FileStorageManagerImpl : FileStorageManager {
             val filePath = directory.URLByAppendingPathComponent(storageFileName(fileName))?.path
                 ?: throw Exception("Failed to create file path")
 
-            //val fileURL = NSURL.fileURLWithPath(filePath)
             val nsData = data.toNSData()
-            if (!fileManager.createFileAtPath(filePath, contents = nsData, attributes = null)) {
+            if (!nsData.writeToFile(filePath, atomically = true)) {
                 throw Exception("The file was not written")
             }
 
@@ -80,7 +79,7 @@ class FileStorageManagerImpl : FileStorageManager {
                     ?: throw Exception("Failed to create file path")
 
                 val nsData = data.toNSData()
-                if (!fileManager.createFileAtPath(filePath, contents = nsData, attributes = null)) {
+                if (!nsData.writeToFile(filePath, atomically = true)) {
                     throw Exception("The file was not written")
                 }
 
@@ -145,8 +144,9 @@ class FileStorageManagerImpl : FileStorageManager {
     }
 
     private fun isFileInAppDirectory(fileURL: NSURL): Boolean {
-        val appDir = getAppSupportDirectory()
-        return fileURL.path?.startsWith(appDir.path ?: "") ?: false
+        val base = getAppSupportDirectory().URLByStandardizingPath?.path?.trimEnd('/') ?: return false
+        val target = fileURL.URLByStandardizingPath?.path?.trimEnd('/') ?: return false
+        return target == base || target.startsWith("$base/")
     }
 }
 

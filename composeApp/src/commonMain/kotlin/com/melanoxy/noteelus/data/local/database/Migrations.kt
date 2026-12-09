@@ -224,3 +224,10 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         connection.execSQL("ALTER TABLE `noteSync` ADD COLUMN `iconColor` TEXT DEFAULT NULL")
     }
 }
+
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `space` ADD COLUMN `remoteUuid` TEXT DEFAULT NULL")
+        connection.execSQL("UPDATE `folder` SET `spaceId` = NULL WHERE `containerId` IS NOT NULL AND `spaceId` IS NOT NULL")
+    }
+}

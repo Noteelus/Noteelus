@@ -1141,4 +1141,27 @@ class DriveSyncTest {
         assertEquals("newer A 1", b.note("One").content)
         assertEquals("newer A 2", b.note("Two").content)
     }
+
+    @Test
+    fun metadataOnlyPushPreservesRevisionAndMergesConcurrentRemoteText() = runBlocking {
+        val folder = a.folder("Meta")
+        val aNote = a.note(folder, "Feuille", "texte initial")
+        a.synced()
+        b.synced()
+
+        val bNote = b.note("Feuille")
+        b.edit(bNote.id, "texte depuis B")
+        b.synced()
+
+        // A changes only metadata (icon) without editing text: must pull/keep B's content cleanly without conflict.
+        a.repository.setNoteIcon(aNote, com.melanoxy.noteelus.data.local.domain.model.NoteIcon.Rocket.wireValue, null)
+        a.synced()
+        b.synced()
+
+        assertEquals(emptyList(), a.conflicts())
+        assertEquals("texte depuis B", a.note("Feuille").content)
+        assertEquals(com.melanoxy.noteelus.data.local.domain.model.NoteIcon.Rocket.wireValue, a.note("Feuille").icon)
+        assertEquals("texte depuis B", b.note("Feuille").content)
+        assertEquals(com.melanoxy.noteelus.data.local.domain.model.NoteIcon.Rocket.wireValue, b.note("Feuille").icon)
+    }
 }

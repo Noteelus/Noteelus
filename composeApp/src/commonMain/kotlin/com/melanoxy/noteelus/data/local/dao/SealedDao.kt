@@ -141,8 +141,9 @@ interface SealedDao {
 
     @Query(
         "SELECT EXISTS(SELECT 1 FROM note LEFT JOIN folder ON folder.id = note.folderId " +
-            "JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
-            "WHERE container.isEncrypted = 0 AND note.sealedHead IS NULL AND instr(lower(note.content), lower(:storedName)) > 0)"
+            "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+            "WHERE (container.id IS NULL OR container.isEncrypted = 0) AND note.sealedHead IS NULL " +
+            "AND note.waitsForSeal = 0 AND instr(lower(note.content), lower(:storedName)) > 0)"
     )
     suspend fun aNoteOfAPlainContainerNames(storedName: String): Boolean
 

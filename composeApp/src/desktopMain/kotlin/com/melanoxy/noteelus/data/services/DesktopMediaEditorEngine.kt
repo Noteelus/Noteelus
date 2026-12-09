@@ -22,6 +22,7 @@ import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -724,7 +725,12 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
                 return@withContext res
             }
 
-            workDir = Files.createTempDirectory("noteelus-ffmpeg-").toFile()
+            workDir = try {
+                val attrs = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
+                Files.createTempDirectory("noteelus-ffmpeg-", attrs).toFile()
+            } catch (_: UnsupportedOperationException) {
+                Files.createTempDirectory("noteelus-ffmpeg-").toFile()
+            }
             val segmentFiles = mutableListOf<File>()
             keptRanges.forEachIndexed { idx, range ->
                 val segFile = File(workDir, "seg_$idx.mp4")

@@ -147,6 +147,8 @@ class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
         emit(folders.singleOrNull { it.id == id && it.deletedAt == null })
     }
 
+    override suspend fun isFolderLive(folderId: Long): Boolean = folders.any { it.id == folderId && it.deletedAt == null }
+
     override suspend fun rename(folderId: Long, name: String, updatedInstant: Long) {
         val index = folders.indexOfFirst { it.id == folderId && it.deletedAt == null }
         if (index >= 0) {

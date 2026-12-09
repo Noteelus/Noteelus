@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACCOUNT_SENTINEL
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
+import com.melanoxy.noteelus.data.local.domain.entities.space.isLanSpace
 import com.melanoxy.noteelus.data.local.domain.model.NoteMediaStorage
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -91,37 +93,64 @@ class MultiAccountDriveSync(
     )
 
     private val workerMutex = Mutex()
+    private val disconnectingKeys = mutableSetOf<String>()
     private val workersMap = linkedMapOf<String, Worker>()
     private val workersFlow = MutableStateFlow<List<Worker>>(emptyList())
     private var started = false
 
-    // Coordinates forgetting locally-removed attachment names until every signed-in account has
-    // inspected them during its own clean-up pass.
+    // Coordinates forgetting locally-removed attachment names individually until every signed-in account has
+    // inspected each name during its own clean-up pass.
     private val forgetMutex = Mutex()
-    private val pendingForgetByBatch = linkedMapOf<Set<String>, MutableSet<String>>()
+    private val pendingForgetByName = linkedMapOf<String, MutableSet<String>>()
 
     private suspend fun forgetGoneForAccount(accountKey: String, names: Set<String>) {
+        if (names.isEmpty()) return
         val manager = storage ?: return
         val signedInKeys = buildSet {
             if (auth.account.value is DriveAccount.SignedIn) add("")
             workersFlow.value.forEach { if (it.childAuth.account.value is DriveAccount.SignedIn) add(it.emailKey) }
         }
-        val shouldForget = forgetMutex.withLock {
+        val ready = forgetMutex.withLock {
             if (signedInKeys.size <= 1) {
-                pendingForgetByBatch.clear()
-                true
+                pendingForgetByName.keys.removeAll(names)
+                names
             } else {
-                val seenBy = pendingForgetByBatch.getOrPut(names) { mutableSetOf() }
-                seenBy += accountKey
-                if (signedInKeys.all { it in seenBy }) {
-                    pendingForgetByBatch.remove(names)
-                    true
-                } else {
-                    false
+                val done = mutableSetOf<String>()
+                for (name in names) {
+                    val seenBy = pendingForgetByName.getOrPut(name) { mutableSetOf() }
+                    seenBy += accountKey
+                    if (signedInKeys.all { it in seenBy }) {
+                        pendingForgetByName.remove(name)
+                        done += name
+                    }
                 }
+                done
             }
         }
-        if (shouldForget) manager.forgetFilesGone(names)
+        if (ready.isNotEmpty()) manager.forgetFilesGone(ready)
+    }
+
+    private suspend fun flushPendingForgetAfterDisconnect(disconnectedAccountKey: String) {
+        val manager = storage ?: return
+        val signedInKeys = buildSet {
+            if (auth.account.value is DriveAccount.SignedIn) add("")
+            workersFlow.value.forEach { if (it.childAuth.account.value is DriveAccount.SignedIn) add(it.emailKey) }
+        }
+        val ready = forgetMutex.withLock {
+            if (pendingForgetByName.isEmpty()) return@withLock emptySet()
+            val done = mutableSetOf<String>()
+            val it = pendingForgetByName.entries.iterator()
+            while (it.hasNext()) {
+                val (name, seenBy) = it.next()
+                seenBy.remove(disconnectedAccountKey)
+                if (signedInKeys.isEmpty() || signedInKeys.all { k -> k in seenBy }) {
+                    it.remove()
+                    done += name
+                }
+            }
+            done
+        }
+        if (ready.isNotEmpty()) manager.forgetFilesGone(ready)
     }
 
     val primary: DriveSyncService = DriveSyncService(
@@ -317,7 +346,7 @@ class MultiAccountDriveSync(
                 workersMap.remove(goneKey)?.let { removed += it }
             }
             currentMap.forEach { (key, sec) ->
-                if (key !in workersMap) {
+                if (key !in workersMap && key !in disconnectingKeys) {
                     val childAuth = auth.authForSecondary(sec.email) ?: return@forEach
                     val parentJob = scope.coroutineContext[Job]
                     val workerScope = CoroutineScope(scope.coroutineContext + SupervisorJob(parentJob))
@@ -492,7 +521,7 @@ class MultiAccountDriveSync(
     }
 
     override suspend fun followOut(taken: TakenOutElsewhere, pass: ExitPass): Boolean =
-        serviceForSpace(taken.container.spaceId).followOut(taken, pass)
+        serviceForSpace(taken.container.spaceId)?.followOut(taken, pass) ?: false
 
     override suspend fun merge(
         containerUuid: String,
@@ -500,16 +529,25 @@ class MultiAccountDriveSync(
         otherPassword: CharArray?,
         otherRecovery: RecoveryKey?,
     ): MergeAnswer {
-        val spaceId = driveDao.allContainers().firstOrNull { it.uuid == containerUuid }?.spaceId
-        return serviceForSpace(spaceId).merge(containerUuid, thisPassword, otherPassword, otherRecovery)
+        val spaceId = driveDao.container(containerUuid)?.spaceId
+        return serviceForSpace(spaceId)?.merge(containerUuid, thisPassword, otherPassword, otherRecovery)
+            ?: MergeAnswer.Refused(com.melanoxy.noteelus.data.vault.VaultAnswer.NotThere)
     }
 
-    private suspend fun serviceForSpace(spaceId: Long?): DriveSyncService {
-        if (spaceId == null) return primary
-        val space = driveDao.allSpaces().firstOrNull { it.id == spaceId } ?: return primary
+    private suspend fun strictServiceForContainerUuid(containerUuid: String): DriveSyncService? =
+        serviceForContainerUuid(containerUuid)
+
+    private suspend fun serviceForSpace(spaceId: Long?): DriveSyncService? {
+        if (spaceId == null) return if (driveDao.allSpaces().isEmpty()) primary else null
+        val space = driveDao.spaceById(spaceId) ?: return null
+        if (space.isLanSpace || space.uuid == SHARED_WITH_ME_SPACE_UUID ||
+            space.driveAccountEmail == SHARED_WITH_ME_ACCOUNT_SENTINEL
+        ) {
+            return null
+        }
         val key = normalizeAccountKey(space.driveAccountEmail)
         if (key.isEmpty()) return primary
-        return workersFlow.value.firstOrNull { it.emailKey == key }?.service ?: primary
+        return workersFlow.value.firstOrNull { it.emailKey == key }?.service
     }
 
     override fun fetchAttachments(names: Set<String>) {
@@ -536,7 +574,7 @@ class MultiAccountDriveSync(
             for (name in names) {
                 val ownerNote = notes.firstOrNull { name in attachmentNamesOf(it.content) }
                 if (ownerNote != null) {
-                    val target = serviceForNote(ownerNote.id)
+                    val target = serviceForNote(ownerNote.id) ?: continue
                     byService.getOrPut(target) { mutableSetOf() } += name
                 } else {
                     allServices.forEach { target ->
@@ -554,33 +592,37 @@ class MultiAccountDriveSync(
     }
 
     override suspend fun downloadAttachmentLocally(name: String, noteId: Long?): Boolean {
-        val service = serviceForAttachment(name, noteId)
-        if (service.downloadAttachmentLocally(name, noteId)) return true
+        if (noteId != null) {
+            return serviceForNote(noteId)?.downloadAttachmentLocally(name, noteId) ?: false
+        }
+        val service = serviceForAttachment(name, null)
+        if (service != null && service.downloadAttachmentLocally(name, null)) return true
         for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== service && other.downloadAttachmentLocally(name, noteId)) return true
+            if (other !== service && other.downloadAttachmentLocally(name, null)) return true
         }
         return false
     }
 
     override suspend fun evictAttachmentLocally(name: String, noteId: Long?): Boolean {
-        val service = serviceForAttachment(name, noteId)
-        if (service.evictAttachmentLocally(name, noteId)) return true
-        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== service && other.evictAttachmentLocally(name, noteId)) return true
-        }
-        return false
+        val targetNoteId = noteId ?: return false
+        val service = serviceForNote(targetNoteId) ?: return false
+        val sealedContainerUuid = vault?.containerOfNote(targetNoteId)?.uuid
+        return service.evictAttachmentLocallyInContainer(name, sealedContainerUuid)
     }
 
     override suspend fun applyNoteMediaStorage(noteId: Long, mode: NoteMediaStorage) {
-        serviceForNote(noteId).applyNoteMediaStorage(noteId, mode)
+        serviceForNote(noteId)?.applyNoteMediaStorage(noteId, mode)
     }
 
     override suspend fun readAttachmentBytesForExport(name: String, noteId: Long?): ByteArray? {
-        val service = serviceForAttachment(name, noteId)
-        service.readAttachmentBytesForExport(name, noteId)?.let { return it }
+        if (noteId != null) {
+            return serviceForNote(noteId)?.readAttachmentBytesForExport(name, noteId)
+        }
+        val service = serviceForAttachment(name, null)
+        service?.readAttachmentBytesForExport(name, null)?.let { return it }
         for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
             if (other !== service) {
-                other.readAttachmentBytesForExport(name, noteId)?.let { return it }
+                other.readAttachmentBytesForExport(name, null)?.let { return it }
             }
         }
         return null
@@ -588,7 +630,7 @@ class MultiAccountDriveSync(
 
     override suspend fun fetchVideoPoster(storedName: String): String? {
         val service = serviceForAttachment(storedName, null)
-        service.fetchVideoPoster(storedName)?.let { return it }
+        service?.fetchVideoPoster(storedName)?.let { return it }
         for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
             if (other !== service) {
                 other.fetchVideoPoster(storedName)?.let { return it }
@@ -598,50 +640,43 @@ class MultiAccountDriveSync(
     }
 
     override suspend fun fetchSealedVideoPoster(containerUuid: String, storedName: String): String? {
-        val service = serviceForContainerUuid(containerUuid)
-        service.fetchSealedVideoPoster(containerUuid, storedName)?.let { return it }
-        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== service) {
-                other.fetchSealedVideoPoster(containerUuid, storedName)?.let { return it }
-            }
-        }
-        return null
+        val service = serviceForContainerUuid(containerUuid) ?: return null
+        return service.fetchSealedVideoPoster(containerUuid, storedName)
     }
 
     override suspend fun uploadSealedVideoPoster(containerUuid: String, storedName: String, replace: Boolean) {
-        serviceForContainerUuid(containerUuid).uploadSealedVideoPoster(containerUuid, storedName, replace = replace)
+        serviceForContainerUuid(containerUuid)?.uploadSealedVideoPoster(containerUuid, storedName, replace = replace)
     }
 
     override suspend fun openVideoStream(
         storedName: String,
         sealedContainerUuid: String?,
     ): com.melanoxy.noteelus.data.cipher.RandomAccessByteSource? {
-        val primaryService = if (sealedContainerUuid != null) {
+        val targetService = if (sealedContainerUuid != null) {
             serviceForContainerUuid(sealedContainerUuid)
         } else {
             serviceForAttachment(storedName, null)
         }
-        primaryService.openVideoStream(storedName, sealedContainerUuid)?.let { return it }
-        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== primaryService) {
-                other.openVideoStream(storedName, sealedContainerUuid)?.let { return it }
+        targetService?.openVideoStream(storedName, sealedContainerUuid)?.let { return it }
+        if (sealedContainerUuid == null && targetService == null) {
+            for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
+                other.openVideoStream(storedName, null)?.let { return it }
             }
         }
         return null
     }
 
     override suspend fun fetchCandidateKeyFiles(containerUuid: String): List<String> {
-        val service = serviceForContainerUuid(containerUuid)
-        val out = linkedSetOf<String>()
-        out += service.fetchCandidateKeyFiles(containerUuid)
-        if (out.isEmpty()) {
-            for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-                if (other !== service) {
-                    out += other.fetchCandidateKeyFiles(containerUuid)
-                }
-            }
-        }
-        return out.toList()
+        val service = serviceForContainerUuid(containerUuid) ?: return emptyList()
+        return service.fetchCandidateKeyFiles(containerUuid)
+    }
+
+    override suspend fun downloadSealedContainerFiles(
+        containerUuid: String,
+        storedNames: Set<String>,
+    ): Boolean {
+        val service = strictServiceForContainerUuid(containerUuid) ?: return false
+        return service.downloadSealedContainerFiles(containerUuid, storedNames)
     }
 
     override suspend fun downloadSealedFilesForRecovery(
@@ -649,45 +684,49 @@ class MultiAccountDriveSync(
         storedNames: Set<String>,
         onProgress: (done: Int, total: Int) -> Unit,
     ): Int {
-        val service = serviceForContainerUuid(containerUuid)
-        val count = service.downloadSealedFilesForRecovery(containerUuid, storedNames, onProgress)
-        if (count > 0) return count
-        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== service) {
-                val n = other.downloadSealedFilesForRecovery(containerUuid, storedNames, onProgress)
-                if (n > 0) return n
-            }
-        }
-        return 0
+        val service = serviceForContainerUuid(containerUuid) ?: return 0
+        return service.downloadSealedFilesForRecovery(containerUuid, storedNames, onProgress)
     }
 
     override suspend fun probeRemoteDamagedSealedFiles(
         containerUuid: String,
         onProgress: (done: Int, total: Int) -> Unit,
     ): Set<String> {
-        val service = serviceForContainerUuid(containerUuid)
-        val found = linkedSetOf<String>()
-        found += service.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
-        for (other in (listOf(primary) + workersFlow.value.map { it.service })) {
-            if (other !== service) found += other.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
-        }
-        return found
+        val service = serviceForContainerUuid(containerUuid) ?: return emptySet()
+        return service.probeRemoteDamagedSealedFiles(containerUuid, onProgress)
     }
 
-    private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService {
-        val container = database.sealedDao().containerByUuid(containerUuid) ?: return primary
+    private suspend fun serviceForContainerUuid(containerUuid: String): DriveSyncService? {
+        val container = database.sealedDao().containerByUuid(containerUuid) ?: return null
         return serviceForSpace(container.spaceId)
     }
 
-    private suspend fun serviceForNote(noteId: Long): DriveSyncService {
+    private suspend fun serviceForNote(noteId: Long): DriveSyncService? {
         val spaceId = noteRepository.spaceOfNote(noteId)
         return serviceForSpace(spaceId)
     }
 
-    private suspend fun serviceForAttachment(name: String, noteId: Long?): DriveSyncService {
+    private suspend fun serviceForAttachment(name: String, noteId: Long?): DriveSyncService? {
         if (noteId != null) return serviceForNote(noteId)
         val owner = driveDao.allNotes().firstOrNull { name in attachmentNamesOf(it.content) }
-        return if (owner != null) serviceForNote(owner.id) else primary
+        return if (owner != null) serviceForNote(owner.id) else null
+    }
+
+    private suspend fun deleteSafeUnreferencedPlainAttachments(usedAttachments: Set<String>) {
+        val mgr = storage ?: return
+        if (usedAttachments.isEmpty()) return
+        val sealedDao = database.sealedDao()
+        val conflictRefs = driveDao.allConflicts().flatMapTo(HashSet()) {
+            attachmentNamesOf(it.localText) + attachmentNamesOf(it.driveText)
+        }
+        val openEditorRefs = attachmentNamesOf(session.editorStateFlow.value.textFieldValue.text)
+        val dir = mgr.getStoragePath()
+        for (name in usedAttachments) {
+            if (name in conflictRefs || name in openEditorRefs) continue
+            if (sealedDao.aPlainNoteNames(name)) continue
+            if (vault != null && !vault.plainCopyMayGo(name)) continue
+            runCatching { mgr.deleteFile("$dir/$name") }
+        }
     }
 
     // Disconnects one secondary Google account.
@@ -700,50 +739,84 @@ class MultiAccountDriveSync(
         if (emailKey.isEmpty()) return
         withContext(context) {
             val worker = workerMutex.withLock {
+                disconnectingKeys += emailKey
                 workersMap.remove(emailKey).also { workersFlow.value = workersMap.values.toList() }
             }
-            worker?.workerScope?.cancel()
-
-            val secondaryAuth = worker?.childAuth ?: auth.authForSecondary(email)
-            val containersToLock = driveDao.allContainersForAccount(emailKey).filter { it.isEncrypted }
-            val usedAttachments = driveDao.allNotesForAccount(emailKey).flatMapTo(HashSet()) { attachmentNamesOf(it.content) }
-
-            session.flush()
-            if (deleteOnDrive && secondaryAuth != null && secondaryAuth.account.value is DriveAccount.SignedIn) {
-                try {
-                    val secClient = drive.withAuth(secondaryAuth)
-                    secClient.findRoot()?.let { root -> secClient.trash(root.id) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Best-effort Drive trash when explicitly requested; still remove cleanly locally if offline.
-                }
-            }
-
-            containersToLock.forEach { container ->
-                vault?.lock(container.id)
-                vault?.forgetSealedFiles(container.uuid)
-            }
-
-            auth.signOutSecondary(email)
-
-            val allSpaces = driveDao.allSpaces().filter { it.deletedAt == null }
-            val removingIds = allSpaces.filter { normalizeAccountKey(it.driveAccountEmail) == emailKey }.mapTo(HashSet()) { it.id }
-            val fallbackSpace = allSpaces.firstOrNull { it.id !in removingIds }
-            val targetSpaceId = fallbackSpace?.id ?: noteRepository.ensureDefaultSpace("Personal").id
-            if (noteRepository.activeSpaceIdFlow.value in removingIds || noteRepository.activeSpaceIdFlow.value == null) {
-                noteRepository.selectSpace(targetSpaceId, reopenLastNote = false)
-            }
-
-            spaceDao.hardDeleteAccountData(emailKey)
-
-            storage?.let { mgr ->
-                val sealedDao = database.sealedDao()
-                val dir = mgr.getStoragePath()
-                usedAttachments.forEach { name ->
-                    if (!sealedDao.aPlainNoteNames(name)) {
-                        runCatching { mgr.deleteFile("$dir/$name") }
+            try {
+                suspend fun performDisconnect() {
+                    val secondaryAuth = worker?.childAuth ?: auth.authForSecondary(email)
+                    if (deleteOnDrive && secondaryAuth != null && secondaryAuth.account.value is DriveAccount.SignedIn) {
+                        try {
+                            val secClient = drive.withAuth(secondaryAuth)
+                            secClient.findRoot()?.let { root -> secClient.trash(root.id) }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Best-effort Drive trash when explicitly requested; still remove cleanly locally if offline.
+                        }
                     }
+
+                    session.flush()
+                    val accountSpaces = driveDao.allSpacesForAccount(emailKey)
+                    val removingSpaceIds = accountSpaces.mapTo(HashSet()) { it.id }
+                    val containersToLock = driveDao.allContainersForAccount(emailKey).filter { it.isEncrypted }
+                    val accountNotes = driveDao.allNotesForAccount(emailKey)
+                    val removingNoteIds = accountNotes.mapTo(HashSet()) { it.id }
+                    val removingNoteUuids = accountNotes.map { it.uuid }
+                    val usedAttachments = accountNotes.flatMapTo(HashSet()) { attachmentNamesOf(it.content) }
+
+                    containersToLock.forEach { container ->
+                        vault?.lock(container.id)
+                    }
+
+                    spaceDao.hardDeleteAccountData(email)
+
+                    containersToLock.forEach { container ->
+                        vault?.disableSystemUnlock(container.uuid)
+                        vault?.forgetSealedFiles(container.uuid)
+                    }
+
+                    val remainingSpace = spaceDao.liveSpaces().firstOrNull()
+                        ?: noteRepository.ensureDefaultSpace("Personal", reopenLastNote = false)
+                    val activeId = noteRepository.activeSpaceIdFlow.value
+                    val switchTo = remainingSpace.id
+                    removingSpaceIds.forEach { removedId ->
+                        session.spaceDeleted(
+                            deletedSpaceId = removedId,
+                            fallbackSpaceId = switchTo,
+                            fallbackNoteId = remainingSpace.lastOpenNoteId,
+                            reopenFallback = true,
+                        ) { noteId -> noteId in removingNoteIds }
+                    }
+                    if (activeId in removingSpaceIds || activeId == null) {
+                        noteRepository.selectSpace(switchTo, reopenLastNote = true)
+                    }
+
+                    auth.signOutSecondary(email)
+                    flushPendingForgetAfterDisconnect(emailKey)
+
+                    versionHistory?.let { history ->
+                        removingNoteUuids.forEach { uuid ->
+                            history.deleteForNote(uuid)
+                            history.clearExternalConflict(emailKey, uuid)
+                        }
+                    }
+
+                    deleteSafeUnreferencedPlainAttachments(usedAttachments)
+                }
+
+                if (worker != null) {
+                    try {
+                        worker.service.runAfterDraining { performDisconnect() }
+                    } finally {
+                        worker.workerScope.cancel()
+                    }
+                } else {
+                    performDisconnect()
+                }
+            } finally {
+                workerMutex.withLock {
+                    disconnectingKeys -= emailKey
                 }
             }
         }
@@ -759,9 +832,11 @@ class MultiAccountDriveSync(
         withContext(context) {
             session.flush()
             auth.signOut()
+            flushPendingForgetAfterDisconnect("")
             if (!deleteLocalWorkspace) return@withContext
 
             primary.runAfterDraining {
+                session.flush()
                 val primarySpaces = driveDao.allSpaces().filter {
                     it.driveAccountEmail.isNullOrBlank() && it.uuid != SHARED_WITH_ME_SPACE_UUID
                 }
@@ -774,10 +849,14 @@ class MultiAccountDriveSync(
 
                 containersToLock.forEach { container ->
                     vault?.lock(container.id)
-                    vault?.forgetSealedFiles(container.uuid)
                 }
 
                 spaceDao.hardDeletePrimaryAccountData()
+
+                containersToLock.forEach { container ->
+                    vault?.disableSystemUnlock(container.uuid)
+                    vault?.forgetSealedFiles(container.uuid)
+                }
 
                 val remainingSpace = spaceDao.liveSpaces().firstOrNull()
                 val targetSpace = remainingSpace
@@ -796,22 +875,14 @@ class MultiAccountDriveSync(
                     noteRepository.selectSpace(targetSpace.id, reopenLastNote = remainingSpace != null)
                 }
 
-                storage?.let { mgr ->
-                    val sealedDao = database.sealedDao()
-                    val dir = mgr.getStoragePath()
-                    usedAttachments.forEach { name ->
-                        if (!sealedDao.aPlainNoteNames(name)) {
-                            runCatching { mgr.deleteFile("$dir/$name") }
-                        }
-                    }
-                }
-
                 versionHistory?.let { history ->
                     removingNoteUuids.forEach { uuid ->
                         history.deleteForNote(uuid)
                         history.clearExternalConflict("", uuid)
                     }
                 }
+
+                deleteSafeUnreferencedPlainAttachments(usedAttachments)
             }
         }
     }
