@@ -204,9 +204,14 @@ import noteelus.composeapp.generated.resources.settings_editor_sample
 import noteelus.composeapp.generated.resources.settings_pretty_line_spacing
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_language
+import noteelus.composeapp.generated.resources.settings_language_chinese
 import noteelus.composeapp.generated.resources.settings_language_english
 import noteelus.composeapp.generated.resources.settings_language_french
+import noteelus.composeapp.generated.resources.settings_language_portuguese
+import noteelus.composeapp.generated.resources.settings_language_russian
+import noteelus.composeapp.generated.resources.settings_language_spanish
 import noteelus.composeapp.generated.resources.settings_language_system
+import noteelus.composeapp.generated.resources.settings_language_turkish
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.settings_section_about
@@ -413,11 +418,16 @@ fun SettingsScreen(
                     {
                         // The app's language, at once
                         SettingsRow(label = stringResource(Res.string.settings_language), below = {
-                            SettingsSegmented(
+                            SettingsFlowChips(
                                 options = listOf(
                                     stringResource(Res.string.settings_language_system),
                                     stringResource(Res.string.settings_language_french),
                                     stringResource(Res.string.settings_language_english),
+                                    stringResource(Res.string.settings_language_spanish),
+                                    stringResource(Res.string.settings_language_portuguese),
+                                    stringResource(Res.string.settings_language_russian),
+                                    stringResource(Res.string.settings_language_turkish),
+                                    stringResource(Res.string.settings_language_chinese),
                                 ),
                                 selectedIndex = AppLanguage.entries.indexOf(preferences.language),
                                 onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setLanguage(AppLanguage.entries[index]) } },

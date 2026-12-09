@@ -49,6 +49,22 @@ class AppLanguageTest {
 
             app.userPreferencesRepository.setLanguage(AppLanguage.English)
             app.waitUntil("English again") { footerSays("words") }
+
+            app.userPreferencesRepository.setLanguage(AppLanguage.Spanish)
+            app.waitUntil("Spanish once chosen") { footerSays("palabras") }
+
+            app.userPreferencesRepository.setLanguage(AppLanguage.Portuguese)
+            app.waitUntil("Portuguese once chosen") { footerSays("palavras") }
+
+            app.userPreferencesRepository.setLanguage(AppLanguage.Russian)
+            app.waitUntil("Russian once chosen") { footerSays("слова") }
+
+            app.userPreferencesRepository.setLanguage(AppLanguage.Turkish)
+            app.waitUntil("Turkish once chosen") { footerSays("kelime") }
+
+            app.userPreferencesRepository.setLanguage(AppLanguage.Chinese)
+            app.waitUntil("Chinese once chosen") { footerSays("个词") }
+
             app.userPreferencesRepository.setLanguage(AppLanguage.System)
             app.waitUntil("Système gives the device's French back") { footerSays("mots") }
         }
