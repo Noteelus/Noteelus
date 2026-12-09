@@ -82,7 +82,14 @@ interface TrashDao {
 
     // A note of the Corbeille only: a click on a list shown before a restore must not take a live note
     @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NOT NULL")
-    suspend fun deleteForever(noteId: Long)
+    suspend fun deleteTrashedNoteRow(noteId: Long): Int
+
+    @Transaction
+    suspend fun deleteForever(noteId: Long, keptContainerIds: List<Long> = emptyList()) {
+        if (deleteTrashedNoteRow(noteId) > 0) {
+            deleteEmptyDeletedParentsLeaving(keptContainerIds)
+        }
+    }
 
     @Query("DELETE FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL")
     suspend fun deleteTrashedNotes()
@@ -90,8 +97,66 @@ interface TrashDao {
     @Query("SELECT id FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun trashedNoteIdsBefore(cutoff: Long): List<Long>
 
+    @Query("SELECT uuid, content, (sealedHead IS NULL) AS isPlain FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NOT NULL")
+    suspend fun trashedNoteCleanup(noteId: Long): TrashedNoteCleanup?
+
+    @Query("SELECT uuid, content, (sealedHead IS NULL) AS isPlain FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND $CONTAINER_OF_A_NOTE NOT IN (:keptContainerIds)")
+    suspend fun trashedNotesCleanupLeaving(keptContainerIds: List<Long>): List<TrashedNoteCleanup>
+
+    @Query("SELECT uuid, content, (sealedHead IS NULL) AS isPlain FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL")
+    suspend fun allTrashedNotesCleanup(): List<TrashedNoteCleanup>
+
+    @Query(
+        "SELECT uuid, content, (sealedHead IS NULL) AS isPlain FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND $CONTAINER_OF_A_NOTE NOT IN (:keptContainerIds)"
+    )
+    suspend fun trashedNotesCleanupBeforeLeaving(cutoff: Long, keptContainerIds: List<Long>): List<TrashedNoteCleanup>
+
+    @Query("SELECT uuid, content, (sealedHead IS NULL) AS isPlain FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
+    suspend fun trashedNotesCleanupBefore(cutoff: Long): List<TrashedNoteCleanup>
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM $NOTE_TABLE_NAME WHERE sealedHead IS NULL AND instr(lower(content), lower(:storedName)) > 0) " +
+            "OR EXISTS(SELECT 1 FROM driveConflict WHERE instr(lower(localText || char(10) || driveText), lower(:storedName)) > 0)"
+    )
+    suspend fun isPlainAttachmentReferenced(storedName: String): Boolean
+
+    @Query(
+        "SELECT id FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND $CONTAINER_OF_A_NOTE NOT IN (:keptContainerIds)"
+    )
+    suspend fun trashedNoteIdsBeforeLeaving(cutoff: Long, keptContainerIds: List<Long>): List<Long>
+
     @Query("SELECT id FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NOT NULL")
     suspend fun trashedNoteId(noteId: Long): Long?
+
+    @Query("SELECT id FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL")
+    suspend fun allTrashedNoteIds(): List<Long>
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND COALESCE(containerId, -1) NOT IN (:keptContainerIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id AND $NOTE_TABLE_NAME.deletedAt IS NULL)) " +
+            "OR EXISTS(SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NOT NULL AND id NOT IN (:keptContainerIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id AND $FOLDER_TABLE_NAME.deletedAt IS NULL) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id AND $NOTE_TABLE_NAME.deletedAt IS NULL)) " +
+            "OR EXISTS(SELECT 1 FROM $SPACE_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE $CONTAINER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id))"
+    )
+    fun hasDeletedParentsLeavingFlow(keptContainerIds: List<Long>): Flow<Boolean>
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id AND $NOTE_TABLE_NAME.deletedAt IS NULL)) " +
+            "OR EXISTS(SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id AND $FOLDER_TABLE_NAME.deletedAt IS NULL) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id AND $NOTE_TABLE_NAME.deletedAt IS NULL)) " +
+            "OR EXISTS(SELECT 1 FROM $SPACE_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE $CONTAINER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id))"
+    )
+    fun hasDeletedParentsFlow(): Flow<Boolean>
 
     // A folder with a live note stays, deleted or not: the foreign key would delete the note with it
     @Query(
@@ -99,6 +164,13 @@ interface TrashDao {
             "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id)"
     )
     suspend fun deleteEmptyDeletedFolders()
+
+    @Query(
+        "DELETE FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND COALESCE(containerId, -1) NOT IN (:keptContainerIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedFoldersLeaving(keptContainerIds: List<Long>)
 
     // A container with a folder or a note left, deleted or not, stays, for the same reason
     @Query(
@@ -108,13 +180,38 @@ interface TrashDao {
     )
     suspend fun deleteEmptyDeletedContainers()
 
+    @Query(
+        "DELETE FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND id NOT IN (:keptContainerIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedContainersLeaving(keptContainerIds: List<Long>)
+
+    @Query(
+        "DELETE FROM $SPACE_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE $CONTAINER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedSpaces()
+
+    suspend fun deleteEmptyDeletedParentsLeaving(keptContainerIds: List<Long>) {
+        if (keptContainerIds.isEmpty()) {
+            deleteEmptyDeletedFolders()
+            deleteEmptyDeletedContainers()
+        } else {
+            deleteEmptyDeletedFoldersLeaving(keptContainerIds)
+            deleteEmptyDeletedContainersLeaving(keptContainerIds)
+        }
+        deleteEmptyDeletedSpaces()
+    }
+
     // Every note of the Corbeille, then every folder deleted that is left with no note, then every
     // container deleted left with nothing
     @Transaction
     suspend fun empty() {
         deleteTrashedNotes()
-        deleteEmptyDeletedFolders()
-        deleteEmptyDeletedContainers()
+        deleteEmptyDeletedParentsLeaving(emptyList())
     }
 
     // The same, the notes of these containers left where they are: those of a locked encrypted
@@ -127,9 +224,8 @@ interface TrashDao {
 
     @Transaction
     suspend fun emptyLeaving(keptContainerIds: List<Long>) {
-        deleteTrashedNotesLeaving(keptContainerIds)
-        deleteEmptyDeletedFolders()
-        deleteEmptyDeletedContainers()
+        if (keptContainerIds.isEmpty()) deleteTrashedNotes() else deleteTrashedNotesLeaving(keptContainerIds)
+        deleteEmptyDeletedParentsLeaving(keptContainerIds)
     }
 
     // The automatic emptying of Réglages: what was deleted before the cutoff goes for good, the notes
@@ -138,10 +234,23 @@ interface TrashDao {
     suspend fun deleteTrashedNotesBefore(cutoff: Long)
 
     @Query(
+        "DELETE FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND $CONTAINER_OF_A_NOTE NOT IN (:keptContainerIds)"
+    )
+    suspend fun deleteTrashedNotesBeforeLeaving(cutoff: Long, keptContainerIds: List<Long>)
+
+    @Query(
         "DELETE FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
             "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id)"
     )
     suspend fun deleteEmptyDeletedFoldersBefore(cutoff: Long)
+
+    @Query(
+        "DELETE FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND COALESCE(containerId, -1) NOT IN (:keptContainerIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedFoldersBeforeLeaving(cutoff: Long, keptContainerIds: List<Long>)
 
     @Query(
         "DELETE FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
@@ -150,10 +259,38 @@ interface TrashDao {
     )
     suspend fun deleteEmptyDeletedContainersBefore(cutoff: Long)
 
+    @Query(
+        "DELETE FROM $CONTAINER_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND id NOT IN (:keptContainerIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.containerId = $CONTAINER_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedContainersBeforeLeaving(cutoff: Long, keptContainerIds: List<Long>)
+
+    @Query(
+        "DELETE FROM $SPACE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND NOT EXISTS (SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE $CONTAINER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.spaceId = $SPACE_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedSpacesBefore(cutoff: Long)
+
     @Transaction
-    suspend fun emptyDeletedBefore(cutoff: Long) {
-        deleteTrashedNotesBefore(cutoff)
-        deleteEmptyDeletedFoldersBefore(cutoff)
-        deleteEmptyDeletedContainersBefore(cutoff)
+    suspend fun emptyDeletedBefore(cutoff: Long, keptContainerIds: List<Long> = emptyList()) {
+        if (keptContainerIds.isEmpty()) {
+            deleteTrashedNotesBefore(cutoff)
+            deleteEmptyDeletedFoldersBefore(cutoff)
+            deleteEmptyDeletedContainersBefore(cutoff)
+        } else {
+            deleteTrashedNotesBeforeLeaving(cutoff, keptContainerIds)
+            deleteEmptyDeletedFoldersBeforeLeaving(cutoff, keptContainerIds)
+            deleteEmptyDeletedContainersBeforeLeaving(cutoff, keptContainerIds)
+        }
+        deleteEmptyDeletedSpacesBefore(cutoff)
     }
 }
+
+data class TrashedNoteCleanup(
+    val uuid: String,
+    val content: String,
+    val isPlain: Boolean,
+)

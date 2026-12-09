@@ -105,12 +105,8 @@ class KeychainRepository(
             androidPackages = entry.androidPackages.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
         )
         val payload = if (existingNoteId != null) {
-            val previous = loadEntry(existingNoteId)?.entry
-            if (previous != null) {
-                KeychainCodec.withUpdatedPassword(previous, cleaned, nowMillis())
-            } else {
-                cleaned
-            }
+            val previous = loadEntry(existingNoteId)?.entry ?: return null
+            KeychainCodec.withUpdatedPassword(previous, cleaned, nowMillis())
         } else {
             cleaned
         }

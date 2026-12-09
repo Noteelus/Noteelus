@@ -212,4 +212,38 @@ class SpaceRepositoryTest {
         val chosen = relaunched.ensureDefaultSpace("Personnel", preferredSpaceId = relaunched.activeSpaceIdFlow.value)
         assertEquals(s2, chosen.id)
     }
+
+    @Test
+    fun movingContainerBetweenSpacesClearsFolderSpaceIdAndProtectsAgainstCascadeDelete() = runTest {
+        val s1 = repository.ensureDefaultSpace("Personnel").id
+        val s2 = repository.createSpace("Travail")
+        val c1 = repository.createContainer("Projet", ContainerColor.Blue)
+        val f1 = repository.createFolder(FolderEntity(name = "Docs", containerId = c1))
+        val n1 = repository.createNote(NotePlace.Folder(f1), "Spec", "important", "u-spec")
+
+        assertEquals(PasteOutcome.Pasted, repository.moveContainerToSpace(c1, s2))
+        val movedFolder = repository.getFolderById(f1).first()
+        assertNull(movedFolder?.spaceId, "Folder inside a container must have NULL spaceId")
+
+        // Permanently delete Space 1; folder & note in Space 2 must survive intact.
+        database.spaceDao().hardDeleteSpaceData(s1)
+        assertEquals("Spec", repository.getNoteById(n1).first()?.title)
+        assertEquals(s2, repository.spaceOfNote(n1))
+    }
+
+    @Test
+    fun movingFolderOutOfContainerToRootPreservesTargetSpaceId() = runTest {
+        val s1 = repository.ensureDefaultSpace("Personnel").id
+        val s2 = repository.createSpace("Travail")
+        val c1 = repository.createContainer("Box", ContainerColor.Coral)
+        val f1 = repository.createFolder(FolderEntity(name = "Nested", containerId = c1))
+        val n1 = repository.createNote(NotePlace.Folder(f1), "Memo", "body", "u-memo")
+
+        assertEquals(PasteOutcome.Pasted, repository.pasteFolder(f1, isCut = true, copySuffix = "(copie)", containerId = null, targetSpaceId = s1))
+        assertEquals(s1, repository.getFolderById(f1).first()?.spaceId)
+
+        assertEquals(PasteOutcome.Pasted, repository.moveFolderToSpace(f1, s2))
+        assertEquals(s2, repository.getFolderById(f1).first()?.spaceId)
+        assertEquals(s2, repository.spaceOfNote(n1))
+    }
 }

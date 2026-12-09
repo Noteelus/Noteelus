@@ -337,4 +337,27 @@ class BorderTest {
         assertEquals(PasteOutcome.ConflictsFirst, app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()))
         assertEquals(plain, checkNotNull(app.row(noteId)).containerId)
     }
+
+    @Test
+    fun movingOutWithOnlineOnlyAttachmentRefusesWithoutLeavingNoteUnsealed() = runBlocking<Unit> {
+        val plain = app.container("Claire")
+        val plainFolder = app.folder("Reçus", plain)
+        val encrypted = app.container("Coffre")
+        val stored = "${java.util.UUID.randomUUID()}.png"
+        File(app.folder, stored).writeBytes("secret-bytes".encodeToByteArray())
+        val noteId = app.note(NotePlace.Container(encrypted), "Photo", "![img]($stored)")
+        app.encrypt(encrypted)
+        val encUuid = checkNotNull(app.database.sealedDao().container(encrypted)).uuid
+        app.vault.filesDone(encUuid)
+
+        // Evict locally as online-only
+        val fileUuid = checkNotNull(uuidPartOf(stored))
+        app.files.delete(checkNotNull(app.files.sealedFile(encUuid, stored)))
+        app.files.markOnlineOnly(encUuid, listOf(fileUuid))
+
+        val paste = RowsPaste(listOf(PastedRow.Note(noteId)), isCut = true, notePlace = NotePlace.Folder(plainFolder), folderLevel = null)
+        assertEquals(PasteOutcome.FilesNotLocal, app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()))
+        assertEquals(encrypted, checkNotNull(app.row(noteId)).containerId, "note must remain inside encrypted container")
+        assertNotNull(app.row(noteId)?.sealedHead)
+    }
 }

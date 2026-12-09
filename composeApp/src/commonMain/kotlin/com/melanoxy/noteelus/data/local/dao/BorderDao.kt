@@ -36,16 +36,16 @@ interface BorderDao {
     ): Int
 
     @Query(
-        "UPDATE folder SET containerId = :containerId, position = :position, name = '', creationInstant = 0, updatedInstant = 0, " +
+        "UPDATE folder SET containerId = :containerId, spaceId = NULL, position = :position, name = '', creationInstant = 0, updatedInstant = 0, " +
             "sealedHead = :head WHERE id = :folderId"
     )
     suspend fun placeSealedFolder(folderId: Long, containerId: Long, position: Int, head: ByteArray): Int
 
     @Query(
-        "UPDATE folder SET containerId = :containerId, position = :position, name = :name, creationInstant = :created, " +
+        "UPDATE folder SET containerId = :containerId, spaceId = :spaceId, position = :position, name = :name, creationInstant = :created, " +
             "updatedInstant = :edited, sealedHead = NULL WHERE id = :folderId"
     )
-    suspend fun placeOpenedFolder(folderId: Long, containerId: Long?, position: Int, name: String, created: Long, edited: Long): Int
+    suspend fun placeOpenedFolder(folderId: Long, containerId: Long?, position: Int, name: String, created: Long, edited: Long, spaceId: Long? = null): Int
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = '', content = '', " +
@@ -58,21 +58,22 @@ interface BorderDao {
 
     @Query(
         "UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position, title = :title, content = :content, " +
-            "creationInstant = :created, updatedInstant = :edited, icon = :icon, iconColor = :iconColor, sealedHead = NULL, sealedBody = NULL, deletedAt = :deletedAt, waitsForSeal = 0 " +
+            "creationInstant = :created, updatedInstant = :edited, mediaStorage = :mediaStorage, icon = :icon, iconColor = :iconColor, sealedHead = NULL, sealedBody = NULL, deletedAt = :deletedAt, waitsForSeal = 0 " +
             "WHERE id = :noteId"
     )
     suspend fun placeOpenedNoteAt(
         noteId: Long, folderId: Long?, containerId: Long?, position: Int, title: String, content: String, created: Long, edited: Long, deletedAt: Long?,
+        mediaStorage: String = com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL,
         icon: String? = null, iconColor: String? = null,
     ): Int
 
     @Query(
-        "UPDATE folder SET containerId = :containerId, position = :position, name = '', creationInstant = 0, updatedInstant = 0, " +
+        "UPDATE folder SET containerId = :containerId, spaceId = NULL, position = :position, name = '', creationInstant = 0, updatedInstant = 0, " +
             "sealedHead = :head, deletedAt = :deletedAt, waitsForSeal = 0 WHERE id = :folderId"
     )
     suspend fun placeSealedFolderAt(folderId: Long, containerId: Long, position: Int, head: ByteArray, deletedAt: Long?): Int
 
-    @Query("UPDATE folder SET containerId = :containerId, position = :position, waitsForSeal = 1 WHERE id = :folderId")
+    @Query("UPDATE folder SET containerId = :containerId, spaceId = NULL, position = :position, waitsForSeal = 1 WHERE id = :folderId")
     suspend fun placeWaitingFolder(folderId: Long, containerId: Long, position: Int): Int
 
     @Query(

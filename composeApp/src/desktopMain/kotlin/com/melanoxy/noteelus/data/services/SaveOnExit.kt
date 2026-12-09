@@ -98,6 +98,7 @@ class SaveOnExit(
     }
 
     private val emptied = lazy {
+        runCatching { KoinPlatform.getKoinOrNull()?.getOrNull<com.melanoxy.noteelus.data.keychain.SecureClipboardController>()?.clearPendingIfMatches() }
         runCatching { emptyOpenedCopies() }
         runCatching { runBlocking { KoinPlatform.getKoinOrNull()?.getOrNull<FileStorageManager>()?.clearTempFiles() } }
     }

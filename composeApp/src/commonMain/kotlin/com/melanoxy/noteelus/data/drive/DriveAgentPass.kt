@@ -11,7 +11,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.DEFAULT_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.syncUuid
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerId
 import com.melanoxy.noteelus.data.local.domain.model.folderId
@@ -19,6 +21,8 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.notee.isNoteeUuid
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -37,10 +41,13 @@ internal class DriveAgentPass(
     private val session: NoteEditorSession,
     private val clock: Clock,
     private val versionHistory: NoteVersionHistoryStore? = null,
+    private val cacheMutex: Mutex = Mutex(),
 ) {
     private suspend fun cacheRemote(file: DriveFile): DriveFile {
         if (file.appProperties[DRIVE_KIND] in DRIVE_TRACKED_KINDS) {
-            dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey)))
+            cacheMutex.withLock {
+                dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey)))
+            }
         }
         return file
     }
@@ -215,58 +222,7 @@ internal class DriveAgentPass(
         val staleBaseModified = parsedBaseModified != null && local.updatedInstant > parsedBaseModified + 1_000L
         val hasStaleBase = staleBaseHash || staleBaseModified
 
-        suspend fun pushRemoteForConflict(): Pair<String?, String> {
-            if (syncRow == null || syncRow.fileId.isEmpty()) return null to ""
-            val updatedRemote = cacheRemote(
-                drive.update(
-                    fileId = syncRow.fileId,
-                    name = noteFileName(targetTitle).takeIf { targetTitle != syncRow.title },
-                    trashed = false.takeIf { syncRow.deleted },
-                    content = targetContent,
-                    appProperties = mapOf(
-                        NOTE_EDITED_AT to nowMs.toString(),
-                        NOTE_CONTENT_MD5 to md5Hex(targetContent),
-                        NOTE_SYNC_ID to nextNoteSyncId(remoteFile),
-                    ),
-                )
-            )
-            return updatedRemote.id to updatedRemote.revision
-        }
-
-        suspend fun recordConflict(): InboxImportReceipt {
-            val (remoteId, remoteRev) = pushRemoteForConflict()
-            versionHistory?.clearExternalConflict(accountKey, local.uuid)
-            dao.upsertConflict(
-                DriveConflictEntity(
-                    noteUuid = local.uuid,
-                    localTitle = local.title,
-                    localText = local.content,
-                    localDeleted = local.deletedAt != null,
-                    localMillis = local.updatedInstant,
-                    driveFileId = remoteId,
-                    driveRevision = remoteRev,
-                    driveTitle = targetTitle,
-                    driveText = targetContent,
-                    driveFolderUuid = local.folderUuid,
-                    driveDeleted = false,
-                    driveMillis = nowMs,
-                )
-            )
-            return InboxImportReceipt(ts, "CONFLICT", targetTitle, location, local.uuid, remoteId, "Concurrent local edits detected; resolve in Noteelus")
-        }
-
-        if (existingConflict != null || hasLocalChanges) {
-            return recordConflict()
-        }
-
-        // Idempotent under network cuts: if already matching the requested title/content and live, skip redundant push.
-        if (local.deletedAt == null && local.title == targetTitle && local.content == targetContent) {
-            return InboxImportReceipt(ts, "SKIPPED", targetTitle, location, local.uuid, syncRow?.fileId, "Already up to date")
-        }
-
-        if (hasStaleBase) {
-            // Stale optimistic-concurrency base_hash/base_modified: do NOT push stale AI text to Drive;
-            // route straight to the conflict resolver while keeping Drive and local intact.
+        suspend fun recordExternalConflict(detail: String): InboxImportReceipt {
             versionHistory?.markExternalConflict(accountKey, local.uuid, driveNotPushed = true)
             dao.upsertConflict(
                 DriveConflictEntity(
@@ -284,15 +240,34 @@ internal class DriveAgentPass(
                     driveMillis = nowMs,
                 )
             )
+            return InboxImportReceipt(ts, "CONFLICT", targetTitle, location, local.uuid, syncRow?.fileId, detail)
+        }
+
+        if (existingConflict != null) {
             return InboxImportReceipt(
                 ts,
                 "CONFLICT",
                 targetTitle,
                 location,
                 local.uuid,
-                syncRow?.fileId,
-                "Note changed since base_hash/base_modified; resolve in Noteelus",
+                existingConflict.driveFileId ?: syncRow?.fileId,
+                "Existing unresolved conflict; resolve in Noteelus before applying agent updates",
             )
+        }
+
+        if (hasLocalChanges) {
+            return recordExternalConflict("Concurrent local edits detected; resolve in Noteelus")
+        }
+
+        // Idempotent under network cuts: if already matching the requested title/content and live, skip redundant push.
+        if (local.deletedAt == null && local.title == targetTitle && local.content == targetContent) {
+            return InboxImportReceipt(ts, "SKIPPED", targetTitle, location, local.uuid, syncRow?.fileId, "Already up to date")
+        }
+
+        if (hasStaleBase) {
+            // Stale optimistic-concurrency base_hash/base_modified: do NOT push stale AI text to Drive;
+            // route straight to the conflict resolver while keeping Drive and local intact.
+            return recordExternalConflict("Note changed since base_hash/base_modified; resolve in Noteelus")
         }
 
         // No local divergence: apply locally (respecting an open editor) and push cleanly to Drive.
@@ -302,13 +277,15 @@ internal class DriveAgentPass(
                 if (!session.replaceOpenText(local.id, local.content, targetContent)) return@holdForDrive false
                 readContent = targetContent
             }
-            dao.updateNoteIfUnchanged(
+            dao.updateNoteWithStorageIfUnchanged(
                 local.id, targetTitle, targetContent, targetPlace.folderId, targetPlace.containerId, null, nowMs,
-                local.title, readContent, local.folderId, local.containerId, local.deletedAt,
+                local.mediaStorage,
+                local.title, readContent, local.folderId, local.containerId, local.deletedAt, local.mediaStorage,
+                local.icon, local.iconColor, local.icon, local.iconColor,
             ) == 1
         }
         if (!writtenLocally) {
-            return recordConflict()
+            return recordExternalConflict("Concurrent local edits detected; resolve in Noteelus")
         }
         if (targetTitle != local.title || targetContent != local.content) {
             versionHistory?.recordSnapshot(
@@ -343,13 +320,16 @@ internal class DriveAgentPass(
                     drive.createFile(
                         name = noteFileName(targetTitle),
                         parentId = parentDriveId,
-                        appProperties = mapOf(
-                            DRIVE_KIND to DRIVE_KIND_NOTE,
-                            DRIVE_UUID to local.uuid,
-                            NOTE_EDITED_AT to nowMs.toString(),
-                            NOTE_CONTENT_MD5 to md5Hex(targetContent),
-                            NOTE_SYNC_ID to "1",
-                        ),
+                        appProperties = buildMap {
+                            put(DRIVE_KIND, DRIVE_KIND_NOTE)
+                            put(DRIVE_UUID, local.uuid)
+                            put(NOTE_EDITED_AT, nowMs.toString())
+                            put(NOTE_CONTENT_MD5, md5Hex(targetContent))
+                            put(NOTE_SYNC_ID, "1")
+                            if (local.mediaStorage != MEDIA_STORAGE_LOCAL) put(NOTE_MEDIA_STORAGE, local.mediaStorage)
+                            local.icon?.let { put(NOTE_ICON, it) }
+                            local.iconColor?.let { put(NOTE_ICON_COLOR, it) }
+                        },
                         content = targetContent,
                     )
                 )
@@ -367,6 +347,9 @@ internal class DriveAgentPass(
                     folderUuid = local.folderUuid,
                     deleted = false,
                     version = pushedFile.version,
+                    mediaStorage = local.mediaStorage,
+                    icon = local.icon,
+                    iconColor = local.iconColor,
                 )
             )
         }
@@ -384,7 +367,10 @@ internal class DriveAgentPass(
         val ts = clock.now().toString()
         val nowInstant = clock.now()
         val nowMs = nowInstant.toEpochMilliseconds()
-        val seed = "noteelus-inbox:${inboxFile.id}:${inboxFile.revision}:$entryIndex"
+        val contentSeed = md5Hex(
+            "${req.title.orEmpty()}\u0000${req.space.orEmpty()}\u0000${req.container.orEmpty()}\u0000${req.folder.orEmpty()}\u0000${req.content}"
+        )
+        val seed = "noteelus-inbox:${inboxFile.id}:$contentSeed:$entryIndex"
         val noteUuid = deterministicUuid(seed)
 
         val already = rawDao.note(noteUuid)
@@ -417,7 +403,7 @@ internal class DriveAgentPass(
                 warnings += "Space '${req.space}' not found; routed to default Space"
             }
             targetSpace = matchedSpace ?: defaultSpace
-            spaceParentDriveId = targetSpace?.uuid?.let { spaceContext.spaceFolderIds[it] } ?: rootId
+            spaceParentDriveId = targetSpace?.syncUuid?.let { spaceContext.spaceFolderIds[it] } ?: rootId
         } else {
             targetSpace = null
             spaceParentDriveId = rootId
@@ -441,12 +427,16 @@ internal class DriveAgentPass(
             } else if (matched != null) {
                 targetContainer = matched
                 targetContainerDriveId = containerSyncByUuid[matched.uuid]?.fileId
-                    ?: createRemoteContainer(matched, spaceParentDriveId, targetSpace?.uuid)
+                    ?: createRemoteContainer(matched, spaceParentDriveId, targetSpace?.syncUuid)
             } else {
                 val color = parseContainerColorIgnoreCase(req.containerColor)
-                val containerUuid = deterministicUuid(
-                    "noteelus-inbox-container:${inboxFile.id}:${inboxFile.revision}:${targetSpace?.uuid.orEmpty()}:${req.container.lowercase()}"
-                )
+                val baseContainerSeed = "noteelus-inbox-container:${inboxFile.id}:${targetSpace?.syncUuid.orEmpty()}:${req.container.lowercase()}"
+                val candidateContainerUuid = deterministicUuid(baseContainerSeed)
+                val containerUuid = if (rawDao.container(candidateContainerUuid) == null) {
+                    candidateContainerUuid
+                } else {
+                    deterministicUuid("$baseContainerSeed:$nowMs")
+                }
                 val insertedId = dao.insertContainer(
                     ContainerEntity(
                         name = req.container,
@@ -470,7 +460,7 @@ internal class DriveAgentPass(
                         spaceId = targetSpace?.id,
                     )
                 targetContainer = createdContainer
-                targetContainerDriveId = createRemoteContainer(createdContainer, spaceParentDriveId, targetSpace?.uuid)
+                targetContainerDriveId = createRemoteContainer(createdContainer, spaceParentDriveId, targetSpace?.syncUuid)
             }
         } else if (effectiveFolderName == null) {
             effectiveFolderName = DRIVE_AGENT_DEFAULT_FOLDER
@@ -498,12 +488,16 @@ internal class DriveAgentPass(
             if (matched != null) {
                 targetFolder = matched
                 targetFolderDriveId = folderSyncByUuid[matched.uuid]?.fileId
-                    ?: createRemoteFolder(matched, folderParentDriveId, targetContainer?.uuid, if (targetContainer == null) targetSpace?.uuid else null)
+                    ?: createRemoteFolder(matched, folderParentDriveId, targetContainer?.uuid, if (targetContainer == null) targetSpace?.syncUuid else null)
             } else {
-                val parentSeed = targetContainer?.uuid ?: targetSpace?.uuid.orEmpty()
-                val folderUuid = deterministicUuid(
-                    "noteelus-inbox-folder:${inboxFile.id}:${inboxFile.revision}:$parentSeed:${effectiveFolderName.lowercase()}"
-                )
+                val parentSeed = targetContainer?.uuid ?: targetSpace?.syncUuid.orEmpty()
+                val baseFolderSeed = "noteelus-inbox-folder:${inboxFile.id}:$parentSeed:${effectiveFolderName.lowercase()}"
+                val candidateFolderUuid = deterministicUuid(baseFolderSeed)
+                val folderUuid = if (rawDao.folder(candidateFolderUuid) == null) {
+                    candidateFolderUuid
+                } else {
+                    deterministicUuid("$baseFolderSeed:$nowMs")
+                }
                 val insertedId = dao.insertFolder(
                     FolderEntity(
                         name = effectiveFolderName,
@@ -531,7 +525,7 @@ internal class DriveAgentPass(
                     createdFolder,
                     folderParentDriveId,
                     targetContainer?.uuid,
-                    if (targetContainer == null) targetSpace?.uuid else null,
+                    if (targetContainer == null) targetSpace?.syncUuid else null,
                 )
             }
             locationParts += targetFolder.name

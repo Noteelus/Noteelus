@@ -62,6 +62,8 @@ import noteelus.composeapp.generated.resources.recovery_file_line_1
 import noteelus.composeapp.generated.resources.recovery_file_line_2
 import noteelus.composeapp.generated.resources.recovery_file_name
 import noteelus.composeapp.generated.resources.recovery_saved
+import noteelus.composeapp.generated.resources.remove_encryption_conflicts_first
+import noteelus.composeapp.generated.resources.remove_encryption_files_not_local
 import noteelus.composeapp.generated.resources.unlock_damaged
 import noteelus.composeapp.generated.resources.unlock_newer
 import noteelus.composeapp.generated.resources.unlock_unavailable
@@ -716,43 +718,79 @@ class ContainerDialogs(
     // question back with what to say
     suspend fun removeEncryption(container: ContainerEntity, password: CharArray): VaultAnswer {
         dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
-        val answer = inTheAppsScope { vault.removeEncryption(container.id, password) }
-        if (answer == VaultAnswer.Done) {
-            dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
-            say(Res.string.decrypt_done, container.name)
-        } else {
-            dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+        var succeeded = false
+        return try {
+            val answer = inTheAppsScope {
+                var res = vault.removeEncryption(container.id, password)
+                if (res == VaultAnswer.FilesNotLocal && driveSync()?.downloadSealedContainerFiles(container.uuid) == true) {
+                    res = vault.removeEncryption(container.id, password)
+                }
+                res
+            }
+            if (answer == VaultAnswer.Done) {
+                succeeded = true
+                dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+                say(Res.string.decrypt_done, container.name)
+            }
+            answer
+        } finally {
+            if (!succeeded) {
+                dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+            }
         }
-        return answer
     }
 
     suspend fun removeEncryptionWithSystem(container: ContainerEntity, reason: String): SystemVaultAnswer {
-        val answer = inTheAppsScope {
-            vault.removeEncryptionWithSystem(container.id, reason) {
-                dialogFlow.update { shown ->
-                    if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = true) else shown
+        var succeeded = false
+        return try {
+            val answer = inTheAppsScope {
+                if (vault.hasOnlineOnlyFiles(container.uuid)) {
+                    dialogFlow.update { shown ->
+                        if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = true) else shown
+                    }
+                    driveSync()?.downloadSealedContainerFiles(container.uuid)
+                }
+                vault.removeEncryptionWithSystem(container.id, reason) {
+                    dialogFlow.update { shown ->
+                        if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = true) else shown
+                    }
                 }
             }
+            if (answer == SystemVaultAnswer.Done) {
+                succeeded = true
+                dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+                say(Res.string.decrypt_done, container.name)
+            }
+            answer
+        } finally {
+            if (!succeeded) {
+                dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+            }
         }
-        if (answer == SystemVaultAnswer.Done) {
-            dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
-            say(Res.string.decrypt_done, container.name)
-        } else {
-            dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
-        }
-        return answer
     }
 
     suspend fun removeEncryptionWithRecoveryKey(container: ContainerEntity, recoveryKey: RecoveryKey): VaultAnswer {
         dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
-        val answer = inTheAppsScope { vault.removeEncryptionWithRecoveryKey(container.id, recoveryKey) }
-        if (answer == VaultAnswer.Done) {
-            dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
-            say(Res.string.decrypt_done, container.name)
-        } else {
-            dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+        var succeeded = false
+        return try {
+            val answer = inTheAppsScope {
+                var res = vault.removeEncryptionWithRecoveryKey(container.id, recoveryKey)
+                if (res == VaultAnswer.FilesNotLocal && driveSync()?.downloadSealedContainerFiles(container.uuid) == true) {
+                    res = vault.removeEncryptionWithRecoveryKey(container.id, recoveryKey)
+                }
+                res
+            }
+            if (answer == VaultAnswer.Done) {
+                succeeded = true
+                dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+                say(Res.string.decrypt_done, container.name)
+            }
+            answer
+        } finally {
+            if (!succeeded) {
+                dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+            }
         }
-        return answer
     }
 
     // What an answer says, the waits apart: those count down in the dialog
@@ -760,6 +798,8 @@ class ContainerDialogs(
         VaultAnswer.KeyFileDamaged -> Res.string.unlock_damaged
         VaultAnswer.NewerFormat -> Res.string.unlock_newer
         VaultAnswer.Unavailable -> Res.string.unlock_unavailable
+        VaultAnswer.FilesNotLocal -> Res.string.remove_encryption_files_not_local
+        VaultAnswer.ConflictsFirst -> Res.string.remove_encryption_conflicts_first
         else -> null
     }
 

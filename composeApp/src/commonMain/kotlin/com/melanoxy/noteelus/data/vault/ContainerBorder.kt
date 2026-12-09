@@ -4,7 +4,9 @@ import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.data.cipher.ByteSource
 import com.melanoxy.noteelus.data.cipher.ContainerKey
 import com.melanoxy.noteelus.data.cipher.FileOpening
+import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.drive.attachmentNamesOf
 import com.melanoxy.noteelus.data.local.dao.copyTitleOf
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
@@ -147,10 +149,48 @@ class ContainerBorder(private val vault: ContainerVault) {
     // exits: the passes of the passwords typed for this action, spent here whatever happens
     suspend fun paste(paste: RowsPaste, copySuffix: String, now: Instant, exits: List<ExitPass> = emptyList()): PasteOutcome = withContext(NonCancellable) {
         vault.turns.withLock {
-            val granted = vault.spendEach(exits)
             val session = vault.session
-            if (session == null) inTurn(paste, copySuffix, now, granted) else session.afterSavingTheOpenNote { inTurn(paste, copySuffix, now, granted) }
+            if (session == null) preCheckAndInTurn(paste, copySuffix, now, exits)
+            else session.afterSavingTheOpenNote { preCheckAndInTurn(paste, copySuffix, now, exits) }
         }
+    }
+
+    private suspend fun preCheckAndInTurn(paste: RowsPaste, copySuffix: String, now: Instant, exits: List<ExitPass>): PasteOutcome {
+        val prePlans = paste.rows.map { Planned(it, sourceOf(it), targetOf(it, paste)) }
+        if (hasOutgoingMissingOnlineFile(prePlans, paste.isCut)) return PasteOutcome.FilesNotLocal
+        val granted = vault.spendEach(exits)
+        return inTurn(paste, copySuffix, now, granted)
+    }
+
+    private suspend fun hasOutgoingMissingOnlineFile(plans: List<Planned>, isCut: Boolean): Boolean {
+        val files = vault.files ?: return false
+        for (plan in plans.filter { it.crosses && it.from != null }) {
+            val from = checkNotNull(plan.from)
+            val key = vault.keyOf(from.uuid) ?: continue
+            val notes = when (val row = plan.row) {
+                is PastedRow.Note -> listOfNotNull(order.liveNote(row.id))
+                is PastedRow.Folder -> if (isCut) border.everyNoteOf(row.id) else order.notesOf(row.id)
+                is PastedRow.Container -> emptyList()
+            }
+            val onlineOnly = files.onlineOnlyUuidsOf(from.uuid)
+            val pending = files.pendingMigrationUuidsOf(from.uuid)
+            val accountKey = dao.accountKeyOfContainer(from.id).orEmpty()
+            val syncedToDrive = dao.sealedSyncRow(SEALED_CONTAINER, from.uuid, accountKey)?.fileId != null
+            for (note in notes.filter { !it.waitsForSeal }) {
+                val opened = vault.fullCopy(key, note) ?: continue
+                for (name in attachmentNamesOf(opened.content)) {
+                    val uuid = uuidPartOf(name) ?: continue
+                    val targetAlreadyHas = plan.to?.let { files.sealedFile(it.uuid, name)?.let(files::exists) }
+                        ?: files.exists(files.plainFile(name))
+                    if (targetAlreadyHas) continue
+                    val source = files.sealedFile(from.uuid, name)?.takeIf { files.exists(it) }
+                    if (source == null && (uuid in onlineOnly || uuid in pending || syncedToDrive)) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
     }
 
     // A note whose text crosses: its row, its title, text and dates opened in memory, where it is and
@@ -203,12 +243,31 @@ class ContainerBorder(private val vault: ContainerVault) {
         val crossing = mutableMapOf<Long, Crossing>()
         for (plan in plans.filter { it.crosses }) {
             val notes = when (val row = plan.row) {
-                is PastedRow.Note -> listOfNotNull(order.liveNote(row.id))
-                is PastedRow.Folder -> if (paste.isCut) border.everyNoteOf(row.id) else order.notesOf(row.id)
+                is PastedRow.Note -> {
+                    val live = order.liveNote(row.id)
+                    if (live != null && live.waitsForSeal && plan.from != null) {
+                        vault.sealWaitingRows(plan.from, keys.getValue(plan.from.uuid))
+                        val sealedLive = order.liveNote(row.id)
+                        if (sealedLive?.waitsForSeal == true) return PasteOutcome.Damaged
+                        listOfNotNull(sealedLive)
+                    } else if (live?.waitsForSeal == true) {
+                        return PasteOutcome.Damaged
+                    } else {
+                        listOfNotNull(live)
+                    }
+                }
+                is PastedRow.Folder -> {
+                    val allInFolder = border.everyNoteOf(row.id)
+                    if (plan.from != null && allInFolder.any { it.waitsForSeal }) {
+                        vault.sealWaitingRows(plan.from, keys.getValue(plan.from.uuid))
+                    }
+                    val updatedFolderNotes = if (paste.isCut) border.everyNoteOf(row.id) else order.notesOf(row.id)
+                    if (updatedFolderNotes.any { it.waitsForSeal }) return PasteOutcome.Damaged
+                    updatedFolderNotes
+                }
                 is PastedRow.Container -> emptyList()
             }
-            // A row Drive set aside in clear until the first unlock (lot K5) is left where it is
-            for (note in notes.filter { !it.waitsForSeal }) {
+            for (note in notes) {
                 val opened = plan.from?.let { vault.fullCopy(keys.getValue(it.uuid), note) ?: return PasteOutcome.Damaged } ?: note
                 crossing[note.id] = Crossing(note, opened, plan.from, plan.to, paste.isCut)
             }
@@ -224,6 +283,7 @@ class ContainerBorder(private val vault: ContainerVault) {
         if (leaving.isNotEmpty() && dao.sealedConflictCount(leaving) > 0) return PasteOutcome.ConflictsFirst
 
         val carried = crossing.values.flatMap { c -> attachmentNamesOf(c.opened.content).map { Carried(it, c.from?.uuid, c.to?.uuid, c.isMove) } }.distinct()
+        if (hasUnlocalCarriedFile(carried)) return PasteOutcome.FilesNotLocal
         val made = mutableListOf<Path>()
         val (outcome, sealedMutated) = try {
             // 3. The files where they go, the old copies kept
@@ -272,6 +332,26 @@ class ContainerBorder(private val vault: ContainerVault) {
         return outcome
     }
 
+    private suspend fun hasUnlocalCarriedFile(carried: List<Carried>): Boolean {
+        val files = vault.files ?: return false
+        for (file in carried) {
+            val fromUuid = file.from ?: continue
+            val uuid = uuidPartOf(file.name) ?: continue
+            val targetExists = file.to?.let { files.sealedFile(it, file.name)?.let(files::exists) }
+                ?: files.exists(files.plainFile(file.name))
+            if (targetExists) continue
+            val source = files.sealedFile(fromUuid, file.name)?.takeIf { files.exists(it) }
+            if (source != null) continue
+            val onlineOnly = files.onlineOnlyUuidsOf(fromUuid)
+            val pending = files.pendingMigrationUuidsOf(fromUuid)
+            val container = dao.containerByUuid(fromUuid)
+            val accountKey = container?.let { dao.accountKeyOfContainer(it.id) }.orEmpty()
+            val syncedToDrive = dao.sealedSyncRow(SEALED_CONTAINER, fromUuid, accountKey)?.fileId != null
+            if (uuid in onlineOnly || uuid in pending || syncedToDrive) return true
+        }
+        return false
+    }
+
     // Each file made where it goes, before the rows move: false when one does not open (damaged).
     // What was made is in made, for a refusal to take back
     private suspend fun makeTheFiles(carried: List<Carried>, keys: Map<String, ContainerKey>, made: MutableList<Path>): Boolean {
@@ -283,55 +363,89 @@ class ContainerBorder(private val vault: ContainerVault) {
             val source = file.from?.let { files.sealedFile(it, file.name) }?.takeIf { files.exists(it) }
             val to = file.to
             if (to != null) {
-                val target = files.sealedFile(to, file.name) ?: continue
-                if (files.exists(target)) continue
-                val key = keys.getValue(to)
-                withContext(Dispatchers.Default) {
-                    when {
-                        // From another encrypted container: opened in memory, never into a file
+                val target = files.sealedFile(to, file.name)
+                if (target != null && !files.exists(target)) {
+                    val key = keys.getValue(to)
+                    val written = when {
                         source != null -> {
-                            val opened = files.read(source) { cipher.openFileInMemory(keys.getValue(checkNotNull(file.from)), uuid, it) }
-                            val bytes = (opened as? PieceOpening.Opened)?.bytes ?: return@withContext false
-                            files.writeWhole(target) { sink -> cipher.sealFile(key, uuid, bytesSource(bytes), sink) }
-                            bytes.fill(0)
+                            val opening = vault.resealStreaming(cipher, files, source, target, keys.getValue(checkNotNull(file.from)), key, uuid)
+                            if (opening is FileOpening.Opened) {
+                                made += target
+                                true
+                            } else {
+                                runCatching { files.delete(target) }
+                                false
+                            }
                         }
-                        files.exists(plain) -> files.writeWhole(target) { sink -> files.read(plain) { cipher.sealFile(key, uuid, it, sink) } }
-                        // Not on this device: nothing to carry, as for any file a note names
-                        else -> return@withContext true
+                        files.exists(plain) -> withContext(Dispatchers.Default) {
+                            files.writeWhole(target) { sink -> files.read(plain) { cipher.sealFile(key, uuid, it, sink) } }
+                            made += target
+                            true
+                        }
+                        else -> true
                     }
-                    made += target
-                    true
-                }.let { if (!it) return false }
-            } else {
-                if (files.exists(plain) || source == null) continue
-                val from = checkNotNull(file.from)
-                val opened = withContext(Dispatchers.Default) {
-                    val sink = files.openedSink(plain)
-                    val opening = runCatching { files.read(source) { cipher.openFile(keys.getValue(from), uuid, it, sink) } }.getOrElse {
-                        sink.discard()
-                        if (it is IOException) throw it
-                        null
-                    }
-                    if (opening is FileOpening.Opened) {
-                        sink.putInPlace()
-                        true
-                    } else {
-                        false
+                    if (!written) return false
+                }
+                if (file.from != null) {
+                    val sealedPoster = files.sealedPosterOf(checkNotNull(file.from), uuid)
+                    val targetPoster = files.sealedPosterOf(to, uuid)
+                    if (files.exists(sealedPoster) && !files.exists(targetPoster)) {
+                        runCatching {
+                            val opened = (cipher.open(keys.getValue(file.from), PieceKind.FilePoster, uuid, files.readBytes(sealedPoster)) as? PieceOpening.Opened)?.bytes
+                            if (opened != null) {
+                                try {
+                                    val sealed = cipher.seal(keys.getValue(to), PieceKind.FilePoster, uuid, opened)
+                                    files.writeWhole(targetPoster) { sink -> sink.write(sealed, 0, sealed.size) }
+                                    made += targetPoster
+                                } finally {
+                                    opened.fill(0)
+                                }
+                            }
+                        }
                     }
                 }
-                if (!opened) return false
-                made += plain
+            } else {
+                if (!files.exists(plain) && source != null) {
+                    val from = checkNotNull(file.from)
+                    val opened = withContext(Dispatchers.Default) {
+                        val sink = files.openedSink(plain)
+                        val opening = runCatching { files.read(source) { cipher.openFile(keys.getValue(from), uuid, it, sink) } }.getOrElse {
+                            sink.discard()
+                            if (it is IOException) throw it
+                            null
+                        }
+                        if (opening is FileOpening.Opened) {
+                            sink.putInPlace()
+                            true
+                        } else {
+                            sink.discard()
+                            false
+                        }
+                    }
+                    if (!opened) return false
+                    made += plain
+                }
+                if (file.from != null) {
+                    val sealedPoster = files.sealedPosterOf(checkNotNull(file.from), uuid)
+                    val plainPoster = files.plainPosterFile(file.name)
+                    if (files.exists(sealedPoster) && !files.exists(plainPoster)) {
+                        runCatching {
+                            val opened = (cipher.open(keys.getValue(file.from), PieceKind.FilePoster, uuid, files.readBytes(sealedPoster)) as? PieceOpening.Opened)?.bytes
+                            if (opened != null) {
+                                try {
+                                    files.writeWhole(plainPoster) { sink -> sink.write(opened, 0, opened.size) }
+                                    made += plainPoster
+                                } finally {
+                                    opened.fill(0)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             step("file")
         }
         return true
-    }
-
-    private fun bytesSource(bytes: ByteArray): ByteSource {
-        var at = 0
-        return ByteSource { buffer, offset, length ->
-            if (at >= bytes.size) -1 else minOf(length, bytes.size - at).also { bytes.copyInto(buffer, offset, at, at + it); at += it }
-        }
     }
 
     // ---- THE ROWS ----
@@ -587,21 +701,22 @@ class ContainerBorder(private val vault: ContainerVault) {
         val containerId = paste.folderLevel
         if (!plan.crosses) {
             return when {
-                paste.isCut -> order.moveFolderTo(folderId, containerId, now, beside) to false
+                paste.isCut -> order.moveFolderTo(folderId, containerId, now, beside, spaceId = paste.targetSpaceId) to false
                 plan.from != null -> {
                     val outcome = vault.copyFolder(folderId, checkNotNull(containerId), copySuffix, now)
                     outcome to (outcome == PasteOutcome.Pasted)
                 }
-                else -> order.copyFolder(folderId, containerId, copySuffix, now) to false
+                else -> order.copyFolder(folderId, containerId, copySuffix, now, spaceId = paste.targetSpaceId) to false
             }
         }
         val folder = order.liveFolder(folderId) ?: return PasteOutcome.SourceGone to false
         if (containerId != null && order.liveContainer(containerId) == null) return PasteOutcome.TargetGone to false
+        val targetSpaceId = if (containerId != null) null else (paste.targetSpaceId ?: plan.from?.spaceId ?: folder.spaceId)
         val fromKey = plan.from?.let { keys.getValue(it.uuid) }
         val toKey = plan.to?.let { keys.getValue(it.uuid) }
         val head = if (fromKey != null) vault.openFolderHead(fromKey, folder) ?: return PasteOutcome.Damaged to false
             else FolderHead(folder.name, folder.creationInstant.toEpochMilliseconds(), folder.updatedInstant.toEpochMilliseconds())
-        val position = order.nextFolderPosition(containerId)
+        val position = order.nextFolderPosition(containerId, targetSpaceId)
         if (paste.isCut) {
             val sourceAccountKey = border.accountKeyOfFolderUuid(folder.uuid).orEmpty()
             // The folder first, then each of its notes: the guard checks each row as it is written
@@ -609,7 +724,7 @@ class ContainerBorder(private val vault: ContainerVault) {
                 val sealed = vault.seal(toKey, com.melanoxy.noteelus.data.cipher.PieceKind.FolderHead, folder.uuid, head.copy(edited = now.toEpochMilliseconds()).bytes())
                 border.placeSealedFolder(folderId, checkNotNull(containerId), position, sealed)
             } else {
-                border.placeOpenedFolder(folderId, containerId, position, head.name, head.created, now.toEpochMilliseconds())
+                border.placeOpenedFolder(folderId, containerId, position, head.name, head.created, now.toEpochMilliseconds(), spaceId = targetSpaceId)
             }
             val targetAccountKey = border.accountKeyOfFolderUuid(folder.uuid).orEmpty()
             folderCrossed(folder, plan.from, plan.to, sourceAccountKey, targetAccountKey)
@@ -619,9 +734,9 @@ class ContainerBorder(private val vault: ContainerVault) {
             for (note in border.everyNoteOf(folderId).filter { !it.waitsForSeal }) {
                 crossInPlace(crossing[note.id] ?: throw Refused(PasteOutcome.SourceGone), toKey, sourceAccountKey, targetAccountKey)
             }
-            if (beside != null) order.moveFolderTo(folderId, containerId, now, beside)
+            if (beside != null) order.moveFolderTo(folderId, containerId, now, beside, spaceId = targetSpaceId)
         } else {
-            val copy = FolderEntity(name = "${head.name} $copySuffix", updatedInstant = now, creationInstant = now, position = position, containerId = containerId)
+            val copy = FolderEntity(name = "${head.name} $copySuffix", updatedInstant = now, creationInstant = now, position = position, containerId = containerId, spaceId = targetSpaceId)
             val copyId = order.insertFolder(toKey?.let { vault.sealedFolderRow(it, copy) } ?: copy)
             order.notesOf(folderId).inExplorerOrder(SortMode.Manual).forEachIndexed { notePosition, note ->
                 val c = crossing[note.id] ?: return@forEachIndexed
@@ -676,6 +791,8 @@ class ContainerBorder(private val vault: ContainerVault) {
             crossing.filter { it.isMove && it.from == null && it.to != null }.forEach { c ->
                 runCatching { files.delete(files.plainFile(apiAnswersFileName(c.row.id))) }
                 runCatching { files.delete(files.noteSnapshotsFile(c.row.uuid)) }
+                runCatching { vault.versionHistory?.deleteForNote(c.row.uuid) }
+                runCatching { vault.versionHistory?.clearExternalConflictsForNote(c.row.uuid) }
             }
         }
         // The old pages of a text gone into the encryption: the journal and the free pages

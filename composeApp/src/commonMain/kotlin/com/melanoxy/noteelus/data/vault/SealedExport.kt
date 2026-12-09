@@ -76,6 +76,7 @@ internal suspend fun ContainerVault.sealedExportEntries(
                 (note.folderId == null || note.folderId in liveFolders)
         }
         val fileUuids = files?.sealedUuidsOf(container.uuid).orEmpty().sorted()
+        val posterUuids = files?.sealedPosterUuids(container.uuid).orEmpty().sorted()
         entries += ZipEntry("$dir/${container.uuid}.nkey", keyFile.encodeToByteArray(), at)
         folders.forEach { entries += ZipEntry("$dir/${it.uuid}.nfolder", sealedFolderFile(checkNotNull(it.sealedHead)).encodeToByteArray(), at) }
         notes.forEach { entries += ZipEntry("$dir/${it.uuid}.nnote", sealedNoteFile(checkNotNull(it.sealedHead), checkNotNull(it.sealedBody)).encodeToByteArray(), at) }
@@ -84,6 +85,10 @@ internal suspend fun ContainerVault.sealedExportEntries(
             for (uuid in fileUuids) {
                 val bytes = runCatching { files.readBytes(files.sealedFolder(container.uuid) / "$uuid.nfile") }.getOrNull() ?: continue
                 entries += ZipEntry("$dir/$uuid.nfile", bytes, at)
+            }
+            for (posterUuid in posterUuids) {
+                val bytes = runCatching { files.readBytes(files.sealedPosterOf(container.uuid, posterUuid)) }.getOrNull() ?: continue
+                entries += ZipEntry("$dir/$posterUuid.nposter", bytes, at)
             }
         }
         val index = SealedIndex(

@@ -64,35 +64,44 @@ interface DriveDao {
             "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
             "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
             "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
-            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
-            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey))"
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL OR space.driveAccountEmail = '')) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = LOWER(:accountKey)))"
     )
     suspend fun allNotesForAccount(accountKey: String): List<SyncedNoteRow>
 
     @Query("$SYNCED_NOTE_ROWS WHERE note.uuid = :uuid")
     suspend fun note(uuid: String): SyncedNoteRow?
 
+    @Query("SELECT * FROM note WHERE uuid = :uuid LIMIT 1")
+    suspend fun rawNoteByUuid(uuid: String): NoteEntity?
+
     @Query("SELECT * FROM folder")
     suspend fun allFolders(): List<FolderEntity>
+
+    @Query("SELECT * FROM folder WHERE uuid = :uuid LIMIT 1")
+    suspend fun folder(uuid: String): FolderEntity?
 
     @Query(
         "SELECT folder.* FROM folder " +
             "LEFT JOIN container ON container.id = folder.containerId " +
             "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
             "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
-            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
-            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey))"
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL OR space.driveAccountEmail = '')) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = LOWER(:accountKey)))"
     )
     suspend fun allFoldersForAccount(accountKey: String): List<FolderEntity>
 
     @Query("SELECT * FROM container")
     suspend fun allContainers(): List<ContainerEntity>
 
+    @Query("SELECT * FROM container WHERE uuid = :uuid LIMIT 1")
+    suspend fun container(uuid: String): ContainerEntity?
+
     @Query(
         "SELECT container.* FROM container LEFT JOIN space ON space.id = container.spaceId " +
             "WHERE (space.uuid IS NULL OR space.uuid != '$SHARED_WITH_ME_SPACE_UUID') " +
-            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL)) " +
-            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = :accountKey))"
+            "AND ((:accountKey = '' AND (space.id IS NULL OR space.driveAccountEmail IS NULL OR space.driveAccountEmail = '')) " +
+            "OR (:accountKey != '' AND LOWER(space.driveAccountEmail) = LOWER(:accountKey)))"
     )
     suspend fun allContainersForAccount(accountKey: String): List<ContainerEntity>
 
@@ -105,13 +114,51 @@ interface DriveDao {
 
     @Query(
         "SELECT * FROM space WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' " +
-            "AND ((:accountKey = '' AND driveAccountEmail IS NULL) " +
-            "OR (:accountKey != '' AND LOWER(driveAccountEmail) = :accountKey)) ORDER BY position, id"
+            "AND ((:accountKey = '' AND (driveAccountEmail IS NULL OR driveAccountEmail = '')) " +
+            "OR (:accountKey != '' AND LOWER(driveAccountEmail) = LOWER(:accountKey))) ORDER BY position, id"
     )
     suspend fun allSpacesForAccount(accountKey: String): List<SpaceEntity>
 
+    @Query(
+        "SELECT * FROM space WHERE uuid != '$SHARED_WITH_ME_SPACE_UUID' " +
+            "AND ((:accountKey = '' AND (driveAccountEmail IS NULL OR driveAccountEmail = '')) " +
+            "OR (:accountKey != '' AND LOWER(driveAccountEmail) = LOWER(:accountKey))) " +
+            "AND COALESCE(remoteUuid, uuid) = :remoteUuid LIMIT 1"
+    )
+    suspend fun spaceByRemoteUuid(remoteUuid: String, accountKey: String): SpaceEntity?
+
+    @Query("SELECT * FROM space WHERE id = :id LIMIT 1")
+    suspend fun spaceById(id: Long): SpaceEntity?
+
     @Query("SELECT * FROM space WHERE uuid = :uuid")
     suspend fun space(uuid: String): SpaceEntity?
+
+    @Query(
+        "SELECT LOWER(COALESCE(space.driveAccountEmail, '')) FROM note " +
+            "LEFT JOIN folder ON folder.id = note.folderId " +
+            "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+            "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
+            "WHERE note.uuid = :uuid LIMIT 1"
+    )
+    suspend fun noteAccountKey(uuid: String): String?
+
+    @Query(
+        "SELECT LOWER(COALESCE(space.driveAccountEmail, '')) FROM folder " +
+            "LEFT JOIN container ON container.id = folder.containerId " +
+            "LEFT JOIN space ON space.id = COALESCE(container.spaceId, folder.spaceId) " +
+            "WHERE folder.uuid = :uuid LIMIT 1"
+    )
+    suspend fun folderAccountKey(uuid: String): String?
+
+    @Query(
+        "SELECT LOWER(COALESCE(space.driveAccountEmail, '')) FROM container " +
+            "LEFT JOIN space ON space.id = container.spaceId " +
+            "WHERE container.uuid = :uuid LIMIT 1"
+    )
+    suspend fun containerAccountKey(uuid: String): String?
+
+    @Query("SELECT * FROM space WHERE uuid = :uuid LIMIT 1")
+    suspend fun anySpaceByUuid(uuid: String): SpaceEntity?
 
     // ---- ENCRYPTED CONTAINERS, WHICH THE PLAIN PASS LEAVES OUT ----
 
@@ -134,7 +181,7 @@ interface DriveDao {
 
     @Query(
         "SELECT (SELECT COUNT(*) + COALESCE(SUM(updatedInstant), 0) + COALESCE(SUM(deletedAt), 0) + " +
-            "COALESCE(SUM(CASE WHEN mediaStorage = 'ONLINE_ONLY' THEN 1 ELSE 0 END), 0) + " +
+            "COALESCE(SUM(CASE mediaStorage WHEN 'ONLINE_ONLY' THEN 1 WHEN 'ONLINE_ONLY_LARGE' THEN 2 ELSE 0 END), 0) + " +
             "COALESCE(SUM(COALESCE(LENGTH(icon), 0) * 131 + COALESCE(UNICODE(SUBSTR(icon, 1, 1)), 0) * 3 + " +
             "COALESCE(UNICODE(SUBSTR(icon, 2, 1)), 0) * 5 + COALESCE(UNICODE(SUBSTR(icon, 3, 1)), 0) * 7 + " +
             "COALESCE(UNICODE(SUBSTR(icon, 4, 1)), 0) * 11 + COALESCE(LENGTH(iconColor), 0) * 173 + " +
@@ -367,6 +414,84 @@ interface DriveDao {
         restoreSpacesOfLiveRows(updatedAt)
     }
 
+    @Query(
+        "UPDATE note SET title = :title, content = :content, folderId = :folderId, containerId = :containerId, " +
+            "deletedAt = :deletedAt, updatedInstant = :updatedAt, position = :position, " +
+            "mediaStorage = :mediaStorage, icon = :icon, iconColor = :iconColor " +
+            "WHERE uuid = :uuid AND sealedHead IS NULL"
+    )
+    suspend fun relocateNoteByUuid(
+        uuid: String,
+        folderId: Long?,
+        containerId: Long?,
+        title: String,
+        content: String,
+        deletedAt: Long?,
+        updatedAt: Long,
+        position: Int,
+        mediaStorage: String,
+        icon: String?,
+        iconColor: String?,
+    ): Int
+
+    @Query(
+        "UPDATE folder SET name = :name, deletedAt = :deletedAt, containerId = :containerId, spaceId = :spaceId, " +
+            "updatedInstant = :updatedAt, position = :position WHERE uuid = :uuid AND sealedHead IS NULL"
+    )
+    suspend fun relocateFolderByUuid(
+        uuid: String,
+        name: String,
+        deletedAt: Long?,
+        containerId: Long?,
+        spaceId: Long?,
+        updatedAt: Long,
+        position: Int,
+    ): Int
+
+    @Query(
+        "UPDATE container SET name = :name, color = :color, deletedAt = :deletedAt, spaceId = :spaceId, " +
+            "updatedInstant = :updatedAt, position = :position WHERE uuid = :uuid AND isEncrypted = 0"
+    )
+    suspend fun relocateContainerByUuid(
+        uuid: String,
+        name: String,
+        color: ContainerColor,
+        deletedAt: Long?,
+        spaceId: Long?,
+        updatedAt: Long,
+        position: Int,
+    ): Int
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM folder WHERE containerId = :containerId AND deletedAt IS NULL)"
+    )
+    suspend fun hasLiveFoldersInContainer(containerId: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM note WHERE containerId = :containerId AND deletedAt IS NULL)"
+    )
+    suspend fun hasLiveDirectNotesInContainer(containerId: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM note WHERE folderId = :folderId AND deletedAt IS NULL)"
+    )
+    suspend fun hasLiveNotesInFolder(folderId: Long): Boolean
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM container WHERE spaceId = :spaceId AND deletedAt IS NULL) " +
+            "OR EXISTS(SELECT 1 FROM folder WHERE spaceId = :spaceId AND deletedAt IS NULL)"
+    )
+    suspend fun hasLiveChildrenInSpace(spaceId: Long): Boolean
+
+    @Query("UPDATE folder SET deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id AND sealedHead IS NULL AND deletedAt IS NULL")
+    suspend fun softDeleteFolder(id: Long, deletedAt: Long, updatedAt: Long)
+
+    @Query("UPDATE container SET deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id AND deletedAt IS NULL")
+    suspend fun softDeleteContainer(id: Long, deletedAt: Long, updatedAt: Long)
+
+    @Query("UPDATE space SET deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id AND deletedAt IS NULL")
+    suspend fun softDeleteSpace(id: Long, deletedAt: Long, updatedAt: Long)
+
     // ---- SYNC ROWS ----
 
     @Query("SELECT * FROM noteSync WHERE accountKey = :accountKey")
@@ -383,6 +508,15 @@ interface DriveDao {
     @Query("DELETE FROM noteSync WHERE accountKey = :accountKey AND uuid = :uuid")
     suspend fun deleteNoteSyncRow(uuid: String, accountKey: String)
     suspend fun deleteNoteSyncRow(uuid: String) = deleteNoteSyncRow(uuid, "")
+
+    @Query("DELETE FROM noteSync WHERE accountKey != :accountKey AND uuid = :uuid")
+    suspend fun deleteNoteSyncRowInOtherAccounts(uuid: String, accountKey: String)
+
+    @Query("DELETE FROM folderSync WHERE accountKey != :accountKey AND uuid = :uuid")
+    suspend fun deleteFolderSyncRowInOtherAccounts(uuid: String, accountKey: String)
+
+    @Query("DELETE FROM containerSync WHERE accountKey != :accountKey AND uuid = :uuid")
+    suspend fun deleteContainerSyncRowInOtherAccounts(uuid: String, accountKey: String)
 
     @Query("SELECT * FROM folderSync WHERE accountKey = :accountKey")
     suspend fun folderSyncRows(accountKey: String): List<FolderSyncEntity>
@@ -527,6 +661,9 @@ interface DriveDao {
         replaceRemoteFilesByKinds("", kinds, files)
 
     // ---- CONFLICTS ----
+
+    @Query("SELECT * FROM driveConflict ORDER BY localMillis DESC")
+    suspend fun allConflicts(): List<DriveConflictEntity>
 
     @Query("SELECT * FROM driveConflict ORDER BY localMillis DESC")
     fun conflictsFlow(): Flow<List<DriveConflictEntity>>

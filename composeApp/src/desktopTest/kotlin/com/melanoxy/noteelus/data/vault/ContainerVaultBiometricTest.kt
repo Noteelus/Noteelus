@@ -282,4 +282,23 @@ class ContainerVaultBiometricTest {
         assertEquals(VaultAnswer.Done, vault.unlock(containerId, "ok".toCharArray()))
         assertTrue(vault.isOpen(uuid))
     }
+
+    @Test
+    fun cleanUpFilesPurgesOrphanBiometricKeysForDeletedContainers() = runBlocking<Unit> {
+        val containerId = repository.createContainer("OrphanBio")
+        repository.createNote(NotePlace.Container(containerId), "Secret", "text", kotlin.uuid.Uuid.random().toString(), false)
+        val prep = assertIs<SystemPreparation.Prepared>(
+            vault.prepareEncryptionWithPasswordAndSystem(containerId, "1234".toCharArray(), "confirm")
+        ).encryption
+        assertIs<Encryption.Encrypted>(vault.encrypt(prep)).recoveryKey.wipe()
+        val uuid = checkNotNull(database.sealedDao().container(containerId)).uuid
+        assertTrue(vault.hasSystemUnlock(uuid))
+
+        // Delete container permanently behind vault's back (e.g. Trash purge or Drive wipe)
+        assertTrue(vault.lock(containerId))
+        database.sealedDao().deleteContainerForGood(containerId)
+        vault.cleanUpFiles()
+
+        assertFalse(vault.hasSystemUnlock(uuid), "orphan biometric key must be purged by cleanUpFiles()")
+    }
 }

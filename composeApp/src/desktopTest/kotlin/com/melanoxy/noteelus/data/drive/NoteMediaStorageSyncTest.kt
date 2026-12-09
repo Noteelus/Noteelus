@@ -676,4 +676,41 @@ class NoteMediaStorageSyncTest {
             a.close()
         }
     }
+
+    @Test
+    fun evictAttachmentLocallyRefusesLanOrSharedSpaceOrPendingReseal() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            // 1. LAN space: evictAttachmentLocally must refuse because Drive does not back LAN Spaces.
+            val lanSpaceId = a.repository.createSpace(
+                name = "Salon",
+                accentColor = null,
+                driveAccountEmail = com.melanoxy.noteelus.data.local.domain.entities.space.LAN_SPACE_ACCOUNT_SENTINEL,
+            )
+            a.repository.selectSpace(lanSpaceId, reopenLastNote = false)
+            val lanFolder = a.folder("LANFolder")
+            a.file(video, videoBytes)
+            val lanNoteId = a.note(lanFolder, "LanClip", "![Clip]($video)")
+            assertFalse(a.sync.evictAttachmentLocally(video, lanNoteId))
+            assertNotNull(a.fileOrNull(video), "LAN space attachment must not be evicted")
+
+            // 2. Sealed file pending reseal: evictAttachmentLocally must refuse so un-uploaded re-encryption is never lost.
+            val defaultSpace = a.repository.ensureDefaultSpace("Personnel").id
+            a.repository.selectSpace(defaultSpace, reopenLastNote = false)
+            val box = a.container("Coffre")
+            val sealedNoteId = a.noteIn(box, "Secret", "Texte")
+            a.encrypt(box)
+            val containerUuid = checkNotNull(a.database.sealedDao().container(box)).uuid
+            val stored = checkNotNull(a.vaultHere().sealNewFile(sealedNoteId, "secret.mp4", videoBytes))
+            val fileUuid = stored.substringBefore('.')
+            a.type(sealedNoteId, "![Secret]($stored)\n")
+            a.syncedWithFiles()
+            checkNotNull(a.sealedFiles).markResealed(containerUuid, listOf(fileUuid))
+            assertFalse(a.sync.evictAttachmentLocally(stored, sealedNoteId))
+            assertTrue(checkNotNull(a.sealedFiles).exists(checkNotNull(a.sealedFiles).sealedFileOf(containerUuid, fileUuid)))
+        } finally {
+            a.close()
+        }
+    }
 }

@@ -458,4 +458,61 @@ class SealedSyncTest {
         assertEquals(emptyList(), drive.ofKind(DRIVE_KIND_SEALED_NOTE).map { it.name })
         assertEquals(b.notes().map { it.title to it.content }.toSet(), a.notes().map { it.title to it.content }.toSet())
     }
+
+    @Test
+    fun deletedOldPlainEncryptedContainerWaitsWhenAnotherDeviceEditedDrivePlainCopy() = runBlocking<Unit> {
+        markerMayShow = true
+        val box = aBoxOnBoth()
+        a.encrypt(box.id)
+
+        // Before A pushes encryption, B edits the plain note on Drive.
+        val plainOnB = b.note("Première $marker")
+        b.edit(plainOnB.id, "éditée sur B en clair $marker")
+        b.synced()
+
+        // A deletes and empties trash for its unpushed encrypted container: Drive's edited plain copy must NOT be wiped.
+        a.repository.deleteContainer(box.id)
+        a.repository.emptyTrash()
+        a.synced()
+        b.synced()
+
+        assertTrue(drive.holds("éditée sur B en clair $marker"), "Remote plain edits must not be deleted by a stale local delete")
+        assertTrue(b.notes().any { it.content == "éditée sur B en clair $marker" })
+    }
+
+    @Test
+    fun goneFromDriveRefusesWipeWhenLocalSealedChangesOrConflictsExist() = runBlocking<Unit> {
+        val box = aBoxOnBoth()
+        a.encrypt(box.id)
+        a.synced()
+        b.synced()
+
+        // A has an unsynced sealed conflict / pending change, while the sealed container folder vanishes from Drive.
+        val vaultA = a.vaultHere()
+        a.unlock(box.id)
+        val noteId = box.notes.first()
+        val noteUuid = a.noteUuid(noteId)
+        a.database.sealedDao().upsertSealedConflict(
+            com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity(
+                noteUuid = noteUuid,
+                containerUuid = box.uuid,
+                driveFileId = "remote-deleted-file",
+                driveRevision = "99",
+                driveSha256 = "sha-conflict",
+                driveParentUuid = box.folderUuid,
+                driveDeleted = false,
+                theirHead = byteArrayOf(1, 2, 3),
+                theirBody = byteArrayOf(4, 5, 6),
+                theirParentUuid = box.folderUuid,
+                theirDeleted = false,
+            )
+        )
+        val sealedFolder = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single()
+        drive.deleteForGoodByHand(sealedFolder)
+
+        a.synced()
+        // Container must stay on A (conflict protection), and be locked so no plaintext copy remains open.
+        assertNotNull(a.containers().firstOrNull { it.uuid == box.uuid })
+        assertFalse(vaultA.isOpen(box.uuid))
+    }
 }

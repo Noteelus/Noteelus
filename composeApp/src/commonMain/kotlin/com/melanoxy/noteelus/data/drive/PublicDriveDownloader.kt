@@ -81,13 +81,26 @@ class PublicDriveDownloader(private val http: HttpClient) {
                         val location = response.headers[HttpHeaders.Location]
                         val resolved = resolveAllowedGoogleRedirect(currentUrl, location)
                         if (resolved == null) {
-                            terminalOutcome = PublicDownloadOutcome.NotFoundOrPrivate
+                            val redirectHost = runCatching {
+                                location?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+                                    if (raw.startsWith("https://") || raw.startsWith("http://")) Url(raw).host.lowercase()
+                                    else null
+                                }
+                            }.getOrNull()
+                            terminalOutcome = if (redirectHost == "accounts.google.com") {
+                                PublicDownloadOutcome.NotFoundOrPrivate
+                            } else {
+                                PublicDownloadOutcome.Failed("disallowed_redirect")
+                            }
                         } else {
                             redirectTarget = resolved
                         }
                     }
-                    status == 401 || status == 403 || status == 404 -> {
+                    status == 404 -> {
                         terminalOutcome = PublicDownloadOutcome.NotFoundOrPrivate
+                    }
+                    status == 401 || status == 403 -> {
+                        terminalOutcome = PublicDownloadOutcome.Failed("http_$status")
                     }
                     status in 200..299 -> {
                         val contentType = response.headers[HttpHeaders.ContentType]?.lowercase().orEmpty()
@@ -97,8 +110,10 @@ class PublicDriveDownloader(private val http: HttpClient) {
                                 val uuid = VIRUS_UUID_REGEX.find(html)?.groupValues?.getOrNull(1)
                                 val base = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
                                 htmlConfirmUrl = if (uuid != null) "$base&uuid=$uuid" else base
-                            } else {
+                            } else if ("accounts.google.com" in html || "ServiceLogin" in html) {
                                 terminalOutcome = PublicDownloadOutcome.NotFoundOrPrivate
+                            } else {
+                                terminalOutcome = PublicDownloadOutcome.Failed("unexpected_html")
                             }
                         } else {
                             terminalOutcome = PublicDownloadOutcome.Ok(read(response))
@@ -120,7 +135,7 @@ class PublicDriveDownloader(private val http: HttpClient) {
             }
             return PublicDownloadOutcome.Failed("empty_response")
         }
-        return PublicDownloadOutcome.NotFoundOrPrivate
+        return PublicDownloadOutcome.Failed("too_many_redirects")
     }
 
     private fun resolveAllowedGoogleRedirect(baseUrl: String, location: String?): String? {

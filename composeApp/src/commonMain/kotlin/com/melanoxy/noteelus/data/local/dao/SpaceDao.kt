@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_ACC
 import com.melanoxy.noteelus.data.local.domain.entities.space.SHARED_WITH_ME_SPACE_UUID
 import com.melanoxy.noteelus.data.local.domain.entities.space.SPACE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.syncUuid
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import kotlinx.coroutines.flow.Flow
 
@@ -116,6 +117,19 @@ interface SpaceDao {
     @Query("UPDATE $SPACE_TABLE_NAME SET driveAccountEmail = :email, updatedInstant = :updatedInstant WHERE id = :spaceId AND deletedAt IS NULL")
     suspend fun setDriveAccountEmail(spaceId: Long, email: String?, updatedInstant: Long)
 
+    @Transaction
+    suspend fun updateSpaceDriveAccount(spaceId: Long, email: String?, updatedInstant: Long) {
+        val current = spaceById(spaceId) ?: return
+        val normalizedNew = email?.trim()?.takeIf { it.isNotEmpty() }
+        val oldAccountKey = current.driveAccountEmail?.trim()?.lowercase().orEmpty()
+        val newAccountKey = normalizedNew?.lowercase().orEmpty()
+        if (oldAccountKey != newAccountKey) {
+            detachSpaceFromAccount(oldAccountKey, current.syncUuid, spaceId)
+            if (current.remoteUuid != null) clearRemoteUuid(spaceId)
+        }
+        setDriveAccountEmail(spaceId, normalizedNew, updatedInstant)
+    }
+
     @Query("UPDATE $SPACE_TABLE_NAME SET lastOpenNoteId = :noteId WHERE id = :spaceId")
     suspend fun setLastOpenNoteId(spaceId: Long, noteId: Long?)
 
@@ -208,8 +222,87 @@ interface SpaceDao {
     @Query("DELETE FROM $FOLDER_TABLE_NAME WHERE containerId IS NULL AND spaceId IS NULL")
     suspend fun deleteOrphanRootFolders()
 
-    @Query("DELETE FROM $SPACE_TABLE_NAME WHERE driveAccountEmail = :email")
+    @Query("DELETE FROM $SPACE_TABLE_NAME WHERE LOWER(driveAccountEmail) = LOWER(:email)")
     suspend fun deleteSpacesForAccount(email: String)
+
+    @Query("UPDATE $SPACE_TABLE_NAME SET remoteUuid = NULL WHERE id = :spaceId")
+    suspend fun clearRemoteUuid(spaceId: Long)
+
+    @Query("DELETE FROM spaceSync WHERE LOWER(accountKey) = LOWER(:accountKey) AND uuid = :spaceSyncUuid")
+    suspend fun deleteSpaceSyncForUuid(accountKey: String, spaceSyncUuid: String)
+
+    @Query("DELETE FROM containerSync WHERE LOWER(accountKey) = LOWER(:accountKey) AND uuid IN (SELECT uuid FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)")
+    suspend fun deleteContainerSyncInSpace(accountKey: String, spaceId: Long)
+
+    @Query(
+        "DELETE FROM folderSync WHERE LOWER(accountKey) = LOWER(:accountKey) AND uuid IN (" +
+            "SELECT uuid FROM $FOLDER_TABLE_NAME WHERE (containerId IS NULL AND spaceId = :spaceId) " +
+            "OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId))"
+    )
+    suspend fun deleteFolderSyncInSpace(accountKey: String, spaceId: Long)
+
+    @Query(
+        "DELETE FROM noteSync WHERE LOWER(accountKey) = LOWER(:accountKey) AND uuid IN (" +
+            "SELECT uuid FROM $NOTE_TABLE_NAME WHERE containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId) " +
+            "OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE (containerId IS NULL AND spaceId = :spaceId) " +
+            "OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)))"
+    )
+    suspend fun deleteNoteSyncInSpace(accountKey: String, spaceId: Long)
+
+    @Query(
+        "DELETE FROM driveConflict WHERE LOWER(accountKey) = LOWER(:accountKey) AND noteUuid IN (" +
+            "SELECT uuid FROM $NOTE_TABLE_NAME WHERE containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId) " +
+            "OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE (containerId IS NULL AND spaceId = :spaceId) " +
+            "OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)))"
+    )
+    suspend fun deleteDriveConflictsInSpace(accountKey: String, spaceId: Long)
+
+    @Query("DELETE FROM sealedSync WHERE LOWER(accountKey) = LOWER(:accountKey) AND containerUuid IN (SELECT uuid FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)")
+    suspend fun deleteSealedSyncInSpace(accountKey: String, spaceId: Long)
+
+    @Query("DELETE FROM sealedConflict WHERE LOWER(accountKey) = LOWER(:accountKey) AND containerUuid IN (SELECT uuid FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)")
+    suspend fun deleteSealedConflictsInSpace(accountKey: String, spaceId: Long)
+
+    @Query("DELETE FROM driveDeleteForGood WHERE LOWER(accountKey) = LOWER(:accountKey) AND containerUuid IN (SELECT uuid FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)")
+    suspend fun deleteDriveDeleteForGoodInSpace(accountKey: String, spaceId: Long)
+
+    @Query(
+        "DELETE FROM sharedOut WHERE LOWER(accountKey) = LOWER(:accountKey) AND (" +
+            "itemUuid IN (SELECT uuid FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId) " +
+            "OR itemUuid IN (SELECT uuid FROM $FOLDER_TABLE_NAME WHERE (containerId IS NULL AND spaceId = :spaceId) OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId)) " +
+            "OR itemUuid IN (SELECT uuid FROM $NOTE_TABLE_NAME WHERE containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId) " +
+            "OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE (containerId IS NULL AND spaceId = :spaceId) OR containerId IN (SELECT id FROM $CONTAINER_TABLE_NAME WHERE spaceId = :spaceId))))"
+    )
+    suspend fun deleteSharedOutInSpace(accountKey: String, spaceId: Long)
+
+    @Transaction
+    suspend fun detachSpaceFromAccount(accountKey: String, spaceSyncUuid: String, spaceId: Long) {
+        deleteSpaceSyncForUuid(accountKey, spaceSyncUuid)
+        deleteContainerSyncInSpace(accountKey, spaceId)
+        deleteFolderSyncInSpace(accountKey, spaceId)
+        deleteNoteSyncInSpace(accountKey, spaceId)
+        deleteDriveConflictsInSpace(accountKey, spaceId)
+        deleteSealedSyncInSpace(accountKey, spaceId)
+        deleteSealedConflictsInSpace(accountKey, spaceId)
+        deleteDriveDeleteForGoodInSpace(accountKey, spaceId)
+        deleteSharedOutInSpace(accountKey, spaceId)
+    }
+
+    @Query("DELETE FROM sealedConflict WHERE LOWER(accountKey) = LOWER(:accountKey) AND containerUuid = :containerUuid")
+    suspend fun deleteSealedConflictsForContainerInAccount(accountKey: String, containerUuid: String)
+
+    @Query(
+        "DELETE FROM driveConflict WHERE LOWER(accountKey) = LOWER(:accountKey) AND noteUuid IN (" +
+            "SELECT uuid FROM $NOTE_TABLE_NAME WHERE containerId = :containerId " +
+            "OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE containerId = :containerId))"
+    )
+    suspend fun deleteDriveConflictsForContainerInAccount(accountKey: String, containerId: Long)
+
+    @Transaction
+    suspend fun clearContainerConflictsForAccount(accountKey: String, containerId: Long, containerUuid: String) {
+        deleteSealedConflictsForContainerInAccount(accountKey, containerUuid)
+        deleteDriveConflictsForContainerInAccount(accountKey, containerId)
+    }
 
     @Query("DELETE FROM spaceSync WHERE accountKey = :accountKey")
     suspend fun deleteSpaceSyncForAccount(accountKey: String)
@@ -248,7 +341,7 @@ interface SpaceDao {
     // to a secondary Google account on this device without touching Drive itself.
     @Transaction
     suspend fun hardDeleteAccountData(email: String) {
-        val accountKey = email.lowercase()
+        val accountKey = email.trim().lowercase()
         deleteSpacesForAccount(email)
         deleteSpaceSyncForAccount(accountKey)
         deleteContainerSyncForAccount(accountKey)

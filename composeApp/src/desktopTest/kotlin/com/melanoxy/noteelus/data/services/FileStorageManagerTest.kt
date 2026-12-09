@@ -2,6 +2,10 @@ package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -163,5 +167,37 @@ class FileStorageManagerTest {
         assertContentEquals(byteArrayOf(4, 5), target.readBytes())
         assertFalse(part.exists())
         folder.deleteRecursively()
+    }
+
+    @Test
+    fun siblingPrefixDirectoryOutsideAppStorageIsRejectedAndConcurrentSavesDoNotCollide() = runTest {
+        val storageDir = File(fileStorageManager.getStoragePath()).canonicalFile
+        val evilSiblingDir = File("${storageDir.path}-evil").apply { mkdirs() }
+        val evilFile = File(evilSiblingDir, "secret.txt").apply { writeText("do-not-read") }
+        try {
+            assertFalse(fileStorageManager.fileExists(evilFile.path))
+            assertEquals(null, fileStorageManager.readFile(evilFile.path))
+            assertEquals(null, fileStorageManager.fileSize(evilFile.path))
+            assertEquals(null, fileStorageManager.readPiece(evilFile.path, 0, 10))
+            assertFalse(fileStorageManager.deleteFile(evilFile.path))
+            assertTrue(evilFile.exists(), "Sibling prefix file outside storage must never be deleted")
+        } finally {
+            evilSiblingDir.deleteRecursively()
+        }
+
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879b.bin"
+        val payloadA = ByteArray(4096) { 0x11 }
+        val payloadB = ByteArray(4096) { 0x22 }
+        coroutineScope {
+            (1..8).map { i ->
+                async(Dispatchers.IO) {
+                    val bytes = if (i % 2 == 0) payloadA else payloadB
+                    fileStorageManager.saveFileNamed(name, bytes)
+                }
+            }.awaitAll()
+        }
+        val written = File(storageDir, name).readBytes()
+        assertTrue(written.contentEquals(payloadA) || written.contentEquals(payloadB))
+        assertTrue(filesUnderHome().none { it.name.endsWith(".part") })
     }
 }

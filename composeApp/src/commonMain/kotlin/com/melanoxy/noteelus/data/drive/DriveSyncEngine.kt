@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.SpaceSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.space.SpaceEntity
+import com.melanoxy.noteelus.data.local.domain.entities.space.syncUuid
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.MEDIA_STORAGE_LOCAL
@@ -31,9 +32,12 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.NoteSnapshotReason
 import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 const val DRIVE_ROOT_NAME = "Noteelus"
 const val NOTE_FILE_EXTENSION = ".md" // as Tout exporter names them
@@ -263,8 +267,11 @@ private class DriveTree(
             .byUuid(folderFileIds)
         parentUuidOfFile = containerUuidOfFile + folders.entries.associate { (uuid, file) -> file.id to uuid }
         val noteFiles = files.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
+        val goneFolderIds = files.filter { it.appProperties[FOLDER_GONE] == "1" }.mapTo(HashSet()) { it.id }
         notes = noteFiles.filter { file -> file.parents.any { it in parentUuidOfFile } }.byUuid(noteFileIds)
-        elsewhere = noteFiles.filter { it.uuid != null && noteFileIds[it.uuid] == it.id }.mapNotNull { it.uuid }.toSet() - notes.keys
+        elsewhere = noteFiles.filter {
+            it.uuid != null && noteFileIds[it.uuid] == it.id && it.parents.none { p -> p in goneFolderIds }
+        }.mapNotNull { it.uuid }.toSet() - notes.keys
     }
 
     // Its folder's uuid, or its container's for a note directly in one
@@ -281,7 +288,8 @@ private class DriveTree(
     // Two files with one uuid (a copy made on Drive): the one sync knows, otherwise the oldest
     private fun List<DriveFile>.byUuid(knownFileIds: Map<String, String>): Map<String, DriveFile> {
         return filter { it.uuid != null }.groupBy { it.uuid!! }.mapValues { (uuid, same) ->
-            same.firstOrNull { it.id == knownFileIds[uuid] } ?: same.minBy { it.createdTime }
+            same.firstOrNull { it.id == knownFileIds[uuid] }
+                ?: same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
         }
     }
 }
@@ -290,6 +298,7 @@ internal data class NotesSyncResult(
     val fullSync: Boolean,
     val remoteItemsChanged: Boolean,
     val remoteMediaChanged: Boolean,
+    val hasDeferredCrossAccountCollision: Boolean = false,
 )
 
 // One sync, both ways, by uuid. A side changed since the last sync is one that differs from the
@@ -304,10 +313,11 @@ internal class DriveSyncEngine(
     private val sealed: SealedDrivePass? = null,
     private val onRemoteMediaStorageChanged: suspend (Set<String>, NoteMediaStorage) -> Unit = { _, _ -> },
     private val versionHistory: NoteVersionHistoryStore? = null,
+    private val cacheMutex: Mutex = Mutex(),
 ) {
     private val rawDao: DriveDao = (dao as? AccountDriveDao)?.raw ?: dao
     private val accountKey: String = (dao as? AccountDriveDao)?.accountKey.orEmpty()
-    private val agentPass = DriveAgentPass(drive, dao, rawDao, accountKey, session, clock, versionHistory)
+    private val agentPass = DriveAgentPass(drive, dao, rawDao, accountKey, session, clock, versionHistory, cacheMutex)
 
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
@@ -346,8 +356,12 @@ internal class DriveSyncEngine(
         val remoteMediaChanged: Boolean,
     )
 
+    private var deferredCrossAccountCollision = false
+
     suspend fun syncOnce(signedInEmail: String? = null): NotesSyncResult {
         session.flush()
+        deferredCrossAccountCollision = false
+        val previousChangePageToken = dao.accountRoot()?.changePageToken
         val loaded = loadRemoteItems(signedInEmail)
         val rootId = loaded.rootId
         val files = loaded.files
@@ -360,6 +374,25 @@ internal class DriveSyncEngine(
         val spaceContext = if (!spacesMode) {
             DriveSpaceContext.Legacy
         } else {
+            if (accountKey.isNotEmpty() && rawDao.allSpacesForAccount(accountKey).isEmpty() && remoteSpacesBefore.isEmpty()) {
+                val hasLegacyUnderRoot = files.any {
+                    it.appProperties[FOLDER_GONE] != "1" &&
+                        rootId in it.parents &&
+                        it.appProperties[DRIVE_KIND] in setOf(DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_SEALED_CONTAINER)
+                }
+                if (hasLegacyUnderRoot) {
+                    val nowInstant = clock.now()
+                    rawDao.insertSpace(
+                        SpaceEntity(
+                            name = accountKey.substringBefore('@').ifBlank { "Drive" },
+                            driveAccountEmail = accountKey,
+                            position = rawDao.nextSpacePosition(),
+                            creationInstant = nowInstant,
+                            updatedInstant = nowInstant,
+                        )
+                    )
+                }
+            }
             val spacePass = syncSpaces(rootId, files)
             createdSpaces = spacePass.created
             remoteSpaceFiles = spacePass.remotes
@@ -427,10 +460,14 @@ internal class DriveSyncEngine(
             locallyModifiedNoteUuids = locallyModifiedNoteUuids,
             skipIndexWrite = skipIndexWrite,
         )
+        if (deferredCrossAccountCollision) {
+            cacheMutex.withLock { dao.updateChangePageToken(previousChangePageToken) }
+        }
         return NotesSyncResult(
             fullSync = loaded.fullSync,
             remoteItemsChanged = loaded.remoteItemsChanged,
             remoteMediaChanged = loaded.remoteMediaChanged,
+            hasDeferredCrossAccountCollision = deferredCrossAccountCollision,
         )
     }
 
@@ -438,10 +475,10 @@ internal class DriveSyncEngine(
     suspend fun hasChangesToPush(): Boolean {
         val spacesMode = rawDao.allSpaces().isNotEmpty()
         val allSpacesForAcc = if (spacesMode) rawDao.allSpacesForAccount(accountKey) else emptyList()
-        val spaceUuidById = allSpacesForAcc.associate { it.id to it.uuid }
-        val defaultSpaceUuid = (allSpacesForAcc.firstOrNull { it.deletedAt == null } ?: allSpacesForAcc.firstOrNull())?.uuid
+        val spaceUuidById = allSpacesForAcc.associate { it.id to it.syncUuid }
+        val defaultSpaceUuid = (allSpacesForAcc.firstOrNull { it.deletedAt == null } ?: allSpacesForAcc.firstOrNull())?.syncUuid
         if (spacesMode) {
-            val localSpaces = allSpacesForAcc.associateBy { it.uuid }
+            val localSpaces = allSpacesForAcc.associateBy { it.syncUuid }
             val spaceBases = rawDao.spaceSyncRows(accountKey).associateBy { it.uuid }
             if (localSpaces.keys != spaceBases.keys || localSpaces.any { (uuid, local) ->
                     local.spaceState() != spaceBases.getValue(uuid).spaceState()
@@ -497,9 +534,18 @@ internal class DriveSyncEngine(
 
     private suspend fun cacheRemote(file: DriveFile): DriveFile {
         if (file.appProperties[DRIVE_KIND] in DRIVE_TRACKED_KINDS) {
-            dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey)))
+            cacheMutex.withLock {
+                dao.upsertRemoteFiles(listOf(file.toRemoteEntity(accountKey)))
+            }
         }
         return file
+    }
+
+    private suspend fun deleteCachedRemote(fileIds: List<String>) {
+        if (fileIds.isEmpty()) return
+        cacheMutex.withLock {
+            dao.deleteRemoteFiles(fileIds)
+        }
     }
 
     private suspend fun loadRemoteItems(signedInEmail: String?): LoadedRemoteItems {
@@ -514,7 +560,7 @@ internal class DriveSyncEngine(
             (nowMs - accountRoot.lastFullSyncMillis) < FULL_SYNC_RECONCILE_INTERVAL_MS
 
         if (deltaEligible) {
-            val delta = applyDriveChanges(drive, dao, accountRoot, accountKey)
+            val delta = applyDriveChanges(drive, dao, accountRoot, accountKey, cacheMutex)
             if (!delta.requiresFullSync) {
                 val cachedRoot = dao.remoteFile(accountRoot.rootFolderId)?.toDriveFile()
                 if (cachedRoot != null && !cachedRoot.trashed && cachedRoot.appProperties[DRIVE_KIND] == DRIVE_KIND_ROOT) {
@@ -542,23 +588,25 @@ internal class DriveSyncEngine(
         val effectiveStartToken = if (existingRoot == null) drive.getStartPageToken() else startToken
         val rootChanged = accountRoot?.rootFolderId != root.id ||
             (accountRoot.accountEmail != null && signedInEmail != null && !accountRoot.accountEmail.equals(signedInEmail, ignoreCase = true))
-        if (rootChanged) {
-            dao.startOverWithRoot(root.id)
-            sealed?.startOver()
-        }
         val itemsWithoutRoot = listed.filter { it.appProperties[DRIVE_KIND] != DRIVE_KIND_ROOT }
         val toCache = (itemsWithoutRoot + root).distinctBy { it.id }.map { it.toRemoteEntity(accountKey) }
-        dao.replaceRemoteFilesByKinds(DRIVE_ITEM_KINDS + DRIVE_KIND_ROOT, toCache)
-        dao.setAccountRoot(
-            DriveAccountRootEntity(
-                accountKey = accountKey,
-                rootFolderId = root.id,
-                changePageToken = effectiveStartToken,
-                lastFullSyncMillis = nowMs,
-                attachmentsCacheSeeded = false,
-                accountEmail = signedInEmail ?: accountRoot?.accountEmail,
+        cacheMutex.withLock {
+            if (rootChanged) {
+                dao.startOverWithRoot(root.id)
+                sealed?.startOver()
+            }
+            dao.replaceRemoteFilesByKinds(DRIVE_ITEM_KINDS + DRIVE_KIND_ROOT, toCache)
+            dao.setAccountRoot(
+                DriveAccountRootEntity(
+                    accountKey = accountKey,
+                    rootFolderId = root.id,
+                    changePageToken = effectiveStartToken,
+                    lastFullSyncMillis = nowMs,
+                    attachmentsCacheSeeded = false,
+                    accountEmail = signedInEmail ?: accountRoot?.accountEmail,
+                )
             )
-        )
+        }
         return LoadedRemoteItems(
             rootId = root.id,
             files = itemsWithoutRoot,
@@ -579,23 +627,22 @@ internal class DriveSyncEngine(
     private fun spaceProperties(space: SpaceEntity): Map<String, String> =
         mapOf(
             DRIVE_KIND to DRIVE_KIND_SPACE,
-            DRIVE_UUID to space.uuid,
+            DRIVE_UUID to space.syncUuid,
             SPACE_COLOR to spaceColorName(space.accentColor),
             SPACE_POSITION to space.position.toString(),
         ) + (if (space.deletedAt != null) mapOf(FOLDER_DELETED to "1") else emptyMap())
 
     private suspend fun syncSpaces(rootId: String, files: List<DriveFile>): SpacePassResult {
         val bases = rawDao.spaceSyncRows(accountKey).associateBy { it.uuid }
-        val knownIds = bases.mapValues { it.value.fileId }
         val remotes = files.filter {
             it.appProperties[DRIVE_KIND] == DRIVE_KIND_SPACE &&
                 it.appProperties[FOLDER_GONE] != "1" &&
                 rootId in it.parents &&
                 it.uuid != null
-        }.groupBy { it.uuid!! }.mapValues { (uuid, same) ->
-            same.firstOrNull { it.id == knownIds[uuid] } ?: same.minBy { it.createdTime }
+        }.groupBy { it.uuid!! }.mapValues { (_, same) ->
+            same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id })
         }
-        val locals = rawDao.allSpacesForAccount(accountKey).associateBy { it.uuid }
+        val locals = rawDao.allSpacesForAccount(accountKey).associateBy { it.syncUuid }
         val created = mutableSetOf<String>()
         val spaceFolderIds = mutableMapOf<String, String>()
 
@@ -609,9 +656,17 @@ internal class DriveSyncEngine(
                         spaceFolderIds[uuid] = remote.id
                     }
                 }
-                remote == null -> if (base == null) {
-                    spaceFolderIds[uuid] = createSpace(rootId, local)
-                    created += uuid
+                remote == null -> {
+                    val recreateTombstone = base != null && base.fileId.isEmpty() && (
+                        local.deletedAt == null ||
+                            local.name != base.name ||
+                            spaceColorName(local.accentColor) != base.color
+                        )
+                    if (base == null || recreateTombstone) {
+                        if (base != null) rawDao.deleteSpaceSyncRow(uuid, accountKey)
+                        spaceFolderIds[uuid] = createSpace(rootId, local)
+                        created += uuid
+                    }
                 }
                 else -> {
                     spaceFolderIds[uuid] = remote.id
@@ -625,20 +680,21 @@ internal class DriveSyncEngine(
             active = true,
             spaceFolderIds = spaceFolderIds,
             spaceUuidOfFolderId = spaceFolderIds.entries.associate { (uuid, fileId) -> fileId to uuid },
-            spaceIdByUuid = finalLocals.associate { it.uuid to it.id },
-            spaceUuidById = finalLocals.associate { it.id to it.uuid },
+            spaceIdByUuid = finalLocals.associate { it.syncUuid to it.id },
+            spaceUuidById = finalLocals.associate { it.id to it.syncUuid },
             defaultSpaceId = defaultSpace?.id,
-            defaultSpaceUuid = defaultSpace?.uuid,
+            defaultSpaceUuid = defaultSpace?.syncUuid,
         )
         return SpacePassResult(context, created, remotes)
     }
 
     private suspend fun createSpace(rootId: String, local: SpaceEntity): String {
+        val syncUuid = local.syncUuid
         val file = cacheRemote(drive.createFolder(local.name, rootId, spaceProperties(local)))
         made += file.id
         rawDao.upsertSpaceSyncRow(
             SpaceSyncEntity(
-                uuid = local.uuid,
+                uuid = syncUuid,
                 fileId = file.id,
                 name = local.name,
                 color = spaceColorName(local.accentColor),
@@ -651,12 +707,14 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun importSpace(uuid: String, remote: DriveFile): Boolean {
-        if (rawDao.space(uuid) != null) {
-            rawDao.deleteSpaceSyncRow(uuid, accountKey)
-            return false
+        if (rawDao.spaceByRemoteUuid(uuid, accountKey) != null) {
+            return true
         }
         val state = remote.spaceState
         val color = AccentColor.entries.firstOrNull { it.name == state.color }
+        val collides = rawDao.anySpaceByUuid(uuid) != null
+        val localUuid = if (collides) Uuid.random().toString() else uuid
+        val remoteUuid = if (collides) uuid else null
         rawDao.insertSpace(
             SpaceEntity(
                 name = state.name,
@@ -666,7 +724,8 @@ internal class DriveSyncEngine(
                 deletedAt = if (state.deleted) remote.modifiedTime else null,
                 updatedInstant = remote.modifiedTime,
                 creationInstant = remote.createdTime,
-                uuid = uuid,
+                uuid = localUuid,
+                remoteUuid = remoteUuid,
             )
         )
         rawDao.upsertSpaceSyncRow(
@@ -718,7 +777,7 @@ internal class DriveSyncEngine(
             )
         }
         val row = SpaceSyncEntity(
-            uuid = local.uuid,
+            uuid = local.syncUuid,
             fileId = remote.id,
             name = merged.name,
             color = merged.color,
@@ -738,7 +797,7 @@ internal class DriveSyncEngine(
         files: List<DriveFile>,
         sealedDeletedFolderIds: Set<String>,
     ) {
-        val locals = rawDao.allSpacesForAccount(accountKey).associateBy { it.uuid }
+        val locals = rawDao.allSpacesForAccount(accountKey).associateBy { it.syncUuid }
         for (base in rawDao.spaceSyncRows(accountKey).filter { it.uuid !in created }) {
             val local = locals[base.uuid]
             val remote = remoteSpaces[base.uuid]
@@ -754,16 +813,28 @@ internal class DriveSyncEngine(
                             remote!!.id in it.parents
                     }
                     if (!holdsPlain && !holdsSealed) {
-                        val updated = drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
-                        if (dao.remoteFile(remote.id) != null) {
-                            dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
-                        }
+                        cacheRemote(drive.update(remote!!.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1")))
                     }
                     rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
                 }
                 remote == null -> {
-                    rawDao.deleteSpaceIfEmpty(local.id)
-                    rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
+                    if (rawDao.deleteSpaceIfEmpty(local.id) > 0) {
+                        rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
+                    } else if (!rawDao.hasLiveChildrenInSpace(local.id)) {
+                        val ts = now()
+                        rawDao.softDeleteSpace(local.id, ts, ts)
+                        rawDao.upsertSpaceSyncRow(
+                            base.copy(
+                                fileId = "",
+                                name = local.name,
+                                color = spaceColorName(local.accentColor),
+                                position = local.position,
+                                deleted = true,
+                            )
+                        )
+                    } else {
+                        rawDao.deleteSpaceSyncRow(base.uuid, accountKey)
+                    }
                 }
             }
         }
@@ -782,7 +853,17 @@ internal class DriveSyncEngine(
             val remote = tree.containers[uuid]
             when {
                 local == null -> if (base == null && remote != null) importContainer(uuid, remote, spaceContext)
-                remote == null -> if (base == null) createContainer(rootId, local, spaceContext)?.let { created[uuid] = it }
+                remote == null -> {
+                    val recreateTombstone = base != null && base.fileId.isEmpty() && (
+                        local.deletedAt == null ||
+                            local.name != base.name ||
+                            local.color.name != base.color
+                        )
+                    if (base == null || recreateTombstone) {
+                        if (base != null) dao.deleteContainerSyncRow(uuid)
+                        createContainer(rootId, local, spaceContext)?.let { created[uuid] = it }
+                    }
+                }
                 else -> mergeContainer(local, base, remote, rootId, spaceContext)
             }
         }
@@ -806,10 +887,34 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun importContainer(uuid: String, remote: DriveFile, spaceContext: DriveSpaceContext) {
-        if (rawDao.allContainers().any { it.uuid == uuid }) return
         val spaceUuid = spaceContext.remoteSpaceUuidOf(remote)
         val spaceId = spaceContext.localSpaceIdForRemoteUuid(spaceUuid)
+        if (accountKey.isNotEmpty() && spaceId == null) return
+        val existing = rawDao.container(uuid)
         val state = remote.containerState(spaceUuid)
+        if (existing != null) {
+            val owner = rawDao.containerAccountKey(uuid)
+            if (owner != null && owner != accountKey) {
+                if (existing.deletedAt != null && !existing.isEncrypted) {
+                    val relocated = rawDao.relocateContainerByUuid(
+                        uuid = uuid,
+                        name = state.name,
+                        color = containerColorOf(state.color),
+                        deletedAt = if (state.deleted) remote.modifiedTime.toEpochMilliseconds() else null,
+                        spaceId = spaceId,
+                        updatedAt = remote.modifiedTime.toEpochMilliseconds(),
+                        position = dao.nextContainerPosition(spaceId),
+                    )
+                    if (relocated == 1) {
+                        rawDao.deleteContainerSyncRowInOtherAccounts(uuid, accountKey)
+                        dao.upsertContainerSyncRow(ContainerSyncEntity(uuid, remote.id, state.name, state.color, state.deleted, spaceUuid = state.spaceUuid))
+                        return
+                    }
+                }
+                deferredCrossAccountCollision = true
+            }
+            return
+        }
         dao.insertContainer(
             ContainerEntity(
                 name = state.name,
@@ -842,6 +947,7 @@ internal class DriveSyncEngine(
             val deletedAt = if (merged.deleted) now() else null
             val written = if (spaceContext.active) {
                 val targetSpaceId = spaceContext.localSpaceIdForRemoteUuid(merged.spaceUuid)
+                if (accountKey.isNotEmpty() && targetSpaceId == null) return
                 dao.updateContainerIfUnchangedInSpace(
                     local.id, merged.name, containerColorOf(merged.color), deletedAt, targetSpaceId, now(),
                     local.name, local.color, local.deletedAt?.toEpochMilliseconds(), local.spaceId,
@@ -857,16 +963,16 @@ internal class DriveSyncEngine(
         if (merged != driveState) {
             val moved = spaceContext.active && merged.spaceUuid != driveState.spaceUuid
             val moveTo = if (moved) spaceContext.spaceFolderIds[merged.spaceUuid] else null
-            if (moved && moveTo == null) return
             val moveFrom = if (moved) remote.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == rootId } else null
+            if (moved && (moveTo == null || moveFrom == null)) return
             touched += remote.id
             cacheRemote(
                 drive.update(
                     remote.id,
                     name = merged.name,
                     trashed = if (remote.trashed && !merged.deleted) false else null,
-                    moveFrom = moveFrom.takeIf { moveTo != null },
-                    moveTo = moveTo.takeIf { moveFrom != null },
+                    moveFrom = moveFrom,
+                    moveTo = moveTo,
                     appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null, CONTAINER_COLOR to merged.color),
                 )
             )
@@ -890,17 +996,23 @@ internal class DriveSyncEngine(
                         tree.folders.any { (uuid, folder) -> remote!!.id in folder.parents && uuid !in goneFolders }
                     if (!holds) {
                         touched += remote!!.id
-                        val updated = drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
-                        if (dao.remoteFile(remote.id) != null) {
-                            dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
-                        }
+                        cacheRemote(drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1")))
                         gone += base.uuid
                     }
                     dao.deleteContainerSyncRow(base.uuid)
                 }
                 remote == null -> {
-                    dao.deleteContainerIfEmpty(local.id)
-                    dao.deleteContainerSyncRow(base.uuid)
+                    if (dao.deleteContainerIfEmpty(local.id) > 0) {
+                        dao.deleteContainerSyncRow(base.uuid)
+                    } else if (!dao.hasLiveFoldersInContainer(local.id) && !dao.hasLiveDirectNotesInContainer(local.id)) {
+                        val ts = now()
+                        dao.softDeleteContainer(local.id, ts, ts)
+                        dao.upsertContainerSyncRow(
+                            base.copy(fileId = "", name = local.name, color = local.color.name, deleted = true)
+                        )
+                    } else {
+                        dao.deleteContainerSyncRow(base.uuid)
+                    }
                 }
             }
         }
@@ -929,7 +1041,15 @@ internal class DriveSyncEngine(
             when {
                 // Deleted for good on one side: settled once the notes are, in finishFolders
                 local == null -> if (base == null && remote != null) importFolder(uuid, remote, tree, levels, spaceContext)
-                remote == null -> if (base == null) createFolder(local, levels, spaceContext)?.let { created[uuid] = it }
+                remote == null -> {
+                    val recreateTombstone = base != null && base.fileId.isEmpty() && (
+                        local.deletedAt == null || local.name != base.name
+                        )
+                    if (base == null || recreateTombstone) {
+                        if (base != null) dao.deleteFolderSyncRow(uuid)
+                        createFolder(local, levels, spaceContext)?.let { created[uuid] = it }
+                    }
+                }
                 else -> mergeFolder(local, base, remote, tree, levels, spaceContext)
             }
         }
@@ -938,7 +1058,7 @@ internal class DriveSyncEngine(
 
     // The containers both ways: by local id, by uuid, and the Drive folder each level is
     private class Levels(
-        private val rootId: String,
+        val rootId: String,
         containers: List<ContainerEntity>,
         private val containerFileIds: Map<String, String>,
         private val spaceContext: DriveSpaceContext,
@@ -969,12 +1089,36 @@ internal class DriveSyncEngine(
 
     // One whose container is not here waits for it
     private suspend fun importFolder(uuid: String, remote: DriveFile, tree: DriveTree, levels: Levels, spaceContext: DriveSpaceContext) {
-        if (rawDao.allFolders().any { it.uuid == uuid }) return
         val state = tree.folderState(remote)
         // A plain folder never lands in an encrypted container
         if (state.containerUuid in sealedHere.containers) return
         val containerId = state.containerUuid?.let { levels.idOf(it) ?: return }
         val spaceId = if (containerId == null) spaceContext.localSpaceIdForRemoteUuid(state.spaceUuid) else null
+        if (containerId == null && accountKey.isNotEmpty() && spaceId == null) return
+        val existing = rawDao.folder(uuid)
+        if (existing != null) {
+            val owner = rawDao.folderAccountKey(uuid)
+            if (owner != null && owner != accountKey) {
+                if (existing.deletedAt != null && existing.sealedHead == null) {
+                    val relocated = rawDao.relocateFolderByUuid(
+                        uuid = uuid,
+                        name = state.name,
+                        deletedAt = if (state.deleted) remote.modifiedTime.toEpochMilliseconds() else null,
+                        containerId = containerId,
+                        spaceId = spaceId,
+                        updatedAt = remote.modifiedTime.toEpochMilliseconds(),
+                        position = dao.nextFolderPosition(containerId, spaceId),
+                    )
+                    if (relocated == 1) {
+                        rawDao.deleteFolderSyncRowInOtherAccounts(uuid, accountKey)
+                        dao.upsertFolderSyncRow(FolderSyncEntity(uuid, remote.id, state.name, state.deleted, state.containerUuid, state.spaceUuid))
+                        return
+                    }
+                }
+                deferredCrossAccountCollision = true
+            }
+            return
+        }
         dao.insertFolder(
             FolderEntity(
                 name = state.name,
@@ -1017,6 +1161,7 @@ internal class DriveSyncEngine(
             val deletedAt = if (merged.deleted) now() else null
             val written = if (spaceContext.active) {
                 val spaceId = if (containerId == null) spaceContext.localSpaceIdForRemoteUuid(merged.spaceUuid) else null
+                if (containerId == null && accountKey.isNotEmpty() && spaceId == null) return
                 dao.updateFolderIfUnchangedInSpace(
                     local.id, merged.name, deletedAt, containerId, spaceId, now(),
                     local.name, local.deletedAt?.toEpochMilliseconds(), local.containerId, local.spaceId,
@@ -1033,19 +1178,20 @@ internal class DriveSyncEngine(
             val moved = merged.containerUuid != driveState.containerUuid ||
                 (merged.containerUuid == null && spaceContext.active && merged.spaceUuid != driveState.spaceUuid)
             val moveTo = levels.fileIdOf(merged.containerUuid, merged.spaceUuid)
-            if (moved && moveTo == null) return // its new container or Space goes to Drive first
             val moveFrom = if (moved) {
-                levels.fileIdOf(driveState.containerUuid, driveState.spaceUuid)
-                    ?: remote.parents.firstOrNull { it in spaceContext.spaceUuidOfFolderId || it == tree.containers[driveState.containerUuid]?.id }
+                remote.parents.firstOrNull {
+                    it in spaceContext.spaceUuidOfFolderId || it == levels.rootId || it == tree.containers[driveState.containerUuid]?.id
+                } ?: levels.fileIdOf(driveState.containerUuid, driveState.spaceUuid)
             } else null
+            if (moved && (moveTo == null || moveFrom == null)) return // its new container or Space goes to Drive first
             touched += remote.id
             cacheRemote(
                 drive.update(
                     remote.id,
                     name = merged.name,
                     trashed = if (remote.trashed && !merged.deleted) false else null,
-                    moveFrom = moveFrom?.takeIf { moveTo != null },
-                    moveTo = moveTo.takeIf { moveFrom != null },
+                    moveFrom = moveFrom,
+                    moveTo = moveTo,
                     appProperties = mapOf(FOLDER_DELETED to if (merged.deleted) "1" else null),
                 )
             )
@@ -1069,18 +1215,21 @@ internal class DriveSyncEngine(
                     val holdsNotes = tree.notes.values.any { remote!!.id in it.parents && it.uuid !in deletedOnDrive }
                     if (!holdsNotes) {
                         touched += remote!!.id
-                        val updated = drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1"))
-                        if (dao.remoteFile(remote.id) != null) {
-                            dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
-                        }
+                        cacheRemote(drive.update(remote.id, trashed = true, appProperties = mapOf(FOLDER_GONE to "1")))
                         gone += base.uuid
                     }
                     dao.deleteFolderSyncRow(base.uuid)
                 }
                 remote == null -> {
-                    // One still holding a note goes to Drive again, at the next sync
-                    dao.deleteFolderIfEmpty(local.id)
-                    dao.deleteFolderSyncRow(base.uuid)
+                    if (dao.deleteFolderIfEmpty(local.id) > 0) {
+                        dao.deleteFolderSyncRow(base.uuid)
+                    } else if (!dao.hasLiveNotesInFolder(local.id)) {
+                        val ts = now()
+                        dao.softDeleteFolder(local.id, ts, ts)
+                        dao.upsertFolderSyncRow(base.copy(fileId = "", name = local.name, deleted = true))
+                    } else {
+                        dao.deleteFolderSyncRow(base.uuid)
+                    }
                 }
             }
         }
@@ -1158,7 +1307,7 @@ internal class DriveSyncEngine(
                     if (drive.changedSinceTheListing(remote)) return
                     touched += remote.id
                     drive.delete(remote.id)
-                    dao.deleteRemoteFiles(listOf(remote.id))
+                    deleteCachedRemote(listOf(remote.id))
                     dao.deleteNoteSyncRow(uuid)
                     deletedOnDrive += uuid
                 } else {
@@ -1292,8 +1441,39 @@ internal class DriveSyncEngine(
     }
 
     private suspend fun Pass.importNote(uuid: String, remote: DriveFile) {
-        if (rawDao.note(uuid) != null) return
         val place = places[tree.folderUuidOf(remote)] ?: return
+        val existing = rawDao.rawNoteByUuid(uuid)
+        if (existing != null) {
+            val owner = rawDao.noteAccountKey(uuid)
+            if (owner != null && owner != accountKey) {
+                if (existing.deletedAt != null && existing.sealedHead == null) {
+                    val state = driveState(remote, drive.download(remote.id))
+                    val relocated = rawDao.relocateNoteByUuid(
+                        uuid = uuid,
+                        folderId = place.folderId,
+                        containerId = place.containerId,
+                        title = state.title,
+                        content = state.content,
+                        deletedAt = if (state.deleted) remote.modifiedTime.toEpochMilliseconds() else null,
+                        updatedAt = remote.editedAt,
+                        position = dao.nextNotePosition(place),
+                        mediaStorage = state.mediaStorage,
+                        icon = state.icon,
+                        iconColor = state.iconColor,
+                    )
+                    if (relocated == 1) {
+                        rawDao.deleteNoteSyncRowInOtherAccounts(uuid, accountKey)
+                        saveRow(uuid, remote, state)
+                        if (state.mediaStorage != MEDIA_STORAGE_LOCAL) {
+                            onRemoteMediaStorageChanged(attachmentNamesOf(state.content), noteMediaStorageOf(state.mediaStorage))
+                        }
+                        return
+                    }
+                }
+                deferredCrossAccountCollision = true
+            }
+            return
+        }
         val state = driveState(remote, drive.download(remote.id))
         dao.insertNote(
             NoteEntity(
@@ -1356,7 +1536,12 @@ internal class DriveSyncEngine(
                 },
             )
         )
-        saveRow(uuid, file, target)
+        val savedFile = if (updatedContent == null && file.revision != remote.revision) {
+            file.copy(revision = remote.revision)
+        } else {
+            file
+        }
+        saveRow(uuid, savedFile, target)
     }
 
     // Drive's side into the note, only over what sync read: an edit made since, even keys not saved
@@ -1540,10 +1725,21 @@ internal class DriveSyncEngine(
         if (fileId == null) {
             dao.deleteNoteSyncRow(conflict.noteUuid) // Drive has no file left: the note goes as a new one
         } else {
+            val existingNote = dao.note(conflict.noteUuid)
+            val cachedRemote = dao.remoteFile(fileId)?.toDriveFile()
             dao.upsertNoteSyncRow(
                 NoteSyncEntity(
-                    conflict.noteUuid, fileId, conflict.driveRevision, conflict.driveTitle,
-                    conflict.driveText, conflict.driveFolderUuid, conflict.driveDeleted,
+                    uuid = conflict.noteUuid,
+                    fileId = fileId,
+                    revision = conflict.driveRevision,
+                    title = conflict.driveTitle,
+                    content = conflict.driveText,
+                    folderUuid = conflict.driveFolderUuid,
+                    deleted = conflict.driveDeleted,
+                    version = cachedRemote?.version.orEmpty(),
+                    mediaStorage = cachedRemote?.mediaStorage ?: existingNote?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+                    icon = cachedRemote?.noteIcon ?: existingNote?.icon,
+                    iconColor = cachedRemote?.noteIconColor ?: existingNote?.iconColor,
                 )
             )
         }
@@ -1584,6 +1780,10 @@ internal class DriveSyncEngine(
             dao.deleteNoteSyncRow(conflict.noteUuid)
         } else {
             val targetPlace = places()[conflict.driveFolderUuid]
+            val cachedRemote = dao.remoteFile(conflict.driveFileId)?.toDriveFile()
+            val mediaStorage = cachedRemote?.mediaStorage ?: local.mediaStorage
+            val icon = cachedRemote?.noteIcon ?: local.icon
+            val iconColor = cachedRemote?.noteIconColor ?: local.iconColor
             if (writeDriveSide(conflict)) {
                 dao.upsertNoteSyncRow(
                     NoteSyncEntity(
@@ -1594,6 +1794,10 @@ internal class DriveSyncEngine(
                         content = conflict.driveText,
                         folderUuid = if (targetPlace != null) conflict.driveFolderUuid else local.folderUuid,
                         deleted = conflict.driveDeleted,
+                        version = cachedRemote?.version.orEmpty(),
+                        mediaStorage = mediaStorage,
+                        icon = icon,
+                        iconColor = iconColor,
                     )
                 )
                 if (externalMeta?.externalEdit == true && targetPlace != null) {
@@ -1602,8 +1806,16 @@ internal class DriveSyncEngine(
             } else {
                 dao.upsertNoteSyncRow(
                     NoteSyncEntity(
-                        conflict.noteUuid, conflict.driveFileId, "", local.title,
-                        local.content, local.folderUuid, local.deletedAt != null,
+                        uuid = conflict.noteUuid,
+                        fileId = conflict.driveFileId,
+                        revision = "",
+                        title = local.title,
+                        content = local.content,
+                        folderUuid = local.folderUuid,
+                        deleted = local.deletedAt != null,
+                        mediaStorage = local.mediaStorage,
+                        icon = local.icon,
+                        iconColor = local.iconColor,
                     )
                 )
             }
@@ -1628,9 +1840,12 @@ internal class DriveSyncEngine(
                     NOTE_SYNC_ID to nextNoteSyncId(remote),
                 ),
             )
-            if (dao.remoteFile(fileId) != null) {
-                dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
+            cacheMutex.withLock {
+                if (dao.remoteFile(fileId) != null) {
+                    dao.upsertRemoteFiles(listOf(updated.toRemoteEntity(accountKey)))
+                }
             }
+            val currentNote = dao.note(conflict.noteUuid)
             dao.upsertNoteSyncRow(
                 NoteSyncEntity(
                     uuid = conflict.noteUuid,
@@ -1641,7 +1856,9 @@ internal class DriveSyncEngine(
                     folderUuid = conflict.driveFolderUuid,
                     deleted = conflict.driveDeleted,
                     version = updated.version,
-                    mediaStorage = dao.note(conflict.noteUuid)?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+                    mediaStorage = currentNote?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+                    icon = currentNote?.icon,
+                    iconColor = currentNote?.iconColor,
                 )
             )
         } catch (cancelled: CancellationException) {
@@ -1655,7 +1872,16 @@ internal class DriveSyncEngine(
     private suspend fun writeDriveSide(conflict: DriveConflictEntity): Boolean {
         val places = places()
         val read = dao.note(conflict.noteUuid)
-        val target = NoteState(conflict.driveTitle, conflict.driveText, conflict.driveFolderUuid, conflict.driveDeleted, read?.mediaStorage ?: MEDIA_STORAGE_LOCAL)
+        val cachedRemote = conflict.driveFileId?.let { dao.remoteFile(it)?.toDriveFile() }
+        val target = NoteState(
+            title = conflict.driveTitle,
+            content = conflict.driveText,
+            folderUuid = conflict.driveFolderUuid,
+            deleted = conflict.driveDeleted,
+            mediaStorage = cachedRemote?.mediaStorage ?: read?.mediaStorage ?: MEDIA_STORAGE_LOCAL,
+            icon = cachedRemote?.noteIcon ?: read?.icon,
+            iconColor = cachedRemote?.noteIconColor ?: read?.iconColor,
+        )
         var before: SyncedNoteRow? = null
         val written = session.holdForDrive {
             val current = dao.note(conflict.noteUuid) ?: return@holdForDrive false

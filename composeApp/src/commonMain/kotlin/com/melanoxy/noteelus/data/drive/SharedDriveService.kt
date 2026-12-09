@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import androidx.room3.withWriteTransaction
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
@@ -20,6 +21,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.data.services.WrongSizeException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -121,6 +123,7 @@ class SharedDriveService(
     private val clock: Clock = Clock.System,
     private val refreshEvery: Duration = 2.minutes,
     private val context: CoroutineContext = Dispatchers.Default,
+    private val versionHistory: NoteVersionHistoryStore? = null,
 ) {
     private val sharedDao = database.sharedDriveDao()
     private val driveDao = database.driveDao()
@@ -686,34 +689,7 @@ class SharedDriveService(
                 if (applied && mergedContentFinal != null && mergedTitleFinal != null) {
                     anyApplied = true
                     lastPublishedContentByNoteUuid[localSnapshot.uuid] = mergedContentFinal!!
-                    if (syncRow != null && syncRow.fileId.isNotEmpty()) {
-                        try {
-                            val updatedRemote = targetDrive.update(
-                                fileId = syncRow.fileId,
-                                name = noteFileName(mergedTitleFinal!!).takeIf { mergedTitleFinal != syncRow.title },
-                                content = mergedContentFinal!!,
-                                appProperties = mapOf(
-                                    NOTE_EDITED_AT to mergedAtFinal.toString(),
-                                    NOTE_CONTENT_MD5 to md5Hex(mergedContentFinal!!),
-                                    NOTE_SYNC_ID to mergedAtFinal.toString(),
-                                ),
-                            )
-                            driveDao.upsertNoteSyncRow(
-                                syncRow.copy(
-                                    revision = updatedRemote.revision,
-                                    title = mergedTitleFinal!!,
-                                    content = mergedContentFinal!!,
-                                    deleted = false,
-                                )
-                            )
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            needsDriveSync = true
-                        }
-                    } else {
-                        needsDriveSync = true
-                    }
+                    needsDriveSync = true
                 }
             }
         }
@@ -798,10 +774,24 @@ class SharedDriveService(
                         )
                         val linkId = sharedDao.insertSharedLink(newLink)
                         val savedLink = sharedDao.sharedLinkById(linkId) ?: newLink.copy(id = linkId)
-                        val applyResult = if (manifest != null) {
-                            applyManifestLocked(savedLink, manifest)
-                        } else {
-                            applyStandaloneTextLocked(savedLink, rawText)
+                        val applyResult = try {
+                            if (manifest != null) {
+                                applyManifestLocked(savedLink, manifest)
+                            } else {
+                                applyStandaloneTextLocked(savedLink, rawText)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            runCatching {
+                                sharedDao.sharedLinkById(linkId)?.let { cleanupSharedLinkLocalData(it) }
+                                    ?: sharedDao.deleteSharedLink(linkId)
+                            }
+                            throw cancelled
+                        } catch (e: Exception) {
+                            runCatching {
+                                sharedDao.sharedLinkById(linkId)?.let { cleanupSharedLinkLocalData(it) }
+                                    ?: sharedDao.deleteSharedLink(linkId)
+                            }
+                            return@withLock ConnectSharedOutcome.Failed(e.message)
                         }
                         when (applyResult) {
                             is SyncLinkOutcome.Ok -> ConnectSharedOutcome.Connected(
@@ -811,15 +801,18 @@ class SharedDriveService(
                                 contributorShareUrl = applyResult.contributorShareUrl,
                             )
                             SyncLinkOutcome.NotFoundOrPrivate -> {
-                                sharedDao.deleteSharedLink(linkId)
+                                sharedDao.sharedLinkById(linkId)?.let { cleanupSharedLinkLocalData(it) }
+                                    ?: sharedDao.deleteSharedLink(linkId)
                                 ConnectSharedOutcome.NotFoundOrPrivate
                             }
                             SyncLinkOutcome.Offline -> {
-                                sharedDao.deleteSharedLink(linkId)
+                                sharedDao.sharedLinkById(linkId)?.let { cleanupSharedLinkLocalData(it) }
+                                    ?: sharedDao.deleteSharedLink(linkId)
                                 ConnectSharedOutcome.Offline
                             }
                             is SyncLinkOutcome.Failed -> {
-                                sharedDao.deleteSharedLink(linkId)
+                                sharedDao.sharedLinkById(linkId)?.let { cleanupSharedLinkLocalData(it) }
+                                    ?: sharedDao.deleteSharedLink(linkId)
                                 ConnectSharedOutcome.Failed(applyResult.message)
                             }
                         }
@@ -882,38 +875,53 @@ class SharedDriveService(
         withContext(context) {
             incomingMutex.withLock {
                 val link = sharedDao.sharedLinkById(linkId) ?: return@withLock
-                val noteIdsToClose = collectLocalNoteIdsForLink(link)
-                val openNote = noteRepository.noteEditorSession.editorStateFlow.value
-                if (openNote.noteId != null && openNote.noteId in noteIdsToClose) {
-                    noteRepository.noteEditorSession.leaveOpenNote(openNote.noteId, openNote.textFieldValue.text)
+                cleanupSharedLinkLocalData(link)
+                val contribId = link.contributorManifestFileId
+                if (!contribId.isNullOrBlank() && auth.account.value is DriveAccount.SignedIn) {
+                    runCatchingIgnoreNotFound { drive.removePublicPermission(contribId) }
+                    runCatchingIgnoreNotFound { drive.delete(contribId) }
                 }
-
-                sharedDao.remoteItems(linkId).forEach { remote ->
-                    when (remote.kind) {
-                        SHARED_KIND_NOTE -> sharedDao.hardDeleteNote(remote.localId)
-                        SHARED_KIND_FOLDER -> {
-                            sharedDao.allNotesInFolder(remote.localId).forEach { sharedDao.hardDeleteNote(it.id) }
-                            sharedDao.hardDeleteFolder(remote.localId)
-                        }
-                    }
-                }
-                link.localNoteId?.let { sharedDao.hardDeleteNote(it) }
-                link.localFolderId?.let { folderId ->
-                    sharedDao.allNotesInFolder(folderId).forEach { sharedDao.hardDeleteNote(it.id) }
-                    sharedDao.hardDeleteFolder(folderId)
-                }
-                link.localContainerId?.let { containerId ->
-                    sharedDao.allNotesInContainer(containerId).forEach { sharedDao.hardDeleteNote(it.id) }
-                    sharedDao.allFoldersInContainer(containerId).forEach { f ->
-                        sharedDao.allNotesInFolder(f.id).forEach { sharedDao.hardDeleteNote(it.id) }
-                        sharedDao.hardDeleteFolder(f.id)
-                    }
-                    sharedDao.hardDeleteContainer(containerId)
-                }
-                sharedDao.deleteRemoteItemsForLink(linkId)
-                sharedDao.deleteSharedLink(linkId)
                 lastPublishedContribHashByLinkId.remove(linkId)
             }
+        }
+    }
+
+    private suspend fun cleanupSharedLinkLocalData(link: SharedLinkEntity) {
+        val linkId = link.id
+        val noteIdsToClose = collectLocalNoteIdsForLink(link)
+        val openNote = noteRepository.noteEditorSession.editorStateFlow.value
+        if (openNote.noteId != null && openNote.noteId in noteIdsToClose) {
+            noteRepository.noteEditorSession.leaveOpenNote(openNote.noteId, openNote.textFieldValue.text)
+        }
+        val noteUuids = noteIdsToClose.mapNotNull { sharedDao.noteById(it)?.uuid }
+        noteUuids.forEach { uuid ->
+            runCatching { versionHistory?.deleteForNote(uuid) }
+        }
+        database.withWriteTransaction {
+            sharedDao.remoteItems(linkId).forEach { remote ->
+                when (remote.kind) {
+                    SHARED_KIND_NOTE -> sharedDao.hardDeleteNote(remote.localId)
+                    SHARED_KIND_FOLDER -> {
+                        sharedDao.allNotesInFolder(remote.localId).forEach { sharedDao.hardDeleteNote(it.id) }
+                        sharedDao.hardDeleteFolder(remote.localId)
+                    }
+                }
+            }
+            link.localNoteId?.let { sharedDao.hardDeleteNote(it) }
+            link.localFolderId?.let { folderId ->
+                sharedDao.allNotesInFolder(folderId).forEach { sharedDao.hardDeleteNote(it.id) }
+                sharedDao.hardDeleteFolder(folderId)
+            }
+            link.localContainerId?.let { containerId ->
+                sharedDao.allNotesInContainer(containerId).forEach { sharedDao.hardDeleteNote(it.id) }
+                sharedDao.allFoldersInContainer(containerId).forEach { f ->
+                    sharedDao.allNotesInFolder(f.id).forEach { sharedDao.hardDeleteNote(it.id) }
+                    sharedDao.hardDeleteFolder(f.id)
+                }
+                sharedDao.hardDeleteContainer(containerId)
+            }
+            sharedDao.deleteRemoteItemsForLink(linkId)
+            sharedDao.deleteSharedLink(linkId)
         }
     }
 
@@ -1040,7 +1048,7 @@ class SharedDriveService(
         val spaceId = spaceDao.ensureSharedWithMeSpace(now).id
         val holderFolderId = ensureHolderFolder(link.localFolderId, spaceId, now)
         val title = deriveStandaloneTitle(text)
-        val noteId = upsertMaterializedNote(
+        val (noteId, _) = upsertMaterializedNote(
             existingNoteId = link.localNoteId,
             title = title,
             content = text,
@@ -1089,55 +1097,58 @@ class SharedDriveService(
                         recordLinkError(link, textRes.reason, SyncLinkOutcome.Failed(textRes.reason))
                     is PublicDownloadOutcome.Ok -> {
                         val holderFolderId = ensureHolderFolder(link.localFolderId, spaceId, now)
+                        if (link.localFolderId != holderFolderId) {
+                            sharedDao.upsertSharedLink(link.copy(localFolderId = holderFolderId))
+                        }
                         val remoteTitle = remoteNote.title.ifBlank { manifest.title }
                         val remoteMd5 = remoteNote.contentMd5.ifBlank { md5Hex(textRes.value) }
                         val prevRemote = sharedDao.remoteItem(link.id, remoteNoteKey(remoteNote.uuid))
-                        val existingLocal = link.localNoteId?.let { sharedDao.noteById(it) }
-                        val targetContent: String
-                        val targetTitle: String
-                        if (isReadWrite && existingLocal != null && prevRemote != null) {
-                            val localMd5 = md5Hex(existingLocal.content)
-                            val localUpdatedMs = existingLocal.updatedInstant.toEpochMilliseconds()
-                            val baseText = prevRemote.baseContent.takeIf { it.isNotEmpty() || prevRemote.baseContentMd5 == md5Hex("") }
-                            targetContent = autoMergeSharedNoteText(
-                                base = baseText,
-                                mine = existingLocal.content,
-                                theirs = textRes.value,
-                                mineUpdatedAt = localUpdatedMs,
-                                theirsUpdatedAt = remoteNote.updatedAtMillis,
-                            )
-                            targetTitle = if (localMd5 == prevRemote.baseContentMd5 || remoteNote.updatedAtMillis > localUpdatedMs) {
-                                remoteTitle
-                            } else {
-                                existingLocal.title
-                            }
-                        } else {
-                            targetContent = textRes.value
-                            targetTitle = remoteTitle
-                        }
-                        val noteId = upsertMaterializedNote(
+                        val fallbackUpdatedAt = remoteNote.updatedAtMillis.takeIf { it > 0 } ?: now
+                        val (noteId, applied) = upsertMaterializedNote(
                             existingNoteId = link.localNoteId,
-                            title = targetTitle,
-                            content = targetContent,
+                            title = remoteTitle,
+                            content = textRes.value,
                             folderId = holderFolderId,
                             containerId = null,
                             position = remoteNote.position,
-                            updatedAtMillis = remoteNote.updatedAtMillis.takeIf { it > 0 } ?: now,
+                            updatedAtMillis = fallbackUpdatedAt,
                             respectOpenEdits = isReadWrite,
+                            mergeExisting = if (isReadWrite && prevRemote != null) {
+                                { fresh ->
+                                    val localMd5 = md5Hex(fresh.content)
+                                    val localUpdatedMs = fresh.updatedInstant.toEpochMilliseconds()
+                                    val baseText = prevRemote.baseContent.takeIf { it.isNotEmpty() || prevRemote.baseContentMd5 == md5Hex("") }
+                                    val mergedContent = autoMergeSharedNoteText(
+                                        base = baseText,
+                                        mine = fresh.content,
+                                        theirs = textRes.value,
+                                        mineUpdatedAt = localUpdatedMs,
+                                        theirsUpdatedAt = remoteNote.updatedAtMillis,
+                                    )
+                                    val mergedTitle = if (localMd5 == prevRemote.baseContentMd5 || remoteNote.updatedAtMillis > localUpdatedMs) {
+                                        remoteTitle
+                                    } else {
+                                        fresh.title
+                                    }
+                                    MergedNoteFields(mergedTitle, mergedContent, fallbackUpdatedAt)
+                                }
+                            } else null,
                         )
-                        sharedDao.upsertRemoteItem(
-                            SharedRemoteItemEntity(
-                                sharedLinkId = link.id,
-                                remoteKey = remoteNoteKey(remoteNote.uuid),
-                                kind = SHARED_KIND_NOTE,
-                                localId = noteId,
-                                title = remoteTitle,
-                                revision = remoteNote.revision,
-                                updatedAtMillis = remoteNote.updatedAtMillis,
-                                baseContentMd5 = remoteMd5,
-                                baseContent = textRes.value,
+                        if (applied) {
+                            sharedDao.upsertRemoteItem(
+                                SharedRemoteItemEntity(
+                                    sharedLinkId = link.id,
+                                    remoteKey = remoteNoteKey(remoteNote.uuid),
+                                    kind = SHARED_KIND_NOTE,
+                                    localId = noteId,
+                                    title = remoteTitle,
+                                    revision = remoteNote.revision,
+                                    updatedAtMillis = remoteNote.updatedAtMillis,
+                                    baseContentMd5 = remoteMd5,
+                                    baseContent = textRes.value,
+                                )
                             )
-                        )
+                        }
                         val updatedLink = link.copy(
                             title = remoteTitle,
                             ownerEmail = manifest.ownerEmail ?: link.ownerEmail,
@@ -1169,6 +1180,9 @@ class SharedDriveService(
                     position = remoteFolder?.position ?: 0,
                     updatedAtMillis = manifest.updatedAtMillis.takeIf { it > 0 } ?: now,
                 )
+                if (link.localFolderId != folderId) {
+                    sharedDao.upsertSharedLink(link.copy(localFolderId = folderId))
+                }
                 val syncNotesOutcome = reconcileManifestNotesInPlaces(
                     linkId = link.id,
                     remoteNotes = manifest.notes,
@@ -1207,6 +1221,9 @@ class SharedDriveService(
                     spaceId = spaceId,
                     updatedAtMillis = manifest.updatedAtMillis.takeIf { it > 0 } ?: now,
                 )
+                if (link.localContainerId != containerId) {
+                    sharedDao.upsertSharedLink(link.copy(localContainerId = containerId))
+                }
 
                 val existingRemotes = sharedDao.remoteItems(link.id).associateBy { it.remoteKey }
                 val folderIdByRemoteUuid = mutableMapOf<String, Long>()
@@ -1311,10 +1328,15 @@ class SharedDriveService(
                 PublicDownloadOutcome.Offline -> return SyncNotesOutcome.Offline
                 PublicDownloadOutcome.NotFoundOrPrivate -> {
                     if (existingLocal != null) {
-                        closeIfOpen(existingLocal.id)
-                        sharedDao.hardDeleteNote(existingLocal.id)
+                        if (closeIfOpen(existingLocal.id)) {
+                            sharedDao.hardDeleteNote(existingLocal.id)
+                            sharedDao.deleteRemoteItem(linkId, key)
+                        } else {
+                            keptKeys += key
+                        }
+                    } else {
+                        sharedDao.deleteRemoteItem(linkId, key)
                     }
-                    sharedDao.deleteRemoteItem(linkId, key)
                     continue
                 }
                 is PublicDownloadOutcome.Failed -> {
@@ -1325,58 +1347,57 @@ class SharedDriveService(
                     keptKeys += key
                     val remoteText = textResult.value
                     val remoteMd5 = rn.contentMd5.ifBlank { md5Hex(remoteText) }
-                    val targetContent: String
-                    val targetTitle: String
-                    val targetUpdatedAt: Long
-                    if (isReadWrite && existingLocal != null && prev != null) {
-                        val localMd5 = md5Hex(existingLocal.content)
-                        val localUpdatedMs = existingLocal.updatedInstant.toEpochMilliseconds()
-                        val baseText = prev.baseContent.takeIf { it.isNotEmpty() || prev.baseContentMd5 == md5Hex("") }
-                        targetContent = autoMergeSharedNoteText(
-                            base = baseText,
-                            mine = existingLocal.content,
-                            theirs = remoteText,
-                            mineUpdatedAt = localUpdatedMs,
-                            theirsUpdatedAt = rn.updatedAtMillis,
-                        )
-                        targetTitle = if (localMd5 == prev.baseContentMd5 || rn.updatedAtMillis > localUpdatedMs) {
-                            rn.title
-                        } else {
-                            existingLocal.title
-                        }
-                        targetUpdatedAt = if (targetContent == existingLocal.content && targetTitle == existingLocal.title) {
-                            localUpdatedMs
-                        } else {
-                            rn.updatedAtMillis.takeIf { it > 0 } ?: now
-                        }
-                    } else {
-                        targetContent = remoteText
-                        targetTitle = rn.title
-                        targetUpdatedAt = rn.updatedAtMillis.takeIf { it > 0 } ?: now
-                    }
-                    val localId = upsertMaterializedNote(
+                    val fallbackUpdatedAt = rn.updatedAtMillis.takeIf { it > 0 } ?: now
+                    val (localId, applied) = upsertMaterializedNote(
                         existingNoteId = existingLocal?.id,
-                        title = targetTitle,
-                        content = targetContent,
+                        title = rn.title,
+                        content = remoteText,
                         folderId = place.folderId,
                         containerId = place.containerId,
                         position = rn.position,
-                        updatedAtMillis = targetUpdatedAt,
+                        updatedAtMillis = fallbackUpdatedAt,
                         respectOpenEdits = isReadWrite,
+                        mergeExisting = if (isReadWrite && prev != null) {
+                            { fresh ->
+                                val localMd5 = md5Hex(fresh.content)
+                                val localUpdatedMs = fresh.updatedInstant.toEpochMilliseconds()
+                                val baseText = prev.baseContent.takeIf { it.isNotEmpty() || prev.baseContentMd5 == md5Hex("") }
+                                val mergedContent = autoMergeSharedNoteText(
+                                    base = baseText,
+                                    mine = fresh.content,
+                                    theirs = remoteText,
+                                    mineUpdatedAt = localUpdatedMs,
+                                    theirsUpdatedAt = rn.updatedAtMillis,
+                                )
+                                val mergedTitle = if (localMd5 == prev.baseContentMd5 || rn.updatedAtMillis > localUpdatedMs) {
+                                    rn.title
+                                } else {
+                                    fresh.title
+                                }
+                                val mergedUpdatedAt = if (mergedContent == fresh.content && mergedTitle == fresh.title) {
+                                    localUpdatedMs
+                                } else {
+                                    fallbackUpdatedAt
+                                }
+                                MergedNoteFields(mergedTitle, mergedContent, mergedUpdatedAt)
+                            }
+                        } else null,
                     )
-                    sharedDao.upsertRemoteItem(
-                        SharedRemoteItemEntity(
-                            sharedLinkId = linkId,
-                            remoteKey = key,
-                            kind = SHARED_KIND_NOTE,
-                            localId = localId,
-                            title = rn.title,
-                            revision = rn.revision,
-                            updatedAtMillis = rn.updatedAtMillis,
-                            baseContentMd5 = remoteMd5,
-                            baseContent = remoteText,
+                    if (applied) {
+                        sharedDao.upsertRemoteItem(
+                            SharedRemoteItemEntity(
+                                sharedLinkId = linkId,
+                                remoteKey = key,
+                                kind = SHARED_KIND_NOTE,
+                                localId = localId,
+                                title = rn.title,
+                                revision = rn.revision,
+                                updatedAtMillis = rn.updatedAtMillis,
+                                baseContentMd5 = remoteMd5,
+                                baseContent = remoteText,
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -1384,9 +1405,10 @@ class SharedDriveService(
         existingRemotes.values
             .filter { it.kind == SHARED_KIND_NOTE && it.remoteKey !in keptKeys }
             .forEach { gone ->
-                closeIfOpen(gone.localId)
-                sharedDao.hardDeleteNote(gone.localId)
-                sharedDao.deleteRemoteItem(linkId, gone.remoteKey)
+                if (closeIfOpen(gone.localId)) {
+                    sharedDao.hardDeleteNote(gone.localId)
+                    sharedDao.deleteRemoteItem(linkId, gone.remoteKey)
+                }
             }
         return SyncNotesOutcome.Ok
     }
@@ -1610,6 +1632,12 @@ class SharedDriveService(
         )
     }
 
+    private data class MergedNoteFields(
+        val title: String,
+        val content: String,
+        val updatedAtMillis: Long,
+    )
+
     private suspend fun upsertMaterializedNote(
         existingNoteId: Long?,
         title: String,
@@ -1619,53 +1647,57 @@ class SharedDriveService(
         position: Int,
         updatedAtMillis: Long,
         respectOpenEdits: Boolean = false,
-    ): Long {
+        mergeExisting: ((NoteEntity) -> MergedNoteFields)? = null,
+    ): Pair<Long, Boolean> {
         val existing = existingNoteId?.let { sharedDao.noteById(it) }
         if (existing != null) {
             if (respectOpenEdits) {
-                noteRepository.noteEditorSession.holdForDrive {
-                    val fresh = sharedDao.noteById(existing.id) ?: return@holdForDrive
-                    if (fresh.content == content && fresh.title == title &&
+                val applied = noteRepository.noteEditorSession.holdForDrive {
+                    val fresh = sharedDao.noteById(existing.id) ?: return@holdForDrive false
+                    val target = mergeExisting?.invoke(fresh) ?: MergedNoteFields(title, content, updatedAtMillis)
+                    if (fresh.content == target.content && fresh.title == target.title &&
                         fresh.folderId == folderId && fresh.containerId == containerId &&
                         fresh.position == position && fresh.deletedAt == null
                     ) {
-                        return@holdForDrive
+                        return@holdForDrive true
                     }
-                    if (noteRepository.noteEditorSession.openNoteId == fresh.id && fresh.content != content) {
-                        if (!noteRepository.noteEditorSession.replaceOpenTextAsSaved(fresh.id, fresh.content, content)) {
-                            return@holdForDrive
+                    if (noteRepository.noteEditorSession.openNoteId == fresh.id && fresh.content != target.content) {
+                        if (!noteRepository.noteEditorSession.replaceOpenTextAsSaved(fresh.id, fresh.content, target.content)) {
+                            return@holdForDrive false
                         }
                     }
                     sharedDao.updateNoteFromShared(
                         id = fresh.id,
-                        title = title,
-                        content = content,
+                        title = target.title,
+                        content = target.content,
                         folderId = folderId,
                         containerId = containerId,
                         position = position,
                         deletedAt = null,
-                        updatedAt = updatedAtMillis,
+                        updatedAt = target.updatedAtMillis,
                     )
+                    true
                 }
-                return existing.id
+                return existing.id to applied
             }
+            val target = mergeExisting?.invoke(existing) ?: MergedNoteFields(title, content, updatedAtMillis)
             val previousContent = existing.content
             sharedDao.updateNoteFromShared(
                 id = existing.id,
-                title = title,
-                content = content,
+                title = target.title,
+                content = target.content,
                 folderId = folderId,
                 containerId = containerId,
                 position = position,
                 deletedAt = null,
-                updatedAt = updatedAtMillis,
+                updatedAt = target.updatedAtMillis,
             )
-            if (previousContent != content) {
-                noteRepository.noteEditorSession.replaceOpenTextAsSaved(existing.id, previousContent, content)
+            if (previousContent != target.content) {
+                noteRepository.noteEditorSession.replaceOpenTextAsSaved(existing.id, previousContent, target.content)
             }
-            return existing.id
+            return existing.id to true
         }
-        return noteDao.upsert(
+        val createdId = noteDao.upsert(
             NoteEntity(
                 folderId = folderId,
                 containerId = containerId,
@@ -1675,14 +1707,15 @@ class SharedDriveService(
                 uuid = Uuid.random().toString(),
             )
         )
+        return createdId to true
     }
 
-    private suspend fun closeIfOpen(noteId: Long) {
-        val open = noteRepository.noteEditorSession.editorStateFlow.value
-        if (open.noteId == noteId) {
+    private suspend fun closeIfOpen(noteId: Long): Boolean =
+        noteRepository.noteEditorSession.holdForDrive {
+            val open = noteRepository.noteEditorSession.editorStateFlow.value
+            if (open.noteId != noteId) return@holdForDrive true
             noteRepository.noteEditorSession.leaveOpenNote(noteId, open.textFieldValue.text)
         }
-    }
 
     private suspend fun recordLinkError(
         link: SharedLinkEntity,

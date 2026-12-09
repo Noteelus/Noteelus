@@ -320,11 +320,18 @@ fun MediaEditorDialog(
     // Cleanup video player & staged temp files on dispose
     DisposableEffect(source) {
         onDispose {
+            val previewPath = previewVideoPath
             releasePreviewVideo()
             loadedVideo?.release()
             loadedVideo = null
+            previewPath?.let { path ->
+                runCatching { FileSystem.SYSTEM.delete(path.toPath(), mustExist = false) }
+            }
             stagedInputTempName?.let { tempName ->
-                scope.launch { runCatching { storage.deleteTempFile(tempName) } }
+                runCatching {
+                    val target = storage.getTempStoragePath().toPath() / tempName
+                    FileSystem.SYSTEM.delete(target, mustExist = false)
+                }
             }
         }
     }
@@ -904,25 +911,36 @@ fun MediaEditorDialog(
                                         loadedVideo?.release()
                                         loadedVideo = null
 
-                                        val outTempName = "edit-out-$randomUUID.mp4"
-                                        val tempDir = storage.getTempStoragePath().toPath()
-                                        withContext(Dispatchers.Default) {
-                                            FileSystem.SYSTEM.createDirectories(tempDir)
-                                        }
-                                        val outPath = (tempDir / outTempName).toString()
-                                        val res = engine.exportVideoSegments(
-                                            sourcePath = srcPath,
-                                            keptRanges = videoTimeline.keptRanges(),
-                                            outputPath = outPath,
-                                            selectedAudioTrackIndex = selectedAudioTrackIndex,
-                                            onProgress = { exportProgress = it },
-                                        )
-                                        if (res.isSuccess) {
-                                            val (editedName, _) = editedFileNameFor(source.displayName, "mp4")
-                                            onConfirmVideo(outPath, editedName)
-                                        } else {
-                                            runCatching { FileSystem.SYSTEM.delete(outPath.toPath(), mustExist = false) }
-                                            errorRes = Res.string.media_editor_video_export_failed
+                                        var exportedOutPath: String? = null
+                                        try {
+                                            val outTempName = "edit-out-$randomUUID.mp4"
+                                            val tempDir = storage.getTempStoragePath().toPath()
+                                            withContext(Dispatchers.Default) {
+                                                FileSystem.SYSTEM.createDirectories(tempDir)
+                                            }
+                                            val outPath = (tempDir / outTempName).toString()
+                                            exportedOutPath = outPath
+                                            val res = engine.exportVideoSegments(
+                                                sourcePath = srcPath,
+                                                keptRanges = videoTimeline.keptRanges(),
+                                                outputPath = outPath,
+                                                selectedAudioTrackIndex = selectedAudioTrackIndex,
+                                                onProgress = { exportProgress = it },
+                                            )
+                                            if (res.isSuccess) {
+                                                val (editedName, _) = editedFileNameFor(source.displayName, "mp4")
+                                                exportedOutPath = null
+                                                onConfirmVideo(outPath, editedName)
+                                            } else {
+                                                runCatching { FileSystem.SYSTEM.delete(outPath.toPath(), mustExist = false) }
+                                                exportedOutPath = null
+                                                errorRes = Res.string.media_editor_video_export_failed
+                                            }
+                                        } catch (t: Throwable) {
+                                            exportedOutPath?.let { p ->
+                                                runCatching { FileSystem.SYSTEM.delete(p.toPath(), mustExist = false) }
+                                            }
+                                            throw t
                                         }
                                     }
                                 } catch (e: CancellationException) {

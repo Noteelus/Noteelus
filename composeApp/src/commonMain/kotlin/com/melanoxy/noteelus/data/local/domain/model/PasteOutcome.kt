@@ -17,6 +17,8 @@ enum class PasteOutcome {
     Damaged,
     // Across the border: a file could not be written where it goes (a full disk), nothing changed
     NoRoom,
+    // Across the border: a sealed file is online-only and not yet present on this device
+    FilesNotLocal,
     // Across the border: a row leaves an encrypted container without its password typed for this
     // action (the owner's decision of 14 November), nothing changed
     PasswordFirst,

@@ -35,6 +35,10 @@ import com.melanoxy.noteelus.data.local.domain.model.SpaceBranch
 import com.melanoxy.noteelus.data.local.domain.model.SpacesTree
 import com.melanoxy.noteelus.data.local.domain.model.spacesTreeOf
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.data.drive.attachmentNamesOf
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
+import com.melanoxy.noteelus.data.services.markFilesGone
+import com.melanoxy.noteelus.data.local.dao.TrashedNoteCleanup
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.zipEntriesOfTree
@@ -104,6 +108,7 @@ class NoteRepositoryImp(
     // Seeded synchronously from DeviceSettings so Frame 0 already shows the last active Space.
     initialActiveSpaceId: Long? = null,
     private val defaultMediaStorage: () -> NoteMediaStorage = { NoteMediaStorage.LOCAL },
+    private val noteVersionHistoryStore: NoteVersionHistoryStore? = null,
 ) : NoteRepository {
 
     // Every view of the rows is read again when a container opens or locks
@@ -197,7 +202,7 @@ class NoteRepositoryImp(
     }
 
     override suspend fun setSpaceDriveAccount(spaceId: Long, email: String?) {
-        spaceDao?.setDriveAccountEmail(spaceId, email, Clock.System.now().toEpochMilliseconds())
+        spaceDao?.updateSpaceDriveAccount(spaceId, email, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun reorderSpaces(orderedIds: List<Long>) {
@@ -210,10 +215,12 @@ class NoteRepositoryImp(
         val index = live.indexOfFirst { it.id == spaceId }
         if (index < 0 || live.size <= 1) return false
         val neighbor = live.getOrNull(index - 1) ?: live[index + 1]
+        noteEditorSession.flush()
         val containers = containerDao.getAllContainersFlow().first()
         val folders = folderDao.getAllFoldersFlow().first()
         val notes = containerDao.liveNotesFlow().first()
-        val spaceContainerIds = containers.filter { it.spaceId == spaceId }.mapTo(HashSet()) { it.id }
+        val spaceContainers = containers.filter { it.spaceId == spaceId }
+        val spaceContainerIds = spaceContainers.mapTo(HashSet()) { it.id }
         val spaceFolderIds = folders.filter {
             (it.containerId == null && it.spaceId == spaceId) || (it.containerId != null && it.containerId in spaceContainerIds)
         }.mapTo(HashSet()) { it.id }
@@ -221,12 +228,19 @@ class NoteRepositoryImp(
             it.containerId in spaceContainerIds || it.folderId in spaceFolderIds
         }.mapTo(HashSet()) { it.id }
 
+        spaceContainers.filter { it.isEncrypted }.forEach { container ->
+            vault?.lock(container.id)
+        }
+        val wasActive = activeSpaceIdMutableStateFlow.value == spaceId
         dao.softDeleteSpace(spaceId, Clock.System.now().toEpochMilliseconds())
-        activeSpaceIdMutableStateFlow.value = neighbor.id
+        if (wasActive) {
+            activeSpaceIdMutableStateFlow.value = neighbor.id
+        }
         noteEditorSession.spaceDeleted(
             deletedSpaceId = spaceId,
-            fallbackSpaceId = neighbor.id,
-            fallbackNoteId = neighbor.lastOpenNoteId,
+            fallbackSpaceId = if (wasActive) neighbor.id else activeSpaceIdMutableStateFlow.value,
+            fallbackNoteId = if (wasActive) neighbor.lastOpenNoteId else null,
+            reopenFallback = wasActive,
         ) { noteId -> noteId in spaceNoteIds }
         return true
     }
@@ -431,19 +445,22 @@ class NoteRepositoryImp(
         if (vault == null) return
         val sortMode = explorerOrderDao.sortMode() ?: SortMode.Manual
         if (sortMode == SortMode.Manual) return
-        val tree = getNotesTreeFlow().first()
-        if (tree.containers.none { it.container.isEncrypted }) return
-        tree.containers.forEachIndexed { position, branch ->
-            explorerOrderDao.writeContainerPosition(branch.container.id, position)
-            branch.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
-            branch.folders.forEachIndexed { folderPosition, folder ->
+        val spaces = getSpacesTreeFlow().first().spaces
+        val trees = if (spaces.isNotEmpty()) spaces.map { it.tree } else listOf(getNotesTreeFlow().first())
+        if (trees.none { t -> t.containers.any { it.container.isEncrypted } }) return
+        trees.forEach { tree ->
+            tree.containers.forEachIndexed { position, branch ->
+                explorerOrderDao.writeContainerPosition(branch.container.id, position)
+                branch.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
+                branch.folders.forEachIndexed { folderPosition, folder ->
+                    explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
+                    folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
+                }
+            }
+            tree.folders.forEachIndexed { folderPosition, folder ->
                 explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
                 folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
             }
-        }
-        tree.folders.forEachIndexed { folderPosition, folder ->
-            explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
-            folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
         }
         explorerOrderDao.writeSortMode(SortMode.Manual)
     }
@@ -469,6 +486,14 @@ class NoteRepositoryImp(
     }
 
     override suspend fun isEncryptedPlace(place: NotePlace): Boolean = vault?.containerOf(place) != null
+
+    override suspend fun isKeychainPlace(place: NotePlace): Boolean {
+        val container = when (place) {
+            is NotePlace.Container -> vault?.containerOf(place)
+            is NotePlace.Folder -> vault?.containerOfFolder(place.folderId)
+        }
+        return container?.isKeychain == true
+    }
 
     // One row that crosses the border goes through it, its questions asked by the explorer before
     private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>): PasteOutcome? {
@@ -513,8 +538,10 @@ class NoteRepositoryImp(
     // A folder moved keeps the open note open: the note still names the same folder
     override suspend fun pasteFolder(
         folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?, exits: List<com.melanoxy.noteelus.data.vault.ExitPass>,
+        targetSpaceId: Long?,
     ): PasteOutcome {
-        acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside), copySuffix, exits)?.let { return it }
+        val effectiveSpaceId = if (containerId == null) (targetSpaceId ?: resolvedLiveSpaceId()) else null
+        acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside, effectiveSpaceId), copySuffix, exits)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val fromContainer = vault?.containerOfFolder(folderId)
@@ -524,23 +551,23 @@ class NoteRepositoryImp(
             when {
                 (fromContainer?.isKeychain == true) != (toContainer?.isKeychain == true) -> PasteOutcome.KeychainBoundary
                 !sameSideOf(from, to) -> PasteOutcome.Encrypted
-                isCut -> explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now(), beside)
+                isCut -> explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now(), beside, spaceId = effectiveSpaceId)
                 from != null -> checkNotNull(vault).copyFolder(folderId, checkNotNull(containerId), copySuffix, Clock.System.now())
-                else -> explorerOrderDao.copyFolder(folderId, containerId, copySuffix, Clock.System.now())
+                else -> explorerOrderDao.copyFolder(folderId, containerId, copySuffix, Clock.System.now(), spaceId = effectiveSpaceId)
             }
         }
     }
 
     // An encrypted container is not copied: a copy would need a key, a password and a recovery key
     // of its own (§5)
-    override suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
+    override suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?, targetSpaceId: Long?): PasteOutcome {
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             when {
                 isCut && beside != null -> explorerOrderDao.moveContainerBeside(containerId, beside)
                 isCut -> if (explorerOrderDao.liveContainer(containerId) == null) PasteOutcome.SourceGone else PasteOutcome.AlreadyThere
                 vault?.containerOf(NotePlace.Container(containerId)) != null -> PasteOutcome.Encrypted
-                else -> explorerOrderDao.copyContainer(containerId, copySuffix, Clock.System.now())
+                else -> explorerOrderDao.copyContainer(containerId, copySuffix, Clock.System.now(), targetSpaceId = targetSpaceId ?: resolvedLiveSpaceId())
             }
         }
     }
@@ -586,6 +613,10 @@ class NoteRepositoryImp(
         return folderDao.insertLast(FolderEntity(name = "Notes", spaceId = spaceId))
     }
 
+    override suspend fun defaultNotePlaceInSpace(spaceId: Long, createFolderIfEmpty: Boolean): NotePlace? {
+        return firstPlainFolderInSpace(spaceId, createIfMissing = createFolderIfEmpty)?.let { NotePlace.Folder(it) }
+    }
+
     override suspend fun moveNoteToSpace(noteId: Long, targetSpaceId: Long, copySuffix: String, exits: List<ExitPass>): PasteOutcome {
         if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
         if (spaceOfNote(noteId) == targetSpaceId) return PasteOutcome.AlreadyThere
@@ -613,10 +644,9 @@ class NoteRepositoryImp(
         if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
         if (spaceOfFolder(folderId) == targetSpaceId) return PasteOutcome.AlreadyThere
         val now = Clock.System.now()
-        val paste = RowsPaste(listOf(PastedRow.Folder(folderId)), isCut = true, notePlace = null, folderLevel = null)
+        val paste = RowsPaste(listOf(PastedRow.Folder(folderId)), isCut = true, notePlace = null, folderLevel = null, targetSpaceId = targetSpaceId)
         if (crossingOf(paste) != BorderCrossing.None) {
-            val crossed = pasteAcross(paste, copySuffix, exits)
-            if (crossed != PasteOutcome.Pasted) return crossed
+            return pasteAcross(paste, copySuffix, exits)
         }
         return noteEditorSession.afterSavingTheOpenNote {
             explorerOrderDao.moveFolderTo(folderId, containerId = null, now = now, spaceId = targetSpaceId)
@@ -626,14 +656,9 @@ class NoteRepositoryImp(
     override suspend fun copyFolderToSpace(folderId: Long, targetSpaceId: Long, copySuffix: String, exits: List<ExitPass>): PasteOutcome {
         if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
         val now = Clock.System.now()
-        val paste = RowsPaste(listOf(PastedRow.Folder(folderId)), isCut = false, notePlace = null, folderLevel = null)
+        val paste = RowsPaste(listOf(PastedRow.Folder(folderId)), isCut = false, notePlace = null, folderLevel = null, targetSpaceId = targetSpaceId)
         if (crossingOf(paste) != BorderCrossing.None) {
-            val crossed = pasteAcross(paste, copySuffix, exits)
-            if (crossed != PasteOutcome.Pasted) return crossed
-            // Move the newly created root copy into targetSpaceId
-            val copied = folderDao.getAllFoldersFlow().first().lastOrNull { it.containerId == null }
-                ?: return PasteOutcome.TargetGone
-            return explorerOrderDao.moveFolderTo(copied.id, containerId = null, now = now, spaceId = targetSpaceId)
+            return pasteAcross(paste, copySuffix, exits)
         }
         return noteEditorSession.afterSavingTheOpenNote {
             explorerOrderDao.copyFolder(folderId, containerId = null, copySuffix = copySuffix, now = now, spaceId = targetSpaceId)
@@ -641,9 +666,22 @@ class NoteRepositoryImp(
     }
 
     override suspend fun moveContainerToSpace(containerId: Long, targetSpaceId: Long): PasteOutcome {
-        if (spaceDao?.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
+        val dao = spaceDao
+        if (dao != null && dao.spaceById(targetSpaceId) == null) return PasteOutcome.TargetGone
         return noteEditorSession.afterSavingTheOpenNote {
-            explorerOrderDao.moveContainerToSpace(containerId, targetSpaceId, Clock.System.now())
+            val container = containerDao.getContainerById(containerId).first() ?: return@afterSavingTheOpenNote PasteOutcome.SourceGone
+            val sourceAccountKey = container.spaceId?.let { dao?.spaceById(it)?.driveAccountEmail }?.trim()?.lowercase().orEmpty()
+            val targetAccountKey = dao?.spaceById(targetSpaceId)?.driveAccountEmail?.trim()?.lowercase().orEmpty()
+            if (sourceAccountKey != targetAccountKey && container.isEncrypted && vault != null) {
+                if (vault.hasOnlineOnlyFiles(container.uuid) || vault.missingSealedFileUuids(container.uuid).isNotEmpty()) {
+                    return@afterSavingTheOpenNote PasteOutcome.FilesNotLocal
+                }
+            }
+            val outcome = explorerOrderDao.moveContainerToSpace(containerId, targetSpaceId, Clock.System.now())
+            if (outcome == PasteOutcome.Pasted && sourceAccountKey != targetAccountKey) {
+                dao?.clearContainerConflictsForAccount(sourceAccountKey, containerId, container.uuid)
+            }
+            outcome
         }
     }
 
@@ -915,28 +953,90 @@ class NoteRepositoryImp(
         return combine(vault.encryptedContainersFlow(), vaultState) { containers, state -> containers.filter { it.uuid !in state.open } }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun hasDeletedEmptyParentsFlow(): Flow<Boolean> {
+        val vault = vault ?: return trashDao.hasDeletedParentsFlow()
+        return combine(vault.encryptedContainersFlow(), vaultState) { containers, state ->
+            containers.filter { it.uuid !in state.open }.map { it.id }
+        }.distinctUntilChanged().flatMapLatest { kept ->
+            if (kept.isEmpty()) trashDao.hasDeletedParentsFlow()
+            else trashDao.hasDeletedParentsLeavingFlow(kept)
+        }
+    }
+
     override suspend fun restoreNote(noteId: Long): Boolean {
         return trashDao.restore(noteId, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun deleteNoteForever(noteId: Long) {
+        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
+        val cleanup = trashDao.trashedNoteCleanup(noteId)
         val gone = listOfNotNull(trashDao.trashedNoteId(noteId))
-        trashDao.deleteForever(noteId)
+        val unlockedTrashedEnc = vault?.encryptedContainers()?.filter { it.deletedAt != null && vault.isOpen(it.uuid) }.orEmpty()
+        trashDao.deleteForever(noteId, kept)
         deleteOwnFiles(gone)
+        cleanup?.let { cleanDeletedNotesArtifacts(listOf(it)) }
+        cleanupDeletedEncryptedContainers(unlockedTrashedEnc)
     }
 
     // « Vider la corbeille » leaves the notes of locked containers, whose line says only that
     override suspend fun emptyTrash() {
         val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
-        val gone = trashDao.trashedNoteIdsLeaving(kept)
+        val gone = if (kept.isEmpty()) trashDao.allTrashedNoteIds() else trashDao.trashedNoteIdsLeaving(kept)
+        val cleanups = if (kept.isEmpty()) trashDao.allTrashedNotesCleanup() else trashDao.trashedNotesCleanupLeaving(kept)
+        val unlockedTrashedEnc = vault?.encryptedContainers()?.filter { it.deletedAt != null && vault.isOpen(it.uuid) }.orEmpty()
         trashDao.emptyLeaving(kept)
         deleteOwnFiles(gone)
+        cleanDeletedNotesArtifacts(cleanups)
+        cleanupDeletedEncryptedContainers(unlockedTrashedEnc)
     }
 
     override suspend fun emptyTrashDeletedBefore(cutoff: Instant) {
-        val gone = trashDao.trashedNoteIdsBefore(cutoff.toEpochMilliseconds())
-        trashDao.emptyDeletedBefore(cutoff.toEpochMilliseconds())
+        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
+        val cutoffMillis = cutoff.toEpochMilliseconds()
+        val gone = if (kept.isEmpty()) trashDao.trashedNoteIdsBefore(cutoffMillis) else trashDao.trashedNoteIdsBeforeLeaving(cutoffMillis, kept)
+        val cleanups = if (kept.isEmpty()) trashDao.trashedNotesCleanupBefore(cutoffMillis) else trashDao.trashedNotesCleanupBeforeLeaving(cutoffMillis, kept)
+        val unlockedTrashedEnc = vault?.encryptedContainers()?.filter { it.deletedAt != null && vault.isOpen(it.uuid) }.orEmpty()
+        trashDao.emptyDeletedBefore(cutoffMillis, kept)
         deleteOwnFiles(gone)
+        cleanDeletedNotesArtifacts(cleanups)
+        cleanupDeletedEncryptedContainers(unlockedTrashedEnc)
+    }
+
+    private suspend fun cleanDeletedNotesArtifacts(deleted: List<TrashedNoteCleanup>) {
+        for (row in deleted) {
+            runCatching { noteVersionHistoryStore?.deleteForNote(row.uuid) }
+            runCatching { noteVersionHistoryStore?.clearExternalConflictsForNote(row.uuid) }
+        }
+        val storage = fileStorageManager ?: return
+        val candidatePlain = deleted.filter { it.isPlain }.flatMapTo(HashSet()) { attachmentNamesOf(it.content) }
+        if (candidatePlain.isEmpty()) return
+        val openEditorNames = mutableSetOf<String>()
+        noteEditorSession.editorStateFlow.value.let { open ->
+            openEditorNames += attachmentNamesOf(open.textFieldValue.text)
+            open.undoHistory.undoSteps.forEach { openEditorNames += attachmentNamesOf(it.text) }
+            open.undoHistory.redoSteps.forEach { openEditorNames += attachmentNamesOf(it.text) }
+        }
+        val unreferenced = candidatePlain.filter { name ->
+            name !in openEditorNames && !trashDao.isPlainAttachmentReferenced(name)
+        }
+        if (unreferenced.isEmpty()) return
+        val borderKept = vault?.plainFilesTheBorderKeeps(unreferenced).orEmpty()
+        val orphans = unreferenced - borderKept
+        if (orphans.isNotEmpty()) {
+            runCatching { storage.markFilesGone(orphans) }
+        }
+    }
+
+    private suspend fun cleanupDeletedEncryptedContainers(candidates: List<ContainerEntity>) {
+        val v = vault ?: return
+        for (container in candidates) {
+            if (v.dao.container(container.id) == null) {
+                runCatching { v.lock(container.id) }
+                runCatching { v.disableSystemUnlock(container.uuid) }
+                runCatching { v.forgetSealedFiles(container.uuid) }
+            }
+        }
     }
 
     // The small files kept beside notes gone for good. A file left behind takes no note with it:

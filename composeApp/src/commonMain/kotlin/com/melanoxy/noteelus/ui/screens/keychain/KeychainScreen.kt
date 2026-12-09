@@ -123,6 +123,19 @@ fun KeychainScreen(
     var kindFilter by remember { mutableStateOf<KeychainEntryKind?>(null) }
     var searchQuery by remember { mutableStateOf("") }
 
+    LaunchedEffect(isLocked) {
+        if (isLocked) {
+            records = emptyList()
+            activeNoteId = null
+            isEditing = false
+            editingExistingId = null
+            editingInitialEntry = KeychainEntry()
+            showAudit = false
+            showImport = false
+            searchQuery = ""
+        }
+    }
+
     LaunchedEffect(container.id, isLocked, vaultChanges) {
         records = if (isLocked) emptyList() else keychainRepository.entriesInContainer(container.id)
         if (activeNoteId == null && records.isNotEmpty() && !isEditing) {

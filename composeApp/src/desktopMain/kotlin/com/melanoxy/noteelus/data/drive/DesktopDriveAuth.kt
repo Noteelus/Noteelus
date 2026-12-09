@@ -208,7 +208,17 @@ class DesktopDriveAuth(
 
     // A second sign-in replaces the one still waiting, so that an owner who closed the tab is not
     // kept waiting for the timeout
-    override suspend fun signIn() = primarySlot.signIn()
+    override suspend fun signIn() {
+        primarySlot.signIn()
+        val email = when (val acc = primarySlot.accountState.value) {
+            is DriveAccount.SignedIn -> acc.email
+            is DriveAccount.MustReconnect -> acc.email
+            else -> null
+        }
+        if (!email.isNullOrBlank() && secondarySlots.containsKey(secondaryStoreKey(email))) {
+            signOutSecondary(email)
+        }
+    }
 
     override suspend fun signInSecondary(): String? {
         if (clientSecret.isEmpty()) return null

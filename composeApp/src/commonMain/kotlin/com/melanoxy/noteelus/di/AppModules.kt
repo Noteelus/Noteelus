@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.local.database.MIGRATION_13_14
 import com.melanoxy.noteelus.data.local.database.MIGRATION_14_15
 import com.melanoxy.noteelus.data.local.database.MIGRATION_15_16
 import com.melanoxy.noteelus.data.local.database.MIGRATION_16_17
+import com.melanoxy.noteelus.data.local.database.MIGRATION_17_18
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
 import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
@@ -98,7 +99,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // (do NOT add 10+ here; backward compatibility is not required). One from a newer app is
         // refused, never wiped
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+        .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -155,6 +156,7 @@ val repositoryModule = module {
             clipboard = getOrNull<SystemClipboard>(),
             systemUnlock = getOrNull<SystemUnlock>() ?: UnavailableSystemUnlock,
             biometricStore = getOrNull<VaultBiometricKeyStore>()?.store,
+            versionHistory = get(),
         ).also { vault ->
             // A picture of an encrypted container opens in memory, never from a file in clear, and
             // what Coil keeps of it decoded goes at the lock
@@ -163,6 +165,12 @@ val repositoryModule = module {
                 ImageLoader.Builder(context).components { addSealedPictures(vault) }.build().also { imageLoader = it }
             }
             vault.onLock { imageLoader?.memoryCache?.clear() }
+            // Tried again while the app stays locked: listen immediately without waiting for cleanUpFiles()
+            get<CoroutineScope>().launch {
+                koinScope.getOrNullIfOpen<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
+                    if (isLocked) vault.lockAllUntilLocked()
+                }
+            }
             get<CoroutineScope>().launch {
                 // No opened copy outlives a run
                 try {
@@ -170,11 +178,6 @@ val repositoryModule = module {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                }
-                ensureActive()
-                // Tried again while the app stays locked: see lockAllUntilLocked
-                koinScope.getOrNullIfOpen<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
-                    if (isLocked) vault.lockAllUntilLocked()
                 }
             }
         }
@@ -210,6 +213,7 @@ val repositoryModule = module {
                     NoteMediaStorage.LOCAL
                 }
             },
+            noteVersionHistoryStore = get(),
         )
     }
     // The files of the notes: kept once, and as long as a note names them (docs/design/note-files.md)
@@ -271,6 +275,7 @@ val repositoryModule = module {
             storage = get(),
             isHeld = { koinScope.getOrNullIfOpen<AppLock>()?.holdsSync == true },
             driveSync = { koinScope.getOrNullIfOpen<DriveSync>() },
+            versionHistory = get(),
         )
     }
     single {
@@ -281,6 +286,7 @@ val repositoryModule = module {
             scope = get(),
             storage = getOrNull(),
             noteFiles = getOrNull(),
+            versionHistory = get(),
         )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }

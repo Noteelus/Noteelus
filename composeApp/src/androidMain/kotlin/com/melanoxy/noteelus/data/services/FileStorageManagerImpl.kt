@@ -19,16 +19,8 @@ class FileStorageManagerImpl(
         return fileDir.absolutePath
     }
 
-    override suspend fun saveFile(fileName: String, data: ByteArray): String = withContext(
-        Dispatchers.IO) {
-        try {
-            val file = File(fileDir, storageFileName(fileName))
-            file.writeBytes(data)
-            file.absolutePath
-        } catch (e: Exception) {
-            throw Exception("Failed to save file: ${e.message}")
-        }
-    }
+    override suspend fun saveFile(fileName: String, data: ByteArray): String =
+        saveWhole(fileDir, storageFileName(fileName)) { it.write(data) }
 
     override suspend fun saveFileNamed(fileName: String, data: ByteArray): String =
         saveWhole(fileDir, fileName) { it.write(data) }
@@ -126,7 +118,9 @@ class FileStorageManagerImpl(
 
     private fun isFileInAppDirectory(file: File): Boolean {
         return try {
-            file.canonicalPath.startsWith(fileDir.canonicalPath)
+            val base = fileDir.canonicalPath.trimEnd(File.separatorChar)
+            val target = file.canonicalPath
+            target == base || target.startsWith("$base${File.separatorChar}")
         } catch (e: Exception) {
             false
         }
@@ -135,12 +129,13 @@ class FileStorageManagerImpl(
 
 // Written aside, then put in place whole: a file cut by a crash, a full disk or a network that goes
 // in the middle must not look there, as sync would then never bring it again. Nothing is left aside
+@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 private suspend fun saveWhole(folder: File, fileName: String, size: Long? = null, write: suspend (java.io.OutputStream) -> Unit): String {
     requirePlainFileName(fileName)
     return withContext(Dispatchers.IO) {
         folder.mkdirs()
         val file = File(folder, fileName)
-        val part = File(folder, "$fileName.part")
+        val part = File(folder, "$fileName.${kotlin.uuid.Uuid.random()}.part")
         try {
             part.outputStream().use { write(it) }
             if (size != null && part.length() != size) throw WrongSizeException(size, part.length())

@@ -777,4 +777,56 @@ class DriveAgentEntryPointTest {
         assertEquals(1_700_000_000_000L, parseBaseModifiedMillis("2023-11-14T22:13:20Z"))
         assertNull(parseBaseModifiedMillis("not-a-date"))
     }
+
+    @Test
+    fun agentInboxDeduplicatesReplayedCreateByContentHashAndNeverPushesOnExistingConflict() = runBlocking<Unit> {
+        val a = device()
+        val b = device()
+        val folder = a.folder("Agent")
+        a.note(folder, "Seed", "seed")
+        a.synced()
+        val inbox = checkNotNull(drive.agentFile(DRIVE_KIND_AGENT_INBOX))
+
+        val aiPayload = """
+            === NEW NOTE ===
+            folder: Agent
+            title: IdempotentAI
+            === CONTENT ===
+            identical body from agent
+            === END NOTE ===
+        """.trimIndent()
+        drive.editExternally(inbox, aiPayload)
+        a.synced()
+        val created = a.note("IdempotentAI")
+        assertEquals("identical body from agent", created.content)
+
+        // Replaying the exact same create payload without explicit uuid in a new inbox revision must NOT create a duplicate.
+        drive.editExternally(inbox, aiPayload)
+        a.synced()
+        assertEquals(1, a.notes().count { it.title == "IdempotentAI" })
+
+        // Now create an existing Drive conflict on that note, and send another inbox update while conflict exists:
+        // Drive must NOT be overwritten by the agent update (C12).
+        b.synced()
+        val driveNote = drive.noteFiles().single { it.appProperties[DRIVE_UUID] == created.uuid }
+        a.edit(created.id, "local divergent edit")
+        b.edit(b.note("IdempotentAI").id, "remote B edit")
+        b.synced()
+        a.synced()
+        assertEquals(1, a.conflicts().size)
+        val remoteBeforeInbox = driveNote.content
+
+        drive.editExternally(
+            inbox,
+            """
+                === NEW NOTE ===
+                uuid: ${created.uuid}
+                === CONTENT ===
+                agent overwrites during conflict
+                === END NOTE ===
+            """.trimIndent(),
+        )
+        a.synced()
+        assertEquals(remoteBeforeInbox, driveNote.content, "Existing conflict must prevent agent inbox from pushing over Drive")
+    }
 }

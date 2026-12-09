@@ -445,20 +445,25 @@ internal class AttachmentActions(
         atMillis: Long,
         lastKnown: Long?,
     ) {
+        val currentVaultAtCall = vault()
+        val pathWasSealed = isSealedAttachment(file)
         scope.launch(Dispatchers.Default) {
             runCatching {
-                val currentVault = vault()
+                val currentVault = vault() ?: currentVaultAtCall
                 val sealedUuid = sealedContainerUuidOf(file)
-                if (sealedUuid != null && currentVault != null) {
-                    val existed = currentVault.hasSealedPoster(sealedUuid, file.name)
-                    val diskMs = if (existed) currentVault.sealedPosterMillisOf(sealedUuid, file.name) else null
-                    val alreadyUpToDate = existed && (diskMs == atMillis || (atMillis == 0L && diskMs == null && lastKnown == null))
-                    if (!alreadyUpToDate) {
-                        val replaceRemote = existed || atMillis > 0L
-                        picture.encodePosterJpeg()?.let { jpeg ->
-                            if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = replaceRemote, posterMillis = atMillis) != null) {
-                                onSealedPosterSaved?.invoke(sealedUuid, file.name, replaceRemote)
-                                if (existed) posterVersionFlow.value += 1
+                val wasSealed = pathWasSealed || sealedUuid != null
+                if (wasSealed) {
+                    if (sealedUuid != null && currentVault != null) {
+                        val existed = currentVault.hasSealedPoster(sealedUuid, file.name)
+                        val diskMs = if (existed) currentVault.sealedPosterMillisOf(sealedUuid, file.name) else null
+                        val alreadyUpToDate = existed && (diskMs == atMillis || (atMillis == 0L && diskMs == null && lastKnown == null))
+                        if (!alreadyUpToDate) {
+                            val replaceRemote = existed || atMillis > 0L
+                            picture.encodePosterJpeg()?.let { jpeg ->
+                                if (currentVault.saveSealedPoster(sealedUuid, file.name, jpeg, markDirty = replaceRemote, posterMillis = atMillis) != null) {
+                                    onSealedPosterSaved?.invoke(sealedUuid, file.name, replaceRemote)
+                                    if (existed) posterVersionFlow.value += 1
+                                }
                             }
                         }
                     }

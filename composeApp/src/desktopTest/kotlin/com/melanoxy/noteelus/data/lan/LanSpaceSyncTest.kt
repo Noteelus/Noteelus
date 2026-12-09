@@ -1020,4 +1020,57 @@ class LanSpaceSyncTest {
         assertTrue(bob.storage.fileExists("${bob.storage.getStoragePath()}/$picName"))
         assertTrue(bob.service.attachmentTransfersFlow.value.isEmpty())
     }
+
+    @Test
+    fun joinLanRoomRefusesNonLanSpaceAndRejectsUnreferencedAttachmentRequest(): Unit = runBlocking {
+        val network = InMemoryLanNetwork()
+        val alice = createNode(network, "dev-sec-a", "Mac", 5201)
+        val bob = createNode(network, "dev-sec-b", "Phone", 5202)
+
+        alice.repo.ensureDefaultSpace("Personal")
+        val bobDefault = bob.repo.ensureDefaultSpace("Personal")
+        waitUntil { alice.service.discoveredPeersFlow.value.any { it.deviceId == "dev-sec-b" } }
+        val bobPeer = alice.service.discoveredPeersFlow.value.single { it.deviceId == "dev-sec-b" }
+
+        // Attempting to join a LAN room whose UUID matches an existing non-LAN Space must refuse cleanly.
+        val hijackResult = bob.service.joinLanRoom(
+            room = LanRoomAnnouncement(
+                roomUuid = bobDefault.uuid,
+                roomName = "Hijack",
+                accentColor = null,
+                hostDeviceId = "dev-sec-a",
+            ),
+            peer = bobPeer,
+        )
+        assertEquals(-1L, hijackResult)
+        assertFalse(bob.db.spaceDao().spaceById(bobDefault.id)!!.isLanSpace)
+
+        // Create a real LAN Space and connect Alice + Bob.
+        val aliceSpaceId = alice.service.createLanSpace("RoomSec", invitePeer = bobPeer)
+        val aliceSpace = alice.db.spaceDao().spaceById(aliceSpaceId)!!
+        waitUntil { bob.service.pendingInvitesFlow.value.any { it.roomUuid == aliceSpace.uuid } }
+        val bobSpaceId = bob.service.acceptInvite(bob.service.pendingInvitesFlow.value.single())
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.any { it.space.id == bobSpaceId && it.tree.folders.isNotEmpty() }
+        }
+
+        // Put an unrelated file on Alice's disk NOT referenced by any note in the LAN room.
+        val aliceFolderId = alice.repo.getSpacesTreeFlow().first().spaces
+            .first { it.space.id == aliceSpaceId }.tree.folders.first().folder.id
+        val seedId = alice.repo.createNote(NotePlace.Folder(aliceFolderId), "Seed", "hello", uuid = "note-sec-seed")
+        waitUntil {
+            bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+                .any { it.uuid == "note-sec-seed" }
+        }
+        val bobSeed = bob.repo.getSpacesTreeFlow().first().spaces.first { it.space.id == bobSpaceId }.tree.allNotes()
+            .first { it.uuid == "note-sec-seed" }
+        val secretFile = "99999999-aaaa-bbbb-cccc-dddddddddddd.png"
+        alice.storage.saveFileNamed(secretFile, byteArrayOf(42, 43, 44))
+        bob.service.requestAttachmentForNote(bobSeed.id, secretFile, forceRetry = true)
+
+        // Bob's request for a non-room file must be rejected as Unavailable and never written to Bob's storage.
+        delay(200)
+        assertFalse(bob.storage.fileExists("${bob.storage.getStoragePath()}/$secretFile"))
+        assertNotNull(alice.db.noteDao().getNoteById(seedId).first())
+    }
 }

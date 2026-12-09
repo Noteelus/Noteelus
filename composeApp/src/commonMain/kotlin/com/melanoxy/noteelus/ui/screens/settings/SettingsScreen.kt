@@ -290,6 +290,7 @@ fun SettingsScreen(
     val showSpaceInTrash = spaces.size >= 2
     // One line per locked encrypted container, deleted or not, whatever it holds (§4)
     val lockedContainers by remember(noteRepository) { noteRepository.getLockedContainersFlow() }.collectAsState(emptyList())
+    val hasDeletedEmptyParents by remember(noteRepository) { noteRepository.hasDeletedEmptyParentsFlow() }.collectAsState(false)
 
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
@@ -692,8 +693,8 @@ fun SettingsScreen(
                         // The Corbeille: each note with its folder and date, then emptying it all
                         SettingsRow(
                             label = stringResource(Res.string.settings_trash_title),
-                            description = if (trashedNotes.isEmpty() && lockedContainers.isEmpty()) stringResource(Res.string.settings_trash_empty_message) else null,
-                            below = if (trashedNotes.isEmpty() && lockedContainers.isEmpty()) null else {
+                            description = if (trashedNotes.isEmpty() && lockedContainers.isEmpty() && !hasDeletedEmptyParents) stringResource(Res.string.settings_trash_empty_message) else null,
+                            below = if (trashedNotes.isEmpty() && lockedContainers.isEmpty() && !hasDeletedEmptyParents) null else {
                                 {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         // A locked container's line tells nothing of what it holds:
@@ -709,7 +710,7 @@ fun SettingsScreen(
                                                 onDeleteForever = { noteToDeleteForever = note },
                                             )
                                         }
-                                        if (trashedNotes.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        if (trashedNotes.isNotEmpty() || hasDeletedEmptyParents) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                             SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
                                                 showEmptyTrashConfirmDialog = true
                                             }

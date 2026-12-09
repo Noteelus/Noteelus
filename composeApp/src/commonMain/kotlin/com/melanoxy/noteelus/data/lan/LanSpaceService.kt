@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.LocalCursorLocation
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.data.services.NoteVersionHistoryStore
 import com.melanoxy.noteelus.notee.format.hasPendingImports
 import com.melanoxy.noteelus.notee.format.stripPendingImportEmbeds
 import kotlinx.coroutines.CancellationException
@@ -73,6 +74,7 @@ class LanSpaceService(
     private val clock: Clock = Clock.System,
     private val defaultFolderName: String = "Notes",
     private val noteFiles: NoteFiles? = null,
+    private val versionHistory: NoteVersionHistoryStore? = null,
 ) {
     private val spaceDao = database.spaceDao()
     private val containerDao = database.containerDao()
@@ -268,6 +270,7 @@ class LanSpaceService(
                     if (isLocalTextEdit && noteId != null) {
                         val meta = resolveLanNoteMeta(noteId)
                         if (meta != null) {
+                            persistMutex.withLock { pendingRemotePersists.remove(meta.noteUuid)?.job?.cancel() }
                             shiftRemoteCursorsForNote(meta.roomUuid, meta.noteUuid, prev.second, text)
                         }
                     }
@@ -518,6 +521,9 @@ class LanSpaceService(
         val existing = spaceDao.spaceByUuid(room.roomUuid)
         var sendLocalSnapshot = false
         val spaceId = if (existing != null) {
+            if (!existing.isLanSpace) {
+                return@withContext -1L
+            }
             val wasDeleted = existing.deletedAt != null
             if (wasDeleted) {
                 spaceDao.hardDeleteSpaceContents(existing.id)
@@ -525,9 +531,6 @@ class LanSpaceService(
                 clearRoomSyncState(room.roomUuid)
             } else {
                 sendLocalSnapshot = true
-            }
-            if (!existing.isLanSpace) {
-                spaceDao.setDriveAccountEmail(existing.id, LAN_SPACE_ACCOUNT_SENTINEL, now)
             }
             existing.id
         } else {
@@ -583,10 +586,12 @@ class LanSpaceService(
         val remaining = spaceDao.liveSpaces()
         if (remaining.size <= 1) return@withContext
 
+        val noteUuidsToClean = collectSpaceNoteUuids(space.id)
         closeSessionsForRoom(space.uuid)
         clearRoomSyncState(space.uuid)
         noteRepository.deleteSpace(spaceId)
         spaceDao.hardDeleteSpaceData(spaceId)
+        noteUuidsToClean.forEach { uuid -> runCatching { versionHistory?.deleteForNote(uuid) } }
         refreshCachedAnnouncements()
         transport.notifyRoomsChanged()
     }
@@ -602,8 +607,9 @@ class LanSpaceService(
                     when (val firstMsg = decodeLanMessage(frame)) {
                         is LanMessage.Invite -> {
                             closedAfterFirst = true
-                            val alreadyJoined = spaceDao.spaceByUuid(firstMsg.roomUuid)
-                                ?.takeIf { it.deletedAt == null && it.isLanSpace } != null
+                            val existingSpace = spaceDao.spaceByUuid(firstMsg.roomUuid)
+                            val alreadyJoined = existingSpace
+                                ?.takeIf { (it.deletedAt == null && it.isLanSpace) || !it.isLanSpace } != null
                             if (!alreadyJoined && firstMsg.hostDeviceId != transport.localDeviceId) {
                                 val hostAddr = conn.remoteHost.ifBlank { "127.0.0.1" }
                                 pendingInvitesState.update { current ->
@@ -886,6 +892,7 @@ class LanSpaceService(
 
     private suspend fun onLocalOpenNoteEdited(noteId: Long) {
         val meta = resolveLanNoteMeta(noteId) ?: return
+        persistMutex.withLock { pendingRemotePersists.remove(meta.noteUuid)?.job?.cancel() }
         val patch = roomMutexFor(meta.roomUuid).withLock {
             val editorState = noteRepository.noteEditorSession.editorStateFlow.value
             if (editorState.noteId != noteId) return@withLock null
@@ -1419,20 +1426,53 @@ class LanSpaceService(
     }
 
     private suspend fun writeRemoteNoteToDb(noteId: Long, title: String, content: String, updatedAt: Long) {
-        val existing = sharedDao.noteById(noteId)?.takeIf { it.deletedAt == null && it.holdsItsText && !it.waitsForSeal } ?: return
-        if (existing.content != content || existing.title != title) {
-            sharedDao.updateNoteFromShared(
-                id = existing.id,
-                title = title,
-                content = content,
-                folderId = existing.folderId,
-                containerId = existing.containerId,
-                position = existing.position,
-                deletedAt = null,
-                updatedAt = updatedAt,
-            )
+        noteRepository.noteEditorSession.holdForDrive {
+            val existing = sharedDao.noteById(noteId)?.takeIf { it.deletedAt == null && it.holdsItsText && !it.waitsForSeal } ?: return@holdForDrive
+            val existingUpdatedMs = existing.updatedInstant.toEpochMilliseconds()
+            val finalContent = if (existing.content != content && existingUpdatedMs > updatedAt) {
+                mergeLanNoteText(
+                    base = null,
+                    mine = existing.content,
+                    theirs = content,
+                    mineUpdatedAt = existingUpdatedMs,
+                    theirsUpdatedAt = updatedAt,
+                    myDeviceId = transport.localDeviceId,
+                    theirDeviceId = "remote",
+                )
+            } else {
+                content
+            }
+            val finalTitle = if (existing.title != title && existingUpdatedMs > updatedAt) existing.title else title
+            if (existing.content != finalContent || existing.title != finalTitle) {
+                sharedDao.updateNoteFromShared(
+                    id = existing.id,
+                    title = finalTitle,
+                    content = finalContent,
+                    folderId = existing.folderId,
+                    containerId = existing.containerId,
+                    position = existing.position,
+                    deletedAt = null,
+                    updatedAt = maxOf(updatedAt, existingUpdatedMs),
+                )
+            }
+            val openState = noteRepository.noteEditorSession.editorStateFlow.value
+            if (openState.noteId == existing.id && openState.textFieldValue.text == finalContent) {
+                noteRepository.noteEditorSession.markOpenNoteSaved(existing.id, finalContent)
+            }
         }
-        noteRepository.noteEditorSession.markOpenNoteSaved(existing.id, content)
+    }
+
+    private suspend fun collectSpaceNoteUuids(spaceId: Long): List<String> {
+        val containerIds = driveDao.allContainers().filter { it.spaceId == spaceId }.map { it.id }.toSet()
+        val folderIds = driveDao.allFolders().filter {
+            (it.containerId == null && it.spaceId == spaceId) || (it.containerId != null && it.containerId in containerIds)
+        }.map { it.id }.toSet()
+        return driveDao.allNotes().mapNotNull { row ->
+            val note = sharedDao.noteById(row.id) ?: return@mapNotNull null
+            if ((note.folderId != null && note.folderId in folderIds) || (note.containerId != null && note.containerId in containerIds)) {
+                note.uuid
+            } else null
+        }
     }
 
     private suspend fun applySnapshotOrDelta(
@@ -2372,6 +2412,14 @@ class LanSpaceService(
         if (!STORED_NAME.matches(storedName)) {
             runCatching {
                 session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "invalid")))
+            }
+            return
+        }
+        val roomSpace = spaceDao.spaceByUuid(session.roomUuid)?.takeIf { it.deletedAt == null && it.isLanSpace }
+        val roomNames = roomSpace?.let { roomMutexFor(session.roomUuid).withLock { collectSpaceAttachmentNamesLocked(it) } }.orEmpty()
+        if (storedName !in roomNames) {
+            runCatching {
+                session.connection.send(encodeLanMessage(LanMessage.AttachmentUnavailable(session.roomUuid, storedName, "not-in-room")))
             }
             return
         }

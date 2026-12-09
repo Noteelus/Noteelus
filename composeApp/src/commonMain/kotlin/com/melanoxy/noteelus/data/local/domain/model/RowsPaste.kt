@@ -20,6 +20,7 @@ data class RowsPaste(
     val notePlace: NotePlace?,
     val folderLevel: Long?,
     val beside: ExplorerNeighbour? = null,
+    val targetSpaceId: Long? = null,
 )
 
 // What a paste or a drop would do at the border of the encrypted containers (docs/design/encrypted-

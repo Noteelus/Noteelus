@@ -298,6 +298,13 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } and trashed = false")
     }
 
+    suspend fun listTrashedSealedFiles(folderId: String): List<DriveFile> {
+        return list(
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } " +
+                "and '$folderId' in parents and trashed = true"
+        ).filter { it.trashed }
+    }
+
     // Both sealed files (.nfile) and sealed video posters (.nposter) in one Drive listing request
     suspend fun listSealedFilesAndPosters(): List<DriveFile> {
         return list(

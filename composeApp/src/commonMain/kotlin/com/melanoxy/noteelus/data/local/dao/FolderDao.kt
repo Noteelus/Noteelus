@@ -39,6 +39,9 @@ interface FolderDao {
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     fun getFolderById(id : Long) : Flow<FolderEntity?>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM $FOLDER_TABLE_NAME WHERE id = :folderId AND deletedAt IS NULL)")
+    suspend fun isFolderLive(folderId: Long): Boolean
+
     // The name alone, see NoteDao.rename
     @Query("UPDATE $FOLDER_TABLE_NAME SET name = :name, updatedInstant = :updatedInstant WHERE id = :folderId AND deletedAt IS NULL AND sealedHead IS NULL")
     suspend fun rename(folderId: Long, name: String, updatedInstant: Long)
