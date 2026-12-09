@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.143] - 2026-12-09
+- Hardened deletion, Trash purge, space removal, and move/reorder operations across local Spaces (Room schema v18 with `SpaceEntity.remoteUuid`, strict `spaceId` scoping, live-folder checks, editor restoration guard, and full version-history / conflict cleanup).
+- Hardened encrypted containers, biometrics, and archive import/export: refused unsealing while attachments are online-only (`FilesNotLocal`), added streaming re-encryption and `.nposter` unsealing, preserved per-note media storage policies for open encrypted notes, pre-downloaded missing sealed media on account switches/moves, and cleaned up orphaned biometric keys and temporary plaintext files.
+- Hardened Google Drive multi-account sync, conflicts, and Agent Inbox: added case-insensitive account isolation, safe `DEFAULT_SPACE_UUID` collision handling via `remoteUuid`, safe primary/secondary account sign-out and Space account switching, serialized remote delta cache writes (`cacheMutex`), safer encrypted container remote-delete protection, deterministic content-hash deduplication in Agent Inbox, and protection against overwriting existing Drive conflicts.
+- Hardened Shared-with-me links, LAN Spaces, Android KeyStore & backup rules, and file storage: distinguished transient HTTP/HTML/captive-portal failures from deleted shares, rolled back failed initial shared-link connections atomically, prevented LAN room hijacking of non-LAN Spaces and unreferenced file disclosure, excluded KeyStore/Drive preferences and `open/` + `temp-media/` caches from Android backups, fixed Android KeyStore transient-error key deletion, flushed open notes before background sync on pause/exit, and enforced atomic temp writes + strict storage path boundaries across Desktop, Android, and iOS.
+
 ## [1.0.142] - 2026-12-08
 - Expanded custom note icons to 127 curated monochrome Tabler outline icons (plus the default page icon = 128 choices) organized into 8 categories (*General*, *Work & Projects*, *Tech & Code*, *People & Communication*, *Everyday & Finance*, *Travel & Nature*, *Learning & Creative*, *Objects & Markers*).
 - Added an accent-insensitive search filter bar and scrollable categorized grid to the note icon picker, and removed custom colour tint assignment so note icons remain monochrome and match every UI surface cleanly.
