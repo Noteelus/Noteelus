@@ -65,6 +65,11 @@ interface UserPreferencesRepository {
     val defaultNoteMediaStorageFlow: StateFlow<NoteMediaStorage>
         get() = defaultMediaStorageFallback
     suspend fun setDefaultNoteMediaStorage(mode: NoteMediaStorage) = Unit
+    // Off by default: files opened from the OS import immediately into the active folder unless enabled.
+    val askExternalImportDestinationFlow: StateFlow<Boolean>
+        get() = askExternalImportDestinationFallback
+    suspend fun setAskExternalImportDestination(ask: Boolean) = Unit
 }
 
 private val defaultMediaStorageFallback = MutableStateFlow(NoteMediaStorage.ONLINE_ONLY_LARGE)
+private val askExternalImportDestinationFallback = MutableStateFlow(false)

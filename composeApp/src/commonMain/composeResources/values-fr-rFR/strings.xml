@@ -1743,4 +1743,6 @@
     <string name="external_import_importing">Importation…</string>
     <string name="external_import_locked_hint">Déverrouillez d’abord un conteneur chiffré pour y importer.</string>
     <string name="external_import_unsupported">Format non pris en charge</string>
+    <string name="settings_ask_import_destination">Demander où importer les fichiers ouverts</string>
+    <string name="settings_ask_import_destination_description">Désactivé par défaut : les fichiers ouverts avec Noteelus vont directement dans le dossier actif.</string>
 </resources>

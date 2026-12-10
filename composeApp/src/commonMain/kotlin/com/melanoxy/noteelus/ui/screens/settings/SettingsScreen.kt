@@ -215,6 +215,8 @@ import noteelus.composeapp.generated.resources.settings_language_spanish
 import noteelus.composeapp.generated.resources.settings_language_system
 import noteelus.composeapp.generated.resources.settings_language_turkish
 import noteelus.composeapp.generated.resources.settings_line_numbers
+import noteelus.composeapp.generated.resources.settings_ask_import_destination
+import noteelus.composeapp.generated.resources.settings_ask_import_destination_description
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
 import noteelus.composeapp.generated.resources.settings_section_about
 import noteelus.composeapp.generated.resources.settings_section_appearance
@@ -294,6 +296,7 @@ fun SettingsScreen(
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
     val paneLineSpacing by userPreferencesRepository.paneLineSpacingFlow.collectAsState()
     val defaultNoteMediaStorage by userPreferencesRepository.defaultNoteMediaStorageFlow.collectAsState()
+    val askExternalImportDestination by userPreferencesRepository.askExternalImportDestinationFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
     val spaces by remember(noteRepository) { noteRepository.spacesFlow }.collectAsState(emptyList())
     val showSpaceInTrash = spaces.size >= 2
@@ -416,6 +419,16 @@ fun SettingsScreen(
                             label = stringResource(Res.string.settings_reopen_last_note),
                             checked = preferences.reopenLastNoteAtLaunch,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setReopenLastNoteAtLaunch(checked) } },
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            label = stringResource(Res.string.settings_ask_import_destination),
+                            description = stringResource(Res.string.settings_ask_import_destination_description),
+                            checked = askExternalImportDestination,
+                            onCheckedChange = { checked ->
+                                coroutineScope.launch { userPreferencesRepository.setAskExternalImportDestination(checked) }
+                            },
                         )
                     },
                     // How the desktop opens is not chosen here: it opens in the layout it was left in

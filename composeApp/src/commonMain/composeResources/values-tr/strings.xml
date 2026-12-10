@@ -1748,4 +1748,6 @@
     <string name="external_import_importing">İçe aktarılıyor…</string>
     <string name="external_import_locked_hint">Şifreli bir kapsayıcıya içe aktarmak için önce kilidini açın.</string>
     <string name="external_import_unsupported">Desteklenmeyen biçim</string>
+    <string name="settings_ask_import_destination">Açılan dosyaların nereye aktarılacağını sor</string>
+    <string name="settings_ask_import_destination_description">Varsayılan olarak kapalıdır: Noteelus ile açılan dosyalar doğrudan etkin klasöre aktarılır.</string>
 </resources>

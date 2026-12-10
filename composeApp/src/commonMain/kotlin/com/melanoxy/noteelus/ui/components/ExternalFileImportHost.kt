@@ -43,6 +43,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
@@ -52,6 +53,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -160,16 +162,73 @@ internal fun defaultExternalImportDestination(
     return choices.destinations.firstOrNull()
 }
 
+internal suspend fun resolveAutoImportDestination(noteRepository: NoteRepository): Pair<Long?, NotePlace?> {
+    val spacesTree = noteRepository.getSpacesTreeFlow().first()
+    val activePlace = noteRepository.noteEditorSession.editorStateFlow.value.place
+    val choices = buildExternalImportChoices(spacesTree)
+    val chosen = defaultExternalImportDestination(choices, activePlace, spacesTree.activeSpaceId)
+    return if (chosen != null) {
+        chosen.spaceId to chosen.place
+    } else {
+        null to noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+    }
+}
+
+private suspend fun performExternalImport(
+    batch: List<PlatformFile>,
+    targetSpaceId: Long?,
+    targetPlace: NotePlace?,
+    queue: ExternalFileOpenQueue,
+    noteRepository: NoteRepository,
+    noteeManager: NoteeManager,
+    noteFiles: NoteFiles?,
+) {
+    if (targetSpaceId != null && targetSpaceId != noteRepository.activeSpaceIdFlow.value) {
+        noteRepository.selectSpace(targetSpaceId, reopenLastNote = false)
+    }
+    val resolvedPlace = targetPlace ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+    val summary = importDocumentFiles(batch, resolvedPlace, noteRepository, noteFiles)
+    summary.message?.let { text ->
+        val nativeText = NativeText.StringText(text)
+        if (summary.isSuccess) noteeManager.triggerNoteeSuccessSnackBar(nativeText)
+        else noteeManager.triggerNoteeSnackBar(nativeText)
+    }
+    queue.removeBatch(batch)
+}
+
 @Composable
 internal fun ExternalFileImportHost(
     queue: ExternalFileOpenQueue,
     noteRepository: NoteRepository,
     noteeManager: NoteeManager,
     noteFiles: NoteFiles?,
+    askDestination: Boolean,
     isAppReady: Boolean,
 ) {
     val pendingFiles by queue.pendingFiles.collectAsState()
-    if (!isAppReady || pendingFiles.isEmpty()) return
+    var isImporting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isAppReady, askDestination, pendingFiles, isImporting) {
+        if (!isAppReady || askDestination || pendingFiles.isEmpty() || isImporting) return@LaunchedEffect
+        val batch = pendingFiles
+        isImporting = true
+        try {
+            val (targetSpaceId, targetPlace) = resolveAutoImportDestination(noteRepository)
+            performExternalImport(
+                batch = batch,
+                targetSpaceId = targetSpaceId,
+                targetPlace = targetPlace,
+                queue = queue,
+                noteRepository = noteRepository,
+                noteeManager = noteeManager,
+                noteFiles = noteFiles,
+            )
+        } finally {
+            isImporting = false
+        }
+    }
+
+    if (!isAppReady || !askDestination || pendingFiles.isEmpty()) return
 
     val spacesTree by noteRepository.getSpacesTreeFlow().collectAsState(initial = SpacesTree())
     val editorState by noteRepository.noteEditorSession.editorStateFlow.collectAsState()
@@ -179,7 +238,6 @@ internal fun ExternalFileImportHost(
     }
 
     var selectedPlace by remember { mutableStateOf<NotePlace?>(null) }
-    var isImporting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(choices, defaultDestination) {
@@ -219,18 +277,15 @@ internal fun ExternalFileImportHost(
             scope.launch {
                 try {
                     val chosen = selectedDestination
-                    if (chosen != null && chosen.spaceId != noteRepository.activeSpaceIdFlow.value) {
-                        noteRepository.selectSpace(chosen.spaceId, reopenLastNote = false)
-                    }
-                    val targetPlace = chosen?.place
-                        ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
-                    val summary = importDocumentFiles(batch, targetPlace, noteRepository, noteFiles)
-                    summary.message?.let { text ->
-                        val nativeText = NativeText.StringText(text)
-                        if (summary.isSuccess) noteeManager.triggerNoteeSuccessSnackBar(nativeText)
-                        else noteeManager.triggerNoteeSnackBar(nativeText)
-                    }
-                    queue.removeBatch(batch)
+                    performExternalImport(
+                        batch = batch,
+                        targetSpaceId = chosen?.spaceId,
+                        targetPlace = chosen?.place,
+                        queue = queue,
+                        noteRepository = noteRepository,
+                        noteeManager = noteeManager,
+                        noteFiles = noteFiles,
+                    )
                 } finally {
                     isImporting = false
                 }

@@ -160,6 +160,7 @@ fun App(
             else noteeManager.setIsOnMinimalistVersion(true)
         }
 
+        var isLaunchNoteReady by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             initUserPreferences(userPreferencesRepository)
             val chosenSpace = noteRepository.ensureDefaultSpace(
@@ -174,7 +175,9 @@ fun App(
                     .collect { userPreferencesRepository.setActiveSpaceId(it) }
             }
             // After the row above is there, so that its id is the one a setting writes to
-            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository, chosenSpace)
+            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository, chosenSpace) {
+                isLaunchNoteReady = true
+            }
         }
 
         snackbarHostState = remember { SnackbarHostState() }
@@ -400,12 +403,14 @@ fun App(
                 DriveConflictHostWhenIdle(driveSync, driveConflictQueue, containerDialogs)
 
                 if (externalFileOpenQueue != null) {
+                    val askExternalImportDestination by userPreferencesRepository.askExternalImportDestinationFlow.collectAsState()
                     ExternalFileImportHost(
                         queue = externalFileOpenQueue,
                         noteRepository = noteRepository,
                         noteeManager = noteeManager,
                         noteFiles = noteFiles,
-                        isAppReady = activeSpace != null,
+                        askDestination = askExternalImportDestination,
+                        isAppReady = activeSpace != null && isLaunchNoteReady,
                     )
                 }
 
@@ -540,16 +545,21 @@ private suspend fun reopenTheLastNoteThenKeepTrackOfIt(
     userPreferencesRepository: UserPreferencesRepository,
     noteRepository: NoteRepository,
     initialSpace: SpaceEntity,
+    onInitialNoteReady: () -> Unit,
 ) {
     val noteEditorSession = noteRepository.noteEditorSession
-    val userPreferences = userPreferencesRepository.userPreferencesFlow.first()
-    val fallbackNoteId = userPreferences.lastOpenNoteId?.takeIf { noteId ->
-        val ownerSpaceId = noteRepository.spaceOfNote(noteId)
-        ownerSpaceId == null || ownerSpaceId == initialSpace.id
-    }
-    val lastOpenNoteId = initialSpace.lastOpenNoteId ?: fallbackNoteId
-    if (userPreferences.reopenLastNoteAtLaunch && lastOpenNoteId != null) {
-        noteEditorSession.reopenAtLaunch(lastOpenNoteId, initialSpace.id)
+    try {
+        val userPreferences = userPreferencesRepository.userPreferencesFlow.first()
+        val fallbackNoteId = userPreferences.lastOpenNoteId?.takeIf { noteId ->
+            val ownerSpaceId = noteRepository.spaceOfNote(noteId)
+            ownerSpaceId == null || ownerSpaceId == initialSpace.id
+        }
+        val lastOpenNoteId = initialSpace.lastOpenNoteId ?: fallbackNoteId
+        if (userPreferences.reopenLastNoteAtLaunch && lastOpenNoteId != null) {
+            noteEditorSession.reopenAtLaunch(lastOpenNoteId, initialSpace.id)
+        }
+    } finally {
+        onInitialNoteReady()
     }
 
     noteEditorSession.editorStateFlow

@@ -1748,4 +1748,6 @@
     <string name="external_import_importing">A importar…</string>
     <string name="external_import_locked_hint">Desbloqueie primeiro um contentor encriptado para importar para ele.</string>
     <string name="external_import_unsupported">Formato não suportado</string>
+    <string name="settings_ask_import_destination">Perguntar onde importar os ficheiros abertos</string>
+    <string name="settings_ask_import_destination_description">Desativado por predefinição: os ficheiros abertos com o Noteelus vão diretamente para a pasta ativa.</string>
 </resources>
