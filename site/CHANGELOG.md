@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.147] - 2026-12-10
+- Changed external file opening (**Open With**) to import immediately into the active folder by default without showing a prompt.
+- Added a **Ask where to save opened files** toggle in **Settings → General** (off by default) to show the folder/container picker dialog when opening files from the OS.
+
 ## [1.0.146] - 2026-12-10
 - Added non-intrusive OS **"Open With"** file associations across macOS, Windows, Android (`ACTION_VIEW` and Share sheet), and iOS for `.md`, `.markdown`, `.txt`, `.json`, `.docx`, `.odt`, `.rtf`, `.html`, `.htm`, and `.pdf` without overriding existing default apps.
 - Added a confirmation dialog when opening external files that lists the incoming file(s) and lets you pick any folder or unlocked non-keychain container across Spaces (defaulting to the active folder, and safely waiting behind the App Lock until unlocked).

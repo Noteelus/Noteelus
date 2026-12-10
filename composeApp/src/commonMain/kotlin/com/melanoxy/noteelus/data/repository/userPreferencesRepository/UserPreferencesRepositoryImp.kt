@@ -29,6 +29,7 @@ private const val SHOW_IDENTIFIERS_KEY = "showIdentifiers"
 private const val ACTIVE_SPACE_ID_KEY = "activeSpaceId"
 private const val PANE_LINE_SPACING_KEY = "paneLineSpacing"
 private const val DEFAULT_NOTE_MEDIA_STORAGE_KEY = "default_note_media_storage"
+private const val ASK_EXTERNAL_IMPORT_DESTINATION_KEY = "askExternalImportDestination"
 
 class UserPreferencesRepositoryImp(
     private val userPreferencesDao: UserPreferencesDao,
@@ -93,6 +94,16 @@ class UserPreferencesRepositoryImp(
     override suspend fun setDefaultNoteMediaStorage(mode: NoteMediaStorage) {
         defaultNoteMediaStorage.value = mode
         withContext(Dispatchers.Default) { deviceSettings.setString(DEFAULT_NOTE_MEDIA_STORAGE_KEY, mode.wireValue) }
+    }
+
+    private val askExternalImportDestination = MutableStateFlow(
+        deviceSettings.boolean(ASK_EXTERNAL_IMPORT_DESTINATION_KEY) ?: false
+    )
+    override val askExternalImportDestinationFlow: StateFlow<Boolean> = askExternalImportDestination.asStateFlow()
+
+    override suspend fun setAskExternalImportDestination(ask: Boolean) {
+        askExternalImportDestination.value = ask
+        withContext(Dispatchers.Default) { deviceSettings.setBoolean(ASK_EXTERNAL_IMPORT_DESTINATION_KEY, ask) }
     }
 
     override suspend fun setSortMode(sortMode: SortMode) {

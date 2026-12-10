@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.146",
+  "version": "1.0.147",
   "publishedAt": "2026-12-10",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.146",
-  "summary": "- Added non-intrusive OS **\"Open With\"** file associations across macOS, Windows, Android (`ACTION_VIEW` and Share sheet), and iOS for `.md`, `.markdown`, `.txt`, `.json`, `.docx`, `.odt`, `.rtf`, `.html`, `.htm`, and `.pdf` without overriding existing default apps. - Added a confirmation dialog when opening external files that lists the incoming file(s) and lets you pick any folder or unlocked non-keychain container across Spaces (defaulting to the active folder, and safely waiting behind the App Lock until unlocked). - Added `.json` import support (pretty-printed inside syntax-highlighted ```` ```json ```` code blocks, with raw fallback for invalid or commented JSON) and desktop single-instance file handoff so opening files while Noteelus is running routes them straight to the active window.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.147",
+  "summary": "- Changed external file opening (**Open With**) to import immediately into the active folder by default without showing a prompt. - Added a **Ask where to save opened files** toggle in **Settings \u2192 General** (off by default) to show the folder/container picker dialog when opening files from the OS.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.146-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.146/Noteelus-1.0.146-mac-apple-silicon.pkg",
-      "size": 127725569,
-      "sha256": "f9811b9cc2c07bd3e8526c389e5b20ea9d69880c4389dc875ad072665c80a897"
+      "name": "Noteelus-1.0.147-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.147/Noteelus-1.0.147-mac-apple-silicon.pkg",
+      "size": 127741609,
+      "sha256": "df985d2de7c6cd81f559261c976695968c75f6ece0bea77eb587c8469cdc29c4"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.146-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.146/Noteelus-1.0.146-mac-intel.pkg",
-      "size": 139531693,
-      "sha256": "ede5872af577c220c5ff6ce557dc6c51406b4298c06a7be618faad82cb374033"
+      "name": "Noteelus-1.0.147-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.147/Noteelus-1.0.147-mac-intel.pkg",
+      "size": 139543726,
+      "sha256": "f1d0e11ba42299b65887141a5104a90cbce2086b0e11e2ef062898f3d89ffdd8"
     },
     "windows": {
-      "name": "Noteelus-1.0.146-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.146/Noteelus-1.0.146-windows.exe",
-      "size": 95111636,
-      "sha256": "d17daa726d6ce0a1b50555de323cce11288a972c1c1c42396810207d2c963fe5"
+      "name": "Noteelus-1.0.147-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.147/Noteelus-1.0.147-windows.exe",
+      "size": 95116837,
+      "sha256": "e4fc65bef52d03728f130b247510b3886ae28a583bdbcfbbeb5e432371681a0c"
     },
     "android": {
-      "name": "Noteelus-1.0.146-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.146/Noteelus-1.0.146-android.apk",
-      "size": 15659954,
-      "sha256": "f4fb727d711a47dd858a03d11b1ca48f699be4ba24f56cc1c0a6d92c56af79b6"
+      "name": "Noteelus-1.0.147-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.147/Noteelus-1.0.147-android.apk",
+      "size": 15660558,
+      "sha256": "b131c9cb1cf69facd6112a079f616f86e10e953b3d24a013d947e73f256a5ca8"
     }
   }
 }

@@ -1804,4 +1804,6 @@
     <string name="external_import_importing">Импорт…</string>
     <string name="external_import_locked_hint">Сначала разблокируйте зашифрованный контейнер, чтобы импортировать в него.</string>
     <string name="external_import_unsupported">Неподдерживаемый формат</string>
+    <string name="settings_ask_import_destination">Спрашивать, куда импортировать открытые файлы</string>
+    <string name="settings_ask_import_destination_description">По умолчанию выключено: файлы, открытые в Noteelus, сразу попадают в активную папку.</string>
 </resources>

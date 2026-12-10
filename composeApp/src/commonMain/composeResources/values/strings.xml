@@ -1748,4 +1748,6 @@
     <string name="external_import_importing">Importing…</string>
     <string name="external_import_locked_hint">Unlock an encrypted container first to import into it.</string>
     <string name="external_import_unsupported">Unsupported format</string>
+    <string name="settings_ask_import_destination">Ask where to save opened files</string>
+    <string name="settings_ask_import_destination_description">Off by default: files opened with Noteelus go straight into the active folder.</string>
 </resources>

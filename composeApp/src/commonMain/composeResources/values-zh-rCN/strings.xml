@@ -1720,4 +1720,6 @@
     <string name="external_import_importing">正在导入…</string>
     <string name="external_import_locked_hint">请先解锁加密容器，然后再导入其中。</string>
     <string name="external_import_unsupported">不支持的格式</string>
+    <string name="settings_ask_import_destination">询问打开的文件导入到哪里</string>
+    <string name="settings_ask_import_destination_description">默认关闭：使用 Noteelus 打开的文件将直接导入当前文件夹。</string>
 </resources>
