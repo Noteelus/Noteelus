@@ -1,32 +1,51 @@
-# Spaces, Folders & Search
+# Spaces, Browsers & Quick Search
 
-Keep every part of your life organized without mixing client notes, recipes, and trip plans.
+Your work projects, grocery lists, family recipes, and holiday itineraries do not belong in one messy pile. Noteelus keeps everything calm, cleanly separated, and effortless to open — including **which web browser opens your links**.
 
-::video{light="/assets/clips/spaces.mp4?v=6" dark="/assets/clips/spaces-dark.mp4?v=6" poster-light="/assets/clips/spaces.jpg?v=6" poster-dark="/assets/clips/spaces-dark.jpg?v=6" alt="Switching between Personal, Work, and Travel Spaces in Noteelus." caption="Hop between Personal, Work, and Travel Spaces at the bottom of the Explorer."}
+## Separate Spaces for Every Part of Your Life
 
-## Spaces, Containers & Folders
+Switch between **Spaces** along the bottom of the left sidebar — for example **Personal**, **Work**, and **Travel**.
 
-Noteelus uses three simple layers so your sidebar stays calm even with hundreds of notes:
+::video{light="/assets/clips/spaces.mp4?v=6" dark="/assets/clips/spaces-dark.mp4?v=6" poster-light="/assets/clips/spaces.jpg?v=6" poster-dark="/assets/clips/spaces-dark.jpg?v=6" alt="Switching across Personal, Work, and Travel Spaces in Noteelus." caption="Jump cleanly between Personal, Work, and Travel — each with its own accent color and folder tree."}
 
-1. **Spaces** (at the bottom of the Explorer): Separate top-level worlds — for example **Personal**, **Work**, and **Travel**. Each Space has its own accent color and can stay 100% local or sync with its own Google Drive account.
-2. **Containers**: Colored top-level sections inside a Space (like *Life*, *Clients*, or *2026 Trips*). Any container can be turned into a **Private Locked Folder** or a **Keychain**.
-3. **Folders & Notes**: Nested folders and Markdown notes inside containers (or directly at the root of a Space).
+Each Space can have:
 
-## Quick Command Palette (`⌘P` / `Ctrl+P`)
+- Its own **accent color** so you always know at a glance where you are.
+- Its own **Containers**, **Folders**, and **Notes** (plus locked private folders or Keychains).
+- Its own **Google Drive account** — or stay **Local only** on your device.
+- Its own **preferred web browser** for opening links!
 
-Press [[⌘P]] on macOS (or [[Ctrl+P]] on Windows/Linux) — or click the search bar in the top-right titlebar — to search notes across all Spaces, open Favorites, jump to **Files**, create a new note, or open **Settings**.
+## Pick Which Web Browser Opens Your Links
 
-::media{light="/assets/guide/guide-quick-palette.jpg" dark="/assets/guide/guide-quick-palette-dark.jpg" alt="Quick Command Palette showing notes across Spaces and quick actions." caption="Jump to any note across Spaces or trigger quick actions in two keystrokes."}
+Do you use **Chrome** for work accounts, **Safari** or **Firefox** for personal browsing, and another browser for a specific client or side project?
 
-## Favorites, Find in Note & Explorer Filter
+Instead of copying and pasting links between browsers every day, Noteelus lets you choose the exact browser that opens web links — **per Space, per Container, per Folder, or even per individual Note**:
 
-- **Favorites**: Bookmark important notes so you can filter the Explorer to Favorites-only with one click.
-- **Explorer Search**: Filter folders and notes by title right inside the left sidebar, or sort by **Name** or **Date**.
-- **Find & Replace in Note**: Press [[⌘F]] (or [[Ctrl+F]]) to search inside the active note, and [[⌥⌘F]] (or [[Ctrl+H]]) to find and replace.
+1. Right-click (or click **···**) on any **Space**, **Container**, **Folder**, or **Note**.
+2. Open **Link browser** and pick any browser installed on your computer (or choose **System default**).
+3. Everything inside automatically **inherits** its parent's browser, unless you set a more specific choice deeper down:
 
-## Trash & Version History
+```text
+Note choice  →  Folder choice  →  Container choice  →  Space choice  →  System default
+```
 
-Accidentally deleted a note or overwrote a paragraph?
+**Everyday example**:
+- Set your **Work** Space to open links in **Google Chrome** → every client brief, meeting link, and project note in Work automatically launches in Chrome with your work tabs and logins ready.
+- Leave your **Personal** Space on **Safari** (or **Firefox**) → recipes, shopping links, and holiday bookings open straight in your personal browser.
+- Override one sensitive **Banking** folder to open in a privacy browser — without touching any other folder.
 
-- **Trash**: Deleted notes, folders, and containers stay recoverable in **Settings → Trash** until you restore them or empty the Trash.
-- **Note Version History**: Noteelus keeps local snapshots of your notes over time (and protects against unexpected external Google Drive overwrites) so you can inspect or restore earlier versions safely.
+> [!note] Stays neatly local to each computer
+> Your browser choices are saved locally on each device (so choosing Safari on your Mac never conflicts with Edge or Firefox on your Windows PC).
+
+## Custom Icons, Favorites & Instant Search
+
+- **127 Custom Note Icons**: Make important notes easy to spot at a glance — right-click any note (or its tab) and choose **Icon…** to pick a wallet for budgets, a globe for trips, a recipe icon for cooking, or search across 8 tidy categories.
+- **Favorites**: Bookmark the notes you check every day and toggle the Favorites filter in the Explorer whenever you want a focused list.
+- **Quick Command Palette (`⌘P` / `Ctrl+P`)**: Press [[⌘P]] on Mac (or [[Ctrl+P]] on Windows/Linux), or click the search bar at the top right, to jump to any note across all Spaces, open **Files**, start a new note, or open **Settings** in two keystrokes.
+
+::media{light="/assets/guide/guide-quick-palette.jpg" dark="/assets/guide/guide-quick-palette-dark.jpg" alt="Noteelus Quick Command Palette searching across Personal and Travel Spaces." caption="Press ⌘P (or Ctrl+P) to jump straight to any note across all Spaces or trigger quick actions."}
+
+## Peace of Mind: Trash & Version History
+
+- **Trash**: Deleted notes, folders, or containers wait safely in **Settings → Trash** until you restore them or empty the Trash.
+- **Automatic Version History**: Noteelus quietly keeps local snapshots of your notes over time, so if you ever overwrite a section by mistake, you can look back and recover earlier versions without stress.

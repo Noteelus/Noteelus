@@ -29,19 +29,11 @@
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://noteelus.github.io/guide/writing-notes/</loc>
+    <loc>https://noteelus.github.io/guide/travel-journal/</loc>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://noteelus.github.io/guide/smart-notes/</loc>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://noteelus.github.io/guide/charts/</loc>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://noteelus.github.io/guide/travel-maps/</loc>
+    <loc>https://noteelus.github.io/guide/everyday-calculators/</loc>
     <priority>0.75</priority>
   </url>
   <url>
@@ -49,7 +41,15 @@
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://noteelus.github.io/guide/files-and-media-editor/</loc>
+    <loc>https://noteelus.github.io/guide/photos-and-video-editor/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/phone-and-sync/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/teamwork-and-sharing/</loc>
     <priority>0.75</priority>
   </url>
   <url>
@@ -57,15 +57,15 @@
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://noteelus.github.io/guide/sync-and-backups/</loc>
-    <priority>0.75</priority>
-  </url>
-  <url>
     <loc>https://noteelus.github.io/guide/keychain/</loc>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://noteelus.github.io/guide/sharing-and-lan/</loc>
+    <loc>https://noteelus.github.io/guide/writing-and-formatting/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/formulas-and-charts/</loc>
     <priority>0.75</priority>
   </url>
   <url>

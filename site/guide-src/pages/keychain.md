@@ -1,25 +1,24 @@
-# Built-in Keychain
+# Passwords, 2FA Codes & Cards
 
-For passwords, 2FA authenticator codes, payment cards, and private recovery notes, Noteelus includes a dedicated **Keychain** container type that is **always encrypted** from the moment you create it.
+Alongside your notes, trips, and budgets, Noteelus includes a built-in **Keychain** — a dedicated encrypted safe for your website logins, 6-digit 2FA sign-in codes, payment cards, and Wi-Fi passwords.
 
-::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Noteelus Keychain showing logins, live 2FA TOTP code, custom fields, and payment cards." caption="Organize logins with live 2FA codes, payment cards, and secure notes inside an encrypted Keychain."}
+::media{light="/assets/guide/guide-keychain.jpg" dark="/assets/guide/guide-keychain-dark.jpg" alt="Noteelus Keychain displaying saved logins, live 6-digit 2FA code, website URL, custom fields, and payment cards." caption="Keep website logins, live 6-digit 2FA codes, payment cards, and private notes neatly organized and always encrypted."}
 
-## Creating a Keychain
+## Creating Your Keychain
 
-Create a new container in any Space and select **Keychain** (instead of a standard note container). You will set a password and receive a one-time **Recovery Key**, just like a locked folder.
+Create a new container in any Space and pick **Keychain** (instead of a standard note container). Set a password and save your one-time **Recovery Key** — from that moment on, every item inside is **always encrypted** on your device and in Google Drive.
 
-> [!important] Always encrypted
-> Plaintext storage is structurally impossible for Keychain entries — every title, password, TOTP secret, and card detail stays encrypted on disk and in Google Drive.
+## What You Can Store
 
-## Entry Types
+- **Website Logins**: Username or email, password (with a strength bar and automatic password history), website links, Android app links, live **6-digit 2FA sign-in codes** with countdown ring, extra custom fields (visible or hidden), and personal notes.
+- **Payment Cards**: Cardholder name, card number, expiry date, security code (CVV), PIN, and notes (like travel fee reminders or spending limits).
+- **Notes & Keys**: Wi-Fi passwords, router logins, software license keys, or alarm codes.
 
-- **Login**: Username/email, password with strength meter & password history, website URLs, Android package links, live **6-digit 2FA (TOTP)** countdown codes, custom fields (concealed or visible), and notes.
-- **Card**: Cardholder name, card number, expiry date, CVV, PIN, and notes.
-- **Note / Key**: Arbitrary secrets such as Wi-Fi passwords, SSH keys, software licenses, or paper backup notes.
+## Built for Everyday Speed
 
-## Password Generator, Audit & Import
-
-- **Password Generator**: Create strong random passwords or passphrases right when adding or updating a login.
-- **Security Audit**: Click the shield icon in the Keychain header to spot reused, weak, or duplicated passwords across entries.
-- **CSV Import**: Import existing logins cleanly from standard CSV exports (click the import icon in the Keychain header).
-- **Quick Fill & Auto-Clearing Clipboard**: Copying a password or 2FA code starts an automatic clipboard clear timer so secrets do not linger in your system clipboard. On desktop, you can also use **Auto-type** to fill credentials into the active window.
+- **Auto-type on Mac & Windows**: Open a login and click **Auto-type login & password** (or use the quick-fill palette) to type your credentials straight into a browser or app.
+- **Autofill on Android**: Turn on Noteelus in your Android Autofill settings so your phone offers your saved logins automatically inside apps and mobile browsers.
+- **Strong Password Generator**: Generate strong random passwords or easy-to-type passphrases whenever you sign up for a new site.
+- **Security Checkup**: Click the shield icon in the Keychain header to spot weak, old, or reused passwords in seconds.
+- **Bring Your Existing Passwords**: Moving from another password manager or browser? Click the import icon in the Keychain header to import a standard CSV file cleanly.
+- **Auto-clearing Clipboard**: Whenever you copy a password or 2FA code, Noteelus automatically clears your clipboard shortly after so secrets do not linger behind.

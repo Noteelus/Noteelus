@@ -1,25 +1,25 @@
-# Live Data (API Blocks)
+# Live Web Data (API Blocks)
 
-An `api` block lets a note fetch live JSON data from any `https://` endpoint when you click refresh (**↻**), then weave those values right into your sentences, tables, and formulas.
+Want to check the live weather at your travel destination right inside your trip note — or pull fresh public JSON data into a table or summary? An `api` block fetches an `https://` URL **only when you click refresh (↻)** and lets you display any field right in your text.
 
-## Your First API Block
+## Example: Live Destination Weather
 
-Give the block a short name (letters, digits, or underscores) after ` ```api `, followed by `GET https://...`:
+Open-Meteo is free and requires no account or API key. Drop this block into a travel note:
 
 ````markdown
-```api weather
-GET https://api.open-meteo.com/v1/forecast?latitude=48.85&longitude=2.35&current=temperature_2m,wind_speed_10m
+```api lisbon
+GET https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14&current=temperature_2m,wind_speed_10m
 ```
 
-Right now in Paris it is **$weather.current.temperature_2m °C** with wind at **$weather.current.wind_speed_10m km/h**.
+Right now in Lisbon it is **$lisbon.current.temperature_2m °C** with wind at **$lisbon.current.wind_speed_10m km/h**.
 ````
 
-- **On demand & offline safe**: Noteelus never fetches URLs silently in the background unless you refresh the block. Without internet, the rest of your note still works normally.
-- **HTTPS only**: Plain `http://` endpoints are refused for safety.
+- **On demand & offline friendly**: Nothing runs behind your back. If you are offline on a plane, the box simply notes there is no network and the rest of your note works normally.
+- **HTTPS only**: Unencrypted `http://` addresses are refused for safety.
 
-## Dynamic Query Parameters
+## Using Your Own Variables in the URL
 
-You can reference variables from the same note inside the URL using `${...}`:
+You can insert note variables inside the address with `${...}`:
 
 ````markdown
 ::var[Latitude]{lat=35.68}
@@ -30,12 +30,12 @@ GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&curr
 ```
 ````
 
-## Keeping API Keys Safe (`{{key}}`)
+## Keeping Private API Keys Off Your Notes (`{{key}}`)
 
-Never paste a secret API key directly into a Markdown note! Instead:
+If a web service requires a personal API key, **never paste the secret into a note**:
 
-1. Store your secret once in Noteelus's device-local key store, bound strictly to its destination hostname (for example `api.example.com`).
-2. Reference it inside your header or URL with `{{my_key}}`:
+1. Save the key once inside Noteelus's device-local key store, locked strictly to that one website (for example `api.example.com`).
+2. Reference it safely with `{{my_key}}` in your header or URL:
 
 ````markdown
 ```api metrics
@@ -44,4 +44,4 @@ Authorization: Bearer {{my_key}}
 ```
 ````
 
-Noteelus checks that the key is bound to `api.example.com` before sending and never writes the secret into the note file or logs.
+Noteelus verifies that the key is bound to `api.example.com` before sending and never saves the secret into your note file or sync history.
