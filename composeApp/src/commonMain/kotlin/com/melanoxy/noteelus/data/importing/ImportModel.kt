@@ -110,7 +110,7 @@ internal sealed interface ImportBlock {
     data class Paragraph(val content: List<InlinePiece>) : ImportBlock
     data class ItemList(val items: List<ListItem>) : ImportBlock
     data class Quote(val paragraphs: List<List<InlinePiece>>) : ImportBlock
-    data class Code(val text: String) : ImportBlock
+    data class Code(val text: String, val language: String = "") : ImportBlock
     data class Table(
         val rows: List<List<List<InlinePiece>>>,
         val alignments: List<TableAlignment>,

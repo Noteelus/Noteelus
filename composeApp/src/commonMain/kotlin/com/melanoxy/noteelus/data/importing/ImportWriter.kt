@@ -104,7 +104,7 @@ private fun expandBlock(
 
     is ImportBlock.Quote -> renderQuote(block, embedOf, losses)
 
-    is ImportBlock.Code -> listOf(renderCodeBlock(block.text))
+    is ImportBlock.Code -> listOf(renderCodeBlock(block.text, block.language))
 
     is ImportBlock.Table -> renderTable(block, embedOf, losses)
 
@@ -365,11 +365,12 @@ private fun renderQuote(
     return out
 }
 
-private fun renderCodeBlock(rawText: String): String {
+private fun renderCodeBlock(rawText: String, language: String = ""): String {
     val normalized = rawText.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
     val maxRun = maxBacktickRun(normalized)
     val fence = "`".repeat(maxOf(3, maxRun + 1))
-    return if (normalized.isEmpty()) "$fence\n$fence" else "$fence\n$normalized\n$fence"
+    val opener = if (language.isEmpty()) fence else "$fence$language"
+    return if (normalized.isEmpty()) "$opener\n$fence" else "$opener\n$normalized\n$fence"
 }
 
 private fun maxBacktickRun(text: String): Int {

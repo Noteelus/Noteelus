@@ -1732,4 +1732,15 @@
     <string name="top_bar_quick_actions">Actions rapides</string>
     <string name="top_bar_find_in_note">Rechercher dans la note</string>
     <string name="top_bar_no_matching_notes">Aucune note correspondante</string>
+
+    <!-- Ouverture de fichier depuis le système -->
+    <string name="external_import_title_single">Importer un fichier</string>
+    <string name="external_import_title_multiple">Importer %1$s fichiers</string>
+    <string name="external_import_files_label">Fichiers</string>
+    <string name="external_import_destination_label">Importer dans</string>
+    <string name="external_import_default_folder">Notes (nouveau dossier)</string>
+    <string name="external_import_confirm">Importer</string>
+    <string name="external_import_importing">Importation…</string>
+    <string name="external_import_locked_hint">Déverrouillez d’abord un conteneur chiffré pour y importer.</string>
+    <string name="external_import_unsupported">Format non pris en charge</string>
 </resources>

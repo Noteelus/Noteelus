@@ -33,6 +33,7 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.AppDiagnostics
 import com.melanoxy.noteelus.data.services.CrashNet
+import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.FileKitPicker
 import com.melanoxy.noteelus.data.services.FileKitSaver
 import com.melanoxy.noteelus.data.services.FilePicker
@@ -87,6 +88,7 @@ val appModules = module {
     single<NoteeManager> { NoteeManagerImpl() }
     single<FileSaver> { FileKitSaver() }
     single<FilePicker> { FileKitPicker() }
+    single { ExternalFileOpenQueue() }
 }
 
 // Also called by the tests, so they open the database exactly like the app does

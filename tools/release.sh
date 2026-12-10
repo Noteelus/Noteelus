@@ -75,6 +75,7 @@ repackage_mac_pkg() {
 chmod +r "/Applications/Noteelus.app/Contents/app/"*.jar 2>/dev/null || true
 chgrp -R admin "/Applications/Noteelus.app" 2>/dev/null || true
 chmod -R g+w "/Applications/Noteelus.app" 2>/dev/null || true
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Noteelus.app" 2>/dev/null || true
 exit 0
 POSTINSTALL
     chmod +x "$work/gradle/Noteelus-app.pkg/Scripts/postinstall"
@@ -104,6 +105,7 @@ build_mac_pkg() {
     cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
         || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
+    python3 tools/installer/patch_mac_info_plist.py "$app/Contents/Info.plist"
     tools/signing/sign-mac.sh "$app"
 
     file -b "$app/Contents/MacOS/Noteelus" | grep -q "$expected_arch" || {
@@ -182,6 +184,7 @@ build_mac_intel_pkg_cross() {
         cp composeApp/icons/Assets.car "$app/Contents/Resources/Assets.car"
         /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Noteelus" "$app/Contents/Info.plist" 2>/dev/null \
             || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Noteelus" "$app/Contents/Info.plist"
+        python3 tools/installer/patch_mac_info_plist.py "$app/Contents/Info.plist"
 
         cat > "$work/entitlements.plist" <<'ENTITLEMENTS'
 <?xml version="1.0" encoding="UTF-8"?>
