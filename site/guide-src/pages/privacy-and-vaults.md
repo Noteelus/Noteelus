@@ -1,28 +1,26 @@
 # Private Locked Folders
 
-By default, Noteelus has no account and no server — your notes never leave your device unless you choose to sync them. When you want extra protection for sensitive documents, finances, or personal journals, you can lock any **Container**.
+Your everyday notes already stay private on your own devices — there is no Noteelus account, no analytics, and no server scanning your writing. For extra-sensitive folders like **passports, tax documents, medical notes, or a personal journal**, you can lock any **Container** with its own password.
 
-::media{light="/assets/comp-vault.jpg?v=4" dark="/assets/comp-vault-dark.jpg?v=4" alt="Locked Private Vault container and password unlock dialog in Noteelus." caption="Locked containers keep note titles, text, and attachments sealed until you unlock them."}
+::media{light="/assets/comp-vault.jpg?v=4" dark="/assets/comp-vault-dark.jpg?v=4" alt="Locked Private Vault container and password unlock dialog in Noteelus." caption="Locked folders hide titles, text, and attached files behind your own password or biometrics."}
 
-## Locking a Container
+## Locking a Folder in Three Steps
 
-1. Open the menu (**···** or right-click) on any container in the Explorer.
-2. Choose **Encrypt / Lock folder** and set a strong password.
-3. **Save your one-time Recovery Key** shown right away (copy, print, or save it somewhere safe outside Noteelus).
+1. Right-click (or click **···**) on any container in the Explorer.
+2. Choose **Encrypt / Lock folder** and enter a strong password you will remember.
+3. **Save your one-time Recovery Key** shown immediately after — print it, write it down, or store it safely outside Noteelus.
 
-> [!warning] Keep your Recovery Key safe
-> Encryption happens locally on your device. Neither Noteelus nor Google can reset a forgotten container password — only your password or your Recovery Key can open a locked container.
+> [!warning] Save your Recovery Key somewhere safe
+> Because Noteelus never sends your passwords to any server, neither Noteelus nor Google can reset a forgotten container password. Only your password or your Recovery Key can open a locked folder.
 
-## What Gets Encrypted
+## What Stays Protected
 
-When a container is encrypted:
+- **Everything inside is sealed**: Note titles, note text, custom icons, photos, videos, voice memos, and PDFs are all encrypted right on your device.
+- **Safe even if you sync with Google Drive**: Locked folders and their attachments upload to Drive already encrypted — Google Drive only ever sees unreadable sealed files.
+- **Safe to unlock or remove encryption**: Noteelus makes sure all attached files are downloaded locally before unsealing a container so nothing can ever get lost.
 
-- Note **titles**, **bodies**, **custom icons**, and **attached files** (images, videos, PDFs, voice memos) are encrypted locally on disk.
-- If you sync that Space with Google Drive, sealed notes and sealed attachments upload already encrypted — Google Drive only sees encrypted blobs.
-- Unsealing (removing encryption) only runs when all attachments are available locally, ensuring no file is ever left behind.
+## Convenient Daily Unlocking
 
-## Biometric Unlock & Auto-Lock
-
-- **Biometrics / System Unlock**: Enable Touch ID, Windows Hello, or Android biometrics in **Settings** to unlock containers quickly on trusted devices.
-- **Auto-Lock**: Choose how quickly open encrypted containers automatically re-lock in **Settings → Lock** (**1 min**, **5 min**, **15 min**, or **On close**). You can also lock a container immediately from its menu anytime.
-- **App Lock**: You can also set a lock for the entire Noteelus app in **Settings** for extra privacy when stepping away from your desk.
+- **Touch ID, Windows Hello & Fingerprint**: Enable biometric unlock in **Settings** so you can open locked folders effortlessly on your own trusted devices.
+- **Automatic re-lock**: Pick how quickly open private folders lock themselves again in **Settings → Lock** (**1 min**, **5 min**, **15 min**, or **On close**), or lock any folder right away from its menu.
+- **Full App Lock**: Want to lock the entire Noteelus app when stepping away from your desk or handing your phone to someone? Turn on **App Lock** in **Settings**.

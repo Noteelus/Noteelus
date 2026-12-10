@@ -5,13 +5,19 @@ package com.melanoxy.noteelus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.install.PhoneInstallOffer
+import com.melanoxy.noteelus.data.install.PhoneInstallSession
+import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.keychain.KeychainCustomField
 import com.melanoxy.noteelus.data.keychain.KeychainEntry
 import com.melanoxy.noteelus.data.keychain.KeychainEntryKind
@@ -26,25 +32,40 @@ import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.NoteIcon
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.services.DesktopMediaEditorEngine
+import com.melanoxy.noteelus.data.services.ImagePreviewData
+import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.services.MediaEditorEngine
+import com.melanoxy.noteelus.data.services.Video
+import com.melanoxy.noteelus.data.services.VideoAudioTrack
+import com.melanoxy.noteelus.data.services.VideoCutTimeline
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.data.services.VideoSegment
 import com.melanoxy.noteelus.data.vault.KeychainCreation
 import com.melanoxy.noteelus.data.vault.KeychainPreparation
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
+import com.melanoxy.noteelus.ui.screens.settings.PhoneInstallDialog
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.Image as SkiaImage
 import java.awt.Font
-import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.nio.file.Files
 import java.util.Locale
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
@@ -76,6 +97,10 @@ class GuideCaptureTest {
         File(repoRoot, "build/guide-raw").apply { mkdirs() }
     }
 
+    private val demoFilesDir: File by lazy {
+        File(repoRoot, "composeApp/src/commonMain/composeResources/files/demo")
+    }
+
     @BeforeTest
     fun setupLocale() {
         if (!shouldRun()) return
@@ -86,6 +111,28 @@ class GuideCaptureTest {
     fun restoreLocale() {
         if (!shouldRun()) return
         Locale.setDefault(previousLocale)
+    }
+
+    private fun stageDemoPhotos(app: EditorTestApp): File {
+        val tmpDir = Files.createTempDirectory("guide-demo-photos").toFile()
+        app.fileStorageManager.folder = tmpDir.path
+        val pairs = listOf(
+            "lisbonne.png" to "lisbon-sunset.png",
+            "tram.png" to "tram-28.png",
+            "tarte.png" to "apple-tart.png",
+        )
+        for ((src, dst) in pairs) {
+            val bytes = File(demoFilesDir, src).readBytes()
+            File(tmpDir, dst).writeBytes(bytes)
+            app.fileStorageManager.files["${tmpDir.path}/$dst"] = bytes
+        }
+        return tmpDir
+    }
+
+    private fun loadDemoBitmap(fileName: String): Pair<ImageBitmap, Pair<Int, Int>> {
+        val bytes = File(demoFilesDir, fileName).readBytes()
+        val skia = SkiaImage.makeFromEncoded(bytes)
+        return skia.toComposeImageBitmap() to (skia.width to skia.height)
     }
 
     private val smartBudgetNote = """
@@ -110,6 +157,53 @@ class GuideCaptureTest {
         y: expenses.plan
         y: expenses.spent
         ```
+    """.trimIndent()
+
+    private val travelTripNote = """
+        # Lisbon Weekend · March 12–15
+
+        ![Sunset over the Tagus](lisbon-sunset.png){w=42% align=center} ![Yellow Tram 28](tram-28.png){w=34% align=center}
+
+        ::var[Neighborhood]{area=Alfama options=Alfama,Baixa,"Bairro Alto",Belém}
+        ::var-edit-int[Travelers]{guests=2}
+
+        Four sunny days in **${'$'}area** for **${'$'}guests** — hotel PDF, packing checklist, and offline map all in one calm note.
+
+        ## Day-by-Day Plan
+
+        | Day | Morning | Afternoon | Evening |
+        |:----|:--------|:----------|:--------|
+        | Fri 12 | Arrive · Tram 28 | Alfama & São Jorge Castle {bg=blue} | Fado dinner |
+        | Sat 13 | Belém custard tarts | Jerónimos Monastery {bg=green} | Bairro Alto |
+        | Sun 14 | LX Factory market | Sunset at Miradouro | Return flight 19:40 {bg=red} |
+
+        - [x] Book Alfama guesthouse & load transit card
+        - [x] Save hotel confirmation PDF for offline access
+        - [ ] Watch sunset from Miradouro da Senhora do Monte
+    """.trimIndent()
+
+    private val appleTartNote = """
+        # Grandma's Apple Tart
+
+        ![Golden apple tart out of the oven](apple-tart.png){w=30% align=center}
+
+        Change the number of servings below — every ingredient updates automatically for your table.
+
+        ::var-edit-int[How many servings?]{servings=6}
+        ::var[Homemade pastry?]{homemade=true}
+
+        ## Ingredients
+
+        | Ingredient | For 8 | Unit | For your table |
+        |:-----------|------:|:-----|---------------:|
+        | Apples (Golden) | 6 | pcs | =for_8 * servings / 8 |
+        | Flour | 200 | g | =for_8 * servings / 8 |
+        | Unsalted butter | 100 | g | =for_8 * servings / 8 |
+        | Sugar | 80 | g | =for_8 * servings / 8 |
+        | Egg | 1 | pc | =for_8 * servings / 8 |
+
+        > [!tip] Baker's note
+        > ${'$'}{if(homemade, "Homemade pastry takes 10 minutes: mix flour, chilled butter, a pinch of salt, and cold water.", "Unroll a chilled store-bought crust straight into the tin.")}
     """.trimIndent()
 
     private val checklistNote = """
@@ -201,11 +295,7 @@ class GuideCaptureTest {
         NoteeMapWorldData.load()
 
         suspend fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
-            val app = EditorTestApp(
-                withVault = true,
-                autosaveDebounceMillis = 60_000,
-                driveAuth = FakeDriveAuth().apply { accountState.value = DriveAccount.SignedIn("alex@gmail.com") },
-            )
+            val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
             try {
                 app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
                 val repo = app.noteRepository
@@ -250,6 +340,252 @@ class GuideCaptureTest {
 
         captureVariant("guide-smart-notes.png", ThemeMode.Light, DarkBackground.Graphite)
         captureVariant("guide-smart-notes-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureTravelAndRecipeNotes() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+        NoteeMapWorldData.load()
+
+        suspend fun captureReadingNote(
+            outName: String,
+            noteTitle: String,
+            noteBody: String,
+            waitKeyword: String,
+            windowTitle: String,
+            icon: NoteIcon,
+            themeMode: ThemeMode,
+            darkBg: DarkBackground,
+        ) {
+            val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+            val tmpDir = stageDemoPhotos(app)
+            try {
+                app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
+                val repo = app.noteRepository
+                val s1 = repo.ensureDefaultSpace("Personal").id
+                val container = repo.createContainer("Life", ContainerColor.Coral)
+                val noteId = repo.createNote(NotePlace.Container(container), noteTitle, noteBody, "guide-everyday-$outName", isFavorite = true)
+                repo.setNoteIcon(noteId, icon.wireValue, null)
+
+                app.userPreferencesRepository.setActiveSpaceId(s1)
+                app.userPreferencesRepository.setLastOpenNoteId(noteId)
+                repo.noteEditorSession.openNote(noteId)
+                app.settle()
+
+                TestScene(width = 2160, height = 1480, density = 2f) {
+                    App(AppConfiguration(1080.dp, 740.dp))
+                }.use { scene ->
+                    app.waitUntil("$outName renders", 15_000) {
+                        scene.clockMillis += 16
+                        scene.renderFrame()
+                        scene.texts.any { waitKeyword in it.first }
+                    }
+                    app.ui {
+                        app.noteeManager.setExplorerOpen(false)
+                        app.noteeManager.setFirstScreenToFold(true)
+                    }
+                    scene.stepFrames(45, 24L)
+                    app.settle()
+                    scene.stepFrames(20, 24L)
+
+                    val framed = frameFlushMacWindow(
+                        decodePng(scene.pngAtTheClock()),
+                        isDark = themeMode == ThemeMode.Dark,
+                        title = windowTitle,
+                    )
+                    savePng(framed, File(outRoot, outName))
+                }
+            } finally {
+                app.close()
+                tmpDir.deleteRecursively()
+            }
+        }
+
+        captureReadingNote(
+            outName = "guide-travel-trip.png",
+            noteTitle = "Lisbon Weekend",
+            noteBody = travelTripNote,
+            waitKeyword = "Day-by-Day Plan",
+            windowTitle = "Noteelus · Lisbon Weekend",
+            icon = NoteIcon.Globe,
+            themeMode = ThemeMode.Light,
+            darkBg = DarkBackground.Graphite,
+        )
+        captureReadingNote(
+            outName = "guide-travel-trip-dark.png",
+            noteTitle = "Lisbon Weekend",
+            noteBody = travelTripNote,
+            waitKeyword = "Day-by-Day Plan",
+            windowTitle = "Noteelus · Lisbon Weekend",
+            icon = NoteIcon.Globe,
+            themeMode = ThemeMode.Dark,
+            darkBg = DarkBackground.Ink,
+        )
+
+        captureReadingNote(
+            outName = "guide-recipe.png",
+            noteTitle = "Grandma's Apple Tart",
+            noteBody = appleTartNote,
+            waitKeyword = "Ingredients",
+            windowTitle = "Noteelus · Grandma's Apple Tart",
+            icon = NoteIcon.Recipe,
+            themeMode = ThemeMode.Light,
+            darkBg = DarkBackground.Graphite,
+        )
+        captureReadingNote(
+            outName = "guide-recipe-dark.png",
+            noteTitle = "Grandma's Apple Tart",
+            noteBody = appleTartNote,
+            waitKeyword = "Ingredients",
+            windowTitle = "Noteelus · Grandma's Apple Tart",
+            icon = NoteIcon.Recipe,
+            themeMode = ThemeMode.Dark,
+            darkBg = DarkBackground.Ink,
+        )
+    }
+
+    @Test
+    fun captureMediaEditorsAndPhoneInstall() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        val tmpDir = Files.createTempDirectory("guide-media-editors").toFile()
+        try {
+            val (lisbonBmp, lisbonSize) = loadDemoBitmap("lisbonne.png")
+            val (tramBmp, tramSize) = loadDemoBitmap("tram.png")
+            val lisbonFile = File(tmpDir, "lisbon-sunset.png").apply {
+                writeBytes(File(demoFilesDir, "lisbonne.png").readBytes())
+            }
+            val videoFile = File(tmpDir, "lisbon-tram-28.mp4").apply {
+                writeBytes("VIDEO".encodeToByteArray())
+            }
+
+            val storage = InMemoryFileStorageManager()
+            val previewData = ImagePreviewData(lisbonBmp, lisbonSize.first, lisbonSize.second)
+            val previewPlayer = object : VideoPlayer {
+                override fun playsItself(name: String) = false
+                override suspend fun posterOf(path: String, maxWidth: Int, atMillis: Long): VideoPoster =
+                    VideoPoster(tramBmp, tramSize.first, tramSize.second, 42_000L)
+                override suspend fun load(path: String): Video = error("unused")
+                override suspend fun thumbnailsOf(path: String, timestampsMillis: List<Long>, maxWidth: Int): List<ImageBitmap?> {
+                    val thumbs = listOf(tramBmp, lisbonBmp, tramBmp, tramBmp, lisbonBmp, tramBmp)
+                    return timestampsMillis.indices.map { i -> thumbs[i % thumbs.size] }
+                }
+            }
+            val previewEngine = object : MediaEditorEngine by DesktopMediaEditorEngine() {
+                override val supportsVideoExport: Boolean = true
+                override fun supportsVideoExportFor(fileName: String): Boolean = true
+                override suspend fun probeVideoAudioTracks(sourcePath: String): List<VideoAudioTrack> = listOf(
+                    VideoAudioTrack(index = 0, language = "en", title = "Original street sound"),
+                    VideoAudioTrack(index = 1, language = "en", title = "Voiceover"),
+                )
+            }
+            val cutTimeline = VideoCutTimeline(
+                durationMs = 42_000L,
+                segments = listOf(
+                    VideoSegment(id = 1L, startMs = 0L, endMs = 14_000L, kept = true),
+                    VideoSegment(id = 2L, startMs = 14_000L, endMs = 26_000L, kept = false),
+                    VideoSegment(id = 3L, startMs = 26_000L, endMs = 42_000L, kept = true),
+                ),
+                nextId = 4L,
+            )
+
+            val fakeInstaller = object : PhoneInstaller {
+                override fun open(): PhoneInstallSession = object : PhoneInstallSession {
+                    override val offer: PhoneInstallOffer = PhoneInstallOffer.Serving("http://192.168.1.24:54321/noteelus")
+                    override val isOpen: StateFlow<Boolean> = MutableStateFlow(true)
+                    override fun close() = Unit
+                }
+            }
+
+            listOf(
+                Triple("", ThemeMode.Light, DarkBackground.Graphite),
+                Triple("-dark", ThemeMode.Dark, DarkBackground.Ink),
+            ).forEach { (suffix, mode, darkBg) ->
+                // 1. Assisted Image Editor
+                TestScene(width = 2080, height = 1360, density = 2f) {
+                    CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(1040.dp, 680.dp)) {
+                        NoteeTheme(themeMode = mode, darkBackground = darkBg) {
+                            Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                                MediaEditorDialog(
+                                    file = PlatformFile(lisbonFile),
+                                    engine = previewEngine,
+                                    videoPlayer = null,
+                                    storage = storage,
+                                    legend = MutableStateFlow("Sunset over the Tagus"),
+                                    vaultState = null,
+                                    onBack = {},
+                                    onClose = {},
+                                    onConfirmImage = {},
+                                    onConfirmVideo = { _, _, _ -> },
+                                    hasAPointer = true,
+                                    initialPreviewImage = previewData,
+                                )
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    repeat(15) { scene.clockMillis += 40; scene.renderFrame() }
+                    savePng(
+                        frameFlushMacWindow(decodePng(scene.pngAtTheClock()), isDark = mode == ThemeMode.Dark, title = "Noteelus · Edit Image"),
+                        File(outRoot, "guide-image-editor$suffix.png"),
+                    )
+                }
+
+                // 2. Assisted Video Editor
+                TestScene(width = 2080, height = 1360, density = 2f) {
+                    CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(1040.dp, 680.dp)) {
+                        NoteeTheme(themeMode = mode, darkBackground = darkBg) {
+                            Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                                MediaEditorDialog(
+                                    file = PlatformFile(videoFile),
+                                    engine = previewEngine,
+                                    videoPlayer = previewPlayer,
+                                    storage = storage,
+                                    legend = MutableStateFlow("Lisbon Tram 28"),
+                                    vaultState = null,
+                                    onBack = {},
+                                    onClose = {},
+                                    onConfirmImage = {},
+                                    onConfirmVideo = { _, _, _ -> },
+                                    hasAPointer = true,
+                                    initialVideoTimeline = cutTimeline,
+                                    initialVideoPositionMs = 18_000L,
+                                )
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    repeat(20) { scene.clockMillis += 50; scene.renderFrame(); Thread.sleep(25) }
+                    savePng(
+                        frameFlushMacWindow(decodePng(scene.pngAtTheClock()), isDark = mode == ThemeMode.Dark, title = "Noteelus · Edit Video"),
+                        File(outRoot, "guide-video-editor$suffix.png"),
+                    )
+                }
+
+                // 3. Install on my phone (QR Code)
+                TestScene(width = 1680, height = 1280, density = 2f) {
+                    CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(840.dp, 640.dp)) {
+                        NoteeTheme(themeMode = mode, darkBackground = darkBg) {
+                            Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
+                                PhoneInstallDialog(
+                                    installer = fakeInstaller,
+                                    driveConnected = true,
+                                    onDismiss = {},
+                                )
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    repeat(20) { scene.clockMillis += 50; scene.renderFrame(); Thread.sleep(25) }
+                    savePng(
+                        frameFlushMacWindow(decodePng(scene.pngAtTheClock()), isDark = mode == ThemeMode.Dark, title = "Noteelus · Install on My Phone"),
+                        File(outRoot, "guide-phone-install$suffix.png"),
+                    )
+                }
+            }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
     }
 
     @Test
@@ -320,7 +656,6 @@ class GuideCaptureTest {
                     )
                     savePng(paletteImg, File(outRoot, paletteOut))
 
-                    // Close palette & open Settings side panel
                     app.noteeManager.requestSettings()
                     app.waitUntil("settings opened ($settingsOut)", 10_000) {
                         scene.clockMillis += 16
@@ -351,11 +686,7 @@ class GuideCaptureTest {
         if (!shouldRun()) return@runBlocking
 
         suspend fun captureVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
-            val app = EditorTestApp(
-                withVault = true,
-                autosaveDebounceMillis = 60_000,
-                driveAuth = FakeDriveAuth().apply { accountState.value = DriveAccount.SignedIn("alex@gmail.com") },
-            )
+            val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
             try {
                 app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
                 val vault = checkNotNull(app.vault)

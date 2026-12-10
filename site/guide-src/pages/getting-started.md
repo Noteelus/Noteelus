@@ -1,43 +1,39 @@
-# Install & First Steps
+# Install & Everyday Comfort
 
-Getting started with Noteelus takes less than a minute. Everything runs locally on your computer or phone — there is no sign-up screen.
+Noteelus opens straight into your notebook — no sign-up form, no onboarding maze, and no internet connection required.
 
-## 1. Download & Install
+## 1. Install on Your Computer or Phone
 
-Grab the installer for your device from the [Download page](/download/):
+Grab the free installer for your device from the [Download page](/download/):
 
-| Platform | Installer | First-launch tip |
-|:---------|:----------|:-----------------|
-| **macOS** (Apple Silicon & Intel) | `.pkg` | If macOS shows an unverified developer prompt, open **System Settings → Privacy & Security** and click **Open Anyway**. |
-| **Windows 10 / 11** (64-bit) | `.exe` | If Windows SmartScreen appears, click **More info → Run anyway**. |
-| **Android 8+** | `.apk` | Tap the downloaded `.apk` file and allow installation when prompted. |
+| Device | File | Quick first-launch tip |
+|:-------|:-----|:-----------------------|
+| **Mac** (Apple Silicon & Intel) | `.pkg` | If macOS shows a security prompt on first launch, open **System Settings → Privacy & Security** and click **Open Anyway**. |
+| **Windows 10 / 11** | `.exe` | If Windows SmartScreen appears, click **More info → Run anyway**. |
+| **Android phone or tablet** | `.apk` | Tap the downloaded `.apk` file and allow installation when asked. |
 
-> [!tip] Already using Noteelus on Mac or Windows?
-> You can send the Android installer straight to your phone from **Settings → Install on my phone** without hunting for links on your phone's browser.
+> [!tip] Already installed on Mac or Windows?
+> You do not even need to open a browser on your phone. In Noteelus on your computer, open **Settings → Install on my phone** and scan the QR code with your Android camera over your home Wi-Fi. See [Computer & Phone Sync](/guide/phone-and-sync/) for the full 30-second walkthrough.
 
-## 2. Meet the Workspace
+## 2. Choose How You Like to Write
 
-On desktop, Noteelus opens in **Split View**:
+Noteelus adapts to how you work — you never have to look at raw formatting symbols unless you want to:
 
-- **Left panel (Explorer)**: Your **Spaces** switcher at the bottom, followed by **Containers**, **Folders**, and **Notes**.
-- **Center (Editor)**: Clean Markdown text with subtle live previews (like `-> 1690` next to a formula) and a floating formatting bar at the bottom.
-- **Right panel (Rendered Page)**: Your formatted note, interactive checkboxes, live charts, and 3D/2D maps — updating on every keystroke.
+- **Clean Reading & Direct Editing**: Hide the left editor pane to enjoy a calm, distraction-free page. Tick checkboxes, adjust budget or recipe numbers, hover maps to add stops, and right-click (or use **Insert a block**) to add text, headings, lists, photos, or tables directly.
+- **Split View (Desktop)**: Open the editor on the left and your formatted page on the right to see changes live as you type, with a helpful floating formatting bar along the bottom.
+- **Pocket Reading (Android)**: Read checklists, travel plans, and recipes comfortably on your phone, and switch to editing with a tap whenever you want to jot something down.
 
-Want fewer distractions while reading or presenting? Click the **expand** button at the top right of the editor (or fold the left panel) to switch between Split View and full-page Reading Mode.
+::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus on a smartphone displaying a Lisbon trip note." caption="Check your trip itinerary, shopping list, or notes on Android (iPhone & iPad coming soon)."}
 
-On **Android**, Noteelus adapts cleanly to your screen: tap to read, toggle into editing when you need to write, and use the side drawer to hop between folders and Spaces.
+## 3. Make It Comfortable Day or Night
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus on a smartphone displaying a Lisbon trip note." caption="Pocket-friendly reading and editing on Android (iPhone & iPad coming soon)."}
+Open **Settings** (the gear icon in the left bar) to tailor Noteelus to your eyes and habits:
 
-## 3. Pick Your Theme & Language
+- **Four Calm Themes**: Stick to **System**, enjoy warm white **Light Paper** during the day, or choose between three dark palettes — **Graphite**, deep **Ink**, or warm **Moka** — plus your favorite accent color.
+- **7 Interface Languages**: Switch anytime between **System** or **English**, **Français**, **Español**, **Português (Brasil)**, **Русский**, **Türkçe**, and **简体中文**.
+- **Pin Noteelus Always on Top**: Click the pin button in the window bar (or turn on **Keep on top of other windows** in Settings) so a recipe, checklist, or meeting note stays neatly visible above your browser or video call.
+- **Quick Help Anytime**: Need a refresher later? Open **Settings → About → User Guide** right inside the app to jump straight back here.
 
-Open **Settings** from the gear icon in the left rail (or press [[⌘P]] and select **Settings**) to customize how Noteelus feels:
+::media{light="/assets/comp-themes.jpg?v=5" dark="/assets/comp-themes-dark.jpg?v=5" alt="Noteelus in Light Paper and Dark Ink themes." caption="Warm paper for daytime focus and three restful dark themes for evening writing."}
 
-- **Theme**: Choose **System**, **Light** (warm paper), or **Dark**.
-- **Dark background**: Pick between **Graphite**, **Ink** (deep midnight), or **Moka** (warm espresso).
-- **Accent color**: Choose your favorite highlight color for active buttons, icons, and links.
-- **Language**: Switch anytime between **System** or 7 full interface languages — **English**, **Français**, **Español**, **Português (Brasil)**, **Русский**, **Türkçe**, and **简体中文**.
-
-::media{light="/assets/guide/guide-settings.jpg" dark="/assets/guide/guide-settings-dark.jpg" alt="Noteelus Settings side panel showing Language, Google Drive, Lock, and Appearance." caption="Customize language, Google Drive sync, container auto-lock, and appearance inside Settings."}
-
-::media{light="/assets/comp-themes.jpg?v=5" dark="/assets/comp-themes-dark.jpg?v=5" alt="Noteelus rendered in Light Paper and Dark Ink themes." caption="Work comfortably in daytime Light Paper or evening Dark Ink, Graphite, and Moka."}
+::media{light="/assets/guide/guide-settings.jpg" dark="/assets/guide/guide-settings-dark.jpg" alt="Noteelus Settings panel showing Language, Google Drive, Lock, and Appearance." caption="Language, optional Google Drive sync, auto-lock timing, and themes are all in one calm Settings panel."}

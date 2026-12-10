@@ -207,6 +207,8 @@ def render_blocks(
             plain_chunks.append(raw_title)
             if not preview_mode:
                 toc_label = re.sub(r"`([^`]+)`", r"\1", raw_title)
+                toc_label = re.sub(r"\*\*([^*]+)\*\*", r"\1", toc_label)
+                toc_label = re.sub(r"\*([^*]+)\*", r"\1", toc_label)
                 toc.append({"level": level, "id": anchor_id, "text": toc_label})
             title_html = render_inline(raw_title, preview_mode=preview_mode)
             if preview_mode:

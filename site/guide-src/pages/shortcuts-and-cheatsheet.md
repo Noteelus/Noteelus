@@ -1,6 +1,6 @@
 # Shortcuts & Quick Reference
 
-Keep this page bookmarked as your handy desk reference for desktop keyboard shortcuts and Noteelus syntax.
+A handy desktop shortcut reference and compact one-page cheat sheet for power users.
 
 ## Navigation & Spaces
 
@@ -13,7 +13,7 @@ Keep this page bookmarked as your handy desk reference for desktop keyboard shor
 | Jump to Space 1–9 | [[Ctrl+1]] … [[Ctrl+9]] | [[Alt+1]] … [[Alt+9]] |
 | Cycle Spaces left / right | [[Ctrl+Alt+←]] / [[Ctrl+Alt+→]] | [[Ctrl+Alt+←]] / [[Ctrl+Alt+→]] |
 
-## Editing & Tables
+## Writing, Formatting & Tables
 
 | Action | macOS | Windows / Linux |
 |:-------|:------|:----------------|
@@ -25,14 +25,14 @@ Keep this page bookmarked as your handy desk reference for desktop keyboard shor
 | Next / Previous table cell | [[Tab]] / [[Shift+Tab]] | [[Tab]] / [[Shift+Tab]] |
 | Insert table row below | [[Enter]] | [[Enter]] |
 
-## Media Editor (Video Timeline)
+## Assisted Video Editor
 
 | Action | Shortcut |
 |:-------|:---------|
-| Play / Pause preview of cut result | [[Space]] |
+| Play / Pause preview of finished cut | [[Space]] |
 | Mark Start / End here | [[I]] / [[O]] |
 | Split passage at playhead | [[S]] |
-| Step frame / Fine seek | [[←]] / [[→]] (hold [[Shift]] for ±1s) |
+| Step frame / Jump ±1s | [[←]] / [[→]] (hold [[Shift]] for ±1s) |
 | Zoom timeline | [[⌘]] / [[Ctrl]] + scroll |
 
 ## One-Page Syntax Cheat Sheet
