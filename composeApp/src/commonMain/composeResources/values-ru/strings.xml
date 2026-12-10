@@ -708,6 +708,8 @@
     <string name="settings_shortcut_back">Предыдущая заметка</string>
     <string name="settings_shortcut_forward">Следующая заметка</string>
     <string name="settings_section_about">О программе</string>
+    <string name="settings_user_guide">Руководство пользователя</string>
+    <string name="settings_user_guide_copied">Не удалось открыть браузер — %1$s скопирован</string>
     <string name="settings_contact_support">Связаться с поддержкой</string>
     <string name="settings_contact_support_copied">Почтовое приложение не найдено — %1$s скопирован</string>
     <plurals name="footer_words">

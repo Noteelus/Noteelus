@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install &amp; First Steps · Noteelus Guide</title>
+<meta name="description" content="Download Noteelus on macOS, Windows, or Android, pick your theme and language, and get comfortable with Split View.">
+<link rel="canonical" href="https://noteelus.github.io/guide/getting-started/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Install &amp; First Steps · Noteelus Guide">
+<meta property="og:description" content="Download Noteelus on macOS, Windows, or Android, pick your theme and language, and get comfortable with Split View.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/getting-started/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/guide.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Open guide menu">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Search guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Search guide…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+        <span data-theme-label>Dark</span>
+      </button>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Guide navigation">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Guide</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Close guide menu">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Start Here</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/"><span>Welcome to Noteelus</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/getting-started/"><span>Install &amp; First Steps</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Core Features</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/writing-notes/"><span>Writing &amp; Formatting</span></a></li><li><a class="guide-nav-link" href="/guide/smart-notes/"><span>Smart Notes: Formulas &amp; Tables</span></a></li><li><a class="guide-nav-link" href="/guide/charts/"><span>Live Charts</span></a></li><li><a class="guide-nav-link" href="/guide/travel-maps/"><span>Offline 3D &amp; 2D Travel Maps</span></a></li><li><a class="guide-nav-link" href="/guide/spaces-and-organization/"><span>Spaces, Folders &amp; Search</span></a></li><li><a class="guide-nav-link" href="/guide/files-and-media-editor/"><span>Files Gallery &amp; Media Editor</span></a></li><li><a class="guide-nav-link" href="/guide/privacy-and-vaults/"><span>Private Locked Folders</span></a></li><li><a class="guide-nav-link" href="/guide/sync-and-backups/"><span>Sync, Backups &amp; Export</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Going Further</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/keychain/"><span>Built-in Keychain</span></a></li><li><a class="guide-nav-link" href="/guide/sharing-and-lan/"><span>Sharing &amp; Local Wi-Fi Spaces</span></a></li><li><a class="guide-nav-link" href="/guide/live-api-blocks/"><span>Live Data (API Blocks)</span></a></li><li><a class="guide-nav-link" href="/guide/shortcuts-and-cheatsheet/"><span>Shortcuts &amp; Quick Reference</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Start Here</div>
+    <h1>Install &amp; First Steps</h1>
+    <p class="guide-lead">Download Noteelus on macOS, Windows, or Android, pick your theme and language, and get comfortable with Split View.</p>
+    <p>Getting started with Noteelus takes less than a minute. Everything runs locally on your computer or phone — there is no sign-up screen.</p>
+<h2 id="1-download-install">1. Download &amp; Install<a class="guide-anchor" href="#1-download-install" aria-label="Link to 1. Download &amp; Install">#</a></h2>
+<p>Grab the installer for your device from the <a href="/download/">Download page</a>:</p>
+<div class="table-scroll"><table><thead><tr><th style="text-align:left">Platform</th><th style="text-align:left">Installer</th><th style="text-align:left">First-launch tip</th></tr></thead><tbody><tr><td style="text-align:left"><strong>macOS</strong> (Apple Silicon &amp; Intel)</td><td style="text-align:left"><code>.pkg</code></td><td style="text-align:left">If macOS shows an unverified developer prompt, open <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>.</td></tr><tr><td style="text-align:left"><strong>Windows 10 / 11</strong> (64-bit)</td><td style="text-align:left"><code>.exe</code></td><td style="text-align:left">If Windows SmartScreen appears, click <strong>More info → Run anyway</strong>.</td></tr><tr><td style="text-align:left"><strong>Android 8+</strong></td><td style="text-align:left"><code>.apk</code></td><td style="text-align:left">Tap the downloaded <code>.apk</code> file and allow installation when prompted.</td></tr></tbody></table></div>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Already using Noteelus on Mac or Windows?</span></div><p>You can send the Android installer straight to your phone from <strong>Settings → Install on my phone</strong> without hunting for links on your phone&#x27;s browser.</p></aside>
+<h2 id="2-meet-the-workspace">2. Meet the Workspace<a class="guide-anchor" href="#2-meet-the-workspace" aria-label="Link to 2. Meet the Workspace">#</a></h2>
+<p>On desktop, Noteelus opens in <strong>Split View</strong>:</p>
+<ul><li><strong>Left panel (Explorer)</strong>: Your <strong>Spaces</strong> switcher at the bottom, followed by <strong>Containers</strong>, <strong>Folders</strong>, and <strong>Notes</strong>.</li><li><strong>Center (Editor)</strong>: Clean Markdown text with subtle live previews (like <code>-&gt; 1690</code> next to a formula) and a floating formatting bar at the bottom.</li><li><strong>Right panel (Rendered Page)</strong>: Your formatted note, interactive checkboxes, live charts, and 3D/2D maps — updating on every keystroke.</li></ul>
+<p>Want fewer distractions while reading or presenting? Click the <strong>expand</strong> button at the top right of the editor (or fold the left panel) to switch between Split View and full-page Reading Mode.</p>
+<p>On <strong>Android</strong>, Noteelus adapts cleanly to your screen: tap to read, toggle into editing when you need to write, and use the side drawer to hop between folders and Spaces.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-mobile.jpg?v=5" loading="lazy" alt="Noteelus on a smartphone displaying a Lisbon trip note."><img class="theme-dark" src="/assets/comp-mobile-dark.jpg?v=5" loading="lazy" alt="Noteelus on a smartphone displaying a Lisbon trip note."></div><figcaption>Pocket-friendly reading and editing on Android (iPhone &amp; iPad coming soon).</figcaption></figure>
+<h2 id="3-pick-your-theme-language">3. Pick Your Theme &amp; Language<a class="guide-anchor" href="#3-pick-your-theme-language" aria-label="Link to 3. Pick Your Theme &amp; Language">#</a></h2>
+<p>Open <strong>Settings</strong> from the gear icon in the left rail (or press <kbd>⌘P</kbd> and select <strong>Settings</strong>) to customize how Noteelus feels:</p>
+<ul><li><strong>Theme</strong>: Choose <strong>System</strong>, <strong>Light</strong> (warm paper), or <strong>Dark</strong>.</li><li><strong>Dark background</strong>: Pick between <strong>Graphite</strong>, <strong>Ink</strong> (deep midnight), or <strong>Moka</strong> (warm espresso).</li><li><strong>Accent color</strong>: Choose your favorite highlight color for active buttons, icons, and links.</li><li><strong>Language</strong>: Switch anytime between <strong>System</strong> or 7 full interface languages — <strong>English</strong>, <strong>Français</strong>, <strong>Español</strong>, <strong>Português (Brasil)</strong>, <strong>Русский</strong>, <strong>Türkçe</strong>, and <strong>简体中文</strong>.</li></ul>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-settings.jpg" loading="lazy" alt="Noteelus Settings side panel showing Language, Google Drive, Lock, and Appearance."><img class="theme-dark" src="/assets/guide/guide-settings-dark.jpg" loading="lazy" alt="Noteelus Settings side panel showing Language, Google Drive, Lock, and Appearance."></div><figcaption>Customize language, Google Drive sync, container auto-lock, and appearance inside Settings.</figcaption></figure>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/comp-themes.jpg?v=5" loading="lazy" alt="Noteelus rendered in Light Paper and Dark Ink themes."><img class="theme-dark" src="/assets/comp-themes-dark.jpg?v=5" loading="lazy" alt="Noteelus rendered in Light Paper and Dark Ink themes."></div><figcaption>Work comfortably in daytime Light Paper or evening Dark Ink, Graphite, and Moka.</figcaption></figure>
+    <nav class="guide-pager" aria-label="Guide pages">
+      <a class="pager-card" href="/guide/"><span class="pager-dir">← Previous</span><span class="pager-title">Welcome to Noteelus</span></a>
+      <a class="pager-card is-next" href="/guide/writing-notes/"><span class="pager-dir">Next →</span><span class="pager-title">Writing &amp; Formatting</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-download-install">1. Download &amp; Install</a></li><li><a class="guide-toc-link" href="#2-meet-the-workspace">2. Meet the Workspace</a></li><li><a class="guide-toc-link" href="#3-pick-your-theme-language">3. Pick Your Theme &amp; Language</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Search features, formulas, maps, shortcuts…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=1"></script>
+</body>
+</html>

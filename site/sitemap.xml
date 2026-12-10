@@ -5,6 +5,10 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/download/</loc>
     <priority>0.9</priority>
   </url>
@@ -19,5 +23,57 @@
   <url>
     <loc>https://noteelus.github.io/terms.html</loc>
     <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/getting-started/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/writing-notes/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/smart-notes/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/charts/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/travel-maps/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/spaces-and-organization/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/files-and-media-editor/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/privacy-and-vaults/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/sync-and-backups/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/keychain/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/sharing-and-lan/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/live-api-blocks/</loc>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/shortcuts-and-cheatsheet/</loc>
+    <priority>0.75</priority>
   </url>
 </urlset>

@@ -17,7 +17,8 @@ fi
 
 [ -d "$SITE_SRC" ] || { echo "Missing $SITE_SRC directory"; exit 1; }
 
-# Rebuild release notes HTML and update manifest cleanly from site/CHANGELOG.md before syncing
+# Rebuild guide, release notes HTML, and update manifest cleanly before syncing
+python3 "$SITE_SRC/scripts/build_guide.py"
 python3 "$SITE_SRC/scripts/build_release_notes.py"
 python3 "$SITE_SRC/scripts/build_update_manifest.py"
 

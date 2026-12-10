@@ -1,0 +1,22 @@
+#!/bin/bash
+# Encodes captured Light & Dark Retina screenshots from build/guide-raw/ into optimized JPGs in site/assets/guide/.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+RAW="build/guide-raw"
+OUT="site/assets/guide"
+FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
+
+command -v "$FFMPEG" >/dev/null 2>&1 || { echo "ffmpeg not found at $FFMPEG"; exit 1; }
+[ -d "$RAW" ] || { echo "Missing $RAW. Run: NOTEELUS_CAPTURE_GUIDE=1 ./gradlew :composeApp:desktopTest --tests com.melanoxy.noteelus.GuideCaptureTest"; exit 1; }
+
+mkdir -p "$OUT"
+
+for src in "$RAW"/*.png; do
+    [ -f "$src" ] || continue
+    base="$(basename "${src%.png}")"
+    "$FFMPEG" -y -loglevel error -i "$src" -vf "scale=1400:-2:flags=lanczos" -q:v 2 "$OUT/$base.jpg"
+done
+
+echo "=== Encoded guide assets ==="
+ls -lh "$OUT"/*.jpg

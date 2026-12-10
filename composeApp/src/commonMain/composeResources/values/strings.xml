@@ -685,6 +685,8 @@
     <string name="settings_shortcut_back">Previous note</string>
     <string name="settings_shortcut_forward">Next note</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_user_guide">User Guide</string>
+    <string name="settings_user_guide_copied">Could not open browser — %1$s copied</string>
     <string name="settings_contact_support">Contact support</string>
     <string name="settings_contact_support_copied">No email app found — %1$s copied</string>
 

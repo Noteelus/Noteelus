@@ -1,0 +1,179 @@
+[
+  {
+    "url": "/guide/",
+    "title": "Welcome to Noteelus",
+    "section": "Start Here",
+    "description": "Plain-text notes that calculate, map, and stay private on your own devices — no account, no server, no lock-in.",
+    "headings": [
+      "Five Core Ideas",
+      "Where to Start",
+      "Looking for Something Specific?"
+    ],
+    "text": "Welcome to Noteelus Noteelus is a calm, private notebook for notes, budgets, travel maps, photos, and passwords . Your notes stay as clean plain text on your own device — no account to create, no Noteelus server reading your files, and no subscription. Split View: write plain text on the left, see your live page update on the right. Five Core Ideas Plain text, zero lock-in : Everything is standard Markdown enhanced with optional formulas, tables, checklists, and collapsible sections. Offline travel cartography : Turn a list of city names into a spinning 3D globe or a crisp 2D route map with built-in coastlines and 7,467 cities — even on a plane. Separate Spaces : Keep Personal , Work , and Travel neatly apart with their own folders, colors, and optional Google Drive accounts. Private locked folders : Seal sensitive containers behind your own password and one-time recovery key with client-side encryption. Local-first by default : No telemetry, no analytics, automatic local ZIP backups, and clean PDF, PNG, and Markdown exports. Built-in Demo Notes on First Launch The very first time you open Noteelus, it creates a small set of interactive Demo notes (including a syntax cheat sheet, a monthly budget, and a Japan trip map). You can read, edit, or delete them freely — and re-create them anytime from Settings if you want a fresh look. Where to Start Install & First Steps Download on macOS, Windows, or Android and learn Split View, Themes, and Languages. Writing & Formatting Headings, highlights, checklists, callouts, collapsible sections, and custom note icons. Smart Notes: Formulas & Tables Interactive variables, live table math, and 13 built-in functions. Offline 3D & 2D Travel Maps Pin stops with just a city name, add transport modes, and attach trip photos. Spaces, Folders & Search Organize Personal, Work, and Travel, and jump anywhere with ⌘P. Private Locked Folders Lock sensitive containers with a password, biometrics, and a recovery key. Looking for Something Specific? Press [[⌘K]] (or [[Ctrl+K]] on Windows/Linux) anywhere in this guide to search across every feature, formula, map option, and keyboard shortcut."
+  },
+  {
+    "url": "/guide/getting-started/",
+    "title": "Install & First Steps",
+    "section": "Start Here",
+    "description": "Download Noteelus on macOS, Windows, or Android, pick your theme and language, and get comfortable with Split View.",
+    "headings": [
+      "1. Download & Install",
+      "2. Meet the Workspace",
+      "3. Pick Your Theme & Language"
+    ],
+    "text": "Install & First Steps Getting started with Noteelus takes less than a minute. Everything runs locally on your computer or phone — there is no sign-up screen. 1. Download & Install Grab the installer for your device from the [Download page](/download/): Platform Installer First-launch tip :--------- :---------- :----------------- macOS (Apple Silicon & Intel) .pkg If macOS shows an unverified developer prompt, open System Settings → Privacy & Security and click Open Anyway . Windows 10 / 11 (64-bit) .exe If Windows SmartScreen appears, click More info → Run anyway . Android 8+ .apk Tap the downloaded .apk file and allow installation when prompted. Already using Noteelus on Mac or Windows? You can send the Android installer straight to your phone from Settings → Install on my phone without hunting for links on your phone's browser. 2. Meet the Workspace On desktop, Noteelus opens in Split View : Left panel (Explorer) : Your Spaces switcher at the bottom, followed by Containers , Folders , and Notes . Center (Editor) : Clean Markdown text with subtle live previews (like - 1690 next to a formula) and a floating formatting bar at the bottom. Right panel (Rendered Page) : Your formatted note, interactive checkboxes, live charts, and 3D/2D maps — updating on every keystroke. Want fewer distractions while reading or presenting? Click the expand button at the top right of the editor (or fold the left panel) to switch between Split View and full-page Reading Mode. On Android , Noteelus adapts cleanly to your screen: tap to read, toggle into editing when you need to write, and use the side drawer to hop between folders and Spaces. Pocket-friendly reading and editing on Android (iPhone & iPad coming soon). 3. Pick Your Theme & Language Open Settings from the gear icon in the left rail (or press [[⌘P]] and select Settings ) to customize how Noteelus feels: Theme : Choose System , Light (warm paper), or Dark . Dark background : Pick between Graphite , Ink (deep midnight), or Moka (warm espresso). Accent color : Choose your favorite highlight color for active buttons, icons, and links. Language : Switch anytime between System or 7 full interface languages — English , Français , Español , Português (Brasil) , Русский , Türkçe , and 简体中文 . Customize language, Google Drive sync, container auto-lock, and appearance inside Settings. Work comfortably in daytime Light Paper or evening Dark Ink, Graphite, and Moka."
+  },
+  {
+    "url": "/guide/writing-notes/",
+    "title": "Writing & Formatting",
+    "section": "Core Features",
+    "description": "Write naturally in Markdown with colors, highlights, checklists, callouts, collapsible sections, and linked notes.",
+    "headings": [
+      "Headings, Paragraphs & Line Breaks",
+      "Emphasis, Colors & Highlights",
+      "Lists & Interactive Checklists",
+      "Callouts & Collapsible Sections",
+      "Links & Linked Notes",
+      "Custom Note Icons"
+    ],
+    "text": "Writing & Formatting Noteelus uses clean, readable Markdown. You do not have to memorize syntax — the bottom toolbar can insert headings, styles, checklists, tables, and blocks for you, and you can also type them directly. Headings, Paragraphs & Line Breaks Start a line with for a title, for a section heading, or through for smaller subheadings. Unlike strict Markdown, single line breaks show up right where you type them , without needing an extra blank line. Emphasis, Colors & Highlights Text styles and inline colors Bold , italic , both , strikethrough , and inline code . :red[Urgent], :green[confirmed], :blue[link note], :hl[highlighted], and :u[underlined]. Travel route: Paris - Lisbon. Literal symbols Put a backslash \\ before a symbol if you want to show it literally without formatting — for example \\$budget or \\ not italic\\ . Lists & Interactive Checklists Use - for bullet lists and 1. for numbered lists. Add [ ] or [x] to create interactive checkboxes — clicking a checkbox in the rendered page updates the Markdown file automatically. Interactive checklists Pack passport and charger Download offline map Buy metro pass Callouts & Collapsible Sections Callouts draw attention to tips, warnings, or key reminders: [!tip] Optional custom title Add helpful advice here. [!note] Background detail to keep in mind. [!important] Something you do not want to miss. [!warning] Watch out before taking this action. Need to tuck away long details, packing lists, or technical notes? Wrap them inside a :::details block (add {open} if you want it expanded by default): :::details[Click to expand packing list] - Rain jacket - Universal adapter ::: :::details[Open by default]{open} This section starts expanded. ::: Links & Linked Notes Web links : Paste any https://... URL directly, or write [Noteelus site](https://noteelus.github.io/) . Link another note : Type ::note[ in the editor (or use the Link button in the toolbar) to pick any note from your workspace: ::note[Monthly Budget]{budget=c436986d-64b8-4c57-91d0-789b124f22ba} Clicking the card opens that note, and you can even read its variables (for example $budget.remaining ) right inside the current note. Custom Note Icons Give any note its own recognizable icon from 127 curated monochrome icons organized into 8 categories ( General , Work & Projects , Tech & Code , People & Communication , Everyday & Finance , Travel & Nature , Learning & Creative , and Objects & Markers ). Right-click a note in the Explorer (or open its tab menu) and choose Icon… with instant search."
+  },
+  {
+    "url": "/guide/smart-notes/",
+    "title": "Smart Notes: Formulas & Tables",
+    "section": "Core Features",
+    "description": "Turn ordinary notes into live budgets, recipes, and trackers using interactive fields, named tables, and instant formulas.",
+    "headings": [
+      "Interactive Fields (::var)",
+      "Using Values & Formulas Inline",
+      "Smart Tables (Table: Name)",
+      "Cross-Note Values",
+      "Built-in Functions Reference"
+    ],
+    "text": "Smart Notes: Formulas & Tables Noteelus lets you mix plain notes with live numbers, editable fields, and spreadsheet-style tables — ideal for monthly budgets, trip costs, or scaling recipes without opening a spreadsheet app. Edit a number on the left (or in the rendered card on the right) and totals, text, and charts recalculate instantly. Interactive Fields ( ::var ) A ::var line creates a clean interactive card in the rendered page. When you change its value in the right pane, Noteelus updates the Markdown text automatically. ::var[Host name]{host=\"Camille\"} ::var[Monthly budget ($)]{budget=2450} ::var-edit-int[Guests]{guests=6} ::var[Drinks included?]{drinks=true} ::var[Main dish]{dish=lasagna options=lasagna,\"veggie tart\",curry} ::var-ro[Address]{address=\"12 Maple Street\"} ::var[Cost per guest ($)]{share=${budget / guests}} ::var-hide{remaining=${budget - sum(expenses.spent)}} ::var-edit-int restricts input to whole numbers. options=... turns the field into a quick dropdown/choice picker. ::var-ro displays a read-only value. ::var-hide computes a value silently without rendering a card, so you can reference $remaining smoothly inside a sentence. Using Values & Formulas Inline Reference any field with $name , or compute an expression inside ${...} : Live budget calculation After rent, you have 1050 USD left. Smart Tables ( Table: Name ) Add Table: Name right above a Markdown table to give it a name you can reference in formulas and charts. Inside any cell, start with = to run a calculation using other columns in the same row or whole columns like expenses.spent . Calculated table with cell shading Item Plan Spent Diff :----- -----: ------: -----: Rent 1150 1150 0 Food 420 378 {bg=green} 42 Live 120 165 {bg=red} -45 Total 1690 1693 -3 Fast table editing Press [[Tab]] or [[Shift+Tab]] inside a table in the editor to jump between cells, press [[Enter]] to add a row underneath, or hover a table to click the quiet + buttons for adding rows and columns. Right-click (or long-press on touch) any cell to insert, move, align, or color cells ( {bg=green} , {bg=red} , {bg=blue} ). Cross-Note Values When you link another note with ::note[November Budget]{budget=UUID} , you can read any variable or table column defined in that note: Remaining from November: $budget.remaining USD Built-in Functions Reference Noteelus supports 13 built-in functions inside ${...} and = table cells: Function Example What it does :--------- :-------- :------------- sum(list) =sum(expenses.spent) Adds all numbers in a column or list avg(list) =avg(expenses.spent) Average of numbers in a column or list min(list) =min(expenses.spent) Smallest number max(list) =max(expenses.spent) Largest number count(list) =count(expenses.item) Number of non-empty items round(x, n) =round(budget / 7, 2) Rounds x to n decimal places abs(x) =abs(-45) Absolute value ( 45 ) floor(x) =floor(7.8) Rounds down ( 7 ) ceil(x) =ceil(7.2) Rounds up ( 8 ) if(cond, a, b) =if(guests 4, \"Big table\", \"Small\") Conditional choice len(value) =len(host) Length of text or number of items in a list upper(text) =upper(host) Converts text to UPPERCASE lower(text) =lower(host) Converts text to lowercase"
+  },
+  {
+    "url": "/guide/charts/",
+    "title": "Live Charts",
+    "section": "Core Features",
+    "description": "Plot line graphs, bar charts, and pie charts directly from your tables or simple lists, with custom heights and colors.",
+    "headings": [
+      "Three Chart Types",
+      "Plotting From a Table",
+      "Customizing Height & Colors"
+    ],
+    "text": "Live Charts Turn any named table ( Table: Expenses ) or list of numbers into a clean line, bar, or pie chart. Whenever a number changes in your note, the chart redraws immediately. Three Chart Types Start a fenced block with graph-line (or simply graph ), graph-bar , or graph-pie , followed by an optional title and {settings} : Fence keyword Best for Needs x: ? :-------------- :--------- :------------ graph-line (or graph ) Trends over days, weeks, or numbers Yes graph-bar Comparing categories side by side Yes graph-pie Proportions of a whole Optional Plotting From a Table Feed x: and one or more y: lines directly from your table columns: Table: Week Day High (°C) Low (°C) :---- ----------: ---------: Mon 12 4 Tue 15 6 Wed 14 5 graph-line Weekly Temperatures (°C) {height=220 colors=orange,blue} x: week.day y: week.high y: week.low Want a bar comparison or breakdown pie instead? Use the exact same pattern: graph-bar Planned vs Spent ($) {height=240 colors=blue,orange} x: expenses.item y: expenses.plan y: expenses.spent graph-pie Where the budget goes {colors=violet,green,blue,orange,teal} x: [\"Rent\", \"Food\", \"Live\"] y: [1150, 378, 165] Customizing Height & Colors You do not have to edit {height=... colors=...} by hand if you do not want to: hover or click a rendered chart in the right pane to switch between Line , Bar , and Pie , change the title, adjust height ( 120 to 600 dp), or pick series colors visually. Noteelus writes the exact attribute update cleanly back into your note, ready for Undo at any time. Available built-in palette names: orange , blue , gold , green , violet , pink , teal , red ."
+  },
+  {
+    "url": "/guide/travel-maps/",
+    "title": "Offline 3D & 2D Travel Maps",
+    "section": "Core Features",
+    "description": "Build interactive 3D globes and 2D route blueprints with offline city lookup, transport modes, and trip photos.",
+    "headings": [
+      "Creating Your First Map",
+      "3D Globe vs 2D Blueprint",
+      "Step Fields & Photos",
+      "Map Settings Reference"
+    ],
+    "text": "Offline 3D & 2D Travel Maps Plan trips, log past journeys, and attach trip photos directly inside any note — with bundled Natural Earth coastlines and 7,467 built-in cities so everything works on a plane with zero internet. Spin a 3D dotted globe or switch to a crisp 2D route blueprint anytime. Creating Your First Map Drop a map-3d or map-2d block into any note and list your stops starting with - : map-3d Asia Trip {height=380 style=dots color=orange unit=km} - Paris date: 2026-04-02 mode: flight Evening departure from CDG. - Tokyo date: 2026-04-03 mode: land Yanaka walk & cherry blossoms. - Hakone date: 2026-04-05 mode: land coords: 35.2324, 139.1069 Ryokan overlooking Mt. Fuji. - Kyoto date: 2026-04-07 mode: land Fushimi Inari at sunrise. Even a minimal list like - Paris and - Tokyo works right away: Noteelus looks up city coordinates offline automatically. 3D Globe vs 2D Blueprint 3D Globe ( map-3d ) with country highlights, geodesic flight arcs, and distance/duration stats. 2D Blueprint ( map-2d ) framed cleanly on your itinerary. Step Fields & Photos Under any - Stop name line, indent optional fields with two spaces: Field Example Notes :------ :-------- :------ date: date: 2026-04-07 ISO date ( YYYY-MM-DD ) used to compute trip duration mode: mode: flight auto , flight , land (train/car/bus), boat , or walk coords: coords: 35.2324, 139.1069 Exact latitude, longitude for villages, peaks, or landmarks pays: / iso: pays: JP Two-letter ISO country code to highlight visited countries Description Fushimi Inari at sunrise. Plain text shown on the itinerary timeline Photo ![Torii](photo-uuid.jpg) Drag or attach photos; EXIF GPS & timestamps are read locally Fast map editing & clean PDF exports Hover over a map to reveal the quiet toolbar ( 3D 2D , + Step , map settings, and fullscreen). When you pan or zoom the globe or 2D map, Noteelus saves view=lat,lon,zoom right in the fence header so reopening or exporting to PDF preserves your exact framing — with zero UI buttons cluttering the printed page. Map Settings Reference Add any of these inside {...} on the opening line (or toggle them from the map settings popover): height=280..680 (default 440 ) style=dots or style=wireframe color=orange blue gold green violet pink teal red unit=km or unit=mi timeline=full minimal off route=on off , visited=on off , graticule=on off , shadow=on off"
+  },
+  {
+    "url": "/guide/spaces-and-organization/",
+    "title": "Spaces, Folders & Search",
+    "section": "Core Features",
+    "description": "Separate Personal, Work, and Travel with color-coded Spaces, custom note icons, Favorites, Quick Search, and Version History.",
+    "headings": [
+      "Spaces, Containers & Folders",
+      "Quick Command Palette (⌘P / Ctrl+P)",
+      "Favorites, Find in Note & Explorer Filter",
+      "Trash & Version History"
+    ],
+    "text": "Spaces, Folders & Search Keep every part of your life organized without mixing client notes, recipes, and trip plans. Hop between Personal, Work, and Travel Spaces at the bottom of the Explorer. Spaces, Containers & Folders Noteelus uses three simple layers so your sidebar stays calm even with hundreds of notes: Spaces (at the bottom of the Explorer): Separate top-level worlds — for example Personal , Work , and Travel . Each Space has its own accent color and can stay 100% local or sync with its own Google Drive account. Containers : Colored top-level sections inside a Space (like Life , Clients , or 2026 Trips ). Any container can be turned into a Private Locked Folder or a Keychain . Folders & Notes : Nested folders and Markdown notes inside containers (or directly at the root of a Space). Quick Command Palette ( ⌘P / Ctrl+P ) Press [[⌘P]] on macOS (or [[Ctrl+P]] on Windows/Linux) — or click the search bar in the top-right titlebar — to search notes across all Spaces, open Favorites, jump to Files , create a new note, or open Settings . Jump to any note across Spaces or trigger quick actions in two keystrokes. Favorites, Find in Note & Explorer Filter Favorites : Bookmark important notes so you can filter the Explorer to Favorites-only with one click. Explorer Search : Filter folders and notes by title right inside the left sidebar, or sort by Name or Date . Find & Replace in Note : Press [[⌘F]] (or [[Ctrl+F]]) to search inside the active note, and [[⌥⌘F]] (or [[Ctrl+H]]) to find and replace. Trash & Version History Accidentally deleted a note or overwrote a paragraph? Trash : Deleted notes, folders, and containers stay recoverable in Settings → Trash until you restore them or empty the Trash. Note Version History : Noteelus keeps local snapshots of your notes over time (and protects against unexpected external Google Drive overwrites) so you can inspect or restore earlier versions safely."
+  },
+  {
+    "url": "/guide/files-and-media-editor/",
+    "title": "Files Gallery & Media Editor",
+    "section": "Core Features",
+    "description": "Attach photos, GIFs, videos, voice memos, and PDFs, edit images and trim videos before or after import, and browse one unified gallery.",
+    "headings": [
+      "Adding & Sizing Media",
+      "Unified Files Gallery (⇧⌘F / Ctrl+Shift+F)",
+      "Built-in Image & Video Editor",
+      "Online-Only Media & Save a Copy"
+    ],
+    "text": "Files Gallery & Media Editor Drag and drop — or paste directly — photos, animated GIFs, videos, voice memos, and PDFs into any note. Noteelus stores every attachment locally by content hash so reusing a file never duplicates it. Browse every photo, GIF, video, audio clip, and PDF in one unified gallery with note backlinks. Adding & Sizing Media Add files : Drag and drop onto the editor, paste an image from your clipboard, or click the Media button in the toolbar (or right-click an empty line). Use existing files : Inside the Join File(s) dialog, pick Use existing files to reuse any media already in your workspace without storing a second copy. Image galleries : Place two or more images on the same line to arrange them automatically into a neat horizontal gallery. Width, alignment, crop & rotation : Click an image or adjust its attributes in Markdown: ![Lisbon sunset](photo.png){w=60% align=center} ![Cropped view](photo.png){w=40% crop=50,10,45,60} ![Quarter turn](photo.png){w=30% rot=90} Unified Files Gallery ( ⇧⌘F / Ctrl+Shift+F ) Open Files from the left rail or press [[⇧⌘F]] ([[Ctrl+Shift+F]] on Windows/Linux) to filter across Photos , GIFs , Videos , Audio , and PDFs . Every item shows which notes reference it, and you can jump straight to a note or save a copy with one click. Built-in Image & Video Editor Tailor media before importing ( Edit before import in Join File(s) ) or edit embedded videos directly via the ••• / right-click menu on any video inside a note: Images : Interactive crop frame with aspect presets ( Free , Original , 1:1 , 16:9 , 4:3 , 3:2 ), ±90° rotation, horizontal/vertical flip, automatic EXIF orientation normalization, and lossless passthrough when unmodified. Videos : Frame-accurate filmstrip timeline with zoom ( 1× to 512× ), start/end trim handles, split at playhead ( S ), cut/keep toggles per passage, Spacebar preview of the cut result, multi-track audio selection (including No audio ), lossless passthrough trimming when applicable, and custom Choose preview frame selection. Online-Only Media & Save a Copy If you sync with Google Drive, you can keep large files online-only (configured in Settings → Default media storage : Local , Large media ≥ 3 MB , or All online ) to save phone or laptop disk space, stream videos on demand, and click Save a copy… in any attachment's menu anytime."
+  },
+  {
+    "url": "/guide/privacy-and-vaults/",
+    "title": "Private Locked Folders",
+    "section": "Core Features",
+    "description": "Seal sensitive folders with client-side encryption, biometric unlock, and a one-time recovery key that only you hold.",
+    "headings": [
+      "Locking a Container",
+      "What Gets Encrypted",
+      "Biometric Unlock & Auto-Lock"
+    ],
+    "text": "Private Locked Folders By default, Noteelus has no account and no server — your notes never leave your device unless you choose to sync them. When you want extra protection for sensitive documents, finances, or personal journals, you can lock any Container . Locked containers keep note titles, text, and attachments sealed until you unlock them. Locking a Container Open the menu ( ··· or right-click) on any container in the Explorer. Choose Encrypt / Lock folder and set a strong password. Save your one-time Recovery Key shown right away (copy, print, or save it somewhere safe outside Noteelus). Keep your Recovery Key safe Encryption happens locally on your device. Neither Noteelus nor Google can reset a forgotten container password — only your password or your Recovery Key can open a locked container. What Gets Encrypted When a container is encrypted: Note titles , bodies , custom icons , and attached files (images, videos, PDFs, voice memos) are encrypted locally on disk. If you sync that Space with Google Drive, sealed notes and sealed attachments upload already encrypted — Google Drive only sees encrypted blobs. Unsealing (removing encryption) only runs when all attachments are available locally, ensuring no file is ever left behind. Biometric Unlock & Auto-Lock Biometrics / System Unlock : Enable Touch ID, Windows Hello, or Android biometrics in Settings to unlock containers quickly on trusted devices. Auto-Lock : Choose how quickly open encrypted containers automatically re-lock in Settings → Lock ( 1 min , 5 min , 15 min , or On close ). You can also lock a container immediately from its menu anytime. App Lock : You can also set a lock for the entire Noteelus app in Settings for extra privacy when stepping away from your desk."
+  },
+  {
+    "url": "/guide/sync-and-backups/",
+    "title": "Sync, Backups & Export",
+    "section": "Core Features",
+    "description": "Keep everything local, optionally sync per-Space with Google Drive, back up as ZIP, or export clean PDFs, PNGs, and Markdown.",
+    "headings": [
+      "Optional Google Drive Sync",
+      "Install on Your Phone",
+      "Automatic Local ZIP Backups",
+      "Exporting Notes, Folders & Spaces"
+    ],
+    "text": "Sync, Backups & Export Your notes live on your own device first. Whenever you want multi-device sync, offline archive backups, or clean documents to share, Noteelus gives you direct control without proprietary lock-in. Optional Google Drive Sync Connect a Google Drive account in Settings → Google Drive if you want your computer and phone to stay in sync: Minimal permissions : Noteelus uses strictly the non-sensitive drive.file scope — it can only see and manage the Noteelus folder it creates in your Drive, never the rest of your Google Drive. Per-Space accounts : Connect multiple Google accounts and assign different Spaces to different accounts (for example Personal on your personal Gmail and Work on your studio account), or leave a Space Local only . Device-local sign-out : Disconnecting Google Drive in Settings only signs out the current device (with an optional toggle to clear local copies if you are handing off a machine). Other devices stay unaffected. Overwrite guard : Noteelus detects external Drive conflicts and keeps local version snapshots so silent overwrites never eat your edits. Install on Your Phone Already set up on Mac or Windows? Open Settings → Install on my phone to transfer the Android .apk cleanly to your phone without searching for links. Carry your notes, budgets, and offline maps in your pocket on Android. Automatic Local ZIP Backups In Settings → Backups , pick any local folder (or iCloud/external drive folder on your machine) to save automatic .zip snapshots of your workspace on your schedule. Exporting Notes, Folders & Spaces Export a single note, an entire folder, a container, or a full Space from the left rail or item menu: PDF : Crisp printable layout preserving light paper styling, tables, charts, and framed maps. PNG : High-resolution image of any note. Markdown / .zip : Clean .md files with referenced attachments automatically bundled into a relative media/ folder (and decrypted cleanly for unlocked encrypted containers) when exporting notes or folders that contain media."
+  },
+  {
+    "url": "/guide/keychain/",
+    "title": "Built-in Keychain",
+    "section": "Going Further",
+    "description": "Store logins, 2FA codes, payment cards, and secure notes inside dedicated encrypted Keychain containers.",
+    "headings": [
+      "Creating a Keychain",
+      "Entry Types",
+      "Password Generator, Audit & Import"
+    ],
+    "text": "Built-in Keychain For passwords, 2FA authenticator codes, payment cards, and private recovery notes, Noteelus includes a dedicated Keychain container type that is always encrypted from the moment you create it. Organize logins with live 2FA codes, payment cards, and secure notes inside an encrypted Keychain. Creating a Keychain Create a new container in any Space and select Keychain (instead of a standard note container). You will set a password and receive a one-time Recovery Key , just like a locked folder. Always encrypted Plaintext storage is structurally impossible for Keychain entries — every title, password, TOTP secret, and card detail stays encrypted on disk and in Google Drive. Entry Types Login : Username/email, password with strength meter & password history, website URLs, Android package links, live 6-digit 2FA (TOTP) countdown codes, custom fields (concealed or visible), and notes. Card : Cardholder name, card number, expiry date, CVV, PIN, and notes. Note / Key : Arbitrary secrets such as Wi-Fi passwords, SSH keys, software licenses, or paper backup notes. Password Generator, Audit & Import Password Generator : Create strong random passwords or passphrases right when adding or updating a login. Security Audit : Click the shield icon in the Keychain header to spot reused, weak, or duplicated passwords across entries. CSV Import : Import existing logins cleanly from standard CSV exports (click the import icon in the Keychain header). Quick Fill & Auto-Clearing Clipboard : Copying a password or 2FA code starts an automatic clipboard clear timer so secrets do not linger in your system clipboard. On desktop, you can also use Auto-type to fill credentials into the active window."
+  },
+  {
+    "url": "/guide/sharing-and-lan/",
+    "title": "Sharing & Local Wi-Fi Spaces",
+    "section": "Going Further",
+    "description": "Share notes via Google Drive links or collaborate live with nearby devices over local Wi-Fi using LAN Spaces.",
+    "headings": [
+      "Sharing via Google Drive Links (\"Shared with me\")",
+      "Local Wi-Fi Collaboration (LAN Spaces)"
+    ],
+    "text": "Sharing & Local Wi-Fi Spaces When you want to share a note with someone else — or collaborate live on the same Wi-Fi without touching any cloud server — Noteelus gives you two simple options. Sharing via Google Drive Links (\"Shared with me\") If you connect Google Drive, you can share a note, folder, or container via a Google Drive share link: Anyone you invite in Noteelus can open the link and see it appear under the Shared with me section in their Explorer. If a shared link temporarily cannot load (for example offline or behind a captive Wi-Fi portal), Noteelus keeps your existing cached state intact instead of dropping the share. Local Wi-Fi Collaboration ( LAN Spaces ) Need to edit notes together with a colleague, partner, or second device in the same room — with zero internet and zero cloud account? Create or join a LAN Space on devices connected to the same local Wi-Fi network. Noteelus discovers nearby peers automatically over local sockets and synchronizes changes, folders, and attachments in real time. Strict cloud isolation : Items inside a LAN Space never sync to Google Drive — they stay purely between your local devices. Great for travel planning together Open a LAN Space on two laptops or phones on a trip to co-edit itineraries, packing lists, and expense tables live even when traveling without mobile data."
+  },
+  {
+    "url": "/guide/live-api-blocks/",
+    "title": "Live Data (API Blocks)",
+    "section": "Going Further",
+    "description": "Fetch JSON data from HTTPS endpoints on demand and keep host-bound API keys safely on your device.",
+    "headings": [
+      "Your First API Block",
+      "Dynamic Query Parameters",
+      "Keeping API Keys Safe ({{key}})"
+    ],
+    "text": "Live Data (API Blocks) An api block lets a note fetch live JSON data from any https:// endpoint when you click refresh ( ↻ ), then weave those values right into your sentences, tables, and formulas. Your First API Block Give the block a short name (letters, digits, or underscores) after api , followed by GET https://... : api weather GET https://api.open-meteo.com/v1/forecast?latitude=48.85&longitude=2.35&current=temperature 2m,wind speed 10m Right now in Paris it is $weather.current.temperature 2m °C with wind at $weather.current.wind speed 10m km/h . On demand & offline safe : Noteelus never fetches URLs silently in the background unless you refresh the block. Without internet, the rest of your note still works normally. HTTPS only : Plain http:// endpoints are refused for safety. Dynamic Query Parameters You can reference variables from the same note inside the URL using ${...} : ::var[Latitude]{lat=35.68} ::var[Longitude]{lon=139.69} api forecast GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature 2m Keeping API Keys Safe ( {{key}} ) Never paste a secret API key directly into a Markdown note! Instead: Store your secret once in Noteelus's device-local key store, bound strictly to its destination hostname (for example api.example.com ). Reference it inside your header or URL with {{my key}} : api metrics GET https://api.example.com/v1/summary Authorization: Bearer {{my key}} Noteelus checks that the key is bound to api.example.com before sending and never writes the secret into the note file or logs."
+  },
+  {
+    "url": "/guide/shortcuts-and-cheatsheet/",
+    "title": "Shortcuts & Quick Reference",
+    "section": "Going Further",
+    "description": "Every keyboard shortcut on macOS and Windows/Linux, plus a one-page cheat sheet for Noteelus syntax.",
+    "headings": [
+      "Navigation & Spaces",
+      "Editing & Tables",
+      "Media Editor (Video Timeline)",
+      "One-Page Syntax Cheat Sheet"
+    ],
+    "text": "Shortcuts & Quick Reference Keep this page bookmarked as your handy desk reference for desktop keyboard shortcuts and Noteelus syntax. Navigation & Spaces Action macOS Windows / Linux :------- :------ :---------------- Quick Command Palette (search notes & actions) [[⌘P]] [[Ctrl+P]] Open Unified Files Gallery [[⇧⌘F]] [[Ctrl+Shift+F]] Previous note in history [[⌘[]] [[Alt+←]] Next note in history [[⌘]]] [[Alt+→]] Jump to Space 1–9 [[Ctrl+1]] … [[Ctrl+9]] [[Alt+1]] … [[Alt+9]] Cycle Spaces left / right [[Ctrl+Alt+←]] / [[Ctrl+Alt+→]] [[Ctrl+Alt+←]] / [[Ctrl+Alt+→]] Editing & Tables Action macOS Windows / Linux :------- :------ :---------------- Find in current note [[⌘F]] [[Ctrl+F]] Find & Replace in current note [[⌥⌘F]] [[Ctrl+H]] Bold / Italic / Underline [[⌘B]] / [[⌘I]] / [[⌘U]] [[Ctrl+B]] / [[Ctrl+I]] / [[Ctrl+U]] Insert link / note link [[⌘K]] [[Ctrl+K]] Undo / Redo [[⌘Z]] / [[⇧⌘Z]] [[Ctrl+Z]] / [[Ctrl+Y]] Next / Previous table cell [[Tab]] / [[Shift+Tab]] [[Tab]] / [[Shift+Tab]] Insert table row below [[Enter]] [[Enter]] Media Editor (Video Timeline) Action Shortcut :------- :--------- Play / Pause preview of cut result [[Space]] Mark Start / End here [[I]] / [[O]] Split passage at playhead [[S]] Step frame / Fine seek [[←]] / [[→]] (hold [[Shift]] for ±1s) Zoom timeline [[⌘]] / [[Ctrl]] + scroll One-Page Syntax Cheat Sheet Heading 1 Heading 2 bold italic strike code a - b :red[red] :green[green] :blue[blue] :hl[highlight] :u[underline] - [ ] Checklist item [!tip] Callout title Helpful tip text. :::details[Collapsible section] Hidden details here. ::: ::var[Budget ($)]{budget=2200} ::var-hide{left=${budget - sum(expenses.spent)}} ::note[Linked note]{ref=UUID} Table: Expenses Item Plan Spent Diff :----- -----: ------: -----: Food 420 378 {bg=green} =plan - spent Total =sum(expenses.plan) =sum(expenses.spent) =sum(expenses.diff) graph-bar Budget {height=220 colors=blue,orange} x: expenses.item y: expenses.plan y: expenses.spent map-3d Trip {height=380 style=dots color=orange unit=km} - Paris date: 2026-04-02 mode: flight - Tokyo"
+  }
+]

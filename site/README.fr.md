@@ -6,7 +6,7 @@
 **Le texte brut qui calcule, cartographie &amp; scelle.**  
 Un carnet Markdown *local-first* en Kotlin Multiplatform pour **macOS**, **Windows** et **Android** (iPhone &amp; iPad à suivre).
 
-[Site web](https://noteelus.github.io/?lang=fr) · [Télécharger la bêta](https://noteelus.github.io/download/?lang=fr) · [Notes de version](https://noteelus.github.io/release-notes/?lang=fr) · [English](README.md)
+[Site web](https://noteelus.github.io/?lang=fr) · [Guide utilisateur](https://noteelus.github.io/guide/) · [Télécharger la bêta](https://noteelus.github.io/download/?lang=fr) · [Notes de version](https://noteelus.github.io/release-notes/?lang=fr) · [English](README.md)
 
 ![Espace de travail Noteelus en vue scindée avec Espaces, éditeur Markdown, formules et graphique](assets/readme-hero.jpg)
 

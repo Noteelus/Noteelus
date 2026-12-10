@@ -183,6 +183,8 @@ import noteelus.composeapp.generated.resources.settings_auto_backup_where_ios
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_contact_support
 import noteelus.composeapp.generated.resources.settings_contact_support_copied
+import noteelus.composeapp.generated.resources.settings_user_guide
+import noteelus.composeapp.generated.resources.settings_user_guide_copied
 import noteelus.composeapp.generated.resources.settings_updates
 import noteelus.composeapp.generated.resources.settings_updates_auto_check
 import noteelus.composeapp.generated.resources.settings_updates_auto_check_detail
@@ -259,6 +261,7 @@ import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.data.lock.AppLock
 
 private const val SUPPORT_EMAIL = "noteelus-support@googlegroups.com"
+private const val USER_GUIDE_URL = "https://noteelus.github.io/guide/"
 
 @Composable
 fun SettingsScreen(
@@ -285,6 +288,7 @@ fun SettingsScreen(
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     var isUpdateDialogOpen by remember { mutableStateOf(false) }
     var supportEmailCopied by remember { mutableStateOf(false) }
+    var guideUrlCopied by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
@@ -941,6 +945,22 @@ fun SettingsScreen(
                                 onCheckedChange = { appUpdater.setAutoCheckEnabled(it) },
                             )
                         }
+                    },
+                    {
+                        val guideCopiedMessage = stringResource(Res.string.settings_user_guide_copied, USER_GUIDE_URL)
+                        SettingsRow(
+                            label = stringResource(Res.string.settings_user_guide),
+                            description = if (guideUrlCopied) guideCopiedMessage else null,
+                            modifier = Modifier.clickable(role = Role.Button) {
+                                val opened = runCatching { uriHandler.openUri(USER_GUIDE_URL) }.isSuccess
+                                if (!opened) {
+                                    clipboardManager.setText(AnnotatedString(USER_GUIDE_URL))
+                                    guideUrlCopied = true
+                                    noteeManager?.triggerNoteeSnackBar(NativeText.StringText(guideCopiedMessage))
+                                }
+                            },
+                            trailing = { Text("›", style = NoteeStyle().copy(fontSize = 16.sp, color = Notee.colors.textMuted)) },
+                        )
                     },
                     {
                         val supportCopiedMessage = stringResource(Res.string.settings_contact_support_copied, SUPPORT_EMAIL)
