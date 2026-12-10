@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spaces, Folders &amp; Search · Noteelus Guide</title>
+<meta name="description" content="Separate Personal, Work, and Travel with color-coded Spaces, custom note icons, Favorites, Quick Search, and Version History.">
+<link rel="canonical" href="https://noteelus.github.io/guide/spaces-and-organization/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Spaces, Folders &amp; Search · Noteelus Guide">
+<meta property="og:description" content="Separate Personal, Work, and Travel with color-coded Spaces, custom note icons, Favorites, Quick Search, and Version History.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
+<meta property="og:url" content="https://noteelus.github.io/guide/spaces-and-organization/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/guide.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Open guide menu">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png?v=3" width="28" height="28" alt="">
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Search guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Search guide…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+        <span data-theme-label>Dark</span>
+      </button>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Guide navigation">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Guide</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Close guide menu">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Start Here</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/"><span>Welcome to Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/getting-started/"><span>Install &amp; First Steps</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Core Features</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/writing-notes/"><span>Writing &amp; Formatting</span></a></li><li><a class="guide-nav-link" href="/guide/smart-notes/"><span>Smart Notes: Formulas &amp; Tables</span></a></li><li><a class="guide-nav-link" href="/guide/charts/"><span>Live Charts</span></a></li><li><a class="guide-nav-link" href="/guide/travel-maps/"><span>Offline 3D &amp; 2D Travel Maps</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/spaces-and-organization/"><span>Spaces, Folders &amp; Search</span></a></li><li><a class="guide-nav-link" href="/guide/files-and-media-editor/"><span>Files Gallery &amp; Media Editor</span></a></li><li><a class="guide-nav-link" href="/guide/privacy-and-vaults/"><span>Private Locked Folders</span></a></li><li><a class="guide-nav-link" href="/guide/sync-and-backups/"><span>Sync, Backups &amp; Export</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Going Further</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/keychain/"><span>Built-in Keychain</span></a></li><li><a class="guide-nav-link" href="/guide/sharing-and-lan/"><span>Sharing &amp; Local Wi-Fi Spaces</span></a></li><li><a class="guide-nav-link" href="/guide/live-api-blocks/"><span>Live Data (API Blocks)</span></a></li><li><a class="guide-nav-link" href="/guide/shortcuts-and-cheatsheet/"><span>Shortcuts &amp; Quick Reference</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Core Features</div>
+    <h1>Spaces, Folders &amp; Search</h1>
+    <p class="guide-lead">Separate Personal, Work, and Travel with color-coded Spaces, custom note icons, Favorites, Quick Search, and Version History.</p>
+    <p>Keep every part of your life organized without mixing client notes, recipes, and trip plans.</p>
+<figure class="guide-figure"><div class="frame"><video src="/assets/clips/spaces.mp4?v=6" poster="/assets/clips/spaces.jpg?v=6" data-src-light="/assets/clips/spaces.mp4?v=6" data-src-dark="/assets/clips/spaces-dark.mp4?v=6" data-poster-light="/assets/clips/spaces.jpg?v=6" data-poster-dark="/assets/clips/spaces-dark.jpg?v=6" muted loop playsinline preload="none" aria-label="Switching between Personal, Work, and Travel Spaces in Noteelus."></video></div><figcaption>Hop between Personal, Work, and Travel Spaces at the bottom of the Explorer.</figcaption></figure>
+<h2 id="spaces-containers-folders">Spaces, Containers &amp; Folders<a class="guide-anchor" href="#spaces-containers-folders" aria-label="Link to Spaces, Containers &amp; Folders">#</a></h2>
+<p>Noteelus uses three simple layers so your sidebar stays calm even with hundreds of notes:</p>
+<ol><li><strong>Spaces</strong> (at the bottom of the Explorer): Separate top-level worlds — for example <strong>Personal</strong>, <strong>Work</strong>, and <strong>Travel</strong>. Each Space has its own accent color and can stay 100% local or sync with its own Google Drive account.</li><li><strong>Containers</strong>: Colored top-level sections inside a Space (like <em>Life</em>, <em>Clients</em>, or <em>2026 Trips</em>). Any container can be turned into a <strong>Private Locked Folder</strong> or a <strong>Keychain</strong>.</li><li><strong>Folders &amp; Notes</strong>: Nested folders and Markdown notes inside containers (or directly at the root of a Space).</li></ol>
+<h2 id="quick-command-palette-p-ctrl-p">Quick Command Palette (<code>⌘P</code> / <code>Ctrl+P</code>)<a class="guide-anchor" href="#quick-command-palette-p-ctrl-p" aria-label="Link to Quick Command Palette (`⌘P` / `Ctrl+P`)">#</a></h2>
+<p>Press <kbd>⌘P</kbd> on macOS (or <kbd>Ctrl+P</kbd> on Windows/Linux) — or click the search bar in the top-right titlebar — to search notes across all Spaces, open Favorites, jump to <strong>Files</strong>, create a new note, or open <strong>Settings</strong>.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-quick-palette.jpg" loading="lazy" alt="Quick Command Palette showing notes across Spaces and quick actions."><img class="theme-dark" src="/assets/guide/guide-quick-palette-dark.jpg" loading="lazy" alt="Quick Command Palette showing notes across Spaces and quick actions."></div><figcaption>Jump to any note across Spaces or trigger quick actions in two keystrokes.</figcaption></figure>
+<h2 id="favorites-find-in-note-explorer-filter">Favorites, Find in Note &amp; Explorer Filter<a class="guide-anchor" href="#favorites-find-in-note-explorer-filter" aria-label="Link to Favorites, Find in Note &amp; Explorer Filter">#</a></h2>
+<ul><li><strong>Favorites</strong>: Bookmark important notes so you can filter the Explorer to Favorites-only with one click.</li><li><strong>Explorer Search</strong>: Filter folders and notes by title right inside the left sidebar, or sort by <strong>Name</strong> or <strong>Date</strong>.</li><li><strong>Find &amp; Replace in Note</strong>: Press <kbd>⌘F</kbd> (or <kbd>Ctrl+F</kbd>) to search inside the active note, and <kbd>⌥⌘F</kbd> (or <kbd>Ctrl+H</kbd>) to find and replace.</li></ul>
+<h2 id="trash-version-history">Trash &amp; Version History<a class="guide-anchor" href="#trash-version-history" aria-label="Link to Trash &amp; Version History">#</a></h2>
+<p>Accidentally deleted a note or overwrote a paragraph?</p>
+<ul><li><strong>Trash</strong>: Deleted notes, folders, and containers stay recoverable in <strong>Settings → Trash</strong> until you restore them or empty the Trash.</li><li><strong>Note Version History</strong>: Noteelus keeps local snapshots of your notes over time (and protects against unexpected external Google Drive overwrites) so you can inspect or restore earlier versions safely.</li></ul>
+    <nav class="guide-pager" aria-label="Guide pages">
+      <a class="pager-card" href="/guide/travel-maps/"><span class="pager-dir">← Previous</span><span class="pager-title">Offline 3D &amp; 2D Travel Maps</span></a>
+      <a class="pager-card is-next" href="/guide/files-and-media-editor/"><span class="pager-dir">Next →</span><span class="pager-title">Files Gallery &amp; Media Editor</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#spaces-containers-folders">Spaces, Containers &amp; Folders</a></li><li><a class="guide-toc-link" href="#quick-command-palette-p-ctrl-p">Quick Command Palette (⌘P / Ctrl+P)</a></li><li><a class="guide-toc-link" href="#favorites-find-in-note-explorer-filter">Favorites, Find in Note &amp; Explorer Filter</a></li><li><a class="guide-toc-link" href="#trash-version-history">Trash &amp; Version History</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Search features, formulas, maps, shortcuts…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=14"></script>
+<script src="/assets/site.js?v=12"></script>
+<script src="/assets/guide.js?v=1"></script>
+</body>
+</html>

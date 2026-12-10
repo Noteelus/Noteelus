@@ -678,6 +678,8 @@
     <string name="settings_shortcut_back">Nota anterior</string>
     <string name="settings_shortcut_forward">Próxima nota</string>
     <string name="settings_section_about">Sobre</string>
+    <string name="settings_user_guide">Guia do usuário</string>
+    <string name="settings_user_guide_copied">Não foi possível abrir o navegador — %1$s copiado</string>
     <string name="settings_contact_support">Contatar suporte</string>
     <string name="settings_contact_support_copied">Nenhum app de e-mail encontrado — %1$s copiado</string>
     <plurals name="footer_words">

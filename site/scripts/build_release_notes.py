@@ -134,6 +134,7 @@ def build_html(versions) -> str:
           <button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button>
         </div>
       </div>
+      <a class="nav-link" href="/guide/" data-i18n="nav.guide">Guide</a>
       <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
   </div>
@@ -164,6 +165,7 @@ def build_html(versions) -> str:
 
 <footer class="site-footer">
   <nav class="foot-links">
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
     <a href="/download/" data-i18n="nav.download">Download</a>
     <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
     <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>

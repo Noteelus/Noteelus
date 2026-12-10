@@ -1,0 +1,103 @@
+{
+  "sections": [
+    {
+      "section": "Start Here",
+      "pages": [
+        {
+          "slug": "",
+          "title": "Welcome to Noteelus",
+          "description": "Plain-text notes that calculate, map, and stay private on your own devices — no account, no server, no lock-in.",
+          "file": "welcome.md"
+        },
+        {
+          "slug": "getting-started",
+          "title": "Install & First Steps",
+          "description": "Download Noteelus on macOS, Windows, or Android, pick your theme and language, and get comfortable with Split View.",
+          "file": "getting-started.md"
+        }
+      ]
+    },
+    {
+      "section": "Core Features",
+      "pages": [
+        {
+          "slug": "writing-notes",
+          "title": "Writing & Formatting",
+          "description": "Write naturally in Markdown with colors, highlights, checklists, callouts, collapsible sections, and linked notes.",
+          "file": "writing-notes.md"
+        },
+        {
+          "slug": "smart-notes",
+          "title": "Smart Notes: Formulas & Tables",
+          "description": "Turn ordinary notes into live budgets, recipes, and trackers using interactive fields, named tables, and instant formulas.",
+          "file": "smart-notes.md"
+        },
+        {
+          "slug": "charts",
+          "title": "Live Charts",
+          "description": "Plot line graphs, bar charts, and pie charts directly from your tables or simple lists, with custom heights and colors.",
+          "file": "charts.md"
+        },
+        {
+          "slug": "travel-maps",
+          "title": "Offline 3D & 2D Travel Maps",
+          "description": "Build interactive 3D globes and 2D route blueprints with offline city lookup, transport modes, and trip photos.",
+          "file": "travel-maps.md"
+        },
+        {
+          "slug": "spaces-and-organization",
+          "title": "Spaces, Folders & Search",
+          "description": "Separate Personal, Work, and Travel with color-coded Spaces, custom note icons, Favorites, Quick Search, and Version History.",
+          "file": "spaces-and-organization.md"
+        },
+        {
+          "slug": "files-and-media-editor",
+          "title": "Files Gallery & Media Editor",
+          "description": "Attach photos, GIFs, videos, voice memos, and PDFs, edit images and trim videos before or after import, and browse one unified gallery.",
+          "file": "files-and-media-editor.md"
+        },
+        {
+          "slug": "privacy-and-vaults",
+          "title": "Private Locked Folders",
+          "description": "Seal sensitive folders with client-side encryption, biometric unlock, and a one-time recovery key that only you hold.",
+          "file": "privacy-and-vaults.md"
+        },
+        {
+          "slug": "sync-and-backups",
+          "title": "Sync, Backups & Export",
+          "description": "Keep everything local, optionally sync per-Space with Google Drive, back up as ZIP, or export clean PDFs, PNGs, and Markdown.",
+          "file": "sync-and-backups.md"
+        }
+      ]
+    },
+    {
+      "section": "Going Further",
+      "pages": [
+        {
+          "slug": "keychain",
+          "title": "Built-in Keychain",
+          "description": "Store logins, 2FA codes, payment cards, and secure notes inside dedicated encrypted Keychain containers.",
+          "file": "keychain.md"
+        },
+        {
+          "slug": "sharing-and-lan",
+          "title": "Sharing & Local Wi-Fi Spaces",
+          "description": "Share notes via Google Drive links or collaborate live with nearby devices over local Wi-Fi using LAN Spaces.",
+          "file": "sharing-and-lan.md"
+        },
+        {
+          "slug": "live-api-blocks",
+          "title": "Live Data (API Blocks)",
+          "description": "Fetch JSON data from HTTPS endpoints on demand and keep host-bound API keys safely on your device.",
+          "file": "live-api-blocks.md"
+        },
+        {
+          "slug": "shortcuts-and-cheatsheet",
+          "title": "Shortcuts & Quick Reference",
+          "description": "Every keyboard shortcut on macOS and Windows/Linux, plus a one-page cheat sheet for Noteelus syntax.",
+          "file": "shortcuts-and-cheatsheet.md"
+        }
+      ]
+    }
+  ]
+}

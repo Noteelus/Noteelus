@@ -677,6 +677,8 @@
     <string name="settings_shortcut_back">Note précédente</string>
     <string name="settings_shortcut_forward">Note suivante</string>
     <string name="settings_section_about">À propos</string>
+    <string name="settings_user_guide">Guide utilisateur</string>
+    <string name="settings_user_guide_copied">Impossible d'ouvrir le navigateur — %1$s copié</string>
     <string name="settings_contact_support">Contacter le support</string>
     <string name="settings_contact_support_copied">Aucune application e-mail trouvée — %1$s copié</string>
 

@@ -663,6 +663,8 @@
     <string name="settings_shortcut_back">上一篇笔记</string>
     <string name="settings_shortcut_forward">下一篇笔记</string>
     <string name="settings_section_about">关于</string>
+    <string name="settings_user_guide">使用指南</string>
+    <string name="settings_user_guide_copied">无法打开浏览器 — 已复制 %1$s</string>
     <string name="settings_contact_support">联系支持</string>
     <string name="settings_contact_support_copied">未找到邮件应用 — 已复制 %1$s</string>
     <plurals name="footer_words">

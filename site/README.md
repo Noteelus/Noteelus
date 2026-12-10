@@ -6,7 +6,7 @@
 **Plain-text notes that calculate, map &amp; seal.**  
 A local-first Markdown workspace in Kotlin Multiplatform for **macOS**, **Windows**, and **Android** (with iPhone &amp; iPad coming soon).
 
-[Website](https://noteelus.github.io/) · [Download Beta](https://noteelus.github.io/download/) · [Release Notes](https://noteelus.github.io/release-notes/) · [Français](README.fr.md)
+[Website](https://noteelus.github.io/) · [User Guide](https://noteelus.github.io/guide/) · [Download Beta](https://noteelus.github.io/download/) · [Release Notes](https://noteelus.github.io/release-notes/) · [Français](README.fr.md)
 
 ![Noteelus Split View workspace showing Spaces, Markdown editor with live inline evaluations, calculated table and bar chart](assets/readme-hero.jpg)
 
