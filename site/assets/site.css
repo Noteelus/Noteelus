@@ -124,6 +124,7 @@ img, video { display: block; max-width: 100%; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   height: 34px;
   padding: 0 11px;
   border-radius: 8px;
@@ -138,6 +139,7 @@ img, video { display: block; max-width: 100%; }
   transition: border-color .15s, color .15s;
 }
 .nav-link:hover { border-color: var(--ink); }
+.nav-link svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
 
 /* ---- 7-LANGUAGE DROPDOWN ---- */
 .lang-menu {
@@ -1076,13 +1078,15 @@ img, video { display: block; max-width: 100%; }
   .topbar-inner { padding: 10px 14px; gap: 8px; }
   .brand { gap: 7px; font-size: 16px; }
   .tools { gap: 5px; }
-  .icon-btn { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .icon-btn { width: 32px; height: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
   .icon-btn [data-theme-label],
   .icon-btn [data-coffee-label] { display: none; }
   .lang-trigger { height: 32px; padding: 0 7px; gap: 4px; font-size: 12px; }
   .lang-name-full { display: none; }
   .lang-name-short { display: inline; }
-  .nav-link { height: 32px; padding: 0 9px; font-size: 12px; }
+  .nav-link { width: 32px; height: 32px; padding: 0; gap: 0; justify-content: center; flex-shrink: 0; }
+  .nav-link span { display: none; }
+  .nav-link svg { width: 15px; height: 15px; }
   .btn.small { height: 32px; padding: 0 10px; font-size: 12px; }
   .wrap { padding: 0 16px; }
   .hero { padding: 36px 0 44px; }

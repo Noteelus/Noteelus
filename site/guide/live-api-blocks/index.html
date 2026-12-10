@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Web Data (API Blocks) · Noteelus Guide</title>
-<meta name="description" content="Pull live weather or public web data into a note on demand and store private API keys safely on your device.">
+<meta name="description" content="Fetch live weather or public HTTPS JSON data on demand and store private API keys locally on your device.">
 <link rel="canonical" href="https://noteelus.github.io/guide/live-api-blocks/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
@@ -12,13 +12,13 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Live Web Data (API Blocks) · Noteelus Guide">
-<meta property="og:description" content="Pull live weather or public web data into a note on demand and store private API keys safely on your device.">
+<meta property="og:description" content="Fetch live weather or public HTTPS JSON data on demand and store private API keys locally on your device.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/guide/live-api-blocks/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/site.css?v=16">
 <link rel="stylesheet" href="/assets/guide.css?v=1">
 </head>
 <body>
@@ -68,39 +68,39 @@
   <main class="guide-article">
     <div class="guide-breadcrumb">Power &amp; Syntax Reference</div>
     <h1>Live Web Data (API Blocks)</h1>
-    <p class="guide-lead">Pull live weather or public web data into a note on demand and store private API keys safely on your device.</p>
-    <p>Want to check the live weather at your travel destination right inside your trip note — or pull fresh public JSON data into a table or summary? An <code>api</code> block fetches an <code>https://</code> URL <strong>only when you click refresh (↻)</strong> and lets you display any field right in your text.</p>
+    <p class="guide-lead">Fetch live weather or public HTTPS JSON data on demand and store private API keys locally on your device.</p>
+    <p>An <code>api</code> block lets a note fetch live JSON data from an <code>https://</code> address <strong>only when you click refresh (↻)</strong>, such as checking current weather inside a trip note, and display any field in your text or tables.</p>
 <h2 id="example-live-destination-weather">Example: Live Destination Weather<a class="guide-anchor" href="#example-live-destination-weather" aria-label="Link to Example: Live Destination Weather">#</a></h2>
-<p>Open-Meteo is free and requires no account or API key. Drop this block into a travel note:</p>
+<p>Open-Meteo is free and needs no API key. Add this block to a travel note:</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>```api lisbon
 GET https://api.open-meteo.com/v1/forecast?latitude=38.72&amp;longitude=-9.14&amp;current=temperature_2m,wind_speed_10m
 ```
 
 Right now in Lisbon it is **$lisbon.current.temperature_2m °C** with wind at **$lisbon.current.wind_speed_10m km/h**.</code></pre></div>
-<ul><li><strong>On demand &amp; offline friendly</strong>: Nothing runs behind your back. If you are offline on a plane, the box simply notes there is no network and the rest of your note works normally.</li><li><strong>HTTPS only</strong>: Unencrypted <code>http://</code> addresses are refused for safety.</li></ul>
-<h2 id="using-your-own-variables-in-the-url">Using Your Own Variables in the URL<a class="guide-anchor" href="#using-your-own-variables-in-the-url" aria-label="Link to Using Your Own Variables in the URL">#</a></h2>
-<p>You can insert note variables inside the address with <code>${...}</code>:</p>
+<ul><li><strong>On demand &amp; offline safe</strong>: Nothing runs in the background. When you are offline, the box reports no connection and the rest of your note works as usual.</li><li><strong>HTTPS only</strong>: Plain <code>http://</code> addresses are refused.</li></ul>
+<h2 id="dynamic-parameters-from-note-fields">Dynamic Parameters From Note Fields<a class="guide-anchor" href="#dynamic-parameters-from-note-fields" aria-label="Link to Dynamic Parameters From Note Fields">#</a></h2>
+<p>You can insert variables from the same note into the URL with <code>${...}</code>:</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>::var[Latitude]{lat=35.68}
 ::var[Longitude]{lon=139.69}
 
 ```api forecast
 GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&amp;longitude=${lon}&amp;current=temperature_2m
 ```</code></pre></div>
-<h2 id="keeping-private-api-keys-off-your-notes-key">Keeping Private API Keys Off Your Notes (<code>{{key}}</code>)<a class="guide-anchor" href="#keeping-private-api-keys-off-your-notes-key" aria-label="Link to Keeping Private API Keys Off Your Notes (`{{key}}`)">#</a></h2>
-<p>If a web service requires a personal API key, <strong>never paste the secret into a note</strong>:</p>
-<ol><li>Save the key once inside Noteelus&#x27;s device-local key store, locked strictly to that one website (for example <code>api.example.com</code>).</li><li>Reference it safely with <code>{{my_key}}</code> in your header or URL:</li></ol>
+<h2 id="device-local-api-keys-key">Device-Local API Keys (<code>{{key}}</code>)<a class="guide-anchor" href="#device-local-api-keys-key" aria-label="Link to Device-Local API Keys (`{{key}}`)">#</a></h2>
+<p>Never paste a private API key directly into a Markdown note:</p>
+<ol><li>Save the key once inside Noteelus&#x27;s local key store on your device, bound strictly to one destination host (for example <code>api.example.com</code>).</li><li>Reference it safely with <code>{{my_key}}</code> inside a header or URL:</li></ol>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>```api metrics
 GET https://api.example.com/v1/summary
 Authorization: Bearer {{my_key}}
 ```</code></pre></div>
-<p>Noteelus verifies that the key is bound to <code>api.example.com</code> before sending and never saves the secret into your note file or sync history.</p>
+<p>Noteelus checks that the key is bound to <code>api.example.com</code> before sending and never stores the secret inside your note text or sync files.</p>
     <nav class="guide-pager" aria-label="Guide pages">
       <a class="pager-card" href="/guide/formulas-and-charts/"><span class="pager-dir">← Previous</span><span class="pager-title">Formulas, Fields &amp; Live Charts</span></a>
       <a class="pager-card is-next" href="/guide/shortcuts-and-cheatsheet/"><span class="pager-dir">Next →</span><span class="pager-title">Shortcuts &amp; Quick Reference</span></a>
     </nav>
   </main>
 
-  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#example-live-destination-weather">Example: Live Destination Weather</a></li><li><a class="guide-toc-link" href="#using-your-own-variables-in-the-url">Using Your Own Variables in the URL</a></li><li><a class="guide-toc-link" href="#keeping-private-api-keys-off-your-notes-key">Keeping Private API Keys Off Your Notes ({{key}})</a></li></ul></aside>
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#example-live-destination-weather">Example: Live Destination Weather</a></li><li><a class="guide-toc-link" href="#dynamic-parameters-from-note-fields">Dynamic Parameters From Note Fields</a></li><li><a class="guide-toc-link" href="#device-local-api-keys-key">Device-Local API Keys ({{key}})</a></li></ul></aside>
 </div>
 
 <dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">

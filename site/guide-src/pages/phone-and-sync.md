@@ -1,44 +1,44 @@
 # Computer & Phone Sync
 
-Write comfortably at your desk on Mac or Windows, then pull out your Android phone on the train, at the supermarket, or at the airport with all your notes, checklists, budgets, and offline maps right in your pocket.
+Write at your desk on Mac or Windows, then open the same notes, checklists, budgets, and offline maps on your Android phone whenever you are out.
 
-## Step 1: Send Noteelus to Your Android Phone (QR Code)
+## 1. Install Noteelus on Your Android Phone via QR Code
 
-If Noteelus is already installed on your Mac or Windows PC, putting it on your Android phone takes 30 seconds over your home Wi-Fi:
+If Noteelus is already installed on your Mac or Windows PC, you can transfer the Android app directly over your home Wi-Fi:
 
 1. Open **Settings → Install on my phone** on your computer.
-2. Scan the QR code with your Android phone's camera (make sure both devices are on the same Wi-Fi).
-3. Tap the link, allow the install, and open Noteelus.
-4. If your computer is connected to Google Drive, sign in to the same Google account on your phone — your notes appear automatically!
+2. Scan the QR code with your Android camera (both devices need to be on the same Wi-Fi network).
+3. Open the link, allow the install when asked, and launch Noteelus.
+4. If your computer is connected to Google Drive, sign in to the same Google account on your phone to pull down your notes.
 
-::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Transfer the Android app straight from your computer over home Wi-Fi using a QR code."}
+::media{light="/assets/guide/guide-phone-install.jpg" dark="/assets/guide/guide-phone-install-dark.jpg" alt="Noteelus Install on my phone dialog showing a QR code and step-by-step Android installation instructions." caption="Send the Android installer directly from your computer over local Wi-Fi with a QR code."}
 
-## Step 2: Sync Between Computer & Phone via Google Drive
+## 2. Sync Across Devices With Google Drive
 
-Noteelus works 100% offline by default, and **Google Drive sync is completely optional**. When you turn it on in **Settings → Google Drive**:
+Google Drive sync is optional. When you enable it in **Settings → Google Drive**:
 
-- **Your notes stay in your own Drive**: Noteelus creates a single `Noteelus` folder in your Google Drive and can **only** touch the files it creates there — it can never read your other Drive documents or photos.
-- **No middleman server**: Data travels directly between your computer, your phone, and your Google Drive.
-- **Different Google accounts for different Spaces**: Sync your **Personal** Space with your personal Gmail, your **Work** Space with your work account, and leave a **Private Journal** Space strictly **Local only** on your computer.
-- **Safe conflict protection**: If you edit the same note offline on both your laptop and phone, Noteelus keeps both changes safe instead of silently overwriting your work.
+- **Private to your own Drive**: Noteelus creates a single `Noteelus` folder in your Google Drive and can only access the files it creates inside that folder. It cannot see your other Drive files or photos.
+- **Direct sync**: Data goes straight between your devices and Google Drive with no third-party Noteelus server in between.
+- **One Google account per Space**: Sync **Personal** with your personal Gmail, **Work** with your work account, and keep a private Space strictly **Local only**.
+- **Conflict safety**: If you edit the same note offline on two devices, Noteelus preserves both versions instead of silently overwriting your edits.
 
-> [!tip] Signing out on one device never affects your other devices
-> Disconnecting Google Drive in Settings only signs out that single computer or phone. You can even choose whether to keep your local copy on that device or cleanly remove it (handy when switching off a shared or work computer).
+> [!tip] Device-local sign-out
+> Disconnecting Google Drive in Settings only signs out that single device. An optional toggle lets you choose whether to keep your local notes on that device or remove them cleanly.
 
-## Save Phone Storage With Smart Media Sync
+## 3. Save Phone Storage With Smart Media Storage
 
-Have lots of travel videos or large PDFs? In **Settings → Google Drive → Default media storage**, choose how attachments are kept on each device:
+In **Settings → Google Drive → Default media storage**, decide how attachments are stored on each device:
 
-- **Local**: Keeps all photos, videos, and files downloaded for offline viewing everywhere.
-- **Large media (≥ 3 MB on Drive)**: Keeps small photos local while storing heavy videos and files on Drive — streaming videos smoothly on demand when you press Play.
-- **All online**: Minimizes disk usage on phones or thin laptops by fetching attachments only when opened.
+- **Local**: Keeps every photo, video, and PDF downloaded offline on that device.
+- **Large media (≥ 3 MB on Drive)**: Keeps small photos local while storing larger videos and files on Drive, streaming videos on demand when you press Play.
+- **All online**: Minimizes local disk usage by fetching attachments only when you open them.
 
-::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus on Android showing a synced travel note." caption="Read and edit your synced notes cleanly on Android — iPhone & iPad coming soon."}
+::media{light="/assets/comp-mobile.jpg?v=5" dark="/assets/comp-mobile-dark.jpg?v=5" alt="Noteelus on Android showing a synced travel note." caption="View and edit synced notes on Android (iPhone & iPad coming soon)."}
 
-## Automatic Backups & Clean Exports
+## 4. Local ZIP Backups & Exports
 
-Even if you never use Google Drive, your notes are always yours to back up or share:
+Even without Google Drive, you can back up or export everything anytime:
 
-- **Automatic local ZIP backups**: Choose any folder on your computer (or external drive) in **Settings → Backups** to save regular `.zip` snapshots automatically.
-- **Export as PDF or PNG**: Save any note as a clean, printable PDF (with tables, charts, and maps framed cleanly) or as a crisp image.
-- **Download as Markdown + `media/`**: Export a single note, folder, container, or whole Space — any referenced photos, videos, or PDFs are automatically bundled into a tidy `media/` folder inside a `.zip` archive so everything stays readable anywhere.
+- **Automatic local ZIP backups**: Pick any folder on your computer or external drive in **Settings → Backups** to save regular `.zip` archives automatically.
+- **Export as PDF or PNG**: Save any note as a printable PDF (preserving tables, charts, and framed maps) or as a high-resolution image.
+- **Download as Markdown + `media/`**: Export a note, folder, container, or whole Space. Any referenced photos, videos, or PDFs are bundled automatically into a `media/` folder inside a `.zip` archive so your files stay readable anywhere.

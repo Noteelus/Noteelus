@@ -167,7 +167,7 @@ class GuideCaptureTest {
         ::var[Neighborhood]{area=Alfama options=Alfama,Baixa,"Bairro Alto",Belém}
         ::var-edit-int[Travelers]{guests=2}
 
-        Four sunny days in **${'$'}area** for **${'$'}guests** — hotel PDF, packing checklist, and offline map all in one calm note.
+        Four sunny days in **${'$'}area** for **${'$'}guests**. Hotel PDF, packing checklist, and offline map in one note.
 
         ## Day-by-Day Plan
 
@@ -187,7 +187,7 @@ class GuideCaptureTest {
 
         ![Golden apple tart out of the oven](apple-tart.png){w=30% align=center}
 
-        Change the number of servings below — every ingredient updates automatically for your table.
+        Change the number of servings below, and every ingredient updates automatically for your table.
 
         ::var-edit-int[How many servings?]{servings=6}
         ::var[Homemade pastry?]{homemade=true}

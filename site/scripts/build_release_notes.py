@@ -98,7 +98,7 @@ def build_html(versions) -> str:
 <script>
 (function(){{try{{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}}catch(_){{if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}}}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/site.css?v=16">
 </head>
 <body>
 
@@ -134,7 +134,10 @@ def build_html(versions) -> str:
           <button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button>
         </div>
       </div>
-      <a class="nav-link" href="/guide/" data-i18n="nav.guide">Guide</a>
+      <a class="nav-link" href="/guide/" data-i18n-aria="nav.guide" aria-label="Guide" title="Guide">
+        <svg class="guide-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5h4.2A1.8 1.8 0 0 1 8 5.3v7.7a1.5 1.5 0 0 0-1.5-1.3H2V3.5z"/><path d="M14 3.5H9.8A1.8 1.8 0 0 0 8 5.3v7.7a1.5 1.5 0 0 1 1.5-1.3H14V3.5z"/></svg>
+        <span data-i18n="nav.guide">Guide</span>
+      </a>
       <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
     </div>
   </div>

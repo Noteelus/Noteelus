@@ -1,37 +1,37 @@
 # Plan & Relive Trips
 
-Planning a trip usually means juggling browser tabs, airline PDFs, spreadsheets, map pins, and camera rolls. Noteelus brings **your entire trip into one offline notebook** that works just as well on a plane with Airplane Mode turned on.
+Keep your itinerary, packing list, hotel PDFs, trip photos, and route map together in one note. Everything works offline, including on a plane in Airplane Mode.
 
-::media{light="/assets/guide/guide-travel-trip.jpg" dark="/assets/guide/guide-travel-trip-dark.jpg" alt="A Lisbon Weekend travel note in Noteelus showing photos, neighborhood picker, color-coded schedule, and checklist." caption="Keep photos, trip details, a color-coded schedule, and your packing checklist together in one clean page."}
+::media{light="/assets/guide/guide-travel-trip.jpg" dark="/assets/guide/guide-travel-trip-dark.jpg" alt="A Lisbon Weekend travel note in Noteelus showing photos, neighborhood picker, color-coded schedule, and checklist." caption="Trip photos, editable traveler details, a color-coded schedule, and a packing checklist on one page."}
 
-## Everything for Your Trip in One Place
+## Organize a Whole Trip in One Space
 
-Here is how travelers typically set up a trip inside a dedicated **Travel** Space:
+Inside a dedicated **Travel** Space, you can keep each trip structured and easy to check on the go:
 
-- **Interactive trip header**: Keep your flight time, traveler count, and hotel neighborhood right at the top — change the number of travelers and your shared trip budget updates automatically.
-- **Color-coded day-by-day schedule**: Highlight busy sightseeing days in blue, confirmed museum bookings in green, and flight times you cannot miss in red.
-- **Hotel & ticket PDFs attached right inside the note**: Drop your boarding passes, train tickets, and hotel confirmations straight onto the page so you never have to dig through emails at check-in.
-- **Interactive packing checklist**: Tick items off on your computer at home or on your Android phone while packing your suitcase.
-- **Linked companion notes**: Connect your main itinerary to separate **Packing List** and **Trip Budget** notes so everything stays one click away.
+- **Trip details at the top**: Store flight times, traveler count, and hotel neighborhood in editable fields. Updating the number of travelers automatically updates linked budget calculations.
+- **Color-coded daily plan**: Shade cells in a schedule table to mark busy days in blue, booked tickets in green, and flight times in red.
+- **Tickets & confirmations attached**: Drag boarding passes, train tickets, and hotel booking PDFs directly into the note so they stay available offline.
+- **Interactive packing list**: Tick items off on your computer at home or on your Android phone while packing.
+- **Linked sub-notes**: Link separate **Packing List** and **Trip Budget** notes at the bottom of your itinerary for quick navigation.
 
 ## Offline 3D Globes & 2D Route Maps
 
-Bring your journey to life with an interactive **3D globe** or a clean **2D route map** right inside your note. Noteelus bundles world coastlines and **7,467 cities** directly inside the app, so your maps load and spin with zero internet connection.
+Add an interactive **3D globe** or a **2D route map** directly inside any trip note. World coastlines and **7,467 cities** are bundled inside Noteelus, so maps open and rotate with zero internet connection.
 
-::video{light="/assets/clips/maps.mp4?v=5" dark="/assets/clips/maps-dark.mp4?v=5" poster-light="/assets/clips/maps.jpg?v=5" poster-dark="/assets/clips/maps-dark.jpg?v=5" alt="Switching between a spinning 3D globe and a 2D route map in Noteelus." caption="Switch effortlessly between a dotted 3D globe and a crisp 2D route blueprint — completely offline."}
+::video{light="/assets/clips/maps.mp4?v=5" dark="/assets/clips/maps-dark.mp4?v=5" poster-light="/assets/clips/maps.jpg?v=5" poster-dark="/assets/clips/maps-dark.jpg?v=5" alt="Switching between a spinning 3D globe and a 2D route map in Noteelus." caption="Switch between a dotted 3D globe and a 2D route map completely offline."}
 
-### Adding Stops Without Technical Effort
+### Building an Itinerary Map
 
-1. Insert a map from the toolbar (globe icon) or right-click menu.
-2. Hover over the map and click **+ Step** to add a stop — just typing a city name like `Paris`, `Tokyo`, or `Kyoto` places it on the map automatically!
-3. Click any stop to add dates, choose how you traveled (**Flight**, **Train / Car**, **Boat**, or **Walk**), jot a memory, or attach trip photos.
-4. **Automatic photo location & date**: When you drop travel photos into a map stop, Noteelus reads their embedded GPS coordinates and date locally on your device to help place them right where you stood.
+1. Click the globe icon in the toolbar (or right-click an empty line) to insert a map.
+2. Hover over the map and click **+ Step** to add stops. Typing a city name such as `Paris`, `Tokyo`, or `Kyoto` places the pin offline automatically.
+3. Click any stop to set a date, choose a transport mode (**Flight**, **Train / Car**, **Boat**, or **Walk**), add a short note, or attach photos.
+4. **Automatic photo location and date**: When you add travel photos to a stop, Noteelus reads their GPS coordinates and capture time locally on your device.
 
-::media{light="/assets/comp-map-3d.jpg?v=5" dark="/assets/comp-map-3d-dark.jpg?v=5" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul." caption="3D Globe view calculates total distance, trip duration, and highlights every country you visited."}
+::media{light="/assets/comp-map-3d.jpg?v=5" dark="/assets/comp-map-3d-dark.jpg?v=5" alt="3D globe showing stops in Paris, Tokyo, Hakone, Kyoto, and Seoul." caption="3D Globe view computes total distance, trip duration, and highlights visited countries."}
 
-::media{light="/assets/comp-map-2d.jpg?v=5" dark="/assets/comp-map-2d-dark.jpg?v=5" alt="2D travel route map across Europe." caption="2D Blueprint view frames regional train or road trips clearly."}
+::media{light="/assets/comp-map-2d.jpg?v=5" dark="/assets/comp-map-2d-dark.jpg?v=5" alt="2D travel route map across Europe." caption="2D Blueprint view frames regional train or road routes clearly."}
 
-> [!tip] Perfect Framing for Printing or Sharing as PDF
-> Spin, pan, or zoom your map to the exact angle you love — Noteelus automatically remembers that camera view inside your note. When you click **Export as PDF** to print your travel book or send it to family, the map prints with that exact framing and zero cluttering buttons.
+> [!tip] Save your exact angle for PDF export
+> Pan, spin, or zoom the map until it looks right. Noteelus saves that camera view inside the note so reopening or clicking **Export as PDF** keeps the exact same framing with no interface buttons over the map.
 
-*(Want to customize map heights, styles, or options in text? See [Formulas, Fields & Live Charts](/guide/formulas-and-charts/#map-settings-reference) in the Power Reference.)*
+*(For full text options such as height, wireframe style, or miles/km, see [Formulas, Fields & Live Charts](/guide/formulas-and-charts/#map-settings-reference).)*

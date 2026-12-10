@@ -35,3 +35,9 @@
 - **Run only what the change touches:** While iterating, run only the specific `--tests "Class.method"` or 1–2 directly affected test classes — avoid broad multi-suite runs unless editing shared core infrastructure (Room migrations, `ContainerVault`, `DriveSyncService`, parser) or explicitly asked.
 - **Never re-run already-green untouched suites:** After fixing a failing test, re-run only the failing test(s) or directly modified class(es), not suites that already passed in an earlier step and whose code was not changed.
 - **Skip invariant tests when untouched:** Run `StringResourcesTest` only when `strings.xml` files changed, and `ContentDescriptionsTest` only when UI `contentDescription` usages in `commonMain` changed.
+
+## 5. User Guide & Documentation Writing Rules (`site/guide-src/`)
+- **No em dashes (`—`):** Never use em dashes in `site/guide-src/nav.json`, `site/guide-src/pages/*.md`, image captions, or demo notes captured for the guide (`GuideCaptureTest.kt`). Use periods, commas, colons, or parentheses instead. (`site/scripts/build_guide.py` enforces this check.)
+- **No AI slop or rhetorical clichés:** Avoid contrastive fillers (*"it's not X, it's Y"*, *"not just X, but Y"*, *"no X, no Y, no Z"*), hype adjectives/adverbs (*"effortlessly"*, *"seamlessly"*, *"supercharge"*, *"elevate"*, *"bring X to life"*, *"peace of mind"*, *"distraction-free"*, *"juggling"*), and padded marketing intros.
+- **Careful, concrete guide descriptions:** Every `description` in `site/guide-src/nav.json` and every page intro must be short, factual, and written for everyday users of Noteelus (not developers). State directly what the feature lets you do and how to reach it in the app, leaving raw syntax details for the *Power & Syntax Reference* section.
+- **Rebuild & sync when editing guide pages:** Always run `python3 site/scripts/build_guide.py` after editing `site/guide-src/`, and sync `site/` via `./tools/site/sync_public_repo.sh` when publishing.
