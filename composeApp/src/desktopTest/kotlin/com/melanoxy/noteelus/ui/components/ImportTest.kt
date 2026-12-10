@@ -125,7 +125,7 @@ class ImportTest {
             app.selectedTab?.noteId == imported.id && app.selectedTab?.title == "Plan d'été"
         }
         assertEquals(
-            listOf(listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")),
+            listOf(listOf("md", "markdown", "txt", "json", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")),
             app.filePicker.requests.toList()
         )
     }
@@ -250,7 +250,7 @@ class ImportTest {
         waitForSnackbar("Veuillez sélectionner un dossier")
         app.settle()
         assertEquals(
-            listOf(listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")),
+            listOf(listOf("md", "markdown", "txt", "json", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")),
             app.filePicker.requests.toList()
         )
         assertEquals(emptyList(), app.liveNotes())

@@ -456,7 +456,7 @@ private suspend fun SelfTestApp.importMarkdown(): String {
     waitUntil("the file is a note of the folder") {
         noteRepository.getNotesAssociatedWithAFolderFlow(folderId()).first().any { it.title == "Importée" && it.content == text }
     }
-    check(filePicker.requests.lastOrNull() == listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")) {
+    check(filePicker.requests.lastOrNull() == listOf("md", "markdown", "txt", "json", "docx", "odt", "rtf", "html", "htm", "pdf", "zip")) {
         "the open dialog was asked for ${filePicker.requests}"
     }
     return "Importée.md"
