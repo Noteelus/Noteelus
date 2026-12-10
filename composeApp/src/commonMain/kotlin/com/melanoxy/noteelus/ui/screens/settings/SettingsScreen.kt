@@ -417,22 +417,21 @@ fun SettingsScreen(
                     // How the desktop opens is not chosen here: it opens in the layout it was left in
                     {
                         // The app's language, at once
-                        SettingsRow(label = stringResource(Res.string.settings_language), below = {
-                            SettingsFlowChips(
-                                options = listOf(
-                                    stringResource(Res.string.settings_language_system),
-                                    stringResource(Res.string.settings_language_french),
-                                    stringResource(Res.string.settings_language_english),
-                                    stringResource(Res.string.settings_language_spanish),
-                                    stringResource(Res.string.settings_language_portuguese),
-                                    stringResource(Res.string.settings_language_russian),
-                                    stringResource(Res.string.settings_language_turkish),
-                                    stringResource(Res.string.settings_language_chinese),
-                                ),
-                                selectedIndex = AppLanguage.entries.indexOf(preferences.language),
-                                onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setLanguage(AppLanguage.entries[index]) } },
-                            )
-                        })
+                        SettingsDropdownRow(
+                            label = stringResource(Res.string.settings_language),
+                            options = listOf(
+                                stringResource(Res.string.settings_language_system),
+                                stringResource(Res.string.settings_language_french),
+                                stringResource(Res.string.settings_language_english),
+                                stringResource(Res.string.settings_language_spanish),
+                                stringResource(Res.string.settings_language_portuguese),
+                                stringResource(Res.string.settings_language_russian),
+                                stringResource(Res.string.settings_language_turkish),
+                                stringResource(Res.string.settings_language_chinese),
+                            ),
+                            selectedIndex = AppLanguage.entries.indexOf(preferences.language),
+                            onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setLanguage(AppLanguage.entries[index]) } },
+                        )
                     },
                 )
 

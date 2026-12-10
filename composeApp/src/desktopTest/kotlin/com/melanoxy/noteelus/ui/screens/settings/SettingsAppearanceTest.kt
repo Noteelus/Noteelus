@@ -70,7 +70,9 @@ class SettingsAppearanceTest {
             screen.tap(described("Violet"))
             app.waitUntil("Violet is stored") { preferences.userPreferencesFlow.first().accentColor == AccentColor.Violet }
 
-            screen.tap(text("English"))
+            screen.tap(text("Langue"))
+            app.waitUntil("language dropdown opens") { screen.boundsOf(text("English")) != null }
+            screen.clickOn(text("English"))
             app.waitUntil("English is stored") { preferences.userPreferencesFlow.first().language == AppLanguage.English }
             preferences.setLanguage(AppLanguage.System)
         }
