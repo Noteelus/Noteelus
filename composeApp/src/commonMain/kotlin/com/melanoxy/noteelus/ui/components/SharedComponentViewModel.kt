@@ -312,7 +312,6 @@ import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.snackbar_download_failed
 import noteelus.composeapp.generated.resources.snackbar_field_empty
-import noteelus.composeapp.generated.resources.snackbar_files_not_imported
 import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
 import noteelus.composeapp.generated.resources.snackbar_folder_empty
 import noteelus.composeapp.generated.resources.snackbar_import_failed
@@ -331,13 +330,11 @@ import com.melanoxy.noteelus.data.services.memoryForAnImport
 import noteelus.composeapp.generated.resources.import_zip_unreadable
 import noteelus.composeapp.generated.resources.import_zip_unsafe
 import noteelus.composeapp.generated.resources.unlock_unavailable
-import noteelus.composeapp.generated.resources.snackbar_import_folder_deleted
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import noteelus.composeapp.generated.resources.snackbar_note_copied
 import noteelus.composeapp.generated.resources.snackbar_note_downloaded
 import noteelus.composeapp.generated.resources.snackbar_note_empty
-import noteelus.composeapp.generated.resources.snackbar_notes_imported
 import noteelus.composeapp.generated.resources.snackbar_paste_already_there
 import noteelus.composeapp.generated.resources.snackbar_paste_nothing_copied
 import noteelus.composeapp.generated.resources.snackbar_paste_source_gone
@@ -2640,28 +2637,21 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 }
             }
 
-            val lines = mutableListOf<String>()
-            var importedNotes = multiSpaceImportedNotes
-            var folderPlaceUnavailable = false
-            var folderPlaceDeleted = false
-            if (notes.isNotEmpty()) {
-                when {
-                    place == null -> folderPlaceUnavailable = true
-                    !noteRepository.importNotes(place, notes) -> folderPlaceDeleted = true
-                    else -> importedNotes += notes.size
-                }
-            }
-            if (importedNotes > 0) lines += getString(Res.string.snackbar_notes_imported, importedNotes)
-            if (folderPlaceUnavailable) lines += getString(Res.string.snackbar_no_folder_selected)
-            if (folderPlaceDeleted) lines += getString(Res.string.snackbar_import_folder_deleted)
-            lines += containerLines
-            if (leftOutNames.isNotEmpty()) lines += getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", "))
-            if (lines.isEmpty()) return@launchWithFileDialog
+            val summary = saveAndSummarizeImportedNotes(
+                notes = notes,
+                place = place,
+                noteRepository = noteRepository,
+                extraLines = containerLines,
+                leftOutNames = leftOutNames,
+                initialImportedNotes = multiSpaceImportedNotes,
+                containersCameBack = containersCameBack,
+            )
+            val messageText = summary.message ?: return@launchWithFileDialog
 
             // Notes imported is good news, even with a file left out; only files left out is not
-            val message = NativeText.StringText(lines.joinToString(". "))
-            if (importedNotes == 0 && containersCameBack == 0) noteeManager.triggerNoteeSnackBar(message)
-            else noteeManager.triggerNoteeSuccessSnackBar(message)
+            val message = NativeText.StringText(messageText)
+            if (summary.isSuccess) noteeManager.triggerNoteeSuccessSnackBar(message)
+            else noteeManager.triggerNoteeSnackBar(message)
         }
     }
 

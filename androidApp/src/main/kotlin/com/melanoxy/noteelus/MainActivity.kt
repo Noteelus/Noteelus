@@ -4,13 +4,16 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.lifecycle.lifecycleScope
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
+import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -75,6 +78,10 @@ class MainActivity : FragmentActivity() {
             }
         }
 
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
+
         setContent {
 
             val configuration = LocalConfiguration.current
@@ -134,5 +141,63 @@ class MainActivity : FragmentActivity() {
             }
 
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_HANDLED_EXTERNAL_OPEN, false)) return
+
+        val uris = extractIncomingUris(intent)
+        if (uris.isEmpty()) return
+
+        intent.putExtra(EXTRA_HANDLED_EXTERNAL_OPEN, true)
+        val queue = KoinPlatform.getKoin().getOrNull<ExternalFileOpenQueue>() ?: return
+        queue.enqueue(uris.map { uri -> PlatformFile(uri, applicationContext) })
+    }
+
+    private fun extractIncomingUris(intent: Intent): List<Uri> {
+        val collected = LinkedHashSet<Uri>()
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.let { collected += it }
+            Intent.ACTION_SEND -> {
+                parcelableUriExtra(intent, Intent.EXTRA_STREAM)?.let { collected += it }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                parcelableUriListExtra(intent, Intent.EXTRA_STREAM).forEach { collected += it }
+            }
+        }
+        val clipData = intent.clipData
+        if (collected.isEmpty() && clipData != null) {
+            for (i in 0 until clipData.itemCount) {
+                clipData.getItemAt(i).uri?.let { collected += it }
+            }
+        }
+        return collected.toList()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun parcelableUriExtra(intent: Intent, name: String): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(name, Uri::class.java)
+        } else {
+            intent.getParcelableExtra(name)
+        }
+
+    @Suppress("DEPRECATION")
+    private fun parcelableUriListExtra(intent: Intent, name: String): List<Uri> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayListExtra(name, Uri::class.java).orEmpty()
+        } else {
+            intent.getParcelableArrayListExtra<Uri>(name).orEmpty()
+        }
+
+    private companion object {
+        const val EXTRA_HANDLED_EXTERNAL_OPEN = "com.melanoxy.noteelus.HANDLED_EXTERNAL_OPEN"
     }
 }

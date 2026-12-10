@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.importing.ImportedDocument
 import com.melanoxy.noteelus.data.importing.ImportedNote
 import com.melanoxy.noteelus.data.importing.readImportedFile
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.memoryForAnImport
 import com.melanoxy.noteelus.data.services.noteTitleFor
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.import_file_too_big_here
 import noteelus.composeapp.generated.resources.import_lost_active_content
 import noteelus.composeapp.generated.resources.import_lost_annotations
@@ -44,14 +46,90 @@ import noteelus.composeapp.generated.resources.import_lost_tracked_changes
 import noteelus.composeapp.generated.resources.import_old_word
 import noteelus.composeapp.generated.resources.import_pdf_encrypted
 import noteelus.composeapp.generated.resources.import_pdf_nothing
+import noteelus.composeapp.generated.resources.snackbar_files_not_imported
+import noteelus.composeapp.generated.resources.snackbar_import_folder_deleted
+import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
+import noteelus.composeapp.generated.resources.snackbar_notes_imported
 import org.jetbrains.compose.resources.StringResource
 
 // What Importer offers in the picker dialog (the zip reader is added beside it).
-internal val IMPORTED_EXTENSIONS = listOf("md", "txt", "docx", "odt", "rtf", "html", "htm", "pdf")
+internal val IMPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "json", "docx", "odt", "rtf", "html", "htm", "pdf")
 
 // Android's picker shows every file; .doc is tried alongside IMPORTED_EXTENSIONS so picking an old Word file tells why it is refused.
 private val TRIED_EXTENSIONS = IMPORTED_EXTENSIONS + "doc"
 private const val MAX_IMPORT_TITLE_LENGTH = 120
+
+internal fun isSupportedImportFileName(name: String): Boolean =
+    name.substringAfterLast('.', "").lowercase() in TRIED_EXTENSIONS
+
+internal data class DocumentImportSummary(
+    val importedNotes: Int,
+    val message: String?,
+    val isSuccess: Boolean,
+)
+
+internal suspend fun importDocumentFiles(
+    files: List<PlatformFile>,
+    place: NotePlace?,
+    noteRepository: NoteRepository,
+    noteFiles: NoteFiles?,
+): DocumentImportSummary {
+    val untitled = getString(Res.string.file_name_untitled)
+    val documents = ImportedDocuments(place, noteFiles)
+    val notes = mutableListOf<Pair<String, String>>()
+    val leftOutNames = mutableListOf<String>()
+    val refusalLines = mutableListOf<String>()
+
+    files.forEach { file ->
+        val name = runCatching { file.name }.getOrDefault("?")
+        when (val imported = documents.readOne(file, name, untitled)) {
+            is SingleFileImport.Note -> notes += imported.title to imported.text
+            is SingleFileImport.RefusalLine -> refusalLines += imported.message
+            SingleFileImport.LeftOut -> leftOutNames += name
+        }
+    }
+
+    return saveAndSummarizeImportedNotes(
+        notes = notes,
+        place = place,
+        noteRepository = noteRepository,
+        extraLines = refusalLines,
+        leftOutNames = leftOutNames,
+    )
+}
+
+internal suspend fun saveAndSummarizeImportedNotes(
+    notes: List<Pair<String, String>>,
+    place: NotePlace?,
+    noteRepository: NoteRepository,
+    extraLines: List<String> = emptyList(),
+    leftOutNames: List<String> = emptyList(),
+    initialImportedNotes: Int = 0,
+    containersCameBack: Int = 0,
+): DocumentImportSummary {
+    val lines = mutableListOf<String>()
+    var importedNotes = initialImportedNotes
+    var folderPlaceUnavailable = false
+    var folderPlaceDeleted = false
+    if (notes.isNotEmpty()) {
+        when {
+            place == null -> folderPlaceUnavailable = true
+            !noteRepository.importNotes(place, notes) -> folderPlaceDeleted = true
+            else -> importedNotes += notes.size
+        }
+    }
+    if (importedNotes > 0) lines += getString(Res.string.snackbar_notes_imported, importedNotes)
+    if (folderPlaceUnavailable) lines += getString(Res.string.snackbar_no_folder_selected)
+    if (folderPlaceDeleted) lines += getString(Res.string.snackbar_import_folder_deleted)
+    lines += extraLines
+    if (leftOutNames.isNotEmpty()) lines += getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", "))
+    val message = if (lines.isEmpty()) null else lines.joinToString(". ")
+    return DocumentImportSummary(
+        importedNotes = importedNotes,
+        message = message,
+        isSuccess = importedNotes > 0 || containersCameBack > 0,
+    )
+}
 
 internal sealed interface SingleFileImport {
     data class Note(val title: String, val text: String) : SingleFileImport

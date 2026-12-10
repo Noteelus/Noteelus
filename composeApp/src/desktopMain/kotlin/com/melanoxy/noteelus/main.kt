@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import com.melanoxy.noteelus.ui.window.MacUnifiedTitleBarHeight
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.window.ReopenFromTheMacDock
+import com.melanoxy.noteelus.ui.window.reopenWindowFromDock
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
 import com.melanoxy.noteelus.ui.window.KeepTheWindow
@@ -90,15 +92,20 @@ import com.melanoxy.noteelus.data.keychain.DesktopQuickFillWindow
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.services.DesktopSingleInstanceServer
+import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.data.services.StartupCrashGuard
 import com.melanoxy.noteelus.data.services.SystemAccessibility
 import com.melanoxy.noteelus.data.services.SystemTrust
+import com.melanoxy.noteelus.data.services.extractFileArguments
+import com.melanoxy.noteelus.data.services.tryForwardToRunningInstance
 import com.melanoxy.noteelus.data.update.AppUpdater
 import com.melanoxy.noteelus.ui.screens.settings.LocalAppUpdater
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.selftest.SELF_TEST_ARGUMENT
 import com.melanoxy.noteelus.selftest.runSelfTest
 import com.melanoxy.noteelus.demo.DEMO_ARGUMENT
@@ -129,16 +136,24 @@ fun main(args: Array<String>) {
     val perfRun = PerfRun.startIfAsked(args)
     if (perfRun != null) StartupCrashGuard.suppressDialog()
     try {
-        launchDesktopApp(perfRun)
+        launchDesktopApp(perfRun, args)
     } catch (throwable: Throwable) {
         StartupCrashGuard.handleFatalStartupFailure(throwable)
         exitProcess(1)
     }
 }
 
-private fun launchDesktopApp(perfRun: PerfRun?) {
-    // Held while the window runs, so that a --demo run can tell the app is open
-    if (perfRun == null) holdTheDataFolder()
+private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
+    val initialFiles = if (perfRun == null) extractFileArguments(args) else emptyList()
+    val ipcFile = File(databaseFile().parentFile, "noteelus.ipc")
+
+    // Held while the window runs, so that a --demo run can tell the app is open.
+    // If another desktop instance already holds the lock, hand off any opened files and exit.
+    if (perfRun == null && holdTheDataFolder() == false) {
+        if (tryForwardToRunningInstance(ipcFile, initialFiles)) {
+            exitProcess(0)
+        }
+    }
 
     // Cmd+Q, the Dock's Quit and a kill never close the window: the hook saves for them
     val saveOnExit = SaveOnExit()
@@ -151,6 +166,36 @@ private fun launchDesktopApp(perfRun: PerfRun?) {
     initKoin()
     val koin = KoinPlatform.getKoin()
     perfRun?.afterKoin(koin)
+
+    val externalFileOpenQueue = koin.get<ExternalFileOpenQueue>()
+    if (initialFiles.isNotEmpty()) {
+        externalFileOpenQueue.enqueue(initialFiles.map(::PlatformFile))
+    }
+    if (perfRun == null && Desktop.isDesktopSupported()) {
+        val desktop = Desktop.getDesktop()
+        if (desktop.isSupported(Desktop.Action.APP_OPEN_FILE)) {
+            desktop.setOpenFileHandler { event ->
+                val files = event.files.orEmpty().filter { it.isFile }.map(::PlatformFile)
+                if (files.isNotEmpty()) {
+                    externalFileOpenQueue.enqueue(files)
+                }
+            }
+        }
+    }
+    if (perfRun == null) {
+        val ipcServer = runCatching {
+            DesktopSingleInstanceServer(ipcFile) { incomingFiles ->
+                if (incomingFiles.isNotEmpty()) {
+                    externalFileOpenQueue.enqueue(incomingFiles.map(::PlatformFile))
+                } else {
+                    externalFileOpenQueue.requestFocus()
+                }
+            }
+        }.getOrNull()
+        if (ipcServer != null) {
+            Runtime.getRuntime().addShutdownHook(Thread { ipcServer.close() })
+        }
+    }
     // A new installation starts with the demo notes, « Bienvenue » open
     CoroutineScope(Dispatchers.IO).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }
 
@@ -272,6 +317,14 @@ private fun launchDesktopApp(perfRun: PerfRun?) {
         ) {
             LaunchedEffect(Unit) {
                 StartupCrashGuard.markWindowOpened()
+            }
+            val latestAlwaysOnTop by rememberUpdatedState(alwaysOnTop)
+            LaunchedEffect(window, externalFileOpenQueue) {
+                externalFileOpenQueue.focusRequests.collect {
+                    javax.swing.SwingUtilities.invokeLater {
+                        reopenWindowFromDock(window, windowState, latestAlwaysOnTop)
+                    }
+                }
             }
             // The window cannot be dragged smaller than what the compact layout needs: under it the
             // bars and the explorer were crushed into a strip (the owner, 12 November)

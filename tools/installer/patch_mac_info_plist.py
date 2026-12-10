@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Adds non-intrusive Open With document types (LSHandlerRank=Alternate) to a macOS Info.plist."""
+
+import plistlib
+import sys
+from pathlib import Path
+
+DOCUMENT_TYPES = [
+    {
+        "CFBundleTypeName": "Markdown Document",
+        "CFBundleTypeRole": "Editor",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["md", "markdown"],
+        "LSItemContentTypes": ["net.daringfireball.markdown"],
+    },
+    {
+        "CFBundleTypeName": "Plain Text Document",
+        "CFBundleTypeRole": "Editor",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["txt"],
+        "LSItemContentTypes": ["public.plain-text"],
+    },
+    {
+        "CFBundleTypeName": "JSON Document",
+        "CFBundleTypeRole": "Editor",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["json"],
+        "LSItemContentTypes": ["public.json"],
+    },
+    {
+        "CFBundleTypeName": "Word Document",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["docx"],
+        "LSItemContentTypes": ["org.openxmlformats.wordprocessingml.document"],
+    },
+    {
+        "CFBundleTypeName": "OpenDocument Text",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["odt"],
+        "LSItemContentTypes": ["org.oasis-open.opendocument.text"],
+    },
+    {
+        "CFBundleTypeName": "Rich Text Document",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["rtf"],
+        "LSItemContentTypes": ["public.rtf"],
+    },
+    {
+        "CFBundleTypeName": "HTML Document",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["html", "htm"],
+        "LSItemContentTypes": ["public.html"],
+    },
+    {
+        "CFBundleTypeName": "PDF Document",
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "CFBundleTypeExtensions": ["pdf"],
+        "LSItemContentTypes": ["com.adobe.pdf"],
+    },
+]
+
+IMPORTED_UTIS = [
+    {
+        "UTTypeIdentifier": "net.daringfireball.markdown",
+        "UTTypeDescription": "Markdown Document",
+        "UTTypeConformsTo": ["public.plain-text"],
+        "UTTypeTagSpecification": {
+            "public.filename-extension": ["md", "markdown"],
+            "public.mime-type": ["text/markdown", "text/x-markdown"],
+        },
+    },
+    {
+        "UTTypeIdentifier": "org.oasis-open.opendocument.text",
+        "UTTypeDescription": "OpenDocument Text",
+        "UTTypeConformsTo": ["public.data", "public.content", "public.composite-content"],
+        "UTTypeTagSpecification": {
+            "public.filename-extension": ["odt"],
+            "public.mime-type": ["application/vnd.oasis.opendocument.text"],
+        },
+    },
+]
+
+
+def patch_plist(path: Path) -> None:
+    with path.open("rb") as f:
+        data = plistlib.load(f)
+
+    data["CFBundleDocumentTypes"] = DOCUMENT_TYPES
+    existing_utis = [
+        uti
+        for uti in data.get("UTImportedTypeDeclarations", [])
+        if uti.get("UTTypeIdentifier") not in {item["UTTypeIdentifier"] for item in IMPORTED_UTIS}
+    ]
+    data["UTImportedTypeDeclarations"] = existing_utis + IMPORTED_UTIS
+
+    with path.open("wb") as f:
+        plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(f"Usage: {sys.argv[0]} <Info.plist>", file=sys.stderr)
+        return 1
+    patch_plist(Path(sys.argv[1]))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1795,4 +1795,13 @@
     <string name="top_bar_quick_actions">Быстрые действия</string>
     <string name="top_bar_find_in_note">Найти в текущей заметке</string>
     <string name="top_bar_no_matching_notes">Нет подходящих заметок</string>
+    <string name="external_import_title_single">Импортировать файл</string>
+    <string name="external_import_title_multiple">Импортировать файлы (%1$s)</string>
+    <string name="external_import_files_label">Файлы</string>
+    <string name="external_import_destination_label">Импортировать в</string>
+    <string name="external_import_default_folder">Notes (новая папка)</string>
+    <string name="external_import_confirm">Импортировать</string>
+    <string name="external_import_importing">Импорт…</string>
+    <string name="external_import_locked_hint">Сначала разблокируйте зашифрованный контейнер, чтобы импортировать в него.</string>
+    <string name="external_import_unsupported">Неподдерживаемый формат</string>
 </resources>

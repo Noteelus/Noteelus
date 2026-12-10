@@ -1711,4 +1711,13 @@
     <string name="top_bar_quick_actions">快捷操作</string>
     <string name="top_bar_find_in_note">在当前笔记中查找</string>
     <string name="top_bar_no_matching_notes">没有匹配的笔记</string>
+    <string name="external_import_title_single">导入文件</string>
+    <string name="external_import_title_multiple">导入 %1$s 个文件</string>
+    <string name="external_import_files_label">文件</string>
+    <string name="external_import_destination_label">导入到</string>
+    <string name="external_import_default_folder">Notes（新建文件夹）</string>
+    <string name="external_import_confirm">导入</string>
+    <string name="external_import_importing">正在导入…</string>
+    <string name="external_import_locked_hint">请先解锁加密容器，然后再导入其中。</string>
+    <string name="external_import_unsupported">不支持的格式</string>
 </resources>

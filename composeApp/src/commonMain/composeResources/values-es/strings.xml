@@ -1739,4 +1739,13 @@
     <string name="top_bar_quick_actions">Acciones rápidas</string>
     <string name="top_bar_find_in_note">Buscar en la nota actual</string>
     <string name="top_bar_no_matching_notes">No hay notas coincidentes</string>
+    <string name="external_import_title_single">Importar archivo</string>
+    <string name="external_import_title_multiple">Importar %1$s archivos</string>
+    <string name="external_import_files_label">Archivos</string>
+    <string name="external_import_destination_label">Importar en</string>
+    <string name="external_import_default_folder">Notes (nueva carpeta)</string>
+    <string name="external_import_confirm">Importar</string>
+    <string name="external_import_importing">Importando…</string>
+    <string name="external_import_locked_hint">Desbloquea primero un contenedor cifrado para importar en él.</string>
+    <string name="external_import_unsupported">Formato no compatible</string>
 </resources>

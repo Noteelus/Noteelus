@@ -6,12 +6,15 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.data.services.ExternalFileOpenQueue
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.buildGitHubCrashIssueUrl
 import com.melanoxy.noteelus.data.services.clearPendingCrashReport
 import com.melanoxy.noteelus.data.services.formatCrashReportMarkdown
 import com.melanoxy.noteelus.data.services.readPendingCrashReport
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.ExternalFileImportHost
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import kotlinx.coroutines.Dispatchers
@@ -140,6 +143,8 @@ fun App(
         val containerDialogs = lockScope.getOrNull<ContainerDialogs>()
         val appUpdater = lockScope.getOrNull<AppUpdater>()
         val fileStorageManager = lockScope.getOrNull<FileStorageManager>()
+        val externalFileOpenQueue = lockScope.getOrNull<ExternalFileOpenQueue>()
+        val noteFiles = lockScope.getOrNull<NoteFiles>()
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
         val clipboardManager = LocalClipboardManager.current
@@ -393,6 +398,16 @@ fun App(
 
                 // A note changed on two devices: the owner decides, one note after the other
                 DriveConflictHostWhenIdle(driveSync, driveConflictQueue, containerDialogs)
+
+                if (externalFileOpenQueue != null) {
+                    ExternalFileImportHost(
+                        queue = externalFileOpenQueue,
+                        noteRepository = noteRepository,
+                        noteeManager = noteeManager,
+                        noteFiles = noteFiles,
+                        isAppReady = activeSpace != null,
+                    )
+                }
 
                 if (appUpdater != null) {
                     val updateState by appUpdater.state.collectAsState()

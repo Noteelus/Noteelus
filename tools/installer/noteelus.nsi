@@ -15,6 +15,7 @@ Unicode true
 
 !define APP "Noteelus"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
+!define PROGID "Noteelus.Document"
 !ifndef VERSION
   !define VERSION "1.0.0"
 !endif
@@ -97,6 +98,16 @@ LangString ConfirmDelete ${LANG_FRENCH} "Vos notes seront supprimées définitiv
   !undef ID
 !macroend
 
+!macro RegisterOpenWithExt ext
+  WriteRegStr HKCU "Software\Classes\Applications\${APP}.exe\SupportedTypes" "${ext}" ""
+  WriteRegStr HKCU "Software\Classes\${ext}\OpenWithProgids" "${PROGID}" ""
+  WriteRegStr HKCU "Software\${APP}\Capabilities\FileAssociations" "${ext}" "${PROGID}"
+!macroend
+
+!macro UnregisterOpenWithExt ext
+  DeleteRegValue HKCU "Software\Classes\${ext}\OpenWithProgids" "${PROGID}"
+!macroend
+
 Section "Install"
   !insertmacro WaitUntilClosed
 
@@ -121,6 +132,30 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+
+  ; Non-intrusive "Open with" registration under HKCU (never overrides user's default apps)
+  WriteRegStr HKCU "Software\Classes\Applications\${APP}.exe" "FriendlyAppName" "${APP}"
+  WriteRegStr HKCU "Software\Classes\Applications\${APP}.exe\DefaultIcon" "" "$INSTDIR\${APP}.exe,0"
+  WriteRegStr HKCU "Software\Classes\Applications\${APP}.exe\shell\open\command" "" '"$INSTDIR\${APP}.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\${PROGID}" "" "${APP} Document"
+  WriteRegStr HKCU "Software\Classes\${PROGID}\DefaultIcon" "" "$INSTDIR\${APP}.exe,0"
+  WriteRegStr HKCU "Software\Classes\${PROGID}\shell\open\command" "" '"$INSTDIR\${APP}.exe" "%1"'
+  WriteRegStr HKCU "Software\${APP}\Capabilities" "ApplicationName" "${APP}"
+  WriteRegStr HKCU "Software\${APP}\Capabilities" "ApplicationDescription" "Markdown notes and document importer"
+  WriteRegStr HKCU "Software\RegisteredApplications" "${APP}" "Software\${APP}\Capabilities"
+
+  !insertmacro RegisterOpenWithExt ".md"
+  !insertmacro RegisterOpenWithExt ".markdown"
+  !insertmacro RegisterOpenWithExt ".txt"
+  !insertmacro RegisterOpenWithExt ".json"
+  !insertmacro RegisterOpenWithExt ".docx"
+  !insertmacro RegisterOpenWithExt ".odt"
+  !insertmacro RegisterOpenWithExt ".rtf"
+  !insertmacro RegisterOpenWithExt ".html"
+  !insertmacro RegisterOpenWithExt ".htm"
+  !insertmacro RegisterOpenWithExt ".pdf"
+
+  System::Call 'shell32.dll::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 SectionEnd
 
 ; The app starts by itself after the install, except when the installer was run silently (/S) without /RELAUNCH
@@ -150,6 +185,22 @@ Section "Uninstall"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "Software\${APP}"
+  DeleteRegKey HKCU "Software\Classes\Applications\${APP}.exe"
+  DeleteRegKey HKCU "Software\Classes\${PROGID}"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "${APP}"
+
+  !insertmacro UnregisterOpenWithExt ".md"
+  !insertmacro UnregisterOpenWithExt ".markdown"
+  !insertmacro UnregisterOpenWithExt ".txt"
+  !insertmacro UnregisterOpenWithExt ".json"
+  !insertmacro UnregisterOpenWithExt ".docx"
+  !insertmacro UnregisterOpenWithExt ".odt"
+  !insertmacro UnregisterOpenWithExt ".rtf"
+  !insertmacro UnregisterOpenWithExt ".html"
+  !insertmacro UnregisterOpenWithExt ".htm"
+  !insertmacro UnregisterOpenWithExt ".pdf"
+
+  System::Call 'shell32.dll::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 
   ; The notes: kept unless the person answers No, then Yes to a second question. Enter keeps them
   ; both times, and a silent uninstall (/S) never deletes them

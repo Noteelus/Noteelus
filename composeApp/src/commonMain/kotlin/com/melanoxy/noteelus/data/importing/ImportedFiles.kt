@@ -64,6 +64,10 @@ private fun readImportedFileImpl(
         return ImportVerbatim(verbatimText)
     }
 
+    if (ext == "json") {
+        return readJsonDocument(verbatimText, room)
+    }
+
     if (isHtmlContent(verbatimText) || (ext in HTML_EXTENSIONS && ext !in MARKDOWN_EXTENSIONS)) {
         val htmlText = decodeHtmlBytes(bytes) ?: return ImportRefused(ImportRefusal.Unreadable)
         return readHtmlDocument(htmlText)

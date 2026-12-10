@@ -1739,4 +1739,13 @@
     <string name="top_bar_quick_actions">Hızlı eylemler</string>
     <string name="top_bar_find_in_note">Geçerli notta bul</string>
     <string name="top_bar_no_matching_notes">Eşleşen not yok</string>
+    <string name="external_import_title_single">Dosyayı içe aktar</string>
+    <string name="external_import_title_multiple">%1$s dosyayı içe aktar</string>
+    <string name="external_import_files_label">Dosyalar</string>
+    <string name="external_import_destination_label">İçe aktarılacak konum</string>
+    <string name="external_import_default_folder">Notes (yeni klasör)</string>
+    <string name="external_import_confirm">İçe aktar</string>
+    <string name="external_import_importing">İçe aktarılıyor…</string>
+    <string name="external_import_locked_hint">Şifreli bir kapsayıcıya içe aktarmak için önce kilidini açın.</string>
+    <string name="external_import_unsupported">Desteklenmeyen biçim</string>
 </resources>

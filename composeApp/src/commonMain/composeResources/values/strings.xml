@@ -1737,4 +1737,15 @@
     <string name="top_bar_quick_actions">Quick actions</string>
     <string name="top_bar_find_in_note">Find in current note</string>
     <string name="top_bar_no_matching_notes">No matching notes</string>
+
+    <!-- External file open confirmation -->
+    <string name="external_import_title_single">Import file</string>
+    <string name="external_import_title_multiple">Import %1$s files</string>
+    <string name="external_import_files_label">Files</string>
+    <string name="external_import_destination_label">Import into</string>
+    <string name="external_import_default_folder">Notes (new folder)</string>
+    <string name="external_import_confirm">Import</string>
+    <string name="external_import_importing">Importing…</string>
+    <string name="external_import_locked_hint">Unlock an encrypted container first to import into it.</string>
+    <string name="external_import_unsupported">Unsupported format</string>
 </resources>
