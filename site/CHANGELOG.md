@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.145] - 2026-12-10
+- Replaced the Settings language selector with a compact dropdown menu (`SettingsDropdownRow`) showing the active language and all 8 choices (`System` + 7 languages) with checkmarks.
+
 ## [1.0.144] - 2026-12-09
 - Added 5 new UI languages across Desktop, Android, and iOS: **Español**, **Português (Brasil)**, **Русский**, **Türkçe**, and **简体中文** (bringing Noteelus to 7 full interface languages alongside English and Français).
 - Replaced the Settings language segmented bar with a wrapping chip selector (`SettingsFlowChips`) so all 8 language options (System + 7 languages) remain readable and tappable on every screen width.

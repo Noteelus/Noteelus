@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.144",
-  "publishedAt": "2026-12-09",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.144",
-  "summary": "- Added 5 new UI languages across Desktop, Android, and iOS: **Espa\u00f1ol**, **Portugu\u00eas (Brasil)**, **\u0420\u0443\u0441\u0441\u043a\u0438\u0439**, **T\u00fcrk\u00e7e**, and **\u7b80\u4f53\u4e2d\u6587** (bringing Noteelus to 7 full interface languages alongside English and Fran\u00e7ais). - Replaced the Settings language segmented bar with a wrapping chip selector (`SettingsFlowChips`) so all 8 language options (System + 7 languages) remain readable and tappable on every screen width. - Expanded `StringResourcesTest` and `AppLanguageTest` to verify key parity, plural parity, format-specifier parity, escape safety, and live language switching across all 7 locales.",
+  "version": "1.0.145",
+  "publishedAt": "2026-12-10",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.145",
+  "summary": "- Replaced the Settings language selector with a compact dropdown menu (`SettingsDropdownRow`) showing the active language and all 8 choices (`System` + 7 languages) with checkmarks.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.144-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-mac-apple-silicon.pkg",
-      "size": 127638320,
-      "sha256": "038a3d6f68af87f47288f9f12cf2757bbb8e9ecfe6c52f3ed0c8f940e39771d0"
+      "name": "Noteelus-1.0.145-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.145/Noteelus-1.0.145-mac-apple-silicon.pkg",
+      "size": 127646677,
+      "sha256": "ec8338b47fa54aafdeed7636dc822fe74fc62a95d7be73d3e8912d75c1754482"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.144-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-mac-intel.pkg",
-      "size": 139444984,
-      "sha256": "7a789e0e77b36ffd8809cc911fedd44896812fb4d03e10dd584f402f9457816f"
+      "name": "Noteelus-1.0.145-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.145/Noteelus-1.0.145-mac-intel.pkg",
+      "size": 139451401,
+      "sha256": "62a6b34aeb9a4feef5132cc3bcb30ad24883eef00ee22f42ad2338bbcd9d0ad9"
     },
     "windows": {
-      "name": "Noteelus-1.0.144-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-windows.exe",
-      "size": 95012628,
-      "sha256": "11aa97c18ed33a7515a429e9207be43acbe364675a112278307393e1b4692ef6"
+      "name": "Noteelus-1.0.145-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.145/Noteelus-1.0.145-windows.exe",
+      "size": 95016658,
+      "sha256": "e52d7103d41ec76e326cb21dc4fa8eaed7c4b24637ac947a3a7d671dd38e778d"
     },
     "android": {
-      "name": "Noteelus-1.0.144-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.144/Noteelus-1.0.144-android.apk",
+      "name": "Noteelus-1.0.145-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.145/Noteelus-1.0.145-android.apk",
       "size": 15641350,
-      "sha256": "822f9e453a59b94820762998999342434cb39882fc6731c3957509d358d15ce4"
+      "sha256": "33a4f0b0c8abc346a10e194a3313e88ae689dca6c66d8b234fbfc2b5b23a1f97"
     }
   }
 }
