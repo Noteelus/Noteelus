@@ -7,8 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +25,9 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -226,45 +229,66 @@ fun SettingsSegmented(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsFlowChips(
+fun SettingsDropdownRow(
+    label: String,
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    description: String? = null,
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        options.forEachIndexed { index, option ->
-            val isLit = index == selectedIndex
-            Row(
-                Modifier
-                    .then(if (isLit) Modifier.shadow(0.5.dp, RoundedCornerShape(6.dp)) else Modifier)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (isLit) Notee.colors.selectedBg else Notee.colors.insetBg)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .semantics { selected = isLit }
-                    .clickable(role = Role.Button) { onSelect(index) }
-                    .padding(vertical = 6.dp, horizontal = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = option,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    style = NoteeStyle().copy(
-                        fontSize = 12.sp,
-                        fontWeight = if (isLit) FontWeight.Medium else FontWeight.Normal,
-                        color = if (isLit) Notee.colors.text else Notee.colors.textMuted,
-                    ),
-                )
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = options.getOrElse(selectedIndex) { options.firstOrNull().orEmpty() }
+    SettingsRow(
+        label = label,
+        description = description,
+        modifier = Modifier
+            .clickable(role = Role.DropdownList) { expanded = true }
+            .pointerHoverIcon(PointerIcon.Hand),
+        trailing = {
+            Box {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Notee.colors.insetBg)
+                        .border(0.5.dp, Notee.colors.border, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selectedLabel,
+                        maxLines = 1,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Notee.colors.text,
+                        ),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "▾",
+                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                    )
+                }
+                NoteeDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                ) {
+                    options.forEachIndexed { index, option ->
+                        NoteeMenuItem(
+                            label = option,
+                            isChecked = index == selectedIndex,
+                            reservesIcon = true,
+                            onClick = {
+                                expanded = false
+                                onSelect(index)
+                            },
+                        )
+                    }
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 // A thin track in the accent and a white knob. onValueChangeFinished comes when a drag ends
