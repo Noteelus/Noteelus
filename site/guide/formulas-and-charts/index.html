@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formulas, Fields &amp; Live Charts · Noteelus Guide</title>
-<meta name="description" content="Full reference for interactive fields, inline calculations, table formulas, all 13 built-in functions, charts, and map options.">
+<meta name="description" content="Reference for interactive fields, inline math, table formulas, all 13 built-in functions, charts, and map options.">
 <link rel="canonical" href="https://noteelus.github.io/guide/formulas-and-charts/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
@@ -12,13 +12,13 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Formulas, Fields &amp; Live Charts · Noteelus Guide">
-<meta property="og:description" content="Full reference for interactive fields, inline calculations, table formulas, all 13 built-in functions, charts, and map options.">
+<meta property="og:description" content="Reference for interactive fields, inline math, table formulas, all 13 built-in functions, charts, and map options.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/guide/formulas-and-charts/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/site.css?v=16">
 <link rel="stylesheet" href="/assets/guide.css?v=1">
 </head>
 <body>
@@ -68,10 +68,10 @@
   <main class="guide-article">
     <div class="guide-breadcrumb">Power &amp; Syntax Reference</div>
     <h1>Formulas, Fields &amp; Live Charts</h1>
-    <p class="guide-lead">Full reference for interactive fields, inline calculations, table formulas, all 13 built-in functions, charts, and map options.</p>
-    <p>This page gathers the full syntax reference behind Noteelus&#x27;s live budgets, scaling recipes, interactive charts, and travel maps.</p>
+    <p class="guide-lead">Reference for interactive fields, inline math, table formulas, all 13 built-in functions, charts, and map options.</p>
+    <p>Full syntax reference for Noteelus interactive fields, calculations, tables, charts, and travel maps.</p>
 <h2 id="interactive-fields-var">Interactive Fields (<code>::var</code>)<a class="guide-anchor" href="#interactive-fields-var" aria-label="Link to Interactive Fields (`::var`)">#</a></h2>
-<p>Every <code>::var</code> line becomes an editable control in the rendered page — changing it on the right updates the plain text on the left automatically.</p>
+<p>Every <code>::var</code> line becomes an editable field on the rendered page. Changing it on the right updates the plain text on the left automatically.</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>::var[Host name]{host=&quot;Camille&quot;}
 ::var[Monthly budget ($)]{budget=2450}
 ::var-edit-int[Guests]{guests=6}
@@ -80,13 +80,13 @@
 ::var-ro[Address]{address=&quot;12 Maple Street&quot;}
 ::var[Share per person ($)]{share=${budget / guests}}
 ::var-hide{remaining=${budget - sum(expenses.spent)}}</code></pre></div>
-<ul><li><code>::var-edit-int</code> accepts whole numbers only.</li><li><code>options=...</code> displays a quick dropdown picker.</li><li><code>::var-ro</code> renders a read-only field.</li><li><code>::var-hide</code> computes a value quietly without showing a field card, ready to display inline as <code>$remaining</code>.</li></ul>
+<ul><li><code>::var-edit-int</code> accepts whole numbers only.</li><li><code>options=...</code> renders a dropdown choice picker.</li><li><code>::var-ro</code> renders a read-only field.</li><li><code>::var-hide</code> computes a value without showing a field card, so you can reference <code>$remaining</code> directly in text.</li></ul>
 <h2 id="inline-math-named-tables-cross-note-values">Inline Math, Named Tables &amp; Cross-Note Values<a class="guide-anchor" href="#inline-math-named-tables-cross-note-values" aria-label="Link to Inline Math, Named Tables &amp; Cross-Note Values">#</a></h2>
-<ul><li>Display a value anywhere in text with <code>$name</code>, or run a calculation inside <code>${...}</code> (for example <code>${budget - sum(expenses.spent)}</code>).</li><li>Add <code>Table: Expenses</code> directly above a pipe table to name it, start cells with <code>=</code> for formulas (using other columns in the same row like <code>=plan - spent</code> or full columns like <code>=sum(expenses.spent)</code>), and add <code>{bg=green}</code>, <code>{bg=red}</code>, or <code>{bg=blue}</code> at the end of a cell to shade it.</li><li>Read values from a linked note (<code>::note[Budget]{budget=UUID}</code>) with <code>$budget.remaining</code>.</li></ul>
+<ul><li>Display a variable inline with <code>$name</code>, or calculate an expression inside <code>${...}</code> (for example <code>${budget - sum(expenses.spent)}</code>).</li><li>Put <code>Table: Expenses</code> directly above a pipe table to name it. Start cells with <code>=</code> for formulas (referencing other columns in the same row like <code>=plan - spent</code> or full columns like <code>=sum(expenses.spent)</code>), and add <code>{bg=green}</code>, <code>{bg=red}</code>, or <code>{bg=blue}</code> at the end of a cell to shade it.</li><li>Read values from a linked note (<code>::note[Budget]{budget=UUID}</code>) using <code>$budget.remaining</code>.</li></ul>
 <h2 id="all-13-built-in-functions">All 13 Built-in Functions<a class="guide-anchor" href="#all-13-built-in-functions" aria-label="Link to All 13 Built-in Functions">#</a></h2>
 <div class="table-scroll"><table><thead><tr><th style="text-align:left">Function</th><th style="text-align:left">Example</th><th style="text-align:left">What it computes</th></tr></thead><tbody><tr><td style="text-align:left"><code>sum(list)</code></td><td style="text-align:left"><code>=sum(expenses.spent)</code></td><td style="text-align:left">Sum of numbers in a column or list</td></tr><tr><td style="text-align:left"><code>avg(list)</code></td><td style="text-align:left"><code>=avg(expenses.spent)</code></td><td style="text-align:left">Average of numbers</td></tr><tr><td style="text-align:left"><code>min(list)</code></td><td style="text-align:left"><code>=min(expenses.spent)</code></td><td style="text-align:left">Smallest number</td></tr><tr><td style="text-align:left"><code>max(list)</code></td><td style="text-align:left"><code>=max(expenses.spent)</code></td><td style="text-align:left">Largest number</td></tr><tr><td style="text-align:left"><code>count(list)</code></td><td style="text-align:left"><code>=count(expenses.item)</code></td><td style="text-align:left">Number of non-empty items</td></tr><tr><td style="text-align:left"><code>round(x, n)</code></td><td style="text-align:left"><code>=round(budget / 7, 2)</code></td><td style="text-align:left">Rounds <code>x</code> to <code>n</code> decimal places</td></tr><tr><td style="text-align:left"><code>abs(x)</code></td><td style="text-align:left"><code>=abs(-45)</code></td><td style="text-align:left">Absolute value (<code>45</code>)</td></tr><tr><td style="text-align:left"><code>floor(x)</code></td><td style="text-align:left"><code>=floor(7.8)</code></td><td style="text-align:left">Rounds down (<code>7</code>)</td></tr><tr><td style="text-align:left"><code>ceil(x)</code></td><td style="text-align:left"><code>=ceil(7.2)</code></td><td style="text-align:left">Rounds up (<code>8</code>)</td></tr><tr><td style="text-align:left"><code>if(cond, a, b)</code></td><td style="text-align:left"><code>=if(guests &gt; 4, &quot;Big table&quot;, &quot;Small&quot;)</code></td><td style="text-align:left">Picks <code>a</code> when true, <code>b</code> when false</td></tr><tr><td style="text-align:left"><code>len(value)</code></td><td style="text-align:left"><code>=len(host)</code></td><td style="text-align:left">Characters in text or items in a list</td></tr><tr><td style="text-align:left"><code>upper(text)</code></td><td style="text-align:left"><code>=upper(host)</code></td><td style="text-align:left">UPPERCASE text</td></tr><tr><td style="text-align:left"><code>lower(text)</code></td><td style="text-align:left"><code>=lower(host)</code></td><td style="text-align:left">lowercase text</td></tr></tbody></table></div>
 <h2 id="live-charts-graph-line-graph-bar-graph-pie">Live Charts (<code>graph-line</code>, <code>graph-bar</code>, <code>graph-pie</code>)<a class="guide-anchor" href="#live-charts-graph-line-graph-bar-graph-pie" aria-label="Link to Live Charts (`graph-line`, `graph-bar`, `graph-pie`)">#</a></h2>
-<p>Feed charts from table columns or plain lists, and customize <code>{height=120..600 colors=...}</code> using <code>orange</code>, <code>blue</code>, <code>gold</code>, <code>green</code>, <code>violet</code>, <code>pink</code>, <code>teal</code>, or <code>red</code> (or adjust everything visually by clicking the rendered chart):</p>
+<p>Feed charts from table columns or plain lists, and set <code>{height=120..600 colors=...}</code> using <code>orange</code>, <code>blue</code>, <code>gold</code>, <code>green</code>, <code>violet</code>, <code>pink</code>, <code>teal</code>, or <code>red</code> (or change these visually by clicking the rendered chart):</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>```graph-bar Planned vs Spent ($) {height=220 colors=blue,orange}
 x: expenses.item
 y: expenses.plan
@@ -98,7 +98,7 @@ x: [&quot;Rent&quot;, &quot;Food&quot;, &quot;Live&quot;]
 y: [1150, 378, 165]
 ```</code></pre></div>
 <h2 id="map-settings-reference">Map Settings Reference<a class="guide-anchor" href="#map-settings-reference" aria-label="Link to Map Settings Reference">#</a></h2>
-<p>Customize any <code>map-3d</code> or <code>map-2d</code> block visually from its hover toolbar, or directly in text:</p>
+<p>Adjust any <code>map-3d</code> or <code>map-2d</code> block from its hover toolbar, or edit its text directly:</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>```map-3d Asia Trip {height=380 style=dots color=orange unit=km}
 - Paris
   date: 2026-04-02
@@ -111,7 +111,7 @@ y: [1150, 378, 165]
   coords: 35.2324, 139.1069
   Ryokan overlooking Mt. Fuji.
 ```</code></pre></div>
-<ul><li><strong>Header options</strong>: <code>height=280..680</code>, <code>style=dots|wireframe</code>, <code>color=orange|blue|gold|green|violet|pink|teal|red</code>, <code>unit=km|mi</code>, <code>timeline=full|minimal|off</code>, <code>route=on|off</code>, <code>visited=on|off</code>, <code>graticule=on|off</code>, <code>shadow=on|off</code>, and saved camera framing <code>view=lat,lon,zoom</code>.</li><li><strong>Step fields</strong>: <code>date:</code> (<code>YYYY-MM-DD</code>), <code>mode:</code> (<code>auto</code>, <code>flight</code>, <code>land</code>, <code>boat</code>, <code>walk</code>), <code>coords:</code> (<code>lat, lon</code>), <code>pays:</code> / <code>country:</code> (2-letter code), plain-text notes, and <code>![Caption](photo.jpg)</code>.</li></ul>
+<ul><li><strong>Header options</strong>: <code>height=280..680</code>, <code>style=dots|wireframe</code>, <code>color=orange|blue|gold|green|violet|pink|teal|red</code>, <code>unit=km|mi</code>, <code>timeline=full|minimal|off</code>, <code>route=on|off</code>, <code>visited=on|off</code>, <code>graticule=on|off</code>, <code>shadow=on|off</code>, and saved camera view <code>view=lat,lon,zoom</code>.</li><li><strong>Step fields</strong>: <code>date:</code> (<code>YYYY-MM-DD</code>), <code>mode:</code> (<code>auto</code>, <code>flight</code>, <code>land</code>, <code>boat</code>, <code>walk</code>), <code>coords:</code> (<code>lat, lon</code>), <code>pays:</code> / <code>country:</code> (2-letter code), plain-text notes, and <code>![Caption](photo.jpg)</code>.</li></ul>
     <nav class="guide-pager" aria-label="Guide pages">
       <a class="pager-card" href="/guide/writing-and-formatting/"><span class="pager-dir">← Previous</span><span class="pager-title">Writing, Formatting &amp; Note Links</span></a>
       <a class="pager-card is-next" href="/guide/live-api-blocks/"><span class="pager-dir">Next →</span><span class="pager-title">Live Web Data (API Blocks)</span></a>

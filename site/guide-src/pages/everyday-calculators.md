@@ -1,23 +1,23 @@
 # Budgets, Recipes & Live Lists
 
-Sometimes a plain text note is not quite enough, yet opening a full spreadsheet feels way too heavy. Noteelus lets ordinary notes do the math for you — live, quietly, and right on the page.
+Noteelus can calculate totals, scale quantities, and update charts inside ordinary notes, so you do not need to open a separate spreadsheet for everyday math.
 
-## Cooking & Scaling Recipes Automatically
+## Scale Recipes Automatically
 
-Cooking for 6 friends instead of 8? Put a **Servings** counter at the top of your recipe note. Every time you change that one number, Noteelus recalculates every ingredient weight on the spot — and can even swap cooking tips depending on toggles like *Homemade pastry?*.
+Put a **Servings** counter at the top of a recipe note. Whenever you change that number for 2, 6, or 10 guests, every ingredient weight in the table updates immediately. You can also add a Yes/No toggle (such as *Homemade pastry?*) to display matching prep notes.
 
-::media{light="/assets/guide/guide-recipe.jpg" dark="/assets/guide/guide-recipe-dark.jpg" alt="Grandma's Apple Tart recipe note in Noteelus with servings counter, homemade pastry toggle, and auto-scaling ingredient table." caption="Change 'How many servings?' right on the page and watch every ingredient quantity adjust instantly."}
+::media{light="/assets/guide/guide-recipe.jpg" dark="/assets/guide/guide-recipe-dark.jpg" alt="Grandma's Apple Tart recipe note in Noteelus with servings counter, homemade pastry toggle, and auto-scaling ingredient table." caption="Change 'How many servings?' on the page to recalculate every ingredient quantity automatically."}
 
-> [!tip] Keep the Recipe Floating While You Cook
-> Click the **Pin** button in the top bar (or *Settings → Keep on top of other windows*) so your recipe stays visible next to a cooking video, or pull it up on your phone in the kitchen via [Google Drive Sync](/guide/phone-and-sync/). You can even embed a short kitchen timer sound right below the steps!
+> [!tip] Handy while cooking
+> Pin the window on top on your computer (*Keep on top of other windows*) or open the recipe on your Android phone via [Computer & Phone Sync](/guide/phone-and-sync/). You can even attach a short kitchen timer audio clip right below the steps.
 
-## Monthly & Trip Budgets That Add Up for You
+## Track Monthly & Trip Budgets
 
-Track household expenses, split a vacation with friends, or plan a home renovation in one readable page. Change any planned or spent amount and your totals, remaining balance, and charts update on the spot.
+Write down planned and actual expenses in a simple table. Whenever you adjust a number, row differences, column totals, your remaining balance, and embedded charts update right away.
 
-::media{light="/assets/guide/guide-smart-notes.jpg" dark="/assets/guide/guide-smart-notes-dark.jpg" alt="Monthly Budget note in Noteelus Split View with interactive budget card, calculated Expenses table, and Planned vs Spent bar chart." caption="Edit a number directly in the note or table — totals, remaining budget, and bar charts recalculate live."}
+::media{light="/assets/guide/guide-smart-notes.jpg" dark="/assets/guide/guide-smart-notes-dark.jpg" alt="Monthly Budget note in Noteelus Split View with interactive budget card, calculated Expenses table, and Planned vs Spent bar chart." caption="Edit a number in the note or table to update totals, remaining budget, and bar charts immediately."}
 
-:::example[See how simple a live budget note is]
+:::example[Live monthly budget example]
 ::var[Monthly budget ($)]{budget=2200}
 
 Table: Expenses
@@ -42,12 +42,12 @@ Remaining: **${budget - sum(expenses.spent)} USD**
 Remaining: **507 USD**
 :::
 
-## Assisted Buttons — No Need to Memorize Syntax
+## Build Tables & Charts With the Toolbar
 
-You never have to remember special symbols to build a smart note:
+You do not need to memorize syntax to use live notes:
 
-- **Insert from the toolbar**: Click **Field**, **Table**, or **Graph** in the bottom formatting bar (or right-click anywhere in a note) to insert ready-made templates.
-- **Easy table editing**: Hover over any table and click the quiet **+** buttons along the right or bottom edge to add columns and rows. Press [[Tab]] to move across cells, [[Enter]] to add a row underneath, or right-click a cell to shade it green, red, or blue.
-- **Visual chart customization**: Click or hover any chart (**Line**, **Bar**, or **Pie**) to switch chart type, pick colors, or resize it visually without editing text.
+- **Insert ready-made blocks**: Click **Field**, **Table**, or **Graph** in the bottom toolbar (or right-click in a note) to insert a starting template.
+- **Fast table editing**: Hover over a table and click the **+** buttons on its right or bottom edge to add columns and rows. Press [[Tab]] to move across cells, [[Enter]] to add a new row below, or right-click a cell to color it green, red, or blue.
+- **Visual chart controls**: Click or hover over any chart (**Line**, **Bar**, or **Pie**) to change its type, colors, title, or height without editing text.
 
-*(Ready to dive into all 13 built-in functions, dropdown fields, and cross-note totals? Check [Formulas, Fields & Live Charts](/guide/formulas-and-charts/) whenever you need it.)*
+*(For all 13 built-in functions, dropdown fields, and cross-note totals, see [Formulas, Fields & Live Charts](/guide/formulas-and-charts/).)*

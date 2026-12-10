@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Budgets, Recipes &amp; Live Lists · Noteelus Guide</title>
-<meta name="description" content="Scale recipes for any number of guests, track monthly or trip budgets with live totals and charts, and check off lists as you go.">
+<meta name="description" content="Scale recipe ingredients by servings, track monthly or trip budgets with live totals and charts, and tick off checklists.">
 <link rel="canonical" href="https://noteelus.github.io/guide/everyday-calculators/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
@@ -12,13 +12,13 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Budgets, Recipes &amp; Live Lists · Noteelus Guide">
-<meta property="og:description" content="Scale recipes for any number of guests, track monthly or trip budgets with live totals and charts, and check off lists as you go.">
+<meta property="og:description" content="Scale recipe ingredients by servings, track monthly or trip budgets with live totals and charts, and tick off checklists.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/guide/everyday-calculators/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/site.css?v=16">
 <link rel="stylesheet" href="/assets/guide.css?v=1">
 </head>
 <body>
@@ -68,16 +68,16 @@
   <main class="guide-article">
     <div class="guide-breadcrumb">Everyday Use Cases</div>
     <h1>Budgets, Recipes &amp; Live Lists</h1>
-    <p class="guide-lead">Scale recipes for any number of guests, track monthly or trip budgets with live totals and charts, and check off lists as you go.</p>
-    <p>Sometimes a plain text note is not quite enough, yet opening a full spreadsheet feels way too heavy. Noteelus lets ordinary notes do the math for you — live, quietly, and right on the page.</p>
-<h2 id="cooking-scaling-recipes-automatically">Cooking &amp; Scaling Recipes Automatically<a class="guide-anchor" href="#cooking-scaling-recipes-automatically" aria-label="Link to Cooking &amp; Scaling Recipes Automatically">#</a></h2>
-<p>Cooking for 6 friends instead of 8? Put a <strong>Servings</strong> counter at the top of your recipe note. Every time you change that one number, Noteelus recalculates every ingredient weight on the spot — and can even swap cooking tips depending on toggles like <em>Homemade pastry?</em>.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-recipe.jpg" loading="lazy" alt="Grandma&#x27;s Apple Tart recipe note in Noteelus with servings counter, homemade pastry toggle, and auto-scaling ingredient table."><img class="theme-dark" src="/assets/guide/guide-recipe-dark.jpg" loading="lazy" alt="Grandma&#x27;s Apple Tart recipe note in Noteelus with servings counter, homemade pastry toggle, and auto-scaling ingredient table."></div><figcaption>Change &#x27;How many servings?&#x27; right on the page and watch every ingredient quantity adjust instantly.</figcaption></figure>
-<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Keep the Recipe Floating While You Cook</span></div><p>Click the <strong>Pin</strong> button in the top bar (or <em>Settings → Keep on top of other windows</em>) so your recipe stays visible next to a cooking video, or pull it up on your phone in the kitchen via <a href="/guide/phone-and-sync/">Google Drive Sync</a>. You can even embed a short kitchen timer sound right below the steps!</p></aside>
-<h2 id="monthly-trip-budgets-that-add-up-for-you">Monthly &amp; Trip Budgets That Add Up for You<a class="guide-anchor" href="#monthly-trip-budgets-that-add-up-for-you" aria-label="Link to Monthly &amp; Trip Budgets That Add Up for You">#</a></h2>
-<p>Track household expenses, split a vacation with friends, or plan a home renovation in one readable page. Change any planned or spent amount and your totals, remaining balance, and charts update on the spot.</p>
-<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-smart-notes.jpg" loading="lazy" alt="Monthly Budget note in Noteelus Split View with interactive budget card, calculated Expenses table, and Planned vs Spent bar chart."><img class="theme-dark" src="/assets/guide/guide-smart-notes-dark.jpg" loading="lazy" alt="Monthly Budget note in Noteelus Split View with interactive budget card, calculated Expenses table, and Planned vs Spent bar chart."></div><figcaption>Edit a number directly in the note or table — totals, remaining budget, and bar charts recalculate live.</figcaption></figure>
-<div class="example-split"><div class="example-split-head"><span>See how simple a live budget note is</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>What you type</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>::var[Monthly budget ($)]{budget=2200}
+    <p class="guide-lead">Scale recipe ingredients by servings, track monthly or trip budgets with live totals and charts, and tick off checklists.</p>
+    <p>Noteelus can calculate totals, scale quantities, and update charts inside ordinary notes, so you do not need to open a separate spreadsheet for everyday math.</p>
+<h2 id="scale-recipes-automatically">Scale Recipes Automatically<a class="guide-anchor" href="#scale-recipes-automatically" aria-label="Link to Scale Recipes Automatically">#</a></h2>
+<p>Put a <strong>Servings</strong> counter at the top of a recipe note. Whenever you change that number for 2, 6, or 10 guests, every ingredient weight in the table updates immediately. You can also add a Yes/No toggle (such as <em>Homemade pastry?</em>) to display matching prep notes.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-recipe.jpg" loading="lazy" alt="Grandma&#x27;s Apple Tart recipe note in Noteelus with servings counter, homemade pastry toggle, and auto-scaling ingredient table."><img class="theme-dark" src="/assets/guide/guide-recipe-dark.jpg" loading="lazy" alt="Grandma&#x27;s Apple Tart recipe note in Noteelus with servings counter, homemade pastry toggle, and auto-scaling ingredient table."></div><figcaption>Change &#x27;How many servings?&#x27; on the page to recalculate every ingredient quantity automatically.</figcaption></figure>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Handy while cooking</span></div><p>Pin the window on top on your computer (<em>Keep on top of other windows</em>) or open the recipe on your Android phone via <a href="/guide/phone-and-sync/">Computer &amp; Phone Sync</a>. You can even attach a short kitchen timer audio clip right below the steps.</p></aside>
+<h2 id="track-monthly-trip-budgets">Track Monthly &amp; Trip Budgets<a class="guide-anchor" href="#track-monthly-trip-budgets" aria-label="Link to Track Monthly &amp; Trip Budgets">#</a></h2>
+<p>Write down planned and actual expenses in a simple table. Whenever you adjust a number, row differences, column totals, your remaining balance, and embedded charts update right away.</p>
+<figure class="guide-figure"><div class="frame"><img class="theme-light" src="/assets/guide/guide-smart-notes.jpg" loading="lazy" alt="Monthly Budget note in Noteelus Split View with interactive budget card, calculated Expenses table, and Planned vs Spent bar chart."><img class="theme-dark" src="/assets/guide/guide-smart-notes-dark.jpg" loading="lazy" alt="Monthly Budget note in Noteelus Split View with interactive budget card, calculated Expenses table, and Planned vs Spent bar chart."></div><figcaption>Edit a number in the note or table to update totals, remaining budget, and bar charts immediately.</figcaption></figure>
+<div class="example-split"><div class="example-split-head"><span>Live monthly budget example</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>What you type</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>::var[Monthly budget ($)]{budget=2200}
 
 Table: Expenses
 | Item | Plan | Spent | Diff |
@@ -90,17 +90,17 @@ Table: Expenses
 Remaining: **${budget - sum(expenses.spent)} USD**</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>What you see</span></div><div class="example-result-body"><div class="n-var"><span class="n-var-label">Monthly budget ($)</span><span class="n-var-val">2200</span></div>
 <div class="table-scroll"><table><thead><tr><th style="text-align:left">Item</th><th style="text-align:right">Plan</th><th style="text-align:right">Spent</th><th style="text-align:right">Diff</th></tr></thead><tbody><tr><td style="text-align:left">Rent</td><td style="text-align:right">1150</td><td style="text-align:right">1150</td><td style="text-align:right">0</td></tr><tr><td style="text-align:left">Food</td><td style="text-align:right">420</td><td class="n-bg-green" style="text-align:right">378</td><td style="text-align:right">42</td></tr><tr><td style="text-align:left">Live</td><td style="text-align:right">120</td><td class="n-bg-red" style="text-align:right">165</td><td style="text-align:right">-45</td></tr><tr><td style="text-align:left"><strong>Total</strong></td><td style="text-align:right">1690</td><td style="text-align:right">1693</td><td style="text-align:right">-3</td></tr></tbody></table></div>
 <p>Remaining: <strong>507 USD</strong></p></div></div></div></div>
-<h2 id="assisted-buttons-no-need-to-memorize-syntax">Assisted Buttons — No Need to Memorize Syntax<a class="guide-anchor" href="#assisted-buttons-no-need-to-memorize-syntax" aria-label="Link to Assisted Buttons — No Need to Memorize Syntax">#</a></h2>
-<p>You never have to remember special symbols to build a smart note:</p>
-<ul><li><strong>Insert from the toolbar</strong>: Click <strong>Field</strong>, <strong>Table</strong>, or <strong>Graph</strong> in the bottom formatting bar (or right-click anywhere in a note) to insert ready-made templates.</li><li><strong>Easy table editing</strong>: Hover over any table and click the quiet <strong>+</strong> buttons along the right or bottom edge to add columns and rows. Press <kbd>Tab</kbd> to move across cells, <kbd>Enter</kbd> to add a row underneath, or right-click a cell to shade it green, red, or blue.</li><li><strong>Visual chart customization</strong>: Click or hover any chart (<strong>Line</strong>, <strong>Bar</strong>, or <strong>Pie</strong>) to switch chart type, pick colors, or resize it visually without editing text.</li></ul>
-<p><em>(Ready to dive into all 13 built-in functions, dropdown fields, and cross-note totals? Check <a href="/guide/formulas-and-charts/">Formulas, Fields &amp; Live Charts</a> whenever you need it.)</em></p>
+<h2 id="build-tables-charts-with-the-toolbar">Build Tables &amp; Charts With the Toolbar<a class="guide-anchor" href="#build-tables-charts-with-the-toolbar" aria-label="Link to Build Tables &amp; Charts With the Toolbar">#</a></h2>
+<p>You do not need to memorize syntax to use live notes:</p>
+<ul><li><strong>Insert ready-made blocks</strong>: Click <strong>Field</strong>, <strong>Table</strong>, or <strong>Graph</strong> in the bottom toolbar (or right-click in a note) to insert a starting template.</li><li><strong>Fast table editing</strong>: Hover over a table and click the <strong>+</strong> buttons on its right or bottom edge to add columns and rows. Press <kbd>Tab</kbd> to move across cells, <kbd>Enter</kbd> to add a new row below, or right-click a cell to color it green, red, or blue.</li><li><strong>Visual chart controls</strong>: Click or hover over any chart (<strong>Line</strong>, <strong>Bar</strong>, or <strong>Pie</strong>) to change its type, colors, title, or height without editing text.</li></ul>
+<p><em>(For all 13 built-in functions, dropdown fields, and cross-note totals, see <a href="/guide/formulas-and-charts/">Formulas, Fields &amp; Live Charts</a>.)</em></p>
     <nav class="guide-pager" aria-label="Guide pages">
       <a class="pager-card" href="/guide/travel-journal/"><span class="pager-dir">← Previous</span><span class="pager-title">Plan &amp; Relive Trips</span></a>
       <a class="pager-card is-next" href="/guide/spaces-and-organization/"><span class="pager-dir">Next →</span><span class="pager-title">Spaces, Browsers &amp; Quick Search</span></a>
     </nav>
   </main>
 
-  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#cooking-scaling-recipes-automatically">Cooking &amp; Scaling Recipes Automatically</a></li><li><a class="guide-toc-link" href="#monthly-trip-budgets-that-add-up-for-you">Monthly &amp; Trip Budgets That Add Up for You</a></li><li><a class="guide-toc-link" href="#assisted-buttons-no-need-to-memorize-syntax">Assisted Buttons — No Need to Memorize Syntax</a></li></ul></aside>
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#scale-recipes-automatically">Scale Recipes Automatically</a></li><li><a class="guide-toc-link" href="#track-monthly-trip-budgets">Track Monthly &amp; Trip Budgets</a></li><li><a class="guide-toc-link" href="#build-tables-charts-with-the-toolbar">Build Tables &amp; Charts With the Toolbar</a></li></ul></aside>
 </div>
 
 <dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">

@@ -1,10 +1,10 @@
 # Formulas, Fields & Live Charts
 
-This page gathers the full syntax reference behind Noteelus's live budgets, scaling recipes, interactive charts, and travel maps.
+Full syntax reference for Noteelus interactive fields, calculations, tables, charts, and travel maps.
 
 ## Interactive Fields (`::var`)
 
-Every `::var` line becomes an editable control in the rendered page — changing it on the right updates the plain text on the left automatically.
+Every `::var` line becomes an editable field on the rendered page. Changing it on the right updates the plain text on the left automatically.
 
 ```markdown
 ::var[Host name]{host="Camille"}
@@ -18,15 +18,15 @@ Every `::var` line becomes an editable control in the rendered page — changing
 ```
 
 - `::var-edit-int` accepts whole numbers only.
-- `options=...` displays a quick dropdown picker.
+- `options=...` renders a dropdown choice picker.
 - `::var-ro` renders a read-only field.
-- `::var-hide` computes a value quietly without showing a field card, ready to display inline as `$remaining`.
+- `::var-hide` computes a value without showing a field card, so you can reference `$remaining` directly in text.
 
 ## Inline Math, Named Tables & Cross-Note Values
 
-- Display a value anywhere in text with `$name`, or run a calculation inside `${...}` (for example `${budget - sum(expenses.spent)}`).
-- Add `Table: Expenses` directly above a pipe table to name it, start cells with `=` for formulas (using other columns in the same row like `=plan - spent` or full columns like `=sum(expenses.spent)`), and add `{bg=green}`, `{bg=red}`, or `{bg=blue}` at the end of a cell to shade it.
-- Read values from a linked note (`::note[Budget]{budget=UUID}`) with `$budget.remaining`.
+- Display a variable inline with `$name`, or calculate an expression inside `${...}` (for example `${budget - sum(expenses.spent)}`).
+- Put `Table: Expenses` directly above a pipe table to name it. Start cells with `=` for formulas (referencing other columns in the same row like `=plan - spent` or full columns like `=sum(expenses.spent)`), and add `{bg=green}`, `{bg=red}`, or `{bg=blue}` at the end of a cell to shade it.
+- Read values from a linked note (`::note[Budget]{budget=UUID}`) using `$budget.remaining`.
 
 ## All 13 Built-in Functions
 
@@ -48,7 +48,7 @@ Every `::var` line becomes an editable control in the rendered page — changing
 
 ## Live Charts (`graph-line`, `graph-bar`, `graph-pie`)
 
-Feed charts from table columns or plain lists, and customize `{height=120..600 colors=...}` using `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal`, or `red` (or adjust everything visually by clicking the rendered chart):
+Feed charts from table columns or plain lists, and set `{height=120..600 colors=...}` using `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal`, or `red` (or change these visually by clicking the rendered chart):
 
 ````markdown
 ```graph-bar Planned vs Spent ($) {height=220 colors=blue,orange}
@@ -65,7 +65,7 @@ y: [1150, 378, 165]
 
 ## Map Settings Reference
 
-Customize any `map-3d` or `map-2d` block visually from its hover toolbar, or directly in text:
+Adjust any `map-3d` or `map-2d` block from its hover toolbar, or edit its text directly:
 
 ````markdown
 ```map-3d Asia Trip {height=380 style=dots color=orange unit=km}
@@ -82,5 +82,5 @@ Customize any `map-3d` or `map-2d` block visually from its hover toolbar, or dir
 ```
 ````
 
-- **Header options**: `height=280..680`, `style=dots|wireframe`, `color=orange|blue|gold|green|violet|pink|teal|red`, `unit=km|mi`, `timeline=full|minimal|off`, `route=on|off`, `visited=on|off`, `graticule=on|off`, `shadow=on|off`, and saved camera framing `view=lat,lon,zoom`.
+- **Header options**: `height=280..680`, `style=dots|wireframe`, `color=orange|blue|gold|green|violet|pink|teal|red`, `unit=km|mi`, `timeline=full|minimal|off`, `route=on|off`, `visited=on|off`, `graticule=on|off`, `shadow=on|off`, and saved camera view `view=lat,lon,zoom`.
 - **Step fields**: `date:` (`YYYY-MM-DD`), `mode:` (`auto`, `flight`, `land`, `boat`, `walk`), `coords:` (`lat, lon`), `pays:` / `country:` (2-letter code), plain-text notes, and `![Caption](photo.jpg)`.

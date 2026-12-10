@@ -15,7 +15,7 @@ OUT_DIR = SITE_DIR / "guide"
 SITEMAP_XML = SITE_DIR / "sitemap.xml"
 
 BASE_URL = "https://noteelus.github.io"
-ASSET_VERSION = "15"
+ASSET_VERSION = "16"
 
 CALLOUT_META = {
     "tip": (
@@ -701,6 +701,11 @@ def main() -> int:
         for entry in sec["pages"]:
             src_file = PAGES_DIR / entry["file"]
             raw_md = src_file.read_text(encoding="utf-8")
+            if "\u2014" in entry.get("title", "") or "\u2014" in entry.get("description", ""):
+                warnings.append(f"nav.json ({entry['file']}): em dash (—) is not allowed in guide titles or descriptions")
+            for lineno, raw_line in enumerate(raw_md.splitlines(), start=1):
+                if "\u2014" in raw_line:
+                    warnings.append(f"{entry['file']}:{lineno}: em dash (—) is not allowed in guide content")
             body_html, toc, h1, plain_text = render_blocks(
                 raw_md, source_name=entry["file"], warnings=warnings, preview_mode=False, extract_h1=True
             )

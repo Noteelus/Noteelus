@@ -14,6 +14,13 @@ The public User Guide at `/guide/` is compiled directly from plain Markdown file
    ```
    *(This also runs automatically when you run `./tools/site/sync_public_repo.sh` and inside the GitHub Pages workflow `.github/workflows/pages.yml`.)*
 
+## Writing & Description Rules
+
+- **Write for everyday users first**: Lead with real tasks and app buttons/menus. Keep raw Markdown or formula syntax in the *Power & Syntax Reference* section.
+- **Keep `nav.json` descriptions concrete and concise**: One plain sentence saying what the page covers and what the user can do with the feature.
+- **No em dashes (`—`)**: Use periods, commas, colons, or parentheses instead. `build_guide.py` checks `nav.json` and all pages and fails if any `—` appears.
+- **No AI clichés or filler**: Skip rhetorical patterns like *"it's not X, it's Y"*, *"not just X, but Y"*, *"no X, no Y, no Z"*, *"effortlessly"*, *"seamlessly"*, *"bring X to life"*, or *"peace of mind"*. Say directly what Noteelus does.
+
 ## Supported Markdown Extensions
 
 - **Standard Markdown**: `#`, `##`, `###`, bold, italic, strikethrough, links, inline code, pipe tables, checklists (`- [x]`), fenced code blocks (` ```lang `).

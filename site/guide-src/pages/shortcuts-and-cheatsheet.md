@@ -1,6 +1,6 @@
 # Shortcuts & Quick Reference
 
-A handy desktop shortcut reference and compact one-page cheat sheet for power users.
+Desktop keyboard shortcuts for macOS and Windows/Linux, followed by a compact syntax cheat sheet.
 
 ## Navigation & Spaces
 

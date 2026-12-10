@@ -1,6 +1,6 @@
 # Writing, Formatting & Note Links
 
-You can format any note using the bottom toolbar buttons — or type simple Markdown directly in Split View. Unlike strict Markdown, **a single line break shows up right where you press Enter**.
+Format notes using the bottom toolbar buttons, or type plain Markdown directly in Split View. Unlike strict Markdown, **a single line break appears right where you press Enter**.
 
 ## Text Styles, Colors & Highlights
 
@@ -18,12 +18,12 @@ Route: Paris -> Lisbon.
 Route: Paris -> Lisbon.
 :::
 
-> [!note] Showing symbols literally
-> Put a backslash `\` before a symbol if you want to keep it as plain text — for example `\$budget` or `\*not italic\*`.
+> [!note] Literal symbols
+> Put a backslash `\` before a symbol to keep it as plain text (for example `\$budget` or `\*not italic\*`).
 
 ## Headings, Lists & Interactive Checklists
 
-Start a line with `#` through `######` for headings, `-` for bullet lists, `1.` for numbered lists, and `- [ ]` / `- [x]` for interactive checkboxes you can tick directly on the rendered page.
+Start a line with `#` through `######` for headings, `-` for bullet lists, `1.` for numbered lists, and `- [ ]` or `- [x]` for interactive checkboxes you can tick directly on the rendered page.
 
 :::example[Interactive checklists]
 - [x] Book hotel in Alfama
@@ -37,17 +37,17 @@ Start a line with `#` through `######` for headings, `-` for bullet lists, `1.` 
 
 ## Callouts & Collapsible Sections
 
-Highlight important reminders with callouts (`tip`, `note`, `important`, or `warning`):
+Use callouts (`tip`, `note`, `important`, or `warning`) to draw attention to key points:
 
 ```markdown
 > [!tip] Optional title
-> Helpful reminder or secret trick.
+> Helpful reminder or tip.
 
 > [!warning]
 > Watch out before doing this.
 ```
 
-Tuck away long lists, reference notes, or extra details inside a collapsible `:::details` block (add `{open}` to start expanded):
+Hide long checklists or extra details inside a collapsible `:::details` block (add `{open}` to start expanded):
 
 ```markdown
 :::details[Click to expand packing list]
@@ -60,20 +60,20 @@ Starts expanded automatically.
 :::
 ```
 
-## Linking Web Pages & Other Notes
+## Web Links & Linked Notes
 
-- **Web links**: Paste any `https://...` address directly, or write `[Noteelus](https://noteelus.github.io/)`. *(Remember: you can pick which browser opens links per Space, Container, Folder, or Note — see [Spaces, Browsers & Quick Search](/guide/spaces-and-organization/#pick-which-web-browser-opens-your-links).)*
-- **Link another note**: Type `::note[` in the editor (or click **Link a note** in the toolbar) to choose any note in your workspace:
+- **Web links**: Paste any `https://...` address directly, or write `[Noteelus](https://noteelus.github.io/)`. You can pick which browser opens links per Space, Container, Folder, or Note (see [Spaces, Browsers & Quick Search](/guide/spaces-and-organization/#choose-which-web-browser-opens-your-links)).
+- **Link another note**: Type `::note[` in the editor (or click **Link a note** in the toolbar) to pick any note in your workspace:
 
 ```markdown
 ::note[Monthly Budget]{budget=c436986d-64b8-4c57-91d0-789b124f22ba}
 ```
 
-Clicking the card opens that note, and you can also read its variables (such as `$budget.remaining`) right inside the current note.
+Clicking the card opens that note, and you can also read its variables (such as `$budget.remaining`) inside the current note.
 
 ## Sizing & Arranging Images in Text
 
-Besides using the visual **Photo Editor**, you can also fine-tune how an embedded photo appears on the page with simple attributes:
+Besides using the visual **Photo Editor**, you can adjust how an embedded photo appears on the page with optional attributes:
 
 ```markdown
 ![Lisbon sunset](photo.png){w=60% align=center}

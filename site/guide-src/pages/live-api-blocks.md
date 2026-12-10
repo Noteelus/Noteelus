@@ -1,10 +1,10 @@
 # Live Web Data (API Blocks)
 
-Want to check the live weather at your travel destination right inside your trip note — or pull fresh public JSON data into a table or summary? An `api` block fetches an `https://` URL **only when you click refresh (↻)** and lets you display any field right in your text.
+An `api` block lets a note fetch live JSON data from an `https://` address **only when you click refresh (↻)**, such as checking current weather inside a trip note, and display any field in your text or tables.
 
 ## Example: Live Destination Weather
 
-Open-Meteo is free and requires no account or API key. Drop this block into a travel note:
+Open-Meteo is free and needs no API key. Add this block to a travel note:
 
 ````markdown
 ```api lisbon
@@ -14,12 +14,12 @@ GET https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14&curren
 Right now in Lisbon it is **$lisbon.current.temperature_2m °C** with wind at **$lisbon.current.wind_speed_10m km/h**.
 ````
 
-- **On demand & offline friendly**: Nothing runs behind your back. If you are offline on a plane, the box simply notes there is no network and the rest of your note works normally.
-- **HTTPS only**: Unencrypted `http://` addresses are refused for safety.
+- **On demand & offline safe**: Nothing runs in the background. When you are offline, the box reports no connection and the rest of your note works as usual.
+- **HTTPS only**: Plain `http://` addresses are refused.
 
-## Using Your Own Variables in the URL
+## Dynamic Parameters From Note Fields
 
-You can insert note variables inside the address with `${...}`:
+You can insert variables from the same note into the URL with `${...}`:
 
 ````markdown
 ::var[Latitude]{lat=35.68}
@@ -30,12 +30,12 @@ GET https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&curr
 ```
 ````
 
-## Keeping Private API Keys Off Your Notes (`{{key}}`)
+## Device-Local API Keys (`{{key}}`)
 
-If a web service requires a personal API key, **never paste the secret into a note**:
+Never paste a private API key directly into a Markdown note:
 
-1. Save the key once inside Noteelus's device-local key store, locked strictly to that one website (for example `api.example.com`).
-2. Reference it safely with `{{my_key}}` in your header or URL:
+1. Save the key once inside Noteelus's local key store on your device, bound strictly to one destination host (for example `api.example.com`).
+2. Reference it safely with `{{my_key}}` inside a header or URL:
 
 ````markdown
 ```api metrics
@@ -44,4 +44,4 @@ Authorization: Bearer {{my_key}}
 ```
 ````
 
-Noteelus verifies that the key is bound to `api.example.com` before sending and never saves the secret into your note file or sync history.
+Noteelus checks that the key is bound to `api.example.com` before sending and never stores the secret inside your note text or sync files.

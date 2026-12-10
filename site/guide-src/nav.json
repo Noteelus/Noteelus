@@ -6,13 +6,13 @@
         {
           "slug": "",
           "title": "Welcome to Noteelus",
-          "description": "One calm, private notebook for your trips, budgets, recipes, photos, and passwords — on your computer and phone, without creating an account.",
+          "description": "A local notebook for your trips, budgets, recipes, photos, and passwords on computer and phone.",
           "file": "welcome.md"
         },
         {
           "slug": "getting-started",
           "title": "Install & Everyday Comfort",
-          "description": "Download Noteelus on Mac, Windows, or Android, choose Clean Page or Split View, pick your theme and language, and pin notes on top.",
+          "description": "Install Noteelus on Mac, Windows, or Android, pick your view, theme, and language, and pin notes on top.",
           "file": "getting-started.md"
         }
       ]
@@ -23,37 +23,37 @@
         {
           "slug": "travel-journal",
           "title": "Plan & Relive Trips",
-          "description": "Keep your entire itinerary, packing list, hotel PDFs, photos, and offline 3D globe or 2D route map together in one trip notebook.",
+          "description": "Keep your itinerary, packing list, hotel PDFs, photos, and offline 3D or 2D route maps together in one trip note.",
           "file": "travel-journal.md"
         },
         {
           "slug": "everyday-calculators",
           "title": "Budgets, Recipes & Live Lists",
-          "description": "Scale recipes for any number of guests, track monthly or trip budgets with live totals and charts, and check off lists as you go.",
+          "description": "Scale recipe ingredients by servings, track monthly or trip budgets with live totals and charts, and tick off checklists.",
           "file": "everyday-calculators.md"
         },
         {
           "slug": "spaces-and-organization",
           "title": "Spaces, Browsers & Quick Search",
-          "description": "Separate Personal, Work, and Travel into color-coded Spaces, pick which web browser opens links in each Space, and find any note in two keystrokes.",
+          "description": "Separate Personal, Work, and Travel into Spaces, pick which web browser opens links in each Space, and find any note with ⌘P.",
           "file": "spaces-and-organization.md"
         },
         {
           "slug": "photos-and-video-editor",
           "title": "Photos, Videos & Assisted Editor",
-          "description": "Crop photos, trim and cut unwanted passages from videos with live preview, pick audio tracks and cover frames, and browse all files in one gallery.",
+          "description": "Crop photos, trim or cut passages from videos with live preview, pick audio tracks and thumbnails, and browse all files in one gallery.",
           "file": "photos-and-video-editor.md"
         },
         {
           "slug": "phone-and-sync",
           "title": "Computer & Phone Sync",
-          "description": "Send the Android app to your phone with a QR code, sync effortlessly across devices with your own Google Drive, and export clean PDFs or backups.",
+          "description": "Send the Android app to your phone with a QR code, sync via your own Google Drive, and export PDFs, PNGs, or ZIP backups.",
           "file": "phone-and-sync.md"
         },
         {
           "slug": "teamwork-and-sharing",
           "title": "Teamwork, Sharing & Local Wi-Fi",
-          "description": "Share a live note or folder via Google Drive, or co-edit together in real time over the same Wi-Fi with LAN Spaces — no cloud needed.",
+          "description": "Share a live note or folder via Google Drive, or edit together in real time on the same Wi-Fi with LAN Spaces.",
           "file": "teamwork-and-sharing.md"
         }
       ]
@@ -64,13 +64,13 @@
         {
           "slug": "privacy-and-vaults",
           "title": "Private Locked Folders",
-          "description": "Lock passports, personal journals, or financial notes behind your own password, biometrics, and a one-time recovery key.",
+          "description": "Lock passports, personal journals, or financial folders behind your own password, biometrics, and a one-time recovery key.",
           "file": "privacy-and-vaults.md"
         },
         {
           "slug": "keychain",
           "title": "Passwords, 2FA Codes & Cards",
-          "description": "Keep website logins, 6-digit 2FA sign-in codes, bank cards, and Wi-Fi passwords safely encrypted inside Noteelus's built-in Keychain.",
+          "description": "Store website logins, 6-digit 2FA sign-in codes, payment cards, and Wi-Fi passwords in an encrypted Keychain.",
           "file": "keychain.md"
         }
       ]
@@ -81,25 +81,25 @@
         {
           "slug": "writing-and-formatting",
           "title": "Writing, Formatting & Note Links",
-          "description": "Clean visual guide to text formatting, highlights, colors, checklists, callouts, collapsible sections, and linking notes together.",
+          "description": "Reference for text formatting, inline colors, highlights, checklists, callouts, collapsible sections, and linked notes.",
           "file": "writing-and-formatting.md"
         },
         {
           "slug": "formulas-and-charts",
           "title": "Formulas, Fields & Live Charts",
-          "description": "Full reference for interactive fields, inline calculations, table formulas, all 13 built-in functions, charts, and map options.",
+          "description": "Reference for interactive fields, inline math, table formulas, all 13 built-in functions, charts, and map options.",
           "file": "formulas-and-charts.md"
         },
         {
           "slug": "live-api-blocks",
           "title": "Live Web Data (API Blocks)",
-          "description": "Pull live weather or public web data into a note on demand and store private API keys safely on your device.",
+          "description": "Fetch live weather or public HTTPS JSON data on demand and store private API keys locally on your device.",
           "file": "live-api-blocks.md"
         },
         {
           "slug": "shortcuts-and-cheatsheet",
           "title": "Shortcuts & Quick Reference",
-          "description": "Every desktop keyboard shortcut for macOS and Windows/Linux, plus a one-page syntax cheat sheet.",
+          "description": "Desktop keyboard shortcuts for macOS and Windows/Linux, plus a one-page syntax cheat sheet.",
           "file": "shortcuts-and-cheatsheet.md"
         }
       ]

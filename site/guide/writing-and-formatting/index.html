@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Writing, Formatting &amp; Note Links · Noteelus Guide</title>
-<meta name="description" content="Clean visual guide to text formatting, highlights, colors, checklists, callouts, collapsible sections, and linking notes together.">
+<meta name="description" content="Reference for text formatting, inline colors, highlights, checklists, callouts, collapsible sections, and linked notes.">
 <link rel="canonical" href="https://noteelus.github.io/guide/writing-and-formatting/">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
@@ -12,13 +12,13 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Noteelus">
 <meta property="og:title" content="Writing, Formatting &amp; Note Links · Noteelus Guide">
-<meta property="og:description" content="Clean visual guide to text formatting, highlights, colors, checklists, callouts, collapsible sections, and linking notes together.">
+<meta property="og:description" content="Reference for text formatting, inline colors, highlights, checklists, callouts, collapsible sections, and linked notes.">
 <meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=6">
 <meta property="og:url" content="https://noteelus.github.io/guide/writing-and-formatting/">
 <script>
 (function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
 </script>
-<link rel="stylesheet" href="/assets/site.css?v=15">
+<link rel="stylesheet" href="/assets/site.css?v=16">
 <link rel="stylesheet" href="/assets/guide.css?v=1">
 </head>
 <body>
@@ -68,8 +68,8 @@
   <main class="guide-article">
     <div class="guide-breadcrumb">Power &amp; Syntax Reference</div>
     <h1>Writing, Formatting &amp; Note Links</h1>
-    <p class="guide-lead">Clean visual guide to text formatting, highlights, colors, checklists, callouts, collapsible sections, and linking notes together.</p>
-    <p>You can format any note using the bottom toolbar buttons — or type simple Markdown directly in Split View. Unlike strict Markdown, <strong>a single line break shows up right where you press Enter</strong>.</p>
+    <p class="guide-lead">Reference for text formatting, inline colors, highlights, checklists, callouts, collapsible sections, and linked notes.</p>
+    <p>Format notes using the bottom toolbar buttons, or type plain Markdown directly in Split View. Unlike strict Markdown, <strong>a single line break appears right where you press Enter</strong>.</p>
 <h2 id="text-styles-colors-highlights">Text Styles, Colors &amp; Highlights<a class="guide-anchor" href="#text-styles-colors-highlights" aria-label="Link to Text Styles, Colors &amp; Highlights">#</a></h2>
 <div class="example-split"><div class="example-split-head"><span>Text styles and inline colors</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>What you type</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>**Bold**, *italic*, ***both***, ~~strikethrough~~, and `inline code`.
 
@@ -78,20 +78,20 @@
 Route: Paris -&gt; Lisbon.</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>What you see</span></div><div class="example-result-body"><p><strong>Bold</strong>, <em>italic</em>, <em><strong>both</strong></em>, <del>strikethrough</del>, and <code>inline code</code>.</p>
 <p><span class="n-red">Urgent</span>, <span class="n-green">confirmed</span>, <span class="n-blue">reference</span>, <span class="n-hl">highlighted</span>, and <span class="n-u">underlined</span>.</p>
 <p>Route: Paris → Lisbon.</p></div></div></div></div>
-<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Showing symbols literally</span></div><p>Put a backslash <code>\</code> before a symbol if you want to keep it as plain text — for example <code>\$budget</code> or <code>\*not italic\*</code>.</p></aside>
+<aside class="callout is-note"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v3.6M8 4.9h.01"/></svg><span>Literal symbols</span></div><p>Put a backslash <code>\</code> before a symbol to keep it as plain text (for example <code>\$budget</code> or <code>\*not italic\*</code>).</p></aside>
 <h2 id="headings-lists-interactive-checklists">Headings, Lists &amp; Interactive Checklists<a class="guide-anchor" href="#headings-lists-interactive-checklists" aria-label="Link to Headings, Lists &amp; Interactive Checklists">#</a></h2>
-<p>Start a line with <code>#</code> through <code>######</code> for headings, <code>-</code> for bullet lists, <code>1.</code> for numbered lists, and <code>- [ ]</code> / <code>- [x]</code> for interactive checkboxes you can tick directly on the rendered page.</p>
+<p>Start a line with <code>#</code> through <code>######</code> for headings, <code>-</code> for bullet lists, <code>1.</code> for numbered lists, and <code>- [ ]</code> or <code>- [x]</code> for interactive checkboxes you can tick directly on the rendered page.</p>
 <div class="example-split"><div class="example-split-head"><span>Interactive checklists</span></div><div class="example-split-grid"><div class="example-pane-source"><div class="example-pane-label"><span>What you type</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>- [x] Book hotel in Alfama
 - [ ] Download offline map
 - [ ] Pack universal adapter</code></pre></div><div class="example-pane-result"><div class="example-pane-label"><span>What you see</span></div><div class="example-result-body"><ul class="guide-checklist"><li><span class="guide-check-box is-checked" aria-hidden="true">✓</span><span>Book hotel in Alfama</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>Download offline map</span></li><li><span class="guide-check-box" aria-hidden="true"></span><span>Pack universal adapter</span></li></ul></div></div></div></div>
 <h2 id="callouts-collapsible-sections">Callouts &amp; Collapsible Sections<a class="guide-anchor" href="#callouts-collapsible-sections" aria-label="Link to Callouts &amp; Collapsible Sections">#</a></h2>
-<p>Highlight important reminders with callouts (<code>tip</code>, <code>note</code>, <code>important</code>, or <code>warning</code>):</p>
+<p>Use callouts (<code>tip</code>, <code>note</code>, <code>important</code>, or <code>warning</code>) to draw attention to key points:</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>&gt; [!tip] Optional title
-&gt; Helpful reminder or secret trick.
+&gt; Helpful reminder or tip.
 
 &gt; [!warning]
 &gt; Watch out before doing this.</code></pre></div>
-<p>Tuck away long lists, reference notes, or extra details inside a collapsible <code>:::details</code> block (add <code>{open}</code> to start expanded):</p>
+<p>Hide long checklists or extra details inside a collapsible <code>:::details</code> block (add <code>{open}</code> to start expanded):</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>:::details[Click to expand packing list]
 - Rain jacket
 - Travel charger
@@ -100,12 +100,12 @@ Route: Paris -&gt; Lisbon.</code></pre></div><div class="example-pane-result"><d
 :::details[Open by default]{open}
 Starts expanded automatically.
 :::</code></pre></div>
-<h2 id="linking-web-pages-other-notes">Linking Web Pages &amp; Other Notes<a class="guide-anchor" href="#linking-web-pages-other-notes" aria-label="Link to Linking Web Pages &amp; Other Notes">#</a></h2>
-<ul><li><strong>Web links</strong>: Paste any <code>https://...</code> address directly, or write <code>[Noteelus](https://noteelus.github.io/)</code>. <em>(Remember: you can pick which browser opens links per Space, Container, Folder, or Note — see <a href="/guide/spaces-and-organization/#pick-which-web-browser-opens-your-links">Spaces, Browsers &amp; Quick Search</a>.)</em></li><li><strong>Link another note</strong>: Type <code>::note[</code> in the editor (or click <strong>Link a note</strong> in the toolbar) to choose any note in your workspace:</li></ul>
+<h2 id="web-links-linked-notes">Web Links &amp; Linked Notes<a class="guide-anchor" href="#web-links-linked-notes" aria-label="Link to Web Links &amp; Linked Notes">#</a></h2>
+<ul><li><strong>Web links</strong>: Paste any <code>https://...</code> address directly, or write <code>[Noteelus](https://noteelus.github.io/)</code>. You can pick which browser opens links per Space, Container, Folder, or Note (see <a href="/guide/spaces-and-organization/#choose-which-web-browser-opens-your-links">Spaces, Browsers &amp; Quick Search</a>).</li><li><strong>Link another note</strong>: Type <code>::note[</code> in the editor (or click <strong>Link a note</strong> in the toolbar) to pick any note in your workspace:</li></ul>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>::note[Monthly Budget]{budget=c436986d-64b8-4c57-91d0-789b124f22ba}</code></pre></div>
-<p>Clicking the card opens that note, and you can also read its variables (such as <code>$budget.remaining</code>) right inside the current note.</p>
+<p>Clicking the card opens that note, and you can also read its variables (such as <code>$budget.remaining</code>) inside the current note.</p>
 <h2 id="sizing-arranging-images-in-text">Sizing &amp; Arranging Images in Text<a class="guide-anchor" href="#sizing-arranging-images-in-text" aria-label="Link to Sizing &amp; Arranging Images in Text">#</a></h2>
-<p>Besides using the visual <strong>Photo Editor</strong>, you can also fine-tune how an embedded photo appears on the page with simple attributes:</p>
+<p>Besides using the visual <strong>Photo Editor</strong>, you can adjust how an embedded photo appears on the page with optional attributes:</p>
 <div class="code-wrap"><div class="code-head"><span class="code-lang">markdown</span><button type="button" class="code-copy" data-copy-btn>Copy</button></div><pre><code>![Lisbon sunset](photo.png){w=60% align=center}
 ![Zoomed detail](photo.png){w=40% crop=50,10,45,60}
 ![Rotated](photo.png){w=30% rot=90}</code></pre></div>
@@ -115,7 +115,7 @@ Starts expanded automatically.
     </nav>
   </main>
 
-  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#text-styles-colors-highlights">Text Styles, Colors &amp; Highlights</a></li><li><a class="guide-toc-link" href="#headings-lists-interactive-checklists">Headings, Lists &amp; Interactive Checklists</a></li><li><a class="guide-toc-link" href="#callouts-collapsible-sections">Callouts &amp; Collapsible Sections</a></li><li><a class="guide-toc-link" href="#linking-web-pages-other-notes">Linking Web Pages &amp; Other Notes</a></li><li><a class="guide-toc-link" href="#sizing-arranging-images-in-text">Sizing &amp; Arranging Images in Text</a></li></ul></aside>
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#text-styles-colors-highlights">Text Styles, Colors &amp; Highlights</a></li><li><a class="guide-toc-link" href="#headings-lists-interactive-checklists">Headings, Lists &amp; Interactive Checklists</a></li><li><a class="guide-toc-link" href="#callouts-collapsible-sections">Callouts &amp; Collapsible Sections</a></li><li><a class="guide-toc-link" href="#web-links-linked-notes">Web Links &amp; Linked Notes</a></li><li><a class="guide-toc-link" href="#sizing-arranging-images-in-text">Sizing &amp; Arranging Images in Text</a></li></ul></aside>
 </div>
 
 <dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">
