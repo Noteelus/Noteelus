@@ -372,14 +372,40 @@ class DesktopCaptureCoordinator(
                 val cur = _uiState.value
                 val url = cur.pendingEaselUrl
                 val title = cur.pendingEaselTitle
-                val dest = destinationForKind(cur.pendingEaselDestKind)
+                val destKind = cur.pendingEaselDestKind
                 scope.launch(Dispatchers.IO) {
                     delay(120L)
-                    val res = webClipService.clipEaselRegion(url, title, sel, dest)
-                    if (res is CaptureWriteResult.Saved) {
-                        showToast(res.noteId, res.noteTitle, "Carte Webclip enregistrée")
-                    } else if (res is CaptureWriteResult.Error) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(res.message))
+                    if (destKind == CaptureDestinationKind.CLIPBOARD) {
+                        val tmp = File.createTempFile("noteelus-easel-clip-", ".png")
+                        try {
+                            val cap = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
+                            if (cap.isSuccess && tmp.isFile && tmp.length() > 0L) {
+                                val pngBytes = tmp.readBytes()
+                                val img = SkiaImage.makeFromEncoded(pngBytes)
+                                copyArtifactToClipboard(
+                                    CapturedArtifact.Image(
+                                        pngBytes = pngBytes,
+                                        width = img.width,
+                                        height = img.height,
+                                        fileName = "webclip-${System.currentTimeMillis()}.png",
+                                    )
+                                )
+                                showToast(-1L, "", "Copié dans le presse-papiers")
+                            } else {
+                                noteeManager.triggerNoteeSnackBar(
+                                    NativeText.StringText(cap.exceptionOrNull()?.message ?: "Capture webclip impossible")
+                                )
+                            }
+                        } finally {
+                            runCatching { tmp.delete() }
+                        }
+                    } else {
+                        val res = webClipService.clipEaselRegion(url, title, sel, destinationForKind(destKind))
+                        if (res is CaptureWriteResult.Saved) {
+                            showToast(res.noteId, res.noteTitle, "Carte Webclip enregistrée")
+                        } else if (res is CaptureWriteResult.Error) {
+                            noteeManager.triggerNoteeSnackBar(NativeText.StringText(res.message))
+                        }
                     }
                 }
             }
@@ -390,7 +416,8 @@ class DesktopCaptureCoordinator(
         if (settings.directSilentSave) {
             val res = saveCapturedArtifact(artifact, settings.defaultDestinationKind, "")
             if (res is CaptureWriteResult.Saved) {
-                showToast(res.noteId, res.noteTitle, "Enregistré dans ${res.noteTitle}")
+                val msg = if (res.noteId > 0L) "Enregistré dans ${res.noteTitle}" else "Copié dans le presse-papiers"
+                showToast(res.noteId, res.noteTitle, msg)
                 return
             }
         }
@@ -422,6 +449,10 @@ class DesktopCaptureCoordinator(
         destKind: CaptureDestinationKind,
         caption: String,
     ): CaptureWriteResult {
+        if (destKind == CaptureDestinationKind.CLIPBOARD) {
+            copyArtifactToClipboard(artifact)
+            return CaptureWriteResult.Saved(noteId = -1L, noteTitle = "Presse-papiers")
+        }
         val dest = destinationForKind(destKind)
         val input = when (artifact) {
             is CapturedArtifact.Image -> CaptureAttachmentInput(
@@ -470,6 +501,14 @@ class DesktopCaptureCoordinator(
                         if (flavor == DataFlavor.javaFileListFlavor) listOf(file) else throw UnsupportedFlavorException(flavor)
                 }, null)
             }
+        }
+        noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
+    }
+
+    private fun copyTextToClipboard(text: String) {
+        clipboardMonitor.ignoreNextChange()
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
         }
         noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText("Copié dans le presse-papiers"))
     }
@@ -526,6 +565,7 @@ class DesktopCaptureCoordinator(
         CaptureDestinationKind.ACTIVE_NOTE -> CaptureDestination.ActiveNote
         CaptureDestinationKind.SPECIFIC_NOTE -> settings.defaultDestinationNoteId?.let { CaptureDestination.SpecificNote(it) } ?: CaptureDestination.Inbox
         CaptureDestinationKind.NEW_NOTE -> CaptureDestination.NewNote()
+        CaptureDestinationKind.CLIPBOARD -> CaptureDestination.Inbox
     }
 
     // ---- DesktopCaptureController implementation ----
@@ -699,12 +739,19 @@ class DesktopCaptureCoordinator(
             },
             onPickOcrRegion = ::triggerOcrCapture,
             onSave = { title, body, destKind ->
-                val res = noteWriter.writeTextCapture(destinationForKind(destKind), body, title = title)
-                if (res is CaptureWriteResult.Saved) {
-                    driveSync?.flush()
-                    showToast(res.noteId, res.noteTitle, "Note rapide enregistrée")
+                if (destKind == CaptureDestinationKind.CLIPBOARD) {
+                    val content = if (title.isNotBlank()) "$title\n$body" else body
+                    copyTextToClipboard(content)
+                    showToast(-1L, "", "Copié dans le presse-papiers")
+                    CaptureWriteResult.Saved(-1L, "Presse-papiers")
+                } else {
+                    val res = noteWriter.writeTextCapture(destinationForKind(destKind), body, title = title)
+                    if (res is CaptureWriteResult.Saved) {
+                        driveSync?.flush()
+                        showToast(res.noteId, res.noteTitle, "Note rapide enregistrée")
+                    }
+                    res
                 }
-                res
             },
             onDismiss = { _uiState.update { it.copy(quickTextVisible = false) } },
         )
@@ -807,12 +854,19 @@ class DesktopCaptureCoordinator(
             appLock = appLock,
             vault = vault,
             onClipArticleOrBookmark = { url, title, mode, destKind ->
-                val res = webClipService.clipArticleOrBookmark(url, title, mode, destinationForKind(destKind))
-                if (res is CaptureWriteResult.Saved) {
-                    driveSync?.flush()
-                    showToast(res.noteId, res.noteTitle, "Webclip enregistré")
+                if (destKind == CaptureDestinationKind.CLIPBOARD) {
+                    val clipText = if (title.isNotBlank()) "[$title]($url)" else url
+                    copyTextToClipboard(clipText)
+                    showToast(-1L, "", "Copié dans le presse-papiers")
+                    CaptureWriteResult.Saved(-1L, "Presse-papiers")
+                } else {
+                    val res = webClipService.clipArticleOrBookmark(url, title, mode, destinationForKind(destKind))
+                    if (res is CaptureWriteResult.Saved) {
+                        driveSync?.flush()
+                        showToast(res.noteId, res.noteTitle, "Webclip enregistré")
+                    }
+                    res
                 }
-                res
             },
             onSelectEaselRegion = { url, title, destKind ->
                 _uiState.update {

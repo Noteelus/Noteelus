@@ -2,9 +2,18 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.153] - 2026-12-11
+- Replaced the tray popover destination toggle with a proper dropdown menu in **Save to** (**Captures (Inbox)**, **Active note**, **New note**, **Clipboard**, or a chosen note) without closing the menu bar popover, and added **Clipboard** as a first-class capture destination across Settings and capture dialogs.
+- Polished the macOS `#` menu bar icon spacing with variable width (`NSVariableStatusItemLength`) and tighter margins, and refreshed the website & User Guide with clean sans-serif typography and a dedicated **Menu Bar Capture & Clipboard** guide page.
+
 ## [1.0.152] - 2026-12-11
 - Refined the audio player playhead with a smooth-gliding Voice Memos style handle bounded above the time markers, showing the cursor timestamp tooltip only while scrubbing.
 - Unified online-only (`Drive`) idle audio cards with the local player appearance and added lazy one-time waveform extraction and local caching before and after eviction so cloud audio shows its real waveform.
+
+## [1.0.151] - 2026-12-11
+- Added a desktop menu bar / system tray icon (`#`) with a native vertical menu (**Captures** / **Presse-papiers** tabs), close-to-tray lifecycle, global shortcuts, configurable **Save to** destination, floating post-capture preview card with quick annotations (arrows, rectangles, highlights, blur, text) and optional direct silent save.
+- Added full desktop capture tools: area/window/fullscreen screenshots, strictly manual scrolling capture with a **Stop** button, screen video & GIF recording with **Microphone** / **System audio** / **Both**, floating **Quick Note** (`⌘⇧N`), local **OCR** text extraction, and extension-free **Webclip** (`:::webclip` visual cards with one-click **Refresh**, offline articles, and bookmarks).
+- Added a local Maccy-style **Clipboard History** palette (`⌘⇧V` / `Ctrl+Shift+V`) with instant search, pinning, excluded password apps, privacy protections (never synced to Google Drive), direct auto-paste (`Enter` / `Shift+Enter`), send to Noteelus (`⌘Enter`), and an optional chronological **Linked Note** journal.
 
 ## [1.0.150] - 2026-12-11
 - Added native desktop audio playback and Google Drive streaming for MP3, M4A, AAC, WAV, AIFF, and FLAC attachments (using AVFoundation on macOS and JavaFX Media on Windows/Linux).

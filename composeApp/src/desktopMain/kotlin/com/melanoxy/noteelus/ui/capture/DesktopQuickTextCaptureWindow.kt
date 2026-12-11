@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +60,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DesktopQuickTextCaptureWindow(
     visible: Boolean,
@@ -172,12 +175,16 @@ internal fun DesktopQuickTextCaptureWindow(
                 }
 
                 // Destination selector
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Vers :", style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded))
+                    Text(
+                        "Vers :",
+                        style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
                     SmallActionChip("Inbox", destKind == CaptureDestinationKind.INBOX) {
                         destKind = CaptureDestinationKind.INBOX
                         blockedLock = null
@@ -188,6 +195,10 @@ internal fun DesktopQuickTextCaptureWindow(
                     }
                     SmallActionChip("Nouvelle note", destKind == CaptureDestinationKind.NEW_NOTE) {
                         destKind = CaptureDestinationKind.NEW_NOTE
+                        blockedLock = null
+                    }
+                    SmallActionChip("Presse-papiers", destKind == CaptureDestinationKind.CLIPBOARD) {
+                        destKind = CaptureDestinationKind.CLIPBOARD
                         blockedLock = null
                     }
                 }

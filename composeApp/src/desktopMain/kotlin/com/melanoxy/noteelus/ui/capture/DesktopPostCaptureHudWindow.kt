@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +83,7 @@ data class SilentCaptureToast(
     val summary: String,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DesktopPostCaptureHudWindow(
     artifact: CapturedArtifact?,
@@ -219,10 +222,10 @@ internal fun DesktopPostCaptureHudWindow(
                 }
 
                 // Destination selector
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     SmallActionChip("Inbox", destKind == CaptureDestinationKind.INBOX) {
                         destKind = CaptureDestinationKind.INBOX; blockedLock = null
@@ -232,6 +235,9 @@ internal fun DesktopPostCaptureHudWindow(
                     }
                     SmallActionChip("Nouvelle", destKind == CaptureDestinationKind.NEW_NOTE) {
                         destKind = CaptureDestinationKind.NEW_NOTE; blockedLock = null
+                    }
+                    SmallActionChip("Presse-papiers", destKind == CaptureDestinationKind.CLIPBOARD) {
+                        destKind = CaptureDestinationKind.CLIPBOARD; blockedLock = null
                     }
                 }
 
@@ -293,7 +299,14 @@ internal fun DesktopPostCaptureHudWindow(
                         SmallActionChip(label = "Copier", isActive = false) { onCopy(artifact) }
                         SmallActionChip(label = "Éditer", isActive = false) { onEdit(artifact) }
                     }
-                    SmallActionChip(label = if (isSaving) "Envoi…" else "Enregistrer", isActive = true) {
+                    SmallActionChip(
+                        label = when {
+                            isSaving -> "Envoi…"
+                            destKind == CaptureDestinationKind.CLIPBOARD -> "Copier"
+                            else -> "Enregistrer"
+                        },
+                        isActive = true,
+                    ) {
                         doSave()
                     }
                 }
@@ -354,7 +367,9 @@ internal fun DesktopSilentToastWindow(
                     modifier = Modifier.weight(1f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallActionChip(label = "Ouvrir", isActive = true) { onOpenNote(toast.noteId) }
+                    if (toast.noteId > 0L) {
+                        SmallActionChip(label = "Ouvrir", isActive = true) { onOpenNote(toast.noteId) }
+                    }
                     SmallActionChip(label = "✕", isActive = false, onClick = onDismiss)
                 }
             }

@@ -67,6 +67,7 @@ import noteelus.composeapp.generated.resources.capture_settings_clipboard_open
 import noteelus.composeapp.generated.resources.capture_settings_close_to_tray
 import noteelus.composeapp.generated.resources.capture_settings_close_to_tray_desc
 import noteelus.composeapp.generated.resources.capture_settings_dest_active
+import noteelus.composeapp.generated.resources.capture_settings_dest_clipboard
 import noteelus.composeapp.generated.resources.capture_settings_dest_inbox
 import noteelus.composeapp.generated.resources.capture_settings_dest_new
 import noteelus.composeapp.generated.resources.capture_settings_dest_specific
@@ -120,6 +121,7 @@ internal fun CaptureSettingsSection() {
         stringResource(Res.string.capture_settings_dest_active),
         stringResource(Res.string.capture_settings_dest_specific),
         stringResource(Res.string.capture_settings_dest_new),
+        stringResource(Res.string.capture_settings_dest_clipboard),
     )
 
     val audioSources = CaptureAudioSource.entries
@@ -150,41 +152,42 @@ internal fun CaptureSettingsSection() {
             }
         } else null,
         {
-            SettingsRow(
+            SettingsDropdownRow(
                 label = stringResource(Res.string.capture_settings_destination),
-                below = {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SettingsSegmented(
-                            options = destLabels,
-                            selectedIndex = destKinds.indexOf(state.defaultDestinationKind).coerceAtLeast(0),
-                            onSelect = { idx ->
-                                val kind = destKinds[idx]
-                                val noteId = state.defaultDestinationNoteId ?: state.availableNotes.firstOrNull()?.noteId
-                                controller.setDefaultDestination(kind, noteId)
-                            },
-                        )
-                        if (state.defaultDestinationKind == CaptureDestinationKind.SPECIFIC_NOTE) {
-                            val selectedTitle = state.availableNotes.firstOrNull { it.noteId == state.defaultDestinationNoteId }?.title
-                                ?: stringResource(Res.string.capture_settings_linked_note_none)
-                            Box {
-                                SettingsAction(text = selectedTitle) { showDestNoteMenu = true }
-                                DropdownMenu(expanded = showDestNoteMenu, onDismissRequest = { showDestNoteMenu = false }) {
-                                    state.availableNotes.take(40).forEach { note ->
-                                        DropdownMenuItem(
-                                            text = { Text(note.title) },
-                                            onClick = {
-                                                controller.setDefaultDestination(CaptureDestinationKind.SPECIFIC_NOTE, note.noteId)
-                                                showDestNoteMenu = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                options = destLabels,
+                selectedIndex = destKinds.indexOf(state.defaultDestinationKind).coerceAtLeast(0),
+                onSelect = { idx ->
+                    val kind = destKinds[idx]
+                    val noteId = state.defaultDestinationNoteId ?: state.availableNotes.firstOrNull()?.noteId
+                    controller.setDefaultDestination(kind, noteId)
                 },
             )
         },
+        if (state.defaultDestinationKind == CaptureDestinationKind.SPECIFIC_NOTE) {
+            {
+                val selectedTitle = state.availableNotes.firstOrNull { it.noteId == state.defaultDestinationNoteId }?.title
+                    ?: stringResource(Res.string.capture_settings_linked_note_none)
+                SettingsRow(
+                    label = stringResource(Res.string.capture_settings_dest_specific),
+                    trailing = {
+                        Box {
+                            SettingsAction(text = selectedTitle) { showDestNoteMenu = true }
+                            DropdownMenu(expanded = showDestNoteMenu, onDismissRequest = { showDestNoteMenu = false }) {
+                                state.availableNotes.take(40).forEach { note ->
+                                    DropdownMenuItem(
+                                        text = { Text(note.title) },
+                                        onClick = {
+                                            controller.setDefaultDestination(CaptureDestinationKind.SPECIFIC_NOTE, note.noteId)
+                                            showDestNoteMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        } else null,
         {
             SettingsSwitchRow(
                 label = stringResource(Res.string.capture_settings_silent_save),
