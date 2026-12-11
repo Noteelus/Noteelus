@@ -282,6 +282,7 @@ int32_t ncap_frontmost_app_info(char *outName, int32_t nameLen, char *outBundleI
 
 static NSMutableArray<NSWindow *> *gHiddenMainWindows = nil;
 static pid_t gPrevFrontAppPid = 0;
+static uint64_t gBgSessionGen = 0;
 
 static BOOL ncap_is_capture_window_title(NSString *title) {
     if (title.length == 0) return NO;
@@ -323,6 +324,7 @@ void ncap_remember_prev_front_app(void) {
 
 void ncap_begin_background_capture(void) {
     ncap_run_on_main_sync(^{
+        gBgSessionGen++;
         if (!gHiddenMainWindows) {
             gHiddenMainWindows = [NSMutableArray array];
         }
@@ -336,6 +338,11 @@ void ncap_begin_background_capture(void) {
             }
             [win orderOut:nil];
         }
+    });
+}
+
+void ncap_reactivate_prev_front_app(void) {
+    ncap_run_on_main_sync(^{
         if (gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
             NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
             if (curFront && curFront.processIdentifier == getpid()) {
@@ -346,16 +353,33 @@ void ncap_begin_background_capture(void) {
     });
 }
 
-void ncap_end_background_capture(void) {
+void ncap_end_background_capture(int32_t restorePrevApp) {
     ncap_run_on_main_sync(^{
-        if (!gHiddenMainWindows) return;
-        NSArray<NSWindow *> *toRestore = [gHiddenMainWindows copy];
-        [gHiddenMainWindows removeAllObjects];
-        for (NSWindow *win in toRestore) {
-            if (!win.isVisible && !win.isMiniaturized) {
-                [win orderBack:nil];
+        uint64_t gen = ++gBgSessionGen;
+        void (^restoreNow)(void) = ^{
+            if (!gHiddenMainWindows) return;
+            NSArray<NSWindow *> *toRestore = [gHiddenMainWindows copy];
+            [gHiddenMainWindows removeAllObjects];
+            for (NSWindow *win in toRestore) {
+                if (!win.isVisible && !win.isMiniaturized) {
+                    [win orderBack:nil];
+                }
+            }
+        };
+        if (restorePrevApp != 0 && gPrevFrontAppPid > 0 && gPrevFrontAppPid != getpid()) {
+            NSRunningApplication *curFront = [NSWorkspace sharedWorkspace].frontmostApplication;
+            if (curFront && curFront.processIdentifier == getpid()) {
+                NSRunningApplication *prevApp = [NSRunningApplication runningApplicationWithProcessIdentifier:gPrevFrontAppPid];
+                [prevApp activateWithOptions:0];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(80 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+                    if (gBgSessionGen == gen) {
+                        restoreNow();
+                    }
+                });
+                return;
             }
         }
+        restoreNow();
     });
 }
 

@@ -174,7 +174,6 @@ internal fun DesktopQuickTextCaptureWindow(
                             }
                         }
                         SmallActionChip(label = "OCR écran", isActive = false) {
-                            onDismiss()
                             onPickOcrRegion()
                         }
                     }

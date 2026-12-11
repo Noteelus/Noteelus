@@ -72,7 +72,8 @@ interface DesktopCapturePlatform {
     fun isAppFrontmost(): Boolean = true
     fun rememberPreviousFrontApp() {}
     fun beginBackgroundCapture() {}
-    fun endBackgroundCapture() {}
+    fun reactivatePreviousFrontApp() {}
+    fun endBackgroundCapture(restorePreviousApp: Boolean = true) {}
     fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {}
     fun configureScreenOverlayWindow(windowTitle: String, x: Double, y: Double, width: Double, height: Double) {
         configureOverlayWindow(windowTitle, isScreenOverlay = true)

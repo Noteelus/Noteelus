@@ -332,7 +332,6 @@ internal fun TrayPopoverCardContent(
                     hoverTextColor = Color(0xFFEB3B34),
                     fontWeight = FontWeight.SemiBold,
                     onClick = {
-                        onDismiss()
                         onStopRecording()
                     },
                 )
@@ -347,7 +346,6 @@ internal fun TrayPopoverCardContent(
                 shortcut = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.displayLabel,
                 icon = CapturePopoverIcons.ScreenshotArea,
             ) {
-                onDismiss()
                 onTriggerAction(CaptureShortcutAction.SCREENSHOT_AREA)
             }
             TrayMenuRow(
@@ -355,7 +353,6 @@ internal fun TrayPopoverCardContent(
                 shortcut = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.displayLabel,
                 icon = CapturePopoverIcons.ScrollCapture,
             ) {
-                onDismiss()
                 onTriggerAction(CaptureShortcutAction.SCROLL_SCREENSHOT)
             }
             TrayMenuRow(
@@ -373,7 +370,6 @@ internal fun TrayPopoverCardContent(
                     }
                 },
             ) {
-                onDismiss()
                 onTriggerAction(CaptureShortcutAction.VIDEO_CAPTURE)
             }
 
@@ -389,7 +385,6 @@ internal fun TrayPopoverCardContent(
                 shortcut = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.displayLabel,
                 icon = CapturePopoverIcons.QuickNote,
             ) {
-                onDismiss()
                 onTriggerAction(CaptureShortcutAction.TEXT_CAPTURE)
             }
             TrayMenuRow(
@@ -397,7 +392,6 @@ internal fun TrayPopoverCardContent(
                 shortcut = null,
                 icon = CapturePopoverIcons.OcrScan,
             ) {
-                onDismiss()
                 onTriggerOcr()
             }
             TrayMenuRow(
@@ -405,7 +399,6 @@ internal fun TrayPopoverCardContent(
                 shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel,
                 icon = CapturePopoverIcons.WebClipCard,
             ) {
-                onDismiss()
                 onTriggerAction(CaptureShortcutAction.WEBCLIP)
             }
 
@@ -490,7 +483,6 @@ internal fun TrayPopoverCardContent(
                 hoverTextColor = Notee.colors.text,
                 fontWeight = FontWeight.Medium,
                 onClick = {
-                    onDismiss()
                     onOpenMainWindow()
                 },
             )
@@ -499,7 +491,6 @@ internal fun TrayPopoverCardContent(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 TraySettingsIconButton {
-                    onDismiss()
                     onOpenSettings()
                 }
                 TrayFooterTextButton(
@@ -508,7 +499,6 @@ internal fun TrayPopoverCardContent(
                     hoverTextColor = Notee.colors.text,
                     fontWeight = FontWeight.Normal,
                     onClick = {
-                        onDismiss()
                         onQuitApp()
                     },
                 )
