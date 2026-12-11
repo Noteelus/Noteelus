@@ -42,7 +42,7 @@ Table: Dépenses
 Reste : **$reste €** ::var-hide{reste=${budget - sum(dépenses.dépensé)}}
 ```
 
-![Vue scindée Noteelus recalculant tableau et graphique à la frappe](assets/gifs/split-live.gif)
+![Vue Pretty plein écran affichant une note de voyage avec photos, compteurs, tableaux et passage vers l'Explorateur et la vue scindée](assets/gifs/split-live.gif)
 
 ---
 

@@ -106,6 +106,7 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApi
@@ -339,11 +340,13 @@ fun CompositionScreen(
     ) {
 
         val headerBandBg = if (Notee.colors.isDark) Notee.colors.headerBg else Color(0xFFF4F5F8)
-        if (isDesktopChrome) Column(
+        val hostTitleBarTakesMaximizedHeader = isFullScreen && LocalWindowTitleBarHostsMaximizedNoteHeader.current
+        if (isDesktopChrome && !hostTitleBarTakesMaximizedHeader) Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(32.dp)
-                .background(headerBandBg),
+                .background(headerBandBg)
+                .testTag("composition_desktop_header_band"),
         ) {
 
             val showNoteHeaderInBand = !isFullScreen || !LocalWindowTitleBarHostsMaximizedNoteHeader.current
@@ -386,6 +389,11 @@ fun CompositionScreen(
                 color = Notee.colors.cardBorder.copy(alpha = 0.85f),
             )
 
+        } else if (isDesktopChrome && hostTitleBarTakesMaximizedHeader) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = Notee.colors.cardBorder.copy(alpha = 0.85f),
+            )
         }
 
         // And over the note, on a line of its own, where he chose it there and on every phone
@@ -511,7 +519,7 @@ fun CompositionScreen(
                 onPaneScrolledVisibleRange = compositionUiState.onPaneScrolledVisibleRange,
             )
         }
-        val listTopPadding = if (platformIsDesktop() && isFullScreen) 0.dp else BigPadding
+        val listTopPadding = if (platformIsDesktop() && isFullScreen && !hostTitleBarTakesMaximizedHeader) 0.dp else BigPadding
         val topPadding = with(LocalDensity.current) { listTopPadding.toPx() }
         // Read by the tap above the first block, whose gesture keeps running across builds
         val firstItemKey by rememberUpdatedState(shownItems.firstOrNull()?.key)

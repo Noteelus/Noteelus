@@ -44,6 +44,7 @@ import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.MacUnifiedTitleBarHeight
+import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty
 import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.window.ReopenFromTheMacDock
@@ -456,6 +457,10 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                                         },
                                         beforePin = {
                                             DriveWarning(modifier = Modifier.padding(end = 2.dp))
+                                            if (isPaneMaximized) {
+                                                TitleBarExitFullScreenPretty(onExit = noteeManager::toggleIsCompositionScreenMaximized)
+                                                Spacer(Modifier.width(2.dp))
+                                            }
                                         },
                                         onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
                                     )

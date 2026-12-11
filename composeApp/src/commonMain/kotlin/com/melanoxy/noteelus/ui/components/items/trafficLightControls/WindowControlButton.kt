@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.unit.Dp
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DustyGrayColor
@@ -40,7 +41,8 @@ fun WindowControlButton(
     iconImageVector: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = DefaultPadding,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -66,8 +68,9 @@ fun WindowControlButton(
             .wrapContentHeight()
             .hoverable(interactionSource)
             .padding(
-                horizontal = DefaultPadding,
+                horizontal = horizontalPadding,
             ),
+        contentAlignment = Alignment.Center,
     ) {
 
 

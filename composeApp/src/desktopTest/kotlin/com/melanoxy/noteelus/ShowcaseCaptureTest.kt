@@ -3,18 +3,27 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -46,6 +55,8 @@ import com.melanoxy.noteelus.notee.NoteeMapView
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
 import com.melanoxy.noteelus.notee.computeNoteeMapStats
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.actionBar.DesktopTopBarSlot
+import com.melanoxy.noteelus.ui.components.items.actionBar.LocalDesktopTopBarSlot
 import com.melanoxy.noteelus.ui.components.items.actionBar.LocalPrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingBarState
 import com.melanoxy.noteelus.ui.components.items.actionBar.PrettyViewFloatingIslands
@@ -57,12 +68,22 @@ import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalle
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
+import com.melanoxy.noteelus.ui.screens.composition.LocalWindowTitleBarHostsMaximizedNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeader
+import com.melanoxy.noteelus.ui.screens.composition.PaneNoteHeaderController
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.ui.window.MacTitleBar
+import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
+import com.melanoxy.noteelus.ui.window.MacUnifiedTitleBarHeight
+import com.melanoxy.noteelus.ui.window.TitleBarExitFullScreenPretty
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -152,6 +173,52 @@ class ShowcaseCaptureTest {
 
         > [!tip] Weekend stay
         > ${'$'}nights nights in Alfama · **${'$'}{nights * 115} €** total.
+    """.trimIndent()
+
+    private fun heroShowcaseNote(
+        nights: Int = 3,
+        sunsetDone: Boolean = false,
+        packingUuid: String,
+    ): String = """
+        # Lisbon Weekend
+
+        ![Lisbon sunset](lisbon-sunset.png) ![Tram 28](tram-28.png)
+
+        Four sunny days in Alfama, yellow tram 28, and golden hour over the Tagus.
+
+        ::var-edit-int[Nights]{nights=$nights}
+        ::var[Flights booked]{flights=true}
+
+        > [!tip] Weekend stay
+        > ${'$'}nights nights in Alfama · **${'$'}{nights * 115} €** estimated hotel stay.
+
+        ## Essentials
+
+        - [x] Morning pastéis de nata in Belém
+        - [x] Ride yellow tram 28 through Alfama
+        - [${if (sunsetDone) "x" else " "}] Sunset at Miradouro da Senhora do Monte
+
+        ## Plan
+
+        | Day | Morning | Afternoon | Evening |
+        |:----|:--------|:----------|:--------|
+        | Fri | Arrive, tram 28 | Alfama & Castle {bg=blue} | Fado dinner |
+        | Sat | Belém pastéis | Jerónimos Monastery | Bairro Alto |
+        | Sun | LX Factory | Gulbenkian Museum {bg=green} | Sunset over the Tagus |
+
+        ## Budget
+
+        Table: Trip
+        | Item | Amount |
+        |:-----|-------:|
+        | Hotel (${'$'}nights nights) | =nights * 115 |
+        | Flights | 180 |
+        | Food & tram | 140 |
+        | **Total** | =sum(trip.amount) |
+
+        ---
+
+        ::note[Packing List]{packing=$packingUuid}
     """.trimIndent()
 
     private fun stageHeroPhotos(app: EditorTestApp): File {
@@ -866,7 +933,7 @@ class ShowcaseCaptureTest {
             val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
             val tmpDir = stageHeroPhotos(app)
             try {
-                app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
+                app.configureEnglish(themeMode, darkBg, LayoutMode.Rendered)
                 val repo = app.noteRepository
                 val vault = checkNotNull(app.vault)
 
@@ -875,10 +942,11 @@ class ShowcaseCaptureTest {
                 repo.setSpaceDriveAccount(s1, "alex@gmail.com")
                 val trips = repo.createContainer("Trips", ContainerColor.Coral)
                 val europe = repo.createFolder(FolderEntity(name = "Europe", containerId = trips))
-                val initialText = heroLisbonNote(nights = 3, sunsetDone = false)
+                val packingUuid = Uuid.random().toString()
+                val initialText = heroShowcaseNote(nights = 3, sunsetDone = false, packingUuid = packingUuid)
                 val noteId = repo.createNote(NotePlace.Folder(europe), "Lisbon Weekend", initialText, "split-lisbon-$slug", isFavorite = true)
                 repo.createNote(NotePlace.Folder(europe), "Amalfi Coast", "# Amalfi Coast\n\nPositano cliffside walk & ferry times.", "split-amalfi-$slug")
-                repo.createNote(NotePlace.Container(trips), "Packing List", "# Packing List\n\n- [x] Passport\n- [x] Camera", "split-packing-$slug")
+                repo.createNote(NotePlace.Container(trips), "Packing List", "# Packing List\n\n- [x] Passport\n- [x] Camera", packingUuid)
 
                 val life = repo.createContainer("Life", ContainerColor.Blue)
                 val daily = repo.createFolder(FolderEntity(name = "Daily", containerId = life))
@@ -915,70 +983,157 @@ class ShowcaseCaptureTest {
                 }
                 var frameIdx = 0
                 fun TestScene.snap(repeat: Int = 1) {
-                    val raw = decodePng(pngAtTheClock())
-                    val framed = frameMacWindow(
-                        raw,
-                        isDark = themeMode == ThemeMode.Dark,
-                        title = "Noteelus · Lisbon Weekend",
-                        backdropColor = null,
-                        padX = 0,
-                        padTop = 0,
-                        padBottom = 0,
-                        roundCorners = false,
-                    )
+                    val bytes = pngAtTheClock()
                     repeat(repeat) {
-                        savePng(framed, File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png"))
+                        File(framesDir, "frame_${frameIdx.toString().padStart(3, '0')}.png").writeBytes(bytes)
                         frameIdx++
                     }
                 }
 
+                val exitLabel = getString(Res.string.window_control_button_maximize_minimize_composition_screen)
+                val exitDescriptions = setOf(
+                    exitLabel,
+                    "Maximize/Minimize Composition Screen",
+                    "Agrandir/Réduire l'écran de composition",
+                )
+
                 TestScene(width = 1830, height = 1110, density = 1.5f) {
-                    App(AppConfiguration(1220.dp, 740.dp))
+                    val scope = rememberCoroutineScope()
+                    val headerController = remember {
+                        PaneNoteHeaderController(app.noteRepository, app.userPreferencesRepository, app.noteeManager, scope)
+                    }
+                    val isPaneMaximized by app.noteeManager.isCompositionScreenMaximizedStateFlow.collectAsState()
+                    val topBarSlot = remember { DesktopTopBarSlot() }
+                    val hostedTopBar = if (!isPaneMaximized) topBarSlot.content else null
+                    val effectiveTitleBarHeight = if (hostedTopBar != null) MacUnifiedTitleBarHeight else MacTitleBarHeight
+
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().padding(top = effectiveTitleBarHeight)) {
+                            CompositionLocalProvider(
+                                LocalWindowTitleBarHostsMaximizedNoteHeader provides true,
+                                LocalDesktopTopBarSlot provides topBarSlot,
+                            ) {
+                                App(AppConfiguration(1220.dp, 740.dp))
+                            }
+                        }
+                        NoteeTheme(
+                            themeMode = themeMode,
+                            darkBackground = darkBg,
+                            accent = AccentColor.Coral,
+                        ) {
+                            MacTitleBar(
+                                isAlwaysOnTop = false,
+                                onTogglePin = {},
+                                height = effectiveTitleBarHeight,
+                                centerContent = hostedTopBar,
+                                leftContent = {
+                                    Row(
+                                        modifier = Modifier.width(76.dp).padding(start = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Box(Modifier.size(12.dp).background(Color(0xFFFF5F57), CircleShape))
+                                        Box(Modifier.size(12.dp).background(Color(0xFFFEBC2E), CircleShape))
+                                        Box(Modifier.size(12.dp).background(Color(0xFF28C840), CircleShape))
+                                    }
+                                    if (isPaneMaximized) {
+                                        PaneNoteHeader(headerController)
+                                    }
+                                },
+                                beforePin = {
+                                    if (isPaneMaximized) {
+                                        TitleBarExitFullScreenPretty(onExit = app.noteeManager::toggleIsCompositionScreenMaximized)
+                                        Spacer(Modifier.width(2.dp))
+                                    }
+                                },
+                                onLock = {},
+                            )
+                        }
+                    }
                 }.use { scene ->
                     app.waitUntil("split note rendered ($slug)", 15_000) {
                         scene.clockMillis += 16
                         scene.renderFrame()
-                        scene.texts.any { "Lisbon Weekend" in it.first } && scene.texts.any { "Weekend stay" in it.first }
+                        app.noteeManager.isLayoutRestored &&
+                            app.noteeManager.isCompositionScreenMaximizedStateFlow.value &&
+                            scene.texts.any { "Lisbon Weekend" in it.first } &&
+                            scene.texts.any { "Weekend stay" in it.first }
                     }
-                    // 1. Start in crisp Split View (matches poster), tick checklist + step nights
-                    app.ui {
-                        app.noteeManager.setExplorerOpen(false)
-                        app.noteeManager.setFirstScreenToFold(false)
-                    }
-                    scene.stepFrames(28, 24L)
-                    scene.snap(repeat = 12)
+                    // 1. Start in clean Full Screen Pretty View (frame_004 is the website poster)
+                    scene.stepFrames(24, 24L)
+                    scene.snap(repeat = 14)
 
-                    // 2. Two live edits
+                    // 2. Live interaction right in Full Screen Pretty View (tick sunset + step nights)
                     val edits = listOf(
-                        heroLisbonNote(nights = 3, sunsetDone = true),
-                        heroLisbonNote(nights = 4, sunsetDone = true),
+                        heroShowcaseNote(nights = 3, sunsetDone = true, packingUuid = packingUuid),
+                        heroShowcaseNote(nights = 4, sunsetDone = true, packingUuid = packingUuid),
                     )
-                    for (txt in edits) {
+                    for ((idx, txt) in edits.withIndex()) {
                         app.ui {
                             app.noteRepository.noteEditorSession.edit(app.bufferId) {
                                 it.copy(text = txt)
                             }
                         }
                         app.settle()
-                        repeat(6) {
+                        repeat(4) {
                             scene.clockMillis += 40
                             scene.renderFrame()
                             scene.snap()
                         }
-                        scene.snap(repeat = 6)
+                        scene.snap(repeat = if (idx == 0) 8 else 10)
                     }
 
-                    // 3. Fold smoothly to calm Reading Mode (photos, checklist & live stay summary without code)
-                    app.ui { app.noteeManager.setFirstScreenToFold(true) }
-                    repeat(14) {
-                        scene.clockMillis += 36
+                    // 3. Smooth scroll down to show Plan table, live Budget table, and Packing List link, then scroll back up
+                    val downWeights = List(16) { i ->
+                        val t = (i + 1) / 16.0
+                        val prev = i / 16.0
+                        val easeT = t * t * (3.0 - 2.0 * t)
+                        val easePrev = prev * prev * (3.0 - 2.0 * prev)
+                        (easeT - easePrev).toFloat()
+                    }
+                    val totalWheelUnits = 52.0f
+                    for (w in downWeights) {
+                        scene.wheelAt(18f, 560f, deltaY = totalWheelUnits * w)
+                        scene.clockMillis += 40
                         scene.renderFrame()
                         scene.snap()
                     }
-                    scene.snap(repeat = 10)
+                    scene.snap(repeat = 14)
 
-                    // 4. Open the left Explorer panel showing Spaces, folders, notes & locked vault
-                    app.ui { app.noteeManager.setExplorerOpen(true) }
+                    val upWeights = List(12) { i ->
+                        val t = (i + 1) / 12.0
+                        val prev = i / 12.0
+                        val easeT = t * t * (3.0 - 2.0 * t)
+                        val easePrev = prev * prev * (3.0 - 2.0 * prev)
+                        (easeT - easePrev).toFloat()
+                    }
+                    for (w in upWeights) {
+                        scene.wheelAt(18f, 560f, deltaY = -56.0f * w)
+                        scene.clockMillis += 40
+                        scene.renderFrame()
+                        scene.snap()
+                    }
+                    scene.hoverAt(10f, 10f)
+                    scene.snap(repeat = 4)
+
+                    // 4. Hover the title-bar exit button, then switch to Pretty View + Explorer sidebar
+                    val exitBounds = scene.boundsOf { node ->
+                        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it in exitDescriptions } == true
+                    }
+                    if (exitBounds != null) {
+                        scene.hoverAt(exitBounds.center.x, exitBounds.center.y)
+                        repeat(5) {
+                            scene.clockMillis += 40
+                            scene.renderFrame()
+                            scene.snap()
+                        }
+                        scene.hoverAt(10f, 10f)
+                    }
+                    app.ui {
+                        app.noteeManager.setLayoutMode(LayoutMode.Advanced)
+                        app.noteeManager.setFirstScreenToFold(true)
+                        app.noteeManager.setExplorerOpen(true)
+                    }
                     repeat(14) {
                         scene.clockMillis += 36
                         scene.renderFrame()
@@ -986,18 +1141,27 @@ class ShowcaseCaptureTest {
                     }
                     scene.snap(repeat = 20)
 
-                    // 5. Restore initial note, close Explorer, and unfold back to Split View to close the loop
-                    app.ui {
-                        app.noteRepository.noteEditorSession.edit(app.bufferId) {
-                            it.copy(text = heroLisbonNote(nights = 3, sunsetDone = false))
-                        }
-                    }
-                    app.settle()
+                    // 5. Reveal Split View (plain text on the left, live Pretty View on the right)
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
                         app.noteeManager.setFirstScreenToFold(false)
                     }
                     repeat(14) {
+                        scene.clockMillis += 36
+                        scene.renderFrame()
+                        scene.snap()
+                    }
+                    scene.snap(repeat = 18)
+
+                    // 6. Reset note state and return smoothly to Full Screen Pretty View to close the loop
+                    app.ui {
+                        app.noteRepository.noteEditorSession.edit(app.bufferId) {
+                            it.copy(text = heroShowcaseNote(nights = 3, sunsetDone = false, packingUuid = packingUuid))
+                        }
+                    }
+                    app.settle()
+                    app.ui { app.noteeManager.setLayoutMode(LayoutMode.Rendered) }
+                    repeat(10) {
                         scene.clockMillis += 36
                         scene.renderFrame()
                         scene.snap()
