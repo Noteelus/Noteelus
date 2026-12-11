@@ -52,6 +52,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.lock_padlock
@@ -457,6 +458,26 @@ class LayoutModesTest {
             switcherAfterRename.left >= renamedTitleBounds.right - 1f,
             "expected note switcher to stay to the right of renamed title (switcherLeft=${switcherAfterRename.left}, titleRight=${renamedTitleBounds.right})",
         )
+
+        // Clicking "New note" in the switcher dropdown creates and opens a new note in the same folder
+        val newNoteLabel = getString(Res.string.action_item_new_note)
+        val noteCountBefore = app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first().size
+        scene.clickOn(switcherMatcher)
+        app.waitUntil("notes dropdown shows New note action", 2_000) {
+            scene.popupTexts.any { it.first == newNoteLabel }
+        }
+        val newNoteEntry = scene.popupTexts.last { it.first == newNoteLabel }.second.center
+        scene.clickAt(newNoteEntry.x, newNoteEntry.y)
+        app.waitUntil("new note is created and opened from switcher dropdown", 2_000) {
+            val folderNotes = app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first()
+            val openNoteId = app.noteRepository.noteEditorSession.editorStateFlow.value.noteId
+            folderNotes.size == noteCountBefore + 1 &&
+                openNoteId != null &&
+                openNoteId !in notes.map { it.id } &&
+                app.editorText == ""
+        }
+        showTheAnimationsToTheEnd()
+        app.waitUntil("notes dropdown closes after creating new note", 2_000) { scene.popupCount == 0 }
     }
 
     @Test
