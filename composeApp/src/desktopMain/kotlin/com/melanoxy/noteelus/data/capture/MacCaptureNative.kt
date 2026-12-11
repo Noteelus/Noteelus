@@ -58,7 +58,8 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_is_app_frontmost(): Int
     fun ncap_remember_prev_front_app()
     fun ncap_begin_background_capture()
-    fun ncap_end_background_capture()
+    fun ncap_reactivate_prev_front_app()
+    fun ncap_end_background_capture(restorePrevApp: Int)
     fun ncap_configure_overlay_window(windowTitleUtf8: String, levelKind: Int)
     fun ncap_configure_screen_overlay_window(windowTitleUtf8: String, x: Double, y: Double, w: Double, h: Double)
     fun ncap_start_outside_click_monitor(ownerTitleUtf8: String, cb: VoidCallback)
@@ -246,8 +247,12 @@ class MacCapturePlatform : DesktopCapturePlatform {
         lib?.ncap_begin_background_capture()
     }
 
-    override fun endBackgroundCapture() {
-        lib?.ncap_end_background_capture()
+    override fun reactivatePreviousFrontApp() {
+        lib?.ncap_reactivate_prev_front_app()
+    }
+
+    override fun endBackgroundCapture(restorePreviousApp: Boolean) {
+        lib?.ncap_end_background_capture(if (restorePreviousApp) 1 else 0)
     }
 
     override fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {

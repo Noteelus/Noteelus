@@ -128,22 +128,39 @@ class DesktopCaptureCoordinator(
     private var entriesObserverJob: Job? = null
     private var toastDismissJob: Job? = null
 
-    @Volatile
-    private var popoverOpenedFromBackground = false
+    private val backgroundSession = BackgroundCaptureSessionController(platform)
 
-    @Volatile
-    private var capturedBackgroundSession = false
+    private fun hasActiveBackgroundOverlay(): Boolean {
+        val s = _uiState.value
+        return s.popoverVisible ||
+            s.clipboardPaletteVisible ||
+            s.quickTextVisible ||
+            s.webClipVisible ||
+            s.selectorPurpose != null ||
+            s.scrollRegion != null ||
+            s.hudArtifact != null ||
+            s.editingArtifact != null ||
+            videoService.state.value.isRecording
+    }
 
-    private fun endBackgroundCaptureIfNeeded() {
-        if (capturedBackgroundSession) {
-            capturedBackgroundSession = false
-            platform.endBackgroundCapture()
-        }
+    private fun endBackgroundCaptureIfIdle() {
+        backgroundSession.onOverlaysIdle(hasActiveBackgroundOverlay())
+    }
+
+    private fun openMainWindowCleanly() {
+        _uiState.update { it.copy(popoverVisible = false, clipboardPaletteVisible = false) }
+        backgroundSession.onOpenMainWindow()
+        onOpenMainWindow()
+    }
+
+    private fun dismissPopover() {
+        _uiState.update { it.copy(popoverVisible = false) }
+        backgroundSession.onPopoverDismissed(hasActiveBackgroundOverlay())
     }
 
     private fun cancelSelector() {
         _uiState.update { it.copy(selectorPurpose = null) }
-        endBackgroundCaptureIfNeeded()
+        endBackgroundCaptureIfIdle()
     }
 
     fun isEnabledEnvironment(): Boolean =
@@ -184,7 +201,7 @@ class DesktopCaptureCoordinator(
         notesObserverJob?.cancel()
         entriesObserverJob?.cancel()
         toastDismissJob?.cancel()
-        endBackgroundCaptureIfNeeded()
+        backgroundSession.end(restorePreviousApp = false)
         clipboardMonitor.stop()
         hotkeyRegistry.stopAll()
         trayController.dispose()
@@ -200,12 +217,15 @@ class DesktopCaptureCoordinator(
             onAction = { action ->
                 when (action) {
                     TrayEventAction.TOGGLE_POPOVER -> togglePopover(0)
-                    TrayEventAction.OPEN_APP -> onOpenMainWindow()
+                    TrayEventAction.OPEN_APP -> openMainWindowCleanly()
                     TrayEventAction.OPEN_SETTINGS -> {
-                        onOpenMainWindow()
+                        openMainWindowCleanly()
                         onOpenSettings()
                     }
-                    TrayEventAction.QUIT_APP -> onQuitApp()
+                    TrayEventAction.QUIT_APP -> {
+                        _uiState.update { it.copy(popoverVisible = false) }
+                        onQuitApp()
+                    }
                 }
             },
         )
@@ -237,14 +257,9 @@ class DesktopCaptureCoordinator(
     private fun togglePopover(tab: Int = 0) {
         val cur = _uiState.value
         if (cur.popoverVisible) {
-            popoverOpenedFromBackground = false
-            _uiState.update { it.copy(popoverVisible = false) }
+            dismissPopover()
         } else {
-            val fromBackground = !platform.isAppFrontmost()
-            popoverOpenedFromBackground = fromBackground
-            if (fromBackground) {
-                platform.rememberPreviousFrontApp()
-            }
+            backgroundSession.onPopoverOpening()
             DesktopAutoType.capturePreviousTarget()
             _uiState.update {
                 it.copy(
@@ -258,12 +273,19 @@ class DesktopCaptureCoordinator(
     }
 
     override fun openClipboardPalette() {
-        DesktopAutoType.capturePreviousTarget()
+        val opening = !_uiState.value.clipboardPaletteVisible
+        if (opening) {
+            backgroundSession.onAuxiliaryOverlayOpening()
+            DesktopAutoType.capturePreviousTarget()
+        }
         _uiState.update {
             it.copy(
-                clipboardPaletteVisible = !it.clipboardPaletteVisible,
+                clipboardPaletteVisible = opening,
                 popoverVisible = false,
             )
+        }
+        if (!opening) {
+            endBackgroundCaptureIfIdle()
         }
     }
 
@@ -293,6 +315,7 @@ class DesktopCaptureCoordinator(
     }
 
     private fun openQuickTextCapture() {
+        backgroundSession.onAuxiliaryOverlayOpening()
         DesktopAutoType.capturePreviousTarget()
         _uiState.update {
             it.copy(
@@ -305,6 +328,7 @@ class DesktopCaptureCoordinator(
     }
 
     private fun openWebClipDialog() {
+        backgroundSession.onAuxiliaryOverlayOpening()
         val ctx = webClipService.detectInitialWebContext()
         _uiState.update {
             it.copy(
@@ -321,18 +345,14 @@ class DesktopCaptureCoordinator(
         if (isMacOs && !platform.hasScreenCapturePermission()) {
             platform.requestScreenCapturePermission()
         }
-        val fromBackground = if (_uiState.value.popoverVisible) popoverOpenedFromBackground else !platform.isAppFrontmost()
-        popoverOpenedFromBackground = false
-        if (fromBackground) {
-            platform.rememberPreviousFrontApp()
-            platform.beginBackgroundCapture()
-            capturedBackgroundSession = true
-        }
+        backgroundSession.onCaptureOverlayLaunching()
         val windows = runCatching { platform.listWindows() }.getOrDefault(emptyList())
         _uiState.update {
             it.copy(
                 popoverVisible = false,
                 clipboardPaletteVisible = false,
+                quickTextVisible = false,
+                webClipVisible = false,
                 selectorPurpose = purpose,
                 selectorWindows = windows,
             )
@@ -364,7 +384,7 @@ class DesktopCaptureCoordinator(
                     }
                 } finally {
                     runCatching { tmp.delete() }
-                    endBackgroundCaptureIfNeeded()
+                    endBackgroundCaptureIfIdle()
                 }
             }
             CaptureOverlayPurpose.OCR -> scope.launch(Dispatchers.IO) {
@@ -392,7 +412,7 @@ class DesktopCaptureCoordinator(
                     }
                 } finally {
                     runCatching { tmp.delete() }
-                    endBackgroundCaptureIfNeeded()
+                    endBackgroundCaptureIfIdle()
                 }
             }
             CaptureOverlayPurpose.SCROLL_MANUAL -> {
@@ -402,7 +422,7 @@ class DesktopCaptureCoordinator(
                 scope.launch {
                     delay(120L)
                     videoService.start(sel, settings.videoFps) { err ->
-                        endBackgroundCaptureIfNeeded()
+                        endBackgroundCaptureIfIdle()
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(err))
                     }
                 }
@@ -448,7 +468,7 @@ class DesktopCaptureCoordinator(
                             }
                         }
                     } finally {
-                        endBackgroundCaptureIfNeeded()
+                        endBackgroundCaptureIfIdle()
                     }
                 }
             }
@@ -473,6 +493,7 @@ class DesktopCaptureCoordinator(
     }
 
     private fun stopActiveVideoRecording() {
+        _uiState.update { it.copy(popoverVisible = false) }
         scope.launch {
             try {
                 val res = videoService.stop()
@@ -491,7 +512,7 @@ class DesktopCaptureCoordinator(
                     )
                 }
             } finally {
-                endBackgroundCaptureIfNeeded()
+                endBackgroundCaptureIfIdle()
             }
         }
     }
@@ -640,7 +661,7 @@ class DesktopCaptureCoordinator(
                 is CaptureWriteResult.Saved -> showToast(res.noteId, res.noteTitle, "Ajouté à ${res.noteTitle}")
                 is CaptureWriteResult.RequiresAppUnlock,
                 is CaptureWriteResult.RequiresVaultUnlock -> {
-                    onOpenMainWindow()
+                    openMainWindowCleanly()
                     noteeManager.triggerNoteeSnackBar(NativeText.StringText("Déverrouillez Noteelus pour enregistrer cette capture"))
                 }
                 is CaptureWriteResult.Error ->
@@ -791,13 +812,16 @@ class DesktopCaptureCoordinator(
             settingsSnapshot = settingsSnapshot,
             clipboardStore = clipboardStore,
             appearance = appearance,
-            onDismiss = { _uiState.update { it.copy(popoverVisible = false) } },
-            onOpenMainWindow = onOpenMainWindow,
+            onDismiss = ::dismissPopover,
+            onOpenMainWindow = ::openMainWindowCleanly,
             onOpenSettings = {
-                onOpenMainWindow()
+                openMainWindowCleanly()
                 onOpenSettings()
             },
-            onQuitApp = onQuitApp,
+            onQuitApp = {
+                _uiState.update { it.copy(popoverVisible = false) }
+                onQuitApp()
+            },
             onSelectDestination = { kind -> setDefaultDestination(kind, null) },
             onTriggerAction = ::triggerCapture,
             onTriggerOcr = ::triggerOcrCapture,
@@ -819,13 +843,16 @@ class DesktopCaptureCoordinator(
             linkedNoteTitle = if (settingsSnapshot.linkedNoteEnabled) settingsSnapshot.linkedNoteTitle else null,
             store = clipboardStore,
             appearance = appearance,
-            onDismiss = { _uiState.update { it.copy(clipboardPaletteVisible = false) } },
+            onDismiss = {
+                _uiState.update { it.copy(clipboardPaletteVisible = false) }
+                endBackgroundCaptureIfIdle()
+            },
             onPasteEntry = { entry, plain ->
                 scope.launch(Dispatchers.IO) { clipboardMonitor.restoreToClipboard(entry, plain, pasteImmediately = true) }
             },
             onSendToNoteelus = ::sendClipboardEntryToNoteelus,
             onTogglePaused = { setClipboardPaused(!settings.clipboardPaused) },
-            onUnlockApp = onOpenMainWindow,
+            onUnlockApp = ::openMainWindowCleanly,
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
             onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Presse-papiers", cb) },
         )
@@ -856,7 +883,10 @@ class DesktopCaptureCoordinator(
                     res
                 }
             },
-            onDismiss = { _uiState.update { it.copy(quickTextVisible = false) } },
+            onDismiss = {
+                _uiState.update { it.copy(quickTextVisible = false) }
+                endBackgroundCaptureIfIdle()
+            },
         )
 
         val purpose = state.selectorPurpose
@@ -888,7 +918,6 @@ class DesktopCaptureCoordinator(
             appearance = appearance,
             onFinished = { pngBytes ->
                 _uiState.update { it.copy(scrollRegion = null) }
-                endBackgroundCaptureIfNeeded()
                 val img = SkiaImage.makeFromEncoded(pngBytes)
                 val artifact = CapturedArtifact.Image(
                     pngBytes = pngBytes,
@@ -897,11 +926,17 @@ class DesktopCaptureCoordinator(
                     fileName = "scroll-${System.currentTimeMillis()}.png",
                     isScrollCapture = true,
                 )
-                scope.launch { presentCapturedArtifact(artifact) }
+                scope.launch {
+                    try {
+                        presentCapturedArtifact(artifact)
+                    } finally {
+                        endBackgroundCaptureIfIdle()
+                    }
+                }
             },
             onCancel = {
                 _uiState.update { it.copy(scrollRegion = null) }
-                endBackgroundCaptureIfNeeded()
+                endBackgroundCaptureIfIdle()
             },
         )
 
@@ -913,7 +948,7 @@ class DesktopCaptureCoordinator(
             onStop = ::stopActiveVideoRecording,
             onCancel = {
                 videoService.cancel()
-                endBackgroundCaptureIfNeeded()
+                endBackgroundCaptureIfIdle()
             },
             onConfigureWindow = { platform.configureOverlayWindow("Enregistrement Noteelus", isScreenOverlay = false) },
         )
@@ -935,7 +970,10 @@ class DesktopCaptureCoordinator(
             onEdit = { artifact ->
                 _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
             },
-            onDismiss = { _uiState.update { it.copy(hudArtifact = null) } },
+            onDismiss = {
+                _uiState.update { it.copy(hudArtifact = null) }
+                endBackgroundCaptureIfIdle()
+            },
             onConfigureWindow = { platform.configureOverlayWindow("Aperçu capture", isScreenOverlay = false) },
         )
 
@@ -973,7 +1011,10 @@ class DesktopCaptureCoordinator(
                 }
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
             },
-            onDismiss = { _uiState.update { it.copy(editingArtifact = null) } },
+            onDismiss = {
+                _uiState.update { it.copy(editingArtifact = null) }
+                endBackgroundCaptureIfIdle()
+            },
         )
 
         DesktopWebClipDialog(
@@ -1010,7 +1051,10 @@ class DesktopCaptureCoordinator(
                 }
                 launchSelector(CaptureOverlayPurpose.WEBCLIP_EASEL)
             },
-            onDismiss = { _uiState.update { it.copy(webClipVisible = false) } },
+            onDismiss = {
+                _uiState.update { it.copy(webClipVisible = false) }
+                endBackgroundCaptureIfIdle()
+            },
         )
 
         DesktopSilentToastWindow(
@@ -1018,7 +1062,7 @@ class DesktopCaptureCoordinator(
             appearance = appearance,
             onOpenNote = { noteId ->
                 _uiState.update { it.copy(silentToast = null) }
-                onOpenMainWindow()
+                openMainWindowCleanly()
                 scope.launch { noteRepository.openNoteAcrossSpaces(noteId) }
             },
             onDismiss = { _uiState.update { it.copy(silentToast = null) } },
