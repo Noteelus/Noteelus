@@ -268,6 +268,9 @@
     <string name="composition_audio_pause">Pausar</string>
     <string name="composition_audio_loading">Carregando o áudio</string>
     <string name="composition_audio_plays_outside">Reproduz no reprodutor do sistema</string>
+    <string name="composition_audio_seek">Posição no áudio</string>
+    <string name="composition_audio_stream_hint">Clique em Reproduzir para ouvir em streaming</string>
+    <string name="composition_audio_online_label">Somente online</string>
     <string name="composition_video_full_window">Janela inteira, no reprodutor do sistema</string>
     <string name="composition_video_seek">Avançar ou voltar vídeo</string>
     <string name="composition_video_volume">Volume</string>

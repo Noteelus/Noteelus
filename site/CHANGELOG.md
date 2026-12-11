@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.150] - 2026-12-11
+- Added native desktop audio playback and Google Drive streaming for MP3, M4A, AAC, WAV, AIFF, and FLAC attachments (using AVFoundation on macOS and JavaFX Media on Windows/Linux).
+- Redesigned the inline audio player with a static peak/RMS waveform display, direct click-and-drag scrubbing on the curve, inline volume/mute controls, and consistent online-only cards with local download/copy actions.
+- Fixed large evicted audio attachments (`ONLINE_ONLY_LARGE`) showing as missing on restart by hydrating cached Google Drive attachment sizes at startup and observing remote attachment updates in open notes.
+
 ## [1.0.148] - 2026-12-11
 - Simplified macOS Full Screen Pretty View by removing the redundant pane header bar and moving the exit-fullscreen button into the window title bar just left of the padlock.
 

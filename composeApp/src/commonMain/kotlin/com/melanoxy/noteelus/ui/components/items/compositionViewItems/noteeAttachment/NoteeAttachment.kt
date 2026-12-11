@@ -119,10 +119,8 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_missing
-import noteelus.composeapp.generated.resources.composition_audio_loading
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
-import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
@@ -253,42 +251,44 @@ fun NoteeAttachment(
             }
 
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->
-                if (FileType.fromExtension(file.name.substringAfterLast('.', "")) == FileType.VIDEO) {
-                    val shown = if (index == 0) controls else null
-                    val minWidth = noteeVideoCardMinWidth()
-                    val open = opens?.let { openLarge -> { openLarge(index) } }
-                    val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
-                    val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
-                    val isPickingPoster = shown != null && shown.pickingPoster == index
-                    Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
-                        NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
-                            if (isPickingPoster) {
-                                NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
-                            } else {
-                                NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                                    NoteeOnlineOnlyVideoCard(
-                                        file = file,
-                                        uiState = uiState,
-                                        onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
-                                        onTouchTap = when {
-                                            shown != null && shown.isTouch -> { { shown.toggleTap(index) } }
-                                            tap != null -> { { tap.toggle() } }
-                                            else -> null
-                                        },
-                                        showsHoldCue = { shown?.isBusy != true },
-                                        onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
-                                    ) {
-                                        NoteePictureMenuButton(shown, file, index)
-                                        NoteePictureGripControl(shown, minWidth = minWidth)
-                                        if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
+                when (FileType.fromExtension(file.name.substringAfterLast('.', ""))) {
+                    FileType.VIDEO -> {
+                        val shown = if (index == 0) controls else null
+                        val minWidth = noteeVideoCardMinWidth()
+                        val open = opens?.let { openLarge -> { openLarge(index) } }
+                        val byButton = open != null && (shown?.isTouch ?: noteePaneIsTouch())
+                        val tap = if (byButton && shown == null) rememberNoteeTapShown() else null
+                        val isPickingPoster = shown != null && shown.pickingPoster == index
+                        Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
+                            NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
+                                if (isPickingPoster) {
+                                    NoteeVideoPosterPicker(requireNotNull(shown), file, uiState)
+                                } else {
+                                    NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
+                                        NoteeOnlineOnlyVideoCard(
+                                            file = file,
+                                            uiState = uiState,
+                                            onOpenLarge = open?.let { openLarge -> { if (shown?.isBusy != true) openLarge() } },
+                                            onTouchTap = when {
+                                                shown != null && shown.isTouch -> { { shown.toggleTap(index) } }
+                                                tap != null -> { { tap.toggle() } }
+                                                else -> null
+                                            },
+                                            showsHoldCue = { shown?.isBusy != true },
+                                            onPicturePlaced = shown?.let { c -> c::updateVideoPicture },
+                                        ) {
+                                            NoteePictureMenuButton(shown, file, index)
+                                            NoteePictureGripControl(shown, minWidth = minWidth)
+                                            if (byButton && open != null) NoteePictureOpenButton(shown, index, tap, isGif = false, open)
+                                        }
                                     }
                                 }
                             }
+                            if (!isPickingPoster) NoteePicturePill(shown)
                         }
-                        if (!isPickingPoster) NoteePicturePill(shown)
                     }
-                } else {
-                    NoteeOnlineOnlyAttachment(file, uiState)
+                    FileType.AUDIO -> NoteeAudioPlayer(file = file, uiState = uiState, isOnlineOnly = true)
+                    else -> NoteeOnlineOnlyAttachment(file, uiState)
                 }
             }
 
@@ -885,57 +885,6 @@ private fun NoteeAbsentAttachment(file: NoteeAttachedFile) {
                 fontWeight = FontWeight.Normal
             )
         )
-    }
-}
-
-// A sound: a play or pause button, its alt text or name, and where it is once it has started. A
-// sound the app cannot decode has a play button that opens it in the system's player, said in a
-// tooltip
-@Composable
-private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
-    val playback by uiState.playback.collectAsStateWithLifecycle()
-    // An export draws the sound at rest, not as it was last played
-    val own = playback?.takeIf { it.path == file.path && LocalPictureLoads.current == null }
-    val isPlaying = own?.isPlaying == true
-    val isLoading = own?.isLoading == true
-
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(CornerShapeInSize))
-            .background(Notee.colors.insetBg)
-            .padding(horizontal = SmallPadding),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        NoteeTooltip(labelResourceId = if (uiState.playsItself) null else Res.string.composition_audio_plays_outside) {
-            IconButton(onClick = { uiState.onPlayOrPause(file) }) {
-                Icon(
-                    imageVector = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = stringResource(
-                        when {
-                            isLoading -> Res.string.composition_audio_loading
-                            isPlaying -> Res.string.composition_audio_pause
-                            else -> Res.string.composition_audio_play
-                        }
-                    ),
-                    tint = Notee.colors.icon,
-                    modifier = if (isLoading) Modifier.noteeQuietWait() else Modifier,
-                )
-            }
-        }
-        NoteeAttachmentEditableName(
-            file = file,
-            onRename = uiState.onRenameCaption,
-            modifier = Modifier.weight(1f),
-            maxLines = Int.MAX_VALUE,
-        )
-        if (own != null && !isLoading) {
-            Text(
-                modifier = Modifier.padding(horizontal = MediumPadding),
-                text = if (own.hasEnded) noteeTimeOf(own.durationMillis) else "${noteeTimeOf(own.positionMillis)} / ${noteeTimeOf(own.durationMillis)}",
-                color = Notee.colors.textMuted,
-                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
-            )
-        }
     }
 }
 

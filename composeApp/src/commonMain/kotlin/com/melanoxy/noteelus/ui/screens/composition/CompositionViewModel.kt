@@ -579,6 +579,7 @@ class CompositionViewModel(
                 onSeek = attachments::seek,
                 onVolumeChange = attachments::setVolume,
                 onToggleMute = attachments::toggleMute,
+                waveformOf = attachments::waveformOf,
                 posterOf = attachments::posterOf,
                 posterVersion = attachments.posterVersion,
                 externalPosterVersion = attachments.externalPosterVersion,
@@ -1042,6 +1043,7 @@ class CompositionViewModel(
             .combine(lanLocalMediaVersion) { state, _ -> state }
             .combine(openNoteMediaStorageFlow) { state, _ -> state }
             .combine(isDriveConnectedFlow) { state, _ -> state }
+            .combine(driveRemoteAttachments) { state, _ -> state }
             // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
             // maybe: its files are where its new side keeps them, the old copies deleted
             .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { state, _ -> state }

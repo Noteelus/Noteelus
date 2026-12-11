@@ -50,25 +50,34 @@ class JavaSoundPlayer : SoundPlayer {
     override fun playsItself(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("wav", "aif", "aiff", "au")
 
     override suspend fun load(path: String): Sound {
+        val file = File(path).absoluteFile
         val clip = AudioSystem.getClip()
         try {
-            AudioSystem.getAudioInputStream(File(path)).use { clip.open(it) }
+            AudioSystem.getAudioInputStream(file).use { clip.open(it) }
         } catch (e: Exception) {
             clip.close()
             throw e
         }
-        return ClipSound(clip)
+        return ClipSound(clip, file)
     }
+
+    override suspend fun waveformOf(path: String, buckets: Int): AudioWaveform? =
+        extractDesktopAudioWaveform(path, buckets)
 }
 
 private val heldSounds = ConcurrentHashMap.newKeySet<ClipSound>()
 
-internal fun letGoOfSounds() {
+internal fun letGoOfSounds(path: String? = null) {
+    letGoOfMacSounds(path)
+    letGoOfJavaFxSounds(path)
     if (heldSounds.isEmpty()) return
-    heldSounds.toList().forEach { runCatching { it.release() } }
+    val root = path?.let { File(it).absoluteFile.toPath().normalize() }
+    heldSounds.filter {
+        root == null || it.file.toPath().normalize().startsWith(root)
+    }.forEach { runCatching { it.release() } }
 }
 
-private class ClipSound(private val clip: Clip) : Sound {
+private class ClipSound(private val clip: Clip, val file: File) : Sound {
 
     // A clip stops by itself at its end, and starts running a moment after start(): this says what
     // the user asked for, until the end

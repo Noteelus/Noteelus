@@ -1016,4 +1016,297 @@ int32_t nav_export_segments(
     }
 }
 
+int64_t nav_audio_open(
+    const char *urlUtf8,
+    int64_t *outDurationMs,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    @autoreleasepool {
+        NSURL *url = nav_url_from_utf8(urlUtf8);
+        if (!url) {
+            nav_write_err(nil, "Invalid audio URL", errBuf, errBufLen);
+            return 0;
+        }
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+        NSError *loadErr = nil;
+        double timeout = [url isFileURL] ? 10.0 : 25.0;
+        if (!nav_wait_asset_keys(asset, @[@"playable", @"duration", @"tracks"], timeout, &loadErr)) {
+            nav_write_err(loadErr, "Timed out opening audio asset", errBuf, errBufLen);
+            return 0;
+        }
+        NSArray<AVAssetTrack *> *audioTracks = [asset tracksWithMediaType:AVMediaTypeAudio];
+        if (audioTracks.count == 0) {
+            nav_write_err(nil, "Audio file has no readable audio track", errBuf, errBufLen);
+            return 0;
+        }
+
+        AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
+        if (@available(macOS 10.12, *)) {
+            item.preferredForwardBufferDuration = [url isFileURL] ? 2.0 : 8.0;
+        }
+
+        NavPlayerObj *obj = [[NavPlayerObj alloc] init];
+        obj.lock = [[NSLock alloc] init];
+        obj.item = item;
+        obj.videoOutput = nil;
+        obj.displayW = 0;
+        obj.displayH = 0;
+        obj.turnDegrees = 0;
+        obj.targetMaxW = 0;
+        obj.targetMaxH = 0;
+        obj.readySem = dispatch_semaphore_create(0);
+
+        [item addObserver:obj forKeyPath:@"status" options:NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew context:kNavStatusContext];
+        obj.statusObserved = YES;
+
+        AVPlayer *player = [AVPlayer playerWithPlayerItem:item];
+        if (@available(macOS 10.12, *)) {
+            player.automaticallyWaitsToMinimizeStalling = YES;
+        }
+        obj.player = player;
+
+        __weak NavPlayerObj *weakObj = obj;
+        obj.endObserver = [[NSNotificationCenter defaultCenter]
+            addObserverForName:AVPlayerItemDidPlayToEndTimeNotification
+                        object:item
+                         queue:nil
+                    usingBlock:^(__unused NSNotification *note) {
+            NavPlayerObj *strong = weakObj;
+            if (!strong) return;
+            [strong.lock lock];
+            if (!strong.released && !strong.seeking) {
+                strong.ended = YES;
+                strong.desiredPlaying = NO;
+            }
+            [strong.lock unlock];
+        }];
+
+        if (item.status == AVPlayerItemStatusUnknown) {
+            dispatch_time_t deadline = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC));
+            dispatch_semaphore_wait(obj.readySem, deadline);
+        }
+        if (item.status != AVPlayerItemStatusReadyToPlay) {
+            nav_write_err(item.error, "AVPlayerItem did not become ready", errBuf, errBufLen);
+            [obj cleanup];
+            return 0;
+        }
+
+        CMTime dur = item.duration;
+        if (!CMTIME_IS_NUMERIC(dur)) dur = asset.duration;
+        int64_t durMs = CMTIME_IS_NUMERIC(dur) ? (int64_t)llround(CMTimeGetSeconds(dur) * 1000.0) : 0;
+        if (durMs < 0) durMs = 0;
+        obj.durationMs = durMs;
+
+        if (outDurationMs) *outDurationMs = obj.durationMs;
+        return nav_register_player(obj);
+    }
+}
+
+int32_t nav_audio_waveform(
+    const char *urlUtf8,
+    int32_t bucketCount,
+    float *outPeaks,
+    float *outRms,
+    int64_t *outDurationMs,
+    char *errBuf,
+    int32_t errBufLen
+) {
+    @autoreleasepool {
+        if (!urlUtf8 || bucketCount < 8 || bucketCount > 2048 || !outPeaks || !outRms) {
+            nav_write_err(nil, "Invalid waveform arguments", errBuf, errBufLen);
+            return -1;
+        }
+        NSURL *url = nav_url_from_utf8(urlUtf8);
+        if (!url) {
+            nav_write_err(nil, "Invalid audio URL", errBuf, errBufLen);
+            return -1;
+        }
+        AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+        NSError *loadErr = nil;
+        if (!nav_wait_asset_keys(asset, @[@"duration", @"tracks"], 10.0, &loadErr)) {
+            nav_write_err(loadErr, "Timed out loading audio metadata", errBuf, errBufLen);
+            return -1;
+        }
+        AVAssetTrack *audioTrack = [asset tracksWithMediaType:AVMediaTypeAudio].firstObject;
+        if (!audioTrack) {
+            nav_write_err(nil, "No audio track found", errBuf, errBufLen);
+            return -1;
+        }
+
+        CMTime dur = asset.duration;
+        double durSec = CMTIME_IS_NUMERIC(dur) ? CMTimeGetSeconds(dur) : 0.0;
+        if (durSec < 0.0 || !isfinite(durSec)) durSec = 0.0;
+        int64_t durMs = durSec > 0.0 ? (int64_t)llround(durSec * 1000.0) : 0;
+
+        NSError *readerErr = nil;
+        AVAssetReader *reader = [AVAssetReader assetReaderWithAsset:asset error:&readerErr];
+        if (!reader) {
+            nav_write_err(readerErr, "Could not create AVAssetReader", errBuf, errBufLen);
+            return -1;
+        }
+
+        const double targetRate = 22050.0;
+        NSDictionary *outputSettings = @{
+            AVFormatIDKey: @(kAudioFormatLinearPCM),
+            AVSampleRateKey: @(targetRate),
+            AVNumberOfChannelsKey: @1,
+            AVLinearPCMBitDepthKey: @16,
+            AVLinearPCMIsFloatKey: @NO,
+            AVLinearPCMIsBigEndianKey: @NO,
+            AVLinearPCMIsNonInterleaved: @NO,
+        };
+        AVAssetReaderTrackOutput *output = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:audioTrack outputSettings:outputSettings];
+        output.alwaysCopiesSampleData = NO;
+        if (![reader canAddOutput:output]) {
+            nav_write_err(nil, "Cannot configure PCM audio output", errBuf, errBufLen);
+            return -1;
+        }
+        [reader addOutput:output];
+        if (![reader startReading]) {
+            nav_write_err(reader.error, "Could not start reading audio samples", errBuf, errBufLen);
+            return -1;
+        }
+
+        int64_t expectedSamples = durSec > 0.0 ? (int64_t)llround(durSec * targetRate) : 0;
+        float *peakBucket = (float *)calloc((size_t)bucketCount, sizeof(float));
+        double *sumSqBucket = (double *)calloc((size_t)bucketCount, sizeof(double));
+        int64_t *countBucket = (int64_t *)calloc((size_t)bucketCount, sizeof(int64_t));
+        if (!peakBucket || !sumSqBucket || !countBucket) {
+            if (peakBucket) free(peakBucket);
+            if (sumSqBucket) free(sumSqBucket);
+            if (countBucket) free(countBucket);
+            [reader cancelReading];
+            return -1;
+        }
+
+        // Fallback chunked buffer when duration metadata is unknown
+        size_t chunkCap = expectedSamples <= 0 ? 4096 : 0;
+        size_t chunkCount = 0;
+        float *chunkPeak = chunkCap > 0 ? (float *)calloc(chunkCap, sizeof(float)) : NULL;
+        double *chunkSumSq = chunkCap > 0 ? (double *)calloc(chunkCap, sizeof(double)) : NULL;
+        int64_t *chunkSamples = chunkCap > 0 ? (int64_t *)calloc(chunkCap, sizeof(int64_t)) : NULL;
+        const int64_t chunkSize = 512;
+
+        int64_t sampleIdx = 0;
+        while (reader.status == AVAssetReaderStatusReading) {
+            @autoreleasepool {
+                CMSampleBufferRef sbuf = [output copyNextSampleBuffer];
+                if (!sbuf) break;
+                CMBlockBufferRef blockBuf = CMSampleBufferGetDataBuffer(sbuf);
+                if (blockBuf) {
+                    size_t dataLen = CMBlockBufferGetDataLength(blockBuf);
+                    if (dataLen >= sizeof(int16_t)) {
+                        char *ptr = NULL;
+                        size_t lenAtOffset = 0;
+                        OSStatus st = CMBlockBufferGetDataPointer(blockBuf, 0, &lenAtOffset, NULL, &ptr);
+                        uint8_t *heapCopy = NULL;
+                        const int16_t *pcm = NULL;
+                        if (st == kCMBlockBufferNoErr && lenAtOffset >= dataLen && ptr != NULL) {
+                            pcm = (const int16_t *)ptr;
+                        } else {
+                            heapCopy = (uint8_t *)malloc(dataLen);
+                            if (heapCopy && CMBlockBufferCopyDataBytes(blockBuf, 0, dataLen, heapCopy) == kCMBlockBufferNoErr) {
+                                pcm = (const int16_t *)heapCopy;
+                            }
+                        }
+                        if (pcm) {
+                            size_t n = dataLen / sizeof(int16_t);
+                            for (size_t i = 0; i < n; i++) {
+                                int32_t s = pcm[i];
+                                float v = (float)(s < 0 ? -s : s) / 32768.0f;
+                                if (v > 1.0f) v = 1.0f;
+                                if (expectedSamples > 0) {
+                                    int32_t b = (int32_t)((sampleIdx * (int64_t)bucketCount) / expectedSamples);
+                                    if (b < 0) b = 0;
+                                    if (b >= bucketCount) b = bucketCount - 1;
+                                    if (v > peakBucket[b]) peakBucket[b] = v;
+                                    sumSqBucket[b] += (double)v * (double)v;
+                                    countBucket[b] += 1;
+                                } else if (chunkPeak && chunkSumSq && chunkSamples) {
+                                    size_t c = (size_t)(sampleIdx / chunkSize);
+                                    if (c >= chunkCap) {
+                                        size_t nextCap = chunkCap * 2;
+                                        float *np = (float *)realloc(chunkPeak, nextCap * sizeof(float));
+                                        double *ns = (double *)realloc(chunkSumSq, nextCap * sizeof(double));
+                                        int64_t *nc = (int64_t *)realloc(chunkSamples, nextCap * sizeof(int64_t));
+                                        if (np && ns && nc) {
+                                            memset(np + chunkCap, 0, (nextCap - chunkCap) * sizeof(float));
+                                            memset(ns + chunkCap, 0, (nextCap - chunkCap) * sizeof(double));
+                                            memset(nc + chunkCap, 0, (nextCap - chunkCap) * sizeof(int64_t));
+                                            chunkPeak = np;
+                                            chunkSumSq = ns;
+                                            chunkSamples = nc;
+                                            chunkCap = nextCap;
+                                        }
+                                    }
+                                    if (c < chunkCap) {
+                                        if (v > chunkPeak[c]) chunkPeak[c] = v;
+                                        chunkSumSq[c] += (double)v * (double)v;
+                                        chunkSamples[c] += 1;
+                                        if (c + 1 > chunkCount) chunkCount = c + 1;
+                                    }
+                                }
+                                sampleIdx += 1;
+                            }
+                        }
+                        if (heapCopy) free(heapCopy);
+                    }
+                }
+                CFRelease(sbuf);
+            }
+        }
+
+        if (expectedSamples <= 0 && chunkCount > 0 && chunkPeak && chunkSumSq && chunkSamples) {
+            for (size_t c = 0; c < chunkCount; c++) {
+                int32_t b = (int32_t)((c * (size_t)bucketCount) / chunkCount);
+                if (b >= bucketCount) b = bucketCount - 1;
+                if (chunkPeak[c] > peakBucket[b]) peakBucket[b] = chunkPeak[c];
+                sumSqBucket[b] += chunkSumSq[c];
+                countBucket[b] += chunkSamples[c];
+            }
+            if (durMs <= 0 && sampleIdx > 0) {
+                durMs = (int64_t)llround(((double)sampleIdx / targetRate) * 1000.0);
+            }
+        }
+        if (chunkPeak) free(chunkPeak);
+        if (chunkSumSq) free(chunkSumSq);
+        if (chunkSamples) free(chunkSamples);
+
+        if (sampleIdx == 0 && reader.status == AVAssetReaderStatusFailed) {
+            nav_write_err(reader.error, "Failed reading audio waveform", errBuf, errBufLen);
+            free(peakBucket);
+            free(sumSqBucket);
+            free(countBucket);
+            return -1;
+        }
+
+        float maxPeak = 0.0f;
+        for (int32_t b = 0; b < bucketCount; b++) {
+            float p = peakBucket[b];
+            if (p > maxPeak) maxPeak = p;
+        }
+        float scale = (maxPeak > 0.02f && maxPeak < 0.85f) ? fminf(1.0f / maxPeak, 3.0f) : 1.0f;
+        for (int32_t b = 0; b < bucketCount; b++) {
+            float p = peakBucket[b] * scale;
+            if (p > 1.0f) p = 1.0f;
+            if (p < 0.0f) p = 0.0f;
+            float r = 0.0f;
+            if (countBucket[b] > 0) {
+                r = (float)sqrt(sumSqBucket[b] / (double)countBucket[b]) * scale;
+            }
+            if (r > p) r = p;
+            if (r < 0.0f) r = 0.0f;
+            outPeaks[b] = p;
+            outRms[b] = r;
+        }
+
+        free(peakBucket);
+        free(sumSqBucket);
+        free(countBucket);
+        if (outDurationMs) *outDurationMs = durMs;
+        return 0;
+    }
+}
+
 #pragma clang diagnostic pop

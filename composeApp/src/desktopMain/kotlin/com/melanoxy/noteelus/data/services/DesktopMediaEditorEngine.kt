@@ -36,61 +36,8 @@ class DesktopMediaEditorEngine : MediaEditorEngine {
     private fun isMacNativeContainer(pathOrName: String): Boolean =
         pathOrName.substringAfterLast('.', "").lowercase(Locale.US) in macNativeVideoExtensions
 
-    private val ffmpegPath: String? by lazy { resolveBinary("ffmpeg") }
-    private val ffprobePath: String? by lazy { resolveBinary("ffprobe") }
-
-    private fun resolveBinary(name: String): String? {
-        val envOverride = System.getenv("NOTEELUS_${name.uppercase(Locale.US)}")
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-        val platformDirs = when (PlatformUtil.current) {
-            Platform.MacOS -> listOf("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin")
-            Platform.Linux -> listOf("/usr/local/bin", "/usr/bin", "/snap/bin")
-            else -> emptyList()
-        }
-        val pathDirs = System.getenv("PATH")
-            ?.split(File.pathSeparator)
-            ?.filter { it.isNotBlank() }
-            .orEmpty()
-
-        val candidates = buildList {
-            if (envOverride != null) add(envOverride)
-            val fileNames = if (PlatformUtil.current == Platform.Windows) {
-                listOf("$name.exe", name)
-            } else {
-                listOf(name)
-            }
-            for (dir in platformDirs + pathDirs) {
-                for (fileName in fileNames) {
-                    add(File(dir, fileName).absolutePath)
-                }
-            }
-        }.distinct()
-
-        for (candidate in candidates) {
-            val file = File(candidate)
-            if (!file.isFile || !file.canExecute()) continue
-            var proc: Process? = null
-            val ok = runCatching {
-                proc = ProcessBuilder(candidate, "-version")
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .start()
-                val finished = proc!!.waitFor(5, TimeUnit.SECONDS)
-                if (!finished) {
-                    proc!!.destroyForcibly()
-                    false
-                } else {
-                    proc!!.exitValue() == 0
-                }
-            }.getOrElse {
-                proc?.destroyForcibly()
-                false
-            }
-            if (ok) return candidate
-        }
-        return null
-    }
+    private val ffmpegPath: String? by lazy { resolveDesktopBinary("ffmpeg") }
+    private val ffprobePath: String? by lazy { resolveDesktopBinary("ffprobe") }
 
     override val supportsVideoExport: Boolean
         get() = (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) || ffmpegPath != null
@@ -817,4 +764,57 @@ private fun applyExifOrientation(canvas: Canvas, orientation: Int) {
         }
         8 -> canvas.rotate(270f)
     }
+}
+
+internal fun resolveDesktopBinary(name: String): String? {
+    val envOverride = System.getenv("NOTEELUS_${name.uppercase(Locale.US)}")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    val platformDirs = when (PlatformUtil.current) {
+        Platform.MacOS -> listOf("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin")
+        Platform.Linux -> listOf("/usr/local/bin", "/usr/bin", "/snap/bin")
+        else -> emptyList()
+    }
+    val pathDirs = System.getenv("PATH")
+        ?.split(File.pathSeparator)
+        ?.filter { it.isNotBlank() }
+        .orEmpty()
+
+    val candidates = buildList {
+        if (envOverride != null) add(envOverride)
+        val fileNames = if (PlatformUtil.current == Platform.Windows) {
+            listOf("$name.exe", name)
+        } else {
+            listOf(name)
+        }
+        for (dir in platformDirs + pathDirs) {
+            for (fileName in fileNames) {
+                add(File(dir, fileName).absolutePath)
+            }
+        }
+    }.distinct()
+
+    for (candidate in candidates) {
+        val file = File(candidate)
+        if (!file.isFile || !file.canExecute()) continue
+        var proc: Process? = null
+        val ok = runCatching {
+            proc = ProcessBuilder(candidate, "-version")
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            val finished = proc!!.waitFor(5, TimeUnit.SECONDS)
+            if (!finished) {
+                proc!!.destroyForcibly()
+                false
+            } else {
+                proc!!.exitValue() == 0
+            }
+        }.getOrElse {
+            proc?.destroyForcibly()
+            false
+        }
+        if (ok) return candidate
+    }
+    return null
 }

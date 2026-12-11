@@ -13,10 +13,15 @@ import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.DesktopFileOpener
 import com.melanoxy.noteelus.data.services.FileOpener
-import com.melanoxy.noteelus.data.services.JavaSoundPlayer
+import com.melanoxy.noteelus.data.services.JavaFxSoundPlayer
+import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
+import com.melanoxy.noteelus.data.services.MacAvSoundPlayer
+import com.melanoxy.noteelus.data.services.MacAvVideoPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
+import com.melanoxy.noteelus.data.vault.SealedFileOpener
+import com.melanoxy.noteelus.data.vault.SealedSoundPlayer
+import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
@@ -132,9 +137,11 @@ class InitKoinTest {
         initKoin()
 
         // A sealed file is opened into the open/ folder first, then the desktop's own opens or plays it
-        assertTrue((KoinPlatform.getKoin().getOrNull<FileOpener>() as? com.melanoxy.noteelus.data.vault.SealedFileOpener)?.opener is DesktopFileOpener)
-        assertTrue(KoinPlatform.getKoin().getOrNull<SoundPlayer>() is JavaSoundPlayer)
-        assertTrue((KoinPlatform.getKoin().getOrNull<VideoPlayer>() as? com.melanoxy.noteelus.data.vault.SealedVideoPlayer)?.player is JavaFxVideoPlayer)
+        assertTrue((KoinPlatform.getKoin().getOrNull<FileOpener>() as? SealedFileOpener)?.opener is DesktopFileOpener)
+        val soundInner = (KoinPlatform.getKoin().getOrNull<SoundPlayer>() as? SealedSoundPlayer)?.player
+        assertTrue(soundInner is MacAvSoundPlayer || soundInner is JavaFxSoundPlayer)
+        val videoInner = (KoinPlatform.getKoin().getOrNull<VideoPlayer>() as? SealedVideoPlayer)?.player
+        assertTrue(videoInner is MacAvVideoPlayer || videoInner is JavaFxVideoPlayer)
     }
 
     // The sync the app starts at launch is built. In the tests Drive does not exist, whatever the

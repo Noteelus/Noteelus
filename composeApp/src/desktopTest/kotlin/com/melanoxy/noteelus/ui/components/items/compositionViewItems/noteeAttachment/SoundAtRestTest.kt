@@ -1,10 +1,16 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
 import androidx.compose.runtime.CompositionLocalProvider
+import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_stream_hint
+import noteelus.composeapp.generated.resources.note_details_action_download_local
+import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -53,5 +59,63 @@ class SoundAtRestTest {
     fun anExportDrawsTheSoundAtRest() {
         val texts = textsOf(1_000, inAnExport = true)
         assertFalse(texts.any { ":0" in it }, "the export shows the last play: $texts")
+    }
+
+    @Test
+    fun aSoundAtRestShowsWaveformDurationWhenAvailable() {
+        val uiState = NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.Audio,
+            files = listOf(file.copy(sizeBytes = 4_618_237L)),
+            waveformOf = {
+                AudioWaveform(
+                    peaks = FloatArray(160) { 0.5f },
+                    rms = FloatArray(160) { 0.3f },
+                    durationMillis = 222_000L,
+                )
+            },
+        )
+        TestScene(500, 260) {
+            NoteeTheme { NoteeAttachment(uiState = uiState) }
+        }.use { scene ->
+            scene.renderFrame()
+            Thread.sleep(200)
+            scene.renderFrame()
+            val texts = scene.texts.map { it.first }
+            assertTrue("3:42" in texts, "expected resting duration 3:42 in $texts")
+        }
+    }
+
+    @Test
+    fun anOnlineOnlyAudioShowsStreamHintAndLocalDownloadAction() = runBlocking {
+        val uiState = NoteeAttachmentUiState(
+            kind = NoteeAttachmentKind.OnlineOnly,
+            files = listOf(
+                NoteeAttachedFile(
+                    alt = "Starting From Zero",
+                    name = "track.mp3",
+                    path = "",
+                    hasIgnoredAttributes = false,
+                    sizeBytes = 4_618_237L,
+                ),
+            ),
+            onPlayStream = {},
+            onDownloadLocal = {},
+        )
+        val expectedHint = getString(Res.string.composition_audio_stream_hint)
+        val expectedDownloadDesc = getString(Res.string.note_details_action_download_local)
+        TestScene(520, 260) {
+            NoteeTheme { NoteeAttachment(uiState = uiState) }
+        }.use { scene ->
+            scene.renderFrame()
+            Thread.sleep(200)
+            scene.renderFrame()
+            val texts = scene.texts.map { it.first }
+            assertTrue(expectedHint in texts, "expected streaming hint in $texts")
+            assertTrue(scene.boundsOf { node ->
+                androidx.compose.ui.semantics.SemanticsProperties.ContentDescription.let { prop ->
+                    node.config.contains(prop) && node.config[prop].contains(expectedDownloadDesc)
+                }
+            } != null, "expected download local button")
+        }
     }
 }

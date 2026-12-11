@@ -274,6 +274,7 @@ internal val heldVideoCount: Int get() = heldVideos.size
 // still holds cannot be deleted. With no video open it does nothing, and never starts JavaFX
 suspend fun letGoOfVideos(path: String? = null) {
     letGoOfMacVideos(path)
+    letGoOfSounds(path)
     if (heldVideos.isEmpty()) return
     val root = path?.let { File(it).absoluteFile.toPath().normalize() }
     heldVideos.filter {
@@ -282,7 +283,7 @@ suspend fun letGoOfVideos(path: String? = null) {
 }
 
 // The JavaFX thread, which alone touches a player or a view
-private object JavaFx : CoroutineDispatcher() {
+internal object JavaFx : CoroutineDispatcher() {
     override fun dispatch(context: CoroutineContext, block: Runnable) = Platform.runLater(block)
 }
 
@@ -300,7 +301,7 @@ private val javaFxStarted by lazy {
     check(started.await(OPEN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) { "JavaFX did not start" }
 }
 
-private suspend fun startJavaFx() = withContext(Dispatchers.IO) { javaFxStarted }
+internal suspend fun startJavaFx() = withContext(Dispatchers.IO) { javaFxStarted }
 
 // One picture of the video, a new object each time, so that the pane draws again
 private class Frame(val bitmap: ImageBitmap)

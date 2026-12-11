@@ -14,13 +14,50 @@ interface FileOpener {
 }
 
 // Loads the sounds of a note. The pane plays one at a time and releases it before it loads another
+const val DEFAULT_AUDIO_WAVEFORM_BUCKETS = 160
+
+/**
+ * Downsampled dual-envelope waveform (normalized peak & RMS amplitudes in `0f..1f` per bucket)
+ * used to render the static Audacity-style audio curve and resting duration.
+ */
+data class AudioWaveform(
+    val peaks: FloatArray,
+    val rms: FloatArray,
+    val durationMillis: Long,
+) {
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is AudioWaveform &&
+            durationMillis == other.durationMillis &&
+            peaks.contentEquals(other.peaks) &&
+            rms.contentEquals(other.rms))
+
+    override fun hashCode(): Int {
+        var result = peaks.contentHashCode()
+        result = 31 * result + rms.contentHashCode()
+        result = 31 * result + durationMillis.hashCode()
+        return result
+    }
+}
+
 interface SoundPlayer {
     // Whether the app plays a file of this name itself. When it cannot, the play button opens the
     // file in the system's player instead
     fun playsItself(name: String): Boolean
 
+    // True when loadStream() supports progressive random-access playback without full local download
+    val supportsStreaming: Boolean get() = false
+
     // Throws when the file cannot be read as a sound
     suspend fun load(path: String): Sound
+
+    // Plays a progressive audio stream from a RandomAccessByteSource; owns and closes `source`
+    suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String? = null): Sound {
+        runCatching { source.close() }
+        throw UnsupportedOperationException("Streaming is not supported by this SoundPlayer")
+    }
+
+    // Extracts a downsampled peak/RMS waveform + duration from a local audio file, or null if unsupported
+    suspend fun waveformOf(path: String, buckets: Int = DEFAULT_AUDIO_WAVEFORM_BUCKETS): AudioWaveform? = null
 }
 
 // A sound loaded by a SoundPlayer, until it is released. Called on the main thread only

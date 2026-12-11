@@ -89,8 +89,17 @@ internal suspend fun attachmentItemsOf(
                         } else {
                             null
                         }
+                        val localSize = if (
+                            kind == NoteeAttachmentKind.Audio &&
+                            file != null
+                        ) {
+                            sizeBytes ?: runCatching { storage.fileSize(file.path) }.getOrNull()
+                        } else {
+                            sizeBytes
+                        }
                         val resolvedFile = file?.let {
-                            if (localPosterPath != null && it.posterPath == null) it.copy(posterPath = localPosterPath) else it
+                            val withPoster = if (localPosterPath != null && it.posterPath == null) it.copy(posterPath = localPosterPath) else it
+                            if (localSize != null && withPoster.sizeBytes == null) withPoster.copy(sizeBytes = localSize) else withPoster
                         } ?: attachedFile(
                             embed = embed,
                             path = "",
