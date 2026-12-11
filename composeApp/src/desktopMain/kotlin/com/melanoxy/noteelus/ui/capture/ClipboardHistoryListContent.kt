@@ -4,6 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -40,6 +44,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +87,8 @@ internal fun ClipboardHistoryListContent(
     onTogglePaused: () -> Unit,
     onClearUnpinned: () -> Unit,
     autoFocusSearch: Boolean = true,
+    compact: Boolean = false,
+    shortcutHint: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -96,103 +103,388 @@ internal fun ClipboardHistoryListContent(
         }
     }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Search & controls header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+    ) {
+        if (compact) {
+            CompactClipboardSearchBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                shortcutHint = shortcutHint,
+                focusRequester = focusRequester,
+            )
+        } else {
+            // Search & controls header
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Notee.colors.insetBg)
-                    .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = NoteeIconPack.Search,
-                    contentDescription = null,
-                    tint = Notee.colors.textFaded,
-                    modifier = Modifier.size(14.dp),
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = "Rechercher dans le presse-papiers…",
-                            style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
-                            maxLines = 1,
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Notee.colors.insetBg)
+                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = NoteeIconPack.Search,
+                        contentDescription = null,
+                        tint = Notee.colors.textFaded,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "Rechercher dans le presse-papiers…",
+                                style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.textFaded),
+                                maxLines = 1,
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = onQueryChange,
+                            singleLine = true,
+                            textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                            cursorBrush = SolidColor(Notee.colors.accent),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                         )
                     }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    )
                 }
+
+                SmallActionChip(
+                    label = if (isPaused) "Reprendre" else "Pause",
+                    isActive = isPaused,
+                    onClick = onTogglePaused,
+                )
+                SmallActionChip(
+                    label = "Vider",
+                    isActive = false,
+                    onClick = onClearUnpinned,
+                )
             }
 
-            SmallActionChip(
-                label = if (isPaused) "Reprendre" else "Pause",
-                isActive = isPaused,
-                onClick = onTogglePaused,
-            )
-            SmallActionChip(
-                label = "Vider",
-                isActive = false,
-                onClick = onClearUnpinned,
-            )
-        }
-
-        if (!linkedNoteTitle.isNullOrBlank()) {
-            Text(
-                text = "Journal lié : $linkedNoteTitle",
-                style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.accent),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!linkedNoteTitle.isNullOrBlank()) {
+                Text(
+                    text = "Journal lié : $linkedNoteTitle",
+                    style = EditorStyle().copy(fontSize = SmallTextSize, color = Notee.colors.accent),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         if (entries.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxWidth().height(160.dp),
+                modifier = Modifier.fillMaxWidth().then(if (compact) Modifier.weight(1f) else Modifier.height(160.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = if (isPaused) "Historique en pause" else "Aucun élément dans l'historique",
-                    style = NoteeStyle().copy(color = Notee.colors.textFaded, fontSize = 13.sp),
+                    style = NoteeStyle().copy(
+                        color = if (compact) Notee.colors.textMuted else Notee.colors.textFaded,
+                        fontSize = if (compact) 12.sp else 13.sp,
+                    ),
                 )
             }
         } else {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = compact),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
             ) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
-                    ClipboardEntryRow(
-                        entry = entry,
-                        index = index,
-                        isSelected = index == selectedIndex,
-                        imageFile = if (entry.kind == ClipboardItemKind.IMAGE) imageFileOf(entry) else null,
-                        onClick = {
-                            onSelectIndex(index)
-                            onPasteEntry(entry, false)
-                        },
-                        onSendToNoteelus = { onSendToNoteelus(entry) },
-                        onTogglePin = { onTogglePin(entry) },
-                        onDelete = { onDeleteEntry(entry) },
-                    )
+                    val imgFile = if (entry.kind == ClipboardItemKind.IMAGE) imageFileOf(entry) else null
+                    if (compact) {
+                        CompactClipboardEntryRow(
+                            entry = entry,
+                            index = index,
+                            isSelected = index == selectedIndex,
+                            imageFile = imgFile,
+                            onClick = {
+                                onSelectIndex(index)
+                                onPasteEntry(entry, false)
+                            },
+                            onSendToNoteelus = { onSendToNoteelus(entry) },
+                            onTogglePin = { onTogglePin(entry) },
+                            onDelete = { onDeleteEntry(entry) },
+                        )
+                    } else {
+                        ClipboardEntryRow(
+                            entry = entry,
+                            index = index,
+                            isSelected = index == selectedIndex,
+                            imageFile = imgFile,
+                            onClick = {
+                                onSelectIndex(index)
+                                onPasteEntry(entry, false)
+                            },
+                            onSendToNoteelus = { onSendToNoteelus(entry) },
+                            onTogglePin = { onTogglePin(entry) },
+                            onDelete = { onDeleteEntry(entry) },
+                        )
+                    }
                 }
             }
         }
+
+        if (compact) {
+            CompactClipboardFooter(
+                entryCount = entries.size,
+                isPaused = isPaused,
+                linkedNoteTitle = linkedNoteTitle,
+                onTogglePaused = onTogglePaused,
+                onClearUnpinned = onClearUnpinned,
+            )
+        }
     }
+}
+
+@Composable
+private fun CompactClipboardSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    shortcutHint: String?,
+    focusRequester: FocusRequester,
+) {
+    val bg = if (Notee.colors.isDark) {
+        Notee.colors.windowBg.copy(alpha = 0.7f)
+    } else {
+        Notee.colors.windowBg.copy(alpha = 0.9f)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = NoteeIconPack.Search,
+            contentDescription = null,
+            tint = Notee.colors.textHint,
+            modifier = Modifier.size(13.dp),
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(
+                    text = "Rechercher…",
+                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textHint),
+                    maxLines = 1,
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                cursorBrush = SolidColor(Notee.colors.accent),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            )
+        }
+        if (!shortcutHint.isNullOrBlank()) {
+            Text(
+                text = shortcutHint,
+                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactClipboardEntryRow(
+    entry: ClipboardEntry,
+    index: Int,
+    isSelected: Boolean,
+    imageFile: File?,
+    onClick: () -> Unit,
+    onSendToNoteelus: () -> Unit,
+    onTogglePin: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val thumb by produceState<ImageBitmap?>(null, imageFile?.absolutePath) {
+        value = if (imageFile == null) null else withContext(Dispatchers.IO) {
+            runCatching { SkiaImage.makeFromEncoded(imageFile.readBytes()).toComposeImageBitmap() }.getOrNull()
+        }
+    }
+    val metaLine = remember(entry.sourceApp, entry.createdAtMs) {
+        listOfNotNull(
+            entry.sourceApp?.takeIf { it.isNotBlank() },
+            formatRelativeAge(entry.createdAtMs),
+        ).joinToString(" · ")
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (isSelected || hovered) Notee.colors.menuLit else Color.Transparent)
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(modifier = Modifier.width(16.dp), contentAlignment = Alignment.Center) {
+            when {
+                entry.isPinned -> Text(
+                    text = "★",
+                    textAlign = TextAlign.Center,
+                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.accent),
+                )
+                index in 0..8 -> Text(
+                    text = "${index + 1}",
+                    textAlign = TextAlign.Center,
+                    style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+                )
+            }
+        }
+
+        if (thumb != null) {
+            Image(
+                bitmap = thumb!!,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)),
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.previewTitle,
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = metaLine,
+                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (hovered || isSelected) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                CompactRowIcon(
+                    icon = ActionbarIconPack.Plus,
+                    tint = Notee.colors.accent,
+                    onClick = onSendToNoteelus,
+                )
+                CompactRowIcon(
+                    icon = if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
+                    tint = if (entry.isPinned) Notee.colors.accent else Notee.colors.textMuted,
+                    onClick = onTogglePin,
+                )
+                CompactRowIcon(
+                    icon = ActionbarIconPack.Trash,
+                    tint = Notee.colors.textMuted,
+                    onClick = onDelete,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactRowIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (hovered) Notee.colors.menuLit else Color.Transparent)
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+    }
+}
+
+@Composable
+private fun CompactClipboardFooter(
+    entryCount: Int,
+    isPaused: Boolean,
+    linkedNoteTitle: String?,
+    onTogglePaused: () -> Unit,
+    onClearUnpinned: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = linkedNoteTitle?.takeIf { it.isNotBlank() }?.let { "Journal lié : $it" }
+                ?: "$entryCount éléments",
+            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textHint),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactTextButton(
+                label = if (isPaused) "Reprendre" else "Pause",
+                isHighlighted = isPaused,
+                onClick = onTogglePaused,
+            )
+            CompactTextButton(
+                label = "Vider",
+                isHighlighted = false,
+                onClick = onClearUnpinned,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactTextButton(
+    label: String,
+    isHighlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val color = when {
+        isHighlighted -> Notee.colors.accent
+        hovered -> Notee.colors.text
+        else -> Notee.colors.textMuted
+    }
+    Text(
+        text = label,
+        style = NoteeStyle().copy(fontSize = 11.sp, color = color),
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+    )
 }
 
 @Composable

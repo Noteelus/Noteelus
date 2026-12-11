@@ -246,11 +246,20 @@ class DesktopGlobalHotkeyRegistry {
         private const val MOD_NOREPEAT = 0x4000
 
         fun formatShortcutLabel(keyCode: Int, modifiersMask: Int, isMac: Boolean): String {
+            val keyText = KeyEvent.getKeyText(keyCode).uppercase()
+            if (isMac) {
+                return buildString {
+                    if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) append('⌘')
+                    if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) append('⇧')
+                    if ((modifiersMask and CaptureShortcutAction.MOD_ALT) != 0) append('⌥')
+                    append(keyText)
+                }
+            }
             val parts = mutableListOf<String>()
-            if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) parts += if (isMac) "Cmd" else "Ctrl"
+            if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) parts += "Ctrl"
             if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) parts += "Shift"
-            if ((modifiersMask and CaptureShortcutAction.MOD_ALT) != 0) parts += if (isMac) "Option" else "Alt"
-            parts += KeyEvent.getKeyText(keyCode).uppercase()
+            if ((modifiersMask and CaptureShortcutAction.MOD_ALT) != 0) parts += "Alt"
+            parts += keyText
             return parts.joinToString("+")
         }
 
