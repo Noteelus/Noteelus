@@ -62,6 +62,7 @@ class DesktopGlobalHotkeyRegistry {
             eventKind = K_EVENT_HOTKEY_PRESSED
         }
         val handlerProc = EventHandlerProc { _, event, _ ->
+            var handled = false
             runCatching {
                 if (event != null) {
                     val hotKeyId = EventHotKeyID()
@@ -78,11 +79,12 @@ class DesktopGlobalHotkeyRegistry {
                     if (err == 0 && hotKeyId.signature == SIGNATURE_NTLC) {
                         bindings[hotKeyId.id]?.let { b ->
                             SwingUtilities.invokeLater { b.onTrigger() }
+                            handled = true
                         }
                     }
                 }
             }
-            0
+            if (handled) 0 else EVENT_NOT_HANDLED_ERR
         }
         val handlerRef = PointerByReference()
         val target = carbon.GetApplicationEventTarget() ?: return null
@@ -160,6 +162,7 @@ class DesktopGlobalHotkeyRegistry {
     private fun toMacModifiers(mask: Int): Int {
         var m = 0
         if ((mask and CaptureShortcutAction.MOD_PRIMARY) != 0) m = m or MAC_CMD_KEY
+        if ((mask and CaptureShortcutAction.MOD_CTRL) != 0) m = m or MAC_CONTROL_KEY
         if ((mask and CaptureShortcutAction.MOD_SHIFT) != 0) m = m or MAC_SHIFT_KEY
         if ((mask and CaptureShortcutAction.MOD_ALT) != 0) m = m or MAC_OPTION_KEY
         return m
@@ -167,9 +170,9 @@ class DesktopGlobalHotkeyRegistry {
 
     private fun toWinModifiers(mask: Int): Int {
         var m = 0
-        if ((mask and CaptureShortcutAction.MOD_PRIMARY) != 0) m = m or MOD_CONTROL
-        if ((mask and CaptureShortcutAction.MOD_SHIFT) != 0) m = m or MOD_SHIFT
+        if ((mask and (CaptureShortcutAction.MOD_PRIMARY or CaptureShortcutAction.MOD_CTRL)) != 0) m = m or MOD_CONTROL
         if ((mask and CaptureShortcutAction.MOD_ALT) != 0) m = m or MOD_ALT
+        if ((mask and CaptureShortcutAction.MOD_SHIFT) != 0) m = m or MOD_SHIFT
         return m
     }
 
@@ -232,13 +235,15 @@ class DesktopGlobalHotkeyRegistry {
     companion object {
         private const val SIGNATURE_NTLC = 0x4E544C43 // 'NTLC'
         private const val K_EVENT_CLASS_KEYBOARD = 0x6B657962 // 'keyb'
-        private const val K_EVENT_HOTKEY_PRESSED = 6
+        private const val K_EVENT_HOTKEY_PRESSED = 5
         private const val K_EVENT_PARAM_DIRECT_OBJECT = 0x2D2D2D2D // '----'
         private const val TYPE_EVENT_HOTKEY_ID = 0x686B6964 // 'hkid'
+        private const val EVENT_NOT_HANDLED_ERR = -9874
 
         private const val MAC_CMD_KEY = 1 shl 8
         private const val MAC_SHIFT_KEY = 1 shl 9
         private const val MAC_OPTION_KEY = 1 shl 11
+        private const val MAC_CONTROL_KEY = 1 shl 12
 
         private const val MOD_ALT = 0x0001
         private const val MOD_CONTROL = 0x0002
@@ -249,16 +254,17 @@ class DesktopGlobalHotkeyRegistry {
             val keyText = KeyEvent.getKeyText(keyCode).uppercase()
             if (isMac) {
                 return buildString {
-                    if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) append('⌘')
-                    if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) append('⇧')
+                    if ((modifiersMask and CaptureShortcutAction.MOD_CTRL) != 0) append('⌃')
                     if ((modifiersMask and CaptureShortcutAction.MOD_ALT) != 0) append('⌥')
+                    if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) append('⇧')
+                    if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) append('⌘')
                     append(keyText)
                 }
             }
             val parts = mutableListOf<String>()
-            if ((modifiersMask and CaptureShortcutAction.MOD_PRIMARY) != 0) parts += "Ctrl"
-            if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) parts += "Shift"
+            if ((modifiersMask and (CaptureShortcutAction.MOD_PRIMARY or CaptureShortcutAction.MOD_CTRL)) != 0) parts += "Ctrl"
             if ((modifiersMask and CaptureShortcutAction.MOD_ALT) != 0) parts += "Alt"
+            if ((modifiersMask and CaptureShortcutAction.MOD_SHIFT) != 0) parts += "Shift"
             parts += keyText
             return parts.joinToString("+")
         }

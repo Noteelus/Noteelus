@@ -20,25 +20,31 @@ enum class CaptureDestinationKind(val wireValue: String) {
 private const val SHORTCUT_MOD_PRIMARY = 1
 private const val SHORTCUT_MOD_SHIFT = 2
 private const val SHORTCUT_MOD_ALT = 4
+private const val SHORTCUT_MOD_CTRL = 8
 
 enum class CaptureShortcutAction(
     val prefKey: String,
     val defaultMacHint: String,
     val defaultWinHint: String,
     val defaultKeyCode: Int,
-    val defaultModifiersMask: Int,
 ) {
-    CLIPBOARD_HISTORY("clipboard_history", "Cmd+Shift+V", "Ctrl+Shift+V", 0x56 /* V */, SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT),
-    TEXT_CAPTURE("text_capture", "Cmd+Shift+N", "Ctrl+Shift+N", 0x4E /* N */, SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT),
-    SCREENSHOT_AREA("screenshot_area", "Cmd+Shift+2", "Ctrl+Shift+2", 0x32 /* 2 */, SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT),
-    SCROLL_SCREENSHOT("scroll_screenshot", "Cmd+Shift+3", "Ctrl+Shift+3", 0x33 /* 3 */, SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT),
-    VIDEO_CAPTURE("video_capture", "Cmd+Shift+4", "Ctrl+Shift+4", 0x34 /* 4 */, SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT),
-    WEBCLIP("webclip", "Cmd+Shift+W", "Ctrl+Shift+W", 0x57 /* W */, SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT);
+    CLIPBOARD_HISTORY("clipboard_history", "Ctrl+Shift+V", "Ctrl+Alt+Shift+V", 0x56 /* V */),
+    TEXT_CAPTURE("text_capture", "Ctrl+Shift+N", "Ctrl+Alt+Shift+N", 0x4E /* N */),
+    SCREENSHOT_AREA("screenshot_area", "Ctrl+Shift+2", "Ctrl+Alt+Shift+2", 0x32 /* 2 */),
+    SCROLL_SCREENSHOT("scroll_screenshot", "Ctrl+Shift+3", "Ctrl+Alt+Shift+3", 0x33 /* 3 */),
+    VIDEO_CAPTURE("video_capture", "Ctrl+Shift+4", "Ctrl+Alt+Shift+4", 0x34 /* 4 */),
+    WEBCLIP("webclip", "Ctrl+Shift+W", "Ctrl+Alt+Shift+W", 0x57 /* W */);
+
+    fun defaultModifiersMask(isMacOs: Boolean): Int =
+        if (isMacOs) (SHORTCUT_MOD_CTRL or SHORTCUT_MOD_SHIFT)
+        else (SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_ALT or SHORTCUT_MOD_SHIFT)
 
     companion object {
         const val MOD_PRIMARY = SHORTCUT_MOD_PRIMARY
         const val MOD_SHIFT = SHORTCUT_MOD_SHIFT
         const val MOD_ALT = SHORTCUT_MOD_ALT
+        const val MOD_CTRL = SHORTCUT_MOD_CTRL
+        const val LEGACY_V1_DEFAULT_MODS = SHORTCUT_MOD_PRIMARY or SHORTCUT_MOD_SHIFT
     }
 }
 

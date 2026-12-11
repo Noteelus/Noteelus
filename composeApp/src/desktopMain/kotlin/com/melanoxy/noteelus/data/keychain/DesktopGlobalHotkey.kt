@@ -9,6 +9,7 @@ import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
 import java.awt.GraphicsEnvironment
 import java.util.concurrent.atomic.AtomicBoolean
@@ -47,9 +48,28 @@ class DesktopGlobalHotkey(
                 eventClass = K_EVENT_CLASS_KEYBOARD
                 eventKind = K_EVENT_HOTKEY_PRESSED
             }
-            val handlerProc = EventHandlerProc { _, _, _ ->
-                runCatching { onTrigger() }
-                0
+            val handlerProc = EventHandlerProc { _, event, _ ->
+                var handled = false
+                runCatching {
+                    if (event != null) {
+                        val hotKeyId = EventHotKeyID()
+                        val err = carbon.GetEventParameter(
+                            event,
+                            K_EVENT_PARAM_DIRECT_OBJECT,
+                            TYPE_EVENT_HOTKEY_ID,
+                            null,
+                            hotKeyId.size().toLong(),
+                            null,
+                            hotKeyId.pointer,
+                        )
+                        hotKeyId.read()
+                        if (err == 0 && hotKeyId.signature == SIGNATURE_NTLS && hotKeyId.id == 1) {
+                            onTrigger()
+                            handled = true
+                        }
+                    }
+                }
+                if (handled) 0 else EVENT_NOT_HANDLED_ERR
             }
             val handlerRef = PointerByReference()
             val target = carbon.GetApplicationEventTarget() ?: return
@@ -57,7 +77,7 @@ class DesktopGlobalHotkey(
             if (installErr != 0) return
 
             val hotKeyId = EventHotKeyID().apply {
-                signature = 0x4E544C53 // 'NTLS'
+                signature = SIGNATURE_NTLS
                 id = 1
             }
             val hotKeyRef = PointerByReference()
@@ -155,6 +175,15 @@ class DesktopGlobalHotkey(
             outRef: PointerByReference,
         ): Int
         fun UnregisterEventHotKey(hotKeyRef: Pointer): Int
+        fun GetEventParameter(
+            inEvent: Pointer,
+            inName: Int,
+            inDesiredType: Int,
+            outActualType: IntByReference?,
+            inBufferSize: Long,
+            outActualSize: Pointer?,
+            outData: Pointer,
+        ): Int
 
         companion object {
             val INSTANCE: CarbonLibrary by lazy {
@@ -164,11 +193,15 @@ class DesktopGlobalHotkey(
     }
 
     companion object {
+        private const val SIGNATURE_NTLS = 0x4E544C53 // 'NTLS'
         private const val K_VK_ANSI_L = 0x25
         private const val MAC_CMD_KEY = 1 shl 8
         private const val MAC_SHIFT_KEY = 1 shl 9
         private const val K_EVENT_CLASS_KEYBOARD = 0x6B657962 // 'keyb'
         private const val K_EVENT_HOTKEY_PRESSED = 5
+        private const val K_EVENT_PARAM_DIRECT_OBJECT = 0x2D2D2D2D // '----'
+        private const val TYPE_EVENT_HOTKEY_ID = 0x686B6964 // 'hkid'
+        private const val EVENT_NOT_HANDLED_ERR = -9874
 
         private const val WIN_HOTKEY_ID = 0x4E4C
         private const val MOD_CONTROL = 0x0002
