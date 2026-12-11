@@ -175,6 +175,21 @@ int32_t ncap_tray_get_anchor_rect(double *outX, double *outY, double *outW, doub
         if (!gTrayItem || !gTrayItem.button || !gTrayItem.button.window) return;
         NSWindow *win = gTrayItem.button.window;
         NSRect winRect = [win convertRectToScreen:[gTrayItem.button convertRect:gTrayItem.button.bounds toView:nil]];
+        NSPoint mouse = [NSEvent mouseLocation];
+        NSScreen *mouseScreen = nil;
+        for (NSScreen *screen in [NSScreen screens]) {
+            if (NSPointInRect(mouse, screen.frame)) {
+                mouseScreen = screen;
+                break;
+            }
+        }
+        if (mouseScreen != nil &&
+            !NSIntersectsRect(winRect, mouseScreen.frame) &&
+            mouse.y >= NSMaxY(mouseScreen.frame) - 64.0) {
+            CGFloat barH = fmax(24.0, winRect.size.height);
+            CGFloat itemW = fmax(24.0, winRect.size.width);
+            winRect = NSMakeRect(mouse.x - itemW * 0.5, NSMaxY(mouseScreen.frame) - barH, itemW, barH);
+        }
         NSScreen *primary = [NSScreen screens].firstObject;
         CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
         if (outX) *outX = winRect.origin.x;
@@ -222,6 +237,26 @@ int32_t ncap_pasteboard_is_concealed(void) {
         if ([concealed containsObject:t]) return 1;
     }
     return 0;
+}
+
+int32_t ncap_pasteboard_set_png(const void *pngBytes, int32_t len) {
+    if (!pngBytes || len <= 0) return 0;
+    NSData *pngData = [NSData dataWithBytes:pngBytes length:(NSUInteger)len];
+    if (!pngData) return 0;
+    __block BOOL ok = NO;
+    ncap_run_on_main_sync(^{
+        NSPasteboard *pb = [NSPasteboard generalPasteboard];
+        [pb clearContents];
+        NSPasteboardItem *item = [[NSPasteboardItem alloc] init];
+        BOOL wrotePng = [item setData:pngData forType:NSPasteboardTypePNG];
+        NSImage *img = [[NSImage alloc] initWithData:pngData];
+        NSData *tiffData = img ? [img TIFFRepresentation] : nil;
+        if (tiffData) {
+            [item setData:tiffData forType:NSPasteboardTypeTIFF];
+        }
+        ok = wrotePng && [pb writeObjects:@[item]];
+    });
+    return ok ? 1 : 0;
 }
 
 int32_t ncap_frontmost_app_info(char *outName, int32_t nameLen, char *outBundleId, int32_t bundleLen) {
