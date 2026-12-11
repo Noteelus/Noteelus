@@ -1132,28 +1132,37 @@ class ShowcaseCaptureTest {
                     app.ui {
                         app.noteeManager.setLayoutMode(LayoutMode.Advanced)
                         app.noteeManager.setFirstScreenToFold(true)
-                        app.noteeManager.setExplorerOpen(true)
+                        app.noteeManager.setExplorerOpen(false)
                     }
-                    repeat(14) {
+                    repeat(12) {
                         scene.clockMillis += 36
                         scene.renderFrame()
                         scene.snap()
                     }
-                    scene.snap(repeat = 20)
+                    scene.snap(repeat = 26)
 
-                    // 5. Reveal Split View (plain text on the left, live Pretty View on the right)
+                    // 5. Open Explorer tree briefly near the end
+                    app.ui { app.noteeManager.setExplorerOpen(true) }
+                    repeat(12) {
+                        scene.clockMillis += 36
+                        scene.renderFrame()
+                        scene.snap()
+                    }
+                    scene.snap(repeat = 14)
+
+                    // 6. Brief Editor / Split View peek at the very end
                     app.ui {
                         app.noteeManager.setExplorerOpen(false)
                         app.noteeManager.setFirstScreenToFold(false)
                     }
-                    repeat(14) {
+                    repeat(12) {
                         scene.clockMillis += 36
                         scene.renderFrame()
                         scene.snap()
                     }
-                    scene.snap(repeat = 18)
+                    scene.snap(repeat = 12)
 
-                    // 6. Reset note state and return smoothly to Full Screen Pretty View to close the loop
+                    // 7. Reset note state and return smoothly to Full Screen Pretty View to close the loop
                     app.ui {
                         app.noteRepository.noteEditorSession.edit(app.bufferId) {
                             it.copy(text = heroShowcaseNote(nights = 3, sunsetDone = false, packingUuid = packingUuid))

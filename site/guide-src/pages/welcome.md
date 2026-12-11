@@ -4,7 +4,7 @@ Noteelus is an offline notebook for macOS, Windows, and Android. Use it to plan 
 
 Everything is stored locally on your computer or phone. You do not need to create a Noteelus account, and nothing is sent to a Noteelus server.
 
-::video{light="/assets/clips/split-live.mp4?v=8" dark="/assets/clips/split-live-dark.mp4?v=8" poster-light="/assets/clips/split-live.jpg?v=8" poster-dark="/assets/clips/split-live-dark.jpg?v=8" alt="Noteelus showing a Lisbon Weekend travel note in Full Screen Pretty View, scrolling through itinerary and budget tables, then opening the Explorer and Split View." caption="Read and update a note directly in Full Screen Pretty View, then switch to the Explorer or Split View whenever you need."}
+::video{light="/assets/clips/split-live.mp4?v=9" dark="/assets/clips/split-live-dark.mp4?v=9" poster-light="/assets/clips/split-live.jpg?v=9" poster-dark="/assets/clips/split-live-dark.jpg?v=9" alt="Noteelus showing a Lisbon Weekend travel note in Full Screen Pretty View, scrolling through itinerary and budget tables, then switching to Pretty View with the side rail, Explorer, and Split View." caption="Read and update a note directly in Full Screen Pretty View, then switch to the side rail, Explorer, or Split View whenever you need."}
 
 ## Pick a Topic
 
