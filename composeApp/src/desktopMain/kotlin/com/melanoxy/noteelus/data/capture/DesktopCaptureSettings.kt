@@ -104,6 +104,7 @@ class DesktopCaptureSettings(
         CaptureDestinationKind.ACTIVE_NOTE -> CaptureDestination.ActiveNote
         CaptureDestinationKind.SPECIFIC_NOTE -> defaultDestinationNoteId?.let { CaptureDestination.SpecificNote(it) } ?: CaptureDestination.Inbox
         CaptureDestinationKind.NEW_NOTE -> CaptureDestination.NewNote()
+        CaptureDestinationKind.CLIPBOARD -> CaptureDestination.Inbox
     }
 
     fun toSnapshot(

@@ -8,7 +8,8 @@ enum class CaptureDestinationKind(val wireValue: String) {
     INBOX("inbox"),
     ACTIVE_NOTE("active"),
     SPECIFIC_NOTE("note"),
-    NEW_NOTE("new_note");
+    NEW_NOTE("new_note"),
+    CLIPBOARD("clipboard");
 
     companion object {
         fun fromWire(raw: String?): CaptureDestinationKind =

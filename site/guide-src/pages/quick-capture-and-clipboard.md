@@ -8,7 +8,7 @@ By default, closing the main Noteelus window keeps Noteelus running quietly in t
 
 - **Left-click `#`**: Opens the tray menu with two tabs: **Captures** and **Clipboard**.
 - **Right-click `#`**: Opens the system menu (**Open Noteelus**, **Settings**, **Quit**).
-- **Save to selector**: At the bottom of the **Captures** tab, click the **Save to** pill to cycle where new captures go: **Captures (Inbox)**, **Active note**, **New note**, or a **specific note** chosen in **Settings → Capture & Clipboard**.
+- **Save to selector**: At the bottom of the **Captures** tab, open the **Save to** dropdown menu to choose where new captures go: **Captures (Inbox)**, **Active note**, **New note**, **Clipboard**, or a **specific note** chosen in **Settings → Capture & Clipboard**.
 - **Preview card vs. silent save**: After each capture, a floating preview card lets you confirm or switch the destination, add a caption, copy the result, click **Edit** to annotate an image, or cancel. If you prefer capturing straight into your destination without a preview step, enable **Direct save without preview** in **Settings → Capture & Clipboard**.
 
 ## 2. Screenshots, Quick Annotations & Manual Scroll Capture

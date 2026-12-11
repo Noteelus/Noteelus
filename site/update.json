@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.150",
+  "version": "1.0.153",
   "publishedAt": "2026-12-11",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.150",
-  "summary": "- Added native desktop audio playback and Google Drive streaming for MP3, M4A, AAC, WAV, AIFF, and FLAC attachments (using AVFoundation on macOS and JavaFX Media on Windows/Linux). - Redesigned the inline audio player with a static peak/RMS waveform display, direct click-and-drag scrubbing on the curve, inline volume/mute controls, and consistent online-only cards with local download/copy actions. - Fixed large evicted audio attachments (`ONLINE_ONLY_LARGE`) showing as missing on restart by hydrating cached Google Drive attachment sizes at startup and observing remote attachment updates in open notes.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.153",
+  "summary": "- Replaced the tray popover destination toggle with a proper dropdown menu in **Save to** (**Captures (Inbox)**, **Active note**, **New note**, **Clipboard**, or a chosen note) without closing the menu bar popover, and added **Clipboard** as a first-class capture destination across Settings and capture dialogs. - Polished the macOS `#` menu bar icon spacing with variable width (`NSVariableStatusItemLength`) and tighter margins, and refreshed the website & User Guide with clean sans-serif typography and a dedicated **Menu Bar Capture & Clipboard** guide page.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.150-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.150/Noteelus-1.0.150-mac-apple-silicon.pkg",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.153-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-mac-apple-silicon.pkg",
+      "size": 129015231,
+      "sha256": "8b2b502ae0b81ed7ceb1ccd20f1f379fddc9111b43dc644d096199f84cbab665"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.150-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.150/Noteelus-1.0.150-mac-intel.pkg",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.153-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-mac-intel.pkg",
+      "size": 140823816,
+      "sha256": "b6523478dc31248c0a0ee7372122270b537c06eeb5e0532e9b52818da096c96f"
     },
     "windows": {
-      "name": "Noteelus-1.0.150-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.150/Noteelus-1.0.150-windows.exe",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.153-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-windows.exe",
+      "size": 96385339,
+      "sha256": "7a61c76cdd414e744386d5b67f1cc06fac5076be3f3786ebde5c4ba04977028a"
     },
     "android": {
-      "name": "Noteelus-1.0.150-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.150/Noteelus-1.0.150-android.apk",
-      "size": null,
-      "sha256": null
+      "name": "Noteelus-1.0.153-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-android.apk",
+      "size": 15702062,
+      "sha256": "72a511775db572b491b98141fcd0972077bfcb13b228c9a8f7616bcee388ead0"
     }
   }
 }
