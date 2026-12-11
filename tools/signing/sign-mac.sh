@@ -47,8 +47,7 @@ fi
 
 security unlock-keychain -p "$(cat "$home/password.txt")" "$keychain"
 identity=$(/usr/bin/openssl x509 -in "$home/cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
-# The entitlements the build gave the launcher stay (the Java runtime needs them under the
-# hardened runtime); only who signed changes
-codesign --force --deep --preserve-metadata=entitlements,flags --keychain "$keychain" --sign "$identity" "$app" 2>/dev/null
+entitlements="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/mac-entitlements.plist"
+codesign --force --deep --options runtime --entitlements "$entitlements" --keychain "$keychain" --sign "$identity" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 codesign -d -r- "$app" 2>&1 | grep -q "certificate leaf" || { echo "The app is not signed with the local identity"; exit 1; }

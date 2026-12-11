@@ -97,6 +97,18 @@ def patch_plist(path: Path) -> None:
         if uti.get("UTTypeIdentifier") not in {item["UTTypeIdentifier"] for item in IMPORTED_UTIS}
     ]
     data["UTImportedTypeDeclarations"] = existing_utis + IMPORTED_UTIS
+    data.setdefault(
+        "NSMicrophoneUsageDescription",
+        "Noteelus records microphone audio during screen video captures when you enable the microphone.",
+    )
+    data.setdefault(
+        "NSScreenCaptureUsageDescription",
+        "Noteelus captures screenshots, scroll captures, and screen recordings when you trigger a capture.",
+    )
+    data.setdefault(
+        "NSAppleEventsUsageDescription",
+        "Noteelus reads the active browser tab URL and title when you trigger a Webclip.",
+    )
 
     with path.open("wb") as f:
         plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
