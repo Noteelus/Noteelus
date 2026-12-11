@@ -75,6 +75,7 @@ interface Sound {
     fun seekTo(positionMillis: Long) {}
     fun setVolume(volume: Float) {}
     fun setMuted(muted: Boolean) {}
+    fun setLooping(looping: Boolean) {}
 }
 
 // Plays the videos of a note inside it. A loaded video is a Sound, so that the pane plays one video

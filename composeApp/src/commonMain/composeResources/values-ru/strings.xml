@@ -293,6 +293,8 @@
     <string name="composition_audio_seek">Перемотка аудио</string>
     <string name="composition_audio_stream_hint">Нажмите Воспроизвести для потокового прослушивания</string>
     <string name="composition_audio_online_label">Только онлайн</string>
+    <string name="composition_audio_repeat">Повтор</string>
+    <string name="composition_audio_repeat_off">Отключить повтор</string>
     <string name="composition_video_full_window">Во всё окно, в системном плеере</string>
     <string name="composition_video_seek">Перемотка видео</string>
     <string name="composition_video_volume">Громкость</string>

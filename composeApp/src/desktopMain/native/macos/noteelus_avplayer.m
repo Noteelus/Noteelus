@@ -552,7 +552,7 @@ void nav_play(int64_t handle) {
                 AVPlayer *player = nil;
                 if (!strong.released && strong.seekGen == gen) {
                     strong.seeking = NO;
-                    if (finished && strong.desiredPlaying) {
+                    if (strong.desiredPlaying) {
                         shouldStart = YES;
                         player = strong.player;
                     }
@@ -591,7 +591,7 @@ void nav_seek(int64_t handle, int64_t positionMs) {
         }
         int64_t dur = obj.durationMs;
         int64_t clamped = positionMs < 0 ? 0 : (dur > 0 && positionMs > dur ? dur : positionMs);
-        if (dur > 0 && clamped < dur) {
+        if (clamped == 0 || (dur > 0 && clamped < dur)) {
             obj.ended = NO;
         }
         obj.seeking = YES;
@@ -689,6 +689,16 @@ int32_t nav_get_state(
         BOOL failed = (it.status == AVPlayerItemStatusFailed);
         BOOL playing = !isEnded && !failed && (obj.desiredPlaying || p.rate > 0.0f);
         int64_t dur = obj.durationMs;
+        if (dur <= 0) {
+            CMTime itemDur = it.duration;
+            if (CMTIME_IS_NUMERIC(itemDur)) {
+                int64_t parsedDur = (int64_t)llround(CMTimeGetSeconds(itemDur) * 1000.0);
+                if (parsedDur > 0) {
+                    dur = parsedDur;
+                    obj.durationMs = parsedDur;
+                }
+            }
+        }
         [obj.lock unlock];
 
         int64_t posMs = targetMs;

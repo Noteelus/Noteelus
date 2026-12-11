@@ -207,6 +207,10 @@ private class MacAvSound(
         if (released.get()) return
         synchronized(stateLock) {
             if (released.get()) return
+            val dur = durationRef.get()
+            if (dur > 0L && positionRef.get() >= dur) {
+                positionRef.set(0L)
+            }
             lib.nav_play(handle)
             playingFlag.set(true)
             lastPollNanos.set(System.nanoTime())

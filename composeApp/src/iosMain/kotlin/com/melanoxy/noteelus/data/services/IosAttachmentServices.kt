@@ -143,5 +143,9 @@ private class AvSound(private val player: AVAudioPlayer) : Sound {
         player.volume = if (isMuted) 0f else this.volume
     }
 
+    override fun setLooping(looping: Boolean) {
+        player.numberOfLoops = if (looping) -1 else 0
+    }
+
     override fun release() = player.stop()
 }

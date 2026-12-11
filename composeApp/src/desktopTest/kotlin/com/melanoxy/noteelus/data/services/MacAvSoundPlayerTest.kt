@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -107,6 +109,30 @@ class MacAvSoundPlayerTest {
                 loaded.setMuted(false)
             } finally {
                 loaded.release()
+            }
+
+            // Real playback -> end -> seekTo(0L) + play() replay verification on a short muted WAV
+            val shortWav = File(dir, "short.wav").apply { writeBytes(synthesizeSineWav(durationMillis = 250)) }
+            val replayable = player.load(shortWav.absolutePath)
+            try {
+                replayable.setMuted(true)
+                replayable.play()
+                withTimeoutOrNull(3_000) {
+                    delay(80)
+                    while (replayable.isPlaying) delay(25)
+                }
+                assertFalse(replayable.isPlaying, "first playback should reach end cleanly")
+
+                replayable.seekTo(0L)
+                replayable.play()
+                assertTrue(replayable.isPlaying, "replay after end must start playing again")
+                withTimeoutOrNull(3_000) {
+                    delay(80)
+                    while (replayable.isPlaying) delay(25)
+                }
+                assertFalse(replayable.isPlaying, "second playback should also reach end cleanly")
+            } finally {
+                replayable.release()
             }
 
             // Convert to .m4a via macOS afconvert if available to verify AAC/M4A decode + waveform + stream

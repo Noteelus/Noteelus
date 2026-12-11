@@ -207,7 +207,7 @@ fun App(
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { flushOpenNote() }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
             flushOpenNote()
-            noteeManager.requestStopPlayback()
+            noteeManager.requestStopVideoPlayback()
         }
 
         // Drive: at launch, after an edit, now and then, and on return to the app. Off the main

@@ -24,10 +24,13 @@ interface NoteeManager {
     // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
     val settingsRequestedSharedFlow: SharedFlow<Unit>
     fun requestSettings()
-    // Raised when the app locks, minimizes, hides, or exits so all media playback stops and releases
+    // Raised when the app locks, closes to tray, or exits so all media playback stops and releases
     val stopPlaybackRequestedSharedFlow: SharedFlow<Unit>
     fun requestStopPlayback()
-    // Raised when another desktop window takes focus so audio pauses without losing position
+    // Raised when the app moves to background or minimizes so video stops while audio keeps playing
+    val stopVideoPlaybackRequestedSharedFlow: SharedFlow<Unit>
+    fun requestStopVideoPlayback()
+    // Raised when another desktop window takes focus so video pauses without losing position while audio keeps playing
     val pausePlaybackRequestedSharedFlow: SharedFlow<Unit>
     fun requestPausePlayback()
     // Tracks the stored name of any currently loaded/playing media so background sync never evicts it mid-playback
@@ -94,6 +97,12 @@ class NoteeManagerImpl : NoteeManager {
     override val stopPlaybackRequestedSharedFlow = stopPlaybackRequestedMutableSharedFlow.asSharedFlow()
     override fun requestStopPlayback() {
         stopPlaybackRequestedMutableSharedFlow.tryEmit(Unit)
+    }
+
+    private val stopVideoPlaybackRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val stopVideoPlaybackRequestedSharedFlow = stopVideoPlaybackRequestedMutableSharedFlow.asSharedFlow()
+    override fun requestStopVideoPlayback() {
+        stopVideoPlaybackRequestedMutableSharedFlow.tryEmit(Unit)
     }
 
     private val pausePlaybackRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

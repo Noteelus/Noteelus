@@ -395,7 +395,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 }
                 val windowListener = object : WindowAdapter() {
                     override fun windowIconified(e: WindowEvent?) {
-                        noteeManager.requestStopPlayback()
+                        noteeManager.requestStopVideoPlayback()
                         flushInBackground()
                     }
 
@@ -407,7 +407,7 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                 val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
                 val hiddenListener = object : AppHiddenListener {
                     override fun appHidden(e: AppHiddenEvent?) {
-                        noteeManager.requestStopPlayback()
+                        noteeManager.requestStopVideoPlayback()
                         flushInBackground()
                     }
                     override fun appUnhidden(e: AppHiddenEvent?) = Unit

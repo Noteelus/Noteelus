@@ -36,6 +36,7 @@ data class NoteeAttachmentUiState(
     val onSeek: (NoteeAttachedFile, Long) -> Unit = { _, _ -> },
     val onVolumeChange: (Float) -> Unit = {},
     val onToggleMute: () -> Unit = {},
+    val onToggleLoop: () -> Unit = {},
     // Downsampled peak/RMS waveform + duration for an audio file, null when unavailable
     val waveformOf: suspend (NoteeAttachedFile) -> AudioWaveform? = { null },
     // A video's first picture, at most so many pixels wide, null when the device gives none
@@ -135,6 +136,7 @@ private val noPosterVersion: StateFlow<Int> = MutableStateFlow(0)
 data class NoteeAudioState(
     val volume: Float = 1f,
     val isMuted: Boolean = false,
+    val isLooping: Boolean = false,
 ) {
     val effectiveVolume: Float get() = if (isMuted) 0f else volume
 }

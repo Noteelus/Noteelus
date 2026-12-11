@@ -19,6 +19,8 @@ data class CompositionUiState(
     val onLeaveFullScreen: () -> Unit,
     // The pane left the screen (a phone going back to the explorer): a sound or a video stops
     val onPaneGone: () -> Unit = {},
+    // The app moved to background/stopped: video stops while audio continues playing
+    val onAppStopped: () -> Unit = onPaneGone,
     // The files the pane shows now: the sound or video of a line that was deleted stops
     val onPaneFiles: (paths: Set<String>) -> Unit = {},
     // The dialog of the keys of this device, while it is open

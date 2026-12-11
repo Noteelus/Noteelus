@@ -279,9 +279,9 @@ fun CompositionScreen(
     }
 
     val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
-    // A sound stops when the pane leaves the screen, when its line goes, or when the app stops
+    // A sound stops when the pane leaves the screen or when its line goes; on app stop only video stops so audio keeps playing
     DisposableEffect(Unit) { onDispose { compositionUiState.onPaneGone() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { compositionUiState.onPaneGone() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { compositionUiState.onAppStopped() }
     LaunchedEffect(compositionItems) {
         compositionUiState.onPaneFiles(filesOf(compositionItems, HashSet()))
         largeViewer.update(noteeLargeEntriesOf(attachmentsOf(compositionItems, ArrayList())))
