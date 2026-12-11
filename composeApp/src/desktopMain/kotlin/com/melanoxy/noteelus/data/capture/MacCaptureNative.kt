@@ -8,6 +8,7 @@ import com.sun.jna.ptr.IntByReference
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
 import javax.swing.SwingUtilities
 
 private const val MAC_CAPTURE_RESOURCE_PATH = "macos/libnoteelus_capture.dylib"
@@ -15,6 +16,10 @@ private const val MAC_CAPTURE_RESOURCE_PATH = "macos/libnoteelus_capture.dylib"
 internal interface NoteelusCaptureLib : Library {
     fun interface TrayCallback : Callback {
         fun invoke(action: Int)
+    }
+
+    fun interface VoidCallback : Callback {
+        fun invoke()
     }
 
     fun ncap_available(): Int
@@ -56,6 +61,8 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_end_background_capture()
     fun ncap_configure_overlay_window(windowTitleUtf8: String, levelKind: Int)
     fun ncap_configure_screen_overlay_window(windowTitleUtf8: String, x: Double, y: Double, w: Double, h: Double)
+    fun ncap_start_outside_click_monitor(ownerTitleUtf8: String, cb: VoidCallback)
+    fun ncap_stop_outside_click_monitor()
 
     fun ncap_list_windows(outJson: ByteArray, outCap: Int): Int
 
@@ -167,6 +174,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
     private var keepCallback: NoteelusCaptureLib.TrayCallback? = null
 
     @Volatile
+    private var keepOutsideClickCallback: NoteelusCaptureLib.VoidCallback? = null
+    private val outsideClickToken = AtomicLong(0L)
+
+    @Volatile
     private var reusableBgraBuf = ByteArray(1920 * 1080 * 4)
 
     override val isSupported: Boolean get() = lib != null
@@ -245,6 +256,22 @@ class MacCapturePlatform : DesktopCapturePlatform {
 
     override fun configureScreenOverlayWindow(windowTitle: String, x: Double, y: Double, width: Double, height: Double) {
         lib?.ncap_configure_screen_overlay_window(windowTitle, x, y, width, height)
+    }
+
+    override fun registerOutsideClickDismiss(ownerWindowTitle: String, onOutsideClick: () -> Unit): () -> Unit {
+        val native = lib ?: return {}
+        val token = outsideClickToken.incrementAndGet()
+        val cb = NoteelusCaptureLib.VoidCallback {
+            SwingUtilities.invokeLater { onOutsideClick() }
+        }
+        keepOutsideClickCallback = cb
+        native.ncap_start_outside_click_monitor(ownerWindowTitle, cb)
+        return {
+            if (outsideClickToken.compareAndSet(token, token)) {
+                native.ncap_stop_outside_click_monitor()
+                keepOutsideClickCallback = null
+            }
+        }
     }
 
     override fun getFrontmostAppInfo(): FrontmostAppInfo? {

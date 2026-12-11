@@ -809,6 +809,7 @@ class DesktopCaptureCoordinator(
             onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
             onConfigureWindow = { platform.configureOverlayWindow("Noteelus Tray", isScreenOverlay = false) },
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
+            onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Tray", cb) },
         )
 
         DesktopClipboardPaletteWindow(
@@ -826,6 +827,7 @@ class DesktopCaptureCoordinator(
             onTogglePaused = { setClipboardPaused(!settings.clipboardPaused) },
             onUnlockApp = onOpenMainWindow,
             onConfigurePreviewWindow = { platform.configureOverlayWindow("Aperçu presse-papiers", isScreenOverlay = false) },
+            onRegisterOutsideClick = { cb -> platform.registerOutsideClickDismiss("Noteelus Presse-papiers", cb) },
         )
 
         DesktopQuickTextCaptureWindow(

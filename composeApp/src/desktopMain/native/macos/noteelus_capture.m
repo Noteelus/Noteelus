@@ -20,6 +20,7 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 typedef void (*ncap_tray_click_cb)(int32_t action);
+typedef void (*ncap_void_cb)(void);
 
 static void ncap_write_err(NSError *error, const char *fallback, char *errBuf, int32_t errLen) {
     if (!errBuf || errLen <= 0) return;
@@ -203,7 +204,10 @@ int32_t ncap_tray_get_anchor_rect(double *outX, double *outY, double *outW, doub
     return found;
 }
 
+void ncap_stop_outside_click_monitor(void);
+
 void ncap_tray_destroy(void) {
+    ncap_stop_outside_click_monitor();
     ncap_run_on_main_sync(^{
         if (gTrayItem) {
             [[NSStatusBar systemStatusBar] removeStatusItem:gTrayItem];
@@ -352,6 +356,90 @@ void ncap_end_background_capture(void) {
                 [win orderBack:nil];
             }
         }
+    });
+}
+
+static id gOutsideGlobalMon = nil;
+static id gOutsideLocalMon = nil;
+static ncap_void_cb gOutsideClickCb = NULL;
+static NSString *gOutsideOwnerTitle = nil;
+
+void ncap_stop_outside_click_monitor(void) {
+    ncap_run_on_main_sync(^{
+        if (gOutsideGlobalMon) {
+            [NSEvent removeMonitor:gOutsideGlobalMon];
+            gOutsideGlobalMon = nil;
+        }
+        if (gOutsideLocalMon) {
+            [NSEvent removeMonitor:gOutsideLocalMon];
+            gOutsideLocalMon = nil;
+        }
+        gOutsideClickCb = NULL;
+        gOutsideOwnerTitle = nil;
+    });
+}
+
+void ncap_start_outside_click_monitor(const char *ownerTitleUtf8, ncap_void_cb cb) {
+    NSString *ownerTitle = ownerTitleUtf8 ? [NSString stringWithUTF8String:ownerTitleUtf8] : nil;
+    ncap_run_on_main_sync(^{
+        if (gOutsideGlobalMon) {
+            [NSEvent removeMonitor:gOutsideGlobalMon];
+            gOutsideGlobalMon = nil;
+        }
+        if (gOutsideLocalMon) {
+            [NSEvent removeMonitor:gOutsideLocalMon];
+            gOutsideLocalMon = nil;
+        }
+        gOutsideClickCb = NULL;
+        gOutsideOwnerTitle = nil;
+        if (!cb || ownerTitle.length == 0) return;
+        gOutsideOwnerTitle = ownerTitle;
+        gOutsideClickCb = cb;
+
+        NSEventMask mask = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
+        gOutsideGlobalMon = [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:^(__unused NSEvent *ev) {
+            NSPoint mouse = [NSEvent mouseLocation];
+            if (gTrayItem && gTrayItem.button && gTrayItem.button.window &&
+                NSPointInRect(mouse, gTrayItem.button.window.frame)) {
+                return;
+            }
+            NSString *owner = gOutsideOwnerTitle;
+            for (NSWindow *win in [NSApp windows]) {
+                if (!win.isVisible) continue;
+                if ((owner && [win.title isEqualToString:owner]) ||
+                    [win.title isEqualToString:@"Aperçu presse-papiers"]) {
+                    if (NSPointInRect(mouse, win.frame)) {
+                        return;
+                    }
+                }
+            }
+            ncap_void_cb fn = gOutsideClickCb;
+            if (fn) fn();
+        }];
+
+        gOutsideLocalMon = [NSEvent addLocalMonitorForEventsMatchingMask:mask handler:^NSEvent *(NSEvent *ev) {
+            NSWindow *clickedWin = ev.window;
+            if (clickedWin != nil) {
+                if (gTrayItem && gTrayItem.button && clickedWin == gTrayItem.button.window) {
+                    return ev;
+                }
+                NSString *owner = gOutsideOwnerTitle;
+                if ((owner && [clickedWin.title isEqualToString:owner]) ||
+                    [clickedWin.title isEqualToString:@"Aperçu presse-papiers"]) {
+                    return ev;
+                }
+                if (clickedWin.parentWindow != nil && owner &&
+                    [clickedWin.parentWindow.title isEqualToString:owner]) {
+                    return ev;
+                }
+                if (clickedWin.title.length == 0) {
+                    return ev;
+                }
+                ncap_void_cb fn = gOutsideClickCb;
+                if (fn) fn();
+            }
+            return ev;
+        }];
     });
 }
 

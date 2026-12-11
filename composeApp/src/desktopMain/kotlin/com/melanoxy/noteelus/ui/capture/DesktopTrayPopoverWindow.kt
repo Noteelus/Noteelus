@@ -35,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,6 +73,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
 import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettingsSnapshot
+import com.melanoxy.noteelus.data.capture.DesktopGlobalHotkeyRegistry
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
@@ -117,8 +119,19 @@ internal fun DesktopTrayPopoverWindow(
     onToggleClipboardPaused: () -> Unit,
     onConfigureWindow: () -> Unit = {},
     onConfigurePreviewWindow: () -> Unit = {},
+    onRegisterOutsideClick: (onOutsideClick: () -> Unit) -> () -> Unit = { {} },
 ) {
     if (!visible) return
+
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    DisposableEffect(visible) {
+        val stopOutside = onRegisterOutsideClick { currentOnDismiss() }
+        val stopEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener { currentOnDismiss() }
+        onDispose {
+            stopEsc()
+            stopOutside()
+        }
+    }
 
     var activeTab by remember(visible, initialTab) { mutableIntStateOf(initialTab) }
     var hoveredClipEntry by remember(visible, activeTab) { mutableStateOf<ClipboardEntry?>(null) }
@@ -164,14 +177,18 @@ internal fun DesktopTrayPopoverWindow(
     ) {
         LaunchedEffect(window) {
             onConfigureWindow()
-            window.addWindowFocusListener(object : WindowFocusListener {
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
+        }
+        DisposableEffect(window) {
+            val focusListener = object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) = Unit
                 override fun windowLostFocus(e: WindowEvent?) {
                     onDismiss()
                 }
-            })
-            kotlinx.coroutines.delay(50L)
-            onConfigureWindow()
+            }
+            window.addWindowFocusListener(focusListener)
+            onDispose { window.removeWindowFocusListener(focusListener) }
         }
 
         NoteeTheme(
