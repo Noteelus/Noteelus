@@ -78,6 +78,7 @@ class DriveSyncService(
     private val accountKey: String = "",
     private val onForgetGone: (suspend (Set<String>) -> Unit)? = null,
     private val captureVideoPoster: (suspend (filePath: String, storedName: String) -> Unit)? = null,
+    private val captureAudioWaveform: (suspend (filePath: String, storedName: String) -> Unit)? = null,
     private val isFileActivelyPlaying: (String) -> Boolean = { false },
     private val versionHistory: NoteVersionHistoryStore? = storage?.let { NoteVersionHistoryStore(it) },
 ) : DriveSync {
@@ -240,6 +241,7 @@ class DriveSyncService(
             localMediaVersionFlow = localMediaVersionFlow,
             allLocalNotes = { accountDao.raw.allNotes() },
             captureVideoPoster = captureVideoPoster,
+            captureAudioWaveform = captureAudioWaveform,
             syncProgressFlow = syncProgressFlow,
             isFileActivelyPlaying = isFileActivelyPlaying,
             cacheMutex = cacheMutex,

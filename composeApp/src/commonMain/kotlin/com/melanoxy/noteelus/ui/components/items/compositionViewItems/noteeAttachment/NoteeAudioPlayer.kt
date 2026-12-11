@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,9 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -88,12 +95,10 @@ import noteelus.composeapp.generated.resources.composition_attachment_failed
 import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
 import noteelus.composeapp.generated.resources.composition_attachment_retry
 import noteelus.composeapp.generated.resources.composition_audio_loading
-import noteelus.composeapp.generated.resources.composition_audio_online_label
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_audio_seek
-import noteelus.composeapp.generated.resources.composition_audio_stream_hint
 import noteelus.composeapp.generated.resources.composition_video_mute
 import noteelus.composeapp.generated.resources.composition_video_unmute
 import noteelus.composeapp.generated.resources.composition_video_volume
@@ -175,7 +180,7 @@ internal fun NoteeAudioPlayer(
         AttachmentTransfer.Failed -> stringResource(Res.string.composition_attachment_failed)
         AttachmentTransfer.NotOnDrive -> stringResource(Res.string.composition_attachment_not_on_drive)
         AttachmentTransfer.Coming -> stringResource(Res.string.composition_attachment_coming)
-        null -> stringResource(Res.string.composition_audio_online_label)
+        null -> null
     }
     val localMetaText = if (sizeText != null) "$extLabel · $sizeText" else extLabel
     val onlineMetaText = listOfNotNull("Drive", extLabel, sizeText, onlineStatusLabel).joinToString(" · ")
@@ -202,7 +207,6 @@ internal fun NoteeAudioPlayer(
 
     val cardBg = if (colors.isDark) colors.insetBg else Color(0xFFF5F6F8)
     val cardBorder = colors.cardBorder
-    val outlinedIdle = isOnlineOnly && own == null && !isLoading
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val cardWidth = maxWidth
@@ -227,15 +231,7 @@ internal fun NoteeAudioPlayer(
                     val btnModifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .then(
-                            if (outlinedIdle) {
-                                Modifier
-                                    .background(colors.accent.copy(alpha = 0.14f))
-                                    .border(1.5.dp, colors.accent, CircleShape)
-                            } else {
-                                Modifier.background(colors.accent)
-                            },
-                        )
+                        .background(colors.accent)
                         .then(if (!isLoading) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
                         .clickable(
                             enabled = !isLoading,
@@ -247,13 +243,13 @@ internal fun NoteeAudioPlayer(
                             isLoading -> Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = playButtonDesc,
-                                tint = if (outlinedIdle) colors.accent else colors.onAccent,
+                                tint = colors.onAccent,
                                 modifier = Modifier.size(18.dp).noteeQuietWait(),
                             )
                             isOnlineOnly && own == null && transfer == AttachmentTransfer.Failed -> Icon(
                                 imageVector = ActionbarIconPack.AlertTriangle,
                                 contentDescription = playButtonDesc,
-                                tint = colors.accent,
+                                tint = colors.onAccent,
                                 modifier = Modifier.size(16.dp),
                             )
                             isPlaying -> Icon(
@@ -265,7 +261,7 @@ internal fun NoteeAudioPlayer(
                             else -> Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = playButtonDesc,
-                                tint = if (outlinedIdle) colors.accent else colors.onAccent,
+                                tint = colors.onAccent,
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -436,6 +432,8 @@ internal fun NoteeAudioPlayer(
                 waveform = shownWaveform,
                 hasRealWaveform = hasRealWaveform,
                 progressFraction = activeProgressFraction,
+                isPlaying = isPlaying,
+                isScrubbing = scrubFraction != null,
                 displayedPositionMillis = displayedPositionMillis,
                 totalDurationMillis = lengthMillis,
                 isOnlineOnlyIdle = isOnlineOnly && own == null,
@@ -465,6 +463,8 @@ private fun AudacityWaveformWell(
     waveform: AudioWaveform,
     hasRealWaveform: Boolean,
     progressFraction: Float?,
+    isPlaying: Boolean,
+    isScrubbing: Boolean,
     displayedPositionMillis: Long,
     totalDurationMillis: Long?,
     isOnlineOnlyIdle: Boolean,
@@ -483,19 +483,26 @@ private fun AudacityWaveformWell(
     val playedPeak = colors.accent.copy(alpha = 0.38f)
     val playedRms = colors.accent.copy(alpha = 0.90f)
     val axisColor = colors.textMuted.copy(alpha = 0.22f)
-    val alphaScale = when {
-        isOnlineOnlyIdle && !hasRealWaveform -> 0.28f
-        isOnlineOnlyIdle -> 0.42f
-        !hasRealWaveform -> 0.38f
-        else -> 1f
-    }
+    val alphaScale = if (hasRealWaveform) 1f else 0.55f
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressFraction ?: 0f,
+        animationSpec = if (isPlaying && !isScrubbing && progressFraction != null) {
+            tween(durationMillis = 80, easing = LinearEasing)
+        } else {
+            snap()
+        },
+        label = "audioPlayhead",
+    )
+    val renderedProgress = if (progressFraction != null) animatedProgress else null
 
     val showTimeMarkers = !forExport && totalDurationMillis != null && totalDurationMillis >= 10_000L
-    val wellHeight = if (isOnlineOnlyIdle) 60.dp else 70.dp
+    val wellHeight = 70.dp
     val seekLabel = stringResource(Res.string.composition_audio_seek)
     val currentOnChange by rememberUpdatedState(onScrubChange)
     val currentOnCommit by rememberUpdatedState(onScrubCommit)
     val interactions = remember { MutableInteractionSource() }
+    val canClickIdleCloud = !canScrub && isOnlineOnlyIdle && !forExport && transfer != AttachmentTransfer.Coming
 
     BoxWithConstraints(
         modifier = Modifier
@@ -505,6 +512,15 @@ private fun AudacityWaveformWell(
             .background(wellBg)
             .border(1.dp, wellBorder, RoundedCornerShape(WAVE_WELL_CORNER))
             .then(if (canScrub) Modifier.pointerHoverIcon(PointerIcon.Hand).hoverable(interactions) else Modifier)
+            .then(
+                if (canClickIdleCloud) {
+                    Modifier
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(role = Role.Button, onClick = onOverlayClick)
+                } else {
+                    Modifier
+                },
+            )
             .pointerInput(canScrub) {
                 if (!canScrub) return@pointerInput
                 awaitEachGesture {
@@ -557,7 +573,7 @@ private fun AudacityWaveformWell(
         val boxWidthPx = with(density) { maxWidth.toPx() }
         val padPx = with(density) { 10.dp.toPx() }
         val waveWidthPx = (boxWidthPx - padPx * 2f).coerceAtLeast(1f)
-        val splitX = progressFraction?.let { padPx + waveWidthPx * it.coerceIn(0f, 1f) }
+        val splitX = renderedProgress?.let { padPx + waveWidthPx * it.coerceIn(0f, 1f) }
 
         val peakPath = remember { Path() }
         val rmsPath = remember { Path() }
@@ -581,7 +597,7 @@ private fun AudacityWaveformWell(
             buildEnvelopePath(peakPath, waveform.peaks, hPad, w, midY, maxAmp)
             buildEnvelopePath(rmsPath, waveform.rms, hPad, w, midY, maxAmp)
 
-            val split = progressFraction?.let { hPad + w * it.coerceIn(0f, 1f) }
+            val split = renderedProgress?.let { hPad + w * it.coerceIn(0f, 1f) }
             if (split != null) {
                 clipRect(left = 0f, top = 0f, right = split, bottom = size.height) {
                     drawPath(peakPath, playedPeak.copy(alpha = playedPeak.alpha * alphaScale))
@@ -591,24 +607,32 @@ private fun AudacityWaveformWell(
                     drawPath(peakPath, unplayedPeak.copy(alpha = unplayedPeak.alpha * alphaScale))
                     drawPath(rmsPath, unplayedRms.copy(alpha = unplayedRms.alpha * alphaScale))
                 }
-                val playheadTop = 4.dp.toPx()
-                val playheadBot = size.height - 3.dp.toPx()
-                drawLine(
-                    color = colors.accent.copy(alpha = 0.24f),
-                    start = Offset(split, playheadTop),
-                    end = Offset(split, playheadBot),
-                    strokeWidth = 6.dp.toPx(),
-                )
+                // Option C (Poignée studio / Voice Memos): Coral playhead bounded above the
+                // time markers with a clean centered vertical handle on the 0 dB axis.
+                val playheadTop = 5.dp.toPx()
+                val playheadBot = topPad + h + 1.dp.toPx()
                 drawLine(
                     color = colors.accent,
                     start = Offset(split, playheadTop),
                     end = Offset(split, playheadBot),
-                    strokeWidth = 2.dp.toPx(),
+                    strokeWidth = 1.5.dp.toPx(),
+                    cap = StrokeCap.Round,
                 )
-                drawCircle(
-                    color = colors.accent,
-                    radius = 3.5.dp.toPx(),
-                    center = Offset(split, playheadTop),
+                val cursorHandleColor = if (colors.isDark) Color(0xFFF3F5F8) else Color(0xFF313131)
+                val handleW = 4.dp.toPx()
+                val handleH = (if (isScrubbing) 18.dp else 16.dp).toPx()
+                val haloPad = 1.5.dp.toPx()
+                drawRoundRect(
+                    color = wellBg,
+                    topLeft = Offset(split - handleW / 2f - haloPad, midY - handleH / 2f - haloPad),
+                    size = Size(handleW + haloPad * 2f, handleH + haloPad * 2f),
+                    cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = cursorHandleColor,
+                    topLeft = Offset(split - handleW / 2f, midY - handleH / 2f),
+                    size = Size(handleW, handleH),
+                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
                 )
             } else {
                 drawPath(peakPath, unplayedPeak.copy(alpha = unplayedPeak.alpha * alphaScale))
@@ -616,7 +640,7 @@ private fun AudacityWaveformWell(
             }
         }
 
-        if (splitX != null && !forExport && totalDurationMillis != null && totalDurationMillis > 0L) {
+        if (isScrubbing && splitX != null && !forExport && totalDurationMillis != null && totalDurationMillis > 0L) {
             val badgeWidthApproxPx = with(density) { 42.dp.toPx() }
             val placeLeft = splitX + badgeWidthApproxPx + with(density) { 10.dp.toPx() } > boxWidthPx
             val badgeX = if (placeLeft) {
@@ -674,68 +698,29 @@ private fun AudacityWaveformWell(
             }
         }
 
-        if (isOnlineOnlyIdle && !forExport) {
+        if (isOnlineOnlyIdle && !forExport && transfer == AttachmentTransfer.Failed) {
             val pillBg = if (colors.isDark) colors.cardBg.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.90f)
             val interaction = remember { MutableInteractionSource() }
-            when (transfer) {
-                AttachmentTransfer.Failed -> {
-                    Text(
-                        text = stringResource(Res.string.composition_attachment_retry),
-                        color = colors.accent,
-                        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(pillBg)
-                            .background(iconButtonBackground(interaction))
-                            .border(1.dp, colors.cardBorder, RoundedCornerShape(999.dp))
-                            .hoverable(interaction)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onOverlayClick,
-                            )
-                            .padding(horizontal = MediumPadding, vertical = 4.dp),
+            Text(
+                text = stringResource(Res.string.composition_attachment_retry),
+                color = colors.accent,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(pillBg)
+                    .background(iconButtonBackground(interaction))
+                    .border(1.dp, colors.cardBorder, RoundedCornerShape(999.dp))
+                    .hoverable(interaction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onOverlayClick,
                     )
-                }
-                AttachmentTransfer.Coming -> Unit
-                else -> {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(pillBg)
-                            .border(1.dp, colors.cardBorder, RoundedCornerShape(999.dp))
-                            .hoverable(interaction)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onOverlayClick,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent),
-                        )
-                        Text(
-                            text = stringResource(Res.string.composition_audio_stream_hint),
-                            color = colors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                        )
-                    }
-                }
-            }
+                    .padding(horizontal = MediumPadding, vertical = 4.dp),
+            )
         }
     }
 }

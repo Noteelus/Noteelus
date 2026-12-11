@@ -45,7 +45,9 @@ class SoundAtRestTest {
 
     @Test
     fun aPausedSoundShowsWhereItIs() {
-        assertTrue("0:01 / 0:02" in textsOf(1_000, inAnExport = false))
+        val texts = textsOf(1_000, inAnExport = false)
+        assertTrue("0:01 / 0:02" in texts)
+        assertFalse("0:01" in texts, "playhead should not display a permanent timestamp badge at rest/playing: $texts")
     }
 
     @Test
@@ -86,7 +88,7 @@ class SoundAtRestTest {
     }
 
     @Test
-    fun anOnlineOnlyAudioShowsStreamHintAndLocalDownloadAction() = runBlocking {
+    fun anOnlineOnlyAudioShowsCleanIdleCardWithWaveformAndDownloadAction() = runBlocking {
         val uiState = NoteeAttachmentUiState(
             kind = NoteeAttachmentKind.OnlineOnly,
             files = listOf(
@@ -98,10 +100,17 @@ class SoundAtRestTest {
                     sizeBytes = 4_618_237L,
                 ),
             ),
+            waveformOf = {
+                AudioWaveform(
+                    peaks = FloatArray(160) { 0.55f },
+                    rms = FloatArray(160) { 0.35f },
+                    durationMillis = 222_000L,
+                )
+            },
             onPlayStream = {},
             onDownloadLocal = {},
         )
-        val expectedHint = getString(Res.string.composition_audio_stream_hint)
+        val suppressedHint = getString(Res.string.composition_audio_stream_hint)
         val expectedDownloadDesc = getString(Res.string.note_details_action_download_local)
         TestScene(520, 260) {
             NoteeTheme { NoteeAttachment(uiState = uiState) }
@@ -110,7 +119,9 @@ class SoundAtRestTest {
             Thread.sleep(200)
             scene.renderFrame()
             val texts = scene.texts.map { it.first }
-            assertTrue(expectedHint in texts, "expected streaming hint in $texts")
+            assertFalse(suppressedHint in texts, "idle cloud card should not cover waveform with stream hint pill: $texts")
+            assertTrue("3:42" in texts, "expected duration 3:42 in $texts")
+            assertTrue(texts.any { "Drive" in it && "MP3" in it }, "expected Drive · MP3 subtitle in $texts")
             assertTrue(scene.boundsOf { node ->
                 androidx.compose.ui.semantics.SemanticsProperties.ContentDescription.let { prop ->
                     node.config.contains(prop) && node.config[prop].contains(expectedDownloadDesc)

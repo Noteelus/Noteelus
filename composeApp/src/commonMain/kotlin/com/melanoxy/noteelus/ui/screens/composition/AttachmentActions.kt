@@ -44,6 +44,7 @@ private const val PLAYBACK_TICK_MILLIS = 80L
 // How many first pictures of videos are kept, and the widths they are read at, in pixels
 private const val POSTERS_KEPT = 8
 private const val WAVEFORMS_KEPT = 32
+private const val MAX_REMOTE_WAVEFORM_BYTES = 25L * 1024L * 1024L
 private const val POSTER_WIDTH_STEP = 320
 private const val MAX_POSTER_WIDTH = 1_920
 
@@ -97,6 +98,8 @@ internal class AttachmentActions(
     // read them again, the last one used at the end. Only touched on the main thread
     private val posters = mutableMapOf<String, VideoPoster?>()
     private val waveforms = mutableMapOf<String, AudioWaveform?>()
+    private val remoteWaveformPermits = Semaphore(1)
+    private val failedRemoteWaveforms = mutableSetOf<String>()
 
     fun playsItself(name: String) = if (isVideo(name)) videos().playsItself(name) else player().playsItself(name)
 
@@ -592,7 +595,49 @@ internal class AttachmentActions(
                 return diskCached
             }
         }
-        if (file.path.isEmpty()) return null
+        if (file.path.isEmpty()) {
+            if (isSealed || openStream == null || !player().playsItself(file.name)) return null
+            if (file.sizeBytes != null && file.sizeBytes > MAX_REMOTE_WAVEFORM_BYTES) return null
+            if (file.name in failedRemoteWaveforms) return null
+            return remoteWaveformPermits.withPermit {
+                if (key in waveforms) return@withPermit waveforms.remove(key).also { waveforms[key] = it }
+                val diskCached = runCatching { storage().readWaveformFile(file.name) }.getOrNull()
+                if (diskCached != null) {
+                    waveforms[key] = diskCached
+                    if (waveforms.size > WAVEFORMS_KEPT) waveforms.remove(waveforms.keys.first())
+                    return@withPermit diskCached
+                }
+                if (file.name in failedRemoteWaveforms) return@withPermit null
+                val streamProvider = openStream
+                var sourceMissing = false
+                val extracted = withContext(Dispatchers.IO) {
+                    val source = runCatching { streamProvider.invoke(file.name, null) }.getOrNull()
+                    if (source == null) {
+                        sourceMissing = true
+                        return@withContext null
+                    }
+                    val tempPath = try {
+                        storage().writeScratchMediaCopy(file.name, source, MAX_REMOTE_WAVEFORM_BYTES)
+                    } finally {
+                        withContext(NonCancellable) { runCatching { source.close() } }
+                    } ?: return@withContext null
+                    try {
+                        runCatching { player().waveformOf(tempPath) }.getOrNull()?.also { wf ->
+                            runCatching { storage().saveWaveformFile(file.name, wf) }
+                        }
+                    } finally {
+                        withContext(NonCancellable) { runCatching { storage().deleteFile(tempPath) } }
+                    }
+                }
+                if (extracted != null) {
+                    waveforms[key] = extracted
+                    if (waveforms.size > WAVEFORMS_KEPT) waveforms.remove(waveforms.keys.first())
+                } else if (!sourceMissing) {
+                    failedRemoteWaveforms += file.name
+                }
+                extracted
+            }
+        }
         val computed = withContext(Dispatchers.IO) {
             runCatching { player().waveformOf(file.path) }.getOrNull()
         }

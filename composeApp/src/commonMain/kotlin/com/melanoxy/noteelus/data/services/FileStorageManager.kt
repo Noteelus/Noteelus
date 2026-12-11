@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.utils.randomUUID
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.toByteArray
@@ -235,6 +236,44 @@ interface FileStorageManager {
         } catch (t: Throwable) {
             runCatching { system.delete(part, mustExist = false) }
             throw t
+        }
+    }
+
+    // Copies a bounded remote byte source into a unique scratch file inside temp-media/ for
+    // one-shot waveform extraction; caller must delete the returned path in a finally block.
+    suspend fun writeScratchMediaCopy(
+        storedName: String,
+        source: RandomAccessByteSource,
+        maxBytes: Long,
+    ): String? = withContext(Dispatchers.Default) {
+        val total = source.size
+        if (total <= 0L || total > maxBytes) return@withContext null
+        val ext = storedName.substringAfterLast('.', "").takeIf { PLAIN_EXTENSION.matches(it) } ?: "bin"
+        val system = FileSystem.SYSTEM
+        val folder = getTempStoragePath().toPath()
+        system.createDirectories(folder)
+        val target = folder / "wf_$randomUUID.$ext"
+        try {
+            var offset = 0L
+            val buf = ByteArray(64 * 1024)
+            system.write(target) {
+                while (offset < total) {
+                    val want = minOf(buf.size.toLong(), total - offset).toInt()
+                    val read = source.readAt(offset, buf, 0, want)
+                    if (read <= 0) break
+                    write(buf, 0, read)
+                    offset += read
+                }
+            }
+            if (offset != total) {
+                runCatching { system.delete(target, mustExist = false) }
+                return@withContext null
+            }
+            target.toString()
+        } catch (t: Throwable) {
+            runCatching { system.delete(target, mustExist = false) }
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            null
         }
     }
 
