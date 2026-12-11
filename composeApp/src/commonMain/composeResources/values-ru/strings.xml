@@ -1841,7 +1841,7 @@
     <string name="capture_settings_audio_mic">Микрофон</string>
     <string name="capture_settings_audio_system">Системный звук</string>
     <string name="capture_settings_audio_both">Микрофон + Система</string>
-    <string name="capture_settings_clipboard_enabled">Включить историю буфера Maccy</string>
+    <string name="capture_settings_clipboard_enabled">Включить историю буфера обмена</string>
     <string name="capture_settings_clipboard_enabled_desc">Хранится локально на устройстве (не синхронизируется с Drive; пароли всегда игнорируются).</string>
     <string name="capture_settings_clipboard_max">Лимит истории</string>
     <string name="capture_settings_clipboard_hide_locked">Скрывать историю при блокировке Noteelus</string>

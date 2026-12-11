@@ -85,6 +85,12 @@ internal fun DesktopClipboardPaletteWindow(
         resizable = false,
         alwaysOnTop = true,
         state = windowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                onDismiss()
+                true
+            } else false
+        },
     ) {
         LaunchedEffect(window) {
             window.addWindowFocusListener(object : WindowFocusListener {

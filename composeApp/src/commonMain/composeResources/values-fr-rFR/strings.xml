@@ -1780,7 +1780,7 @@
     <string name="capture_settings_audio_mic">Microphone</string>
     <string name="capture_settings_audio_system">Audio système</string>
     <string name="capture_settings_audio_both">Micro + Système</string>
-    <string name="capture_settings_clipboard_enabled">Activer l’historique presse-papiers Maccy</string>
+    <string name="capture_settings_clipboard_enabled">Activer l’historique du presse-papiers</string>
     <string name="capture_settings_clipboard_enabled_desc">Stocké localement sur cet ordinateur (jamais synchronisé sur Drive ; mots de passe ignorés).</string>
     <string name="capture_settings_clipboard_max">Limite de l’historique</string>
     <string name="capture_settings_clipboard_hide_locked">Masquer l’historique quand Noteelus est verrouillé</string>

@@ -347,6 +347,9 @@ class DesktopCaptureCoordinator(
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(it.message ?: "OCR indisponible"))
                         return@launch
                     }
+                    if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD && text.isNotBlank()) {
+                        copyTextToClipboard(text)
+                    }
                     _uiState.update {
                         it.copy(
                             quickTextVisible = true,
@@ -413,11 +416,16 @@ class DesktopCaptureCoordinator(
     }
 
     private suspend fun presentCapturedArtifact(artifact: CapturedArtifact) {
-        if (settings.directSilentSave) {
+        if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
+            copyArtifactToClipboard(artifact)
+            if (settings.directSilentSave) {
+                showToast(-1L, "Presse-papiers", "Copié dans le presse-papiers")
+                return
+            }
+        } else if (settings.directSilentSave) {
             val res = saveCapturedArtifact(artifact, settings.defaultDestinationKind, "")
             if (res is CaptureWriteResult.Saved) {
-                val msg = if (res.noteId > 0L) "Enregistré dans ${res.noteTitle}" else "Copié dans le presse-papiers"
-                showToast(res.noteId, res.noteTitle, msg)
+                showToast(res.noteId, res.noteTitle, "Enregistré dans ${res.noteTitle}")
                 return
             }
         }
@@ -801,6 +809,7 @@ class DesktopCaptureCoordinator(
         DesktopPostCaptureHudWindow(
             artifact = state.hudArtifact,
             initialDestKind = settingsSnapshot.defaultDestinationKind,
+            alreadyInClipboard = settingsSnapshot.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD,
             appearance = appearance,
             appLock = appLock,
             vault = vault,
@@ -830,6 +839,9 @@ class DesktopCaptureCoordinator(
                     fileName = cur?.fileName ?: "edited-${System.currentTimeMillis()}.png",
                     isScrollCapture = cur?.isScrollCapture ?: false,
                 )
+                if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
+                    copyArtifactToClipboard(updated)
+                }
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
             },
             onApplyVideo = { newPath ->
@@ -840,6 +852,9 @@ class DesktopCaptureCoordinator(
                     isGif = cur?.isGif ?: false,
                     fileName = File(newPath).name,
                 )
+                if (settings.defaultDestinationKind == CaptureDestinationKind.CLIPBOARD) {
+                    copyArtifactToClipboard(updated)
+                }
                 _uiState.update { it.copy(editingArtifact = null, hudArtifact = updated) }
             },
             onDismiss = { _uiState.update { it.copy(editingArtifact = null) } },

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.capture
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,14 +14,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -53,7 +59,13 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import java.awt.Cursor
+import java.awt.Desktop
 import java.awt.GraphicsEnvironment
+import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
+import java.awt.event.KeyEvent as AwtKeyEvent
+import javax.swing.SwingUtilities
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -135,7 +147,47 @@ internal fun DesktopRegionSelectorOverlay(
         resizable = false,
         alwaysOnTop = true,
         state = windowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                onCancel()
+                true
+            } else false
+        },
     ) {
+        val currentOnCancel by rememberUpdatedState(onCancel)
+        val focusRequester = remember { FocusRequester() }
+
+        DisposableEffect(window) {
+            val dispatcher = KeyEventDispatcher { event ->
+                if (event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode == AwtKeyEvent.VK_ESCAPE) {
+                    currentOnCancel()
+                    true
+                } else {
+                    false
+                }
+            }
+            val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+            manager.addKeyEventDispatcher(dispatcher)
+            onDispose { manager.removeKeyEventDispatcher(dispatcher) }
+        }
+
+        LaunchedEffect(window) {
+            fun claimFocus() {
+                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
+                    runCatching { Desktop.getDesktop().requestForeground(false) }
+                }
+                runCatching {
+                    window.toFront()
+                    window.requestFocus()
+                    window.requestFocusInWindow()
+                }
+                runCatching { focusRequester.requestFocus() }
+            }
+            claimFocus()
+            delay(60L)
+            SwingUtilities.invokeLater { claimFocus() }
+        }
+
         val density = LocalDensity.current.density
         val hoveredWindow = remember(hoverPos, windows, subMode, screenBounds) {
             if (subMode != SelectionSubMode.WINDOW) null
@@ -174,6 +226,8 @@ internal fun DesktopRegionSelectorOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .focusRequester(focusRequester)
+                    .focusable()
                     .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR)))
                     .onPreviewKeyEvent { ev ->
                         if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
@@ -336,7 +390,7 @@ internal fun DesktopRegionSelectorOverlay(
                         CaptureOverlayPurpose.OCR -> "OCR texte"
                         CaptureOverlayPurpose.SCROLL_MANUAL -> "Scroll manuel : tracez la zone à capturer"
                         CaptureOverlayPurpose.VIDEO -> "Vidéo"
-                        CaptureOverlayPurpose.WEBCLIP_EASEL -> "Webclip Easel : tracez la carte"
+                        CaptureOverlayPurpose.WEBCLIP_EASEL -> "Webclip : tracez la carte"
                     }
                     Text(
                         text = hint,

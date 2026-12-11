@@ -40,18 +40,18 @@ Press [[⌘⇧4]] (or [[Ctrl+Shift+4]] on Windows) or choose **Record Video** fr
 - While recording, a red dot appears on the `#` tray icon alongside a compact floating bar with a live timer, pause/resume (where supported), mute toggle, and **Stop** button.
 - After saving, you can trim starts, cut out pauses, or switch audio tracks anytime inside Noteelus with the [Assisted Video Editor](/guide/photos-and-video-editor/#assisted-video-editor).
 
-## 4. Quick Note, Screen OCR & Webclip (Arc Easel Style)
+## 4. Quick Note, Screen OCR & Webclip
 
 - **Quick Note** ([[⌘⇧N]] / [[Ctrl+Shift+N]]): Opens a small floating editor from any app, pre-filled with the selected text in your frontmost app when available, ready to save straight to your destination note.
 - **Extract Text (OCR)**: Choose **Extract Text (OCR)** in the tray menu and drag over any image, slide, scanned PDF, or unselectable text on screen. Noteelus reads the text locally on your device (Apple Vision on macOS, Windows OCR on Windows) so you can copy it or save it to a note.
 - **Webclip** ([[⌘⇧W]] / [[Ctrl+Shift+W]]): Captures a webpage with no browser extension required. Noteelus detects the active tab URL and title from your browser (or reads a copied URL from your clipboard) and offers three formats:
-  - **Visual Card (Arc Easel style)**: Saves an offline visual snapshot card inside your note with the page title, domain, timestamp, and a one-click **Refresh** button to update the snapshot anytime.
+  - **Visual Card**: Saves an offline visual snapshot card inside your note with the page title, domain, timestamp, and a one-click **Refresh** button to update the snapshot anytime.
   - **Article (Archive)**: Extracts clean, readable text and images into your note for offline reading.
   - **Bookmark**: Saves a compact summary card with the link, domain, and excerpt.
 
 For raw `:::webclip` syntax and attributes, see [Web Clips (Visual Cards)](/guide/writing-and-formatting/#web-clips-visual-cards).
 
-::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Noteelus note displaying a Bookmark web clip card and an offline Visual Card web clip snapshot." caption="Save compact Bookmarks or full Visual Card (Arc Easel) snapshots right inside any note."}
+::media{light="/assets/guide/guide-webclip-easel.jpg" dark="/assets/guide/guide-webclip-easel-dark.jpg" alt="Noteelus note displaying a Bookmark web clip card and an offline Visual Card web clip snapshot." caption="Save compact Bookmarks or full Visual Card snapshots right inside any note."}
 
 ## 5. Local Clipboard History & Optional Linked Note
 

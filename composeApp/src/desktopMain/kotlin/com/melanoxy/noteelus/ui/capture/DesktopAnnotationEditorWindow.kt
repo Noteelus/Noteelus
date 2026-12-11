@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -158,6 +157,11 @@ internal fun DesktopAnnotationEditorWindow(
         runCatching { SkiaImage.makeFromEncoded(currentPng).toComposeImageBitmap() }.getOrNull()
     }
 
+    val imageWindowState = rememberWindowState(
+        position = WindowPosition(Alignment.Center),
+        size = DpSize(860.dp + CaptureWindowShadowWidthExtra, 620.dp + CaptureWindowShadowHeightExtra),
+    )
+
     Window(
         onCloseRequest = onDismiss,
         visible = true,
@@ -166,7 +170,13 @@ internal fun DesktopAnnotationEditorWindow(
         transparent = true,
         resizable = true,
         alwaysOnTop = true,
-        state = windowState,
+        state = imageWindowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                if (pendingTextPos != null) pendingTextPos = null else onDismiss()
+                true
+            } else false
+        },
     ) {
         NoteeTheme(
             themeMode = appearance.themeMode,
@@ -207,23 +217,27 @@ internal fun DesktopAnnotationEditorWindow(
             }
 
             val shape = RoundedCornerShape(14.dp)
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(10.dp)
-                    .shadow(16.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                            if (pendingTextPos != null) pendingTextPos = null else onDismiss()
-                            true
-                        } else false
-                    }
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(CaptureWindowShadowPadding),
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .captureWindowShadow(14.dp, Notee.colors.isDark)
+                        .clip(shape)
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.borderSoft, shape)
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                                if (pendingTextPos != null) pendingTextPos = null else onDismiss()
+                                true
+                            } else false
+                        }
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                 // Toolbar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -403,6 +417,7 @@ internal fun DesktopAnnotationEditorWindow(
                         }
                     }
                 }
+            }
             }
         }
     }

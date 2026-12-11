@@ -108,6 +108,12 @@ internal fun DesktopWebClipDialog(
         resizable = false,
         alwaysOnTop = true,
         state = windowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                onDismiss()
+                true
+            } else false
+        },
     ) {
         NoteeTheme(
             themeMode = appearance.themeMode,
@@ -138,7 +144,7 @@ internal fun DesktopWebClipDialog(
 
                 // Mode selector
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallActionChip("Arc Easel (Carte visuelle)", mode == NoteeWebClipMode.EASEL) {
+                    SmallActionChip("Carte visuelle", mode == NoteeWebClipMode.EASEL) {
                         mode = NoteeWebClipMode.EASEL
                     }
                     SmallActionChip("Article (Archive)", mode == NoteeWebClipMode.ARTICLE) {

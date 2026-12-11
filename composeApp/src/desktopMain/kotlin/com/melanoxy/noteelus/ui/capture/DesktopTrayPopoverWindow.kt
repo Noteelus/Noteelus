@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -115,15 +116,16 @@ internal fun DesktopTrayPopoverWindow(
     var activeTab by remember(visible, initialTab) { mutableIntStateOf(initialTab) }
     val allEntries by clipboardStore.entriesFlow.collectAsState()
 
-    val popoverW = 304.dp
+    val popoverShadowPad = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp)
+    val popoverW = 328.dp
     val popoverH = when {
-        activeTab == 0 && isRecording -> 424.dp
-        activeTab == 0 -> 382.dp
-        isRecording -> 458.dp
-        else -> 416.dp
+        activeTab == 0 && isRecording -> 440.dp
+        activeTab == 0 -> 398.dp
+        isRecording -> 474.dp
+        else -> 432.dp
     }
     val computedPos = remember(anchorRect, visible) {
-        computePopoverPosition(anchorRect, widthPx = 304, heightPx = popoverH.value.toInt())
+        computePopoverPosition(anchorRect, widthPx = 328, heightPx = popoverH.value.toInt())
     }
     val windowState = rememberWindowState(
         position = computedPos,
@@ -142,6 +144,12 @@ internal fun DesktopTrayPopoverWindow(
         resizable = false,
         alwaysOnTop = true,
         state = windowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                onDismiss()
+                true
+            } else false
+        },
     ) {
         LaunchedEffect(window) {
             window.addWindowFocusListener(object : WindowFocusListener {
@@ -181,7 +189,7 @@ internal fun DesktopTrayPopoverWindow(
                 onTogglePin = { clipboardStore.togglePin(it.id) },
                 onDeleteEntry = { clipboardStore.delete(it.id) },
                 onClearUnpinned = clipboardStore::clearUnpinned,
-                modifier = Modifier.fillMaxSize().padding(8.dp),
+                modifier = Modifier.fillMaxSize().padding(popoverShadowPad),
             )
         }
     }
@@ -226,7 +234,7 @@ internal fun TrayPopoverCardContent(
     }
     Column(
         modifier = modifier
-            .shadow(12.dp, shape)
+            .captureWindowShadow(12.dp, Notee.colors.isDark)
             .clip(shape)
             .background(Notee.colors.menuBg)
             .border(0.5.dp, Notee.colors.menuBorder, shape)
@@ -345,7 +353,7 @@ internal fun TrayPopoverCardContent(
                 onTriggerOcr()
             }
             TrayMenuRow(
-                label = "Webclip · Arc Easel",
+                label = "Webclip",
                 shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel,
                 icon = CapturePopoverIcons.WebClipCard,
             ) {

@@ -6,8 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +18,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,9 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,11 +86,11 @@ data class SilentCaptureToast(
     val summary: String,
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DesktopPostCaptureHudWindow(
     artifact: CapturedArtifact?,
     initialDestKind: CaptureDestinationKind,
+    alreadyInClipboard: Boolean,
     appearance: UserPreferencesEntity,
     appLock: AppLock?,
     vault: ContainerVault?,
@@ -98,26 +101,46 @@ internal fun DesktopPostCaptureHudWindow(
 ) {
     if (artifact == null) return
 
-    val pos = remember(artifact) {
-        val ge = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment() }.getOrNull()
-        val cfg = ge?.defaultScreenDevice?.defaultConfiguration
-        val bounds = cfg?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
-        val insets = runCatching { if (cfg != null) Toolkit.getDefaultToolkit().getScreenInsets(cfg) else null }.getOrNull()
-        val w = 372
-        val h = 368
-        val x = (bounds.x + bounds.width - w - 20).coerceAtLeast(bounds.x + 8)
-        val y = (bounds.y + bounds.height - h - (insets?.bottom ?: 20) - 12).coerceAtLeast(bounds.y + 32)
-        WindowPosition(x.dp, y.dp)
-    }
-
-    val windowState = rememberWindowState(position = pos, size = DpSize(372.dp, 368.dp))
     var destKind by remember(artifact, initialDestKind) { mutableStateOf(initialDestKind) }
+    var copiedToClipboard by remember(artifact, alreadyInClipboard) { mutableStateOf(alreadyInClipboard) }
     var caption by remember(artifact) { mutableStateOf("") }
     var blockedLock by remember(artifact) { mutableStateOf<CaptureWriteResult?>(null) }
     var password by remember(artifact) { mutableStateOf("") }
     var errorMsg by remember(artifact) { mutableStateOf<String?>(null) }
     var isSaving by remember(artifact) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    val screenGeo = remember(artifact) {
+        val ge = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment() }.getOrNull()
+        val cfg = ge?.defaultScreenDevice?.defaultConfiguration
+        val bounds = cfg?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
+        val insets = runCatching { if (cfg != null) Toolkit.getDefaultToolkit().getScreenInsets(cfg) else null }.getOrNull()
+        bounds to (insets?.bottom ?: 20)
+    }
+
+    val cardW = 368.dp
+    val baseCardH = if (destKind == CaptureDestinationKind.CLIPBOARD) 264.dp else 308.dp
+    val extraH = (if (blockedLock != null) 112.dp else 0.dp) + (if (errorMsg != null) 22.dp else 0.dp)
+    val cardH = baseCardH + extraH
+    val winW = cardW + CaptureWindowShadowWidthExtra
+    val winH = cardH + CaptureWindowShadowHeightExtra
+
+    fun positionFor(wPx: Int, hPx: Int): WindowPosition {
+        val (bounds, bottomInset) = screenGeo
+        val x = (bounds.x + bounds.width - wPx - 4).coerceAtLeast(bounds.x + 8)
+        val y = (bounds.y + bounds.height - hPx - bottomInset).coerceAtLeast(bounds.y + 32)
+        return WindowPosition(x.dp, y.dp)
+    }
+
+    val windowState = rememberWindowState(
+        position = positionFor(winW.value.toInt(), winH.value.toInt()),
+        size = DpSize(winW, winH),
+    )
+
+    LaunchedEffect(winW, winH) {
+        windowState.size = DpSize(winW, winH)
+        windowState.position = positionFor(winW.value.toInt(), winH.value.toInt())
+    }
 
     val previewBitmap = remember(artifact) {
         if (artifact is CapturedArtifact.Image) {
@@ -150,6 +173,12 @@ internal fun DesktopPostCaptureHudWindow(
         resizable = false,
         alwaysOnTop = true,
         state = windowState,
+        onPreviewKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                onDismiss()
+                true
+            } else false
+        },
     ) {
         NoteeTheme(
             themeMode = appearance.themeMode,
@@ -157,34 +186,57 @@ internal fun DesktopPostCaptureHudWindow(
             accent = appearance.accentColor,
         ) {
             val shape = RoundedCornerShape(14.dp)
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(8.dp)
-                    .shadow(14.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(CaptureWindowShadowPadding),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .captureWindowShadow(14.dp, Notee.colors.isDark)
+                        .clip(shape)
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.borderSoft, shape)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val subtitle = when (artifact) {
-                        is CapturedArtifact.Image ->
-                            (if (artifact.isScrollCapture) "Scroll " else "") + "${artifact.width}×${artifact.height}"
-                        is CapturedArtifact.Video ->
-                            (if (artifact.isGif) "GIF" else "MP4") + " · %02d:%02d".format(artifact.durationSeconds / 60, artifact.durationSeconds % 60)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val subtitle = when (artifact) {
+                            is CapturedArtifact.Image ->
+                                (if (artifact.isScrollCapture) "Scroll " else "") + "${artifact.width}×${artifact.height}"
+                            is CapturedArtifact.Video ->
+                                (if (artifact.isGif) "GIF" else "MP4") + " · %02d:%02d".format(artifact.durationSeconds / 60, artifact.durationSeconds % 60)
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Capture prête · $subtitle",
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                            )
+                            if (copiedToClipboard) {
+                                Text(
+                                    text = "Copié",
+                                    style = EditorStyle().copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Notee.colors.accent,
+                                    ),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Notee.colors.accent.copy(alpha = 0.14f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        SmallActionChip(label = "✕", isActive = false, onClick = onDismiss)
                     }
-                    Text(
-                        text = "Capture prête · $subtitle",
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
-                    )
-                    SmallActionChip(label = "✕", isActive = false, onClick = onDismiss)
-                }
 
                 // Preview area
                 Box(
@@ -221,11 +273,11 @@ internal fun DesktopPostCaptureHudWindow(
                     }
                 }
 
-                // Destination selector
-                FlowRow(
+                // Destination selector (single clean row)
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SmallActionChip("Inbox", destKind == CaptureDestinationKind.INBOX) {
                         destKind = CaptureDestinationKind.INBOX; blockedLock = null
@@ -237,33 +289,40 @@ internal fun DesktopPostCaptureHudWindow(
                         destKind = CaptureDestinationKind.NEW_NOTE; blockedLock = null
                     }
                     SmallActionChip("Presse-papiers", destKind == CaptureDestinationKind.CLIPBOARD) {
-                        destKind = CaptureDestinationKind.CLIPBOARD; blockedLock = null
+                        destKind = CaptureDestinationKind.CLIPBOARD
+                        blockedLock = null
+                        if (!copiedToClipboard) {
+                            onCopy(artifact)
+                            copiedToClipboard = true
+                        }
                     }
                 }
 
-                // Optional caption
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Notee.colors.insetBgSoft)
-                        .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                ) {
-                    if (caption.isEmpty()) {
-                        Text(
-                            text = "Légende optionnelle…",
-                            style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+                // Optional caption (only relevant when saving to a note)
+                if (destKind != CaptureDestinationKind.CLIPBOARD) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Notee.colors.insetBgSoft)
+                            .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    ) {
+                        if (caption.isEmpty()) {
+                            Text(
+                                text = "Légende optionnelle…",
+                                style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded),
+                            )
+                        }
+                        BasicTextField(
+                            value = caption,
+                            onValueChange = { caption = it },
+                            singleLine = true,
+                            textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                            cursorBrush = SolidColor(Notee.colors.accent),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    BasicTextField(
-                        value = caption,
-                        onValueChange = { caption = it },
-                        singleLine = true,
-                        textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                        cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
 
                 blockedLock?.let { lock ->
@@ -296,19 +355,31 @@ internal fun DesktopPostCaptureHudWindow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmallActionChip(label = "Copier", isActive = false) { onCopy(artifact) }
+                        if (destKind != CaptureDestinationKind.CLIPBOARD) {
+                            SmallActionChip(label = "Copier", isActive = false) {
+                                onCopy(artifact)
+                                copiedToClipboard = true
+                            }
+                        }
                         SmallActionChip(label = "Éditer", isActive = false) { onEdit(artifact) }
                     }
-                    SmallActionChip(
-                        label = when {
-                            isSaving -> "Envoi…"
-                            destKind == CaptureDestinationKind.CLIPBOARD -> "Copier"
-                            else -> "Enregistrer"
-                        },
-                        isActive = true,
-                    ) {
-                        doSave()
+                    if (destKind == CaptureDestinationKind.CLIPBOARD) {
+                        SmallActionChip(label = "OK", isActive = true) {
+                            if (!copiedToClipboard) {
+                                onCopy(artifact)
+                                copiedToClipboard = true
+                            }
+                            onDismiss()
+                        }
+                    } else {
+                        SmallActionChip(
+                            label = if (isSaving) "Envoi…" else "Enregistrer",
+                            isActive = true,
+                        ) {
+                            doSave()
+                        }
                     }
+                }
                 }
             }
         }
@@ -323,13 +394,16 @@ internal fun DesktopSilentToastWindow(
     onDismiss: () -> Unit,
 ) {
     if (toast == null) return
+    val toastPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)
+    val toastW = 364.dp
+    val toastH = 88.dp
     val pos = remember(toast) {
         val bounds = runCatching {
             GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.bounds
         }.getOrElse { java.awt.Rectangle(0, 0, 1440, 900) }
-        WindowPosition((bounds.x + bounds.width - 340 - 20).dp, (bounds.y + bounds.height - 84).dp)
+        WindowPosition((bounds.x + bounds.width - toastW.value.toInt() - 4).dp, (bounds.y + bounds.height - toastH.value.toInt() - 12).dp)
     }
-    val state = rememberWindowState(position = pos, size = DpSize(340.dp, 64.dp))
+    val state = rememberWindowState(position = pos, size = DpSize(toastW, toastH))
     Window(
         onCloseRequest = onDismiss,
         visible = true,
@@ -347,30 +421,42 @@ internal fun DesktopSilentToastWindow(
             accent = appearance.accentColor,
         ) {
             val shape = RoundedCornerShape(12.dp)
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp)
-                    .shadow(10.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.cardBg)
-                    .border(1.dp, Notee.colors.borderSoft, shape)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(toastPadding),
             ) {
-                Text(
-                    text = toast.summary,
-                    style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (toast.noteId > 0L) {
-                        SmallActionChip(label = "Ouvrir", isActive = true) { onOpenNote(toast.noteId) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .captureWindowShadow(
+                            cornerRadius = 12.dp,
+                            isDark = Notee.colors.isDark,
+                            ambientSigma = 7.dp,
+                            ambientOffsetY = 4.dp,
+                            contactSigma = 2.5.dp,
+                            contactOffsetY = 1.5.dp,
+                        )
+                        .clip(shape)
+                        .background(Notee.colors.cardBg)
+                        .border(1.dp, Notee.colors.borderSoft, shape)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = toast.summary,
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (toast.noteId > 0L) {
+                            SmallActionChip(label = "Ouvrir", isActive = true) { onOpenNote(toast.noteId) }
+                        }
+                        SmallActionChip(label = "✕", isActive = false, onClick = onDismiss)
                     }
-                    SmallActionChip(label = "✕", isActive = false, onClick = onDismiss)
                 }
             }
         }
