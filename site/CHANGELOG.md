@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.161] - 2026-12-11
+- Fixed the macOS menu bar tray popover and clipboard palette not dismissing when clicking outside or pressing Esc while Noteelus is unfocused.
+
 ## [1.0.160] - 2026-12-11
 - Expanded the clipboard hover preview for long text, URLs, and file lists, keeping it open on pointer hover so you can scroll through the full content with a scrollbar.
 

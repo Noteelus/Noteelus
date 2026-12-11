@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.160",
+  "version": "1.0.161",
   "publishedAt": "2026-12-11",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.160",
-  "summary": "- Expanded the clipboard hover preview for long text, URLs, and file lists, keeping it open on pointer hover so you can scroll through the full content with a scrollbar.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.161",
+  "summary": "- Fixed the macOS menu bar tray popover and clipboard palette not dismissing when clicking outside or pressing Esc while Noteelus is unfocused.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.160-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.160/Noteelus-1.0.160-mac-apple-silicon.pkg",
-      "size": 129267404,
-      "sha256": "5d2cafdfe02f45fb99027bb598b8ba3fc994b7981cb80f5aebe58d0ce0cc9618"
+      "name": "Noteelus-1.0.161-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.161/Noteelus-1.0.161-mac-apple-silicon.pkg",
+      "size": 129272740,
+      "sha256": "5cff480d3f548ba0a5070ee380a3d2b6a1974619c173926b0f7dec1dc2f53d20"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.160-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.160/Noteelus-1.0.160-mac-intel.pkg",
-      "size": 141058354,
-      "sha256": "9bd76e287c3e17df40520d2984464cb9dd17d170e9d0f966978737d30270b004"
+      "name": "Noteelus-1.0.161-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.161/Noteelus-1.0.161-mac-intel.pkg",
+      "size": 141073236,
+      "sha256": "3c64b44c3b0f980284c5532e6c5cb67fe37445dc7ecd6adccdce387a2e4d46b7"
     },
     "windows": {
-      "name": "Noteelus-1.0.160-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.160/Noteelus-1.0.160-windows.exe",
-      "size": 96631870,
-      "sha256": "92b67f678d5ba4133031856fdfa00901abbc2ef8654fe9f3895ee431f7f2811c"
+      "name": "Noteelus-1.0.161-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.161/Noteelus-1.0.161-windows.exe",
+      "size": 96641116,
+      "sha256": "3737c46410ea277f855c7c13abbe118ae91b55c8c5f9cb13641224c54fa562c1"
     },
     "android": {
-      "name": "Noteelus-1.0.160-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.160/Noteelus-1.0.160-android.apk",
+      "name": "Noteelus-1.0.161-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.161/Noteelus-1.0.161-android.apk",
       "size": 15702346,
-      "sha256": "fcdc538c8bfdb9ce30e2d9dfc4edd0a51a3526b0e78c2c6922c5092e49182e1a"
+      "sha256": "12ce22b1a53184698b9671122797c77e784d9ba097186429c5fe4888a9e94324"
     }
   }
 }
