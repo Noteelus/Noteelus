@@ -42,7 +42,7 @@ private const val MAC_AV_MAX_WIDTH = 1_920
 private const val MAC_AV_FRAME_INTERVAL_NS = 16_666_667L
 private const val MAC_AV_BUFFERS = 3
 
-private interface NoteelusAvPlayerLib : Library {
+internal interface NoteelusAvPlayerLib : Library {
     fun nav_available(): Int
 
     fun nav_poster_create(
@@ -127,9 +127,26 @@ private interface NoteelusAvPlayerLib : Library {
         errBuf: ByteArray,
         errBufLen: Int,
     ): Int
+
+    fun nav_audio_open(
+        urlUtf8: String,
+        outDurationMs: LongByReference,
+        errBuf: ByteArray,
+        errBufLen: Int,
+    ): Long
+
+    fun nav_audio_waveform(
+        urlUtf8: String,
+        bucketCount: Int,
+        outPeaks: FloatArray,
+        outRms: FloatArray,
+        outDurationMs: LongByReference,
+        errBuf: ByteArray,
+        errBufLen: Int,
+    ): Int
 }
 
-private object MacAvNativeLoader {
+internal object MacAvNativeLoader {
     val lib: NoteelusAvPlayerLib? by lazy {
         if (PlatformUtil.current != Platform.MacOS) return@lazy null
         runCatching {

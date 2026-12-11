@@ -201,6 +201,43 @@ interface FileStorageManager {
         }
     }
 
+    // Persistent quantized peak/RMS waveform cache for local & evicted audio files (never sealed files).
+    fun getWaveformStoragePath(): String = "${getStoragePath()}/audio-waveforms"
+
+    fun waveformPathOf(storedName: String): String {
+        requirePlainFileName(storedName)
+        return (getWaveformStoragePath().toPath() / "$storedName.wave").toString()
+    }
+
+    suspend fun readWaveformFile(storedName: String): AudioWaveform? = withContext(Dispatchers.Default) {
+        requirePlainFileName(storedName)
+        val system = FileSystem.SYSTEM
+        val target = getWaveformStoragePath().toPath() / "$storedName.wave"
+        if (!system.exists(target)) return@withContext null
+        runCatching {
+            val bytes = system.read(target) { readByteArray() }
+            decodeAudioWaveform(bytes)
+        }.getOrNull()
+    }
+
+    suspend fun saveWaveformFile(storedName: String, waveform: AudioWaveform): String = withContext(Dispatchers.Default) {
+        requirePlainFileName(storedName)
+        val payload = encodeAudioWaveform(waveform)
+        val system = FileSystem.SYSTEM
+        val folder = getWaveformStoragePath().toPath()
+        system.createDirectories(folder)
+        val target = folder / "$storedName.wave"
+        val part = folder / "$storedName.wave.$randomUUID.part"
+        try {
+            system.write(part) { write(payload) }
+            system.atomicMove(part, target)
+            target.toString()
+        } catch (t: Throwable) {
+            runCatching { system.delete(part, mustExist = false) }
+            throw t
+        }
+    }
+
     // Device-local note version snapshots & external-conflict metadata, stored outside the root
     // storage folder so storedFileSizes() ignores them and no Room schema migration is needed.
     fun getNoteSnapshotsPath(): String = "${getStoragePath()}/note-snapshots"
@@ -264,4 +301,63 @@ internal fun requirePlainFileName(fileName: String) {
     require(PLAIN_FILE_NAME.matches(fileName) && ".." !in fileName && fileName != ".") {
         "Invalid file name: $fileName"
     }
+}
+
+private const val WAVEFORM_MAGIC_0 = 'N'.code.toByte()
+private const val WAVEFORM_MAGIC_1 = 'W'.code.toByte()
+private const val WAVEFORM_MAGIC_2 = 'V'.code.toByte()
+private const val WAVEFORM_MAGIC_3 = '1'.code.toByte()
+private const val WAVEFORM_HEADER_BYTES = 16
+private const val WAVEFORM_MAX_BUCKETS = 2048
+
+internal fun encodeAudioWaveform(waveform: AudioWaveform): ByteArray {
+    val count = minOf(waveform.peaks.size, waveform.rms.size).coerceIn(1, WAVEFORM_MAX_BUCKETS)
+    val out = ByteArray(WAVEFORM_HEADER_BYTES + count * 2)
+    out[0] = WAVEFORM_MAGIC_0
+    out[1] = WAVEFORM_MAGIC_1
+    out[2] = WAVEFORM_MAGIC_2
+    out[3] = WAVEFORM_MAGIC_3
+    val dur = waveform.durationMillis.coerceAtLeast(0L)
+    for (i in 0 until 8) {
+        out[4 + i] = ((dur ushr ((7 - i) * 8)) and 0xFFL).toByte()
+    }
+    out[12] = ((count ushr 24) and 0xFF).toByte()
+    out[13] = ((count ushr 16) and 0xFF).toByte()
+    out[14] = ((count ushr 8) and 0xFF).toByte()
+    out[15] = (count and 0xFF).toByte()
+    for (i in 0 until count) {
+        val peakByte = (waveform.peaks[i].coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val rmsByte = (waveform.rms[i].coerceIn(0f, waveform.peaks[i].coerceIn(0f, 1f)) * 255f + 0.5f).toInt().coerceIn(0, peakByte)
+        out[WAVEFORM_HEADER_BYTES + i] = peakByte.toByte()
+        out[WAVEFORM_HEADER_BYTES + count + i] = rmsByte.toByte()
+    }
+    return out
+}
+
+internal fun decodeAudioWaveform(bytes: ByteArray): AudioWaveform? {
+    if (bytes.size < WAVEFORM_HEADER_BYTES + 2) return null
+    if (bytes[0] != WAVEFORM_MAGIC_0 ||
+        bytes[1] != WAVEFORM_MAGIC_1 ||
+        bytes[2] != WAVEFORM_MAGIC_2 ||
+        bytes[3] != WAVEFORM_MAGIC_3
+    ) return null
+    var durationMillis = 0L
+    for (i in 0 until 8) {
+        durationMillis = (durationMillis shl 8) or (bytes[4 + i].toLong() and 0xFFL)
+    }
+    val count = ((bytes[12].toInt() and 0xFF) shl 24) or
+        ((bytes[13].toInt() and 0xFF) shl 16) or
+        ((bytes[14].toInt() and 0xFF) shl 8) or
+        (bytes[15].toInt() and 0xFF)
+    if (count !in 1..WAVEFORM_MAX_BUCKETS) return null
+    if (bytes.size != WAVEFORM_HEADER_BYTES + count * 2) return null
+    val peaks = FloatArray(count)
+    val rms = FloatArray(count)
+    for (i in 0 until count) {
+        val peak = (bytes[WAVEFORM_HEADER_BYTES + i].toInt() and 0xFF) / 255f
+        val r = (bytes[WAVEFORM_HEADER_BYTES + count + i].toInt() and 0xFF) / 255f
+        peaks[i] = peak
+        rms[i] = r.coerceAtMost(peak)
+    }
+    return AudioWaveform(peaks = peaks, rms = rms, durationMillis = durationMillis.coerceAtLeast(0L))
 }

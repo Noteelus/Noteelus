@@ -13,7 +13,7 @@ enum class FileType {
         // The case of the extension does not matter: a phone writes .HEIC and .M4A
         fun fromExtension(extension: String): FileType = when (extension.lowercase()) {
             "jpg", "jpeg", "png", "heic", "webp", "gif" -> PICTURE
-            "mp3", "wav", "m4a", "aac" -> AUDIO
+            "mp3", "wav", "m4a", "aac", "flac", "aif", "aiff", "ogg" -> AUDIO
             "mp4", "m4v", "mov", "webm", "mkv", "avi" -> VIDEO
             else -> RAW
         }

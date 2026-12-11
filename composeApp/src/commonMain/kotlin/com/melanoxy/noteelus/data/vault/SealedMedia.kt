@@ -3,7 +3,10 @@ package com.melanoxy.noteelus.data.vault
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
+import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.Sound
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.VideoPoster
@@ -126,5 +129,44 @@ class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () 
             return player.load(opened)
         }
         return player.load(path)
+    }
+}
+
+// Plays and analyzes sealed audio files: streams chunk-by-chunk when supported, or opens into open/
+class SealedSoundPlayer(internal val player: SoundPlayer, private val vault: () -> ContainerVault?) : SoundPlayer {
+    override fun playsItself(name: String) = player.playsItself(name)
+
+    override val supportsStreaming: Boolean get() = player.supportsStreaming
+
+    override suspend fun loadStream(name: String, source: RandomAccessByteSource, sourcePath: String?): Sound =
+        player.loadStream(name, source, sourcePath)
+
+    override suspend fun load(path: String): Sound {
+        val targetVault = vault()
+        if (targetVault != null && targetVault.isSealedPath(path)) {
+            if (player.supportsStreaming) {
+                val reader = targetVault.openSealedFileReader(path)
+                    ?: throw IllegalStateException("the sound does not open")
+                val storedName = path.substringAfterLast('/').substringAfterLast('\\')
+                return player.loadStream(
+                    name = storedName,
+                    source = reader.asThreadSafeSource(),
+                    sourcePath = targetVault.sealedFilePathOf(path),
+                )
+            }
+            val opened = targetVault.openedCopyOf(path) ?: throw IllegalStateException("the sound does not open")
+            return player.load(opened)
+        }
+        return player.load(path)
+    }
+
+    override suspend fun waveformOf(path: String, buckets: Int): AudioWaveform? {
+        if (!playsItself(path)) return null
+        val targetVault = vault()
+        if (targetVault != null && targetVault.isSealedPath(path)) {
+            val opened = targetVault.openedCopyOf(path) ?: return null
+            return player.waveformOf(opened, buckets)
+        }
+        return player.waveformOf(path, buckets)
     }
 }

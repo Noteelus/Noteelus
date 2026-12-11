@@ -23,10 +23,12 @@ import com.melanoxy.noteelus.data.services.DesktopFileOpener
 import com.melanoxy.noteelus.data.services.AwtSystemClipboard
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFileOpener
+import com.melanoxy.noteelus.data.vault.SealedSoundPlayer
 import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
 import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.services.FileOpener
-import com.melanoxy.noteelus.data.services.JavaSoundPlayer
+import com.melanoxy.noteelus.data.services.JavaFxSoundPlayer
+import com.melanoxy.noteelus.data.services.MacAvSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.MediaEditorEngine
@@ -90,7 +92,15 @@ actual fun platformModule() = module {
     // The recovery key printed through the system's print dialog
     single<RecoveryKeyPrinter> { AwtRecoveryKeyPrinter() }
     single<PhoneInstaller> { DesktopPhoneInstaller() }
-    single<SoundPlayer> { JavaSoundPlayer() }
+    single<SoundPlayer> {
+        val koinScope = this
+        val inner: SoundPlayer = if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {
+            MacAvSoundPlayer()
+        } else {
+            JavaFxSoundPlayer()
+        }
+        SealedSoundPlayer(inner) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
     single<VideoPlayer> {
         val koinScope = this
         val inner: VideoPlayer = if (PlatformUtil.current == Platform.MacOS && MacAvVideoPlayer.isAvailable) {

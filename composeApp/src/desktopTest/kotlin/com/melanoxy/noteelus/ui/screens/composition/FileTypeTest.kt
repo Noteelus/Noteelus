@@ -15,7 +15,7 @@ class FileTypeTest {
 
     @Test
     fun soundsAreKnownByTheirExtension() {
-        listOf("mp3", "wav", "m4a", "aac").forEach {
+        listOf("mp3", "wav", "m4a", "aac", "flac", "aif", "aiff", "ogg").forEach {
             assertEquals(FileType.AUDIO, FileType.fromExtension(it), it)
         }
     }

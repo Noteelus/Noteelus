@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
@@ -35,6 +36,8 @@ data class NoteeAttachmentUiState(
     val onSeek: (NoteeAttachedFile, Long) -> Unit = { _, _ -> },
     val onVolumeChange: (Float) -> Unit = {},
     val onToggleMute: () -> Unit = {},
+    // Downsampled peak/RMS waveform + duration for an audio file, null when unavailable
+    val waveformOf: suspend (NoteeAttachedFile) -> AudioWaveform? = { null },
     // A video's first picture, at most so many pixels wide, null when the device gives none
     val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
     // Cache-busting version bumped whenever a video's persisted poster changes

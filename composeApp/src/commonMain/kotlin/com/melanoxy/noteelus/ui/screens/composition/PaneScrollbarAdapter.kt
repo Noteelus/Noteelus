@@ -377,10 +377,13 @@ private fun estimateItemHeightDp(
         is CompositionItem.Map -> 320f
         is CompositionItem.Attachment -> when (item.uiState.kind) {
             NoteeAttachmentKind.Gallery, NoteeAttachmentKind.Video -> 260f
-            NoteeAttachmentKind.OnlineOnly ->
-                if (item.uiState.files.any { FileType.fromExtension(it.name.substringAfterLast('.', "")) == FileType.VIDEO }) 260f
-                else 56f
-            NoteeAttachmentKind.Audio, NoteeAttachmentKind.File, NoteeAttachmentKind.Missing, NoteeAttachmentKind.Importing -> 56f
+            NoteeAttachmentKind.OnlineOnly -> when {
+                item.uiState.files.any { FileType.fromExtension(it.name.substringAfterLast('.', "")) == FileType.VIDEO } -> 260f
+                item.uiState.files.any { FileType.fromExtension(it.name.substringAfterLast('.', "")) == FileType.AUDIO } -> 138f
+                else -> 56f
+            }
+            NoteeAttachmentKind.Audio -> 148f
+            NoteeAttachmentKind.File, NoteeAttachmentKind.Missing, NoteeAttachmentKind.Importing -> 56f
         }
         is CompositionItem.Details -> {
             val header = 40f

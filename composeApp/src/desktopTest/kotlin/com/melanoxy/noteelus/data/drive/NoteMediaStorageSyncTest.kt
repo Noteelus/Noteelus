@@ -713,4 +713,51 @@ class NoteMediaStorageSyncTest {
             a.close()
         }
     }
+
+    @Test
+    fun restartedDeviceSeedsRemoteSizesFromCacheSoEvictedLargeMp3StaysOnlineOnly() = runBlocking<Unit> {
+        val drive = FakeDrive()
+        val a = SyncDevice(drive)
+        try {
+            val mp3Name = "4179eae2-6fbc-4e6d-955c-58acfee8492e.mp3"
+            val mp3Size = LARGE_ATTACHMENT_THRESHOLD_BYTES + 1024L
+            val mp3Bytes = ByteArray(mp3Size.toInt()) { (it % 97).toByte() }
+            val folderId = a.folder("Musique")
+            a.file(mp3Name, mp3Bytes)
+            val noteId = a.note(folderId, "Note 2", "![Justice - Starting From Zero]($mp3Name)")
+            a.sync.applyNoteMediaStorage(noteId, NoteMediaStorage.ONLINE_ONLY_LARGE)
+            a.syncedWithFiles()
+            assertNull(a.fileOrNull(mp3Name), "MP3 >= 3MB should be evicted locally after upload")
+
+            // Restart app on the same database without triggering a network file pass:
+            // remoteAttachments must seed from driveRemoteFile cache so the pane shows OnlineOnly, never Missing.
+            val restarted = a.restarted()
+            restarted.sync.start()
+            val waited = kotlinx.coroutines.withTimeoutOrNull(3_000) {
+                while (restarted.sync.remoteAttachments.value[mp3Name]?.sizeBytes == null) {
+                    delay(10)
+                }
+                true
+            }
+            assertEquals(true, waited, "remoteAttachments should hydrate cached MP3 size on startup")
+            val knownSizes = restarted.sync.remoteAttachments.value.mapNotNull { (k, v) -> v.sizeBytes?.let { k to it } }.toMap()
+            val items = com.melanoxy.noteelus.ui.screens.composition.attachmentItemsOf(
+                key = "test",
+                raw = "![Justice - Starting From Zero]($mp3Name)",
+                storage = restarted.storage,
+                noteMediaStorage = NoteMediaStorage.ONLINE_ONLY_LARGE,
+                isDriveConnected = true,
+                knownSizes = knownSizes,
+            )
+            val attachment = items?.singleOrNull() as? com.melanoxy.noteelus.ui.screens.composition.CompositionItem.Attachment
+            assertNotNull(attachment)
+            assertEquals(
+                com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind.OnlineOnly,
+                attachment.uiState.kind,
+            )
+            assertEquals(mp3Size, attachment.uiState.files.single().sizeBytes)
+        } finally {
+            a.close()
+        }
+    }
 }

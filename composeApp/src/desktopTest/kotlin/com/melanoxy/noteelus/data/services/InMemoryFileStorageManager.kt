@@ -180,4 +180,23 @@ class InMemoryFileStorageManager : FileStorageManager {
         files.remove(path)
         if (folder != "/memory") java.io.File(path).delete()
     }
+
+    override suspend fun readWaveformFile(storedName: String): AudioWaveform? {
+        requirePlainFileName(storedName)
+        val bytes = files[waveformPathOf(storedName)]
+            ?: if (folder != "/memory") java.io.File(waveformPathOf(storedName)).takeIf { it.exists() }?.readBytes() else null
+        return bytes?.let(::decodeAudioWaveform)
+    }
+
+    override suspend fun saveWaveformFile(storedName: String, waveform: AudioWaveform): String {
+        requirePlainFileName(storedName)
+        val payload = encodeAudioWaveform(waveform)
+        val path = waveformPathOf(storedName)
+        files[path] = payload
+        if (folder != "/memory") {
+            java.io.File(getWaveformStoragePath()).mkdirs()
+            java.io.File(path).writeBytes(payload)
+        }
+        return path
+    }
 }

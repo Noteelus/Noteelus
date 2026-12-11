@@ -258,6 +258,7 @@ class DriveSyncService(
                 if (activeSealedDao != null && activeSealedDao.encryptedContainers().none { it.uuid == container.uuid }) {
                     return@onUnlock
                 }
+                files?.seedRemoteAttachmentsFromCache()
                 val settled = settleNow(container.uuid)
                 val crossingsPending = sealed?.crossings?.let {
                     it.waitingNotes.isNotEmpty() || it.waitingFolders.isNotEmpty()
@@ -419,6 +420,7 @@ class DriveSyncService(
         if (started) return // the app's screen can be made again, Android's on a rotation
         started = true
         scope.launch(context) {
+            files?.seedRemoteAttachmentsFromCache()
             if (accountKey.isEmpty()) {
                 launch {
                     try {
@@ -711,6 +713,8 @@ class DriveSyncService(
                         freshDeltaAvailableForFiles = true
                         val urgentFiles = hadLocalChangesToPush && files.hasPendingLocalUploads()
                         startFiles(urgentForExit = urgentFiles)
+                    } else if (remoteAttachmentsFlow.value.isEmpty()) {
+                        files.seedRemoteAttachmentsFromCache()
                     }
                 }
             }

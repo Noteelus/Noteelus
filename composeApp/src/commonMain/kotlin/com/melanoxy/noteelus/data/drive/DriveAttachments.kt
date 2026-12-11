@@ -227,6 +227,65 @@ internal class DriveAttachments(
         }
     }
 
+    /**
+     * Hydrates [remoteAttachmentsFlow] from the local Room `driveRemoteFile` cache so evicted
+     * `ONLINE_ONLY` / `ONLINE_ONLY_LARGE` attachments know their Drive byte sizes right at startup
+     * or container unlock without waiting for a full network file pass.
+     */
+    suspend fun seedRemoteAttachmentsFromCache() {
+        val cachedPlain = oldestCopies(
+            dao.remoteFilesByKinds(listOf(DRIVE_KIND_ATTACHMENT))
+                .asSequence()
+                .filter { !it.trashed }
+                .map { it.toDriveFile() }
+                .toList(),
+        ).mapValues { (name, f) -> DriveAttachmentInfo(name, f.size, f.thumbnailLink) }
+
+        val currentVault = vault
+        val currentSealedDao = sealedDao
+        val cachedSealed = if (currentVault != null && currentSealedDao != null) {
+            val openContainers = currentVault.state.value.open
+            if (openContainers.isEmpty()) {
+                emptyMap()
+            } else {
+                val allSealedRemote = dao.remoteFilesByKinds(listOf(DRIVE_KIND_SEALED_FILE))
+                    .asSequence()
+                    .filter { !it.trashed }
+                    .map { it.toDriveFile() }
+                    .toList()
+                buildMap {
+                    for (containerUuid in openContainers) {
+                        val folderId = currentSealedDao.sealedSyncRow(SEALED_CONTAINER, containerUuid)?.fileId ?: continue
+                        val mediaEntries = currentVault.sealedMediaStorageEntries(containerUuid) ?: continue
+                        val byUuid = allSealedRemote
+                            .filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
+                            .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+                            .mapValues { (_, same) -> same.maxWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
+                        for (entry in mediaEntries) {
+                            for (name in entry.names) {
+                                val uuid = uuidPartOf(name) ?: continue
+                                val remote = byUuid[uuid] ?: continue
+                                put(name, DriveAttachmentInfo(name, remote.size))
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            emptyMap()
+        }
+
+        remoteLock.withLock {
+            if (cachedPlain.isNotEmpty()) {
+                plainRemoteAttachments = cachedPlain + plainRemoteAttachments
+            }
+            if (cachedSealed.isNotEmpty()) {
+                sealedRemoteAttachments = cachedSealed + sealedRemoteAttachments
+            }
+            remoteAttachmentsFlow.value = plainRemoteAttachments + sealedRemoteAttachments
+        }
+    }
+
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
     // the note on its own: the names add up, and each pass keeps those still missing
     private val first = MutableStateFlow<Set<String>>(emptySet())
@@ -2230,6 +2289,11 @@ internal fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.
     "mp3" -> "audio/mpeg"
     "wav" -> "audio/wav"
     "m4a", "aac" -> "audio/mp4"
+    "flac" -> "audio/flac"
+    "aif", "aiff" -> "audio/aiff"
+    "ogg" -> "audio/ogg"
+    "au" -> "audio/basic"
+    "caf" -> "audio/x-caf"
     "mp4", "m4v" -> "video/mp4"
     "mov" -> "video/quicktime"
     "webm" -> "video/webm"

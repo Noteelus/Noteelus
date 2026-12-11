@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import com.melanoxy.noteelus.data.cipher.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.asThreadSafeSource
 import com.melanoxy.noteelus.data.services.AppDiagnostics
+import com.melanoxy.noteelus.data.services.AudioWaveform
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.Sound
@@ -38,14 +39,16 @@ import noteelus.composeapp.generated.resources.snackbar_attachment_open_failed
 import org.jetbrains.compose.resources.StringResource
 
 // How often a playing sound's position is shown again
-private const val PLAYBACK_TICK_MILLIS = 250L
+private const val PLAYBACK_TICK_MILLIS = 80L
 
 // How many first pictures of videos are kept, and the widths they are read at, in pixels
 private const val POSTERS_KEPT = 8
+private const val WAVEFORMS_KEPT = 32
 private const val POSTER_WIDTH_STEP = 320
 private const val MAX_POSTER_WIDTH = 1_920
 
 private fun isVideo(name: String) = FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO
+private fun isAudio(name: String) = FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.AUDIO
 
 // Opens the files of the pane and plays its sounds and videos, one at a time. scope runs on the main thread,
 // so that two taps never race and a platform player is only ever called from there. A file that is
@@ -93,6 +96,7 @@ internal class AttachmentActions(
     // The first pictures of the last videos shown, so that the note read again at each key does not
     // read them again, the last one used at the end. Only touched on the main thread
     private val posters = mutableMapOf<String, VideoPoster?>()
+    private val waveforms = mutableMapOf<String, AudioWaveform?>()
 
     fun playsItself(name: String) = if (isVideo(name)) videos().playsItself(name) else player().playsItself(name)
 
@@ -570,8 +574,37 @@ internal class AttachmentActions(
         loadAndPlay(file)
     }
 
-    fun canStream(name: String): Boolean =
-        isVideo(name) && videos().supportsStreaming && videos().playsItself(name) && openStream != null
+    fun canStream(name: String): Boolean = when {
+        isVideo(name) -> videos().supportsStreaming && videos().playsItself(name) && openStream != null
+        isAudio(name) -> player().supportsStreaming && player().playsItself(name) && openStream != null
+        else -> false
+    }
+
+    suspend fun waveformOf(file: NoteeAttachedFile): AudioWaveform? {
+        val key = file.playbackKey
+        if (key in waveforms) return waveforms.remove(key).also { waveforms[key] = it }
+        val isSealed = isSealedAttachment(file) || sealedContainerUuidOf(file) != null
+        if (!isSealed) {
+            val diskCached = runCatching { storage().readWaveformFile(file.name) }.getOrNull()
+            if (diskCached != null) {
+                waveforms[key] = diskCached
+                if (waveforms.size > WAVEFORMS_KEPT) waveforms.remove(waveforms.keys.first())
+                return diskCached
+            }
+        }
+        if (file.path.isEmpty()) return null
+        val computed = withContext(Dispatchers.IO) {
+            runCatching { player().waveformOf(file.path) }.getOrNull()
+        }
+        waveforms[key] = computed
+        if (waveforms.size > WAVEFORMS_KEPT) waveforms.remove(waveforms.keys.first())
+        if (computed != null && !isSealed) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { storage().saveWaveformFile(file.name, computed) }
+            }
+        }
+        return computed
+    }
 
     fun playOrPauseStream(file: NoteeAttachedFile, sealedContainerUuid: String?) {
         val key = file.playbackKey
@@ -636,14 +669,15 @@ internal class AttachmentActions(
                 }
                 return@launch
             }
+            val isSound = isAudio(file.name)
             val loaded = try {
-                videos().loadStream(file.name, source)
+                if (isSound) player().loadStream(file.name, source) else videos().loadStream(file.name, source)
             } catch (e: CancellationException) {
                 runCatching { source.close() }
                 throw e
             } catch (e: Throwable) {
                 AppDiagnostics.recordError(
-                    tag = "video",
+                    tag = if (isSound) "audio" else "video",
                     event = "stream_load_failed",
                     details = "ext=${AppDiagnostics.safeExtensionOf(file.name)} sealed=${sealedContainerUuid != null}",
                     throwable = e,
@@ -660,12 +694,16 @@ internal class AttachmentActions(
             sound = loaded
             applyAudio(loaded)
             loaded.play()
-            var posterDone = alreadyHasPoster(file.name, sealedContainerUuid)
-            var captureTries = 0
-            follow(key, file.name, loaded) {
-                if (!posterDone && captureTries++ < 20) {
-                    posterDone = captureStreamPoster(file.name, sealedContainerUuid, loaded)
+            if (loaded is Video) {
+                var posterDone = alreadyHasPoster(file.name, sealedContainerUuid)
+                var captureTries = 0
+                follow(key, file.name, loaded) {
+                    if (!posterDone && captureTries++ < 20) {
+                        posterDone = captureStreamPoster(file.name, sealedContainerUuid, loaded)
+                    }
                 }
+            } else {
+                follow(key, file.name, loaded)
             }
         }
     }
