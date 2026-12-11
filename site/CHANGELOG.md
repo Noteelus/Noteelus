@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.160] - 2026-12-11
+- Expanded the clipboard hover preview for long text, URLs, and file lists, keeping it open on pointer hover so you can scroll through the full content with a scrollbar.
+
 ## [1.0.159] - 2026-12-11
 - Added a repeat/loop toggle to the audio player, kept audio playing when Noteelus loses focus or moves to the background (while continuing to pause/stop videos), and fixed replaying audio after playback finishes.
 
