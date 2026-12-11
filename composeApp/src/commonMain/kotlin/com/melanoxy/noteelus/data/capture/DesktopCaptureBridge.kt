@@ -13,7 +13,7 @@ enum class CaptureDestinationKind(val wireValue: String) {
 
     companion object {
         fun fromWire(raw: String?): CaptureDestinationKind =
-            entries.firstOrNull { it.wireValue.equals(raw, ignoreCase = true) } ?: INBOX
+            entries.firstOrNull { it.wireValue.equals(raw, ignoreCase = true) } ?: CLIPBOARD
     }
 }
 
@@ -82,7 +82,7 @@ data class DesktopCaptureSettingsSnapshot(
     val isAvailable: Boolean = false,
     val trayEnabled: Boolean = true,
     val closeToTray: Boolean = true,
-    val defaultDestinationKind: CaptureDestinationKind = CaptureDestinationKind.INBOX,
+    val defaultDestinationKind: CaptureDestinationKind = CaptureDestinationKind.CLIPBOARD,
     val defaultDestinationNoteId: Long? = null,
     val directSilentSave: Boolean = false,
     val videoFormat: CaptureVideoFormat = CaptureVideoFormat.MP4,

@@ -3,16 +3,42 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.capture.CaptureDestinationKind
+import com.melanoxy.noteelus.data.capture.CaptureNoteSummary
+import com.melanoxy.noteelus.data.capture.CaptureShortcutAction
+import com.melanoxy.noteelus.data.capture.DesktopCaptureSettingsSnapshot
+import com.melanoxy.noteelus.data.capture.ShortcutSettingUi
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.data.drive.DriveAccount
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
 import com.melanoxy.noteelus.data.install.PhoneInstallOffer
@@ -45,13 +71,18 @@ import com.melanoxy.noteelus.data.services.VideoSegment
 import com.melanoxy.noteelus.data.vault.KeychainCreation
 import com.melanoxy.noteelus.data.vault.KeychainPreparation
 import com.melanoxy.noteelus.notee.NoteeMapWorldData
+import com.melanoxy.noteelus.ui.capture.ClipboardHistoryListContent
+import com.melanoxy.noteelus.ui.capture.SmallActionChip
+import com.melanoxy.noteelus.ui.capture.TrayPopoverCardContent
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.keychain.KeychainScreen
 import com.melanoxy.noteelus.ui.screens.settings.PhoneInstallDialog
+import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
@@ -775,5 +806,327 @@ class GuideCaptureTest {
 
         captureVariant("guide-keychain.png", ThemeMode.Light, DarkBackground.Graphite)
         captureVariant("guide-keychain-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+    }
+
+    @Test
+    fun captureTrayAndClipboard() = runBlocking {
+        if (!shouldRun()) return@runBlocking
+
+        val tmpDir = Files.createTempDirectory("guide-tray-clip").toFile()
+        try {
+            val thumbFile = File(tmpDir, "clip-lisbon.png").apply {
+                writeBytes(File(demoFilesDir, "lisbonne.png").readBytes())
+            }
+            val nowMs = System.currentTimeMillis()
+            val demoEntries = listOf(
+                ClipboardEntry(
+                    id = "clip-1",
+                    kind = ClipboardItemKind.URL,
+                    text = "https://noteelus.github.io/guide/",
+                    sourceApp = "Arc",
+                    createdAtMs = nowMs - 2 * 60_000L,
+                    isPinned = true,
+                    contentHash = "h1",
+                ),
+                ClipboardEntry(
+                    id = "clip-2",
+                    kind = ClipboardItemKind.TEXT,
+                    text = "Lisbon flight confirmation · TP 435 · Terminal 1",
+                    sourceApp = "Mail",
+                    createdAtMs = nowMs - 10_000L,
+                    isPinned = false,
+                    contentHash = "h2",
+                ),
+                ClipboardEntry(
+                    id = "clip-3",
+                    kind = ClipboardItemKind.IMAGE,
+                    text = "Screenshot 1280×720",
+                    imageFileName = thumbFile.name,
+                    imageWidth = 1280,
+                    imageHeight = 720,
+                    sourceApp = "Preview",
+                    createdAtMs = nowMs - 14 * 60_000L,
+                    isPinned = false,
+                    contentHash = "h3",
+                ),
+                ClipboardEntry(
+                    id = "clip-4",
+                    kind = ClipboardItemKind.TEXT,
+                    text = "Ingredients: 4 apples, 80g butter, puff pastry",
+                    sourceApp = "Notes",
+                    createdAtMs = nowMs - 60 * 60_000L,
+                    isPinned = false,
+                    contentHash = "h4",
+                ),
+            )
+            val snapshot = DesktopCaptureSettingsSnapshot(
+                isAvailable = true,
+                trayEnabled = true,
+                closeToTray = true,
+                defaultDestinationKind = CaptureDestinationKind.CLIPBOARD,
+                linkedNoteEnabled = true,
+                linkedNoteTitle = "Captures",
+                shortcuts = listOf(
+                    ShortcutSettingUi(CaptureShortcutAction.SCREENSHOT_AREA, true, 0, 0, "⌘⇧2"),
+                    ShortcutSettingUi(CaptureShortcutAction.SCROLL_SCREENSHOT, true, 0, 0, "⌘⇧3"),
+                    ShortcutSettingUi(CaptureShortcutAction.VIDEO_CAPTURE, true, 0, 0, "⌘⇧4"),
+                    ShortcutSettingUi(CaptureShortcutAction.TEXT_CAPTURE, true, 0, 0, "⌘⇧N"),
+                    ShortcutSettingUi(CaptureShortcutAction.WEBCLIP, true, 0, 0, "⌘⇧W"),
+                    ShortcutSettingUi(CaptureShortcutAction.CLIPBOARD_HISTORY, true, 0, 0, "⌘⇧V"),
+                ),
+                availableNotes = listOf(CaptureNoteSummary(1L, "Captures")),
+            )
+
+            // 1. Menu Bar + Tray Popover (both Captures tab with Save-to dropdown & Clipboard tab)
+            suspend fun captureTrayVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+                val isDark = themeMode == ThemeMode.Dark
+                val backdropBg = if (isDark) Color(0xFF0E131B) else Color(0xFFECEAE3)
+                val barBg = if (isDark) Color(0xFF171D26) else Color(0xFFF6F5F0)
+                val barLine = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+                val barText = if (isDark) Color(0xFFE3E7EE) else Color(0xFF1B1B1E)
+
+                TestScene(width = 1640, height = 1140, density = 2f) {
+                    NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
+                        Column(modifier = Modifier.fillMaxSize().background(backdropBg)) {
+                            // Simulated macOS menu bar strip
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .background(barBg)
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Noteelus", style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = barText))
+                                    Text("File", style = NoteeStyle().copy(fontSize = 12.sp, color = barText.copy(alpha = 0.78f)))
+                                    Text("Edit", style = NoteeStyle().copy(fontSize = 12.sp, color = barText.copy(alpha = 0.78f)))
+                                    Text("View", style = NoteeStyle().copy(fontSize = 12.sp, color = barText.copy(alpha = 0.78f)))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(barText.copy(alpha = 0.14f))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    ) {
+                                        Text("#", style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = barText))
+                                    }
+                                    Text("Wi-Fi", style = NoteeStyle().copy(fontSize = 11.5.sp, color = barText.copy(alpha = 0.72f)))
+                                    Text("100%", style = NoteeStyle().copy(fontSize = 11.5.sp, color = barText.copy(alpha = 0.72f)))
+                                    Text("Fri 09:41", style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = barText))
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(barLine))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(horizontal = 36.dp, vertical = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(56.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                // Captures tab with Save-to dropdown open
+                                TrayPopoverCardContent(
+                                    activeTab = 0,
+                                    onActiveTabChange = {},
+                                    isRecording = false,
+                                    recordingSeconds = 0,
+                                    isLockedHidden = false,
+                                    settingsSnapshot = snapshot,
+                                    allEntries = demoEntries,
+                                    searchEntries = { _, l -> l },
+                                    imageFileOf = { e -> if (e.imageFileName != null) thumbFile else null },
+                                    onDismiss = {},
+                                    onOpenMainWindow = {},
+                                    onOpenSettings = {},
+                                    onQuitApp = {},
+                                    onSelectDestination = {},
+                                    onTriggerAction = {},
+                                    onTriggerOcr = {},
+                                    onStopRecording = {},
+                                    onPasteClipboard = { _, _ -> },
+                                    onSendClipboardToNoteelus = {},
+                                    onToggleClipboardPaused = {},
+                                    onTogglePin = {},
+                                    onDeleteEntry = {},
+                                    onClearUnpinned = {},
+                                    initialDestMenuOpen = true,
+                                    autoFocusClipboardSearch = false,
+                                    modifier = Modifier.width(288.dp).height(366.dp),
+                                )
+
+                                // Clipboard tab preview
+                                TrayPopoverCardContent(
+                                    activeTab = 1,
+                                    onActiveTabChange = {},
+                                    isRecording = false,
+                                    recordingSeconds = 0,
+                                    isLockedHidden = false,
+                                    settingsSnapshot = snapshot,
+                                    allEntries = demoEntries,
+                                    searchEntries = { _, l -> l },
+                                    imageFileOf = { e -> if (e.imageFileName != null) thumbFile else null },
+                                    onDismiss = {},
+                                    onOpenMainWindow = {},
+                                    onOpenSettings = {},
+                                    onQuitApp = {},
+                                    onSelectDestination = {},
+                                    onTriggerAction = {},
+                                    onTriggerOcr = {},
+                                    onStopRecording = {},
+                                    onPasteClipboard = { _, _ -> },
+                                    onSendClipboardToNoteelus = {},
+                                    onToggleClipboardPaused = {},
+                                    onTogglePin = {},
+                                    onDeleteEntry = {},
+                                    onClearUnpinned = {},
+                                    initialDestMenuOpen = false,
+                                    autoFocusClipboardSearch = false,
+                                    modifier = Modifier.width(288.dp).height(400.dp),
+                                )
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    scene.stepFrames(24, 24L)
+                    savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+                }
+            }
+
+            captureTrayVariant("guide-tray-capture.png", ThemeMode.Light, DarkBackground.Graphite)
+            captureTrayVariant("guide-tray-capture-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+
+            // 2. Clipboard History floating palette (⌘⇧V)
+            suspend fun capturePaletteVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+                val isDark = themeMode == ThemeMode.Dark
+                val backdropBg = if (isDark) Color(0xFF0E131B) else Color(0xFFECEAE3)
+                TestScene(width = 1520, height = 880, density = 2f) {
+                    NoteeTheme(themeMode = themeMode, darkBackground = darkBg, accent = AccentColor.Coral) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(backdropBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val cardShape = RoundedCornerShape(14.dp)
+                            Column(
+                                modifier = Modifier
+                                    .width(560.dp)
+                                    .height(348.dp)
+                                    .shadow(18.dp, cardShape)
+                                    .clip(cardShape)
+                                    .background(Notee.colors.cardBg)
+                                    .border(1.dp, Notee.colors.borderSoft, cardShape)
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ClipboardHistoryListContent(
+                                    entries = demoEntries,
+                                    query = "",
+                                    onQueryChange = {},
+                                    selectedIndex = 0,
+                                    onSelectIndex = {},
+                                    isPaused = false,
+                                    linkedNoteTitle = "Daily Clips",
+                                    imageFileOf = { e -> if (e.imageFileName != null) thumbFile else null },
+                                    onPasteEntry = { _, _ -> },
+                                    onSendToNoteelus = {},
+                                    onTogglePin = {},
+                                    onDeleteEntry = {},
+                                    onTogglePaused = {},
+                                    onClearUnpinned = {},
+                                    autoFocusSearch = false,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Return: paste · Shift+Return: plain text · Cmd+Return: Noteelus",
+                                        style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                                    )
+                                    Text(
+                                        text = "Cmd+P: pin · Esc",
+                                        style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }.use { scene ->
+                    scene.stepFrames(24, 24L)
+                    savePng(decodePng(scene.pngAtTheClock()), File(outRoot, outName))
+                }
+            }
+
+            capturePaletteVariant("guide-clipboard-palette.png", ThemeMode.Light, DarkBackground.Graphite)
+            capturePaletteVariant("guide-clipboard-palette-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+
+            // 3. Webclip Visual Card (Arc Easel) + Bookmark inside a live Noteelus note
+            val webclipNote = """
+                # Weekend Inspiration
+
+                Saved directly from the browser via **Webclip** without any extension.
+
+                :::webclip[Pasteis de Belem · Local Bakery Guide]{url="https://lisbonfood.example/belem" mode="bookmark" domain="lisbonfood.example" excerpt="Open daily from 08:00 to 21:00 with fresh custard tarts every 20 minutes."}
+                :::
+
+                :::webclip[Alfama Miradouro Sunset View]{url="https://visitlisboa.example/miradouros" mode="easel" crop="0,0.22,1,0.52" vw=1280 vh=800 sy=0 updated="2026-12-11T09:15:00Z" domain="visitlisboa.example"}
+                ![Alfama Miradouro Sunset View](lisbon-sunset.png)
+                :::
+            """.trimIndent()
+
+            suspend fun captureWebclipVariant(outName: String, themeMode: ThemeMode, darkBg: DarkBackground) {
+                val app = EditorTestApp(withVault = true, autosaveDebounceMillis = 60_000)
+                val photosDir = stageDemoPhotos(app)
+                try {
+                    app.configureEnglish(themeMode, darkBg, LayoutMode.Advanced)
+                    val repo = app.noteRepository
+                    val s1 = repo.ensureDefaultSpace("Personal").id
+                    val container = repo.createContainer("Life", ContainerColor.Coral)
+                    val noteId = repo.createNote(NotePlace.Container(container), "Weekend Inspiration", webclipNote, "guide-webclip-$outName", isFavorite = true)
+                    repo.setNoteIcon(noteId, NoteIcon.Bookmark.wireValue, null)
+
+                    app.userPreferencesRepository.setActiveSpaceId(s1)
+                    app.userPreferencesRepository.setLastOpenNoteId(noteId)
+                    repo.noteEditorSession.openNote(noteId)
+                    app.settle()
+
+                    TestScene(width = 2160, height = 1480, density = 2f) {
+                        App(AppConfiguration(1080.dp, 740.dp))
+                    }.use { scene ->
+                        app.waitUntil("$outName renders", 15_000) {
+                            scene.clockMillis += 16
+                            scene.renderFrame()
+                            scene.texts.any { "Alfama Miradouro Sunset View" in it.first }
+                        }
+                        app.ui {
+                            app.noteeManager.setExplorerOpen(false)
+                            app.noteeManager.setFirstScreenToFold(true)
+                        }
+                        scene.stepFrames(40, 24L)
+                        app.settle()
+                        scene.stepFrames(15, 24L)
+
+                        val framed = frameFlushMacWindow(
+                            decodePng(scene.pngAtTheClock()),
+                            isDark = themeMode == ThemeMode.Dark,
+                            title = "Noteelus · Web Clips",
+                        )
+                        savePng(framed, File(outRoot, outName))
+                    }
+                } finally {
+                    app.close()
+                    photosDir.deleteRecursively()
+                }
+            }
+
+            captureWebclipVariant("guide-webclip-easel.png", ThemeMode.Light, DarkBackground.Graphite)
+            captureWebclipVariant("guide-webclip-easel-dark.png", ThemeMode.Dark, DarkBackground.Ink)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
     }
 }

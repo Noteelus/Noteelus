@@ -1,21 +1,30 @@
 package com.melanoxy.noteelus.ui.capture
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,12 +40,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -45,6 +56,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,11 +113,7 @@ internal fun DesktopTrayPopoverWindow(
     if (!visible) return
 
     var activeTab by remember(visible, initialTab) { mutableIntStateOf(initialTab) }
-    var destMenuOpen by remember(visible, activeTab) { mutableStateOf(false) }
-    var clipQuery by remember(visible) { mutableStateOf("") }
-    var clipSelectedIdx by remember(visible) { mutableIntStateOf(0) }
     val allEntries by clipboardStore.entriesFlow.collectAsState()
-    val filteredEntries = remember(allEntries, clipQuery) { clipboardStore.search(clipQuery, allEntries) }
 
     val popoverW = 304.dp
     val popoverH = when {
@@ -148,266 +157,303 @@ internal fun DesktopTrayPopoverWindow(
             darkBackground = appearance.darkBackground,
             accent = appearance.accentColor,
         ) {
-            val shape = RoundedCornerShape(12.dp)
-            val shortcutsByAction = remember(settingsSnapshot.shortcuts) {
-                settingsSnapshot.shortcuts.associateBy { it.action }
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp)
-                    .shadow(12.dp, shape)
-                    .clip(shape)
-                    .background(Notee.colors.menuBg)
-                    .border(0.5.dp, Notee.colors.menuBorder, shape)
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                            if (destMenuOpen) {
-                                destMenuOpen = false
-                            } else {
-                                onDismiss()
-                            }
-                            true
-                        } else false
-                    }
-                    .padding(8.dp),
-            ) {
-                // Top segmented tabs (no redundant app title header)
-                val segTrackBg = if (Notee.colors.isDark) {
-                    Notee.colors.windowBg.copy(alpha = 0.7f)
-                } else {
-                    Notee.colors.windowBg
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(segTrackBg)
-                        .padding(2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    PopoverSegmentTab(
-                        label = "Captures",
-                        selected = activeTab == 0,
-                        modifier = Modifier.weight(1f),
-                        onClick = { activeTab = 0 },
-                    )
-                    PopoverSegmentTab(
-                        label = "Presse-papiers",
-                        selected = activeTab == 1,
-                        modifier = Modifier.weight(1f),
-                        onClick = { activeTab = 1 },
-                    )
-                }
+            TrayPopoverCardContent(
+                activeTab = activeTab,
+                onActiveTabChange = { activeTab = it },
+                isRecording = isRecording,
+                recordingSeconds = recordingSeconds,
+                isLockedHidden = isLockedHidden,
+                settingsSnapshot = settingsSnapshot,
+                allEntries = allEntries,
+                searchEntries = { query, list -> clipboardStore.search(query, list) },
+                imageFileOf = clipboardStore::imageFileOf,
+                onDismiss = onDismiss,
+                onOpenMainWindow = onOpenMainWindow,
+                onOpenSettings = onOpenSettings,
+                onQuitApp = onQuitApp,
+                onSelectDestination = onSelectDestination,
+                onTriggerAction = onTriggerAction,
+                onTriggerOcr = onTriggerOcr,
+                onStopRecording = onStopRecording,
+                onPasteClipboard = onPasteClipboard,
+                onSendClipboardToNoteelus = onSendClipboardToNoteelus,
+                onToggleClipboardPaused = onToggleClipboardPaused,
+                onTogglePin = { clipboardStore.togglePin(it.id) },
+                onDeleteEntry = { clipboardStore.delete(it.id) },
+                onClearUnpinned = clipboardStore::clearUnpinned,
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+            )
+        }
+    }
+}
 
-                Spacer(Modifier.height(6.dp))
-
-                if (isRecording) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Color(0xFFEB3B34).copy(alpha = 0.14f))
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFEB3B34)))
-                            Text(
-                                text = "Enregistrement %02d:%02d".format(recordingSeconds / 60, recordingSeconds % 60),
-                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                            )
-                        }
-                        TrayFooterTextButton(
-                            label = "Arrêter",
-                            textColor = Color(0xFFEB3B34),
-                            hoverTextColor = Color(0xFFEB3B34),
-                            fontWeight = FontWeight.SemiBold,
-                            onClick = {
-                                onDismiss()
-                                onStopRecording()
-                            },
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
-
-                if (activeTab == 0) {
-                    TraySectionHeader("ÉCRAN")
-                    TrayMenuRow(
-                        label = "Capture d’écran",
-                        shortcut = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.displayLabel,
-                        icon = CapturePopoverIcons.ScreenshotArea,
-                    ) {
-                        onDismiss()
-                        onTriggerAction(CaptureShortcutAction.SCREENSHOT_AREA)
-                    }
-                    TrayMenuRow(
-                        label = "Capture défilante",
-                        shortcut = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.displayLabel,
-                        icon = CapturePopoverIcons.ScrollCapture,
-                    ) {
-                        onDismiss()
-                        onTriggerAction(CaptureShortcutAction.SCROLL_SCREENSHOT)
-                    }
-                    TrayMenuRow(
-                        label = "Enregistrer la vidéo",
-                        shortcut = shortcutsByAction[CaptureShortcutAction.VIDEO_CAPTURE]?.displayLabel,
-                        iconContent = { tint ->
-                            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = CapturePopoverIcons.VideoRecordRing,
-                                    contentDescription = null,
-                                    tint = tint,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Box(Modifier.size(5.dp).clip(CircleShape).background(Notee.colors.accent))
-                            }
-                        },
-                    ) {
-                        onDismiss()
-                        onTriggerAction(CaptureShortcutAction.VIDEO_CAPTURE)
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = Notee.colors.menuBorder,
-                    )
-
-                    TraySectionHeader("CONTENU")
-                    TrayMenuRow(
-                        label = "Note rapide",
-                        shortcut = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.displayLabel,
-                        icon = CapturePopoverIcons.QuickNote,
-                    ) {
-                        onDismiss()
-                        onTriggerAction(CaptureShortcutAction.TEXT_CAPTURE)
-                    }
-                    TrayMenuRow(
-                        label = "Extraire le texte (OCR)",
-                        shortcut = null,
-                        icon = CapturePopoverIcons.OcrScan,
-                    ) {
-                        onDismiss()
-                        onTriggerOcr()
-                    }
-                    TrayMenuRow(
-                        label = "Webclip · Arc Easel",
-                        shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel,
-                        icon = CapturePopoverIcons.WebClipCard,
-                    ) {
-                        onDismiss()
-                        onTriggerAction(CaptureShortcutAction.WEBCLIP)
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = Notee.colors.menuBorder,
-                    )
-
-                    val specificNoteTitle = remember(settingsSnapshot.defaultDestinationNoteId, settingsSnapshot.availableNotes) {
-                        settingsSnapshot.defaultDestinationNoteId?.let { id ->
-                            settingsSnapshot.availableNotes.firstOrNull { it.noteId == id }?.title?.takeIf { it.isNotBlank() }
-                        }
-                    }
-                    DestinationSelectorRow(
-                        label = destinationLabel(settingsSnapshot),
-                        currentKind = settingsSnapshot.defaultDestinationKind,
-                        specificNoteTitle = specificNoteTitle,
-                        expanded = destMenuOpen,
-                        onExpandedChange = { destMenuOpen = it },
-                        onSelect = { kind -> onSelectDestination(kind) },
-                    )
-                    Spacer(Modifier.weight(1f))
-                } else {
-                    if (isLockedHidden) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "Historique masqué (app verrouillée)",
-                                style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
-                            )
-                        }
+@Composable
+internal fun TrayPopoverCardContent(
+    activeTab: Int,
+    onActiveTabChange: (Int) -> Unit,
+    isRecording: Boolean,
+    recordingSeconds: Int,
+    isLockedHidden: Boolean,
+    settingsSnapshot: DesktopCaptureSettingsSnapshot,
+    allEntries: List<ClipboardEntry>,
+    searchEntries: (String, List<ClipboardEntry>) -> List<ClipboardEntry>,
+    imageFileOf: (ClipboardEntry) -> java.io.File?,
+    onDismiss: () -> Unit,
+    onOpenMainWindow: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onQuitApp: () -> Unit,
+    onSelectDestination: (CaptureDestinationKind) -> Unit,
+    onTriggerAction: (CaptureShortcutAction) -> Unit,
+    onTriggerOcr: () -> Unit,
+    onStopRecording: () -> Unit,
+    onPasteClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
+    onSendClipboardToNoteelus: (ClipboardEntry) -> Unit,
+    onToggleClipboardPaused: () -> Unit,
+    onTogglePin: (ClipboardEntry) -> Unit,
+    onDeleteEntry: (ClipboardEntry) -> Unit,
+    onClearUnpinned: () -> Unit,
+    initialDestMenuOpen: Boolean = false,
+    autoFocusClipboardSearch: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    var destMenuOpen by remember(activeTab, initialDestMenuOpen) { mutableStateOf(initialDestMenuOpen) }
+    var clipQuery by remember { mutableStateOf("") }
+    var clipSelectedIdx by remember { mutableIntStateOf(0) }
+    val filteredEntries = remember(allEntries, clipQuery) { searchEntries(clipQuery, allEntries) }
+    val shape = RoundedCornerShape(12.dp)
+    val shortcutsByAction = remember(settingsSnapshot.shortcuts) {
+        settingsSnapshot.shortcuts.associateBy { it.action }
+    }
+    Column(
+        modifier = modifier
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .background(Notee.colors.menuBg)
+            .border(0.5.dp, Notee.colors.menuBorder, shape)
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                    if (destMenuOpen) {
+                        destMenuOpen = false
                     } else {
-                        ClipboardHistoryListContent(
-                            entries = filteredEntries,
-                            query = clipQuery,
-                            onQueryChange = { clipQuery = it; clipSelectedIdx = 0 },
-                            selectedIndex = clipSelectedIdx,
-                            onSelectIndex = { clipSelectedIdx = it },
-                            isPaused = settingsSnapshot.clipboardPaused,
-                            linkedNoteTitle = if (settingsSnapshot.linkedNoteEnabled) settingsSnapshot.linkedNoteTitle else null,
-                            imageFileOf = clipboardStore::imageFileOf,
-                            onPasteEntry = { entry, plain ->
-                                onDismiss()
-                                onPasteClipboard(entry, plain)
-                            },
-                            onSendToNoteelus = { entry ->
-                                onDismiss()
-                                onSendClipboardToNoteelus(entry)
-                            },
-                            onTogglePin = { clipboardStore.togglePin(it.id) },
-                            onDeleteEntry = { clipboardStore.delete(it.id) },
-                            onTogglePaused = onToggleClipboardPaused,
-                            onClearUnpinned = clipboardStore::clearUnpinned,
-                            autoFocusSearch = true,
-                            compact = true,
-                            shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.displayLabel,
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                        )
+                        onDismiss()
                     }
-                }
+                    true
+                } else false
+            }
+            .padding(8.dp),
+    ) {
+        // Top sliding segmented tabs (no redundant app title header)
+        PopoverSlidingTabs(
+            activeTab = activeTab,
+            onSelectTab = onActiveTabChange,
+        )
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    thickness = 0.5.dp,
-                    color = Notee.colors.menuBorder,
-                )
+        Spacer(Modifier.height(6.dp))
 
-                // Flat native footer
+        if (isRecording) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xFFEB3B34).copy(alpha = 0.14f))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    TrayFooterTextButton(
-                        label = "Ouvrir Noteelus",
-                        textColor = Notee.colors.text,
-                        hoverTextColor = Notee.colors.text,
-                        fontWeight = FontWeight.Medium,
-                        onClick = {
-                            onDismiss()
-                            onOpenMainWindow()
-                        },
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFEB3B34)))
+                    Text(
+                        text = "Enregistrement %02d:%02d".format(recordingSeconds / 60, recordingSeconds % 60),
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        TraySettingsIconButton {
-                            onDismiss()
-                            onOpenSettings()
-                        }
-                        TrayFooterTextButton(
-                            label = "Quitter",
-                            textColor = Notee.colors.textMuted,
-                            hoverTextColor = Notee.colors.text,
-                            fontWeight = FontWeight.Normal,
-                            onClick = {
-                                onDismiss()
-                                onQuitApp()
-                            },
-                        )
-                    }
                 }
+                TrayFooterTextButton(
+                    label = "Arrêter",
+                    textColor = Color(0xFFEB3B34),
+                    hoverTextColor = Color(0xFFEB3B34),
+                    fontWeight = FontWeight.SemiBold,
+                    onClick = {
+                        onDismiss()
+                        onStopRecording()
+                    },
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        if (activeTab == 0) {
+            TraySectionHeader("ÉCRAN")
+            TrayMenuRow(
+                label = "Capture d’écran",
+                shortcut = shortcutsByAction[CaptureShortcutAction.SCREENSHOT_AREA]?.displayLabel,
+                icon = CapturePopoverIcons.ScreenshotArea,
+            ) {
+                onDismiss()
+                onTriggerAction(CaptureShortcutAction.SCREENSHOT_AREA)
+            }
+            TrayMenuRow(
+                label = "Capture défilante",
+                shortcut = shortcutsByAction[CaptureShortcutAction.SCROLL_SCREENSHOT]?.displayLabel,
+                icon = CapturePopoverIcons.ScrollCapture,
+            ) {
+                onDismiss()
+                onTriggerAction(CaptureShortcutAction.SCROLL_SCREENSHOT)
+            }
+            TrayMenuRow(
+                label = "Enregistrer la vidéo",
+                shortcut = shortcutsByAction[CaptureShortcutAction.VIDEO_CAPTURE]?.displayLabel,
+                iconContent = { tint ->
+                    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = CapturePopoverIcons.VideoRecordRing,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(Notee.colors.accent))
+                    }
+                },
+            ) {
+                onDismiss()
+                onTriggerAction(CaptureShortcutAction.VIDEO_CAPTURE)
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                thickness = 0.5.dp,
+                color = Notee.colors.menuBorder,
+            )
+
+            TraySectionHeader("CONTENU")
+            TrayMenuRow(
+                label = "Note rapide",
+                shortcut = shortcutsByAction[CaptureShortcutAction.TEXT_CAPTURE]?.displayLabel,
+                icon = CapturePopoverIcons.QuickNote,
+            ) {
+                onDismiss()
+                onTriggerAction(CaptureShortcutAction.TEXT_CAPTURE)
+            }
+            TrayMenuRow(
+                label = "Extraire le texte (OCR)",
+                shortcut = null,
+                icon = CapturePopoverIcons.OcrScan,
+            ) {
+                onDismiss()
+                onTriggerOcr()
+            }
+            TrayMenuRow(
+                label = "Webclip · Arc Easel",
+                shortcut = shortcutsByAction[CaptureShortcutAction.WEBCLIP]?.displayLabel,
+                icon = CapturePopoverIcons.WebClipCard,
+            ) {
+                onDismiss()
+                onTriggerAction(CaptureShortcutAction.WEBCLIP)
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                thickness = 0.5.dp,
+                color = Notee.colors.menuBorder,
+            )
+
+            val specificNoteTitle = remember(settingsSnapshot.defaultDestinationNoteId, settingsSnapshot.availableNotes) {
+                settingsSnapshot.defaultDestinationNoteId?.let { id ->
+                    settingsSnapshot.availableNotes.firstOrNull { it.noteId == id }?.title?.takeIf { it.isNotBlank() }
+                }
+            }
+            DestinationSelectorRow(
+                label = destinationLabel(settingsSnapshot),
+                currentKind = settingsSnapshot.defaultDestinationKind,
+                specificNoteTitle = specificNoteTitle,
+                expanded = destMenuOpen,
+                onExpandedChange = { destMenuOpen = it },
+                onSelect = { kind -> onSelectDestination(kind) },
+            )
+            Spacer(Modifier.weight(1f))
+        } else {
+            if (isLockedHidden) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Historique masqué (app verrouillée)",
+                        style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.textMuted),
+                    )
+                }
+            } else {
+                ClipboardHistoryListContent(
+                    entries = filteredEntries,
+                    query = clipQuery,
+                    onQueryChange = { clipQuery = it; clipSelectedIdx = 0 },
+                    selectedIndex = clipSelectedIdx,
+                    onSelectIndex = { clipSelectedIdx = it },
+                    isPaused = settingsSnapshot.clipboardPaused,
+                    linkedNoteTitle = if (settingsSnapshot.linkedNoteEnabled) settingsSnapshot.linkedNoteTitle else null,
+                    imageFileOf = imageFileOf,
+                    onPasteEntry = { entry, plain ->
+                        onDismiss()
+                        onPasteClipboard(entry, plain)
+                    },
+                    onSendToNoteelus = { entry ->
+                        onDismiss()
+                        onSendClipboardToNoteelus(entry)
+                    },
+                    onTogglePin = onTogglePin,
+                    onDeleteEntry = onDeleteEntry,
+                    onTogglePaused = onToggleClipboardPaused,
+                    onClearUnpinned = onClearUnpinned,
+                    autoFocusSearch = autoFocusClipboardSearch,
+                    compact = true,
+                    shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.displayLabel,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+            }
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 4.dp),
+            thickness = 0.5.dp,
+            color = Notee.colors.menuBorder,
+        )
+
+        // Flat native footer
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrayFooterTextButton(
+                label = "Ouvrir Noteelus",
+                textColor = Notee.colors.text,
+                hoverTextColor = Notee.colors.text,
+                fontWeight = FontWeight.Medium,
+                onClick = {
+                    onDismiss()
+                    onOpenMainWindow()
+                },
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                TraySettingsIconButton {
+                    onDismiss()
+                    onOpenSettings()
+                }
+                TrayFooterTextButton(
+                    label = "Quitter",
+                    textColor = Notee.colors.textMuted,
+                    hoverTextColor = Notee.colors.text,
+                    fontWeight = FontWeight.Normal,
+                    onClick = {
+                        onDismiss()
+                        onQuitApp()
+                    },
+                )
             }
         }
     }
@@ -426,40 +472,114 @@ private fun destinationLabel(snapshot: DesktopCaptureSettingsSnapshot): String =
     }
 
 @Composable
-private fun PopoverSegmentTab(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+private fun PopoverSlidingTabs(
+    activeTab: Int,
+    onSelectTab: (Int) -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val bg = when {
-        selected -> Notee.colors.selectedBg
-        hovered -> Notee.colors.menuLit
-        else -> Color.Transparent
+    val trackBg = if (Notee.colors.isDark) {
+        Notee.colors.windowBg.copy(alpha = 0.7f)
+    } else {
+        Notee.colors.windowBg
     }
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(bg)
-            .hoverable(interaction)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val latestActiveTab by rememberUpdatedState(activeTab)
+    val thumbFraction by animateFloatAsState(
+        targetValue = dragFraction ?: activeTab.toFloat(),
+        animationSpec = if (dragFraction != null) {
+            snap()
+        } else {
+            spring(
+                stiffness = Spring.StiffnessMediumLow,
+                dampingRatio = Spring.DampingRatioNoBouncy,
+            )
+        },
+        label = "TrayTabSliderThumb",
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(trackBg)
+            .padding(2.dp),
     ) {
-        Text(
-            text = label,
-            textAlign = TextAlign.Center,
-            style = NoteeStyle().copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (selected) Notee.colors.text else Notee.colors.textMuted,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val halfWidth = maxWidth / 2
+        val halfWidthPx = with(LocalDensity.current) { halfWidth.toPx().coerceAtLeast(1f) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(halfWidthPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragFraction = latestActiveTab.toFloat() },
+                        onDragEnd = {
+                            val target = if ((dragFraction ?: latestActiveTab.toFloat()) >= 0.5f) 1 else 0
+                            dragFraction = null
+                            onSelectTab(target)
+                        },
+                        onDragCancel = { dragFraction = null },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val cur = dragFraction ?: latestActiveTab.toFloat()
+                            dragFraction = (cur + dragAmount / halfWidthPx).coerceIn(0f, 1f)
+                        },
+                    )
+                },
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = halfWidth * thumbFraction)
+                    .width(halfWidth)
+                    .fillMaxHeight()
+                    .shadow(if (Notee.colors.isDark) 0.dp else 1.dp, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Notee.colors.selectedBg),
+            )
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                listOf("Captures", "Presse-papiers").forEachIndexed { index, label ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val hovered by interaction.collectIsHoveredAsState()
+                    val activeAmount = if (index == 0) {
+                        (1f - thumbFraction).coerceIn(0f, 1f)
+                    } else {
+                        thumbFraction.coerceIn(0f, 1f)
+                    }
+                    val baseColor = lerp(Notee.colors.textMuted, Notee.colors.text, activeAmount)
+                    val textColor = if (hovered && activeAmount < 0.5f) {
+                        lerp(baseColor, Notee.colors.text, 0.35f)
+                    } else {
+                        baseColor
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(6.dp))
+                            .hoverable(interaction)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                onClick = { onSelectTab(index) },
+                            )
+                            .pointerHoverIcon(PointerIcon.Hand),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            textAlign = TextAlign.Center,
+                            style = NoteeStyle().copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = textColor,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

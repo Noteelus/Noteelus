@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.153",
+  "version": "1.0.154",
   "publishedAt": "2026-12-11",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.153",
-  "summary": "- Replaced the tray popover destination toggle with a proper dropdown menu in **Save to** (**Captures (Inbox)**, **Active note**, **New note**, **Clipboard**, or a chosen note) without closing the menu bar popover, and added **Clipboard** as a first-class capture destination across Settings and capture dialogs. - Polished the macOS `#` menu bar icon spacing with variable width (`NSVariableStatusItemLength`) and tighter margins, and refreshed the website & User Guide with clean sans-serif typography and a dedicated **Menu Bar Capture & Clipboard** guide page.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.154",
+  "summary": "- Set **Clipboard** as the default desktop capture destination in **Save to** (switching to **Captures (Inbox)**, **Active note**, **New note**, or a specific note remains one click away in the tray dropdown or Settings). - Upgraded the tray popover's **Captures / Presse-papiers** switch into an animated sliding segmented control with horizontal drag support. - Added Light and Dark Retina illustrations for the tray menu, Webclip cards, and Clipboard History palette in the **Menu Bar Capture & Clipboard** guide page.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.153-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-mac-apple-silicon.pkg",
-      "size": 129015231,
-      "sha256": "8b2b502ae0b81ed7ceb1ccd20f1f379fddc9111b43dc644d096199f84cbab665"
+      "name": "Noteelus-1.0.154-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.154/Noteelus-1.0.154-mac-apple-silicon.pkg",
+      "size": 129042658,
+      "sha256": "315d56ef7e526dc85ffddce63663d1c43105950625517d9cbd8d517d24b0300e"
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.153-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-mac-intel.pkg",
-      "size": 140823816,
-      "sha256": "b6523478dc31248c0a0ee7372122270b537c06eeb5e0532e9b52818da096c96f"
+      "name": "Noteelus-1.0.154-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.154/Noteelus-1.0.154-mac-intel.pkg",
+      "size": 140841354,
+      "sha256": "a3ba3b94d7ae65163239abb475d6d831aae9139ec4d4d6fe623f52a7bda0f828"
     },
     "windows": {
-      "name": "Noteelus-1.0.153-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-windows.exe",
-      "size": 96385339,
-      "sha256": "7a61c76cdd414e744386d5b67f1cc06fac5076be3f3786ebde5c4ba04977028a"
+      "name": "Noteelus-1.0.154-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.154/Noteelus-1.0.154-windows.exe",
+      "size": 96416608,
+      "sha256": "b82db9b0e08fb6a001719b7253e8eee1c7fd80000a583582a54f432080001456"
     },
     "android": {
-      "name": "Noteelus-1.0.153-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.153/Noteelus-1.0.153-android.apk",
-      "size": 15702062,
-      "sha256": "72a511775db572b491b98141fcd0972077bfcb13b228c9a8f7616bcee388ead0"
+      "name": "Noteelus-1.0.154-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.154/Noteelus-1.0.154-android.apk",
+      "size": 15702066,
+      "sha256": "be34932090d243b719afcb051be0042c61c2e56b7f0cb01b0491d327b456e8d8"
     }
   }
 }
