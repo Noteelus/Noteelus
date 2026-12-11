@@ -50,6 +50,12 @@ internal interface NoteelusCaptureLib : Library {
         bundleLen: Int,
     ): Int
 
+    fun ncap_is_app_frontmost(): Int
+    fun ncap_remember_prev_front_app()
+    fun ncap_begin_background_capture()
+    fun ncap_end_background_capture()
+    fun ncap_configure_overlay_window(windowTitleUtf8: String, levelKind: Int)
+
     fun ncap_list_windows(outJson: ByteArray, outCap: Int): Int
 
     fun ncap_capture_rect_png(
@@ -215,6 +221,25 @@ class MacCapturePlatform : DesktopCapturePlatform {
         if (pngBytes.isEmpty()) return false
         val native = lib ?: return false
         return native.ncap_pasteboard_set_png(pngBytes, pngBytes.size) == 1
+    }
+
+    override fun isAppFrontmost(): Boolean =
+        lib?.ncap_is_app_frontmost() == 1
+
+    override fun rememberPreviousFrontApp() {
+        lib?.ncap_remember_prev_front_app()
+    }
+
+    override fun beginBackgroundCapture() {
+        lib?.ncap_begin_background_capture()
+    }
+
+    override fun endBackgroundCapture() {
+        lib?.ncap_end_background_capture()
+    }
+
+    override fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {
+        lib?.ncap_configure_overlay_window(windowTitle, if (isScreenOverlay) 1 else 0)
     }
 
     override fun getFrontmostAppInfo(): FrontmostAppInfo? {

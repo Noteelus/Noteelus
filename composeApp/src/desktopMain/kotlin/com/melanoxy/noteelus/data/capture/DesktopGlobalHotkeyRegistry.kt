@@ -234,6 +234,7 @@ class DesktopGlobalHotkeyRegistry {
 
     companion object {
         private const val SIGNATURE_NTLC = 0x4E544C43 // 'NTLC'
+        private const val SIGNATURE_NTLE = 0x4E544C45 // 'NTLE'
         private const val K_EVENT_CLASS_KEYBOARD = 0x6B657962 // 'keyb'
         private const val K_EVENT_HOTKEY_PRESSED = 5
         private const val K_EVENT_PARAM_DIRECT_OBJECT = 0x2D2D2D2D // '----'
@@ -249,6 +250,111 @@ class DesktopGlobalHotkeyRegistry {
         private const val MOD_CONTROL = 0x0002
         private const val MOD_SHIFT = 0x0004
         private const val MOD_NOREPEAT = 0x4000
+
+        fun registerEscapeKeyListener(onEscape: () -> Unit): () -> Unit {
+            if (GraphicsEnvironment.isHeadless() || System.getProperty("noteelus.keystore") == "memory") {
+                return {}
+            }
+            val os = System.getProperty("os.name").orEmpty().lowercase()
+            return when {
+                "mac" in os -> registerMacEscapeListener(onEscape)
+                "win" in os -> registerWinEscapeListener(onEscape)
+                else -> ({})
+            }
+        }
+
+        private fun registerMacEscapeListener(onEscape: () -> Unit): () -> Unit = runCatching {
+            val carbon = CarbonLib.INSTANCE
+            val spec = EventTypeSpec().apply {
+                eventClass = K_EVENT_CLASS_KEYBOARD
+                eventKind = K_EVENT_HOTKEY_PRESSED
+            }
+            val handlerProc = EventHandlerProc { _, event, _ ->
+                var handled = false
+                runCatching {
+                    if (event != null) {
+                        val hotKeyId = EventHotKeyID()
+                        val err = carbon.GetEventParameter(
+                            event,
+                            K_EVENT_PARAM_DIRECT_OBJECT,
+                            TYPE_EVENT_HOTKEY_ID,
+                            null,
+                            hotKeyId.size().toLong(),
+                            null,
+                            hotKeyId.pointer,
+                        )
+                        hotKeyId.read()
+                        if (err == 0 && hotKeyId.signature == SIGNATURE_NTLE && hotKeyId.id == 1) {
+                            SwingUtilities.invokeLater { onEscape() }
+                            handled = true
+                        }
+                    }
+                }
+                if (handled) 0 else EVENT_NOT_HANDLED_ERR
+            }
+            val handlerRef = PointerByReference()
+            val target = carbon.GetApplicationEventTarget() ?: return@runCatching ({})
+            if (carbon.InstallEventHandler(target, handlerProc, 1, spec, null, handlerRef) != 0) {
+                return@runCatching ({})
+            }
+            val idStruct = EventHotKeyID().apply {
+                signature = SIGNATURE_NTLE
+                id = 1
+            }
+            val hkRef = PointerByReference()
+            val err = carbon.RegisterEventHotKey(0x35, 0, idStruct, target, 0, hkRef)
+            if (err != 0) {
+                handlerRef.value?.let { runCatching { carbon.RemoveEventHandler(it) } }
+                return@runCatching ({})
+            }
+            val keepHandler = handlerProc
+            val keepSpec = spec
+            return@runCatching {
+                hkRef.value?.let { runCatching { carbon.UnregisterEventHotKey(it) } }
+                handlerRef.value?.let { runCatching { carbon.RemoveEventHandler(it) } }
+                keepHandler.hashCode()
+                keepSpec.hashCode()
+                Unit
+            }
+        }.getOrElse { ({}) }
+
+        private fun registerWinEscapeListener(onEscape: () -> Unit): () -> Unit {
+            val active = AtomicBoolean(true)
+            val winThreadId = AtomicInteger(0)
+            val escId = 9001
+            val thread = Thread({
+                runCatching {
+                    val user32 = User32.INSTANCE
+                    winThreadId.set(Kernel32.INSTANCE.GetCurrentThreadId())
+                    if (!user32.RegisterHotKey(null, escId, MOD_NOREPEAT, KeyEvent.VK_ESCAPE)) {
+                        return@Thread
+                    }
+                    try {
+                        val msg = WinUser.MSG()
+                        while (active.get() && user32.GetMessage(msg, null, 0, 0) > 0) {
+                            if (msg.message == WinUser.WM_HOTKEY && msg.wParam?.toInt() == escId) {
+                                SwingUtilities.invokeLater { onEscape() }
+                            }
+                        }
+                    } finally {
+                        user32.UnregisterHotKey(null, escId)
+                    }
+                }
+            }, "Noteelus-EscHotkey").apply {
+                isDaemon = true
+                start()
+            }
+            return {
+                active.set(false)
+                val tid = winThreadId.get()
+                if (tid != 0) {
+                    runCatching {
+                        User32.INSTANCE.PostThreadMessage(tid, WinUser.WM_QUIT, WinDef.WPARAM(0), WinDef.LPARAM(0))
+                    }
+                }
+                thread.interrupt()
+            }
+        }
 
         fun formatShortcutLabel(keyCode: Int, modifiersMask: Int, isMac: Boolean): String {
             val keyText = KeyEvent.getKeyText(keyCode).uppercase()
@@ -306,6 +412,7 @@ class DesktopGlobalHotkeyRegistry {
             KeyEvent.VK_7 -> 0x1A
             KeyEvent.VK_8 -> 0x1C
             KeyEvent.VK_9 -> 0x19
+            KeyEvent.VK_ESCAPE -> 0x35
             else -> null
         }
     }

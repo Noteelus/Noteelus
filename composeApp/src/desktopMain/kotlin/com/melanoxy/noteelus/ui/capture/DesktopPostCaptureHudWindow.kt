@@ -114,6 +114,7 @@ internal fun DesktopPostCaptureHudWindow(
     onCopy: (CapturedArtifact) -> Unit,
     onEdit: (CapturedArtifact) -> Unit,
     onDismiss: () -> Unit,
+    onConfigureWindow: () -> Unit = {},
 ) {
     if (artifact == null) return
 
@@ -204,6 +205,11 @@ internal fun DesktopPostCaptureHudWindow(
             } else false
         },
     ) {
+        LaunchedEffect(window) {
+            onConfigureWindow()
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
@@ -586,6 +592,7 @@ internal fun DesktopSilentToastWindow(
     appearance: UserPreferencesEntity,
     onOpenNote: (Long) -> Unit,
     onDismiss: () -> Unit,
+    onConfigureWindow: () -> Unit = {},
 ) {
     if (toast == null) return
     val toastPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)
@@ -608,6 +615,11 @@ internal fun DesktopSilentToastWindow(
         focusable = false,
         state = state,
     ) {
+        LaunchedEffect(window) {
+            onConfigureWindow()
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,

@@ -128,6 +128,24 @@ class DesktopCaptureCoordinator(
     private var entriesObserverJob: Job? = null
     private var toastDismissJob: Job? = null
 
+    @Volatile
+    private var popoverOpenedFromBackground = false
+
+    @Volatile
+    private var capturedBackgroundSession = false
+
+    private fun endBackgroundCaptureIfNeeded() {
+        if (capturedBackgroundSession) {
+            capturedBackgroundSession = false
+            platform.endBackgroundCapture()
+        }
+    }
+
+    private fun cancelSelector() {
+        _uiState.update { it.copy(selectorPurpose = null) }
+        endBackgroundCaptureIfNeeded()
+    }
+
     fun isEnabledEnvironment(): Boolean =
         !GraphicsEnvironment.isHeadless() && System.getProperty("noteelus.keystore") != "memory"
 
@@ -166,6 +184,7 @@ class DesktopCaptureCoordinator(
         notesObserverJob?.cancel()
         entriesObserverJob?.cancel()
         toastDismissJob?.cancel()
+        endBackgroundCaptureIfNeeded()
         clipboardMonitor.stop()
         hotkeyRegistry.stopAll()
         trayController.dispose()
@@ -218,8 +237,14 @@ class DesktopCaptureCoordinator(
     private fun togglePopover(tab: Int = 0) {
         val cur = _uiState.value
         if (cur.popoverVisible) {
+            popoverOpenedFromBackground = false
             _uiState.update { it.copy(popoverVisible = false) }
         } else {
+            val fromBackground = !platform.isAppFrontmost()
+            popoverOpenedFromBackground = fromBackground
+            if (fromBackground) {
+                platform.rememberPreviousFrontApp()
+            }
             DesktopAutoType.capturePreviousTarget()
             _uiState.update {
                 it.copy(
@@ -296,6 +321,13 @@ class DesktopCaptureCoordinator(
         if (isMacOs && !platform.hasScreenCapturePermission()) {
             platform.requestScreenCapturePermission()
         }
+        val fromBackground = if (_uiState.value.popoverVisible) popoverOpenedFromBackground else !platform.isAppFrontmost()
+        popoverOpenedFromBackground = false
+        if (fromBackground) {
+            platform.rememberPreviousFrontApp()
+            platform.beginBackgroundCapture()
+            capturedBackgroundSession = true
+        }
         val windows = runCatching { platform.listWindows() }.getOrDefault(emptyList())
         _uiState.update {
             it.copy(
@@ -332,6 +364,7 @@ class DesktopCaptureCoordinator(
                     }
                 } finally {
                     runCatching { tmp.delete() }
+                    endBackgroundCaptureIfNeeded()
                 }
             }
             CaptureOverlayPurpose.OCR -> scope.launch(Dispatchers.IO) {
@@ -359,6 +392,7 @@ class DesktopCaptureCoordinator(
                     }
                 } finally {
                     runCatching { tmp.delete() }
+                    endBackgroundCaptureIfNeeded()
                 }
             }
             CaptureOverlayPurpose.SCROLL_MANUAL -> {
@@ -368,6 +402,7 @@ class DesktopCaptureCoordinator(
                 scope.launch {
                     delay(120L)
                     videoService.start(sel, settings.videoFps) { err ->
+                        endBackgroundCaptureIfNeeded()
                         noteeManager.triggerNoteeSnackBar(NativeText.StringText(err))
                     }
                 }
@@ -379,37 +414,41 @@ class DesktopCaptureCoordinator(
                 val destKind = cur.pendingEaselDestKind
                 scope.launch(Dispatchers.IO) {
                     delay(120L)
-                    if (destKind == CaptureDestinationKind.CLIPBOARD) {
-                        val tmp = File.createTempFile("noteelus-easel-clip-", ".png")
-                        try {
-                            val cap = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
-                            if (cap.isSuccess && tmp.isFile && tmp.length() > 0L) {
-                                val pngBytes = tmp.readBytes()
-                                val img = SkiaImage.makeFromEncoded(pngBytes)
-                                copyArtifactToClipboard(
-                                    CapturedArtifact.Image(
-                                        pngBytes = pngBytes,
-                                        width = img.width,
-                                        height = img.height,
-                                        fileName = "webclip-${System.currentTimeMillis()}.png",
+                    try {
+                        if (destKind == CaptureDestinationKind.CLIPBOARD) {
+                            val tmp = File.createTempFile("noteelus-easel-clip-", ".png")
+                            try {
+                                val cap = platform.captureRectToPng(sel.x, sel.y, sel.width, sel.height, sel.windowId, tmp.absolutePath)
+                                if (cap.isSuccess && tmp.isFile && tmp.length() > 0L) {
+                                    val pngBytes = tmp.readBytes()
+                                    val img = SkiaImage.makeFromEncoded(pngBytes)
+                                    copyArtifactToClipboard(
+                                        CapturedArtifact.Image(
+                                            pngBytes = pngBytes,
+                                            width = img.width,
+                                            height = img.height,
+                                            fileName = "webclip-${System.currentTimeMillis()}.png",
+                                        )
                                     )
-                                )
-                                showToast(-1L, "", "Copié dans le presse-papiers")
-                            } else {
-                                noteeManager.triggerNoteeSnackBar(
-                                    NativeText.StringText(cap.exceptionOrNull()?.message ?: "Capture webclip impossible")
-                                )
+                                    showToast(-1L, "", "Copié dans le presse-papiers")
+                                } else {
+                                    noteeManager.triggerNoteeSnackBar(
+                                        NativeText.StringText(cap.exceptionOrNull()?.message ?: "Capture webclip impossible")
+                                    )
+                                }
+                            } finally {
+                                runCatching { tmp.delete() }
                             }
-                        } finally {
-                            runCatching { tmp.delete() }
+                        } else {
+                            val res = webClipService.clipEaselRegion(url, title, sel, destinationForKind(destKind))
+                            if (res is CaptureWriteResult.Saved) {
+                                showToast(res.noteId, res.noteTitle, "Carte Webclip enregistrée")
+                            } else if (res is CaptureWriteResult.Error) {
+                                noteeManager.triggerNoteeSnackBar(NativeText.StringText(res.message))
+                            }
                         }
-                    } else {
-                        val res = webClipService.clipEaselRegion(url, title, sel, destinationForKind(destKind))
-                        if (res is CaptureWriteResult.Saved) {
-                            showToast(res.noteId, res.noteTitle, "Carte Webclip enregistrée")
-                        } else if (res is CaptureWriteResult.Error) {
-                            noteeManager.triggerNoteeSnackBar(NativeText.StringText(res.message))
-                        }
+                    } finally {
+                        endBackgroundCaptureIfNeeded()
                     }
                 }
             }
@@ -435,20 +474,24 @@ class DesktopCaptureCoordinator(
 
     private fun stopActiveVideoRecording() {
         scope.launch {
-            val res = videoService.stop()
-            if (res.isSuccess) {
-                val (file, snap) = res.getOrThrow()
-                val artifact = CapturedArtifact.Video(
-                    localPath = file.absolutePath,
-                    durationSeconds = snap.elapsedSeconds,
-                    isGif = snap.isGif,
-                    fileName = file.name,
-                )
-                presentCapturedArtifact(artifact)
-            } else {
-                noteeManager.triggerNoteeSnackBar(
-                    NativeText.StringText(res.exceptionOrNull()?.message ?: "Enregistrement vidéo échoué")
-                )
+            try {
+                val res = videoService.stop()
+                if (res.isSuccess) {
+                    val (file, snap) = res.getOrThrow()
+                    val artifact = CapturedArtifact.Video(
+                        localPath = file.absolutePath,
+                        durationSeconds = snap.elapsedSeconds,
+                        isGif = snap.isGif,
+                        fileName = file.name,
+                    )
+                    presentCapturedArtifact(artifact)
+                } else {
+                    noteeManager.triggerNoteeSnackBar(
+                        NativeText.StringText(res.exceptionOrNull()?.message ?: "Enregistrement vidéo échoué")
+                    )
+                }
+            } finally {
+                endBackgroundCaptureIfNeeded()
             }
         }
     }
@@ -764,6 +807,7 @@ class DesktopCaptureCoordinator(
             },
             onSendClipboardToNoteelus = ::sendClipboardEntryToNoteelus,
             onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
+            onConfigureWindow = { platform.configureOverlayWindow("Noteelus Tray", isScreenOverlay = false) },
         )
 
         DesktopClipboardPaletteWindow(
@@ -819,10 +863,11 @@ class DesktopCaptureCoordinator(
             initialVideoFormat = settingsSnapshot.videoFormat,
             initialAudioSource = settingsSnapshot.videoAudioSource,
             appearance = appearance,
+            onConfigureWindow = { platform.configureOverlayWindow("Noteelus Sélection", isScreenOverlay = true) },
             onSelected = { sel ->
                 if (purpose != null) onRegionSelected(purpose, sel)
             },
-            onCancel = { _uiState.update { it.copy(selectorPurpose = null) } },
+            onCancel = ::cancelSelector,
         )
 
         DesktopScrollCaptureOverlay(
@@ -831,6 +876,7 @@ class DesktopCaptureCoordinator(
             appearance = appearance,
             onFinished = { pngBytes ->
                 _uiState.update { it.copy(scrollRegion = null) }
+                endBackgroundCaptureIfNeeded()
                 val img = SkiaImage.makeFromEncoded(pngBytes)
                 val artifact = CapturedArtifact.Image(
                     pngBytes = pngBytes,
@@ -841,7 +887,10 @@ class DesktopCaptureCoordinator(
                 )
                 scope.launch { presentCapturedArtifact(artifact) }
             },
-            onCancel = { _uiState.update { it.copy(scrollRegion = null) } },
+            onCancel = {
+                _uiState.update { it.copy(scrollRegion = null) }
+                endBackgroundCaptureIfNeeded()
+            },
         )
 
         DesktopVideoRecorderBar(
@@ -850,7 +899,10 @@ class DesktopCaptureCoordinator(
             onTogglePause = videoService::togglePause,
             onToggleMicMute = videoService::toggleMicMute,
             onStop = ::stopActiveVideoRecording,
-            onCancel = videoService::cancel,
+            onCancel = {
+                videoService.cancel()
+                endBackgroundCaptureIfNeeded()
+            },
         )
 
         DesktopPostCaptureHudWindow(
@@ -871,6 +923,7 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
             },
             onDismiss = { _uiState.update { it.copy(hudArtifact = null) } },
+            onConfigureWindow = { platform.configureOverlayWindow("Aperçu capture", isScreenOverlay = false) },
         )
 
         DesktopAnnotationEditorWindow(
@@ -956,6 +1009,7 @@ class DesktopCaptureCoordinator(
                 scope.launch { noteRepository.openNoteAcrossSpaces(noteId) }
             },
             onDismiss = { _uiState.update { it.copy(silentToast = null) } },
+            onConfigureWindow = { platform.configureOverlayWindow("Noteelus Toast", isScreenOverlay = false) },
         )
     }
 }
