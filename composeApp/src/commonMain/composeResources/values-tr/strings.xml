@@ -1636,7 +1636,7 @@
     <string name="note_details_status_temporary">Geçici</string>
     <string name="note_details_status_downloading">İndiriliyor…</string>
     <string name="note_details_status_pending_upload">Yükleme bekliyor</string>
-    <string name="note_details_action_download_local">Cihaza indir</string>
+    <string name="note_details_action_download_local">Cihazda sakla</string>
     <string name="note_details_action_remove_local">Yerel kopyayı kaldır</string>
     <string name="note_details_action_save_copy">Kopyasını kaydet…</string>
     <string name="note_details_versions_section">Önceki sürümler (%1$d)</string>
@@ -1773,6 +1773,7 @@
     <string name="capture_settings_dest_inbox">Captures (Gelen Kutusu notu)</string>
     <string name="capture_settings_dest_active">Etkin açık not</string>
     <string name="capture_settings_dest_new">Yeni not</string>
+    <string name="capture_settings_dest_clipboard">Pano</string>
     <string name="capture_settings_dest_specific">Belirli bir not</string>
     <string name="capture_settings_silent_save">Sessiz doğrudan kaydetme</string>
     <string name="capture_settings_silent_save_desc">Yakalama sonrası önizleme kartını atlar ve doğrudan varsayılan hedefe kaydeder.</string>
