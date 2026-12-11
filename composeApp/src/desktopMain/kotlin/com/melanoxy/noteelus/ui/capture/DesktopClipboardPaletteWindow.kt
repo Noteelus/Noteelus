@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,9 +42,12 @@ import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.awt.Rectangle
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 
@@ -69,6 +73,8 @@ internal fun DesktopClipboardPaletteWindow(
     )
     var query by remember(visible) { mutableStateOf("") }
     var selectedIndex by remember(visible) { mutableIntStateOf(0) }
+    var hoveredClipEntry by remember(visible) { mutableStateOf<ClipboardEntry?>(null) }
+    var paletteBounds by remember(visible) { mutableStateOf<Rectangle?>(null) }
     val allEntries by store.entriesFlow.collectAsState()
     val filtered = remember(allEntries, query) { store.search(query, allEntries) }
 
@@ -92,13 +98,33 @@ internal fun DesktopClipboardPaletteWindow(
             } else false
         },
     ) {
-        LaunchedEffect(window) {
-            window.addWindowFocusListener(object : WindowFocusListener {
+        DisposableEffect(window) {
+            fun syncBounds() {
+                paletteBounds = Rectangle(
+                    window.x + 10,
+                    window.y + 10,
+                    (window.width - 20).coerceAtLeast(100),
+                    (window.height - 20).coerceAtLeast(100),
+                )
+            }
+            syncBounds()
+            val focusListener = object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) = Unit
                 override fun windowLostFocus(e: WindowEvent?) {
                     onDismiss()
                 }
-            })
+            }
+            val compListener = object : ComponentAdapter() {
+                override fun componentMoved(e: ComponentEvent?) = syncBounds()
+                override fun componentResized(e: ComponentEvent?) = syncBounds()
+                override fun componentShown(e: ComponentEvent?) = syncBounds()
+            }
+            window.addWindowFocusListener(focusListener)
+            window.addComponentListener(compListener)
+            onDispose {
+                window.removeWindowFocusListener(focusListener)
+                window.removeComponentListener(compListener)
+            }
         }
 
         NoteeTheme(
@@ -160,7 +186,7 @@ internal fun DesktopClipboardPaletteWindow(
                     ) {
                         Text(
                             text = "Historique masqué tant que Noteelus est verrouillé",
-                            style = EditorStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
+                            style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.text),
                         )
                         Box(Modifier.padding(top = 12.dp)) {
                             SmallActionChip(label = "Ouvrir Noteelus", isActive = true) {
@@ -196,6 +222,8 @@ internal fun DesktopClipboardPaletteWindow(
                             onTogglePaused = onTogglePaused,
                             onClearUnpinned = store::clearUnpinned,
                             autoFocusSearch = true,
+                            onHoverEnter = { hoveredClipEntry = it },
+                            onHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
                             modifier = Modifier.weight(1f),
                         )
 
@@ -205,11 +233,11 @@ internal fun DesktopClipboardPaletteWindow(
                         ) {
                             Text(
                                 text = "Entrée : coller · Shift+Entrée : texte brut · ${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+Entrée : Noteelus",
-                                style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                             )
                             Text(
                                 text = "${if (KeychainPlatformActions.isMacOs) "Cmd" else "Ctrl"}+P : épingler · Échap",
-                                style = EditorStyle().copy(fontSize = 10.sp, color = Notee.colors.textFaded),
+                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textFaded),
                             )
                         }
                     }
@@ -217,4 +245,11 @@ internal fun DesktopClipboardPaletteWindow(
             }
         }
     }
+
+    DesktopClipboardHoverPreviewWindow(
+        entry = if (isLockedHidden) null else hoveredClipEntry,
+        hostCardBounds = paletteBounds,
+        imageFileOf = store::imageFileOf,
+        appearance = appearance,
+    )
 }

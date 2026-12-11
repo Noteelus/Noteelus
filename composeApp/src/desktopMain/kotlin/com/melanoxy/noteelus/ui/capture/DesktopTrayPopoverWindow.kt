@@ -83,10 +83,15 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import java.awt.GraphicsConfiguration
 import java.awt.GraphicsEnvironment
+import java.awt.MouseInfo
+import java.awt.Point
+import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
+import kotlin.math.roundToInt
 
 @Composable
 internal fun DesktopTrayPopoverWindow(
@@ -114,6 +119,7 @@ internal fun DesktopTrayPopoverWindow(
     if (!visible) return
 
     var activeTab by remember(visible, initialTab) { mutableIntStateOf(initialTab) }
+    var hoveredClipEntry by remember(visible, activeTab) { mutableStateOf<ClipboardEntry?>(null) }
     val allEntries by clipboardStore.entriesFlow.collectAsState()
 
     val popoverShadowPad = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp)
@@ -133,6 +139,9 @@ internal fun DesktopTrayPopoverWindow(
     )
     LaunchedEffect(popoverH) {
         windowState.size = DpSize(popoverW, popoverH)
+    }
+    LaunchedEffect(computedPos) {
+        windowState.position = computedPos
     }
 
     Window(
@@ -189,10 +198,24 @@ internal fun DesktopTrayPopoverWindow(
                 onTogglePin = { clipboardStore.togglePin(it.id) },
                 onDeleteEntry = { clipboardStore.delete(it.id) },
                 onClearUnpinned = clipboardStore::clearUnpinned,
+                onClipHoverEnter = { hoveredClipEntry = it },
+                onClipHoverExit = { id -> if (hoveredClipEntry?.id == id) hoveredClipEntry = null },
                 modifier = Modifier.fillMaxSize().padding(popoverShadowPad),
             )
         }
     }
+
+    val hostCardBounds = remember(windowState.position, popoverH) {
+        val px = windowState.position.x.value.roundToInt()
+        val py = windowState.position.y.value.roundToInt()
+        Rectangle(px + 20, py + 8, 288, (popoverH.value.toInt() - 32).coerceAtLeast(100))
+    }
+    DesktopClipboardHoverPreviewWindow(
+        entry = if (activeTab == 1) hoveredClipEntry else null,
+        hostCardBounds = hostCardBounds,
+        imageFileOf = clipboardStore::imageFileOf,
+        appearance = appearance,
+    )
 }
 
 @Composable
@@ -222,6 +245,8 @@ internal fun TrayPopoverCardContent(
     onClearUnpinned: () -> Unit,
     initialDestMenuOpen: Boolean = false,
     autoFocusClipboardSearch: Boolean = true,
+    onClipHoverEnter: (ClipboardEntry) -> Unit = {},
+    onClipHoverExit: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var destMenuOpen by remember(activeTab, initialDestMenuOpen) { mutableStateOf(initialDestMenuOpen) }
@@ -417,6 +442,8 @@ internal fun TrayPopoverCardContent(
                     autoFocusSearch = autoFocusClipboardSearch,
                     compact = true,
                     shortcutHint = shortcutsByAction[CaptureShortcutAction.CLIPBOARD_HISTORY]?.displayLabel,
+                    onHoverEnter = onClipHoverEnter,
+                    onHoverExit = onClipHoverExit,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }
@@ -771,7 +798,7 @@ private fun DestinationSelectorRow(
 }
 
 @Composable
-private fun DestinationDropdownOption(
+internal fun DestinationDropdownOption(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -868,29 +895,90 @@ private fun TraySettingsIconButton(onClick: () -> Unit) {
     }
 }
 
-private fun computePopoverPosition(anchor: TrayAnchorRect?, widthPx: Int, heightPx: Int): WindowPosition {
-    val ge = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment() }.getOrNull()
-    val screen = ge?.defaultScreenDevice?.defaultConfiguration
-    val bounds = screen?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
-    val insets = runCatching {
-        if (screen != null) Toolkit.getDefaultToolkit().getScreenInsets(screen) else null
-    }.getOrNull()
+internal fun pickScreenForAnchor(
+    anchor: TrayAnchorRect?,
+    pointer: Point?,
+    screens: List<Rectangle>,
+): Rectangle {
+    if (screens.isEmpty()) return Rectangle(0, 0, 1440, 900)
+    if (anchor != null) {
+        val cx = anchor.x + anchor.width / 2.0
+        val cy = anchor.y + anchor.height / 2.0
+        screens.firstOrNull { r ->
+            cx >= r.x && cx < r.x + r.width && cy >= r.y && cy < r.y + r.height
+        }?.let { return it }
+        return screens.minByOrNull { r ->
+            val dx = when {
+                cx < r.x -> r.x - cx
+                cx > r.x + r.width -> cx - (r.x + r.width)
+                else -> 0.0
+            }
+            val dy = when {
+                cy < r.y -> r.y - cy
+                cy > r.y + r.height -> cy - (r.y + r.height)
+                else -> 0.0
+            }
+            dx * dx + dy * dy
+        } ?: screens.first()
+    }
+    if (pointer != null) {
+        screens.firstOrNull { r -> r.contains(pointer) }?.let { return it }
+    }
+    return screens.first()
+}
+
+internal fun activeScreenConfiguration(anchor: TrayAnchorRect? = null): GraphicsConfiguration? {
+    val ge = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment() }.getOrNull() ?: return null
+    val configs = runCatching { ge.screenDevices.mapNotNull { it.defaultConfiguration } }.getOrNull().orEmpty()
+    if (configs.isEmpty()) return ge.defaultScreenDevice?.defaultConfiguration
+    val pointer = runCatching { MouseInfo.getPointerInfo()?.location }.getOrNull()
+    val pickedBounds = pickScreenForAnchor(anchor, pointer, configs.map { it.bounds })
+    return configs.firstOrNull { it.bounds == pickedBounds } ?: ge.defaultScreenDevice?.defaultConfiguration
+}
+
+internal fun computePopoverPositionForBounds(
+    anchor: TrayAnchorRect?,
+    widthPx: Int,
+    heightPx: Int,
+    bounds: Rectangle,
+    topInset: Int,
+    bottomInset: Int,
+    isMacOs: Boolean,
+): WindowPosition {
     if (anchor == null) {
         val x = (bounds.x + bounds.width - widthPx - 16).coerceAtLeast(bounds.x + 8)
-        val y = if (KeychainPlatformActions.isMacOs) {
-            bounds.y + (insets?.top ?: 28) + 6
+        val y = if (isMacOs) {
+            bounds.y + topInset + 6
         } else {
-            (bounds.y + bounds.height - heightPx - (insets?.bottom ?: 48) - 8).coerceAtLeast(bounds.y + 8)
+            (bounds.y + bounds.height - heightPx - bottomInset - 8).coerceAtLeast(bounds.y + 8)
         }
         return WindowPosition(x.dp, y.dp)
     }
     val centeredX = (anchor.x + anchor.width / 2.0 - widthPx / 2.0).toInt()
     val maxX = bounds.x + bounds.width - widthPx - 8
     val x = centeredX.coerceIn(bounds.x + 8, maxX.coerceAtLeast(bounds.x + 8))
-    val y = if (KeychainPlatformActions.isMacOs) {
-        (anchor.y + anchor.height + 6).toInt().coerceAtLeast(bounds.y + 24)
+    val y = if (isMacOs) {
+        val maxY = bounds.y + bounds.height - heightPx - 8
+        (anchor.y + anchor.height + 6).toInt().coerceIn(bounds.y + topInset.coerceAtLeast(24), maxY.coerceAtLeast(bounds.y + 24))
     } else {
         (anchor.y - heightPx - 8).toInt().coerceAtLeast(bounds.y + 8)
     }
     return WindowPosition(x.dp, y.dp)
+}
+
+private fun computePopoverPosition(anchor: TrayAnchorRect?, widthPx: Int, heightPx: Int): WindowPosition {
+    val screen = activeScreenConfiguration(anchor)
+    val bounds = screen?.bounds ?: Rectangle(0, 0, 1440, 900)
+    val insets = runCatching {
+        if (screen != null) Toolkit.getDefaultToolkit().getScreenInsets(screen) else null
+    }.getOrNull()
+    return computePopoverPositionForBounds(
+        anchor = anchor,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        bounds = bounds,
+        topInset = insets?.top ?: 28,
+        bottomInset = insets?.bottom ?: 48,
+        isMacOs = KeychainPlatformActions.isMacOs,
+    )
 }

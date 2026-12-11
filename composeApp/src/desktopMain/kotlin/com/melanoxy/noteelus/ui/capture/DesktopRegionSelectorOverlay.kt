@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,8 +56,8 @@ import com.melanoxy.noteelus.data.capture.CaptureAudioSource
 import com.melanoxy.noteelus.data.capture.CaptureVideoFormat
 import com.melanoxy.noteelus.data.capture.CaptureWindowInfo
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
-import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import java.awt.Cursor
 import java.awt.Desktop
@@ -366,7 +367,7 @@ internal fun DesktopRegionSelectorOverlay(
                     ) {
                         Text(
                             text = "${wDp} × ${hDp} px",
-                            style = EditorStyle().copy(fontSize = 12.sp, color = Color.White),
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Color.White),
                         )
                     }
                 }
@@ -394,7 +395,7 @@ internal fun DesktopRegionSelectorOverlay(
                     }
                     Text(
                         text = hint,
-                        style = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
                     )
                     if (allowWindowAndFull) {
                         SmallActionChip("Zone", subMode == SelectionSubMode.AREA) { subMode = SelectionSubMode.AREA }

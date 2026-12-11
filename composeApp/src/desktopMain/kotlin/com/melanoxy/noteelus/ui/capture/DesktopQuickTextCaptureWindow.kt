@@ -230,7 +230,16 @@ internal fun DesktopQuickTextCaptureWindow(
                         singleLine = true,
                         textStyle = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
                         cursorBrush = SolidColor(Notee.colors.accent),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown &&
+                                    (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+                                ) {
+                                    submitSave()
+                                    true
+                                } else false
+                            },
                     )
                 }
 
@@ -343,6 +352,26 @@ internal fun InlineCaptureUnlockBar(
                 SmallActionChip(label = "Vers Inbox clair", isActive = false, onClick = onRedirectPlain)
             }
         }
+        fun submitUnlock() {
+            scope.launch {
+                when (blocked) {
+                    is CaptureWriteResult.RequiresAppUnlock -> {
+                        val lock = appLock ?: return@launch
+                        if (lock.unlock(password) is PasswordCheck.Right) onUnlocked()
+                        else onUnlockFailed("Mot de passe incorrect")
+                    }
+                    is CaptureWriteResult.RequiresVaultUnlock -> {
+                        val v = vault ?: return@launch
+                        val chars = password.toCharArray()
+                        val res = v.unlock(blocked.containerId, chars)
+                        chars.fill(' ')
+                        if (res == VaultAnswer.Done) onUnlocked()
+                        else onUnlockFailed("Mot de passe du coffre incorrect")
+                    }
+                    else -> Unit
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -357,38 +386,28 @@ internal fun InlineCaptureUnlockBar(
                     .padding(horizontal = 8.dp, vertical = 5.dp),
             ) {
                 if (password.isEmpty()) {
-                    Text("Mot de passe…", style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.textFaded))
+                    Text("Mot de passe…", style = NoteeStyle().copy(fontSize = 11.5.sp, color = Notee.colors.textFaded))
                 }
                 BasicTextField(
                     value = password,
                     onValueChange = onPasswordChange,
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    textStyle = EditorStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+                    textStyle = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
                     cursorBrush = SolidColor(Notee.colors.accent),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type == KeyEventType.KeyDown &&
+                                (ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+                            ) {
+                                submitUnlock()
+                                true
+                            } else false
+                        },
                 )
             }
-            SmallActionChip(label = "Déverrouiller", isActive = true) {
-                scope.launch {
-                    when (blocked) {
-                        is CaptureWriteResult.RequiresAppUnlock -> {
-                            val lock = appLock ?: return@launch
-                            if (lock.unlock(password) is PasswordCheck.Right) onUnlocked()
-                            else onUnlockFailed("Mot de passe incorrect")
-                        }
-                        is CaptureWriteResult.RequiresVaultUnlock -> {
-                            val v = vault ?: return@launch
-                            val chars = password.toCharArray()
-                            val res = v.unlock(blocked.containerId, chars)
-                            chars.fill(' ')
-                            if (res == VaultAnswer.Done) onUnlocked()
-                            else onUnlockFailed("Mot de passe du coffre incorrect")
-                        }
-                        else -> Unit
-                    }
-                }
-            }
+            SmallActionChip(label = "Déverrouiller", isActive = true) { submitUnlock() }
             val canBiometric = when (blocked) {
                 is CaptureWriteResult.RequiresAppUnlock -> appLock?.state?.value?.systemUnlock == true
                 is CaptureWriteResult.RequiresVaultUnlock -> false

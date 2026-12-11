@@ -1,0 +1,173 @@
+package com.melanoxy.noteelus.capture
+
+import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
+import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
+import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
+import com.melanoxy.noteelus.data.capture.TrayAnchorRect
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.ui.capture.computeHoverPreviewPosition
+import com.melanoxy.noteelus.ui.capture.computePopoverPositionForBounds
+import com.melanoxy.noteelus.ui.capture.pickScreenForAnchor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.awt.Point
+import java.awt.Rectangle
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DesktopTrayPositionTest {
+
+    @Test
+    fun pickScreenAndPositionWorkAcrossSecondaryDisplays() {
+        val primary = Rectangle(0, 0, 1440, 900)
+        val rightSecondary = Rectangle(1440, 0, 2560, 1440)
+        val leftSecondary = Rectangle(-1920, 0, 1920, 1080)
+        val topSecondary = Rectangle(0, -1080, 1920, 1080)
+        val screens = listOf(primary, rightSecondary, leftSecondary, topSecondary)
+
+        val rightAnchor = TrayAnchorRect(x = 3820.0, y = 4.0, width = 28.0, height = 22.0)
+        val pickedRight = pickScreenForAnchor(rightAnchor, pointer = null, screens = screens)
+        assertEquals(rightSecondary, pickedRight)
+        val posRight = computePopoverPositionForBounds(
+            anchor = rightAnchor,
+            widthPx = 328,
+            heightPx = 398,
+            bounds = pickedRight,
+            topInset = 25,
+            bottomInset = 0,
+            isMacOs = true,
+        )
+        // Clamped within rightSecondary horizontal bounds (not forced back to primary 0..1440)
+        assertEquals(3664f, posRight.x.value)
+        assertEquals(32f, posRight.y.value)
+
+        val leftAnchor = TrayAnchorRect(x = -210.0, y = 4.0, width = 28.0, height = 22.0)
+        val pickedLeft = pickScreenForAnchor(leftAnchor, pointer = null, screens = screens)
+        assertEquals(leftSecondary, pickedLeft)
+        val posLeft = computePopoverPositionForBounds(
+            anchor = leftAnchor,
+            widthPx = 328,
+            heightPx = 398,
+            bounds = pickedLeft,
+            topInset = 25,
+            bottomInset = 0,
+            isMacOs = true,
+        )
+        assertEquals(-360f, posLeft.x.value)
+        assertEquals(32f, posLeft.y.value)
+
+        val topAnchor = TrayAnchorRect(x = 1700.0, y = -1076.0, width = 28.0, height = 22.0)
+        val pickedTop = pickScreenForAnchor(topAnchor, pointer = null, screens = screens)
+        assertEquals(topSecondary, pickedTop)
+        val posTop = computePopoverPositionForBounds(
+            anchor = topAnchor,
+            widthPx = 328,
+            heightPx = 398,
+            bounds = pickedTop,
+            topInset = 25,
+            bottomInset = 0,
+            isMacOs = true,
+        )
+        assertEquals(1550f, posTop.x.value)
+        assertEquals(-1048f, posTop.y.value)
+
+        val pickedByPointer = pickScreenForAnchor(anchor = null, pointer = Point(-800, 300), screens = screens)
+        assertEquals(leftSecondary, pickedByPointer)
+    }
+
+    @Test
+    fun recordFromCaptureAddsImageTextAndFilesToClipboardHistoryAndRespectsPause() {
+        val db = inMemoryNoteeDatabase()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val tempDir = Files.createTempDirectory("noteelus-mon-test-").toFile()
+        try {
+            val storage = object : FileStorageManager {
+                override fun getStoragePath(): String = tempDir.absolutePath
+                override suspend fun saveFile(fileName: String, data: ByteArray): String =
+                    File(tempDir, fileName).apply { writeBytes(data) }.absolutePath
+                override suspend fun saveFileNamed(fileName: String, data: ByteArray): String = saveFile(fileName, data)
+                override suspend fun readFile(filePath: String): ByteArray? = File(filePath).takeIf { it.isFile }?.readBytes()
+                override suspend fun deleteFile(filePath: String): Boolean = File(filePath).delete()
+                override suspend fun fileExists(filePath: String): Boolean = File(filePath).exists()
+                override fun appendToCrashLog(entry: String) = Unit
+            }
+            val repo = NoteRepositoryImp(db.folderDao(), db.noteDao(), db.explorerOrderDao(), db.trashDao(), db.containerDao(), scope, fileStorageManager = storage)
+            val writer = CaptureNoteWriter(repo, NoteFiles(storage, db), vault = null, appLock = null)
+            val settings = DesktopCaptureSettings(InMemoryDeviceSettings(), isMacOs = true)
+            val store = ClipboardHistoryStore(File(tempDir, "clip"))
+            val monitor = ClipboardHistoryMonitor(NoOpDesktopCapturePlatform, store, settings, writer, scope)
+
+            monitor.recordFromCaptureImage(byteArrayOf(10, 20, 30, 40), 320, 200)
+            monitor.recordFromCaptureText("Extracted OCR note")
+            monitor.recordFromCaptureFiles(listOf("/tmp/recording.mp4"))
+
+            val entries = store.entriesFlow.value
+            assertEquals(3, entries.size)
+            assertEquals(ClipboardItemKind.FILES, entries[0].kind)
+            assertEquals("Noteelus", entries[0].sourceApp)
+            assertEquals(ClipboardItemKind.TEXT, entries[1].kind)
+            assertEquals("Extracted OCR note", entries[1].text)
+            assertEquals(ClipboardItemKind.IMAGE, entries[2].kind)
+            assertEquals(320, entries[2].imageWidth)
+
+            settings.clipboardPaused = true
+            monitor.recordFromCaptureText("Ignored while paused")
+            assertEquals(3, store.entriesFlow.value.size)
+
+            settings.clipboardPaused = false
+            settings.clipboardEnabled = false
+            monitor.recordFromCaptureText("Ignored while disabled")
+            assertEquals(3, store.entriesFlow.value.size)
+        } finally {
+            scope.cancel()
+            db.close()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun hoverPreviewPlacesToLeftOrFlipsRightAcrossMonitors() {
+        val primary = Rectangle(0, 0, 1440, 900)
+        val trayHost = Rectangle(1120, 32, 288, 400)
+        val posLeft = computeHoverPreviewPosition(
+            hostCardBounds = trayHost,
+            previewCardW = 308,
+            previewCardH = 260,
+            screenBounds = primary,
+            shadowPadStart = 18,
+            shadowPadTop = 12,
+            shadowPadEnd = 18,
+            shadowPadBottom = 22,
+        )
+        // Expected card X = 1120 - 308 - 8 = 804 -> Window X = 804 - 18 = 786
+        assertEquals(786f, posLeft.x.value)
+        assertEquals(20f, posLeft.y.value)
+
+        // When host sits near the left edge of a negative-X monitor, flip to the right side cleanly
+        val leftScreen = Rectangle(-1920, 0, 1920, 1080)
+        val nearLeftEdgeHost = Rectangle(-1880, 40, 288, 400)
+        val posFlippedRight = computeHoverPreviewPosition(
+            hostCardBounds = nearLeftEdgeHost,
+            previewCardW = 308,
+            previewCardH = 260,
+            screenBounds = leftScreen,
+            shadowPadStart = 18,
+            shadowPadTop = 12,
+            shadowPadEnd = 18,
+            shadowPadBottom = 22,
+        )
+        // Right card X = -1880 + 288 + 8 = -1584 -> Window X = -1584 - 18 = -1602
+        assertEquals(-1602f, posFlippedRight.x.value)
+    }
+}
