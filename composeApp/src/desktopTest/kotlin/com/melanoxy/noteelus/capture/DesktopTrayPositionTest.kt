@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
 import com.melanoxy.noteelus.data.capture.TrayAnchorRect
+import com.melanoxy.noteelus.data.capture.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryMonitor
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.capture.clipboard.ClipboardItemKind
@@ -16,6 +17,7 @@ import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.ui.capture.computeGlobalSelectionRect
 import com.melanoxy.noteelus.ui.capture.computeHoverPreviewPosition
 import com.melanoxy.noteelus.ui.capture.computePopoverPositionForBounds
+import com.melanoxy.noteelus.ui.capture.estimatePreviewSizeDp
 import com.melanoxy.noteelus.ui.capture.pickScreenForAnchor
 import com.melanoxy.noteelus.ui.capture.resolveOverlayScreens
 import kotlinx.coroutines.CoroutineScope
@@ -218,5 +220,50 @@ class DesktopTrayPositionTest {
         assertEquals(-980.0, negRect[1])
         assertEquals(300.0, negRect[2])
         assertEquals(200.0, negRect[3])
+    }
+
+    @Test
+    fun hoverPreviewSizeScalesUpForLongTextAndClampsToScreen() {
+        val largeScreen = Rectangle(0, 0, 1440, 900)
+        val trayHost = Rectangle(1120, 32, 288, 400)
+
+        val shortEntry = ClipboardEntry(
+            id = "s",
+            kind = ClipboardItemKind.TEXT,
+            contentHash = "hs",
+            createdAtMs = 1L,
+            text = "Short note",
+        )
+        val (shortW, shortH) = estimatePreviewSizeDp(shortEntry, largeScreen, trayHost)
+        assertEquals(320, shortW)
+        assertEquals(112, shortH)
+
+        val mediumEntry = ClipboardEntry(
+            id = "m",
+            kind = ClipboardItemKind.TEXT,
+            contentHash = "hm",
+            createdAtMs = 2L,
+            text = (1..10).joinToString("\n") { "Line $it with some regular text content inside." },
+        )
+        val (medW, medH) = estimatePreviewSizeDp(mediumEntry, largeScreen, trayHost)
+        assertEquals(420, medW)
+        kotlin.test.assertTrue(medH in 240..420, "expected medium height in 240..420, got $medH")
+
+        val longEntry = ClipboardEntry(
+            id = "l",
+            kind = ClipboardItemKind.TEXT,
+            contentHash = "hl",
+            createdAtMs = 3L,
+            text = (1..50).joinToString("\n") { "Paragraph $it: " + "lorem ipsum dolor sit amet ".repeat(3) },
+        )
+        val (longW, longH) = estimatePreviewSizeDp(longEntry, largeScreen, trayHost)
+        assertEquals(500, longW)
+        assertEquals(560, longH)
+
+        val smallScreen = Rectangle(0, 0, 800, 600)
+        val smallHost = Rectangle(500, 32, 288, 400)
+        val (clampedW, clampedH) = estimatePreviewSizeDp(longEntry, smallScreen, smallHost)
+        kotlin.test.assertTrue(clampedW in 308..484, "expected clampedW in 308..484, got $clampedW")
+        assertEquals(536, clampedH)
     }
 }

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.capture
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,12 +10,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +70,7 @@ private const val HOVER_PAD_START = 18
 private const val HOVER_PAD_TOP = 12
 private const val HOVER_PAD_END = 18
 private const val HOVER_PAD_BOTTOM = 22
+internal const val PREVIEW_MAX_CHARS = 30_000
 
 internal fun computeHoverPreviewPosition(
     hostCardBounds: Rectangle,
@@ -102,25 +110,24 @@ internal fun DesktopClipboardHoverPreviewWindow(
     hostCardBounds: Rectangle?,
     imageFileOf: (ClipboardEntry) -> File?,
     appearance: UserPreferencesEntity,
+    onConfigureWindow: () -> Unit = {},
 ) {
     var displayed by remember { mutableStateOf<ClipboardEntry?>(null) }
-    LaunchedEffect(entry?.id) {
-        if (entry == null) {
-            delay(90L)
-            displayed = null
-        } else {
-            if (displayed == null) delay(160L)
+    var isPreviewHovered by remember { mutableStateOf(false) }
+
+    LaunchedEffect(entry?.id, isPreviewHovered) {
+        if (entry != null) {
+            if (displayed == null) delay(150L)
             displayed = entry
+        } else if (!isPreviewHovered) {
+            delay(220L)
+            displayed = null
+            isPreviewHovered = false
         }
     }
 
     val active = displayed ?: return
     val anchorBounds = hostCardBounds ?: return
-
-    val cardW = 308
-    val cardH = remember(active.id) { estimatePreviewHeightDp(active) }
-    val winW = (cardW + HOVER_PAD_START + HOVER_PAD_END).dp
-    val winH = (cardH + HOVER_PAD_TOP + HOVER_PAD_BOTTOM).dp
 
     val screenBounds = remember(anchorBounds) {
         val anchorCenter = TrayAnchorRect(
@@ -132,7 +139,13 @@ internal fun DesktopClipboardHoverPreviewWindow(
         activeScreenConfiguration(anchorCenter)?.bounds ?: Rectangle(0, 0, 1440, 900)
     }
 
-    val pos = remember(anchorBounds, cardH, screenBounds) {
+    val (cardW, cardH) = remember(active.id, screenBounds, anchorBounds) {
+        estimatePreviewSizeDp(active, screenBounds, anchorBounds)
+    }
+    val winW = (cardW + HOVER_PAD_START + HOVER_PAD_END).dp
+    val winH = (cardH + HOVER_PAD_TOP + HOVER_PAD_BOTTOM).dp
+
+    val pos = remember(anchorBounds, cardW, cardH, screenBounds) {
         computeHoverPreviewPosition(
             hostCardBounds = anchorBounds,
             previewCardW = cardW,
@@ -145,6 +158,11 @@ internal fun DesktopClipboardHoverPreviewWindow(
     LaunchedEffect(pos, winW, winH) {
         windowState.size = DpSize(winW, winH)
         windowState.position = pos
+    }
+
+    val scrollState = rememberScrollState()
+    LaunchedEffect(active.id) {
+        scrollState.scrollTo(0)
     }
 
     val imageFile = remember(active.id) {
@@ -170,6 +188,11 @@ internal fun DesktopClipboardHoverPreviewWindow(
         focusable = false,
         state = windowState,
     ) {
+        LaunchedEffect(window) {
+            onConfigureWindow()
+            delay(50L)
+            onConfigureWindow()
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
@@ -179,6 +202,17 @@ internal fun DesktopClipboardHoverPreviewWindow(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                when (event.type) {
+                                    PointerEventType.Enter -> isPreviewHovered = true
+                                    PointerEventType.Exit -> isPreviewHovered = false
+                                }
+                            }
+                        }
+                    }
                     .padding(HoverPreviewShadowPad),
             ) {
                 Column(
@@ -271,16 +305,27 @@ internal fun DesktopClipboardHoverPreviewWindow(
                         ClipboardItemKind.URL -> {
                             val rawUrl = active.text.orEmpty().trim()
                             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                Text(
-                                    text = rawUrl,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 12.sp,
-                                        lineHeight = 17.sp,
-                                        color = Notee.colors.accent,
-                                    ),
-                                    maxLines = 7,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(scrollState)
+                                        .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
+                                ) {
+                                    Text(
+                                        text = rawUrl,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp,
+                                            color = Notee.colors.accent,
+                                        ),
+                                    )
+                                }
+                                if (scrollState.maxValue > 0) {
+                                    VerticalScrollbar(
+                                        adapter = rememberScrollbarAdapter(scrollState),
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                                    )
+                                }
                             }
                             Text(
                                 text = "${rawUrl.length} caractères",
@@ -290,69 +335,112 @@ internal fun DesktopClipboardHoverPreviewWindow(
 
                         ClipboardItemKind.TEXT -> {
                             val fullText = active.text.orEmpty()
+                            val isTruncated = fullText.length > PREVIEW_MAX_CHARS
+                            val shownText = if (isTruncated) fullText.substring(0, PREVIEW_MAX_CHARS) else fullText
                             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                Text(
-                                    text = fullText,
-                                    style = NoteeStyle().copy(
-                                        fontSize = 12.sp,
-                                        lineHeight = 17.sp,
-                                        color = Notee.colors.text,
-                                    ),
-                                    maxLines = 12,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(scrollState)
+                                        .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = shownText,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp,
+                                            color = Notee.colors.text,
+                                        ),
+                                    )
+                                    if (isTruncated) {
+                                        Text(
+                                            text = "Aperçu limité aux $PREVIEW_MAX_CHARS premiers caractères…",
+                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                        )
+                                    }
+                                }
+                                if (scrollState.maxValue > 0) {
+                                    VerticalScrollbar(
+                                        adapter = rememberScrollbarAdapter(scrollState),
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                                    )
+                                }
                             }
                             val lines = fullText.count { it == '\n' } + 1
-                            Text(
-                                text = "${fullText.length} car. · $lines ligne${if (lines > 1) "s" else ""}",
-                                style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${fullText.length} car. · $lines ligne${if (lines > 1) "s" else ""}",
+                                    style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
+                                )
+                                if (scrollState.maxValue > 0) {
+                                    Text(
+                                        text = "Défiler ↕",
+                                        style = NoteeStyle().copy(fontSize = 10.5.sp, color = Notee.colors.textHint),
+                                    )
+                                }
+                            }
                         }
 
                         ClipboardItemKind.FILES -> {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                active.filePaths.take(6).forEach { path ->
-                                    val f = File(path)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = ActionbarIconPack.Files,
-                                            contentDescription = null,
-                                            tint = Notee.colors.textMuted,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Column {
-                                            Text(
-                                                text = f.name.ifBlank { path },
-                                                style = NoteeStyle().copy(
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Notee.colors.text,
-                                                ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
+                            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(scrollState)
+                                        .padding(end = if (scrollState.maxValue > 0) 8.dp else 0.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    active.filePaths.take(100).forEach { path ->
+                                        val f = File(path)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = ActionbarIconPack.Files,
+                                                contentDescription = null,
+                                                tint = Notee.colors.textMuted,
+                                                modifier = Modifier.size(12.dp),
                                             )
-                                            f.parent?.let { parent ->
+                                            Column {
                                                 Text(
-                                                    text = parent,
-                                                    style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textHint),
+                                                    text = f.name.ifBlank { path },
+                                                    style = NoteeStyle().copy(
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = Notee.colors.text,
+                                                    ),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
+                                                f.parent?.let { parent ->
+                                                    Text(
+                                                        text = parent,
+                                                        style = NoteeStyle().copy(fontSize = 10.sp, color = Notee.colors.textHint),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
+                                    if (active.filePaths.size > 100) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "+${active.filePaths.size - 100} autres fichiers",
+                                            style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                        )
+                                    }
                                 }
-                                if (active.filePaths.size > 6) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "+${active.filePaths.size - 6} autres fichiers",
-                                        style = NoteeStyle().copy(fontSize = 11.sp, color = Notee.colors.textMuted),
+                                if (scrollState.maxValue > 0) {
+                                    VerticalScrollbar(
+                                        adapter = rememberScrollbarAdapter(scrollState),
+                                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                                     )
                                 }
                             }
@@ -364,20 +452,50 @@ internal fun DesktopClipboardHoverPreviewWindow(
     }
 }
 
-private fun estimatePreviewHeightDp(entry: ClipboardEntry): Int = when (entry.kind) {
-    ClipboardItemKind.IMAGE -> 274
-    ClipboardItemKind.URL -> {
-        val len = entry.text.orEmpty().length
-        (110 + (len / 42) * 18).coerceIn(124, 210)
-    }
-    ClipboardItemKind.TEXT -> {
-        val txt = entry.text.orEmpty()
-        val lines = maxOf(txt.count { it == '\n' } + 1, (txt.length + 43) / 44).coerceIn(1, 12)
-        (82 + lines * 17).coerceIn(112, 290)
-    }
-    ClipboardItemKind.FILES -> {
-        val count = entry.filePaths.size.coerceIn(1, 6)
-        (84 + count * 30).coerceIn(124, 274)
+internal fun estimatePreviewSizeDp(
+    entry: ClipboardEntry,
+    screenBounds: Rectangle,
+    hostCardBounds: Rectangle,
+): Pair<Int, Int> {
+    val availLeft = (hostCardBounds.x - screenBounds.x - 16).coerceAtLeast(280)
+    val availRight = (screenBounds.x + screenBounds.width - (hostCardBounds.x + hostCardBounds.width) - 16).coerceAtLeast(280)
+    val maxCardW = maxOf(availLeft, availRight).coerceIn(308, 520)
+    val maxCardH = (screenBounds.height - 64).coerceIn(260, 560)
+
+    return when (entry.kind) {
+        ClipboardItemKind.IMAGE -> 340.coerceAtMost(maxCardW) to 286.coerceAtMost(maxCardH)
+        ClipboardItemKind.URL -> {
+            val len = entry.text.orEmpty().length
+            val cardW = 360.coerceAtMost(maxCardW)
+            val lines = ((len + 45) / 46).coerceIn(1, 10)
+            val cardH = (92 + lines * 17).coerceIn(116, 260.coerceAtMost(maxCardH))
+            cardW to cardH
+        }
+        ClipboardItemKind.TEXT -> {
+            val txt = entry.text.orEmpty()
+            val len = txt.length
+            val newlineLines = txt.count { it == '\n' } + 1
+            val desiredW = when {
+                len <= 240 && newlineLines <= 5 -> 320
+                len <= 900 && newlineLines <= 16 -> 420
+                else -> 500
+            }
+            val cardW = desiredW.coerceAtMost(maxCardW)
+            val charsPerLine = ((cardW - 36) / 6.8).roundToInt().coerceAtLeast(36)
+            var visualLines = 0
+            for (line in txt.take(6_000).split('\n')) {
+                visualLines += maxOf(1, (line.length + charsPerLine - 1) / charsPerLine)
+            }
+            if (txt.length > 6_000) visualLines += 10
+            val cardH = (86 + visualLines * 17).coerceIn(112, maxCardH)
+            cardW to cardH
+        }
+        ClipboardItemKind.FILES -> {
+            val cardW = 340.coerceAtMost(maxCardW)
+            val count = entry.filePaths.size.coerceIn(1, 12)
+            val cardH = (86 + count * 32).coerceIn(124, 420.coerceAtMost(maxCardH))
+            cardW to cardH
+        }
     }
 }
 
