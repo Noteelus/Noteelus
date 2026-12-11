@@ -863,7 +863,15 @@ class DesktopCaptureCoordinator(
             initialVideoFormat = settingsSnapshot.videoFormat,
             initialAudioSource = settingsSnapshot.videoAudioSource,
             appearance = appearance,
-            onConfigureWindow = { platform.configureOverlayWindow("Noteelus Sélection", isScreenOverlay = true) },
+            onConfigureScreenWindow = { title, bounds ->
+                platform.configureScreenOverlayWindow(
+                    title,
+                    bounds.x.toDouble(),
+                    bounds.y.toDouble(),
+                    bounds.width.toDouble(),
+                    bounds.height.toDouble(),
+                )
+            },
             onSelected = { sel ->
                 if (purpose != null) onRegionSelected(purpose, sel)
             },
@@ -903,6 +911,7 @@ class DesktopCaptureCoordinator(
                 videoService.cancel()
                 endBackgroundCaptureIfNeeded()
             },
+            onConfigureWindow = { platform.configureOverlayWindow("Enregistrement Noteelus", isScreenOverlay = false) },
         )
 
         DesktopPostCaptureHudWindow(

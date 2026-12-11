@@ -55,6 +55,7 @@ internal interface NoteelusCaptureLib : Library {
     fun ncap_begin_background_capture()
     fun ncap_end_background_capture()
     fun ncap_configure_overlay_window(windowTitleUtf8: String, levelKind: Int)
+    fun ncap_configure_screen_overlay_window(windowTitleUtf8: String, x: Double, y: Double, w: Double, h: Double)
 
     fun ncap_list_windows(outJson: ByteArray, outCap: Int): Int
 
@@ -240,6 +241,10 @@ class MacCapturePlatform : DesktopCapturePlatform {
 
     override fun configureOverlayWindow(windowTitle: String, isScreenOverlay: Boolean) {
         lib?.ncap_configure_overlay_window(windowTitle, if (isScreenOverlay) 1 else 0)
+    }
+
+    override fun configureScreenOverlayWindow(windowTitle: String, x: Double, y: Double, width: Double, height: Double) {
+        lib?.ncap_configure_screen_overlay_window(windowTitle, x, y, width, height)
     }
 
     override fun getFrontmostAppInfo(): FrontmostAppInfo? {

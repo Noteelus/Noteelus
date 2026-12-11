@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -96,6 +96,32 @@ data class RegionSelectionResult(
     val displayBounds: java.awt.Rectangle = java.awt.Rectangle(0, 0, 1440, 900),
 )
 
+internal fun resolveOverlayScreens(
+    screenBoundsList: List<java.awt.Rectangle>,
+    pointer: java.awt.Point?,
+): Pair<List<java.awt.Rectangle>, Int> {
+    val screens = screenBoundsList.ifEmpty { listOf(java.awt.Rectangle(0, 0, 1440, 900)) }
+    val activeIdx = if (pointer != null) {
+        screens.indexOfFirst { it.contains(pointer) }.takeIf { it >= 0 } ?: 0
+    } else 0
+    return screens to activeIdx
+}
+
+internal fun computeGlobalSelectionRect(
+    originX: Double,
+    originY: Double,
+    startPx: Offset,
+    endPx: Offset,
+    density: Float,
+): DoubleArray {
+    val safeDensity = if (density > 0f) density else 1f
+    val rx = originX + (min(startPx.x, endPx.x) / safeDensity).toDouble()
+    val ry = originY + (min(startPx.y, endPx.y) / safeDensity).toDouble()
+    val rw = (abs(endPx.x - startPx.x) / safeDensity).toDouble()
+    val rh = (abs(endPx.y - startPx.y) / safeDensity).toDouble()
+    return doubleArrayOf(rx, ry, rw, rh)
+}
+
 @Composable
 internal fun DesktopRegionSelectorOverlay(
     visible: Boolean,
@@ -104,324 +130,349 @@ internal fun DesktopRegionSelectorOverlay(
     initialVideoFormat: CaptureVideoFormat,
     initialAudioSource: CaptureAudioSource,
     appearance: UserPreferencesEntity,
-    onConfigureWindow: () -> Unit = {},
+    onConfigureScreenWindow: (windowTitle: String, bounds: java.awt.Rectangle) -> Unit = { _, _ -> },
     onSelected: (RegionSelectionResult) -> Unit,
     onCancel: () -> Unit,
 ) {
     if (!visible) return
 
-    val screenBounds = remember(visible) {
-        runCatching {
-            val devices = GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices
-            val pointer = java.awt.MouseInfo.getPointerInfo()?.location
-            val picked = devices.firstOrNull { pointer != null && it.defaultConfiguration.bounds.contains(pointer) }
-                ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
-            picked.defaultConfiguration.bounds
-        }.getOrElse { java.awt.Rectangle(0, 0, 1440, 900) }
+    val (allScreens, initialActiveIndex) = remember(visible) {
+        val rawScreens = runCatching {
+            GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }
+        }.getOrDefault(emptyList())
+        val pointer = runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull()
+        resolveOverlayScreens(rawScreens, pointer)
     }
 
-    val windowState = rememberWindowState(
-        position = WindowPosition(screenBounds.x.dp, screenBounds.y.dp),
-        size = DpSize(screenBounds.width.dp, screenBounds.height.dp),
-    )
+    val currentOnCancel by rememberUpdatedState(onCancel)
+    DisposableEffect(visible) {
+        val dispatcher = KeyEventDispatcher { event ->
+            if (event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode == AwtKeyEvent.VK_ESCAPE) {
+                currentOnCancel()
+                true
+            } else {
+                false
+            }
+        }
+        val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        manager.addKeyEventDispatcher(dispatcher)
+        val stopGlobalEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
+            currentOnCancel()
+        }
+        onDispose {
+            stopGlobalEsc()
+            manager.removeKeyEventDispatcher(dispatcher)
+        }
+    }
 
+    var activeScreenIndex by remember(visible) { mutableIntStateOf(initialActiveIndex) }
     var subMode by remember(visible, purpose) {
         mutableStateOf(
             if (purpose == CaptureOverlayPurpose.SCROLL_MANUAL) SelectionSubMode.AREA
             else SelectionSubMode.AREA
         )
     }
+    var dragScreenIndex by remember(visible) { mutableStateOf<Int?>(null) }
     var dragStart by remember(visible) { mutableStateOf<Offset?>(null) }
     var dragEnd by remember(visible) { mutableStateOf<Offset?>(null) }
+    var hoverScreenIndex by remember(visible) { mutableStateOf<Int?>(null) }
     var hoverPos by remember(visible) { mutableStateOf<Offset?>(null) }
     var videoFormat by remember(visible, initialVideoFormat) { mutableStateOf(initialVideoFormat) }
     var audioSource by remember(visible, initialAudioSource) { mutableStateOf(initialAudioSource) }
 
     val allowWindowAndFull = purpose == CaptureOverlayPurpose.SCREENSHOT || purpose == CaptureOverlayPurpose.VIDEO
 
-    Window(
-        onCloseRequest = onCancel,
-        visible = true,
-        title = "Noteelus Sélection",
-        undecorated = true,
-        transparent = true,
-        resizable = false,
-        alwaysOnTop = true,
-        state = windowState,
-        onPreviewKeyEvent = { ev ->
-            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                onCancel()
-                true
-            } else false
-        },
-    ) {
-        val currentOnCancel by rememberUpdatedState(onCancel)
-        val focusRequester = remember { FocusRequester() }
+    allScreens.forEachIndexed { screenIndex, screenBounds ->
+        key(screenIndex, screenBounds) {
+            val winTitle = "Noteelus Sélection #$screenIndex"
+            val windowState = rememberWindowState(
+                position = WindowPosition(screenBounds.x.dp, screenBounds.y.dp),
+                size = DpSize(screenBounds.width.dp, screenBounds.height.dp),
+            )
 
-        DisposableEffect(window) {
-            val dispatcher = KeyEventDispatcher { event ->
-                if (event.id == AwtKeyEvent.KEY_PRESSED && event.keyCode == AwtKeyEvent.VK_ESCAPE) {
-                    currentOnCancel()
-                    true
-                } else {
-                    false
+            Window(
+                onCloseRequest = onCancel,
+                visible = true,
+                title = winTitle,
+                undecorated = true,
+                transparent = true,
+                resizable = false,
+                alwaysOnTop = true,
+                state = windowState,
+                onPreviewKeyEvent = { ev ->
+                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                        onCancel()
+                        true
+                    } else false
+                },
+            ) {
+                LaunchedEffect(window, screenBounds) {
+                    onConfigureScreenWindow(winTitle, screenBounds)
+                    delay(50L)
+                    onConfigureScreenWindow(winTitle, screenBounds)
                 }
-            }
-            val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-            manager.addKeyEventDispatcher(dispatcher)
-            val stopGlobalEsc = DesktopGlobalHotkeyRegistry.registerEscapeKeyListener {
-                currentOnCancel()
-            }
-            onDispose {
-                stopGlobalEsc()
-                manager.removeKeyEventDispatcher(dispatcher)
-            }
-        }
 
-        LaunchedEffect(window) {
-            onConfigureWindow()
-            delay(50L)
-            onConfigureWindow()
-        }
-
-        val density = LocalDensity.current.density
-        val hoveredWindow = remember(hoverPos, windows, subMode, screenBounds) {
-            if (subMode != SelectionSubMode.WINDOW) null
-            else {
-                val p = hoverPos ?: return@remember null
-                val globalX = screenBounds.x + (p.x / density)
-                val globalY = screenBounds.y + (p.y / density)
-                windows.firstOrNull { w ->
-                    globalX >= w.x && globalX <= w.x + w.w && globalY >= w.y && globalY <= w.y + w.h
+                val density = LocalDensity.current.density
+                fun currentOrigin(): Pair<Double, Double> {
+                    val loc = runCatching { window.locationOnScreen }.getOrNull()
+                    return (loc?.x ?: screenBounds.x).toDouble() to (loc?.y ?: screenBounds.y).toDouble()
                 }
-            }
-        }
 
-        NoteeTheme(
-            themeMode = appearance.themeMode,
-            darkBackground = appearance.darkBackground,
-            accent = appearance.accentColor,
-        ) {
-            val activeRectPx: Rect? = when {
-                subMode == SelectionSubMode.AREA && dragStart != null && dragEnd != null -> {
-                    val s = dragStart!!
-                    val e = dragEnd!!
-                    Rect(min(s.x, e.x), min(s.y, e.y), max(s.x, e.x), max(s.y, e.y))
-                }
-                subMode == SelectionSubMode.WINDOW && hoveredWindow != null -> {
-                    Rect(
-                        ((hoveredWindow.x - screenBounds.x) * density).toFloat(),
-                        ((hoveredWindow.y - screenBounds.y) * density).toFloat(),
-                        ((hoveredWindow.x - screenBounds.x + hoveredWindow.w) * density).toFloat(),
-                        ((hoveredWindow.y - screenBounds.y + hoveredWindow.h) * density).toFloat(),
-                    )
-                }
-                else -> null
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusRequester(focusRequester)
-                    .focusable()
-                    .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR)))
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
-                            onCancel()
-                            true
-                        } else false
-                    }
-                    .pointerInput(subMode, screenBounds, density) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type == PointerEventType.Move) {
-                                    hoverPos = event.changes.firstOrNull()?.position
-                                }
-                            }
+                val hoveredWindow = remember(hoverScreenIndex, hoverPos, windows, subMode, screenBounds, density) {
+                    if (subMode != SelectionSubMode.WINDOW || hoverScreenIndex != screenIndex) null
+                    else {
+                        val p = hoverPos ?: return@remember null
+                        val (ox, oy) = currentOrigin()
+                        val globalX = ox + (p.x / density)
+                        val globalY = oy + (p.y / density)
+                        windows.firstOrNull { w ->
+                            globalX >= w.x && globalX <= w.x + w.w && globalY >= w.y && globalY <= w.y + w.h
                         }
                     }
-                    .pointerInput(subMode, windows, videoFormat, audioSource, screenBounds, density) {
-                        detectDragGestures(
-                            onDragStart = { start ->
-                                if (subMode == SelectionSubMode.AREA) {
-                                    dragStart = start
-                                    dragEnd = start
+                }
+
+                NoteeTheme(
+                    themeMode = appearance.themeMode,
+                    darkBackground = appearance.darkBackground,
+                    accent = appearance.accentColor,
+                ) {
+                    val activeRectPx: Rect? = when {
+                        subMode == SelectionSubMode.AREA && dragScreenIndex == screenIndex && dragStart != null && dragEnd != null -> {
+                            val s = dragStart!!
+                            val e = dragEnd!!
+                            Rect(min(s.x, e.x), min(s.y, e.y), max(s.x, e.x), max(s.y, e.y))
+                        }
+                        subMode == SelectionSubMode.WINDOW && hoverScreenIndex == screenIndex && hoveredWindow != null -> {
+                            val (ox, oy) = currentOrigin()
+                            Rect(
+                                ((hoveredWindow.x - ox) * density).toFloat(),
+                                ((hoveredWindow.y - oy) * density).toFloat(),
+                                ((hoveredWindow.x - ox + hoveredWindow.w) * density).toFloat(),
+                                ((hoveredWindow.y - oy + hoveredWindow.h) * density).toFloat(),
+                            )
+                        }
+                        else -> null
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusable()
+                            .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR)))
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
+                                    onCancel()
+                                    true
+                                } else false
+                            }
+                            .pointerInput(screenIndex, subMode, screenBounds, density) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
+                                            if (dragScreenIndex == null) {
+                                                activeScreenIndex = screenIndex
+                                            }
+                                            hoverScreenIndex = screenIndex
+                                            hoverPos = event.changes.firstOrNull()?.position
+                                        }
+                                    }
                                 }
-                            },
-                            onDrag = { change, _ ->
-                                if (subMode == SelectionSubMode.AREA) {
-                                    dragEnd = change.position
-                                }
-                            },
-                            onDragEnd = {
-                                if (subMode == SelectionSubMode.AREA) {
-                                    val s = dragStart
-                                    val e = dragEnd
-                                    if (s != null && e != null) {
-                                        val rx = screenBounds.x + (min(s.x, e.x) / density).toDouble()
-                                        val ry = screenBounds.y + (min(s.y, e.y) / density).toDouble()
-                                        val rw = (abs(e.x - s.x) / density).toDouble()
-                                        val rh = (abs(e.y - s.y) / density).toDouble()
-                                        if (rw >= 12 && rh >= 12) {
+                            }
+                            .pointerInput(screenIndex, subMode, windows, videoFormat, audioSource, screenBounds, density) {
+                                detectDragGestures(
+                                    onDragStart = { start ->
+                                        if (subMode == SelectionSubMode.AREA) {
+                                            activeScreenIndex = screenIndex
+                                            dragScreenIndex = screenIndex
+                                            dragStart = start
+                                            dragEnd = start
+                                        }
+                                    },
+                                    onDrag = { change, _ ->
+                                        if (subMode == SelectionSubMode.AREA && dragScreenIndex == screenIndex) {
+                                            dragEnd = change.position
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        if (subMode == SelectionSubMode.AREA && dragScreenIndex == screenIndex) {
+                                            val s = dragStart
+                                            val e = dragEnd
+                                            if (s != null && e != null) {
+                                                val (ox, oy) = currentOrigin()
+                                                val rect = computeGlobalSelectionRect(ox, oy, s, e, density)
+                                                val rx = rect[0]
+                                                val ry = rect[1]
+                                                val rw = rect[2]
+                                                val rh = rect[3]
+                                                if (rw >= 12 && rh >= 12) {
+                                                    onSelected(
+                                                        RegionSelectionResult(
+                                                            x = rx,
+                                                            y = ry,
+                                                            width = rw,
+                                                            height = rh,
+                                                            windowId = 0L,
+                                                            videoFormat = videoFormat,
+                                                            audioSource = audioSource,
+                                                            displayBounds = screenBounds,
+                                                        )
+                                                    )
+                                                    return@detectDragGestures
+                                                }
+                                            }
+                                            dragScreenIndex = null
+                                            dragStart = null
+                                            dragEnd = null
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        if (dragScreenIndex == screenIndex) {
+                                            dragScreenIndex = null
+                                            dragStart = null
+                                            dragEnd = null
+                                        }
+                                    },
+                                )
+                            }
+                            .pointerInput(screenIndex, subMode, hoveredWindow, videoFormat, audioSource, screenBounds) {
+                                detectTapGestures {
+                                    activeScreenIndex = screenIndex
+                                    when (subMode) {
+                                        SelectionSubMode.WINDOW -> {
+                                            val w = hoveredWindow ?: return@detectTapGestures
                                             onSelected(
                                                 RegionSelectionResult(
-                                                    x = rx,
-                                                    y = ry,
-                                                    width = rw,
-                                                    height = rh,
+                                                    x = w.x.toDouble(),
+                                                    y = w.y.toDouble(),
+                                                    width = w.w.toDouble(),
+                                                    height = w.h.toDouble(),
+                                                    windowId = w.id,
+                                                    videoFormat = videoFormat,
+                                                    audioSource = audioSource,
+                                                    displayBounds = screenBounds,
+                                                )
+                                            )
+                                        }
+                                        SelectionSubMode.FULLSCREEN -> {
+                                            onSelected(
+                                                RegionSelectionResult(
+                                                    x = screenBounds.x.toDouble(),
+                                                    y = screenBounds.y.toDouble(),
+                                                    width = screenBounds.width.toDouble(),
+                                                    height = screenBounds.height.toDouble(),
                                                     windowId = 0L,
                                                     videoFormat = videoFormat,
                                                     audioSource = audioSource,
                                                     displayBounds = screenBounds,
                                                 )
                                             )
-                                            return@detectDragGestures
                                         }
+                                        SelectionSubMode.AREA -> Unit
                                     }
-                                    dragStart = null
-                                    dragEnd = null
                                 }
                             },
-                            onDragCancel = {
-                                dragStart = null
-                                dragEnd = null
-                            },
-                        )
-                    }
-                    .pointerInput(subMode, hoveredWindow, videoFormat, audioSource, screenBounds) {
-                        detectTapGestures {
-                            when (subMode) {
-                                SelectionSubMode.WINDOW -> {
-                                    val w = hoveredWindow ?: return@detectTapGestures
-                                    onSelected(
-                                        RegionSelectionResult(
-                                            x = w.x.toDouble(),
-                                            y = w.y.toDouble(),
-                                            width = w.w.toDouble(),
-                                            height = w.h.toDouble(),
-                                            windowId = w.id,
-                                            videoFormat = videoFormat,
-                                            audioSource = audioSource,
-                                            displayBounds = screenBounds,
-                                        )
-                                    )
-                                }
-                                SelectionSubMode.FULLSCREEN -> {
-                                    onSelected(
-                                        RegionSelectionResult(
-                                            x = screenBounds.x.toDouble(),
-                                            y = screenBounds.y.toDouble(),
-                                            width = screenBounds.width.toDouble(),
-                                            height = screenBounds.height.toDouble(),
-                                            windowId = 0L,
-                                            videoFormat = videoFormat,
-                                            audioSource = audioSource,
-                                            displayBounds = screenBounds,
-                                        )
-                                    )
-                                }
-                                SelectionSubMode.AREA -> Unit
+                    ) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+                        ) {
+                            drawRect(Color.Black.copy(alpha = 0.36f))
+                            if (activeRectPx != null && activeRectPx.width > 2f && activeRectPx.height > 2f) {
+                                drawRect(
+                                    color = Color.Transparent,
+                                    topLeft = activeRectPx.topLeft,
+                                    size = Size(activeRectPx.width, activeRectPx.height),
+                                    blendMode = BlendMode.Clear,
+                                )
+                                drawRect(
+                                    color = Color(0xFF4BA3FF),
+                                    topLeft = activeRectPx.topLeft,
+                                    size = Size(activeRectPx.width, activeRectPx.height),
+                                    style = Stroke(width = 2.5f),
+                                )
                             }
                         }
-                    },
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
-                ) {
-                    drawRect(Color.Black.copy(alpha = 0.36f))
-                    if (activeRectPx != null && activeRectPx.width > 2f && activeRectPx.height > 2f) {
-                        drawRect(
-                            color = Color.Transparent,
-                            topLeft = activeRectPx.topLeft,
-                            size = Size(activeRectPx.width, activeRectPx.height),
-                            blendMode = BlendMode.Clear,
-                        )
-                        drawRect(
-                            color = Color(0xFF4BA3FF),
-                            topLeft = activeRectPx.topLeft,
-                            size = Size(activeRectPx.width, activeRectPx.height),
-                            style = Stroke(width = 2.5f),
-                        )
-                    }
-                }
 
-                // Live size pill
-                if (activeRectPx != null && activeRectPx.width > 12f && activeRectPx.height > 12f) {
-                    val wDp = (activeRectPx.width / density).roundToInt()
-                    val hDp = (activeRectPx.height / density).roundToInt()
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xD916181C))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = "${wDp} × ${hDp} px",
-                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Color.White),
-                        )
-                    }
-                }
-
-                // Top floating toolbar
-                val barShape = RoundedCornerShape(12.dp)
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 24.dp)
-                        .shadow(10.dp, barShape)
-                        .clip(barShape)
-                        .background(Notee.colors.cardBg.copy(alpha = 0.96f))
-                        .border(1.dp, Notee.colors.borderSoft, barShape)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val hint = when (purpose) {
-                        CaptureOverlayPurpose.SCREENSHOT -> "Screenshot"
-                        CaptureOverlayPurpose.OCR -> "OCR texte"
-                        CaptureOverlayPurpose.SCROLL_MANUAL -> "Scroll manuel : tracez la zone à capturer"
-                        CaptureOverlayPurpose.VIDEO -> "Vidéo"
-                        CaptureOverlayPurpose.WEBCLIP_EASEL -> "Webclip : tracez la carte"
-                    }
-                    Text(
-                        text = hint,
-                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
-                    )
-                    if (allowWindowAndFull) {
-                        SmallActionChip("Zone", subMode == SelectionSubMode.AREA) { subMode = SelectionSubMode.AREA }
-                        SmallActionChip("Fenêtre", subMode == SelectionSubMode.WINDOW) { subMode = SelectionSubMode.WINDOW }
-                        SmallActionChip("Plein écran", subMode == SelectionSubMode.FULLSCREEN) {
-                            subMode = SelectionSubMode.FULLSCREEN
-                            onSelected(
-                                RegionSelectionResult(
-                                    x = screenBounds.x.toDouble(),
-                                    y = screenBounds.y.toDouble(),
-                                    width = screenBounds.width.toDouble(),
-                                    height = screenBounds.height.toDouble(),
-                                    windowId = 0L,
-                                    videoFormat = videoFormat,
-                                    audioSource = audioSource,
-                                    displayBounds = screenBounds,
+                        // Live size pill
+                        if (activeRectPx != null && activeRectPx.width > 12f && activeRectPx.height > 12f) {
+                            val wDp = (activeRectPx.width / density).roundToInt()
+                            val hDp = (activeRectPx.height / density).roundToInt()
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xD916181C))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                            ) {
+                                Text(
+                                    text = "${wDp} × ${hDp} px",
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Color.White),
                                 )
-                            )
+                            }
+                        }
+
+                        // Top floating toolbar (follows pointer to whichever monitor is active; clears menu bar & notch)
+                        if (screenIndex == activeScreenIndex) {
+                            val barShape = RoundedCornerShape(12.dp)
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 48.dp)
+                                    .shadow(10.dp, barShape)
+                                    .clip(barShape)
+                                    .background(Notee.colors.cardBg.copy(alpha = 0.96f))
+                                    .border(1.dp, Notee.colors.borderSoft, barShape)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val hint = when (purpose) {
+                                    CaptureOverlayPurpose.SCREENSHOT -> "Screenshot"
+                                    CaptureOverlayPurpose.OCR -> "OCR texte"
+                                    CaptureOverlayPurpose.SCROLL_MANUAL -> "Scroll manuel : tracez la zone à capturer"
+                                    CaptureOverlayPurpose.VIDEO -> "Vidéo"
+                                    CaptureOverlayPurpose.WEBCLIP_EASEL -> "Webclip : tracez la carte"
+                                }
+                                Text(
+                                    text = hint,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+                                )
+                                if (allowWindowAndFull) {
+                                    SmallActionChip("Zone", subMode == SelectionSubMode.AREA) { subMode = SelectionSubMode.AREA }
+                                    SmallActionChip("Fenêtre", subMode == SelectionSubMode.WINDOW) { subMode = SelectionSubMode.WINDOW }
+                                    SmallActionChip("Plein écran", subMode == SelectionSubMode.FULLSCREEN) {
+                                        subMode = SelectionSubMode.FULLSCREEN
+                                        onSelected(
+                                            RegionSelectionResult(
+                                                x = screenBounds.x.toDouble(),
+                                                y = screenBounds.y.toDouble(),
+                                                width = screenBounds.width.toDouble(),
+                                                height = screenBounds.height.toDouble(),
+                                                windowId = 0L,
+                                                videoFormat = videoFormat,
+                                                audioSource = audioSource,
+                                                displayBounds = screenBounds,
+                                            )
+                                        )
+                                    }
+                                }
+                                if (purpose == CaptureOverlayPurpose.VIDEO) {
+                                    SmallActionChip("MP4", videoFormat == CaptureVideoFormat.MP4) { videoFormat = CaptureVideoFormat.MP4 }
+                                    SmallActionChip("GIF", videoFormat == CaptureVideoFormat.GIF) { videoFormat = CaptureVideoFormat.GIF }
+                                    if (videoFormat == CaptureVideoFormat.MP4) {
+                                        SmallActionChip("Muet", audioSource == CaptureAudioSource.NONE) { audioSource = CaptureAudioSource.NONE }
+                                        SmallActionChip("Micro", audioSource == CaptureAudioSource.MICROPHONE) { audioSource = CaptureAudioSource.MICROPHONE }
+                                        SmallActionChip("Système", audioSource == CaptureAudioSource.SYSTEM) { audioSource = CaptureAudioSource.SYSTEM }
+                                        SmallActionChip("Les 2", audioSource == CaptureAudioSource.BOTH) { audioSource = CaptureAudioSource.BOTH }
+                                    }
+                                }
+                                SmallActionChip("Annuler (Échap)", isActive = false, onClick = onCancel)
+                            }
                         }
                     }
-                    if (purpose == CaptureOverlayPurpose.VIDEO) {
-                        SmallActionChip("MP4", videoFormat == CaptureVideoFormat.MP4) { videoFormat = CaptureVideoFormat.MP4 }
-                        SmallActionChip("GIF", videoFormat == CaptureVideoFormat.GIF) { videoFormat = CaptureVideoFormat.GIF }
-                        if (videoFormat == CaptureVideoFormat.MP4) {
-                            SmallActionChip("Muet", audioSource == CaptureAudioSource.NONE) { audioSource = CaptureAudioSource.NONE }
-                            SmallActionChip("Micro", audioSource == CaptureAudioSource.MICROPHONE) { audioSource = CaptureAudioSource.MICROPHONE }
-                            SmallActionChip("Système", audioSource == CaptureAudioSource.SYSTEM) { audioSource = CaptureAudioSource.SYSTEM }
-                            SmallActionChip("Les 2", audioSource == CaptureAudioSource.BOTH) { audioSource = CaptureAudioSource.BOTH }
-                        }
-                    }
-                    SmallActionChip("Annuler (Échap)", isActive = false, onClick = onCancel)
                 }
             }
         }

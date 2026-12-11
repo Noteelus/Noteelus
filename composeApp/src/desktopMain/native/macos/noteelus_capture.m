@@ -281,6 +281,7 @@ static pid_t gPrevFrontAppPid = 0;
 
 static BOOL ncap_is_capture_window_title(NSString *title) {
     if (title.length == 0) return NO;
+    if ([title hasPrefix:@"Noteelus Sélection"]) return YES;
     static NSSet<NSString *> *captureTitles = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -369,6 +370,30 @@ void ncap_configure_overlay_window(const char *windowTitleUtf8, int32_t levelKin
                 win.collectionBehavior = behavior;
                 win.hidesOnDeactivate = NO;
                 win.level = targetLevel;
+                [win orderFrontRegardless];
+            }
+        }
+    });
+}
+
+void ncap_configure_screen_overlay_window(const char *windowTitleUtf8, double x, double y, double w, double h) {
+    if (!windowTitleUtf8) return;
+    NSString *target = [NSString stringWithUTF8String:windowTitleUtf8];
+    if (target.length == 0) return;
+    ncap_run_on_main_sync(^{
+        NSWindowCollectionBehavior behavior =
+            NSWindowCollectionBehaviorCanJoinAllSpaces |
+            NSWindowCollectionBehaviorFullScreenAuxiliary |
+            NSWindowCollectionBehaviorTransient;
+        NSScreen *primary = [NSScreen screens].firstObject;
+        CGFloat primaryH = primary ? primary.frame.size.height : 1080.0;
+        NSRect exactFrame = NSMakeRect(x, primaryH - (y + h), fmax(1.0, w), fmax(1.0, h));
+        for (NSWindow *win in [NSApp windows]) {
+            if ([win.title isEqualToString:target]) {
+                win.collectionBehavior = behavior;
+                win.hidesOnDeactivate = NO;
+                win.level = NSScreenSaverWindowLevel;
+                [win setFrame:exactFrame display:YES];
                 [win orderFrontRegardless];
             }
         }

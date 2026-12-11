@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.capture
 
+import androidx.compose.ui.geometry.Offset
 import com.melanoxy.noteelus.data.capture.CaptureNoteWriter
 import com.melanoxy.noteelus.data.capture.DesktopCaptureSettings
 import com.melanoxy.noteelus.data.capture.NoOpDesktopCapturePlatform
@@ -12,9 +13,11 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteFiles
+import com.melanoxy.noteelus.ui.capture.computeGlobalSelectionRect
 import com.melanoxy.noteelus.ui.capture.computeHoverPreviewPosition
 import com.melanoxy.noteelus.ui.capture.computePopoverPositionForBounds
 import com.melanoxy.noteelus.ui.capture.pickScreenForAnchor
+import com.melanoxy.noteelus.ui.capture.resolveOverlayScreens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -169,5 +172,51 @@ class DesktopTrayPositionTest {
         )
         // Right card X = -1880 + 288 + 8 = -1584 -> Window X = -1584 - 18 = -1602
         assertEquals(-1602f, posFlippedRight.x.value)
+    }
+
+    @Test
+    fun overlayResolvesAllMonitorsAndMapsMixedDpiGlobalRect() {
+        val leftScreen = Rectangle(-1920, 0, 1920, 1080)
+        val primary = Rectangle(0, 0, 1512, 982)
+        val topScreen = Rectangle(120, -1080, 1920, 1080)
+        val screens = listOf(leftScreen, primary, topScreen)
+
+        val (resolvedTop, idxTop) = resolveOverlayScreens(screens, Point(500, -500))
+        assertEquals(3, resolvedTop.size)
+        assertEquals(2, idxTop)
+
+        val (resolvedLeft, idxLeft) = resolveOverlayScreens(screens, Point(-400, 400))
+        assertEquals(3, resolvedLeft.size)
+        assertEquals(0, idxLeft)
+
+        val (fallbackList, idxFallback) = resolveOverlayScreens(emptyList(), null)
+        assertEquals(listOf(Rectangle(0, 0, 1440, 900)), fallbackList)
+        assertEquals(0, idxFallback)
+
+        // 2x Retina primary display: pixel drag (200, 100) -> (600, 500) => 100, 50, 200x200 points
+        val retinaRect = computeGlobalSelectionRect(
+            originX = 0.0,
+            originY = 0.0,
+            startPx = Offset(200f, 100f),
+            endPx = Offset(600f, 500f),
+            density = 2.0f,
+        )
+        assertEquals(100.0, retinaRect[0])
+        assertEquals(50.0, retinaRect[1])
+        assertEquals(200.0, retinaRect[2])
+        assertEquals(200.0, retinaRect[3])
+
+        // 1x secondary display at negative X / negative Y coordinates
+        val negRect = computeGlobalSelectionRect(
+            originX = -1920.0,
+            originY = -1080.0,
+            startPx = Offset(420f, 300f),
+            endPx = Offset(120f, 100f),
+            density = 1.0f,
+        )
+        assertEquals(-1800.0, negRect[0])
+        assertEquals(-980.0, negRect[1])
+        assertEquals(300.0, negRect[2])
+        assertEquals(200.0, negRect[3])
     }
 }

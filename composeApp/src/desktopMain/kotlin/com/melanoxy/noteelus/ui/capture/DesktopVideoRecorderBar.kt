@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +31,6 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
-import java.awt.GraphicsEnvironment
 
 @Composable
 internal fun DesktopVideoRecorderBar(
@@ -40,16 +40,15 @@ internal fun DesktopVideoRecorderBar(
     onToggleMicMute: () -> Unit,
     onStop: () -> Unit,
     onCancel: () -> Unit,
+    onConfigureWindow: () -> Unit = {},
 ) {
     if (!state.isRecording) return
 
     val width = if (state.hasMic) 430 else 360
     val pos = remember(width) {
-        val bounds = runCatching {
-            GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.bounds
-        }.getOrElse { java.awt.Rectangle(0, 0, 1440, 900) }
+        val bounds = activeScreenConfiguration()?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
         val x = bounds.x + (bounds.width - width) / 2
-        val y = bounds.y + 36
+        val y = bounds.y + 48
         WindowPosition(x.dp, y.dp)
     }
     val winState = rememberWindowState(position = pos, size = DpSize(width.dp, 56.dp))
@@ -65,6 +64,11 @@ internal fun DesktopVideoRecorderBar(
         focusable = false,
         state = winState,
     ) {
+        LaunchedEffect(window) {
+            onConfigureWindow()
+            kotlinx.coroutines.delay(50L)
+            onConfigureWindow()
+        }
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
