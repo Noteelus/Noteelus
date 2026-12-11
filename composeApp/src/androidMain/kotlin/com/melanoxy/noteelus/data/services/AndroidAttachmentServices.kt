@@ -286,6 +286,10 @@ private class MediaSound(
         applyAudio()
     }
 
+    override fun setLooping(looping: Boolean) {
+        if (!isReleased) player.isLooping = looping
+    }
+
     private fun applyAudio() {
         if (isReleased) return
         val effective = if (isMuted) 0f else volume

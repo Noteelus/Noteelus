@@ -579,6 +579,7 @@ class CompositionViewModel(
                 onSeek = attachments::seek,
                 onVolumeChange = attachments::setVolume,
                 onToggleMute = attachments::toggleMute,
+                onToggleLoop = attachments::toggleLoop,
                 waveformOf = attachments::waveformOf,
                 posterOf = attachments::posterOf,
                 posterVersion = attachments.posterVersion,
@@ -871,8 +872,13 @@ class CompositionViewModel(
             }
         }
         viewModelScope.launch {
+            noteeManager.stopVideoPlaybackRequestedSharedFlow.collect {
+                attachments.stopVideoOnly()
+            }
+        }
+        viewModelScope.launch {
             noteeManager.pausePlaybackRequestedSharedFlow.collect {
-                attachments.pause()
+                attachments.pauseVideoOnly()
             }
         }
         viewModelScope.launch {
@@ -1019,6 +1025,7 @@ class CompositionViewModel(
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         onPaneGone = { attachments.stop() },
+        onAppStopped = { attachments.stopVideoOnly() },
         onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
         linkOriginStateFlow = linkOrigin,
         onBackToLinkOrigin = { viewModelScope.launch { noteEditorSession.navigateBack() } },

@@ -81,6 +81,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.CloudDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Repeat
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.settings.driveSizeText
@@ -98,6 +99,8 @@ import noteelus.composeapp.generated.resources.composition_audio_loading
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_audio_plays_outside
+import noteelus.composeapp.generated.resources.composition_audio_repeat
+import noteelus.composeapp.generated.resources.composition_audio_repeat_off
 import noteelus.composeapp.generated.resources.composition_audio_seek
 import noteelus.composeapp.generated.resources.composition_video_mute
 import noteelus.composeapp.generated.resources.composition_video_unmute
@@ -378,6 +381,23 @@ internal fun NoteeAudioPlayer(
                             )
                         }
                     }
+                }
+
+                if (!forExport && uiState.playsItself) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.Repeat,
+                        onClick = uiState.onToggleLoop,
+                        tooltip = if (audio.isLooping) Res.string.composition_audio_repeat_off else Res.string.composition_audio_repeat,
+                        isSelected = audio.isLooping,
+                        size = 26.dp,
+                        iconSize = 15.dp,
+                        tint = if (audio.isLooping) colors.accent else colors.textMuted,
+                        modifier = if (audio.isLooping) {
+                            Modifier.clip(RoundedCornerShape(6.dp)).background(colors.accent.copy(alpha = 0.14f))
+                        } else {
+                            Modifier
+                        },
+                    )
                 }
 
                 if (!forExport && isOnlineOnly && uiState.onDownloadLocal != null) {

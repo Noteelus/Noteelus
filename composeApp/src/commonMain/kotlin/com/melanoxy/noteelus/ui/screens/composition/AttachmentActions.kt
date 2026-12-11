@@ -89,6 +89,7 @@ internal class AttachmentActions(
 
     private var sound: Sound? = null
     private var ticker: Job? = null
+    private var pausedByUser = false
 
     // Counts the taps on a play button and the stops: a load that waited for the disk while another
     // came gives up, so that two sounds never play
@@ -504,9 +505,9 @@ internal class AttachmentActions(
         val clamped = volume.coerceIn(0f, 1f)
         if (clamped > 0f) {
             lastNonZeroVolume = clamped
-            audioFlow.value = NoteeAudioState(volume = clamped, isMuted = false)
+            audioFlow.value = audioFlow.value.copy(volume = clamped, isMuted = false)
         } else {
-            audioFlow.value = NoteeAudioState(volume = lastNonZeroVolume, isMuted = true)
+            audioFlow.value = audioFlow.value.copy(volume = lastNonZeroVolume, isMuted = true)
         }
         sound?.let(::applyAudio)
     }
@@ -514,11 +515,19 @@ internal class AttachmentActions(
     fun toggleMute() {
         val currentAudio = audioFlow.value
         if (currentAudio.isMuted || currentAudio.volume <= 0f) {
-            audioFlow.value = NoteeAudioState(volume = lastNonZeroVolume.coerceIn(0.05f, 1f), isMuted = false)
+            audioFlow.value = currentAudio.copy(volume = lastNonZeroVolume.coerceIn(0.05f, 1f), isMuted = false)
         } else {
             audioFlow.value = currentAudio.copy(isMuted = true)
         }
         sound?.let(::applyAudio)
+    }
+
+    fun toggleLoop() {
+        val nextLoop = !audioFlow.value.isLooping
+        audioFlow.value = audioFlow.value.copy(isLooping = nextLoop)
+        sound?.let { target ->
+            if (target !is Video) target.setLooping(nextLoop)
+        }
     }
 
     fun seek(file: NoteeAttachedFile, positionMillis: Long) {
@@ -541,8 +550,17 @@ internal class AttachmentActions(
             return
         }
         if (current.isPlaying) {
+            pausedByUser = true
             current.pause()
             follow(played.path, played.storedName, current)
+        }
+    }
+
+    fun pauseVideoOnly() {
+        val current = sound
+        val played = playbackFlow.value
+        if (current is Video || played?.video != null || (played != null && isVideo(played.storedName))) {
+            pause()
         }
     }
 
@@ -550,6 +568,7 @@ internal class AttachmentActions(
         val current = sound ?: return
         val played = playbackFlow.value?.takeIf { it.matches(file) } ?: return
         if (current.isPlaying) {
+            pausedByUser = true
             current.pause()
             follow(played.path, played.storedName, current)
         }
@@ -559,17 +578,22 @@ internal class AttachmentActions(
         val current = sound
         val played = playbackFlow.value?.takeIf { it.matches(file) }
         if (played != null && played.isLoading) return
-        // One that played to its end seeks back to 0 and plays again when it's an already-loaded Video
+        // One that played to its end seeks back to 0 and plays again without reloading
         if (current != null && played != null) {
             if (played.hasEnded) {
-                if (current is Video) {
-                    current.seekTo(0L)
-                    current.play()
-                    follow(played.path, played.storedName, current)
-                    return
-                }
+                pausedByUser = false
+                current.seekTo(0L)
+                current.play()
+                follow(played.path, played.storedName, current)
+                return
             } else {
-                if (current.isPlaying) current.pause() else current.play()
+                if (current.isPlaying) {
+                    pausedByUser = true
+                    current.pause()
+                } else {
+                    pausedByUser = false
+                    current.play()
+                }
                 follow(played.path, played.storedName, current)
                 return
             }
@@ -658,14 +682,19 @@ internal class AttachmentActions(
         if (played != null && played.isLoading) return
         if (current != null && played != null) {
             if (played.hasEnded) {
-                if (current is Video) {
-                    current.seekTo(0L)
-                    current.play()
-                    follow(played.path, played.storedName, current)
-                    return
-                }
+                pausedByUser = false
+                current.seekTo(0L)
+                current.play()
+                follow(played.path, played.storedName, current)
+                return
             } else {
-                if (current.isPlaying) current.pause() else current.play()
+                if (current.isPlaying) {
+                    pausedByUser = true
+                    current.pause()
+                } else {
+                    pausedByUser = false
+                    current.play()
+                }
                 follow(played.path, played.storedName, current)
                 return
             }
@@ -738,6 +767,7 @@ internal class AttachmentActions(
             if (mine != request) return@launch loaded.release()
             sound = loaded
             applyAudio(loaded)
+            pausedByUser = false
             loaded.play()
             if (loaded is Video) {
                 var posterDone = alreadyHasPoster(file.name, sealedContainerUuid)
@@ -838,6 +868,7 @@ internal class AttachmentActions(
             if (seekToMillis != null) {
                 loaded.seekTo(seekToMillis.coerceIn(0L, loaded.durationMillis.coerceAtLeast(0L)))
             }
+            pausedByUser = false
             loaded.play()
             follow(file.path, file.name, loaded)
         }
@@ -847,10 +878,12 @@ internal class AttachmentActions(
         val state = audioFlow.value
         target.setVolume(perceptualVolumeGain(state.volume))
         target.setMuted(state.isMuted)
+        target.setLooping(if (target is Video) false else state.isLooping)
     }
 
     // When its note is left, or the pane goes away
     fun stop() {
+        pausedByUser = false
         request++
         ticker?.cancel()
         ticker = null
@@ -859,6 +892,13 @@ internal class AttachmentActions(
         onActiveMediaChanged(null)
         playbackFlow.value = null
         closePosterSession()
+    }
+
+    fun stopVideoOnly() {
+        val played = playbackFlow.value
+        if (sound is Video || played?.video != null || (played != null && isVideo(played.storedName))) {
+            stop()
+        }
     }
 
     // The pane was built again: the sound whose line is gone stops, while keeping playback alive
@@ -884,7 +924,24 @@ internal class AttachmentActions(
                 // Read once: a sound that ends between two reads would stop the ticker with its
                 // chip still shown playing
                 val isPlaying = playing.isPlaying
-                playbackFlow.value = NoteePlayback(path, isPlaying, playing.positionMillis, playing.durationMillis, playing as? Video, storedName = storedName)
+                val pos = playing.positionMillis
+                val dur = playing.durationMillis
+                val endedNaturally = !isPlaying && !pausedByUser
+                if (endedNaturally && playing !is Video && audioFlow.value.isLooping) {
+                    playing.seekTo(0L)
+                    playing.play()
+                    playbackFlow.value = NoteePlayback(path, isPlaying = true, positionMillis = 0L, durationMillis = dur, video = null, storedName = storedName)
+                    delay(PLAYBACK_TICK_MILLIS)
+                    continue
+                }
+                playbackFlow.value = NoteePlayback(
+                    path = path,
+                    isPlaying = isPlaying,
+                    positionMillis = if (endedNaturally && dur > 0L) dur else pos,
+                    durationMillis = dur,
+                    video = playing as? Video,
+                    storedName = storedName,
+                )
                 onTick?.invoke()
                 if (!isPlaying) break
                 delay(PLAYBACK_TICK_MILLIS)

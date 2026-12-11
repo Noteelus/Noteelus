@@ -323,3 +323,13 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Copy: ImageVector
     ).also { copy = it }
 
 private var copy: ImageVector? = null
+
+// Tabler's « repeat », for looping audio playback
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Repeat: ImageVector
+    get() = repeatIcon ?: tablerOutline(
+        "Repeat",
+        "M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3",
+        "M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3",
+    ).also { repeatIcon = it }
+
+private var repeatIcon: ImageVector? = null

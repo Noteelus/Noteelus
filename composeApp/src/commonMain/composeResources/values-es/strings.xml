@@ -273,6 +273,8 @@
     <string name="composition_audio_seek">Posición en el audio</string>
     <string name="composition_audio_stream_hint">Pulsa Reproducir para escuchar en streaming</string>
     <string name="composition_audio_online_label">Solo en línea</string>
+    <string name="composition_audio_repeat">Repetir</string>
+    <string name="composition_audio_repeat_off">Desactivar repetición</string>
     <string name="composition_video_full_window">Ventana completa, en el reproductor del sistema</string>
     <string name="composition_video_seek">Buscar en el video</string>
     <string name="composition_video_volume">Volumen</string>
